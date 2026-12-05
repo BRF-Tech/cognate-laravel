@@ -1,0 +1,161 @@
+{
+  "schema": "phrust.db-schema/1",
+  "driver": "sqlite",
+  "tables": [
+    {
+      "name": "depots",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "slots",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "ledger_lines",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "event",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "diff",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "parcels",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "label",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "grams",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "depot_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "meta",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "routings",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "parcel_ref",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "depot_ref",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

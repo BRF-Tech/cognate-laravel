@@ -1,0 +1,3 @@
+{% extends "errors::minimal.html" %}
+
+{% block title %}{{ (php_trans("Error"))|php }}{% endblock %}{% block code %}{{ (exception.status)|php }}{% endblock %}{% block message %}{{ (php_trans((exception.message if (exception.message)|php_truthy else "Something went wrong")))|php }}{% endblock %}

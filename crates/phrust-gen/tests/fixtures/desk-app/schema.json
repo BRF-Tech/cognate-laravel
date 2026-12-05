@@ -1,0 +1,5 @@
+{
+  "schema": "phrust.db-schema/1",
+  "driver": "sqlite",
+  "tables": []
+}

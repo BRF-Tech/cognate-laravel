@@ -1,0 +1,279 @@
+{
+  "schema": "phrust.db-schema/1",
+  "driver": "pgsql",
+  "schemas": [
+    "public"
+  ],
+  "tables": [
+    {
+      "schema": "public",
+      "name": "clients",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "key_hash",
+          "type": "character varying(64)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "scopes",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "clients_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "holders",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "external_ref",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "holders_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "permits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "state",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false,
+          "default": "'open'::character varying"
+        },
+        {
+          "name": "uses",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": false,
+          "default": "0"
+        },
+        {
+          "name": "max_uses",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": false,
+          "default": "1"
+        },
+        {
+          "name": "holder_id",
+          "type": "bigint",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "held_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "permits_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "visits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "permit_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "holder_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "status",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "stamp",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "stamp_hash",
+          "type": "character varying(64)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "note",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "meta",
+          "type": "json",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "visits_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

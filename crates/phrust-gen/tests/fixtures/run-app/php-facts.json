@@ -1,0 +1,356 @@
+{
+  "schema": "phrust.php-facts/1",
+  "generated_at": "2026-12-04T00:00:00Z",
+  "generator": {
+    "package": "brf-tech/phrust",
+    "version": "0.0.1"
+  },
+  "app_root": "crates/phrust-gen/tests/fixtures/run-app/app",
+  "types": {
+    "models": [
+      {
+        "class": "App\\Models\\Workspace",
+        "file": "app/Models/Workspace.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Board",
+        "file": "app/Models/Board.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Label",
+        "file": "app/Models/Label.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\ChangeEntry",
+        "file": "app/Models/ChangeEntry.php",
+        "line": 8,
+        "abstract": false
+      }
+    ]
+  },
+  "laravel": {
+    "routes": [
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/workspaces/{workspace}/boards",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BoardController@index",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BoardController.php:14",
+        "order": 0
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/labels",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BoardController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BoardController.php:32",
+        "order": 1
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/exports/driver",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ExportController@driver",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ExportController.php:14",
+        "order": 2
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/exports/{name}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ExportController@render",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ExportController.php:22",
+        "order": 3
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/flags",
+        "name": null,
+        "action": "App\\Http\\Controllers\\BoardController@flags",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/BoardController.php:41",
+        "order": 4
+      }
+    ],
+    "models": [
+      {
+        "class": "App\\Models\\Workspace",
+        "raw": {
+          "class": "App\\Models\\Workspace",
+          "database": "pgsql",
+          "table": "tenants",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "character varying(255)",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "data",
+              "type": "json",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "array"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Board",
+        "raw": {
+          "class": "App\\Models\\Board",
+          "database": "pgsql",
+          "table": "boards",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "title",
+              "type": "character varying(255)",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Label",
+        "raw": {
+          "class": "App\\Models\\Label",
+          "database": "pgsql",
+          "table": "labels",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "character varying(255)",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\ChangeEntry",
+        "raw": {
+          "class": "App\\Models\\ChangeEntry",
+          "database": "pgsql",
+          "table": "change_entries",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "subject_type",
+              "type": "character varying(255)",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "subject_id",
+              "type": "character varying(255)",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "timestamp(0) without time zone",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      }
+    ]
+  },
+  "lazy_loading": {
+    "recorded": false,
+    "violations": []
+  },
+  "errors": []
+}

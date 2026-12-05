@@ -1,0 +1,153 @@
+
+//! A job a translated body dispatches, run by PHP's production rules (Laravel 13
+//! `Queue::shouldDispatchAfterCommit`, `Queue::enqueueUsing`, `SyncQueue::push`), decided at run
+//! time from the PHP app's `config/queue.php` (`target` below):
+//!
+//! - after commit (`ShouldQueueAfterCommit`, `->afterCommit()`, `$afterCommit`, or the
+//!   connection's `after_commit`): held until the current transaction commits and dropped when it
+//!   rolls back; run now outside a transaction (`laravel::db::after_commit`);
+//! - the `sync` driver: run in place, in the caller's transaction, so a rollback undoes what the
+//!   job wrote (`laravel::queue::dispatch_sync`: the job runs in a fresh context that keeps the
+//!   caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`);
+//! - any other driver: pushed at once, outside a transaction with `laravel::queue::dispatch`.
+//!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
+//!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
+//!   path fails closed: a 500, never a silent wait.
+
+#![allow(dead_code)]
+
+/// Where PHP sends a job: the connection, its driver and its `after_commit`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub connection: String,
+    pub driver: String,
+    pub after_commit: bool,
+}
+
+/// `X::dispatch(..)`: `after_commit` as the job sets it (`None`: the connection decides), the
+/// connection and queue the job names, and where PHP dispatches it.
+pub async fn dispatch<J>(
+    job: J,
+    after_commit: Option<bool>,
+    connection: Option<&str>,
+    queue: Option<&str>,
+    site: &'static str,
+) -> laravel::Result<()>
+where
+    J: laravel::queue::Job + Send + 'static,
+{
+    let target = target(connection)?;
+    run(job, &target, after_commit, queue.map(str::to_owned), site).await
+}
+
+/// PHP's rules for one job and one connection.
+pub async fn run<J>(
+    job: J,
+    target: &Target,
+    after_commit: Option<bool>,
+    queue: Option<String>,
+    site: &'static str,
+) -> laravel::Result<()>
+where
+    J: laravel::queue::Job + Send + 'static,
+{
+    if after_commit.unwrap_or(target.after_commit) {
+        let target = target.clone();
+        // A replayed request's frozen clock (`crate::clock`) goes with the job: the callback runs
+        // outside the request's future, and a `sync` job PHP runs at the commit reads the
+        // request's time (`Carbon::setTestNow()` holds for the whole PHP request).
+        let frozen = crate::clock::frozen_at();
+        return laravel::db::after_commit(move || async move {
+            match frozen {
+                Some(at) => crate::clock::frozen(at, push(job, &target, queue)).await,
+                None => push(job, &target, queue).await,
+            }
+        })
+        .await;
+    }
+    if target.driver == "sync" {
+        return laravel::queue::dispatch_sync(job).await;
+    }
+    if in_transaction().await? {
+        return Err(crate::errors::Exception {
+            classes: crate::errors::ERROR,
+            message: format!(
+                "phrust: a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see phrust/report.json)",
+                target.connection
+            ),
+            status: None,
+            props: Vec::new(),
+            errors: serde_json::Value::Null,
+        }
+        .raise());
+    }
+    push(job, target, queue).await
+}
+
+/// The job, sent now: in place on the `sync` driver, to laravel-rust's connection of the same
+/// name otherwise.
+async fn push<J>(job: J, target: &Target, queue: Option<String>) -> laravel::Result<()>
+where
+    J: laravel::queue::Job + Send + 'static,
+{
+    if target.driver == "sync" {
+        return laravel::queue::dispatch_sync(job).await;
+    }
+    let mut pending = laravel::queue::dispatch(job).on_connection(target.connection.clone());
+    if let Some(queue) = queue {
+        pending = pending.on_queue(queue);
+    }
+    pending.await.map(drop)
+}
+
+/// Whether a transaction is open: `laravel::db::after_commit` runs its callback right away only
+/// outside one (laravel-rust-core 0.1.5 `src/db/callbacks.rs:390-424`). Inside one the callback
+/// waits for the commit and does nothing then.
+pub async fn in_transaction() -> laravel::Result<bool> {
+    let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let seen = std::sync::Arc::clone(&ran);
+    laravel::db::after_commit(move || async move {
+        seen.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    })
+    .await?;
+    Ok(!ran.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// PHP's `env($name)` as text: the words `true` and `false` become `1` and `""` (PHP's string
+/// of the value), `null` and `empty` nothing and `""`; quotes around the value are dropped.
+fn env_text(name: &str) -> Option<Option<String>> {
+    let raw = std::env::var(name).ok()?;
+    Some(match raw.to_ascii_lowercase().as_str() {
+        "true" | "(true)" => Some("1".to_owned()),
+        "false" | "(false)" | "empty" | "(empty)" => Some(String::new()),
+        "null" | "(null)" => None,
+        _ => Some(
+            raw.strip_prefix('"')
+                .and_then(|r| r.strip_suffix('"'))
+                .unwrap_or(&raw)
+                .to_owned(),
+        ),
+    })
+}
+
+/// PHP's `env($name, $default)` in a condition: PHP's truthiness of the value.
+fn env_truthy(name: &str, default: bool) -> bool {
+    match env_text(name) {
+        None => default,
+        Some(None) => false,
+        Some(Some(v)) => !(v.is_empty() || v == "0"),
+    }
+}
+
+/// `QueueManager::resolve`'s error for a connection `config/queue.php` doesn't define.
+fn not_configured(name: &str) -> laravel::Error {
+    crate::errors::Exception {
+        classes: &["InvalidArgumentException", "LogicException", "Exception", "Throwable"],
+        message: format!("The [{name}] queue connection has not been configured."),
+        status: None,
+        props: Vec::new(),
+        errors: serde_json::Value::Null,
+    }
+    .raise()
+}

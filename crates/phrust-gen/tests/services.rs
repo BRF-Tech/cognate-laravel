@@ -1,0 +1,154 @@
+//! The services' equivalence test: the generator translates the fixture app's services
+//! (`tests/fixtures/services-app`), the translation is compiled with the PHP-semantics runtime and
+//! the generated driver, and it runs `cases.json`. Its output must equal, byte for byte,
+//! `expected.jsonl`, which is what PHP itself prints for the same cases
+//! (`templates/php/service-driver.php`). When `php` is installed the PHP side is run too and
+//! must print the same bytes; `PHRUST_BLESS=1` rewrites `expected.jsonl` from PHP (never from
+//! Rust).
+//!
+//! The Rust side is built with `rustc` alone (the translation needs nothing but `std`), into a
+//! temporary directory.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use phrust_gen::{Options, SchemaSource};
+
+fn fixture() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/services-app")
+}
+
+fn generated() -> phrust_gen::Generated {
+    let f = fixture();
+    phrust_gen::generate(&Options {
+        app_dir: f.join("app"),
+        php_facts: f.join("php-facts.json"),
+        audit: None,
+        schema: SchemaSource::File(f.join("schema.json")),
+        package: Some("services-fixture-rust".to_owned()),
+        phrust: phrust_gen::ir::PhrustDep::Path("../../../../phrust".to_owned()),
+        decisions: None,
+        diff: None,
+    })
+    .expect("generate")
+}
+
+fn run(cmd: &mut Command, input: &[u8]) -> Vec<u8> {
+    let mut child = cmd
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("spawn");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(input)
+        .expect("write cases");
+    let out = child.wait_with_output().expect("wait");
+    assert!(out.status.success(), "{cmd:?} failed");
+    out.stdout
+}
+
+/// Builds the translated services with the generated driver as one `rustc` crate.
+fn build_driver(dir: &Path) -> PathBuf {
+    let g = generated();
+    let src = dir.join("src");
+    std::fs::create_dir_all(src.join("services")).unwrap();
+    for f in &g.files {
+        if f.path == "src/php_rt.rs" || f.path.starts_with("src/services/") {
+            std::fs::write(dir.join(&f.path), &f.contents).unwrap();
+        }
+    }
+    std::fs::write(
+        src.join("main.rs"),
+        "mod php_rt;\nmod services;\n\nuse std::io::{Read, Write};\n\nfn main() {\n    let mut input = Vec::new();\n    std::io::stdin().read_to_end(&mut input).unwrap();\n    let out = php_rt::run(&services::Api, &input);\n    std::io::stdout().write_all(&out).unwrap();\n}\n",
+    )
+    .unwrap();
+    let exe = dir.join(if cfg!(windows) {
+        "driver.exe"
+    } else {
+        "driver"
+    });
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_owned());
+    let status = Command::new(rustc)
+        .args([
+            "--edition",
+            "2024",
+            "-O",
+            "--crate-name",
+            "driver",
+            "-A",
+            "dead_code",
+            "-o",
+        ])
+        .arg(&exe)
+        .arg(src.join("main.rs"))
+        .status()
+        .expect("rustc");
+    assert!(status.success(), "the translated services don't compile");
+    exe
+}
+
+fn php_available() -> bool {
+    Command::new("php")
+        .arg("-v")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+#[test]
+fn the_services_are_translated_in_full() {
+    let g = generated();
+    let services: Vec<_> = g
+        .report
+        .units
+        .iter()
+        .filter(|u| u.kind == phrust_gen::report::Kind::Service)
+        .collect();
+    assert!(services.len() >= 8, "{} service units", services.len());
+    for u in services {
+        assert!(u.gaps.is_empty(), "{}: {:?}", u.id, u.gaps);
+    }
+}
+
+#[test]
+fn rust_and_php_print_the_same_bytes() {
+    let cases = std::fs::read(fixture().join("cases.json")).unwrap();
+    let expected_path = fixture().join("expected.jsonl");
+    if php_available() {
+        let driver =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("templates/php/service-driver.php");
+        let php = run(
+            Command::new("php").arg(&driver).arg(fixture().join("app")),
+            &cases,
+        );
+        if std::env::var_os("PHRUST_BLESS").is_some() {
+            std::fs::write(&expected_path, &php).unwrap();
+        }
+        let expected = std::fs::read(&expected_path).expect("expected.jsonl");
+        assert_eq!(
+            String::from_utf8_lossy(&php),
+            String::from_utf8_lossy(&expected),
+            "PHP's output differs from expected.jsonl (PHRUST_BLESS=1 rewrites it from PHP)"
+        );
+    } else {
+        eprintln!("php isn't installed: comparing the translation with expected.jsonl only");
+    }
+    let expected = std::fs::read(&expected_path).expect("expected.jsonl");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build_driver(dir.path());
+    let rust = run(&mut Command::new(exe), &cases);
+    let (rust, expected) = (
+        String::from_utf8_lossy(&rust).into_owned(),
+        String::from_utf8_lossy(&expected).into_owned(),
+    );
+    for (r, e) in rust.lines().zip(expected.lines()) {
+        assert_eq!(r, e, "the translation differs from PHP");
+    }
+    assert_eq!(rust.lines().count(), expected.lines().count());
+}

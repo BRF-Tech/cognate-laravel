@@ -1,0 +1,364 @@
+//! The PHP-semantics runtime that generated services run on (`templates/laravel-rust-0.1/php_rt.rs`):
+//! its rules against values PHP 8.4 printed, and, when `php` is installed, against PHP itself on a
+//! few thousand generated floats and integers (string conversion, `json_encode`, `round`,
+//! `sprintf`, `number_format`, `intdiv`/`%`/shifts, `mt_rand`).
+
+#[path = "../templates/laravel-rust-0.1/php_rt.rs"]
+mod php_rt;
+
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+use php_rt::{Str, Value};
+
+fn s(text: &str) -> Str {
+    Str::from(text)
+}
+
+fn json(v: &Value, flags: i64) -> String {
+    match php_rt::json_encode(v, flags).unwrap() {
+        Value::Str(s) => s.to_string_lossy(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn floats_print_as_php_prints_them() {
+    let cases: &[(f64, &str)] = &[
+        (0.1 + 0.2, "0.3"),
+        (1.0 / 3.0, "0.33333333333333"),
+        (1e14, "1.0E+14"),
+        (1e15, "1.0E+15"),
+        (123_456_789_012_345.0, "1.2345678901234E+14"),
+        (-0.0, "-0"),
+        (1.5e-7, "1.5E-7"),
+        (100.0, "100"),
+        (9.223_372_036_854_776e18, "9.2233720368548E+18"),
+        (0.00001, "1.0E-5"),
+        (0.0001, "0.0001"),
+        (f64::INFINITY, "INF"),
+    ];
+    for (f, want) in cases {
+        assert_eq!(php_rt::float_to_string(*f), *want, "{f:e}");
+    }
+    let list = php_rt::list(
+        [
+            0.1 + 0.2,
+            1.0 / 3.0,
+            1e15,
+            1e17,
+            1e16,
+            123_456_789_012_345_678.0,
+            0.00001,
+            0.0001,
+            5e-324,
+            f64::MAX,
+        ]
+        .into_iter()
+        .map(Value::Float)
+        .collect(),
+    );
+    assert_eq!(
+        json(&list, php_rt::JSON_PRESERVE_ZERO_FRACTION),
+        "[0.30000000000000004,0.3333333333333333,1000000000000000.0,1.0e+17,10000000000000000.0,1.2345678901234568e+17,1.0e-5,0.0001,5.0e-324,1.7976931348623157e+308]"
+    );
+}
+
+#[test]
+fn round_is_php_8_4s() {
+    let cases: &[(f64, i64, f64)] = &[
+        (0.285, 2, 0.29),
+        (1.005, 2, 1.01),
+        (-2.5, 0, -3.0),
+        (0.499_999_999_999_999_94, 0, 0.0),
+        (5.055, 2, 5.06),
+        (1.955, 2, 1.96),
+        (1_234_567.891, -3, 1_235_000.0),
+        (2.675, 2, 2.68),
+        (3.0, 0, 3.0),
+    ];
+    for (v, p, want) in cases {
+        assert_eq!(php_rt::round(*v, *p), *want, "round({v}, {p})");
+    }
+    assert_eq!(
+        php_rt::number_format(1_234_567.891, 0, &s("."), &s(",")).to_string(),
+        "1,234,568"
+    );
+    assert_eq!(
+        php_rt::number_format(1_234_567.891, 2, &s("."), &s(",")).to_string(),
+        "1,234,567.89"
+    );
+    assert_eq!(
+        php_rt::number_format(-0.4, 0, &s("."), &s(",")).to_string(),
+        "0"
+    );
+    assert_eq!(
+        php_rt::number_format(0.5, 0, &s("."), &s(",")).to_string(),
+        "1"
+    );
+    assert_eq!(
+        php_rt::number_format(-1234.567, 2, &s(","), &s(".")).to_string(),
+        "-1.234,57"
+    );
+    // A negative count of decimals rounds to tens, hundreds, ... (PHP 8.4).
+    assert_eq!(
+        php_rt::number_format(-1234.5, -2, &s("."), &s(",")).to_string(),
+        "-1,200"
+    );
+    assert_eq!(
+        php_rt::number_format(f64::NEG_INFINITY, 0, &s("."), &s(",")).to_string(),
+        "inf"
+    );
+}
+
+#[test]
+fn sprintf_is_phps() {
+    let args = [
+        Value::Float(1.005),
+        Value::Float(0.25),
+        Value::Float(0.000_122_070_312_5),
+        Value::Float(2.5),
+        Value::Float(0.35),
+        Value::Float(12.3456),
+        Value::Float(0.000_123_456),
+        Value::Float(3.08159),
+        Value::from("ab"),
+        Value::from("cd"),
+        Value::Int(5),
+        Value::Int(-42),
+        Value::Int(255),
+        Value::Int(255),
+        Value::Int(5),
+        Value::Int(8),
+        Value::Int(-1),
+        Value::Int(65),
+        Value::Float(0.1 + 0.2),
+        Value::Float(-3.04159),
+    ];
+    let out = php_rt::sprintf(
+        &s("%.2f|%.1f|%.12f|%.0f|%.1f|%e|%.3e|%5.1f|%-6s|%'*8s|%+d|%05d|%x|%X|%b|%o|%u|%c|%s|%10.4f"),
+        &args,
+    )
+    .unwrap();
+    assert_eq!(
+        out.to_string(),
+        "1.00|0.2|0.000122070312|2|0.3|1.234560e+1|1.235e-4|  3.1|ab    |******cd|+5|-0042|ff|FF|101|10|18446744073709551615|A|0.3|   -3.0416"
+    );
+}
+
+#[test]
+fn integers_follow_php() {
+    use php_rt::*;
+    assert!(matches!(div(&Value::Int(7), &Value::Int(2)).unwrap(), Value::Float(f) if f == 3.5));
+    assert!(matches!(
+        div(&Value::Int(7), &Value::Int(7)).unwrap(),
+        Value::Int(1)
+    ));
+    assert!(matches!(
+        add(&Value::Int(i64::MAX), &Value::Int(1)).unwrap(),
+        Value::Float(_)
+    ));
+    assert!(int_add(i64::MAX, 1).is_err());
+    assert_eq!(int_mod(-7, 3).unwrap(), -1);
+    assert_eq!(int_mod(i64::MIN, -1).unwrap(), 0);
+    assert_eq!(intdiv(-7, 2).unwrap(), -3);
+    assert_eq!(intdiv(1, 0).unwrap_err().class, "DivisionByZeroError");
+    assert_eq!(shr(-8, 1).unwrap(), -4);
+    assert_eq!(shl(1, 64).unwrap(), 0);
+    assert_eq!(shr(-1, 70).unwrap(), -1);
+    assert_eq!(shl(1, -1).unwrap_err().class, "ArithmeticError");
+    assert_eq!(to_int(&Value::from("12abc")), 12);
+    assert_eq!(to_int(&Value::from(" 12")), 12);
+    assert_eq!(to_int(&Value::from("1e3")), 1000);
+    assert_eq!(float_to_int(f64::NAN), 0);
+    assert_eq!(float_to_int(-1.9), -1);
+    assert_eq!(float_to_int(1e20), 7_766_279_631_452_241_920);
+    assert!(loose_eq(&Value::from("10"), &Value::from("1e1")));
+    assert!(!loose_eq(&Value::Int(0), &Value::from("a")));
+    assert!(loose_eq(&Value::Null, &Value::Bool(false)));
+    assert_eq!(compare(&Value::from("abc"), &Value::from("abd")), -1);
+    assert!(matches!(hexdec(&s("ffffffff")), Value::Int(4_294_967_295)));
+    assert!(matches!(hexdec(&s("zz10")), Value::Int(16)));
+}
+
+#[test]
+fn mt_rand_is_phps() {
+    php_rt::mt_srand(42, php_rt::MT_RAND_MT19937);
+    assert_eq!(php_rt::mt_rand(), 804_318_771);
+    assert_eq!(php_rt::mt_rand(), 1_710_563_033);
+    assert_eq!(php_rt::mt_rand_range(1, 6).unwrap(), 5);
+    assert_eq!(
+        php_rt::mt_rand_range(0, i64::MAX).unwrap(),
+        4_279_532_807_823_660_302
+    );
+    assert_eq!(php_rt::mt_rand_range(-5, 5).unwrap(), 5);
+    php_rt::mt_srand(42, php_rt::MT_RAND_PHP);
+    assert_eq!(php_rt::mt_rand(), 1_354_439_493);
+    assert_eq!(php_rt::mt_rand_range(1, 100).unwrap(), 80);
+}
+
+#[test]
+fn hashes_and_encodings() {
+    assert_eq!(
+        php_rt::hash(&s("sha256"), &s("abc"), false)
+            .unwrap()
+            .to_string(),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(
+        php_rt::hash_hmac(
+            &s("sha256"),
+            &s("what do ya want for nothing?"),
+            &s("Jefe"),
+            false
+        )
+        .unwrap()
+        .to_string(),
+        "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+    );
+    let long_key = Str::from(vec![0xaa_u8; 131]);
+    assert_eq!(
+        php_rt::hash_hmac(
+            &s("sha256"),
+            &s("Test Using Larger Than Block-Size Key - Hash Key First"),
+            &long_key,
+            false
+        )
+        .unwrap()
+        .to_string(),
+        "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
+    );
+    assert_eq!(
+        php_rt::base64_encode(&Str::new(b"\xff\xfe\x00abc")).to_string(),
+        "//4AYWJj"
+    );
+    assert!(
+        matches!(php_rt::base64_decode(&s("-_8="), false), Value::Str(x) if x.is_empty() || x.len() == 1)
+    );
+    let v = php_rt::list(vec![
+        Value::from("a/b"),
+        Value::from("é"),
+        Value::from("\u{1F600}"),
+        Value::from("\u{1}"),
+        Value::from("\"\\"),
+        Value::Float(1.0),
+        Value::empty_array(),
+        php_rt::array_lit(vec![(Some(Value::from("x")), Value::Int(1))]).unwrap(),
+        php_rt::array_lit(vec![(Some(Value::Int(1)), Value::Int(1))]).unwrap(),
+        Value::Float(-0.0),
+    ]);
+    // Without JSON_UNESCAPED_UNICODE PHP escapes every non-ASCII character, as UTF-16.
+    assert_eq!(
+        json(&v, 0),
+        r#"["a\/b","\u00e9","\ud83d\ude00","\u0001","\"\\",1,[],{"x":1},{"1":1},-0]"#
+    );
+    assert_eq!(
+        json(&v, php_rt::JSON_UNESCAPED_UNICODE),
+        r#"["a\/b","é","😀","\u0001","\"\\",1,[],{"x":1},{"1":1},-0]"#
+    );
+    let decoded = php_rt::json_decode_assoc(&s(
+        r#"{"a":1,"b":[1,2.0,"x"],"c":12345678901234567890,"d":null,"0":true}"#,
+    ));
+    assert_eq!(
+        json(&decoded, php_rt::JSON_PRESERVE_ZERO_FRACTION),
+        r#"{"a":1,"b":[1,2.0,"x"],"c":1.2345678901234567e+19,"d":null,"0":true}"#
+    );
+}
+
+/// A deterministic spread of floats: integers, halves, tiny and huge values, and noise.
+fn sample_floats() -> Vec<f64> {
+    let mut out = Vec::new();
+    let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+    for i in 0..6000 {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        let unit = (x >> 11) as f64 / (1u64 << 53) as f64;
+        let v = match i % 8 {
+            0 => (unit * 2000.0).round() / 200.0,
+            1 => unit * 10f64.powi((i % 40) - 20),
+            2 => -(unit * 1e6).round() / 1000.0 - 0.0005,
+            3 => (x >> 40) as f64 / 4_294_967_296.0,
+            4 => (unit - 0.5) * 1e18,
+            // Exact quarters near 2^50: the shortest form ties between two last digits.
+            5 => (x >> 13) as f64 + [0.25, 0.75, 0.5, 0.125][(x & 3) as usize],
+            // 15-digit integers: `precision=14` drops one digit, a 5 is a tie.
+            6 => (100_000_000_000_000 + (x >> 12) % 900_000_000_000_000) as f64,
+            _ => f64::from_bits(x & 0x7fef_ffff_ffff_ffff),
+        };
+        out.push(v);
+    }
+    out
+}
+
+#[test]
+fn matches_php_on_generated_values() {
+    if !Command::new("php")
+        .arg("-v")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+    {
+        eprintln!("php isn't installed: skipped");
+        return;
+    }
+    let floats = sample_floats();
+    let mut rust = String::new();
+    for f in &floats {
+        let r = |p: i64| php_rt::float_to_string(php_rt::round(*f, p));
+        rust.push_str(&format!(
+            "{}|{}|{}|{}|{}|{}|{}|{}\n",
+            php_rt::float_to_string(*f),
+            json(&Value::Float(*f), php_rt::JSON_PRESERVE_ZERO_FRACTION),
+            r(0),
+            r(2),
+            r(-2),
+            php_rt::sprintf(&s("%.6f|%.3e"), &[Value::Float(*f), Value::Float(*f)]).unwrap(),
+            php_rt::number_format(*f, 2, &s("."), &s(",")),
+            php_rt::number_format(*f, -2, &s(","), &s(" "))
+        ));
+    }
+    php_rt::mt_srand(20_261_202, php_rt::MT_RAND_MT19937);
+    for i in 0..500_i64 {
+        let max = [1, 6, 255, 1000, 4_294_967_295, 4_294_967_296, i64::MAX][(i % 7) as usize];
+        rust.push_str(&format!(
+            "{}\n",
+            php_rt::mt_rand_range(-(i % 3), max).unwrap()
+        ));
+    }
+    let numbers: Vec<String> = floats.iter().map(|f| format!("{f:e}")).collect();
+    let script = format!(
+        r#"<?php
+$floats = [{}];
+foreach ($floats as $f) {{
+    $f = (float) $f;
+    echo (string) $f, '|', json_encode($f, JSON_PRESERVE_ZERO_FRACTION), '|', (string) round($f), '|', (string) round($f, 2), '|', (string) round($f, -2), '|', sprintf('%.6f|%.3e', $f, $f), '|', number_format($f, 2), '|', number_format($f, -2, ',', ' '), "\n";
+}}
+mt_srand(20261202);
+$maxes = [1, 6, 255, 1000, 4294967295, 4294967296, PHP_INT_MAX];
+for ($i = 0; $i < 500; $i++) {{
+    echo mt_rand(-($i % 3), $maxes[$i % 7]), "\n";
+}}
+"#,
+        numbers.join(",")
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("probe.php");
+    std::fs::File::create(&path)
+        .unwrap()
+        .write_all(script.as_bytes())
+        .unwrap();
+    let out = Command::new("php").arg(&path).output().expect("php");
+    assert!(out.status.success());
+    let php = String::from_utf8_lossy(&out.stdout);
+    for (i, (r, p)) in rust.lines().zip(php.lines()).enumerate() {
+        assert_eq!(
+            r,
+            p,
+            "line {i}: {}",
+            floats.get(i).map_or(String::new(), |f| format!("{f:e}"))
+        );
+    }
+    assert_eq!(rust.lines().count(), php.lines().count());
+}

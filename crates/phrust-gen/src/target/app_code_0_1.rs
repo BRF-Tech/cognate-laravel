@@ -1,0 +1,1421 @@
+//! The app-level constructs (`body_app.rs`) as laravel-rust 0.1.5 code: `src/app_code.rs` (the
+//! app's own methods handlers call), `src/php.rs` (PHP's semantics on JSON values), and the
+//! expressions and statements bodies use.
+
+use std::fmt::Write as _;
+
+use super::{HEADER, expr, json, rust_ty, stmt, top};
+use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, QEnd, Ty};
+use crate::ir::{App, FieldType, RelationKind};
+use crate::names::{self, string_literal as lit};
+
+/// Runtime operations that can fail (PHP throws): the call ends with `?`.
+const FALLIBLE: &[&str] = &[
+    "bind_int",
+    "bind_opt_int",
+    "bind_text",
+    "bind_opt_text",
+    "strict_text",
+    "strict_opt_text",
+    "in_array_strict",
+    "in_array_loose",
+    "json_union",
+    "random_hex",
+    "to_i32",
+    "to_i16",
+    "encrypt",
+    "must",
+    "must_some",
+    "decrypt",
+    "decrypt_opt",
+    "text_int_key",
+    "date_from_text",
+    "opt_date_from_text",
+    "date_cast_from_text",
+    "opt_date_cast_from_text",
+    "json_get_key",
+    "json_index",
+    "implode",
+];
+
+/// `src/app_code.rs`: one function per translated PHP method.
+pub fn module(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}\n//! The app's own methods the handlers call (controller helpers, models' static methods and\n//! scopes, services that use Eloquent), translated by the handler rules: one function per PHP\n//! method, called where PHP calls it.\n\n#![allow(unused_imports, unused_variables, unused_mut, unused_assignments, clippy::all)]\n\nuse laravel::prelude::*;\n\nuse crate::http::handlers::PHP_WHITESPACE;\nuse crate::models::*;\n"
+    );
+    // The app's value classes that hold models (`body_app.rs` `RecordDef`).
+    for r in &app.records {
+        let _ = writeln!(
+            s,
+            "\n/// PHP: `{}`: a value object that holds models (its constructor promotes them).\n#[derive(Debug, Clone)]\npub struct {} {{",
+            r.fqn, r.name
+        );
+        for f in &r.fields {
+            let _ = writeln!(s, "    pub {}: {},", f.rust, rust_ty(&f.ty));
+        }
+        s.push_str("}\n");
+    }
+    for f in &app.app_fns {
+        let Ok(stmts) = &f.body else {
+            continue;
+        };
+        s.push('\n');
+        let _ = writeln!(s, "/// PHP: `{}` ({}).", f.key, f.source);
+        let mut params = Vec::new();
+        if f.request.is_some() {
+            // `mut`: the body reborrows it (`&mut request`), also inside a tenant's `async move`
+            // block, which captures the binding as it is declared.
+            params.push("#[allow(unused_mut)] mut request: &mut laravel::http::Request".to_owned());
+        }
+        if f.locale {
+            params.push(format!("{}: &crate::lang::Locale", crate::body::LOCALE_VAR));
+        }
+        for p in f.params.iter().filter(|p| !p.request) {
+            // A model the function writes is the caller's (PHP passes the object): `&mut`.
+            let amp = if p.by_ref { "&mut " } else { "" };
+            params.push(format!(
+                "mut {}: {amp}{}",
+                names::ident(&p.name),
+                rust_ty(&p.ty)
+            ));
+        }
+        let ret = match &f.ret {
+            Ty::Null => "()".to_owned(),
+            other => rust_ty(other),
+        };
+        let _ = writeln!(
+            s,
+            "pub async fn {}({}) -> laravel::Result<{ret}> {{",
+            f.rust,
+            params.join(", ")
+        );
+        for st in stmts {
+            stmt(&mut s, st, 1);
+        }
+        s.push_str("}\n");
+    }
+    s
+}
+
+/// A call of a translated function.
+fn call(f: &AppFn) -> String {
+    f.rust.clone()
+}
+
+/// An app-level statement.
+pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
+    let ind = "    ".repeat(depth);
+    match st {
+        AppS::Throw(e) => {
+            let _ = writeln!(s, "{ind}return Err({});", top(e));
+        }
+        AppS::Return(e) => {
+            let _ = writeln!(s, "{ind}return Ok({});", top(e));
+        }
+        AppS::SetRequestLocale(e) => {
+            let _ = writeln!(
+                s,
+                "{ind}crate::lang::set_locale(&mut request, &{})?;",
+                expr(e)
+            );
+        }
+        AppS::ReturnResponse(e) => {
+            let _ = writeln!(s, "{ind}return Ok({});", super::response(e));
+        }
+        AppS::ReturnVoid => {
+            let _ = writeln!(s, "{ind}return Ok(());");
+        }
+        AppS::Effect(e) => {
+            let _ = writeln!(s, "{ind}let _ = {};", top(e));
+        }
+        AppS::JsonSet { var, keys, value } => {
+            let keys: Vec<String> = keys
+                .iter()
+                .map(|k| match k {
+                    Some(k) => format!("Some({})", json(k)),
+                    None => "None".to_owned(),
+                })
+                .collect();
+            let _ = writeln!(
+                s,
+                "{ind}crate::php::json_set(&mut {}, vec![{}], {})?;",
+                names::ident(var),
+                keys.join(", "),
+                json(value)
+            );
+        }
+        AppS::Declare { name, ty, mutable } => {
+            let _ = writeln!(
+                s,
+                "{ind}let {}{}: {};",
+                if *mutable { "mut " } else { "" },
+                names::ident(name),
+                rust_ty(ty)
+            );
+        }
+        AppS::Write { var, model, sets } => {
+            let var = names::ident(var);
+            let values: Vec<(String, String)> = sets
+                .iter()
+                .filter(|(_, op, _)| *op == "=")
+                .map(|(f, _, v)| (f.clone(), top(v)))
+                .collect();
+            let arith: Vec<(String, &str, String)> = sets
+                .iter()
+                .filter(|(_, op, _)| *op != "=")
+                .map(|(f, op, v)| (f.clone(), *op, top(v)))
+                .collect();
+            super::keyed_update(s, &var, model, &values, &arith, &ind);
+        }
+        AppS::Transaction {
+            bind,
+            assign,
+            mutable,
+            ret,
+            body,
+            falls_through,
+            tenant,
+        } => {
+            let head = match bind {
+                Some(n) if *assign => format!("{} = ", names::ident(n)),
+                Some(n) => format!(
+                    "let {}{} = ",
+                    if *mutable { "mut " } else { "" },
+                    names::ident(n)
+                ),
+                None if *ret != Ty::Null => "let _ = ".to_owned(),
+                None => String::new(),
+            };
+            let ty = match ret {
+                Ty::Null => "()".to_owned(),
+                other => rust_ty(other),
+            };
+            match tenant {
+                // stancl/tenancy's `tenancy()->central()` (v0.11): the block runs outside the
+                // tenant, on the central connection (`crate::bridge::central`).
+                Some(E::Console(c)) if matches!(**c, crate::body::console::ConsoleE::Central) => {
+                    let _ = writeln!(s, "{ind}{head}crate::bridge::central::<{ty}, _>(async {{");
+                }
+                // `Cache::remember*()` on the PHP app's own store (v0.12): the block runs on a miss
+                // and its value is stored (`crate::php_cache::remember`).
+                Some(E::Console(c))
+                    if matches!(**c, crate::body::console::ConsoleE::CacheRemember { .. }) =>
+                {
+                    let crate::body::console::ConsoleE::CacheRemember { key, ttl, array } = &**c
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let ttl = match ttl {
+                        Some(t) => format!("crate::php_cache::Ttl::Seconds({})", expr(t)),
+                        None => "crate::php_cache::Ttl::Forever".to_owned(),
+                    };
+                    let _ = writeln!(
+                        s,
+                        "{ind}{head}crate::php_cache::remember::<{ty}, _>(&{}, {ttl}, {array}, async || -> laravel::Result<{ty}> {{",
+                        super::console::key_of(key)
+                    );
+                }
+                // stancl/tenancy's `TenantRun::run`: the block runs in the tenant, with the
+                // tenant's connection for its queries (`crate::bridge::run_in`).
+                Some(t) => {
+                    let _ = writeln!(
+                        s,
+                        "{ind}{head}crate::bridge::run_in::<{ty}, _>(&({}).id.to_string(), async {{",
+                        expr(t)
+                    );
+                }
+                // The callback's queries on the default connection join the transaction
+                // (laravel-rust-database 0.1.5 `src/db/transaction.rs`, `run_once`).
+                None => {
+                    let _ = writeln!(
+                        s,
+                        "{ind}{head}laravel::db::transaction(async |_phrust_tx| -> laravel::Result<{ty}> {{"
+                    );
+                }
+            }
+            for b in body {
+                stmt(s, b, depth + 1);
+            }
+            if *falls_through {
+                let _ = writeln!(s, "{ind}    Ok(())");
+            }
+            let _ = writeln!(s, "{ind}}})\n{ind}.await?;");
+        }
+        AppS::Snapshot { var, field } => {
+            let v = names::ident(var);
+            let _ = writeln!(s, "{ind}let phrust_was_{v}_{field} = {v}.{field}.clone();");
+        }
+        AppS::SetField {
+            var,
+            field,
+            op,
+            value,
+        } => {
+            let _ = writeln!(s, "{ind}{}.{field} {op} {};", names::ident(var), top(value));
+        }
+        AppS::Save {
+            var,
+            model,
+            fields,
+            touch,
+            on_updated,
+            changes,
+        } => {
+            // Eloquent's `save()`: only when an attribute differs from its original
+            // (`isDirty()`), the changed ones and `updated_at` (`performUpdate`), then the
+            // `updated` observers.
+            let v = names::ident(var);
+            let dirty: Vec<String> = fields
+                .iter()
+                .map(|(f, c)| {
+                    super::upsert::differs(&format!("{v}.{f}"), &format!("phrust_was_{v}_{f}"), *c)
+                })
+                .collect();
+            // `getChanges()` for the `updated` observers (v0.12): a flag per compared field.
+            let dirty = match changes {
+                Some(_) => super::upsert::dirty_flags(s, &dirty, &ind),
+                None => dirty,
+            };
+            let _ = writeln!(s, "{ind}if {} {{", dirty.join(" || "));
+            let mut sets: Vec<String> = fields
+                .iter()
+                .map(|(f, _)| format!("{f}: {v}.{f}.clone()"))
+                .collect();
+            if let Some(now) = touch {
+                let _ = writeln!(s, "{ind}    let phrust_now = {};", top(now));
+                if changes.is_some() {
+                    let _ = writeln!(s, "{ind}    {}", super::upsert::touched(&v));
+                }
+                sets.push("updated_at: phrust_now.clone()".to_owned());
+            }
+            let _ = writeln!(
+                s,
+                "{ind}    laravel::model::update!({model}::query().filter({model}::id.eq({v}.id)) {{ {} }}).await?;",
+                sets.join(", ")
+            );
+            if touch.is_some() {
+                let _ = writeln!(s, "{ind}    {v}.updated_at = phrust_now;");
+            }
+            if let Some(c) = changes {
+                let _ = writeln!(s, "{ind}    {}", super::upsert::bind_changes(c));
+            }
+            for e in on_updated {
+                let _ = writeln!(s, "{ind}    let _ = {};", top(e));
+            }
+            let _ = writeln!(s, "{ind}}}");
+        }
+        AppS::Fill {
+            var,
+            model,
+            sets,
+            touch,
+            on_updated,
+            changes,
+        } => super::upsert::fill(s, var, model, sets, touch, on_updated, changes, &ind),
+        AppS::DraftNew(d) => super::upsert::draft_new(s, d, &ind),
+        AppS::DraftSave(d) => super::upsert::draft_save(s, d, &ind),
+        AppS::Refresh { var, model } => {
+            let v = names::ident(var);
+            let _ = writeln!(
+                s,
+                "{ind}{v}.clone_from(&{model}::query().filter({model}::id.eq({v}.id)).first_or_fail().await?);"
+            );
+        }
+        AppS::LetCreated {
+            name,
+            value,
+            mutable,
+        } => {
+            let n = names::ident(name);
+            let m = if *mutable { "mut " } else { "" };
+            match value {
+                E::App(a) => match &**a {
+                    // The block gives the model and whether it created it.
+                    AppE::Upsert(u) => {
+                        let _ = writeln!(
+                            s,
+                            "{ind}let ({m}{n}, phrust_created_{n}) = {};",
+                            super::upsert::upsert(u)
+                        );
+                    }
+                    AppE::Create { .. } => {
+                        let _ = writeln!(s, "{ind}let {m}{n} = {};", top(value));
+                        let _ = writeln!(s, "{ind}let phrust_created_{n} = true;");
+                    }
+                    _ => {
+                        let _ = writeln!(s, "{ind}let {m}{n} = {};", top(value));
+                    }
+                },
+                _ => {
+                    let _ = writeln!(s, "{ind}let {m}{n} = {};", top(value));
+                }
+            }
+        }
+        AppS::Dispatch {
+            path,
+            fields,
+            after_commit,
+            connection,
+            queue,
+            site,
+            tenant,
+        } => {
+            let mut parts: Vec<String> = fields
+                .iter()
+                .map(|(f, v)| format!("{f}: {}", top(v)))
+                .collect();
+            // stancl's `QueueTenancyBootstrapper`: the tenant the job is dispatched in, if any.
+            if *tenant {
+                parts.push("tenant_id: crate::bridge::current_tenant()".to_owned());
+            }
+            let job = if parts.is_empty() {
+                format!("{path} {{}}")
+            } else {
+                format!("{path} {{ {} }}", parts.join(", "))
+            };
+            let after = match after_commit {
+                Some(b) => format!("Some({b})"),
+                None => "None".to_owned(),
+            };
+            let opt = |o: &Option<String>| match o {
+                Some(v) => format!("Some({})", lit(v)),
+                None => "None".to_owned(),
+            };
+            let _ = writeln!(
+                s,
+                "{ind}crate::queueing::dispatch({job}, {after}, {}, {}, {}).await?;",
+                opt(connection),
+                opt(queue),
+                lit(site)
+            );
+        }
+        AppS::InTenant { tenant, body } => {
+            let _ = writeln!(
+                s,
+                "{ind}let (phrust_tenant, phrust_connection) = crate::bridge::tenant(&({}).id.to_string()).await?;",
+                expr(tenant)
+            );
+            let _ = writeln!(
+                s,
+                "{ind}return crate::bridge::in_tenant(phrust_tenant, phrust_connection, async move {{"
+            );
+            for b in body {
+                stmt(s, b, depth + 1);
+            }
+            let _ = writeln!(s, "{ind}}})\n{ind}.await;");
+        }
+        AppS::Try(t) => try_stmt(s, t, depth),
+        AppS::MustSome { var, method, body } => {
+            let v = names::ident(var);
+            let _ = writeln!(s, "{ind}match {v}.as_mut() {{\n{ind}    Some({v}) => {{");
+            for st in body {
+                stmt(s, st, depth + 2);
+            }
+            let _ = writeln!(
+                s,
+                "{ind}    }}\n{ind}    None => return Err(crate::php::must_some::<()>(None, {}).unwrap_err()),\n{ind}}}",
+                lit(method)
+            );
+        }
+        AppS::While { cond, body } => {
+            let _ = writeln!(s, "{ind}while {} {{", bare(&expr(cond)));
+            for b in body {
+                stmt(s, b, depth + 1);
+            }
+            let _ = writeln!(s, "{ind}}}");
+        }
+        AppS::ForEachJson(l) => {
+            let _ = writeln!(
+                s,
+                "{ind}for (phrust_key, phrust_item) in crate::php::foreach_entries(&{})? {{",
+                expr(&l.iter)
+            );
+            match &l.key {
+                Some(k) => {
+                    let _ = writeln!(
+                        s,
+                        "{ind}    #[allow(unused_mut, unused_variables)]\n{ind}    let mut {k} = phrust_key;"
+                    );
+                }
+                None => {
+                    let _ = writeln!(s, "{ind}    let _ = phrust_key;");
+                }
+            }
+            let _ = writeln!(
+                s,
+                "{ind}    #[allow(unused_mut, unused_variables)]\n{ind}    let mut {} = phrust_item;",
+                l.value
+            );
+            for b in &l.body {
+                stmt(s, b, depth + 1);
+            }
+            let _ = writeln!(s, "{ind}}}");
+        }
+    }
+}
+
+/// `try { .. } catch (..) { .. }`: the block runs in an `async` block whose error is what it
+/// threw; the catches test PHP's view of it in order (every catch ends by throwing or returning);
+/// an error none takes goes on up as it came. The variables the block declares come out of it.
+fn try_stmt(s: &mut String, t: &crate::body::try_::TryS, depth: usize) {
+    let ind = "    ".repeat(depth);
+    let names: Vec<String> = t.declared.iter().map(|(n, _)| n.clone()).collect();
+    let (pattern, tuple) = match names.as_slice() {
+        [] => ("()".to_owned(), "()".to_owned()),
+        [one] => (format!("(mut {one},)"), format!("({one},)")),
+        many => (
+            format!(
+                "({})",
+                many.iter()
+                    .map(|n| format!("mut {n}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            format!("({})", many.join(", ")),
+        ),
+    };
+    let err = &t.error;
+    let _ = writeln!(
+        s,
+        "{ind}#[allow(unused_mut)]\n{ind}let {pattern} = match async {{"
+    );
+    for b in &t.body {
+        stmt(s, b, depth + 1);
+    }
+    let _ = writeln!(
+        s,
+        "{ind}    Ok::<_, laravel::Error>({tuple})\n{ind}}}\n{ind}.await\n{ind}{{\n{ind}    Ok(phrust_value) => phrust_value,\n{ind}    Err({err}) => {{"
+    );
+    let models: Vec<String> = t
+        .models
+        .iter()
+        .map(|(rust, php)| format!("({}, {})", lit(rust), lit(php)))
+        .collect();
+    let _ = writeln!(
+        s,
+        "{ind}        let phrust_caught = crate::errors::Exception::caught(&{err}, &[{}]);",
+        models.join(", ")
+    );
+    for c in &t.catches {
+        let cond: Vec<String> = c
+            .classes
+            .iter()
+            .map(|class| format!("phrust_caught.is({})", lit(class)))
+            .collect();
+        let _ = writeln!(s, "{ind}        if {} {{", cond.join(" || "));
+        if let Some(v) = &c.var {
+            let _ = writeln!(
+                s,
+                "{ind}            #[allow(unused_variables)]\n{ind}            let {v} = phrust_caught.clone();"
+            );
+        }
+        for b in &c.body {
+            stmt(s, b, depth + 3);
+        }
+        let _ = writeln!(s, "{ind}        }}");
+    }
+    let _ = writeln!(s, "{ind}        return Err({err});\n{ind}    }}\n{ind}}};");
+}
+
+/// An exception as a value (`body_try.rs`).
+fn exc_expr(e: &crate::body::try_::ExcE) -> String {
+    use crate::body::try_::ExcE;
+    match e {
+        ExcE::New {
+            classes,
+            message,
+            props,
+            raise,
+        } => {
+            let classes: Vec<String> = classes.iter().map(|c| lit(c)).collect();
+            let props: Vec<String> = props
+                .iter()
+                .map(|(name, v)| format!("({}, {})", lit(name), top(v)))
+                .collect();
+            format!(
+                "crate::errors::Exception::{}(&[{}], {}, vec![{}])",
+                if *raise { "app" } else { "value" },
+                classes.join(", "),
+                top(message),
+                props.join(", ")
+            )
+        }
+        ExcE::Raise(x) => format!("({}).raise()", top(x)),
+        ExcE::Message(x) => format!("({}).message.clone()", expr(x)),
+        ExcE::Prop { of, name, int } => format!(
+            "({}).prop_{}({})",
+            expr(of),
+            if *int { "int" } else { "str" },
+            lit(name)
+        ),
+        ExcE::Is { of, class } => format!("({}).is({})", expr(of), lit(class)),
+    }
+}
+
+/// An app-level expression.
+pub fn app_expr(e: &AppE) -> String {
+    match e {
+        AppE::Call {
+            function,
+            args,
+            request,
+            locale,
+        } => {
+            let mut a = Vec::new();
+            if request.is_some() {
+                a.push("&mut request".to_owned());
+            }
+            if *locale {
+                a.push(format!("&{}", crate::body::LOCALE_VAR));
+            }
+            let by_ref = args
+                .iter()
+                .any(|x| matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })));
+            if !by_ref {
+                a.extend(args.iter().map(expr));
+                return format!("crate::app_code::{function}({}).await?", a.join(", "));
+            }
+            // The other arguments first (they may read the model), then the call with the
+            // model borrowed: PHP evaluates them left to right, and a variable has no effect.
+            let mut lets = String::new();
+            for (i, x) in args.iter().enumerate() {
+                if matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })) {
+                    a.push(expr(x));
+                } else {
+                    let _ = write!(lets, "let phrust_arg{i} = {}; ", top(x));
+                    a.push(format!("phrust_arg{i}"));
+                }
+            }
+            format!(
+                "{{ {lets}crate::app_code::{function}({}).await? }}",
+                a.join(", ")
+            )
+        }
+        AppE::Attribute { name, ty } => {
+            let rust = crate::body::app::attribute_rust(ty);
+            match ty {
+                Ty::Json => format!(
+                    "crate::http::middleware::attribute::<{rust}>(&request, {}).unwrap_or(serde_json::Value::Null)",
+                    lit(name)
+                ),
+                _ => format!(
+                    "crate::http::middleware::attribute::<{rust}>(&request, {})",
+                    lit(name)
+                ),
+            }
+        }
+        AppE::HasAttribute(name) => {
+            format!(
+                "crate::http::middleware::has_attribute(&request, {})",
+                lit(name)
+            )
+        }
+        AppE::Validated(path) => format!("request.validate::<{path}>().await?"),
+        AppE::ValidatedJson { path, keys } => {
+            let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
+            format!(
+                "{{\n        request.validate::<{path}>().await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
+                keys.join(", ")
+            )
+        }
+        AppE::PhpGuard { guard, ask } => {
+            let user = format!(
+                "crate::bridge::php_user_on(&request, {}).await?",
+                lit(guard)
+            );
+            match *ask {
+                "guest" => format!("{user}.is_none()"),
+                "id" => format!("{user}.map(|user| user.id).unwrap_or(serde_json::Value::Null)"),
+                _ => format!("{user}.is_some()"),
+            }
+        }
+        AppE::QueryParam(key) => {
+            format!(
+                "crate::http::middleware::query_text(&request, {})",
+                lit(key)
+            )
+        }
+        AppE::RouteParam(name) => format!("request.route({}).map(str::to_owned)", lit(name)),
+        AppE::ClientIp => "Some(request.ip().to_string())".to_owned(),
+        AppE::Url(path) => format!("laravel::url::to(&{})", expr(path)),
+        AppE::InputValue(key) => format!(
+            "crate::http::middleware::input_value(&mut request, {}).await?",
+            lit(key)
+        ),
+        AppE::RecordNew { ty, fields } => {
+            let fs: Vec<String> = fields
+                .iter()
+                .map(|(f, v)| format!("{f}: {}", expr(v)))
+                .collect();
+            format!("{ty} {{ {} }}", fs.join(", "))
+        }
+        AppE::RecordField { base, field } => format!("({}).{field}.clone()", expr(base)),
+        AppE::ClassDispatch { class, iface, arms } => {
+            use crate::body::app::DispatchArm;
+            let mut s = format!(
+                "{{\n        crate::php_rt::set_config(crate::php::php_config());\n        let phrust_class: String = {};\n        let phrust_obj: Box<dyn {}> = match phrust_class.trim_start_matches('\\\\').to_ascii_lowercase().as_str() {{\n",
+                expr(class),
+                super::services::class_path(iface)
+            );
+            for (k, arm) in arms {
+                match arm {
+                    DispatchArm::Build(c) => {
+                        let _ = writeln!(
+                            s,
+                            "            {} => Box::new({}::new().map_err(crate::errors::Exception::php)?),",
+                            lit(k),
+                            super::services::class_path(c)
+                        );
+                    }
+                    DispatchArm::Fail(class, message) => {
+                        let _ = writeln!(
+                            s,
+                            "            {} => return Err(crate::errors::Exception::php(crate::php_rt::Throwable::new({}, {}))),",
+                            lit(k),
+                            lit(class),
+                            lit(message)
+                        );
+                    }
+                }
+            }
+            s.push_str("            _ => return Err(crate::errors::Exception::php(crate::php_rt::Throwable::new(\"Illuminate\\\\Contracts\\\\Container\\\\BindingResolutionException\", format!(\"Target class [{}] does not exist.\", phrust_class)))),\n        };\n        phrust_obj\n    }");
+            s
+        }
+        AppE::Booted { class, booted } => format!(
+            "{{\n        crate::php_rt::set_config(crate::php::php_config());\n        {}::{}().map_err(crate::errors::Exception::php)?\n    }}",
+            super::services::class_path(class),
+            if *booted { "phrust_booted" } else { "new" }
+        ),
+        AppE::Exception(new) => exception_new(new),
+        AppE::Rethrow(error) => error.clone(),
+        AppE::Exc(x) => exc_expr(x),
+        AppE::Coll(c) => match &**c {
+            crate::body::loops::CollE::IsEmpty(l) => format!("({}).is_empty()", expr(l)),
+            crate::body::loops::CollE::IsNotEmpty(l) => format!("!({}).is_empty()", expr(l)),
+            crate::body::loops::CollE::Count(l) => format!("(({}).len() as i64)", expr(l)),
+        },
+        AppE::ModelColl(op) => model_coll(op),
+        AppE::GuardUser {
+            guard,
+            class,
+            in_request,
+        } => {
+            if *in_request {
+                format!(
+                    "crate::bridge::php_user_on(&request, {}).await?.map(|data| crate::bridge::GuardUser {{ class: {}, data }})",
+                    lit(guard),
+                    lit(class)
+                )
+            } else {
+                format!(
+                    "crate::bridge::guard_user({}, {}).await?",
+                    lit(guard),
+                    lit(class)
+                )
+            }
+        }
+        AppE::RawAttributes { var, attrs, when } => {
+            let v = names::ident(var);
+            let parts: Vec<String> = attrs
+                .iter()
+                .map(|(key, field, kind)| {
+                    let value = match *kind {
+                        "null" => "serde_json::Value::Null".to_owned(),
+                        "text" | "opt_text" => format!("serde_json::json!({v}.{field}.clone())"),
+                        "hashed" => format!("serde_json::json!({v}.{field}.as_str())"),
+                        "int" | "opt_int" | "bool" | "opt_bool" => {
+                            format!("serde_json::json!({v}.{field})")
+                        }
+                        "time" => format!(
+                            "serde_json::json!(crate::clock::php_format({v}.{field}, \"Y-m-d H:i:s\"))"
+                        ),
+                        "opt_time" => format!(
+                            "serde_json::json!({v}.{field}.map(|t| crate::clock::php_format(t, \"Y-m-d H:i:s\")))"
+                        ),
+                        "wall" => format!(
+                            "serde_json::json!(crate::php::wall_text({v}.{field}))"
+                        ),
+                        // The value as given (v0.11): `field` names the variable that holds it.
+                        "given_json" => format!("{}.clone()", names::ident(field)),
+                        // An array cast: PHP holds `json_encode()`'s text (v0.11).
+                        "json_cast" => {
+                            format!("serde_json::json!(crate::php::php_json_encode(&{v}.{field}))")
+                        }
+                        "opt_json_cast" => format!(
+                            "serde_json::json!({v}.{field}.as_ref().map(crate::php::php_json_encode))"
+                        ),
+                        _ => format!(
+                            "serde_json::json!({v}.{field}.map(crate::php::wall_text))"
+                        ),
+                    };
+                    let insert = format!("phrust_raw.insert({}.to_owned(), {value});", lit(key));
+                    match when.iter().find(|(k, _)| k == key) {
+                        Some((_, flag)) => format!("if {flag} {{ {insert} }}"),
+                        None => insert,
+                    }
+                })
+                .collect();
+            format!(
+                "{{ let mut phrust_raw = serde_json::Map::new(); {} serde_json::Value::Object(phrust_raw) }}",
+                parts.join(" ")
+            )
+        }
+        AppE::MatchSome {
+            var,
+            some,
+            none,
+            truthy_text,
+        } => {
+            if *truthy_text {
+                format!(
+                    "match {var}.clone() {{ Some({var}) if crate::php::text_truthy({var}.clone()) => {}, _ => {} }}",
+                    top(some),
+                    top(none)
+                )
+            } else {
+                format!(
+                    "match {var}.clone() {{ Some({var}) => {}, None => {} }}",
+                    top(some),
+                    top(none)
+                )
+            }
+        }
+        AppE::GuardUserGet { of, what, name } => match *what {
+            "key" => format!("({}).data.id.clone()", expr(of)),
+            "class" => format!("({}).class.to_owned()", expr(of)),
+            _ => format!("({}).attribute({})", expr(of), lit(name)),
+        },
+        // The client's IP of the request a function runs in (`src/request_context.rs`).
+        AppE::Php {
+            op: "context_ip", ..
+        } => "crate::request_context::ip()".to_owned(),
+        // A copy of a list variable a loop runs over.
+        AppE::Php { op: "cloned", args } if args.len() == 1 => {
+            format!("{}.clone()", expr(&args[0]))
+        }
+        // A model field the enclosing `if` checked against null (`T::narrowed_fields`).
+        AppE::Php {
+            op: "checked",
+            args,
+        } if args.len() == 1 => {
+            format!(
+                "({}).expect(\"checked against null above\")",
+                expr(&args[0])
+            )
+        }
+        // `ValidationException::withMessages([..])` (v0.12): laravel-rust's `InvalidInput` with
+        // the (field, message) pairs in order, as a 422 error.
+        AppE::Php {
+            op: "validation_error",
+            args,
+        } => {
+            let mut out = String::from(
+                "laravel::Error::new(422_u16, laravel::validation::InvalidInput::new()",
+            );
+            for pair in args.chunks(2) {
+                if let [field, message] = pair {
+                    let _ = write!(out, ".with({}, {})", expr(field), expr(message));
+                }
+            }
+            out.push(')');
+            out
+        }
+        AppE::Php { op, args } => {
+            let a: Vec<String> = args.iter().map(expr).collect();
+            let q = if FALLIBLE.contains(op) { "?" } else { "" };
+            format!("crate::php::{op}({}){q}", a.join(", "))
+        }
+        AppE::Related {
+            of,
+            of_optional,
+            target,
+            kind,
+            fk,
+            fk_nullable,
+            other,
+        } => {
+            let body = |o: &str| match kind {
+                RelationKind::BelongsTo => {
+                    if *fk_nullable {
+                        format!(
+                            "match {o}.{fk} {{ Some(key) => {target}::query().filter({target}::{other}.eq(key)).first().await?, None => None }}"
+                        )
+                    } else {
+                        format!(
+                            "{target}::query().filter({target}::{other}.eq({o}.{fk})).first().await?"
+                        )
+                    }
+                }
+                _ => format!(
+                    "{target}::query().filter({target}::{fk}.eq({o}.{other})).first().await?"
+                ),
+            };
+            if *of_optional {
+                format!(
+                    "match {} {{ Some(phrust_of) => {}, None => None }}",
+                    expr(of),
+                    body("phrust_of")
+                )
+            } else {
+                format!("{{ let phrust_of = {}; {} }}", expr(of), body("phrust_of"))
+            }
+        }
+        AppE::OptField {
+            of,
+            field,
+            nullable,
+            widen,
+        } => {
+            let mut s = format!("{}.map(|m| m.{field})", expr(of));
+            if *nullable {
+                s.push_str(".flatten()");
+            }
+            if *widen {
+                s.push_str(".map(i64::from)");
+            }
+            s
+        }
+        AppE::MustField {
+            of,
+            field,
+            widen,
+            copy: _,
+            nullable,
+        } => {
+            let read = format!("crate::php::must({}, {})?.{field}", expr(of), lit(field));
+            match (*widen, *nullable) {
+                (true, true) => format!("{read}.map(i64::from)"),
+                (true, false) => format!("i64::from({read})"),
+                _ => read,
+            }
+        }
+        AppE::Widen(x, nullable) => {
+            if *nullable {
+                format!("{}.map(i64::from)", expr(x))
+            } else {
+                format!("i64::from({})", expr(x))
+            }
+        }
+        AppE::Query(q) => query(q),
+        AppE::Loaded {
+            of,
+            of_optional,
+            field,
+            many,
+            wrap,
+        } => {
+            let read = |o: &str| {
+                if *many {
+                    format!("{o}.{field}.to_vec()")
+                } else if *wrap {
+                    format!("Some((*{o}.{field}).clone())")
+                } else {
+                    format!("(*{o}.{field}).clone()")
+                }
+            };
+            if *of_optional {
+                let body = read("phrust_of");
+                let body = if *many { format!("Some({body})") } else { body };
+                format!(
+                    "match {} {{ Some(phrust_of) => {body}, None => None }}",
+                    expr(of)
+                )
+            } else {
+                format!("{{ let phrust_of = {}; {} }}", expr(of), read("phrust_of"))
+            }
+        }
+        AppE::Create { model, fields } => {
+            let parts: Vec<String> = fields
+                .iter()
+                .map(|(f, v)| format!("{f}: {}", top(v)))
+                .collect();
+            format!(
+                "laravel::model::create!({model} {{ {}, .. }}).await?",
+                parts.join(", ")
+            )
+        }
+        AppE::Upsert(u) => super::upsert::upsert(u),
+        AppE::Column { value, col } => column(value, col),
+        // `&mut` for an owned model and for a `&mut` parameter alike.
+        AppE::RefMut { var, model } => format!(
+            "std::borrow::BorrowMut::<{model}>::borrow_mut(&mut {})",
+            names::ident(var)
+        ),
+        AppE::MapModels { list, var, body } => format!(
+            "{{ let mut phrust_out = Vec::new(); for {} in {} {{ phrust_out.push({}); }} serde_json::Value::Array(phrust_out) }}",
+            names::ident(var),
+            expr(list),
+            json(body)
+        ),
+        AppE::Fresh { model, of } => format!("{model}::find(({}).id).await?", expr(of)),
+        AppE::PreferredLanguage(list) => {
+            format!("crate::php::preferred_language(&request, {})", expr(list))
+        }
+        AppE::OptChain { of, body } => format!(
+            "match {} {{ Some(phrust_of) => Some({}), None => None }}",
+            expr(of),
+            expr(body)
+        ),
+        AppE::OptThen { of, body } => format!(
+            "match {} {{ Some(phrust_of) => {}, None => None }}",
+            expr(of),
+            expr(body)
+        ),
+        AppE::Clock { op, args } => match (*op, args.as_slice()) {
+            ("format", [at, E::Str(f)]) => {
+                format!("crate::clock::php_format({}, {})", expr(at), lit(f))
+            }
+            (op, args) => {
+                // Carbon's arithmetic (v0.12, `body_carbon.rs`) fails on a date jiff can't hold.
+                let q = if matches!(
+                    op,
+                    "add_months"
+                        | "sub_months"
+                        | "add_days"
+                        | "sub_days"
+                        | "diff_in_months"
+                        | "diff_in_days"
+                ) {
+                    "?"
+                } else {
+                    ""
+                };
+                let a: Vec<String> = args.iter().map(|x| bare(&expr(x)).to_owned()).collect();
+                format!("crate::clock::{op}({}){q}", a.join(", "))
+            }
+        },
+    }
+}
+
+/// A collection method (`body_coll.rs`): loops over `(key, model)` pairs, PHP's array rules on
+/// array values (`crate::php::coll_*`).
+fn model_coll(op: &crate::body::coll::CollOp) -> String {
+    use crate::body::coll::CollOp;
+    // The `(key, model)` pairs of a list or of keyed models, cloned (the source may be read again).
+    let pairs = |list: &E, keyed: bool| -> String {
+        if keyed {
+            format!("(&{}).iter().cloned()", expr(list))
+        } else {
+            format!(
+                "(&{}).iter().cloned().enumerate().map(|(phrust_i, phrust_m)| (serde_json::Value::from(phrust_i as i64), phrust_m))",
+                expr(list)
+            )
+        }
+    };
+    let key_let = |key_var: &Option<String>| -> String {
+        match key_var {
+            Some(k) => format!("let {k} = phrust_k.clone(); "),
+            None => String::new(),
+        }
+    };
+    match op {
+        CollOp::Filter {
+            list,
+            keyed,
+            var,
+            key_var,
+            cond,
+        } => match cond {
+            None => format!("{}.collect::<Vec<_>>()", pairs(list, *keyed)),
+            Some(c) => format!(
+                "{{ let mut phrust_out = Vec::new(); for (phrust_k, {var}) in {} {{ {}if {} {{ phrust_out.push((phrust_k, {var})); }} }} phrust_out }}",
+                pairs(list, *keyed),
+                key_let(key_var),
+                bare(&expr(c))
+            ),
+        },
+        CollOp::Values { list } => format!(
+            "(&{}).iter().map(|(_, phrust_m)| phrust_m.clone()).collect::<Vec<_>>()",
+            expr(list)
+        ),
+        CollOp::Map {
+            list,
+            keyed,
+            var,
+            key_var,
+            body,
+        } => format!(
+            "{{ let mut phrust_out = Vec::new(); for (phrust_k, {var}) in {} {{ {}phrust_out.push((phrust_k, {})); }} crate::php::keyed_array(phrust_out) }}",
+            pairs(list, *keyed),
+            key_let(key_var),
+            json(body)
+        ),
+        CollOp::MapBlock {
+            list,
+            keyed,
+            var,
+            key_var,
+            body,
+            ret,
+            falls_through,
+            value,
+        } => {
+            // The callback's statements in an async block whose output type is pinned
+            // (`crate::php::block`): its `return Ok(..)` ends the block, and a query in it is
+            // awaited where PHP runs it.
+            let mut b = String::new();
+            for st in body {
+                stmt(&mut b, st, 0);
+            }
+            if *falls_through {
+                b.push_str("Ok(serde_json::Value::Null)\n");
+            }
+            let ty = rust_ty(ret);
+            format!(
+                "{{ let mut phrust_out = Vec::new(); for (phrust_k, {var}) in {} {{ {}let phrust_v: {ty} = crate::php::block::<{ty}, _>(async {{\n{b}}}).await?; phrust_out.push((phrust_k, {})); }} crate::php::keyed_array(phrust_out) }}",
+                pairs(list, *keyed),
+                key_let(key_var),
+                json(value)
+            )
+        }
+        CollOp::KeyBy {
+            list,
+            keyed,
+            var,
+            key,
+        } => format!(
+            "crate::php::php_keyed({{ let mut phrust_out = Vec::new(); for (_, {var}) in {} {{ phrust_out.push(({}, {var})); }} phrust_out }})?",
+            pairs(list, *keyed),
+            json(key)
+        ),
+        CollOp::Get { list, key } => {
+            format!("crate::php::keyed_get(&{}, {})?", expr(list), json(key))
+        }
+        CollOp::First { list, keyed } => {
+            if *keyed {
+                format!(
+                    "(&{}).first().map(|(_, phrust_m)| phrust_m.clone())",
+                    expr(list)
+                )
+            } else {
+                format!("(&{}).first().cloned()", expr(list))
+            }
+        }
+        CollOp::Take { list, keyed, n } => {
+            if *n >= 0 {
+                format!("{}.take({n}).collect::<Vec<_>>()", pairs(list, *keyed))
+            } else {
+                format!(
+                    "{{ let phrust_all: Vec<_> = {}.collect(); let phrust_skip = phrust_all.len().saturating_sub({}); phrust_all.into_iter().skip(phrust_skip).collect::<Vec<_>>() }}",
+                    pairs(list, *keyed),
+                    n.unsigned_abs()
+                )
+            }
+        }
+        CollOp::JsonFilter(v) => format!("crate::php::coll_filter(&{})?", json(v)),
+        CollOp::JsonTake(v, n) => format!("crate::php::coll_take(&{}, {n})?", json(v)),
+        CollOp::JsonValues(v) => format!("crate::php::coll_values(&{})?", json(v)),
+        CollOp::JsonCount(v) => format!("crate::php::coll_count(&{})?", json(v)),
+        CollOp::FlatMap {
+            list,
+            keyed,
+            var,
+            key_var,
+            body,
+        } => format!(
+            "crate::php::coll_collapse({{ let mut phrust_out = Vec::new(); for ({}, {var}) in {} {{ {}phrust_out.push({}); }} phrust_out }})?",
+            if key_var.is_some() { "phrust_k" } else { "_" },
+            pairs(list, *keyed),
+            key_let(key_var),
+            json(body)
+        ),
+        CollOp::JsonMap {
+            list,
+            var,
+            key_var,
+            item,
+            body,
+        } => {
+            let conv = match *item {
+                "str" => "crate::php::strict_text(phrust_item)?",
+                _ => "phrust_item",
+            };
+            format!(
+                "{{ let mut phrust_out = Vec::new(); for (phrust_k, phrust_item) in crate::php::foreach_entries(&{})? {{ let {var} = {conv}; {}phrust_out.push((phrust_k, {})); }} crate::php::keyed_array(phrust_out) }}",
+                json(list),
+                key_let(key_var),
+                json(body)
+            )
+        }
+        CollOp::JsonUnique(v) => format!("crate::php::coll_unique(&{})?", json(v)),
+    }
+}
+
+/// Eager-load paths as laravel-rust descriptors: steps that share a first relation are one
+/// descriptor with its nested loads (`Post::comments.with((Comment::author, Comment::tags))`), several are a
+/// tuple.
+fn eager_tree(paths: &[Vec<(String, String)>]) -> String {
+    let mut firsts: Vec<(String, String)> = Vec::new();
+    for p in paths {
+        if let Some(head) = p.first()
+            && !firsts.contains(head)
+        {
+            firsts.push(head.clone());
+        }
+    }
+    let parts: Vec<String> = firsts
+        .iter()
+        .map(|(m, f)| {
+            let rest: Vec<Vec<(String, String)>> = paths
+                .iter()
+                .filter(|p| p.first() == Some(&(m.clone(), f.clone())) && p.len() > 1)
+                .map(|p| p[1..].to_vec())
+                .collect();
+            if rest.is_empty() {
+                format!("{m}::{f}")
+            } else {
+                format!("{m}::{f}.with({})", eager_tree(&rest))
+            }
+        })
+        .collect();
+    if parts.len() == 1 {
+        parts[0].clone()
+    } else {
+        format!("({})", parts.join(", "))
+    }
+}
+
+/// An expression without the parentheses around the whole of it (a condition of `if` or `while`,
+/// where rustc's `unused_parens` lint rejects them).
+fn bare(x: &str) -> &str {
+    let Some(inner) = x.strip_prefix('(').and_then(|r| r.strip_suffix(')')) else {
+        return x;
+    };
+    let mut depth = 0_i32;
+    for c in inner.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth < 0 {
+                    return x;
+                }
+            }
+            _ => {}
+        }
+    }
+    if depth == 0 { inner } else { x }
+}
+
+/// A value converted into a column's Rust type.
+fn column(value: &E, col: &ColTy) -> String {
+    let v = expr(value);
+    let conv = |x: &str| -> String {
+        match &col.ty {
+            FieldType::I32 => format!("crate::php::to_i32({x})?"),
+            FieldType::I16 => format!("crate::php::to_i16({x})?"),
+            FieldType::Text if col.encrypted => format!("crate::php::encrypt({x})?"),
+            FieldType::Timestamp | FieldType::DateTime => format!("crate::clock::db_time({x})"),
+            FieldType::Uuid => format!("crate::php::to_uuid({x})?"),
+            // PHP's `hashed` cast on set (v0.11): `Hash::make()` unless it is a hash already.
+            FieldType::PasswordHash => format!("crate::php::hashed_cast(&{x}).await?"),
+            _ => x.to_owned(),
+        }
+    };
+    if col.from_opt && col.ty == FieldType::PasswordHash {
+        return format!(
+            "match {v} {{ Some(phrust_text) => Some(crate::php::hashed_cast(&phrust_text).await?), None => None }}"
+        );
+    }
+    let needs_conv = matches!(
+        col.ty,
+        FieldType::I32 | FieldType::I16 | FieldType::Uuid | FieldType::PasswordHash
+    ) || (col.encrypted && col.ty == FieldType::Text);
+    if col.from_opt && matches!(col.ty, FieldType::Timestamp | FieldType::DateTime) {
+        return format!("{v}.map(crate::clock::db_time)");
+    }
+    if col.from_opt {
+        if needs_conv {
+            let inner = conv("v");
+            let inner = inner.trim_end_matches('?').to_owned();
+            return format!("{v}.map(|v| {inner}).transpose()?");
+        }
+        return v;
+    }
+    let c = conv(&v);
+    if col.nullable {
+        format!("Some({c})")
+    } else {
+        c
+    }
+}
+
+/// A query, run.
+fn query(q: &AppQuery) -> String {
+    let m = &q.model;
+    let mut s = format!("{m}::query()");
+    for (f, op, v) in &q.filters {
+        match *op {
+            "is_null" | "is_not_null" => {
+                let _ = write!(s, ".filter({m}::{f}.{op}())");
+            }
+            "is_in_text" | "is_not_in_text" => {
+                let method = if *op == "is_in_text" {
+                    "is_in"
+                } else {
+                    "is_not_in"
+                };
+                let _ = write!(
+                    s,
+                    ".filter({m}::{f}.{method}(crate::php::text_list({})?))",
+                    expr(v)
+                );
+            }
+            "is_in_i64" | "is_not_in_i64" | "is_in_i32" | "is_not_in_i32" | "is_in_i16"
+            | "is_not_in_i16" => {
+                let method = if op.starts_with("is_in") {
+                    "is_in"
+                } else {
+                    "is_not_in"
+                };
+                let list = format!("crate::php::int_list({})?", expr(v));
+                let list = match &op[op.len() - 3..] {
+                    "i32" => format!(
+                        "{list}.into_iter().map(crate::php::to_i32).collect::<laravel::Result<Vec<i32>>>()?"
+                    ),
+                    "i16" => format!(
+                        "{list}.into_iter().map(crate::php::to_i16).collect::<laravel::Result<Vec<i16>>>()?"
+                    ),
+                    _ => list,
+                };
+                let _ = write!(s, ".filter({m}::{f}.{method}({list}))");
+            }
+            "eq_raw" => {
+                let _ = write!(s, ".filter({m}::{f}.eq({}))", top(v));
+            }
+            op => {
+                let _ = write!(s, ".filter({m}::{f}.{op}({}))", top(v));
+            }
+        }
+    }
+    for group in &q.groups {
+        let clauses: Vec<String> = group
+            .iter()
+            .map(|(f, op, v)| match *op {
+                "is_null" | "is_not_null" => format!("{m}::{f}.{op}()"),
+                "eq_raw" => format!("{m}::{f}.eq({})", top(v)),
+                op => format!("{m}::{f}.{op}({})", top(v)),
+            })
+            .collect();
+        let _ = write!(s, ".filter({})", clauses.join(" | "));
+    }
+    for (f, desc) in &q.order {
+        if *desc {
+            let _ = write!(s, ".order_by({m}::{f}.desc())");
+        } else {
+            let _ = write!(s, ".order_by({m}::{f})");
+        }
+    }
+    if let Some(n) = q.limit {
+        let _ = write!(s, ".limit({n})");
+    }
+    if let Some(lock) = q.lock {
+        s.push_str(lock);
+    }
+    // v0.11: `with('a.b')` as laravel-rust's eager loads (one `where fk in (..)` query per
+    // relation, as Eloquent runs them).
+    if !q.with_rust.is_empty()
+        && matches!(
+            q.end,
+            QEnd::Get | QEnd::First | QEnd::FirstOrFail | QEnd::Find(..)
+        )
+    {
+        let _ = write!(s, ".with({})", eager_tree(&q.with_rust));
+    }
+    let run = match &q.end {
+        QEnd::Get => format!("{s}.get().await?"),
+        QEnd::First => format!("{s}.first().await?"),
+        QEnd::FirstOrFail => format!("{s}.first_or_fail().await?"),
+        QEnd::Count => format!("({s}.count().await? as i64)"),
+        QEnd::Exists => format!("{s}.exists().await?"),
+        QEnd::Find(k, fail) => {
+            let key = top(k);
+            if *fail {
+                format!("{s}.filter({m}::id.eq({key})).first_or_fail().await?")
+            } else {
+                format!("{s}.filter({m}::id.eq({key})).first().await?")
+            }
+        }
+        QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
+        // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
+        QEnd::Delete => format!("({s}.delete().await? as i64)"),
+        QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
+        QEnd::Update(sets) => {
+            let mut values = "laravel::db::Values::new()".to_owned();
+            for (f, v) in sets {
+                let _ = write!(values, ".set({m}::{f}.name(), {})", top(v));
+            }
+            format!("({s}.update_values({values}).await? as i64)")
+        }
+        QEnd::GetFields(fields) => {
+            let parts: Vec<String> = fields
+                .iter()
+                .map(|f| format!("{}: (row.{f})", lit(f)))
+                .collect();
+            format!(
+                "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| serde_json::json!({{ {} }})).collect::<Vec<_>>())",
+                parts.join(", ")
+            )
+        }
+    };
+    // Optional values compared with NOT NULL columns: no row matches null.
+    let mut run = run;
+    for (binding, value, _) in q.guards.iter().rev() {
+        let empty = match &q.end {
+            QEnd::Get => "Vec::new()".to_owned(),
+            QEnd::First | QEnd::Find(_, false) => "None".to_owned(),
+            QEnd::Count => "0_i64".to_owned(),
+            QEnd::Exists => "false".to_owned(),
+            QEnd::Pluck(_) | QEnd::GetFields(_) => "serde_json::json!([])".to_owned(),
+            QEnd::Delete | QEnd::Update(_) => "0_i64".to_owned(),
+            QEnd::PluckList(_) => "Vec::new()".to_owned(),
+            // PHP's `findOrFail(null)`: no row, its 404.
+            QEnd::FirstOrFail | QEnd::Find(_, true) => {
+                "return Err(crate::errors::Exception::http(404, String::new()))".to_owned()
+            }
+        };
+        run = format!(
+            "match {} {{ Some({binding}) => {run}, None => {empty} }}",
+            expr(value)
+        );
+    }
+    match &q.connection {
+        None => run,
+        Some(c) => {
+            let conn = match c.strip_prefix("config:") {
+                Some(key) => format!("crate::php::config_text({})?", lit(key)),
+                None => format!("{}.to_owned()", lit(c)),
+            };
+            format!(
+                "laravel::db::using_connection({conn}, async {{ Ok::<_, laravel::Error>({run}) }}).await?"
+            )
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn _unused(f: &AppFn) -> String {
+    call(f)
+}
+
+/// `crate::errors::Exception::app(..)` of one of the app's exceptions with literal arguments.
+fn exception_new(new: &crate::exceptions::ExcNew) -> String {
+    let value = |v: &crate::exceptions::ExcLit| match v {
+        crate::exceptions::ExcLit::Str(s) => format!("{}.to_owned()", lit(s)),
+        crate::exceptions::ExcLit::Int(n) => format!("{n}_i64"),
+    };
+    let classes: Vec<String> = new.classes.iter().map(|c| lit(c)).collect();
+    let props: Vec<String> = new
+        .props
+        .iter()
+        .map(|(p, v)| format!("({}, serde_json::Value::from({}))", lit(p), value(v)))
+        .collect();
+    format!(
+        "crate::errors::Exception::app(&[{}], {}, vec![{}])",
+        classes.join(", "),
+        new.message
+            .as_ref()
+            .map_or_else(|| "String::new()".to_owned(), value),
+        props.join(", ")
+    )
+}

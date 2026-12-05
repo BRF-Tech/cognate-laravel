@@ -1,0 +1,1904 @@
+{
+    "schema": "phrust.php-facts/1",
+    "generator": {
+        "package": "brf-tech/phrust",
+        "version": "0.0.1",
+        "phpstan": "2.3.7",
+        "larastan": "3.15.0",
+        "laravel": "13.45.0"
+    },
+    "types": {
+        "summary": {
+            "functions": 30,
+            "params": 18,
+            "params_mixed": 6,
+            "returns": 28,
+            "returns_mixed": 6,
+            "properties": 13,
+            "properties_mixed": 3,
+            "methods": 29,
+            "free_functions": 1,
+            "files": 11,
+            "models": 4,
+            "model_properties": 10,
+            "model_properties_mixed": 0,
+            "model_properties_unknown": 0
+        },
+        "files": [
+            {
+                "path": "app/Events/PostPublished.php",
+                "functions": 1,
+                "params": 1,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Http/Controllers/PostController.php",
+                "functions": 4,
+                "params": 3,
+                "params_mixed": 1,
+                "returns": 4,
+                "returns_mixed": 2,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Listeners/QueuePostDigest.php",
+                "functions": 1,
+                "params": 1,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Comment.php",
+                "functions": 2,
+                "params": 1,
+                "params_mixed": 1,
+                "returns": 2,
+                "returns_mixed": 1,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Post.php",
+                "functions": 8,
+                "params": 3,
+                "params_mixed": 1,
+                "returns": 8,
+                "returns_mixed": 1,
+                "properties": 2,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Tag.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/User.php",
+                "functions": 3,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 3,
+                "returns_mixed": 1,
+                "properties": 2,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Providers/AppServiceProvider.php",
+                "functions": 2,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 2,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Services/PostDigest.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Services/ReportService.php",
+                "functions": 6,
+                "params": 7,
+                "params_mixed": 2,
+                "returns": 5,
+                "returns_mixed": 1,
+                "properties": 6,
+                "properties_mixed": 3
+            },
+            {
+                "path": "app/helpers.php",
+                "functions": 1,
+                "params": 2,
+                "params_mixed": 1,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            }
+        ],
+        "symbols": [
+            {
+                "kind": "method",
+                "class": "App\\Events\\PostPublished",
+                "name": "__construct",
+                "file": "app/Events/PostPublished.php",
+                "line": 11,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "postId",
+                        "type": "int",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "int",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": null,
+                "return_native": null,
+                "return_phpdoc": null,
+                "return_mixed": null,
+                "return_mixed_kind": null,
+                "return_native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Events\\PostPublished",
+                "name": "postId",
+                "file": "app/Events/PostPublished.php",
+                "line": 11,
+                "visibility": "public",
+                "static": false,
+                "readonly": true,
+                "promoted": true,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "int",
+                "native": true,
+                "phpdoc": false,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": "int"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\PostController",
+                "name": "index",
+                "file": "app/Http/Controllers/PostController.php",
+                "line": 11,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Http\\JsonResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\JsonResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\PostController",
+                "name": "show",
+                "file": "app/Http/Controllers/PostController.php",
+                "line": 24,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array{title: string, comments: int}",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\PostController",
+                "name": "store",
+                "file": "app/Http/Controllers/PostController.php",
+                "line": 32,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\PostController",
+                "name": "legacy",
+                "file": "app/Http/Controllers/PostController.php",
+                "line": 44,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "id",
+                        "type": "mixed",
+                        "native": false,
+                        "phpdoc": false,
+                        "mixed": true,
+                        "mixed_kind": "implicit",
+                        "native_type": null,
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Listeners\\QueuePostDigest",
+                "name": "handle",
+                "file": "app/Listeners/QueuePostDigest.php",
+                "line": 9,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "event",
+                        "type": "App\\Events\\PostPublished",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Events\\PostPublished",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "void",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "void"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Comment",
+                "name": "fillable",
+                "file": "app/Models/Comment.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Comment",
+                "name": "post",
+                "file": "app/Models/Comment.php",
+                "line": 12,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Comment",
+                "name": "excerpt",
+                "file": "app/Models/Comment.php",
+                "line": 17,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "length",
+                        "type": "mixed",
+                        "native": false,
+                        "phpdoc": false,
+                        "mixed": true,
+                        "mixed_kind": "implicit",
+                        "native_type": null,
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Concerns\\HasSlug",
+                "name": "slug",
+                "file": "app/Models/Post.php",
+                "line": 9,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": true,
+                "context_class": "App\\Models\\Post",
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Post",
+                "name": "fillable",
+                "file": "app/Models/Post.php",
+                "line": 16,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Post",
+                "name": "casts",
+                "file": "app/Models/Post.php",
+                "line": 18,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "array<string, string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "author",
+                "file": "app/Models/Post.php",
+                "line": 26,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo<App\\Models\\User, $this(App\\Models\\Post)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "comments",
+                "file": "app/Models/Post.php",
+                "line": 31,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\HasMany",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\HasMany"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "scopePublished",
+                "file": "app/Models/Post.php",
+                "line": 39,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "query",
+                        "type": "Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Post>",
+                        "native": true,
+                        "phpdoc": true,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Database\\Eloquent\\Builder",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "void",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "void"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "titleUpper",
+                "file": "app/Models/Post.php",
+                "line": 44,
+                "visibility": "protected",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Casts\\Attribute",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Casts\\Attribute"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "summary",
+                "file": "app/Models/Post.php",
+                "line": 49,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "length",
+                        "type": "int",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "int",
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "wordCount",
+                "file": "app/Models/Post.php",
+                "line": 54,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "isRecent",
+                "file": "app/Models/Post.php",
+                "line": 59,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "now",
+                        "type": "mixed",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": true,
+                        "mixed_kind": "explicit",
+                        "native_type": "mixed",
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "bool",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "bool"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Tag",
+                "name": "fillable",
+                "file": "app/Models/Tag.php",
+                "line": 12,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Tag",
+                "name": "display",
+                "file": "app/Models/Tag.php",
+                "line": 14,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\User",
+                "name": "fillable",
+                "file": "app/Models/User.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\User",
+                "name": "hidden",
+                "file": "app/Models/User.php",
+                "line": 12,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\User",
+                "name": "casts",
+                "file": "app/Models/User.php",
+                "line": 17,
+                "visibility": "protected",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "array<string, string>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\User",
+                "name": "posts",
+                "file": "app/Models/User.php",
+                "line": 28,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\HasMany<App\\Models\\Post, $this(App\\Models\\User)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\HasMany"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\User",
+                "name": "displayName",
+                "file": "app/Models/User.php",
+                "line": 33,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Providers\\AppServiceProvider",
+                "name": "register",
+                "file": "app/Providers/AppServiceProvider.php",
+                "line": 13,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "void",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "void"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Providers\\AppServiceProvider",
+                "name": "boot",
+                "file": "app/Providers/AppServiceProvider.php",
+                "line": 18,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "void",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "void"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\PostDigest",
+                "name": "build",
+                "file": "app/Services/PostDigest.php",
+                "line": 15,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "list<array{title: string, author: string, comments: int}>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Services\\ReportService",
+                "name": "counts",
+                "file": "app/Services/ReportService.php",
+                "line": 10,
+                "visibility": "private",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "array<string, int>",
+                "native": true,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": "array"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Services\\ReportService",
+                "name": "cache",
+                "file": "app/Services/ReportService.php",
+                "line": 12,
+                "visibility": "private",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "mixed",
+                "native": false,
+                "phpdoc": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Services\\ReportService",
+                "name": "labels",
+                "file": "app/Services/ReportService.php",
+                "line": 17,
+                "visibility": "public",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Services\\ReportService",
+                "name": "extra",
+                "file": "app/Services/ReportService.php",
+                "line": 19,
+                "visibility": "public",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "mixed",
+                "native": true,
+                "phpdoc": false,
+                "mixed": true,
+                "mixed_kind": "explicit",
+                "native_type": "mixed"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\ReportService",
+                "name": "__construct",
+                "file": "app/Services/ReportService.php",
+                "line": 21,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "title",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "clock",
+                        "type": "mixed",
+                        "native": false,
+                        "phpdoc": false,
+                        "mixed": true,
+                        "mixed_kind": "implicit",
+                        "native_type": null,
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": null,
+                "return_native": null,
+                "return_phpdoc": null,
+                "return_mixed": null,
+                "return_mixed_kind": null,
+                "return_native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Services\\ReportService",
+                "name": "title",
+                "file": "app/Services/ReportService.php",
+                "line": 22,
+                "visibility": "private",
+                "static": false,
+                "readonly": true,
+                "promoted": true,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "string",
+                "native": true,
+                "phpdoc": false,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Services\\ReportService",
+                "name": "clock",
+                "file": "app/Services/ReportService.php",
+                "line": 23,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": true,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "mixed",
+                "native": false,
+                "phpdoc": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\ReportService",
+                "name": "add",
+                "file": "app/Services/ReportService.php",
+                "line": 26,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "key",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "by",
+                        "type": "int",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "int",
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "void",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "void"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\ReportService",
+                "name": "merge",
+                "file": "app/Services/ReportService.php",
+                "line": 35,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "rows",
+                        "type": "array<string, int>",
+                        "native": false,
+                        "phpdoc": true,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": null,
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "App\\Services\\ReportService",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "App\\Services\\ReportService"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\ReportService",
+                "name": "total",
+                "file": "app/Services/ReportService.php",
+                "line": 44,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "int",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "int"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\ReportService",
+                "name": "format",
+                "file": "app/Services/ReportService.php",
+                "line": 49,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "value",
+                        "type": "mixed",
+                        "native": false,
+                        "phpdoc": false,
+                        "mixed": true,
+                        "mixed_kind": "implicit",
+                        "native_type": null,
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "suffixes",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": true,
+                        "variadic": true,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Services\\ReportService",
+                "name": "toArray",
+                "file": "app/Services/ReportService.php",
+                "line": 57,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "array{title: string, total: int}",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "function",
+                "class": null,
+                "name": "fixture_money",
+                "file": "app/helpers.php",
+                "line": 4,
+                "params": [
+                    {
+                        "name": "amount",
+                        "type": "float|int",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "float|int",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "currency",
+                        "type": "mixed",
+                        "native": false,
+                        "phpdoc": false,
+                        "mixed": true,
+                        "mixed_kind": "implicit",
+                        "native_type": null,
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            }
+        ],
+        "model_properties": [
+            {
+                "class": "App\\Models\\Comment",
+                "name": "body",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Models/Comment.php",
+                    "line": 19
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "author",
+                "type": "App\\Models\\User|null",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 2,
+                "first": {
+                    "file": "app/Http/Controllers/PostController.php",
+                    "line": 17
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "body",
+                "type": "string|null",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 2,
+                "first": {
+                    "file": "app/Models/Post.php",
+                    "line": 51
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "comments",
+                "type": "Illuminate\\Database\\Eloquent\\Collection<int, Illuminate\\Database\\Eloquent\\Model>",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 2,
+                "first": {
+                    "file": "app/Http/Controllers/PostController.php",
+                    "line": 28
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "published_at",
+                "type": "Carbon\\Carbon|null",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 2,
+                "first": {
+                    "file": "app/Models/Post.php",
+                    "line": 61
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "title",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 5,
+                "first": {
+                    "file": "app/Http/Controllers/PostController.php",
+                    "line": 16
+                }
+            },
+            {
+                "class": "App\\Models\\Tag",
+                "name": "label",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Models/Tag.php",
+                    "line": 16
+                }
+            },
+            {
+                "class": "App\\Models\\Tag",
+                "name": "uses",
+                "type": "int<0, max>",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Models/Tag.php",
+                    "line": 16
+                }
+            },
+            {
+                "class": "App\\Models\\User",
+                "name": "email",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Models/User.php",
+                    "line": 35
+                }
+            },
+            {
+                "class": "App\\Models\\User",
+                "name": "name",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Models/User.php",
+                    "line": 35
+                }
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Comment",
+                "file": "app/Models/Comment.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Post",
+                "file": "app/Models/Post.php",
+                "line": 12,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Tag",
+                "file": "app/Models/Tag.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\User",
+                "file": "app/Models/User.php",
+                "line": 8,
+                "abstract": false
+            }
+        ]
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "/",
+                "name": "home",
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:6",
+                "wheres": {},
+                "order": 1
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/stats",
+                "name": "api.stats",
+                "action": "Closure",
+                "middleware": [
+                    "api"
+                ],
+                "path": "routes/api.php:6",
+                "wheres": {},
+                "order": 0
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "legacy/posts/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PostController@legacy",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {
+                    "id": "[0-9]+"
+                },
+                "order": 5
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "posts",
+                "name": "posts.index",
+                "action": "App\\Http\\Controllers\\PostController@index",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 2
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "posts",
+                "name": "posts.store",
+                "action": "App\\Http\\Controllers\\PostController@store",
+                "middleware": [
+                    "web",
+                    "auth"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 4
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "posts/{post}",
+                "name": "posts.show",
+                "action": "App\\Http\\Controllers\\PostController@show",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 3
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "storage/{path}",
+                "name": "storage.local",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 6
+            },
+            {
+                "domain": null,
+                "method": "PUT",
+                "uri": "storage/{path}",
+                "name": "storage.local.upload",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 7
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Comment",
+                "raw": {
+                    "class": "App\\Models\\Comment",
+                    "database": "sqlite",
+                    "table": "comments",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "post_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "body",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "post",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\Post"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "raw": {
+                    "class": "App\\Models\\Post",
+                    "database": "sqlite",
+                    "table": "posts",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "author_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "title",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "body",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "published_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "meta",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "array"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "title_upper",
+                            "type": null,
+                            "increments": false,
+                            "nullable": null,
+                            "default": null,
+                            "unique": null,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": false,
+                            "cast": "attribute"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "author",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\User"
+                        },
+                        {
+                            "name": "comments",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Comment"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Tag",
+                "raw": {
+                    "class": "App\\Models\\Tag",
+                    "database": "sqlite",
+                    "table": "tags",
+                    "policy": null,
+                    "attributes": [],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\User",
+                "raw": {
+                    "class": "App\\Models\\User",
+                    "database": "sqlite",
+                    "table": "users",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "email",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "email_verified_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "password",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": "hashed"
+                        },
+                        {
+                            "name": "remember_token",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "posts",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Post"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ],
+        "providers": [
+            "App\\Providers\\AppServiceProvider"
+        ],
+        "events": {
+            "events": {
+                "App\\Events\\PostPublished": [
+                    {
+                        "class": "App\\Listeners\\QueuePostDigest",
+                        "method": "handle",
+                        "queued": false
+                    },
+                    {
+                        "class": "App\\Listeners\\QueuePostDigest",
+                        "method": "handle",
+                        "queued": false
+                    }
+                ]
+            },
+            "wildcards": []
+        }
+    },
+    "lazy_loading": {
+        "recorded": true,
+        "violations": [
+            {
+                "model": "App\\Models\\Post",
+                "relation": "author",
+                "count": 2,
+                "sites": [
+                    {
+                        "file": "app/Services/PostDigest.php",
+                        "line": 22,
+                        "count": 2
+                    }
+                ]
+            },
+            {
+                "model": "App\\Models\\Post",
+                "relation": "comments",
+                "count": 2,
+                "sites": [
+                    {
+                        "file": "app/Services/PostDigest.php",
+                        "line": 23,
+                        "count": 2
+                    }
+                ]
+            }
+        ]
+    },
+    "errors": [],
+    "stages": {
+        "setup": {
+            "status": "ok",
+            "mode": "isolated",
+            "symlinks": 0,
+            "skipped_symlinks": [],
+            "env_from_example": true,
+            "env_keys": 31,
+            "env_values_blanked": 2,
+            "vendor": "installed",
+            "composer_require": [
+                "brf-tech/phrust:0.0.1"
+            ],
+            "with_all_dependencies": [],
+            "dropped_repositories": []
+        },
+        "phpstan": {
+            "status": "ok",
+            "level": null,
+            "paths": [
+                "app"
+            ],
+            "migration_paths": [
+                "database/migrations",
+                "database/tenant"
+            ],
+            "facts_from": "rule",
+            "app_errors": 0,
+            "app_errors_by_identifier": {},
+            "internal_errors": 0,
+            "general_errors": 0,
+            "symbols": 43,
+            "exit": 0
+        },
+        "migrate": {
+            "status": "ok"
+        },
+        "route:list": {
+            "status": "ok",
+            "routes": 8,
+            "router": 8,
+            "providers": 1,
+            "events": 1
+        },
+        "model:show": {
+            "status": "ok",
+            "model_source": "phpstan",
+            "models": 4,
+            "ok": 4,
+            "database_override": 0,
+            "failed": 0
+        },
+        "lazy_loading": {
+            "status": "ok",
+            "source": "tests",
+            "test_exit": 0,
+            "records": 4,
+            "invalid_records": 0
+        }
+    }
+}

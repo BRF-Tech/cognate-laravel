@@ -1,0 +1,27 @@
+[package]
+name = "cargo-phrust"
+description = "Phrust for Laravel CLI: audit and convert Laravel PHP apps to Laravel Rust (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities", "development-tools::cargo-plugins"]
+
+[[bin]]
+name = "cargo-phrust"
+path = "src/main.rs"
+
+[dependencies]
+phrust-audit = { path = "../phrust-audit", version = "0.0.1" }
+phrust-diff = { path = "../phrust-diff", version = "0.0.1" }
+phrust-gen = { path = "../phrust-gen", version = "0.0.1" }
+# `bridge generate`: the generator, and the client (without Laravel) to read a running app's schema.
+phrust-bridge-gen = { path = "../phrust-bridge-gen", version = "0.0.1" }
+phrust = { path = "../phrust", version = "0.0.1", default-features = false }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "net", "time"] }

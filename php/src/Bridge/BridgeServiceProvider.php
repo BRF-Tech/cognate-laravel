@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Phrust\Bridge;
+
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+use Phrust\Bridge\Callback\CallbackTransport;
+use Phrust\Bridge\Callback\CurlTransport;
+use Phrust\Bridge\Callback\EventCallbacks;
+use Phrust\Bridge\Console\SchemaCommand;
+use Phrust\Bridge\Context\Contexts;
+use Phrust\Bridge\Http\BridgeController;
+use Phrust\Bridge\Http\ForwardedRequests;
+use Phrust\Bridge\Http\VerifyBridgeRequest;
+use Phrust\Bridge\Queue\BridgeJob;
+use Throwable;
+
+/**
+ * Auto-discovered by Laravel. Adds the /_phrust routes only when `phrust-bridge.enabled` is on
+ * (PHRUST_BRIDGE_ENABLED=true), and the `phrust:schema` command either way.
+ *
+ * The routes run outside the `web` and `api` groups: no session, no CSRF, no auth middleware,
+ * only VerifyBridgeRequest. The bridge reads the raw body, so global middleware that edit input
+ * (TrimStrings, ConvertEmptyStringsToNull) can't change arguments.
+ *
+ * Forwarded requests (`/{prefix}/forward/...`, http_forward) are handled by ForwardedRequests,
+ * prepended to the kernel's global middleware: it restores the original request before routing,
+ * so the app's own routes and middleware handle it.
+ */
+final class BridgeServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/config/phrust-bridge.php', 'phrust-bridge');
+
+        $this->app->singleton(ServiceRegistry::class, fn ($app) => new ServiceRegistry(
+            array_values((array) $app['config']->get('phrust-bridge.services', [])),
+        ));
+        // Per request under Octane and FrankenPHP's worker mode: the entered contexts never
+        // outlive their request.
+        $this->app->scoped(Contexts::class);
+        $this->app->bindIf(CallbackTransport::class, CurlTransport::class);
+    }
+
+    public function boot(): void
+    {
+        // Queued calls (BridgeJob@call): the worker reads tries, timeout, backoff and the expiry
+        // from the payload, which takes them from the signed envelope. Once per application boot
+        // (a worker boots once); Laravel's test case clears these hooks after every test.
+        Queue::createPayloadUsing(static fn ($connection, $queue, array $payload): array => BridgeJob::payloadOptions($payload));
+
+        // Package events the Rust app listens to: always queued (see EventCallbacks).
+        $events = (array) $this->app['config']->get('phrust-bridge.callback.events', []);
+        if ($events !== []) {
+            EventCallbacks::register($this->app, $this->app->make(Dispatcher::class), $events);
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SchemaCommand::class]);
+            $this->publishes([
+                __DIR__.'/config/phrust-bridge.php' => $this->app->configPath('phrust-bridge.php'),
+            ], 'phrust-bridge-config');
+        }
+
+        if (! $this->app['config']->get('phrust-bridge.enabled')) {
+            return;
+        }
+
+        $prefix = trim((string) $this->app['config']->get('phrust-bridge.prefix', '_phrust'), '/');
+
+        if (! $this->app->routesAreCached()) {
+            Route::prefix($prefix)
+                ->middleware(VerifyBridgeRequest::class)
+                ->name('phrust.bridge.')
+                ->group(function (): void {
+                    Route::get('health', [BridgeController::class, 'health'])->name('health');
+                    Route::get('schema', [BridgeController::class, 'schema'])->name('schema');
+                    Route::post('call', [BridgeController::class, 'call'])->name('call');
+                    Route::post('auth/user', [BridgeController::class, 'authUser'])->name('auth.user');
+                    Route::post('session/write', [BridgeController::class, 'sessionWrite'])->name('session.write');
+                    Route::post('context/resolve', [BridgeController::class, 'resolveContext'])->name('context.resolve');
+                    Route::post('queue/dispatch', [BridgeController::class, 'dispatch'])->name('queue.dispatch');
+                    Route::post('batch', [BridgeController::class, 'batch'])->name('batch');
+                    // The PHP -> Rust callbacks live on the Rust side (`/_phrust/callback/{name}`).
+                });
+        }
+
+        // http_forward: before routing, so the forwarded request is routed by its original path.
+        $prepend = static function ($kernel): void {
+            if (method_exists($kernel, 'prependMiddleware')) {
+                $kernel->prependMiddleware(ForwardedRequests::class);
+            }
+        };
+        if ($this->app->resolved(HttpKernel::class)) {
+            $prepend($this->app->make(HttpKernel::class));
+        } else {
+            $this->app->afterResolving(HttpKernel::class, $prepend);
+        }
+
+        // Whatever fails on a bridge path before or around the controller (unknown endpoint,
+        // wrong method, maintenance mode, body too large) is answered in the bridge's format,
+        // without the message, file or trace that the default handler shows in debug mode.
+        $this->callAfterResolving(ExceptionHandler::class, function ($handler) use ($prefix): void {
+            if (method_exists($handler, 'renderable')) {
+                $handler->renderable(function (Throwable $e, $request) use ($prefix) {
+                    if ($request instanceof Request && ($request->is($prefix) || $request->is($prefix.'/*'))) {
+                        return Responder::fromThrowable($request, $e);
+                    }
+
+                    return null;
+                });
+            }
+        });
+    }
+}

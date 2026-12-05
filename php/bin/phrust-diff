@@ -1,0 +1,18 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// The recording side of `cargo phrust diff`. Runs from a clone, as vendor/bin/phrust-diff,
+// or with no Composer install at all: it needs only this package's own classes, and it
+// must not load the recorded app's classes into its own process.
+spl_autoload_register(static function (string $class): void {
+    if (str_starts_with($class, 'Phrust\\')) {
+        $file = __DIR__.'/../src/'.str_replace('\\', '/', substr($class, strlen('Phrust\\'))).'.php';
+        if (is_file($file)) {
+            require $file;
+        }
+    }
+});
+
+exit(Phrust\Diff\DiffCommand::main(array_slice($argv, 1)));

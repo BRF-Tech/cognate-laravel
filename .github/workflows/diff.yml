@@ -1,0 +1,117 @@
+name: diff
+
+# cargo phrust diff, end to end on the fixture app: record its feature tests, check the ActAs
+# replay shim's guarantees, replay on primary + secondary + an unmodified candidate copy (zero
+# differences), then on a candidate changed on purpose (the harness must catch it).
+# See docs/diff.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/phrust-diff/**'
+      - 'crates/cargo-phrust/**'
+      - 'php/src/Diff/**'
+      - 'php/src/Audit/Facts/**'
+      - 'php/bin/phrust-diff'
+      - 'php/tests/diff/**'
+      - 'php/tests/fixtures/diff-app/**'
+      - 'composer.json'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'docs/diff.md'
+      - '.github/workflows/diff.yml'
+  pull_request:
+    paths:
+      - 'crates/phrust-diff/**'
+      - 'crates/cargo-phrust/**'
+      - 'php/src/Diff/**'
+      - 'php/src/Audit/Facts/**'
+      - 'php/bin/phrust-diff'
+      - 'php/tests/diff/**'
+      - 'php/tests/fixtures/diff-app/**'
+      - 'composer.json'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'docs/diff.md'
+      - '.github/workflows/diff.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite:
+    name: diff (SQLite, PHP 8.3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          tools: composer
+          coverage: none
+          extensions: pdo_sqlite, sqlite3, mbstring
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: diff-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: diff-rust-${{ runner.os }}-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: diff-composer-${{ hashFiles('php/tests/fixtures/diff-app/composer.lock') }}
+          restore-keys: diff-composer-
+      - run: composer validate --strict --no-check-publish --working-dir=php/tests/fixtures/diff-app
+      - name: Lint
+        run: |
+          php -l php/bin/phrust-diff
+          find php/src/Diff php/tests/diff -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: PHP unit checks
+        run: php php/tests/diff/run.php
+      - name: Build cargo-phrust
+        run: cargo build -p cargo-phrust
+      - name: Record the fixture's feature tests
+        run: php php/bin/phrust-diff record php/tests/fixtures/diff-app --work-dir "$RUNNER_TEMP/diff-work" --out "$RUNNER_TEMP/diff-work/recording"
+      - name: Check the recording
+        run: |
+          php -r '$m = json_decode(file_get_contents($argv[1]), true); echo json_encode($m["summary"]), "\n"; exit($m["tests"]["exit"] === 0 && $m["summary"]["requests"] >= 12 && $m["summary"]["requests_with_recorder_errors"] === 0 ? 0 : 1);' "$RUNNER_TEMP/diff-work/recording/manifest.json"
+      - name: ActAs security checks
+        run: php php/tests/diff/security.php "$RUNNER_TEMP/diff-work"
+      - name: Smoke requests (GETs no test made) added to the recording
+        run: |
+          php php/bin/phrust-diff smoke "$RUNNER_TEMP/diff-work"
+          php php/tests/diff/check-smoke.php "$RUNNER_TEMP/diff-work/recording"
+      - name: Make two candidate copies, one changed on purpose
+        run: |
+          php php/bin/phrust-diff copy "$RUNNER_TEMP/diff-work" same
+          php php/bin/phrust-diff copy "$RUNNER_TEMP/diff-work" broken
+          php php/tests/diff/break-candidate.php "$RUNNER_TEMP/diff-work/copies/broken/app"
+      - name: Replay with an unmodified candidate (zero differences)
+        run: |
+          target/debug/cargo-phrust phrust diff "$RUNNER_TEMP/diff-work/recording" --candidate-app "$RUNNER_TEMP/diff-work/copies/same/app" --work "$RUNNER_TEMP/diff-out/same" --out "$RUNNER_TEMP/diff-out/same.json"
+          php php/tests/diff/check-report.php pass "$RUNNER_TEMP/diff-out/same.json"
+      - name: Replay with the broken candidate (the harness must catch it)
+        run: |
+          set +e
+          target/debug/cargo-phrust phrust diff "$RUNNER_TEMP/diff-work/recording" --candidate-app "$RUNNER_TEMP/diff-work/copies/broken/app" --work "$RUNNER_TEMP/diff-out/broken" --out "$RUNNER_TEMP/diff-out/broken.json"
+          code=$?
+          set -e
+          echo "exit code: $code"
+          test "$code" -eq 1
+          php php/tests/diff/check-report.php fail "$RUNNER_TEMP/diff-out/broken.json"
+      - name: Upload the reports and server logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diff-fixture
+          path: |
+            ${{ runner.temp }}/diff-out/**/*.json
+            ${{ runner.temp }}/diff-out/**/server.log
+            ${{ runner.temp }}/diff-work/recording/
+          if-no-files-found: ignore

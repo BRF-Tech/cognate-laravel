@@ -1,0 +1,8 @@
+{
+    "name": "phrust/catalog-braille",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Braille\\": "app/"
+        }
+    }
+}

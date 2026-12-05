@@ -1,0 +1,9 @@
+{
+    "name": "phrust/run-fixture",
+    "description": "A tiny Laravel app's sources for the generator's tests: a stancl/tenancy tenant's run() callback in a handler, and observers registered in a provider's loop over model classes. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

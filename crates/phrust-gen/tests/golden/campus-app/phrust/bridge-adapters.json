@@ -1,0 +1,53 @@
+{
+  "format": "phrust.bridge-adapters/1",
+  "namespace": "App\\Phrust\\Adapters",
+  "adapters": [
+    {
+      "service": "stancl_tenancy",
+      "class": "StanclTenancyAdapter",
+      "package": "stancl/tenancy",
+      "methods": [
+        {
+          "name": "campusFirstOrCreate",
+          "description": "`App\\Models\\Campus::firstOrCreate()->getKey()`, a write to a model of `stancl/tenancy` (its events run in PHP), as the app called it; the key of the row back.",
+          "source": "app/Console/Commands/OpenCampus.php:20",
+          "params": [
+            {
+              "name": "attributes",
+              "type": "array<string, string>"
+            },
+            {
+              "name": "values",
+              "type": "array<string, string>"
+            }
+          ],
+          "call": {
+            "on": {
+              "class": "App\\Models\\Campus"
+            },
+            "chain": [
+              {
+                "method": "firstOrCreate",
+                "args": [
+                  {
+                    "param": "attributes"
+                  },
+                  {
+                    "param": "values"
+                  }
+                ]
+              },
+              {
+                "method": "getKey"
+              }
+            ]
+          },
+          "returns": {
+            "kind": "value",
+            "type": "string"
+          }
+        }
+      ]
+    }
+  ]
+}

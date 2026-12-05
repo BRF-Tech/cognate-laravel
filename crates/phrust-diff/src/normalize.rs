@@ -1,0 +1,415 @@
+//! Normalizers: rewrite what legitimately differs between two runs of the same app, before
+//! anything is compared.
+//!
+//! - timestamps: ISO-8601 / SQL datetimes become `YYYY-MM-DDTHH:MM:SSZ` (UTC, fractional
+//!   seconds dropped), or `<timestamp>` in `mask` mode;
+//! - CSRF tokens (`<meta name="csrf-token">`, `_token` inputs and keys, `XSRF-TOKEN`) and the
+//!   session cookie become `<csrf>` / `<session>`;
+//! - Laravel encrypted payloads (`eyJpdiI6...`, random IV every time) become `<encrypted>`;
+//! - JSON key order: objects are compared as maps, never as text;
+//! - morph aliases: a string equal to a morph-mapped class name becomes its alias;
+//! - per-target literals: the target's app path, storage path and `127.0.0.1:<port>`;
+//! - Laravel's health page (`/up`): the render time it prints ("Response rendered in 12ms.",
+//!   `Illuminate/Foundation/resources/health-up.blade.php:38`, `microtime(true) - LARAVEL_START`)
+//!   becomes `<ms>`, only in an HTML body that carries that page's own heading and sentence;
+//! - user rules: `[[replace]]` regexes from the configuration file.
+//!
+//! Auto-increment id shifts are handled where rows are paired (`compare::id_map`).
+
+use std::collections::BTreeMap;
+
+use regex::{Captures, Regex};
+use serde_json::{Map, Value};
+
+use crate::config::{Config, Timestamps};
+use crate::time::{days_from_civil, format_utc};
+
+pub const CSRF: &str = "<csrf>";
+pub const SESSION: &str = "<session>";
+pub const ENCRYPTED: &str = "<encrypted>";
+
+const CSRF_KEYS: &[&str] = &["_token", "csrf_token", "csrfToken", "csrf", "xsrf_token"];
+
+pub struct Normalizer {
+    timestamps: Timestamps,
+    /// FQCN => alias
+    morph: BTreeMap<String, String>,
+    session_cookie: Option<String>,
+    /// The candidate's own session cookie name (`candidate_session_cookie`).
+    candidate_session_cookie: Option<String>,
+    /// Requests run at the recorded time (`clock = "recorded"`).
+    recorded_clock: bool,
+    timestamp: Regex,
+    encrypted: Regex,
+    html_csrf: Vec<Regex>,
+    /// The health page's heading (`health-up.blade.php:32`), one of its two markers.
+    health_heading: Regex,
+    /// The health page's render time (`health-up.blade.php:38`).
+    health_timing: Regex,
+    tag_gap: Regex,
+    spaces: Regex,
+    replace: Vec<(Regex, String)>,
+}
+
+/// The other marker of Laravel's health page (`health-up.blade.php:35`).
+const HEALTH_RECEIVED: &str = "HTTP request received.";
+
+/// What the health page's render time becomes.
+pub const HEALTH_TIMING: &str = "Response rendered in <ms>ms.";
+
+/// What one target writes that another doesn't, and how to spell it the same.
+#[derive(Debug, Clone, Default)]
+pub struct Literals(pub Vec<(String, String)>);
+
+impl Literals {
+    pub fn apply(&self, text: &str) -> String {
+        let mut out = text.to_owned();
+        for (from, to) in &self.0 {
+            if !from.is_empty() && out.contains(from.as_str()) {
+                out = out.replace(from.as_str(), to);
+            }
+        }
+        out
+    }
+}
+
+impl Normalizer {
+    pub fn new(
+        config: &Config,
+        morph_map: &BTreeMap<String, String>,
+        session_cookie: Option<String>,
+    ) -> Self {
+        Normalizer {
+            timestamps: config.compare.timestamps,
+            morph: morph_map
+                .iter()
+                .map(|(alias, class)| (class.clone(), alias.clone()))
+                .collect(),
+            session_cookie,
+            candidate_session_cookie: config.compare.candidate_session_cookie.clone(),
+            recorded_clock: config.compare.clock == crate::config::Clock::Recorded,
+            timestamp: Regex::new(
+                r"(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:[.,](\d{1,9}))?(Z|[+-]\d{2}:?\d{2}|\s?UTC)?",
+            )
+            .expect("timestamp regex"),
+            encrypted: Regex::new(r"eyJpdiI6[A-Za-z0-9+/=%_-]+").expect("encrypted regex"),
+            html_csrf: vec![
+                Regex::new(r#"(<meta\s+name=["']csrf-token["']\s+content=["'])[^"']*"#).expect("csrf meta"),
+                Regex::new(r#"(name=["']_token["'][^>]*?value=["'])[^"']*"#).expect("csrf input"),
+                Regex::new(r#"(value=["'])[^"']*(["'][^>]*?name=["']_token["'])"#).expect("csrf input reversed"),
+                Regex::new(r#"(["'](?:_token|csrf_?[tT]oken|csrf)["']\s*:\s*["'])[^"']*"#).expect("csrf json"),
+            ],
+            health_heading: Regex::new(r"<h2[^>]*>\s*Application (?:up|experiencing problems)\s*</h2>")
+                .expect("health heading regex"),
+            health_timing: Regex::new(r"Response rendered in \d+ms\.").expect("health timing regex"),
+            tag_gap: Regex::new(r">\s*<").expect("tag regex"),
+            spaces: Regex::new(r"\s+").expect("space regex"),
+            replace: config
+                .replace
+                .iter()
+                .filter_map(|r| Regex::new(&r.pattern).ok().map(|re| (re, r.with.clone())))
+                .collect(),
+        }
+    }
+
+    /// A string value: literals, user rewrites, encrypted payloads, timestamps, morph aliases.
+    pub fn string(&self, text: &str, literals: &Literals) -> String {
+        if let Some(alias) = self.morph.get(text) {
+            return alias.clone();
+        }
+        let mut out = literals.apply(text);
+        for (re, with) in &self.replace {
+            out = re.replace_all(&out, with.as_str()).into_owned();
+        }
+        out = self.encrypted.replace_all(&out, ENCRYPTED).into_owned();
+        out = self.timestamps(&out);
+        out
+    }
+
+    pub fn timestamps(&self, text: &str) -> String {
+        if self.timestamps == Timestamps::Off || !self.timestamp.is_match(text) {
+            return text.to_owned();
+        }
+        self.timestamp
+            .replace_all(text, |c: &Captures<'_>| match self.timestamps {
+                Timestamps::Mask => "<timestamp>".to_owned(),
+                _ => canonical(c).unwrap_or_else(|| c[0].to_owned()),
+            })
+            .into_owned()
+    }
+
+    /// A JSON value, recursively. Values under CSRF keys become `<csrf>`.
+    pub fn value(&self, value: &Value, literals: &Literals) -> Value {
+        match value {
+            Value::String(s) => Value::String(self.string(s, literals)),
+            Value::Array(a) => Value::Array(a.iter().map(|v| self.value(v, literals)).collect()),
+            Value::Object(o) => Value::Object(
+                o.iter()
+                    .map(|(k, v)| {
+                        let v = if CSRF_KEYS.contains(&k.as_str()) && v.is_string() {
+                            Value::String(CSRF.to_owned())
+                        } else {
+                            self.value(v, literals)
+                        };
+                        (k.clone(), v)
+                    })
+                    .collect::<Map<String, Value>>(),
+            ),
+            other => other.clone(),
+        }
+    }
+
+    /// An HTML or text body as normalized lines: CSRF tokens masked, one tag per line,
+    /// whitespace collapsed, empty lines dropped.
+    pub fn text_lines(&self, text: &str, literals: &Literals, html: bool) -> Vec<String> {
+        let mut out = text.to_owned();
+        for re in &self.html_csrf {
+            out = re
+                .replace_all(&out, |c: &Captures<'_>| {
+                    format!("{}{CSRF}{}", &c[1], c.get(2).map_or("", |m| m.as_str()))
+                })
+                .into_owned();
+        }
+        out = self.string(&out, literals);
+        if html {
+            out = self.health_page(&out);
+            out = self.tag_gap.replace_all(&out, ">\n<").into_owned();
+        }
+        out.lines()
+            .map(|l| self.spaces.replace_all(l.trim(), " ").into_owned())
+            .filter(|l| !l.is_empty())
+            .collect()
+    }
+
+    /// Laravel's health page (`/up`) prints how long it took to render
+    /// (`Illuminate/Foundation/resources/health-up.blade.php:38`: `round((microtime(true) -
+    /// LARAVEL_START) * 1000)`), which differs from run to run. The noise baseline can't be
+    /// trusted with it: the route usually has one request, and primary and secondary often render
+    /// in the same millisecond. So that sentence becomes [`HEALTH_TIMING`], only in an HTML body
+    /// that also carries the page's own heading and its "HTTP request received." line; the same
+    /// sentence anywhere else is compared as it is.
+    fn health_page(&self, html: &str) -> String {
+        if !html.contains(HEALTH_RECEIVED) || !self.health_heading.is_match(html) {
+            return html.to_owned();
+        }
+        self.health_timing
+            .replace_all(html, HEALTH_TIMING)
+            .into_owned()
+    }
+
+    /// A `Set-Cookie` value as (name, normalized value and attributes). The value of the
+    /// session and XSRF cookies, and any encrypted value, is masked; `expires` is dropped and a
+    /// positive `max-age` becomes `<lifetime>`.
+    pub fn set_cookie(&self, header: &str, literals: &Literals) -> (String, String) {
+        let mut parts = header.split(';').map(str::trim);
+        let first = parts.next().unwrap_or("");
+        let (name, value) = first.split_once('=').unwrap_or((first, ""));
+        // The candidate's own session cookie is the session cookie.
+        let name = match (&self.candidate_session_cookie, &self.session_cookie) {
+            (Some(c), Some(s)) if c == name => s.as_str(),
+            _ => name,
+        };
+        let deleted = value.is_empty() || value == "deleted";
+        let value = if Some(name) == self.session_cookie.as_deref() {
+            SESSION.to_owned()
+        } else if name.eq_ignore_ascii_case("XSRF-TOKEN") {
+            CSRF.to_owned()
+        } else {
+            let decoded = percent_decode(value);
+            self.string(&decoded, literals)
+        };
+        let mut attrs: Vec<String> = parts
+            .filter(|a| !a.is_empty() && !a.to_ascii_lowercase().starts_with("expires="))
+            .map(|a| {
+                let a = a.to_ascii_lowercase();
+                // Max-Age counts down from a frozen (recorded) clock in real seconds: keep only
+                // whether the cookie lives on or is being deleted.
+                match a.strip_prefix("max-age=") {
+                    Some(n) if n.trim().parse::<i64>().is_ok_and(|n| n > 0) => {
+                        "max-age=<lifetime>".to_owned()
+                    }
+                    // At the recorded time PHP computes a live cookie's expiry from its frozen
+                    // clock, so `Max-Age` (against the real time) comes out 0. Only a cookie
+                    // being deleted (no value, or `deleted`) is a deletion then.
+                    Some(n) if self.recorded_clock && !deleted && n.trim() == "0" => {
+                        "max-age=<lifetime>".to_owned()
+                    }
+                    _ => a,
+                }
+            })
+            .collect();
+        attrs.sort();
+        let mut out = value;
+        for a in attrs {
+            out.push_str("; ");
+            out.push_str(&a);
+        }
+        (name.to_owned(), out)
+    }
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+            && let Ok(b) = u8::from_str_radix(hex, 16)
+        {
+            out.push(b);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `YYYY-MM-DDTHH:MM:SSZ` in UTC; a timestamp without an offset is taken as UTC.
+fn canonical(c: &Captures<'_>) -> Option<String> {
+    let num = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<i64>().ok());
+    let (y, mo, d, h, mi, s) = (num(1)?, num(2)?, num(3)?, num(4)?, num(5)?, num(6)?);
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || s > 60 {
+        return None;
+    }
+    let offset = match c.get(8).map(|m| m.as_str().trim()) {
+        None | Some("Z") | Some("UTC") => 0,
+        Some(o) => {
+            let sign = if o.starts_with('-') { -1 } else { 1 };
+            let digits: String = o.chars().filter(char::is_ascii_digit).collect();
+            let hours: i64 = digits.get(0..2)?.parse().ok()?;
+            let minutes: i64 = digits.get(2..4).unwrap_or("00").parse().ok()?;
+            sign * (hours * 3600 + minutes * 60)
+        }
+    };
+    let days = days_from_civil(y, mo as u32, d as u32);
+    Some(format_utc(days * 86_400 + h * 3600 + mi * 60 + s - offset))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn normalizer(toml: &str) -> Normalizer {
+        let config = Config::parse(toml).unwrap();
+        let mut morph = BTreeMap::new();
+        morph.insert("post".to_owned(), "App\\Models\\Post".to_owned());
+        Normalizer::new(&config, &morph, Some("app_session".to_owned()))
+    }
+
+    #[test]
+    fn canonical_timestamps() {
+        let n = normalizer("");
+        assert_eq!(
+            n.timestamps("2026-12-02T10:00:00.000000Z"),
+            "2026-12-02T10:00:00Z"
+        );
+        assert_eq!(n.timestamps("2026-12-02 10:00:00"), "2026-12-02T10:00:00Z");
+        assert_eq!(
+            n.timestamps("at 2026-12-02T13:00:00.5+03:00!"),
+            "at 2026-12-02T10:00:00Z!"
+        );
+        assert_eq!(
+            n.timestamps("2026-12-31T23:30:00-01:00"),
+            "2027-01-01T00:30:00Z"
+        );
+        assert_eq!(n.timestamps("2026-12-02"), "2026-12-02");
+        assert_eq!(n.timestamps("2026-13-02 10:00:00"), "2026-13-02 10:00:00");
+        let m = normalizer("[compare]\ntimestamps = \"mask\"\n");
+        assert_eq!(m.timestamps("x 2026-12-02 10:00:00.123"), "x <timestamp>");
+        let off = normalizer("[compare]\ntimestamps = \"off\"\n");
+        assert_eq!(
+            off.timestamps("2026-12-02 10:00:00.123"),
+            "2026-12-02 10:00:00.123"
+        );
+    }
+
+    #[test]
+    fn json_csrf_morph_literals_and_rules() {
+        let n = normalizer("[[replace]]\npattern = \"req_[0-9]+\"\nwith = \"<req>\"\n");
+        let lit = Literals(vec![("/tmp/a/app".to_owned(), "<app>".to_owned())]);
+        let v = n.value(
+            &json!({"_token": "abc", "type": "App\\Models\\Post", "path": "/tmp/a/app/x.php", "id": "req_42", "n": 1, "e": "eyJpdiI6IkFCQyIsInZhbHVlIjoiIn0="}),
+            &lit,
+        );
+        assert_eq!(
+            v,
+            json!({"_token": "<csrf>", "type": "post", "path": "<app>/x.php", "id": "<req>", "n": 1, "e": "<encrypted>"})
+        );
+    }
+
+    #[test]
+    fn the_health_pages_render_time_only() {
+        let n = normalizer("");
+        let l = Literals::default();
+        let page = |ms: u32| {
+            format!(
+                "<h2 class=\"text-xl\">Application up</h2><p>\n HTTP request received.\n\n Response rendered in {ms}ms.\n</p>"
+            )
+        };
+        let lines = n.text_lines(&page(7), &l, true);
+        assert!(lines.contains(&HEALTH_TIMING.to_owned()), "{lines:?}");
+        assert_eq!(lines, n.text_lines(&page(1234), &l, true));
+        // Without the page's own markers, or outside HTML, the sentence stays.
+        let elsewhere = "<h2>Application up</h2><p>Response rendered in 7ms.</p>";
+        assert!(
+            n.text_lines(elsewhere, &l, true)
+                .contains(&"<p>Response rendered in 7ms.</p>".to_owned())
+        );
+        assert!(
+            n.text_lines(&page(7), &l, false)
+                .contains(&"Response rendered in 7ms.".to_owned())
+        );
+    }
+
+    #[test]
+    fn html_lines() {
+        let n = normalizer("");
+        let html = "<html><head><meta name=\"csrf-token\" content=\"tok1\">\n</head>\n<body>  <form><input type=\"hidden\" name=\"_token\" value=\"tok2\" autocomplete=\"off\"><p>Hi   there</p></form></body></html>";
+        let lines = n.text_lines(html, &Literals::default(), true);
+        assert!(lines.contains(&"<meta name=\"csrf-token\" content=\"<csrf>\">".to_owned()));
+        assert!(
+            lines.contains(
+                &"<input type=\"hidden\" name=\"_token\" value=\"<csrf>\" autocomplete=\"off\">"
+                    .to_owned()
+            )
+        );
+        assert!(lines.contains(&"<p>Hi there</p>".to_owned()));
+        assert!(!lines.iter().any(String::is_empty));
+    }
+
+    #[test]
+    fn cookies() {
+        let n = normalizer("");
+        let lit = Literals::default();
+        assert_eq!(
+            n.set_cookie("app_session=eyJpdiI6abc; expires=Wed, 02 Dec 2026 12:00:00 GMT; Max-Age=7200; path=/; httponly; samesite=lax", &lit),
+            ("app_session".to_owned(), "<session>; httponly; max-age=<lifetime>; path=/; samesite=lax".to_owned())
+        );
+        assert_eq!(
+            n.set_cookie("XSRF-TOKEN=abc; path=/", &lit).1,
+            "<csrf>; path=/"
+        );
+        assert_eq!(
+            n.set_cookie(
+                "remember=; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/",
+                &lit
+            )
+            .1,
+            "; max-age=0; path=/"
+        );
+        // At the recorded time a live cookie's Max-Age=0 is the frozen clock's, not a deletion.
+        assert_eq!(
+            n.set_cookie("theme=dark; Max-Age=0; path=/", &lit).1,
+            "dark; max-age=<lifetime>; path=/"
+        );
+        assert_eq!(
+            n.set_cookie("theme=dark%20mode; path=/", &lit).1,
+            "dark mode; path=/"
+        );
+    }
+}

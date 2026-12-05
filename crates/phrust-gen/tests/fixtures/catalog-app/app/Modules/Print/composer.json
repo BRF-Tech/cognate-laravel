@@ -1,0 +1,8 @@
+{
+    "name": "phrust/catalog-print",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Print\\": "app/"
+        }
+    }
+}

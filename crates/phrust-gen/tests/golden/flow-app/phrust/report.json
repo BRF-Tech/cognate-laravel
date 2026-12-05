@@ -1,0 +1,410 @@
+{
+  "schema": "phrust.generate/1",
+  "generator": {
+    "name": "phrust-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "phrust.php-facts/1",
+      "generated_at": "2026-12-03T00:00:00Z"
+    },
+    "database": {
+      "driver": "pgsql",
+      "schemas": [
+        "public"
+      ],
+      "tables": 4,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 19,
+    "by_status": {
+      "generated": 16,
+      "partial": 3
+    },
+    "by_kind": {
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "function": {
+        "generated": 3
+      },
+      "handler": {
+        "generated": 2
+      },
+      "input": {
+        "generated": 1
+      },
+      "lang": {
+        "generated": 1
+      },
+      "middleware": {
+        "generated": 2
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 3,
+        "partial": 1
+      },
+      "route": {
+        "generated": 2
+      },
+      "service": {
+        "partial": 1
+      }
+    }
+  },
+  "routes": {
+    "total": 2,
+    "registered": 2,
+    "complete": 2,
+    "body_only": 0,
+    "stub_categories": {},
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 9,
+    "methods_translated": 8,
+    "expressions_total": 398,
+    "expressions_translated": 289
+  },
+  "lang": {
+    "locales": [],
+    "groups": 0,
+    "lines": 0,
+    "json_lines": 0,
+    "locale": "env('APP_LOCALE', 'en')",
+    "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
+    "uses": 1
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Client",
+      "status": "generated",
+      "file": "src/models/client.rs",
+      "source": "app/Models/Client.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Holder",
+      "status": "generated",
+      "file": "src/models/holder.rs",
+      "source": "app/Models/Holder.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Permit",
+      "status": "generated",
+      "file": "src/models/permit.rs",
+      "source": "app/Models/Permit.php",
+      "details": {
+        "fields": 10,
+        "relations": 2
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Visit",
+      "status": "partial",
+      "reasons": [
+        "`stamp` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Visit.php",
+          "evidence": "`stamp` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        }
+      ],
+      "file": "src/models/visit.rs",
+      "source": "app/Models/Visit.php",
+      "details": {
+        "fields": 10,
+        "relations": 2
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/0001_01_01_000000_phrust_base_schema.rs",
+      "details": {
+        "tables": 4,
+        "views": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/visits/{visit}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/AdmitController.php:29",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/visits/{visit}",
+        "php": "App\\Http\\Controllers\\AdmitController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/visits",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/AdmitController.php:14",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/visits",
+        "php": "App\\Http\\Controllers\\AdmitController@store"
+      }
+    },
+    {
+      "kind": "middleware",
+      "id": "middleware:App\\Http\\Middleware\\LocaleFromQuery",
+      "status": "generated",
+      "reasons": [
+        "`handle()` translated"
+      ],
+      "file": "src/http/middleware/locale_from_query.rs",
+      "source": "app/Http/Middleware/LocaleFromQuery.php:14"
+    },
+    {
+      "kind": "middleware",
+      "id": "middleware:App\\Http\\Middleware\\ResolveClient",
+      "status": "generated",
+      "reasons": [
+        "`handle()` translated"
+      ],
+      "file": "src/http/middleware/resolve_client.rs",
+      "source": "app/Http/Middleware/ResolveClient.php:12"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AdmitController@show",
+      "status": "generated",
+      "file": "src/http/handlers/admit_controller.rs",
+      "source": "app/Http/Controllers/AdmitController.php:29",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AdmitController@store",
+      "status": "generated",
+      "file": "src/http/handlers/admit_controller.rs",
+      "source": "app/Http/Controllers/AdmitController.php:14",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 37
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:AdmitStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-1` (fixture at 2026-12-03): left to the route's middleware (App\\Http\\Middleware\\ResolveClient)"
+      ],
+      "file": "src/http/inputs/admit_controller_inputs.rs",
+      "source": "app/Http/Controllers/AdmitController.php:18",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:settings",
+      "status": "generated",
+      "file": "src/lang/mod.rs",
+      "source": "config/app.php",
+      "details": {
+        "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
+        "locale": "env('APP_LOCALE', 'en')"
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\PermitDesk",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Phrust\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Services/PermitDesk.php:13",
+          "evidence": "`App\\Models\\Visit`: an app class that isn't translated as a service (a model or another unit)"
+        }
+      ],
+      "file": "src/services/services.rs",
+      "source": "app/Services/PermitDesk.php:11",
+      "details": {
+        "expressions": 104,
+        "expressions_translated": 0,
+        "methods": 2,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "src/errors.rs",
+      "source": "bootstrap/app.php:17",
+      "details": {
+        "render_callbacks": 1
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\AdmitController::summary",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Http/Controllers/AdmitController.php:37",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "rust": "admit_controller_summary"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\DeskController::requireScope",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Http/Controllers/DeskController.php:11",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "rust": "desk_controller_require_scope"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Services\\PermitDesk::admit",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Services/PermitDesk.php:13",
+      "details": {
+        "expressions": 104,
+        "expressions_translated": 104,
+        "rust": "permit_desk_admit"
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "decided": [
+    {
+      "unit": "input:AdmitStoreInput",
+      "decision": "D-1",
+      "answer": "middleware",
+      "middleware": [
+        "App\\Http\\Middleware\\ResolveClient"
+      ],
+      "by": "fixture",
+      "at": "2026-12-03"
+    }
+  ],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "encrypted cast",
+      "count": 1,
+      "first": "app/Models/Visit.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "parameter or return type",
+      "count": 1,
+      "first": "app/Services/PermitDesk.php:13"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

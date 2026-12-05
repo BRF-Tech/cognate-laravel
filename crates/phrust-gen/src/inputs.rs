@@ -1,0 +1,620 @@
+//! Validated inputs: an inline `$request->validate([...])` becomes a `#[laravel::input]`
+//! struct. Who may submit it comes from the route's middleware; when it can't be derived, the
+//! struct denies and the question goes to `needs_decision`. `anyone` is never a default.
+
+use std::collections::BTreeSet;
+
+use crate::ir::{self, Authorization, InputType, Presence, Rule};
+use crate::names;
+use crate::php::{self, Expr};
+
+/// One `validate()` call found in a body.
+#[derive(Debug, Clone)]
+pub struct ValidateCall {
+    pub line: u32,
+    pub rules: Expr,
+    /// The variable the result is assigned to (`$data = $request->validate(...)`).
+    pub assigned_to: Option<String>,
+}
+
+/// Every `$request->validate([...])` / `request()->validate([...])` in a body, in order.
+pub fn validate_calls(body: &[php::Stmt]) -> Vec<ValidateCall> {
+    let mut out = Vec::new();
+    collect_validate_calls(body, &mut out);
+    out
+}
+
+/// The statements of a block, nested blocks flattened: a `validate()` inside an `if` is found at
+/// its own statement's line.
+fn collect_validate_calls(body: &[php::Stmt], out: &mut Vec<ValidateCall>) {
+    for s in body {
+        match s {
+            php::Stmt::If {
+                branches,
+                otherwise,
+                ..
+            } => {
+                for (_, b) in branches {
+                    collect_validate_calls(b, out);
+                }
+                if let Some(o) = otherwise {
+                    collect_validate_calls(o, out);
+                }
+                continue;
+            }
+            php::Stmt::Foreach { body, .. } | php::Stmt::While { body, .. } => {
+                collect_validate_calls(body, out);
+                continue;
+            }
+            php::Stmt::Try {
+                body,
+                catches,
+                finally,
+                ..
+            } => {
+                collect_validate_calls(body, out);
+                for c in catches {
+                    collect_validate_calls(&c.body, out);
+                }
+                if let Some(f) = finally {
+                    collect_validate_calls(f, out);
+                }
+                continue;
+            }
+            _ => {}
+        }
+        collect_validate_call(s, out);
+    }
+}
+
+fn collect_validate_call(s: &php::Stmt, out: &mut Vec<ValidateCall>) {
+    {
+        let line = s.line();
+        let mut assigned: Option<(String, *const Expr)> = None;
+        if let php::Stmt::Expr(_, Expr::Assign { target, value, .. }) = s
+            && let Expr::Var(v) = &**target
+        {
+            assigned = Some((v.clone(), &**value as *const Expr));
+        }
+        php::visit_stmt(s, &mut |e| {
+            if let Expr::MethodCall {
+                object,
+                method,
+                args,
+                ..
+            } = e
+                && method == "validate"
+                && is_request(object)
+                && let Some(rules) = Expr::positional(args, 0)
+            {
+                let assigned_to = assigned
+                    .as_ref()
+                    .filter(|(_, p)| std::ptr::eq(*p, e))
+                    .map(|(v, _)| v.clone());
+                out.push(ValidateCall {
+                    line,
+                    rules: rules.clone(),
+                    assigned_to,
+                });
+            }
+        });
+    }
+}
+
+/// `$request`, `$this->request`, `request()`.
+pub fn is_request(e: &Expr) -> bool {
+    match e {
+        Expr::Var(v) => v == "request",
+        Expr::Call(name, args) => name == "request" && args.is_empty(),
+        _ => false,
+    }
+}
+
+/// The input struct for one validate call, or why it can't be generated.
+pub fn input(
+    name: String,
+    php: String,
+    source: String,
+    call: &ValidateCall,
+    auth: Authorization,
+) -> Result<ir::Input, String> {
+    let Expr::Array(items) = &call.rules else {
+        return Err("the rules aren't an array literal".to_owned());
+    };
+    let mut fields = Vec::new();
+    let mut untranslated = Vec::new();
+    let mut taken = BTreeSet::new();
+    for item in items {
+        let Some(Expr::Str(key)) = &item.key else {
+            return Err("a rule key that isn't a string literal".to_owned());
+        };
+        if key.contains('.') || key.contains('*') {
+            untranslated.push(format!(
+                "`{key}`: nested and list rules (dot keys) aren't generated yet"
+            ));
+            continue;
+        }
+        let rules: Vec<String> = match &item.value {
+            Expr::Str(s) => s
+                .split('|')
+                .map(str::to_owned)
+                .filter(|s| !s.is_empty())
+                .collect(),
+            Expr::Array(list) => {
+                let mut out = Vec::new();
+                for r in list {
+                    match &r.value {
+                        Expr::Str(s) => out.push(s.clone()),
+                        other => untranslated
+                            .push(format!("`{key}`: a rule object ({})", describe(other))),
+                    }
+                }
+                out
+            }
+            other => {
+                untranslated.push(format!("`{key}`: rules given as {}", describe(other)));
+                continue;
+            }
+        };
+        let field = field(key, &rules, &mut untranslated);
+        let fname = names::unique(names::ident(key), &mut taken);
+        fields.push(ir::InputField {
+            key: (fname != *key).then(|| key.clone()),
+            name: fname,
+            ..field
+        });
+    }
+    Ok(ir::Input {
+        name,
+        php,
+        source,
+        fields,
+        auth,
+        untranslated,
+    })
+}
+
+fn describe(e: &Expr) -> String {
+    match e {
+        Expr::New { class, .. } => format!("new {}", names::basename(class)),
+        Expr::StaticCall { class, method, .. } => format!("{}::{method}()", names::basename(class)),
+        Expr::Closure(_) => "a closure".to_owned(),
+        Expr::Var(v) => format!("${v}"),
+        _ => "an expression".to_owned(),
+    }
+}
+
+fn field(key: &str, rules: &[String], untranslated: &mut Vec<String>) -> ir::InputField {
+    let names: Vec<(&str, Option<&str>)> = rules
+        .iter()
+        .map(|r| match r.split_once(':') {
+            Some((n, a)) => (n.trim(), Some(a)),
+            None => (r.trim(), None),
+        })
+        .collect();
+    let has = |n: &str| names.iter().any(|(r, _)| *r == n);
+    let ty = if has("integer") || has("int") {
+        InputType::Int
+    } else if has("numeric") || has("decimal") {
+        InputType::Float
+    } else if has("boolean") || has("bool") {
+        InputType::Bool
+    } else if has("array") || has("list") {
+        InputType::List
+    } else if has("file") || has("image") || has("mimes") || has("mimetypes") {
+        InputType::File
+    } else {
+        InputType::Text
+    };
+    let presence = match (has("required"), has("nullable"), has("sometimes")) {
+        (true, true, _) => Presence::PresentNullable,
+        (true, false, _) => Presence::Required,
+        (false, true, _) => Presence::Nullable,
+        (false, false, _) => Presence::Sometimes,
+    };
+    let mut out = Vec::new();
+    let num = |a: Option<&str>| a.and_then(|a| a.trim().parse::<f64>().ok());
+    let int = |a: Option<&str>| a.and_then(|a| a.trim().parse::<u64>().ok());
+    let list = |a: Option<&str>| -> Vec<String> {
+        a.map(|a| {
+            a.split(',')
+                .map(|s| s.trim().trim_matches('"').to_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+    };
+    for (rule, arg) in names {
+        let r = match (rule, ty.clone()) {
+            ("required", _) => Some(Rule::Required),
+            (
+                "nullable" | "sometimes" | "string" | "integer" | "int" | "numeric" | "boolean"
+                | "bool" | "array" | "file",
+                _,
+            ) => None,
+            ("bail", _) => Some(Rule::Bail),
+            ("present", _) => Some(Rule::Present),
+            ("filled", _) => Some(Rule::Filled),
+            ("max", InputType::Text) => int(arg).map(Rule::MaxLength),
+            ("min", InputType::Text) => int(arg).map(Rule::MinLength),
+            ("max", InputType::Int | InputType::Float) => num(arg).map(Rule::MaxValue),
+            ("min", InputType::Int | InputType::Float) => num(arg).map(Rule::MinValue),
+            ("max", InputType::List) => int(arg).map(Rule::MaxItems),
+            ("min", InputType::List) => int(arg).map(Rule::MinItems),
+            ("max", InputType::File) => int(arg).map(Rule::MaxSizeKb),
+            ("between", InputType::Int | InputType::Float) => {
+                let v = list(arg);
+                match (
+                    v.first().and_then(|a| a.parse().ok()),
+                    v.get(1).and_then(|a| a.parse().ok()),
+                ) {
+                    (Some(a), Some(b)) => Some(Rule::Between(a, b)),
+                    _ => None,
+                }
+            }
+            ("between", InputType::Text) => {
+                let v = list(arg);
+                match (
+                    v.first().and_then(|a| a.parse().ok()),
+                    v.get(1).and_then(|a| a.parse().ok()),
+                ) {
+                    (Some(a), Some(b)) => {
+                        out.push(Rule::MinLength(a));
+                        Some(Rule::MaxLength(b))
+                    }
+                    _ => None,
+                }
+            }
+            ("in", _) => Some(Rule::OneOf(list(arg))),
+            ("not_in", _) => Some(Rule::NotOneOf(list(arg))),
+            ("email", _) => {
+                if arg.is_some() {
+                    untranslated.push(format!(
+                        "`{key}`: email validation modes ({})",
+                        arg.unwrap_or_default()
+                    ));
+                }
+                Some(Rule::Email)
+            }
+            ("url", _) if arg.is_none() => Some(Rule::Url),
+            ("uuid", _) if arg.is_none() => Some(Rule::Uuid),
+            ("ulid", _) => Some(Rule::Ulid),
+            ("ip", _) => Some(Rule::Ip),
+            ("ipv4", _) => Some(Rule::Ipv4),
+            ("ipv6", _) => Some(Rule::Ipv6),
+            ("json", _) => Some(Rule::Json),
+            ("alpha", _) => Some(if arg == Some("ascii") {
+                Rule::Ascii
+            } else {
+                Rule::Alpha
+            })
+            .inspect(|_| {
+                if arg == Some("ascii") {
+                    out.push(Rule::Alpha);
+                }
+            }),
+            ("alpha_num", _) => Some(Rule::AlphaNum),
+            ("alpha_dash", _) => Some(Rule::AlphaDash),
+            ("ascii", _) => Some(Rule::Ascii),
+            ("lowercase", _) => Some(Rule::Lowercase),
+            ("uppercase", _) => Some(Rule::Uppercase),
+            ("hex_color", _) => Some(Rule::HexColor),
+            ("mac_address", _) => Some(Rule::MacAddress),
+            ("timezone", _) if arg.is_none() => Some(Rule::Timezone),
+            ("date", _) => {
+                untranslated.push(format!(
+                    "`{key}`: PHP's `date` accepts anything strtotime() parses; Laravel Rust's `date` takes a calendar date (YYYY-MM-DD)"
+                ));
+                Some(Rule::Date)
+            }
+            ("date_format", _) => arg.and_then(php_date_format).map(Rule::DateFormat),
+            ("regex", _) => arg.and_then(php_regex).map(Rule::Regex),
+            ("not_regex", _) => arg.and_then(php_regex).map(Rule::NotRegex),
+            ("confirmed", _) if arg.is_none() => Some(Rule::Confirmed),
+            ("same", _) => arg.map(|a| Rule::Same(names::ident(a))),
+            ("different", _) => arg.map(|a| Rule::Different(names::ident(a))),
+            ("accepted", _) if arg.is_none() => Some(Rule::Accepted),
+            ("declined", _) if arg.is_none() => Some(Rule::Declined),
+            ("digits", _) => int(arg).map(Rule::Digits),
+            ("digits_between", _) => {
+                let v = list(arg);
+                match (
+                    v.first().and_then(|a| a.parse().ok()),
+                    v.get(1).and_then(|a| a.parse().ok()),
+                ) {
+                    (Some(a), Some(b)) => Some(Rule::DigitsBetween(a, b)),
+                    _ => None,
+                }
+            }
+            ("starts_with", _) => Some(Rule::StartsWith(list(arg))),
+            ("ends_with", _) => Some(Rule::EndsWith(list(arg))),
+            ("gt", _) => arg.map(|a| Rule::Gt(names::ident(a))),
+            ("gte", _) => arg.map(|a| Rule::Gte(names::ident(a))),
+            ("lt", _) => arg.map(|a| Rule::Lt(names::ident(a))),
+            ("lte", _) => arg.map(|a| Rule::Lte(names::ident(a))),
+            ("after", _) if arg == Some("today") => Some(Rule::AfterToday),
+            ("after_or_equal", _) if arg == Some("today") => Some(Rule::TodayOrAfter),
+            ("before", _) if arg == Some("today") => Some(Rule::BeforeToday),
+            ("before_or_equal", _) if arg == Some("today") => Some(Rule::TodayOrBefore),
+            ("after", _) if arg.is_some_and(is_field) => arg.map(|a| Rule::After(names::ident(a))),
+            ("after_or_equal", _) if arg.is_some_and(is_field) => {
+                arg.map(|a| Rule::AfterOrEqual(names::ident(a)))
+            }
+            ("before", _) if arg.is_some_and(is_field) => {
+                arg.map(|a| Rule::Before(names::ident(a)))
+            }
+            ("before_or_equal", _) if arg.is_some_and(is_field) => {
+                arg.map(|a| Rule::BeforeOrEqual(names::ident(a)))
+            }
+            ("distinct", InputType::List) => Some(Rule::Distinct),
+            ("exists", _) => table_rule(arg, key).map(|(t, c)| Rule::Exists(t, c)),
+            ("unique", _) => {
+                let parts = list(arg);
+                if parts.len() > 2 {
+                    untranslated.push(format!(
+                        "`{key}`: unique with an ignored row ({})",
+                        arg.unwrap_or_default()
+                    ));
+                    None
+                } else {
+                    table_rule(arg, key).map(|(t, c)| Rule::Unique(t, c))
+                }
+            }
+            _ => None,
+        };
+        match r {
+            Some(r) => out.push(r),
+            None if matches!(
+                rule,
+                "nullable"
+                    | "sometimes"
+                    | "string"
+                    | "integer"
+                    | "int"
+                    | "numeric"
+                    | "boolean"
+                    | "bool"
+                    | "array"
+                    | "file"
+            ) => {}
+            None => untranslated.push(format!(
+                "`{key}`: `{}{}`",
+                rule,
+                arg.map(|a| format!(":{a}")).unwrap_or_default()
+            )),
+        }
+    }
+    ir::InputField {
+        name: String::new(),
+        key: None,
+        ty,
+        presence,
+        rules: out,
+    }
+}
+
+fn is_field(a: &str) -> bool {
+    !a.is_empty()
+        && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !["today", "tomorrow", "yesterday", "now"].contains(&a)
+        && !a.chars().next().is_some_and(|c| c.is_ascii_digit())
+}
+
+/// `exists:table,column` / `unique:connection.table` -> (table, column).
+fn table_rule(arg: Option<&str>, key: &str) -> Option<(String, String)> {
+    let mut parts = arg?.split(',');
+    let table = parts.next()?.trim();
+    if table.contains('.') || table.contains('\\') {
+        return None;
+    }
+    let column = parts
+        .next()
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && *c != "NULL")
+        .unwrap_or(key);
+    Some((table.to_owned(), column.to_owned()))
+}
+
+/// A PHP `regex:/.../flags` pattern as a Rust regex, if the regex crate accepts it.
+fn php_regex(arg: &str) -> Option<String> {
+    let delim = arg.chars().next()?;
+    if delim.is_alphanumeric() || delim == '\\' {
+        return None;
+    }
+    let close = match delim {
+        '(' => ')',
+        '{' => '}',
+        '[' => ']',
+        '<' => '>',
+        d => d,
+    };
+    let end = arg.rfind(close)?;
+    if end == 0 {
+        return None;
+    }
+    let body = &arg[delim.len_utf8()..end];
+    let flags = &arg[end + close.len_utf8()..];
+    let mut inline = String::new();
+    for f in flags.chars() {
+        match f {
+            'i' | 'm' | 's' | 'x' => inline.push(f),
+            'u' | 'D' => {}
+            _ => return None,
+        }
+    }
+    let pattern = if inline.is_empty() {
+        body.to_owned()
+    } else {
+        format!("(?{inline}){body}")
+    };
+    regex::Regex::new(&pattern).ok().map(|_| pattern)
+}
+
+/// PHP `date_format:Y-m-d` -> strftime `%Y-%m-%d`.
+fn php_date_format(arg: &str) -> Option<String> {
+    let mut out = String::new();
+    for c in arg.chars() {
+        out.push_str(match c {
+            'Y' => "%Y",
+            'y' => "%y",
+            'm' => "%m",
+            'd' => "%d",
+            'H' => "%H",
+            'i' => "%M",
+            's' => "%S",
+            'j' => "%-d",
+            'n' => "%-m",
+            'G' => "%-H",
+            'D' => "%a",
+            'M' => "%b",
+            'A' => "%p",
+            'P' => "%:z",
+            'O' => "%z",
+            '-' | '/' | ':' | ' ' | '.' | ',' | 'T' => {
+                out.push(c);
+                continue;
+            }
+            _ => return None,
+        });
+    }
+    Some(out)
+}
+
+/// Who may submit the input, from the middleware of the routes that reach the method.
+pub fn authorization(routes: &[(String, Vec<String>)]) -> Authorization {
+    let mut kinds = BTreeSet::new();
+    let mut derived = Vec::new();
+    for (label, middleware) in routes {
+        let auth: Vec<&String> = middleware
+            .iter()
+            .filter(|m| {
+                let m = m.as_str();
+                m == "auth"
+                    || m.starts_with("auth:")
+                    || m.ends_with("\\Authenticate")
+                    || m.contains("Middleware\\Authenticate:")
+            })
+            .collect();
+        let can: Vec<&String> = middleware
+            .iter()
+            .filter(|m| m.starts_with("can:") || m.contains("Middleware\\Authorize:"))
+            .collect();
+        if !can.is_empty() {
+            kinds.insert("policy");
+            derived.push(format!(
+                "{label}: {}",
+                can.iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        } else if !auth.is_empty() {
+            kinds.insert("authenticated");
+            derived.push(format!(
+                "{label}: {}",
+                auth.iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        } else {
+            kinds.insert("none");
+        }
+    }
+    let labels: Vec<String> = routes.iter().map(|(l, _)| l.clone()).collect();
+    match (kinds.len(), kinds.iter().next().copied()) {
+        (1, Some("authenticated")) => Authorization::Authenticated {
+            derived_from: derived,
+        },
+        (1, Some("policy")) => Authorization::Policy {
+            derived_from: derived,
+        },
+        _ => {
+            let guest = routes.iter().any(|(_, m)| {
+                m.iter()
+                    .any(|m| m == "guest" || m.ends_with("RedirectIfAuthenticated"))
+            });
+            let hint = if guest {
+                "the route runs `guest`: a sign-up or login form; `anyone` is likely, but a human decides".to_owned()
+            } else if routes.is_empty() {
+                "no route reaches this method".to_owned()
+            } else if kinds.len() > 1 {
+                "the routes that reach this method disagree (some require a login, some don't)"
+                    .to_owned()
+            } else {
+                let custom: BTreeSet<&str> = routes
+                    .iter()
+                    .flat_map(|(_, m)| m.iter())
+                    .filter(|m| !matches!(m.as_str(), "web" | "api"))
+                    .map(String::as_str)
+                    .collect();
+                if custom.is_empty() {
+                    "no authentication middleware on the route; the method may check access itself"
+                        .to_owned()
+                } else {
+                    format!(
+                        "no authentication middleware; the route runs {}, which may authenticate in its own way",
+                        custom.into_iter().collect::<Vec<_>>().join(", ")
+                    )
+                }
+            };
+            Authorization::Undecided {
+                routes: labels,
+                hint,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_rules() {
+        let mut u = Vec::new();
+        let f = field(
+            "count",
+            &[
+                "nullable".into(),
+                "integer".into(),
+                "min:1".into(),
+                "max:1000".into(),
+            ],
+            &mut u,
+        );
+        assert_eq!(f.ty, InputType::Int);
+        assert_eq!(f.presence, Presence::Nullable);
+        assert_eq!(f.rules, [Rule::MinValue(1.0), Rule::MaxValue(1000.0)]);
+        let f = field(
+            "ref",
+            &["required".into(), "string".into(), "max:64".into()],
+            &mut u,
+        );
+        assert_eq!(f.rules, [Rule::Required, Rule::MaxLength(64)]);
+        let f = field("mode", &["nullable".into(), "in:demo,live".into()], &mut u);
+        assert_eq!(f.rules, [Rule::OneOf(vec!["demo".into(), "live".into()])]);
+        assert!(u.is_empty());
+        assert_eq!(php_regex("/^[a-z]+$/i").as_deref(), Some("(?i)^[a-z]+$"));
+        assert_eq!(php_regex("/(?<=a)b/"), None);
+        assert_eq!(
+            php_date_format("Y-m-d H:i").as_deref(),
+            Some("%Y-%m-%d %H:%M")
+        );
+    }
+
+    #[test]
+    fn authorization_is_never_anyone_by_default() {
+        let a = authorization(&[("POST notes".into(), vec!["web".into(), "auth".into()])]);
+        assert!(matches!(a, Authorization::Authenticated { .. }));
+        let a = authorization(&[(
+            "POST api/tickets".into(),
+            vec!["api".into(), "App\\Http\\Middleware\\Key".into()],
+        )]);
+        assert!(matches!(a, Authorization::Undecided { .. }));
+        let a = authorization(&[
+            ("POST a".into(), vec!["auth".into()]),
+            ("POST b".into(), vec!["web".into()]),
+        ]);
+        assert!(matches!(a, Authorization::Undecided { .. }));
+    }
+}

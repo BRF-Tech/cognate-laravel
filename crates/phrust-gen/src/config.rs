@@ -1,0 +1,630 @@
+//! Configuration: an app config file's `env()` values become a Laravel Rust config section.
+//! Framework config files map to Laravel Rust's own sections; package config files stay with
+//! their package.
+
+use std::collections::BTreeSet;
+
+use crate::facts::Facts;
+use crate::ir::{self, Literal, SettingType};
+use crate::names;
+use crate::php::{Expr, UnOp};
+use crate::report::{Gap, GapClass, Kind, Status, Unit};
+
+/// Laravel's own config files: Laravel Rust reads the same settings from its environment
+/// variables into its built-in sections.
+const FRAMEWORK: &[&str] = &[
+    "app",
+    "auth",
+    "broadcasting",
+    "cache",
+    "cors",
+    "database",
+    "filesystems",
+    "hashing",
+    "logging",
+    "mail",
+    "queue",
+    "session",
+    "view",
+];
+
+pub struct Output {
+    pub sections: Vec<ir::Section>,
+    pub units: Vec<Unit>,
+}
+
+pub fn analyze(facts: &Facts) -> Output {
+    let packages: Vec<String> = facts
+        .packages()
+        .iter()
+        .map(|p| p.to_ascii_lowercase())
+        .collect();
+    let mut sections = Vec::new();
+    let mut units = Vec::new();
+    let mut taken = BTreeSet::new();
+    for rel in facts.php_files_in("config") {
+        let key = rel
+            .trim_start_matches("config/")
+            .trim_end_matches(".php")
+            .to_owned();
+        let id = format!("config:{key}");
+        if FRAMEWORK.contains(&key.as_str()) {
+            units.push(
+                Unit::new(Kind::Config, id, Status::Partial)
+                    .source(Some(rel.clone()))
+                    .reason("framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"),
+            );
+            continue;
+        }
+        if let Some(package) = packages.iter().find(|p| {
+            let short = p
+                .rsplit('/')
+                .next()
+                .unwrap_or(p)
+                .trim_start_matches("laravel-");
+            short == key || short.trim_end_matches("-laravel") == key
+        }) {
+            let mut unit = Unit::new(Kind::Config, id, Status::KeptInPhp)
+                .source(Some(rel.clone()))
+                .reason(format!("configuration of the package `{package}`"));
+            unit.gaps.push(Gap {
+                class: GapClass::ThirdParty,
+                construct: format!("{package} configuration"),
+                location: Some(rel.clone()),
+                evidence: format!(
+                    "the settings belong to `{package}`, which has no Laravel Rust counterpart in the audit's package mapping"
+                ),
+                bridge: None,
+            });
+            units.push(unit);
+            continue;
+        }
+        let Some(file) = facts.parse(&rel) else {
+            continue;
+        };
+        let Some(Expr::Array(items)) = file.returned() else {
+            let mut unit = Unit::new(Kind::Config, id, Status::Partial).source(Some(rel.clone()));
+            unit.gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "config file that doesn't return an array literal".to_owned(),
+                location: Some(rel.clone()),
+                evidence: "the generator reads `return [...]` config files".to_owned(),
+                bridge: None,
+            });
+            units.push(unit);
+            continue;
+        };
+        let name = names::unique(names::type_name(&key), &mut taken);
+        let mut section = ir::Section {
+            file: rel.clone(),
+            key: key.clone(),
+            module: names::ident(&key),
+            name,
+            fields: Vec::new(),
+            constants: Vec::new(),
+        };
+        let mut gaps = Vec::new();
+        let mut consts_taken = BTreeSet::new();
+        let mut fields_taken = BTreeSet::new();
+        walk(&key, items, &mut |path, value| {
+            let field_name = names::unique(
+                names::ident(&path[key.len() + 1..].replace('.', "_")),
+                &mut fields_taken,
+            );
+            match setting(value) {
+                Ok(Some((env, ty, default, separator))) => section.fields.push(ir::SectionField {
+                    name: field_name,
+                    env,
+                    ty,
+                    default,
+                    separator,
+                    php_key: path.to_owned(),
+                }),
+                Ok(None) => match constant(value) {
+                    Some(c) => section.constants.push(ir::SectionConst {
+                        name: names::unique(const_name(&path[key.len() + 1..]), &mut consts_taken),
+                        php_key: path.to_owned(),
+                        value: c,
+                    }),
+                    None => gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "config constant that isn't a scalar or a list of scalars"
+                            .to_owned(),
+                        location: Some(rel.clone()),
+                        evidence: format!("`{path}`"),
+                        bridge: None,
+                    }),
+                },
+                Err(why) => gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "config value computed in PHP".to_owned(),
+                    location: Some(rel.clone()),
+                    evidence: format!("`{path}`: {why}"),
+                    bridge: None,
+                }),
+            }
+        });
+        let status = if section.fields.is_empty() && section.constants.is_empty() {
+            Status::Partial
+        } else if gaps.is_empty() {
+            Status::Generated
+        } else {
+            Status::Partial
+        };
+        let mut unit = Unit::new(Kind::Config, id, status)
+            .source(Some(rel.clone()))
+            .detail("settings", section.fields.len())
+            .detail("constants", section.constants.len());
+        unit.gaps = gaps;
+        if !section.fields.is_empty() || !section.constants.is_empty() {
+            unit = unit.file(format!("src/config/{}.rs", section.module));
+            sections.push(section);
+        }
+        units.push(unit);
+    }
+    Output { sections, units }
+}
+
+/// `pricing.levels-max` -> `PRICING_LEVELS_MAX`.
+fn const_name(key: &str) -> String {
+    let mut n: String = key
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_uppercase()
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if n.is_empty() || n.starts_with(|c: char| c.is_ascii_digit()) {
+        n.insert(0, '_');
+    }
+    n
+}
+
+/// A constant setting: a scalar, `null`, or a list of scalars of one kind.
+fn constant(value: &Expr) -> Option<ir::ConstValue> {
+    let scalar = |e: &Expr| match e {
+        Expr::Str(s) => Some(Literal::Str(s.clone())),
+        Expr::ClassName(c) => Some(Literal::Str(c.clone())),
+        Expr::Int(i) => Some(Literal::Int(*i)),
+        Expr::Float(f) => Some(Literal::Float(*f)),
+        Expr::Bool(b) => Some(Literal::Bool(*b)),
+        _ => None,
+    };
+    match value {
+        Expr::Null => Some(ir::ConstValue::Null),
+        Expr::Array(items) => {
+            if items.iter().any(|i| i.key.is_some() || i.spread) {
+                return None;
+            }
+            let mut list = Vec::new();
+            for i in items {
+                list.push(scalar(&i.value)?);
+            }
+            let floats = list.iter().any(|l| matches!(l, Literal::Float(_)));
+            if floats {
+                list = list
+                    .into_iter()
+                    .map(|l| match l {
+                        Literal::Int(i) => Some(Literal::Float(i as f64)),
+                        f @ Literal::Float(_) => Some(f),
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+            }
+            let kinds: BTreeSet<u8> = list
+                .iter()
+                .map(|l| match l {
+                    Literal::Str(_) => 0,
+                    Literal::Int(_) => 1,
+                    Literal::Float(_) => 2,
+                    Literal::Bool(_) => 3,
+                })
+                .collect();
+            (kinds.len() <= 1).then_some(ir::ConstValue::List(list))
+        }
+        other => scalar(other).map(ir::ConstValue::Scalar),
+    }
+}
+
+/// Calls `f` for every leaf of a config array, with its dotted key.
+fn walk(prefix: &str, items: &[crate::php::ArrayItem], f: &mut dyn FnMut(&str, &Expr)) {
+    for (i, item) in items.iter().enumerate() {
+        let key = match &item.key {
+            Some(Expr::Str(k)) => k.clone(),
+            Some(Expr::Int(n)) => n.to_string(),
+            None => i.to_string(),
+            Some(_) => continue,
+        };
+        let path = format!("{prefix}.{key}");
+        match &item.value {
+            Expr::Array(inner) if !inner.is_empty() && inner.iter().any(|i| i.key.is_some()) => {
+                walk(&path, inner, f)
+            }
+            value => f(&path, value),
+        }
+    }
+}
+
+type Setting = (String, SettingType, Option<Literal>, Option<String>);
+
+/// `env('X', default)` and its common wrappers, as a typed setting. `Ok(None)`: not from the
+/// environment.
+fn setting(value: &Expr) -> Result<Option<Setting>, String> {
+    match value {
+        Expr::Call(name, args) if name == "env" => {
+            let Some(Expr::Str(env)) = Expr::positional(args, 0) else {
+                return Err("env() with a computed variable name".to_owned());
+            };
+            match Expr::positional(args, 1) {
+                None | Some(Expr::Null) => {
+                    Ok(Some((env.clone(), SettingType::OptText, None, None)))
+                }
+                Some(Expr::Str(s)) => Ok(Some((
+                    env.clone(),
+                    SettingType::Text,
+                    Some(Literal::Str(s.clone())),
+                    None,
+                ))),
+                Some(Expr::Int(i)) => Ok(Some((
+                    env.clone(),
+                    SettingType::Int,
+                    Some(Literal::Int(*i)),
+                    None,
+                ))),
+                Some(Expr::Float(f)) => Ok(Some((
+                    env.clone(),
+                    SettingType::Float,
+                    Some(Literal::Float(*f)),
+                    None,
+                ))),
+                Some(Expr::Bool(b)) => Ok(Some((
+                    env.clone(),
+                    SettingType::Bool,
+                    Some(Literal::Bool(*b)),
+                    None,
+                ))),
+                Some(_) => Err("env() whose default is computed".to_owned()),
+            }
+        }
+        Expr::Unary(
+            op @ (UnOp::CastInt | UnOp::CastBool | UnOp::CastFloat | UnOp::CastString),
+            inner,
+        ) => {
+            let Some((env, _, default, _)) = setting(inner)? else {
+                return Ok(None);
+            };
+            // PHP casts null to 0 / false / 0.0 / "": a missing variable gets that value.
+            Ok(Some(match op {
+                UnOp::CastInt => (env, SettingType::Int, Some(literal_int(default)?), None),
+                UnOp::CastBool => (env, SettingType::Bool, Some(literal_bool(default)?), None),
+                UnOp::CastFloat => (env, SettingType::Float, Some(literal_float(default)?), None),
+                _ => (
+                    env,
+                    SettingType::Text,
+                    Some(default.unwrap_or(Literal::Str(String::new()))),
+                    None,
+                ),
+            }))
+        }
+        Expr::Call(name, args) if name == "intval" || name == "boolval" || name == "floatval" => {
+            let op = match name.as_str() {
+                "intval" => UnOp::CastInt,
+                "boolval" => UnOp::CastBool,
+                _ => UnOp::CastFloat,
+            };
+            match Expr::positional(args, 0) {
+                Some(inner) if args.len() == 1 => {
+                    setting(&Expr::Unary(op, Box::new(inner.clone())))
+                }
+                _ => Err(format!("{name}() with more than one argument")),
+            }
+        }
+        Expr::Call(name, args) if name == "filter_var" => {
+            let flag = Expr::positional(args, 1);
+            let is_bool = matches!(flag, Some(Expr::Const(c)) if c == "FILTER_VALIDATE_BOOL" || c == "FILTER_VALIDATE_BOOLEAN");
+            match (Expr::positional(args, 0), is_bool, args.len()) {
+                (Some(inner), true, 2) => {
+                    setting(&Expr::Unary(UnOp::CastBool, Box::new(inner.clone())))
+                }
+                _ => Err("filter_var() other than FILTER_VALIDATE_BOOL".to_owned()),
+            }
+        }
+        Expr::Call(name, args) if name == "explode" => {
+            match (Expr::positional(args, 0), Expr::positional(args, 1)) {
+                (Some(Expr::Str(sep)), Some(inner)) if args.len() == 2 => {
+                    let Some((env, _, default, _)) = setting(inner)? else {
+                        return Ok(None);
+                    };
+                    Ok(Some((env, SettingType::List, default, Some(sep.clone()))))
+                }
+                _ => Err("explode() other than explode(',', env(...))".to_owned()),
+            }
+        }
+        Expr::Str(_)
+        | Expr::Int(_)
+        | Expr::Float(_)
+        | Expr::Bool(_)
+        | Expr::Null
+        | Expr::Array(_)
+        | Expr::ClassName(_) => Ok(None),
+        Expr::Call(name, _) => Err(format!("computed by {name}()")),
+        _ => Err("computed in PHP".to_owned()),
+    }
+}
+
+fn literal_int(d: Option<Literal>) -> Result<Literal, String> {
+    match d {
+        None => Ok(Literal::Int(0)),
+        Some(Literal::Int(i)) => Ok(Literal::Int(i)),
+        Some(Literal::Str(s)) => s
+            .trim()
+            .parse()
+            .map(Literal::Int)
+            .map_err(|_| format!("(int) of the string {s:?}")),
+        Some(Literal::Bool(b)) => Ok(Literal::Int(i64::from(b))),
+        Some(Literal::Float(f)) => Ok(Literal::Int(f as i64)),
+    }
+}
+
+fn literal_bool(d: Option<Literal>) -> Result<Literal, String> {
+    match d {
+        None => Ok(Literal::Bool(false)),
+        Some(Literal::Bool(b)) => Ok(Literal::Bool(b)),
+        Some(Literal::Int(i)) => Ok(Literal::Bool(i != 0)),
+        Some(Literal::Str(s)) => Ok(Literal::Bool(!(s.is_empty() || s == "0"))),
+        Some(Literal::Float(f)) => Ok(Literal::Bool(f != 0.0)),
+    }
+}
+
+fn literal_float(d: Option<Literal>) -> Result<Literal, String> {
+    match d {
+        None => Ok(Literal::Float(0.0)),
+        Some(Literal::Float(f)) => Ok(Literal::Float(f)),
+        Some(Literal::Int(i)) => Ok(Literal::Float(i as f64)),
+        Some(Literal::Str(s)) => s
+            .trim()
+            .parse()
+            .map(Literal::Float)
+            .map_err(|_| format!("(float) of the string {s:?}")),
+        Some(Literal::Bool(b)) => Ok(Literal::Float(if b { 1.0 } else { 0.0 })),
+    }
+}
+
+/// The config values `keys` (`app.key`, read by translated services with `config()`), from the
+/// app's `config/<file>.php`, or Laravel's own copy in `vendor/laravel/framework/config` when the
+/// app's file doesn't set it (Laravel merges the two).
+/// Every setting of the app's own config files (not Laravel's, not a package's) as a dotted key
+/// (`shop.levels`): with them, `config($key)` with a key computed at run time reads what PHP
+/// reads, a whole file or a branch of one included.
+pub fn app_leaf_keys(facts: &Facts) -> BTreeSet<String> {
+    let packages: Vec<String> = facts
+        .packages()
+        .iter()
+        .map(|p| p.to_ascii_lowercase())
+        .collect();
+    let mut out = BTreeSet::new();
+    for rel in facts.php_files_in("config") {
+        let key = rel
+            .trim_start_matches("config/")
+            .trim_end_matches(".php")
+            .to_owned();
+        if FRAMEWORK.contains(&key.as_str())
+            || packages.iter().any(|p| {
+                let short = p
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(p)
+                    .trim_start_matches("laravel-");
+                short == key || short.trim_end_matches("-laravel") == key
+            })
+        {
+            continue;
+        }
+        let Some(parsed) = facts.parse(&rel) else {
+            continue;
+        };
+        let Some(Expr::Array(items)) = parsed.statements.iter().find_map(|s| match s {
+            crate::php::Stmt::Return(_, Some(e)) => Some(e.clone()),
+            _ => None,
+        }) else {
+            continue;
+        };
+        walk(&key, &items, &mut |path, _| {
+            out.insert(path.to_owned());
+        });
+    }
+    out
+}
+
+pub fn php_config(facts: &Facts, keys: &BTreeSet<String>) -> Vec<(String, ir::PhpConfigValue)> {
+    // `prefix.*`: the keys of the array at `prefix` (a computed key under a literal prefix).
+    let mut expanded = BTreeSet::new();
+    for key in keys {
+        match key.strip_suffix(".*") {
+            Some(prefix) => {
+                for child in config_children(facts, prefix) {
+                    expanded.insert(format!("{prefix}.{child}"));
+                }
+            }
+            None => {
+                expanded.insert(key.clone());
+            }
+        }
+    }
+    let keys = &expanded;
+    let mut out = Vec::new();
+    for key in keys {
+        let mut parts = key.split('.');
+        let Some(file) = parts.next() else { continue };
+        let path: Vec<&str> = parts.collect();
+        let mut value = ir::PhpConfigValue::Missing;
+        for rel in [
+            format!("config/{file}.php"),
+            format!("vendor/laravel/framework/config/{file}.php"),
+        ] {
+            let Some(parsed) = facts.parse(&rel) else {
+                continue;
+            };
+            let Some(root) = parsed.statements.iter().find_map(|s| match s {
+                crate::php::Stmt::Return(_, Some(e)) => Some(e.clone()),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let mut cur = root;
+            let mut found = true;
+            for p in &path {
+                let Expr::Array(items) = &cur else {
+                    found = false;
+                    break;
+                };
+                match items
+                    .iter()
+                    .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == p))
+                {
+                    Some(i) => cur = i.value.clone(),
+                    None => {
+                        found = false;
+                        break;
+                    }
+                }
+            }
+            if found {
+                value = config_leaf(&cur, facts);
+                break;
+            }
+        }
+        out.push((key.clone(), value));
+    }
+    out
+}
+
+/// The string keys of the array a config path holds (`cache.stores` -> its store names), from the
+/// app's config file, or Laravel's own.
+fn config_children(facts: &Facts, path: &str) -> Vec<String> {
+    let mut parts = path.split('.');
+    let Some(file) = parts.next() else {
+        return Vec::new();
+    };
+    let path: Vec<&str> = parts.collect();
+    for rel in [
+        format!("config/{file}.php"),
+        format!("vendor/laravel/framework/config/{file}.php"),
+    ] {
+        let Some(parsed) = facts.parse(&rel) else {
+            continue;
+        };
+        let Some(mut cur) = parsed.statements.iter().find_map(|s| match s {
+            crate::php::Stmt::Return(_, Some(e)) => Some(e.clone()),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let mut found = true;
+        for p in &path {
+            let Expr::Array(items) = &cur else {
+                found = false;
+                break;
+            };
+            match items
+                .iter()
+                .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == p))
+            {
+                Some(i) => cur = i.value.clone(),
+                None => {
+                    found = false;
+                    break;
+                }
+            }
+        }
+        if !found {
+            continue;
+        }
+        let Expr::Array(items) = &cur else {
+            return Vec::new();
+        };
+        return items
+            .iter()
+            .filter_map(|i| match &i.key {
+                Some(Expr::Str(k)) => Some(k.clone()),
+                _ => None,
+            })
+            .collect();
+    }
+    Vec::new()
+}
+
+/// A config leaf: `env('X', default)`, a literal, or either under PHP's `(int)`, `(float)` or
+/// `(bool)` (applied to what `env()` gives, as PHP applies it).
+fn config_leaf(e: &Expr, facts: &Facts) -> ir::PhpConfigValue {
+    match e {
+        Expr::Unary(op @ (UnOp::CastInt | UnOp::CastFloat | UnOp::CastBool), inner) => {
+            let value = match config_leaf(inner, facts) {
+                ir::PhpConfigValue::Env { name, default } => ir::PhpLiteral::Env {
+                    name,
+                    default: Box::new(default),
+                },
+                ir::PhpConfigValue::Literal(v) => v,
+                ir::PhpConfigValue::Missing => return ir::PhpConfigValue::Missing,
+            };
+            let cast = match op {
+                UnOp::CastInt => ir::PhpCast::Int,
+                UnOp::CastFloat => ir::PhpCast::Float,
+                _ => ir::PhpCast::Bool,
+            };
+            ir::PhpConfigValue::Literal(ir::PhpLiteral::Cast(cast, Box::new(value)))
+        }
+        Expr::Call(name, args) if name == "env" && !args.is_empty() && args.len() <= 2 => {
+            let Some(Expr::Str(var)) = args.first().map(|a| &a.value) else {
+                return ir::PhpConfigValue::Missing;
+            };
+            let default = match args.get(1).map(|a| &a.value) {
+                None => Some(ir::PhpLiteral::Null),
+                Some(d) => php_value_in(d, Some(facts)),
+            };
+            match default {
+                Some(default) => ir::PhpConfigValue::Env {
+                    name: var.clone(),
+                    default,
+                },
+                None => ir::PhpConfigValue::Missing,
+            }
+        }
+        other => php_value_in(other, Some(facts))
+            .map_or(ir::PhpConfigValue::Missing, ir::PhpConfigValue::Literal),
+    }
+}
+
+/// A PHP literal; with the facts, a class constant the app declares as a literal too
+/// (`Rates::DEFAULT`).
+fn php_value_in(e: &Expr, facts: Option<&Facts>) -> Option<ir::PhpLiteral> {
+    Some(match e {
+        // A list of scalars (`[10, 20, 50]`), in order.
+        Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
+            let values: Option<Vec<ir::PhpLiteral>> = items
+                .iter()
+                .map(|i| php_value_in(&i.value, facts))
+                .collect();
+            ir::PhpLiteral::List(values?)
+        }
+        Expr::Null => ir::PhpLiteral::Null,
+        Expr::Bool(b) => ir::PhpLiteral::Bool(*b),
+        Expr::Int(i) => ir::PhpLiteral::Int(*i),
+        Expr::Float(f) if f.is_finite() => ir::PhpLiteral::Float(*f),
+        Expr::Str(s) => ir::PhpLiteral::Str(s.clone()),
+        // `X::class`: the class's name, resolved (`LocalDriver::class` in a config array).
+        Expr::ClassName(c) => ir::PhpLiteral::Str(c.trim_start_matches('\\').to_owned()),
+        Expr::ClassConst(class, name) => {
+            let facts = facts?;
+            let class = class.trim_start_matches('\\');
+            let (_, parsed) = facts.class(class)?;
+            let c = parsed.class(class)?;
+            let (_, value) = c.constants.iter().find(|(n, _)| n == name)?;
+            return php_value_in(value, None);
+        }
+        _ => return None,
+    })
+}

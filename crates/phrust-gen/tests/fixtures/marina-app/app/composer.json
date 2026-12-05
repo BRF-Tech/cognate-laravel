@@ -1,0 +1,9 @@
+{
+    "name": "phrust/marina-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.12 tests: a harbour whose commands keep its beacons, moorings, wardens and hulls in line, while a logbook observer records what each write changed. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

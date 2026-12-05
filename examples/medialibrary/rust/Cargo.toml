@@ -1,0 +1,24 @@
+[package]
+name = "medialibrary-example"
+description = "Phrust for Laravel example: a Laravel Rust app that attaches files through spatie/laravel-medialibrary in the PHP app"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+
+# Its own workspace: the example builds on its own, like an app that depends on the crate.
+[workspace]
+
+[dependencies]
+laravel-rust = { version = "0.1.4", default-features = false, features = ["database-sqlite"] }
+phrust = { path = "../../../crates/phrust" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+
+[dev-dependencies]
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"

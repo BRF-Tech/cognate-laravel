@@ -1,0 +1,34 @@
+{
+    "producer": {
+        "side": "php",
+        "framework": "illuminate/encryption",
+        "version": "v13.45.0",
+        "runtime": "PHP 8.4.22"
+    },
+    "cookies": [
+        {
+            "name": "theme",
+            "value": "dark",
+            "key": "current",
+            "set_cookie": "theme=eyJpdiI6ImtwUUpnM1RpU0R4dEZla1BhcU5yVEE9PSIsInZhbHVlIjoiV1FIUWVwWlZGdFBJVExYb0w0bWc1NDJmRStZSVdpdi9vMElTWGE2cGJVVlA3Yjc1WklmdFpOTEFlYktZVFZDSyIsIm1hYyI6IjJjY2FhMWYxYjYyZWQ0YzRjYzQwYmVlMDAzNjE0M2ZlNDk3NjVjZGY3ODE0YmMzYjQ2ZjIxNGJiNmYxMjQ1YzEiLCJ0YWciOiIifQ%3D%3D; path=/; httponly; samesite=lax"
+        },
+        {
+            "name": "locale",
+            "value": "tr-TR ğüşıöç İĞÜŞÖÇ",
+            "key": "current",
+            "set_cookie": "locale=eyJpdiI6IjNCMjNkSGRFcElLSFF3Wjdpc096WHc9PSIsInZhbHVlIjoiMnlIbjB0OFNuQXBEQTA4SEpPNkZVdnhyK0F3K0llaXhhU0JlT01SOVJ6MXlaSmhBY2FyZEpvWXJMbllGVUtkTFpMajRHQjA2S2F3VkZtM3M3QklCYVZ2bnUvRERmbzFGMFZMWUg1ZlQwaTQ9IiwibWFjIjoiNmUxMjg4MWNhZjZlMjk5OGE0MDg1OTBmM2Y0YjViNmM2NGM5ZWUwNDg1ZTM3YTJlZDU2Yjg4Yzk1ODZlZDAwOCIsInRhZyI6IiJ9; path=/; httponly; samesite=lax"
+        },
+        {
+            "name": "theme",
+            "value": "dark",
+            "key": "previous",
+            "set_cookie": "theme=eyJpdiI6IjBsMHZ2U0pUU2l2dHVoVDU0KytvWWc9PSIsInZhbHVlIjoidmpuUkNqTVc4TlMvOGR3UDYrSEg3WktDTUsxbGh1NkxiYmlnaFZlK1V2MjN2MVBycHRRWW1xVVg1MzZqd3VzciIsIm1hYyI6ImIyOGI2ZDhhZmJhYzAzYmI3MjVmYjliOTg2YTM2OTgzYWY1NmVkM2I3Yjg2Y2FjMjk0NDI4OWNiOGZhYWM4M2IiLCJ0YWciOiIifQ%3D%3D; path=/; httponly; samesite=lax"
+        },
+        {
+            "name": "locale",
+            "value": "tr-TR ğüşıöç İĞÜŞÖÇ",
+            "key": "previous",
+            "set_cookie": "locale=eyJpdiI6IkhadTQ2R25sMTRUbG0zWXRCdTlXRmc9PSIsInZhbHVlIjoiVnphcmRNQ2pxajFjVFVhVDhtRFhXaXo1MElNdnVCVEo4bFY4NHpyTUcrU05NZ0h1VUcyRDBZU2o4ekFLcERIdmZlY0gzZWI1RDJPRzNWUEk0cHYwZU1KMlBxSVZJR1JFSzY0V1YzdjdtSU09IiwibWFjIjoiODgwYWQwODhjMTg4ZGVlZDNkNzAwNTM0YmJjZTlhZGE0ZTA1NWY2ZTUyYjM0NjI0NGVjNjU0YTVhNGRjMzlmOCIsInRhZyI6IiJ9; path=/; httponly; samesite=lax"
+        }
+    ]
+}

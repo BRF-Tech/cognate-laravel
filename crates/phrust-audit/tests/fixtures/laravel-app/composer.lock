@@ -1,0 +1,27 @@
+{
+    "_readme": ["Synthetic lock file for the Phrust auditor's tests."],
+    "content-hash": "00000000000000000000000000000000",
+    "packages": [
+        {"name": "laravel/framework", "version": "v12.40.0", "type": "library", "require": {"php": "^8.2", "symfony/console": "^7.2", "nesbot/carbon": "^3.8", "symfony/mailer": "^7.2", "league/flysystem": "^3.25"}},
+        {"name": "symfony/console", "version": "v7.3.0", "type": "library", "require": {"php": ">=8.2", "symfony/string": "^7.0"}},
+        {"name": "symfony/string", "version": "v7.3.0", "type": "library", "require": {"php": ">=8.2"}},
+        {"name": "symfony/mailer", "version": "v7.3.0", "type": "library", "require": {"php": ">=8.2"}},
+        {"name": "nesbot/carbon", "version": "3.10.0", "type": "library", "require": {"php": "^8.1"}},
+        {"name": "league/flysystem", "version": "3.30.0", "type": "library", "require": {"php": "^8.0.2"}},
+        {"name": "filament/filament", "version": "v4.2.0", "type": "library", "require": {"php": "^8.2", "filament/support": "v4.2.0", "livewire/livewire": "^3.5"}},
+        {"name": "filament/support", "version": "v4.2.0", "type": "library", "require": {"php": "^8.2", "laravel/framework": "^11.28|^12.0"}},
+        {"name": "livewire/livewire", "version": "v3.6.4", "type": "library", "require": {"php": "^8.1", "laravel/framework": "^10.0|^11.0|^12.0"}},
+        {"name": "spatie/laravel-permission", "version": "6.21.0", "type": "library", "require": {"php": "^8.0", "laravel/framework": "^8.12|^9.0|^10.0|^11.0|^12.0"}},
+        {"name": "barryvdh/laravel-dompdf", "version": "v3.1.1", "type": "library", "require": {"php": "^8.1", "dompdf/dompdf": "^3.0"}},
+        {"name": "dompdf/dompdf", "version": "v3.1.0", "type": "library", "require": {"php": "^7.1 || ^8.0", "ext-dom": "*"}},
+        {"name": "spatie/laravel-medialibrary", "version": "11.13.0", "type": "library", "require": {"php": "^8.2"}},
+        {"name": "nwidart/laravel-modules", "version": "v12.0.4", "type": "library", "require": {"php": ">=8.2"}},
+        {"name": "acme/x\"><script>alert(1)</script>", "version": "1.0.0", "type": "library", "require": {}}
+    ],
+    "packages-dev": [
+        {"name": "phpunit/phpunit", "version": "11.5.0", "type": "library", "require": {"php": ">=8.2", "sebastian/diff": "^6.0"}},
+        {"name": "sebastian/diff", "version": "6.0.2", "type": "library", "require": {"php": ">=8.2"}},
+        {"name": "laravel/pint", "version": "v1.20.0", "type": "project", "require": {"php": "^8.2"}},
+        {"name": "acme/dev-helper", "version": "1.2.0", "type": "library", "require": {}}
+    ]
+}

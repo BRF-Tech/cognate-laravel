@@ -1,0 +1,85 @@
+name: generate
+
+# cargo phrust generate: the generator's golden output (the differential-test fixture app,
+# generated from committed php-facts and schema) must compile against laravel-rust 0.1.5.
+# The golden files themselves are checked byte for byte by `cargo test` in the CI workflow.
+# See docs/generate.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/phrust-gen/**'
+      - 'crates/phrust/**'
+      - 'crates/cargo-phrust/**'
+      - 'php/tests/fixtures/diff-app/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/generate.yml'
+  pull_request:
+    paths:
+      - 'crates/phrust-gen/**'
+      - 'crates/phrust/**'
+      - 'crates/cargo-phrust/**'
+      - 'php/tests/fixtures/diff-app/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/generate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  golden-compiles:
+    name: generated crate compiles (laravel-rust 0.1.5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target-golden
+          key: generate-${{ runner.os }}-${{ hashFiles('crates/phrust-gen/tests/golden/*/Cargo.toml') }}
+          restore-keys: generate-${{ runner.os }}-
+      - name: The golden files are what the generator writes
+        run: cargo test -p phrust-gen --test generate
+      # Warnings in generated code are errors: the user's own CI may deny them. Both golden
+      # crates share one target directory, so laravel-rust compiles once per driver feature.
+      - name: cargo check the generated crates
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+        run: |
+          for crate in diff-app translate-app services-app tenant-app flow-app errors-app bridge-app tx-app run-app events-app coll-app worker-app fleet-app sync-app desk-app catalog-app campus-app marina-app garden-app cache-app; do
+            echo "::group::$crate"
+            cargo check --all-targets --manifest-path "crates/phrust-gen/tests/golden/$crate/Cargo.toml"
+            echo "::endgroup::"
+          done
+      # The generated runtime's own tests: the request clock (frozen per request, never leaking
+      # into another), the replay shim's checks, PHP's conversions (src/php.rs).
+      - name: the generated crate's unit tests
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+        run: cargo test --lib --manifest-path crates/phrust-gen/tests/golden/flow-app/Cargo.toml
+      # PHP's rules for a dispatched job, on laravel-rust (src/queueing.rs, SQLite in memory): a
+      # `sync` job rolls back with the caller's transaction, an after-commit job never runs when
+      # it rolls back, a job PHP pushes before the commit fails closed inside one.
+      - name: the dispatch rules' tests
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+        run: cargo test --lib --manifest-path crates/phrust-gen/tests/golden/tx-app/Cargo.toml
+      # PHP's console output (Symfony's formatter, table and progress bar), the File facade's rules,
+      # hash_hmac, and the HTTP client in and out of a replay (src/console_php.rs,
+      # src/php_hash.rs, src/http_client.rs).
+      - name: the console and HTTP client runtimes' tests
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+        run: cargo test --lib --manifest-path crates/phrust-gen/tests/golden/worker-app/Cargo.toml

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="{{ ((php_locale())|php_str_replace("_", "-"))|php }}">
+<head><title>{{ (php_trans("messages.nested.title"))|php }}</title></head>
+<body>
+    <h1>{{ (php_trans("messages.welcome", {"name": user}))|php }}</h1>
+    <p>{{ (php_trans("Good morning, :name", {"name": user}))|php }}</p>
+    <p>{{ (php_trans("messages.quote"))|php|safe }}</p>
+    <p>{{ (php_trans_choice("messages.items", n))|php }}</p>
+    <p>{{ (php_trans_choice("messages.apples", n, [], "en"))|php }}</p>
+    {% if ((php_locale() == ("tr")|php))|php_truthy %}    <p>{{ (php_trans("Hello"))|php }}</p>
+    {% endif %}</body>
+</html>{{ "\n" }}

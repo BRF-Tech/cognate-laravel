@@ -1,0 +1,38 @@
+{
+  "producer": {
+    "side": "rust",
+    "framework": "laravel-rust",
+    "version": "0.1.4",
+    "runtime": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "hashes": [
+    {
+      "name": "bcrypt-12",
+      "algorithm": "bcrypt",
+      "rounds": 12,
+      "password": "correct horse battery staple",
+      "hash": "$2y$12$srRCKcztbyI71Qw5p97QAOCZgfmWQWSURcxXodzLTiiP/Cofox8Zm"
+    },
+    {
+      "name": "bcrypt-12-unicode",
+      "algorithm": "bcrypt",
+      "rounds": 12,
+      "password": "Türkçe parola ğüşıöç",
+      "hash": "$2y$12$oPdiyje6An28qXF1CdF6jufObACbNakaRcVp4NR729tV7XjznuwES"
+    },
+    {
+      "name": "bcrypt-10",
+      "algorithm": "bcrypt",
+      "rounds": 10,
+      "password": "correct horse battery staple",
+      "hash": "$2y$10$JrJT7pKtSVI0uZP5Y17jWetol.fafT3BCld4rdV8mxsdC6Fe.sAaq"
+    },
+    {
+      "name": "bcrypt-crate-2b",
+      "algorithm": "bcrypt",
+      "rounds": 10,
+      "password": "correct horse battery staple",
+      "hash": "$2b$10$Fjz.fMdYl3mSw3gXmpHzI.Kh8O4sB1Y.93.Ulw7meciUg79kARygq"
+    }
+  ]
+}

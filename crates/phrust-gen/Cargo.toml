@@ -1,0 +1,32 @@
+[package]
+name = "phrust-gen"
+description = "Phrust for Laravel: deterministic generators that write a Laravel Rust app from a Laravel PHP app's facts (models, base migration, config sections, routes, validated inputs, handler bodies) (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+# The PHP parser, pinned exactly like the auditor's (see crates/phrust-audit/Cargo.toml).
+mago-allocator = "=1.59.0"
+mago-database = "=1.59.0"
+mago-span = "=1.59.0"
+mago-syntax = "=1.59.0"
+# Checks that a PHP `regex:` rule compiles as a Rust regex before it is generated.
+regex = "1"
+# Reads the schema of a SQLite database. Bundled: no system libsqlite3 needed.
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Binds a human decision to the code it was given for (`--decisions`).
+sha2 = "0.11"
+# PHP's `sha1()`, folded where a session key's text is computed from the code (`session_write`).
+sha1 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"

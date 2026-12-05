@@ -1,0 +1,3280 @@
+# `cargo phrust generate`: deterministic generators (v0.12, pre-alpha)
+
+`cargo phrust generate` writes a Laravel Rust app from a Laravel PHP app. It works by rules,
+from facts the PHP side collected, and gives the same output for the same input. No LLM is
+involved. Next to the crate it writes a report that says, for every unit, what was generated,
+what was left as a stub and why, and which decisions are left to a human.
+
+```sh
+cargo phrust generate path/to/app \
+  --php-facts php-facts.json \
+  --audit audit.json \
+  --database pgsql:app_db --pg-schema public \
+  --out ../app-rust
+```
+
+Nothing the generator writes is accepted on its own word. A generated handler is a candidate
+until it passes the differential test against the PHP app ([diff.md](diff.md)); the report marks
+which routes can be judged that way.
+
+## Inputs
+
+| Option | What it is |
+|---|---|
+| `<APP_DIR>` | The PHP app. Only read: route files, controllers, models, jobs, commands, policies, Blade views, `config/*.php`, `composer.json`. `.env*` files are never opened. |
+| `--php-facts <FILE>` | `phrust.php-facts/1` from `php/bin/phrust-facts` ([php-facts.md](php-facts.md)): `route:list` with each route's `where()` constraints and router order, `model:show` for every model. Required. |
+| `--audit <FILE>` | `phrust.audit/1` from `cargo phrust audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
+| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). |
+| `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
+| `--schema <FILE>` | A `phrust.db-schema/1` file instead of a database (every run writes one, see below). |
+| `--out <DIR>` | The crate's directory. Default `./phrust-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `phrust/report.json` from an earlier run. |
+| `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
+| `--phrust-path <DIR>` | Take the `phrust` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: the git repository. Only apps that use the bridge depend on it. |
+| `--decisions <FILE>` | A `phrust.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `phrust/review.json`, once approved, is such a file. |
+| `--diff <FILE>` | A `phrust.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
+
+Exit codes: `0` written, `1` failed, `2` bad arguments.
+
+The types come from the live database, not from the PHP migrations, so the generated models
+match the tables the PHP app actually runs on. Point `--database` at a database the PHP app has
+migrated: production, staging, or a test database built by the app's own migrations.
+
+## Output
+
+```text
+<out>/
+  Cargo.toml                laravel-rust = "=0.1.5", the driver feature from the schema
+  build.rs, .env.example, .gitignore
+  database/migrations/0001_01_01_000000_phrust_base_schema.rs
+  src/
+    main.rs, lib.rs, app.rs, testing.rs
+    replay.rs               the differential test's replay shim (inert outside a replay copy)
+    clock.rs                the generated code's clock: the request's frozen time in a replay,
+                            the system clock otherwise; PHP's date formats; `app.timezone`
+    php.rs                  PHP's semantics on array values and between PHP's and the columns'
+                            types (`in_array`, `empty`, `(int)`, `??`, `+`, `strict_types`, ...)
+    app_code.rs             the app's own methods the handlers call (controller helpers, models'
+                            static methods and scopes, services that use Eloquent), translated
+    errors.rs               PHP's exceptions, and the app's `withExceptions` render callbacks
+    queueing.rs             PHP's rules for a job a translated body dispatches, and the app's
+                            `config/queue.php` connections (when a body dispatches one)
+    bridge.rs               the bridge provider, the forwarded routes (http_forward) and the
+                            tenant's resolution (tenant_context), when the app uses the bridge
+    models/                 one #[model] per PHP model, enums.rs for backed-enum casts
+    config/                 one Section per app config file (constants as associated consts)
+    routes/                 web.rs, api.rs, plain.rs: every route of route:list
+    http/handlers/          one module per controller (closures in closures.rs);
+                            dispatch.rs: route dispatchers; health.rs: Laravel's /up page;
+                            route_redirects.rs: `Route::redirect()` routes; storage.rs: served disks
+    http/middleware/        the app's own middleware: translated from handle(), or a stand-in
+                            that answers 501; mod.rs: PHP's request accessors and attributes
+    http/inputs/            #[laravel::input] structs from inline validate() calls
+    jobs/                   one #[job] per queued job (app/Jobs)
+    console/                one #[command] per console command (app/Console/Commands)
+    policies/               one #[policy] per policy (app/Policies)
+    views.rs                MiniJinja filters that print like PHP (only with converted views)
+    services/               the app's own classes (value objects, engines, ...), one module per
+                            PHP namespace, over php_rt.rs (PHP's value semantics)
+    bin/phrust_services.rs  the services' equivalence driver (with services)
+    lang/                   localization (only with language files or translation calls):
+                            mod.rs: the Locale extractor, set_locale, the locale settings;
+                            translator.rs: Laravel's Translator rules; lines.rs: the lines
+  resources/views/          Blade views converted to MiniJinja (.html), the ones handlers render
+  resources/errors/         Laravel's error views (errors::404, ...) and the app's overrides,
+                            converted: the `errors` view namespace
+  phrust/
+    report.json             phrust.generate/1 (below)
+    review.json             what the generator can't prove from the code, with the evidence, a
+                            proposed decision and a fix for the code owner (when there is any)
+    schema.json             phrust.db-schema/1: the schema the run read
+    phrust-diff.toml        `cargo phrust diff --config` for this app as the candidate
+    php/phrust-bridge.php   the keys the PHP app's config/phrust-bridge.php needs (bridge apps)
+    service-driver.php      the PHP side of the services' equivalence test (with services)
+```
+
+Every generated file starts with a header that says it was generated; regenerating overwrites
+it. The crate builds on its own (`[workspace]` of its own), and `cargo check` passes on it.
+
+## Layers: facts, IR, target
+
+The generator has three layers, so that a new Laravel Rust release changes only one of them:
+
+1. **Facts** (`facts.rs`, `php.rs`, `schema.rs`): php-facts, the audit, the schema, and the
+   PHP sources parsed with [mago-syntax](https://crates.io/crates/mago-syntax), the same parser
+   the auditor uses.
+2. **Decisions** (`models.rs`, `config.rs`, `routes.rs`, `inputs.rs`, `body.rs`) into an
+   intermediate representation (`ir.rs`, the body IR in `body.rs`, the services tree in `php_ir.rs` and the `withExceptions`
+   callbacks' tree in `error_ir.rs`). It says what the app
+   has (a belongs-to relation, an env-backed setting, a JSON response with status 201), never
+   how a Laravel Rust release spells it.
+3. **Target** (`target/laravel_rust_0_1.rs`, `target/app_code_0_1.rs`,
+   `templates/laravel-rust-0.1/`): the code for laravel-rust 0.1.x, pinned to `=0.1.5`. Every API
+   it writes was checked against the laravel-rust sources and their `docs/`. When Laravel Rust 1.0
+   ships, a `laravel_rust_1` target is added; the facts, the IR and the report stay.
+
+The layers are separate in the library too: `phrust_gen::load` reads the inputs,
+`phrust_gen::analyze` runs the decisions into an `Analysis` (the `ir::App`, the report and the
+review list, none of which depends on a target), and `phrust_gen::render` writes an analysis with
+any `target::Target`, the report naming that target. `generate` is `render(analyze(..))` with this
+version's target, so another target, in this crate or in another one, renders the same analysis.
+
+The IR names what the app's code is, never how a target spells it. The application services and
+the handlers' islands are a typed tree of PHP-level operations (`php_ir`): expressions with the
+type the translator decided, statements, function bodies, and the classes as items (structs with
+their fields and constants, constructors and methods with typed parameters and bodies,
+interfaces with the classes that implement them, enums with their cases, the container
+singletons the service providers fill). A node says what PHP does: a copy of a value read from a
+variable (`Owned`), an object into an interface slot (`Upcast`), PHP's `strict_types` check of an
+untyped value (`FromValue`), PHP's truthiness (`Truthy`), a runtime function by a stable name
+(`Rt { f: RtFn::StrRepeat, .. }`, with `RtFn::throws`). Every class a node names carries its
+kind, module and identifier (`php_ir::ClassRef`), so a tree prints anywhere. The handler rules'
+IR names the services and the runtime's objects the same way (`body::Ty::Obj(class, ObjTy)`: a
+service's class, an interface's object, an enum's case, an HTTP response, a file), an app
+exception that translated code throws by its classes, message and properties
+(`exceptions::ExcNew`), and a job's or command's `$this->x` by what it is (`ThisProp`). The app's
+`withExceptions` callbacks are a tree of their own (`error_ir`): the render callbacks'
+statements (no answer, a JSON answer, `if`, an assignment, a destructuring `match (true)`) and
+expressions over the values a callback handles (integers, text, booleans, arrays, null), with
+the conversions spelled out (an array element, PHP's truthiness of text). The Rust target prints
+the trees (`target/services_0_1.rs`, `target/errors_0_1.rs`); another target prints the same
+trees over its own runtime. `phrust/php/phrust-bridge.php`, which the PHP side of the bridge
+reads, comes from the analysis alone (`bridge_php::php_config`).
+
+**laravel-rust 0.1.5** (v0.6 moved the pin from 0.1.4). Read against 0.1.4 file by file: it is a
+performance and fix release (a lazily formatted request origin, a cold half of the context
+state, row locks kept on derived queries, `Lease` made public); no API the target writes changed.
+What the generators work around is still there: the context's clock is crate-private
+(`laravel-rust-core-0.1.5/src/context/mod.rs:508`, `laravel-rust-0.1.5/src/foundation/mod.rs:290`;
+`Application::travel_to` moves it for the whole application, from tests, `src/testing.rs:138`),
+`Request::input()` is crate-private (`laravel-rust-http-0.1.5/src/http/request.rs:797`) and so is
+`HttpError` (`laravel-rust-core-0.1.5/src/error.rs:618`).
+
+## Statuses and gap classes
+
+Every unit in the report has one status:
+
+| Status | Meaning |
+|---|---|
+| `generated` | Generated in full. Still a candidate until the differential test passes it. |
+| `partial` | Generated, with parts left out or stubbed. `gaps` says which. |
+| `kept-in-PHP` | Not generated. Only for units with no Laravel Rust target at all (for example a URI Laravel Rust can't register). |
+| `needs_decision` | Generated in a form that denies, until a human answers the question in `needs_decision`. |
+
+Every gap carries a class. The first three are the only acceptable reasons to call something
+"can't be generated", and each must come with evidence:
+
+| Class | Meaning | Evidence |
+|---|---|---|
+| `no_equivalent` | (a) laravel-rust 0.1.4 has no counterpart. | The source file or doc that was checked. |
+| `third_party` | (b) A third-party package with no Rust counterpart (Filament, Livewire, Horizon, stancl/tenancy, ...). It isn't ported: the package keeps running in PHP and the Rust app reaches it through the bridge. | The package, and a `bridge` strategy (below). |
+| `dynamic` | (c) A dynamic PHP feature: variable functions and properties, `eval`, `compact`/`extract`, ... | The construct, its source text and `file:line`. |
+| `not_yet` | The generator doesn't cover it yet. This is the generator's own gap, to be closed. | What is missing. |
+
+**Dynamic PHP is reported wherever translation stopped.** A body translator stops at its first
+gap, so a construct after that point would never be reported. A separate pass (`dynamic.rs`)
+reads the whole PHP of each unit from mago-syntax's tree and reports every dynamic construct in
+it as a `dynamic` gap, with `file:line` and the source text as evidence. A handler's PHP is its
+method or closure plus the methods of its class it calls on `$this`, `self` or `static`; a
+middleware's, job's, command's, policy's or service's is its whole class. Vendor code isn't
+read. The constructs:
+
+- `require`, `require_once`, `include`, `include_once` with a computed path (literal strings,
+  `__DIR__` and `.` between them are not dynamic);
+- `eval`;
+- variable functions (`$f()`, `($this->callback)()`), except a middleware's
+  `handle($request, Closure $next)` calling `$next` (the pipeline, not dynamic code);
+- variable methods, properties, static calls, static properties and class constants
+  (`$o->$m()`, `$o->{$m}()`, `$class::make()`, `Foo::{$c}`), and `new $class`;
+- variable variables (`$$name`, `${expr}`);
+- `compact()`, `extract()`, `call_user_func()`, `call_user_func_array()`.
+
+When the translator already wrote a gap for the same statement, the precise gap replaces it; a
+unit that was `generated` and gets a `dynamic` gap becomes `partial`.
+
+Every `third_party` construct carries a machine-readable `bridge` strategy. A construct the
+generated code already reaches through the bridge isn't a gap: it is listed under the unit's
+`bridged` (strategy, construct, location, and what the code does). The ones it doesn't reach
+yet stay `third_party` gaps. The report counts both in `bridge`: `wired` and `unwired` by
+strategy, and every construct by strategy and package:
+
+| `bridge` | Meaning | Examples |
+|---|---|---|
+| `adapter_call` | The body calls the package's API: a bridge call in the middle of Rust code, which goes on with the answer. | medialibrary's `addMedia`, `tenancy()->end()` |
+| `http_forward` | The package owns the route or its middleware: the whole request goes to PHP and its response comes back. | Filament pages, Livewire, the Horizon dashboard, Scramble, Boost |
+| `tenant_context` | The package decides the tenant: PHP resolves it, and the Rust app's own queries and later bridge calls run in that tenant's context. | stancl/tenancy's `tenancy()->initialize()`, `$tenant->run()`, `InitializeTenancyBy*` middleware |
+
+What the generated code wires so far: `http_forward` in full
+([below](#the-bridge-http_forward)); `tenant_context` where the app's own middleware starts the
+tenant and its body is translated ([below](#the-bridge-tenant_context)), including a middleware
+that finds the tenant through one of the app's own services (a signed launch token, say);
+`adapter_call` for a package method called on a model in a handler, when no route of the handler
+has a session ([below](#the-bridge-adapter_call)). The other `adapter_call` constructs stay gaps
+until the body around them is translated.
+
+## Models
+
+One `#[model]` struct per PHP model:
+
+- **Fields** from the live table, in column order. Nullable columns are `Option<T>`; columns with
+  a database default get `#[default]`; a single-column key other than `id` gets `#[key]`.
+- **Types**: PostgreSQL `bigint` → `i64`, `integer` → `i32`, `smallint` → `i16`, `boolean` →
+  `bool`, `numeric` → `Decimal`, text types → `String`, `uuid` → `Uuid`, `json`/`jsonb` →
+  `serde_json::Value`, timestamps → `Timestamp`, `date` → `Date`, `time` → `Time`, `bytea` →
+  `Vec<u8>`, `inet` → `IpAddr`. SQLite by declared type. A column with no mapping (arrays,
+  user-defined types) is left out and listed.
+- **Casts** from `model:show` refine the column type: `boolean` on a SQLite integer → `bool`,
+  `datetime` → `Timestamp`, `array`/`json` → `serde_json::Value`, `hashed` → `PasswordHash`
+  (always `#[serde(skip)]`), a PHP string-backed enum → a generated Rust enum (`#[derive(Enum)]`,
+  one variant per case, `#[serde(rename)]` to the stored value). A cast that doesn't fit the
+  column is kept as the column type and noted. `encrypted` casts are kept as stored text and
+  left out of JSON (decrypting them isn't generated yet).
+- **Hidden** attributes (`$hidden`) get `#[serde(skip)]`. Appended attributes and accessors are
+  listed as gaps: their bodies aren't translated into models.
+- **Relations** from `model:show`, with their arguments read from the relation method's
+  `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
+  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when
+  they differ from Laravel Rust's conventions, and they name Rust fields. A relation is checked
+  against the schema (its key columns, its pivot table) and dropped with a note if it doesn't
+  fit. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
+- **Morphs**: the parents of a `morph_to` are the models whose `morphMany`/`morphOne` point at
+  it. They become a `#[morph]` enum, the `*_type` column becomes `MorphType<Enum>`, and every
+  model's `morph` name is its alias in the app's morph map (`Relation::morphMap`/
+  `enforceMorphMap` in the app's providers) or, without one, its PHP class name, which is what
+  PHP stores.
+- **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust 0.1.4 has no query-level
+  soft delete, and stancl/tenancy has no counterpart.
+- **The user model** (config/auth.php's `users` provider, `App\Models\User` by default) with a
+  hashed `password` derives `Authenticatable`, its `remember_token` becomes `RememberToken`, and
+  `src/app.rs` registers the session guard with it (`with_auth`), which `Authenticate` needs.
+
+## The base migration
+
+One migration, `0001_01_01_000000_phrust_base_schema.rs`, from the live schema, not from the PHP
+migration history: every table of the default schema with its columns, primary keys, unique
+and plain indexes, then the foreign keys in a second pass (so the order of tables doesn't
+matter), then the views. A column the schema builder can't express is added with raw SQL in the
+same transaction. Left out, and listed: Laravel's own `migrations` table, tables in other
+PostgreSQL schemas (tenant schemas), and expression or partial indexes.
+
+Run it on a fresh database. On the database the PHP app already uses, don't run it: the tables
+exist. Record it as run instead, in Laravel Rust's migration log.
+
+## Configuration
+
+Each app config file (`config/<name>.php` that isn't Laravel's own and doesn't belong to a
+package) becomes a `Section` in `src/config/<name>.rs`, one field per `env()` leaf, named after
+its config key path (`billing.stripe.key` → `stripe_key`):
+
+| PHP | Rust field |
+|---|---|
+| `env('X')`, `env('X', null)` | `Option<String>` |
+| `env('X', 'text')` | `String`, `default = "text"` |
+| `env('X', 40)`, `(int) env('X', 40)`, `intval(...)` | `i64`, `default = 40` |
+| `env('X', false)`, `(bool) env(...)`, `filter_var(env(...), FILTER_VALIDATE_BOOL)` | `bool` |
+| `explode(',', env('X', ''))` | `Vec<String>`, `separator = ","` |
+
+PHP casts a missing variable to `0`, `false` or `""`; the defaults follow that. A setting PHP
+writes as a constant becomes an associated constant of the section (`'module_key' => 'shop'` →
+`pub const MODULE_KEY: &'static str`, `'levels' => [10, 20]` → `&'static [i64]`; a list of ints
+and floats is `f64`); a section with only constants is a plain struct. Computed values and
+constants that aren't scalars or lists of one kind of scalar are listed, not generated. Laravel's own config files (`app`, `database`,
+`session`, ...) are `partial`: Laravel Rust reads those settings into its built-in sections from
+its own environment variables, whose names don't always match PHP's. Package config files
+(`horizon`, `tenancy`, ...) are `kept-in-PHP`.
+
+One difference to keep in mind: PHP's `env()` turns the strings `true`, `false`, `null` and
+`empty` into values; Laravel Rust reads the variable as written.
+
+## Routes
+
+**Every route in `route:list` becomes a Laravel Rust route**, in the file of its middleware
+group (`web`, `api`, or neither), with its methods, URI, domain, name (as a comment: Laravel
+Rust identifies routes by handler) and middleware chain:
+
+- `GET|HEAD` → `route.get`, every method → `route.any`, other sets → `route.on(&[...])`. `QUERY`
+  (in Laravel 13.45's `any`) has no laravel-rust counterpart: it is left out with a
+  `no_equivalent` gap.
+- `api` routes lose the API prefix (Laravel Rust adds it); a prefix other than `api` becomes
+  `api_prefix`.
+- Domain routes go in `route.domain(..).group(..)`, before the others.
+- Redirect routes (`Route::redirect`, `Route::permanentRedirect`, found in the route files) get a
+  handler of their own that answers as PHP's `RedirectController` does ([below](#redirect-routes)).
+- Laravel's health route `/up` renders the page PHP renders (below).
+
+**Matching like PHP.** Laravel compiles each route to a regex with Symfony's RouteCompiler: a
+parameter gets its `where()` constraint, or a default that stops at `/` and at the separator
+after it (`{component}.css` gives `[^/.]+\.css`), and the first route in router order that
+matches answers. laravel-rust 0.1.4 matches a parameter as a whole segment
+(`routing/pattern.rs`: "a parameter must end its segment") and has no `where()` (its type is the
+constraint). So:
+
+- A route Laravel Rust can register as it is, alone on its pattern, is registered as it is.
+- A segment with text after a parameter (`{component}.js`), two parameters in one segment, or a
+  `where()` constraint becomes a plain parameter segment, and the route goes through a
+  generated **dispatcher** (`src/http/handlers/dispatch.rs`) that checks PHP's regex.
+- PHP routes that land on one Laravel Rust pattern with overlapping methods
+  (`{component}.css` and `{component}.global.css`) share one dispatcher, which tries them in PHP's
+  router order (php-facts' `order`) and answers the router's own 404 (`laravel::abort(404)`, what
+  laravel-rust's `routing/table.rs` answers for an unknown path) when none matches.
+- A constraint that allows `/` (`->where('path', '.*')`) becomes Laravel Rust's wildcard
+  `{*path}`; an optional one (`horizon/{view?}` with `(.*)`) is registered twice, with and without
+  the wildcard, since `{*path}` needs a character.
+
+A route stays out of the router only when Laravel Rust can't express its URI even so, and the
+report names the rule: an optional parameter before a required segment, a wildcard constraint
+that isn't the last segment, or a `where()` regex Rust's `regex` crate rejects (look-around,
+possessive quantifiers).
+
+**`/up`** renders the app's own `health-up.blade.php` (or, without `vendor/`, Laravel 11-13's copy
+in `templates/laravel/`) by Blade's rules: the app's name escaped like `e()`, `$exception = null`,
+and the "Response rendered in N ms" line PHP prints when `LARAVEL_START` is defined (it always is
+over HTTP). The time is measured from the handler's start, so the number differs from PHP's, as it
+does between two PHP requests; the differential test's noise baseline filters it. An app with a
+`DiagnosingHealth` listener, or an app name that isn't `env('APP_NAME', 'Laravel')`, keeps
+Laravel Rust's own `.health()` and a gap.
+
+**Middleware** with a Laravel Rust counterpart is mapped: `auth` (default guard) →
+`Authenticate`, `guest` → `RedirectIfAuthenticated`, `verified` → `RequireVerifiedEmail`,
+`signed` → `ValidateSignature`, `throttle:N` and `throttle:N,1` → `Throttle::per_minute(N)`. The
+`web` group's members (cookies, session, CSRF) and `SubstituteBindings` are covered by the
+group. The app's own middleware is translated ([below](#the-apps-middleware)); every other one,
+and an app middleware whose `handle()` isn't translated in full, becomes a stand-in in
+`src/http/middleware/` that answers `501 Not Implemented`: a check that isn't written must fail
+closed, never pass.
+
+Sessions aren't shared between the two apps (see [compat.md](compat.md#sessions) and
+[bridge.md](bridge.md)), so `Authenticate` in the Rust app sees a user logged in to PHP as a
+guest until the session question is wired through the bridge's `PhpUser`. Routes a package owns
+don't have this problem: they go to PHP whole, with the browser's cookies.
+
+### Redirect routes
+
+`Route::redirect('/from', '/to', $status)` registers `any` (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`,
+`DELETE`, `OPTIONS`) on `Illuminate\Routing\RedirectController` with the destination and status as
+route defaults; `permanentRedirect` is the same with `301`. laravel-rust's `route.redirect` answers
+with another `Location` and no body, so the generator writes the handler itself
+(`src/http/handlers/route_redirects.rs`, over `templates/laravel-rust-0.1/redirect.rs`),
+registered with `route.any` on the source URI with the route's middleware, in its group (`web`,
+`api`, or none). It follows `RedirectController::__invoke` (Laravel 13) and Symfony's
+`RedirectResponse`:
+
+- the `Location` is `UrlGenerator::toRoute(.., absolute: false)` on a route built from the
+  destination: the source route's parameters fill the destination's placeholders of the same name
+  (`Route::redirect('/old/{id}', '/notes/{id}')`; a parameter the destination doesn't name is
+  dropped), an optional placeholder without a value is dropped, and a required one without a
+  value is PHP's `UrlGenerationException` (a `500`); the request's query string isn't carried;
+- the URI is percent-encoded like `rawurlencode()` except for `RouteUrlGenerator::$dontEncode`
+  (`/ @ : ; , = + ! * | ? & # %`), so a parameter `a b` gives `a%20b` and `%41` in the destination
+  stays `%41`;
+- the result is relative: the URL generator's root (scheme and host, whatever the `Host` header)
+  is cut off; a destination that doesn't start with `/` loses the leading `/` too, so
+  `Route::redirect('/start', 'notes/create')` answers `Location: notes/create` and an absolute
+  destination (`https://example.com/docs?x=1`) is sent as written; a destination starting with
+  `//` keeps one `/`;
+- the status is the route's (`302` by default); Symfony accepts `201`, `301`, `302`, `303`, `307`
+  and `308`, anything else and an empty `Location` are `InvalidArgumentException` (a `500`);
+- the headers and body are what Symfony sends: `Content-Type: text/html; charset=utf-8`,
+  `Cache-Control: no-cache, private` (none for a `301`, whose constructor removes it), and the
+  `Redirecting to` page with the URL escaped like `htmlspecialchars(.., ENT_QUOTES)`.
+
+Laravel 13.45's `any` takes `QUERY` too (13.15's doesn't), and laravel-rust 0.1.5's router
+can't register it (`laravel-rust-http-0.1.5/src/routing/router.rs:166`): the route is registered
+without it and keeps a `no_equivalent` gap, so it counts as `partial`, not `complete`. The same
+holds for any route that takes `QUERY`.
+
+Not followed: an app-level `URL::defaults()`, `URL::formatHostUsing()`/`formatPathUsing()`, an
+app served under a sub-directory (`getBaseUrl()`), and an explicit `Route::bind()`/`Route::model()`
+for a parameter the destination names (PHP would put the bound model's route key there). A
+redirect route that lands on a dispatcher's pattern stays a gap, as before.
+
+**Measured.** 35 `Route::redirect()` cases (`crates/phrust-gen/tests/fixtures/redirect-cases.json`:
+plain; the statuses 201, 303, 307 and 308, and an invalid 200; permanent; parameters carried and
+reordered; optional placeholders with and without a value; a value with a space, `ç`, `+`, `:`,
+`@` or braces; a destination with a query string, a fragment, a space, a quote, `<`, `%41`, `ü`, a
+leading `//`, no leading `/`, an absolute URL; an empty destination; a placeholder no parameter
+fills; a placeholder named twice) went through Laravel 13.45's HTTP kernel (Symfony
+http-foundation 7.4.25) and through the template's rules: status, `Location`, `Content-Type`,
+`Cache-Control` and body were equal in all 35 (`tests/redirect.rs` keeps PHP's answers;
+`PHRUST_REDIRECT_PHP=<file>` compares every field with a fresh run of `redirect-cases.php`). Then
+the diff-app fixture's six redirect routes under `php artisan serve` and the crate generated from
+it got the same 20 requests (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, another
+`Host`, encoded parameters, a query string) with the same synthetic `APP_KEY`:
+
+| Requests | PHP | Rust |
+|---|---|---|
+| 19 redirects (`web` and `api` group) | 301/302/307, the `Location`, `Content-Type`, `Cache-Control` and page above | the same, byte for byte |
+| braces in the parameter (`/old-notes/%7Bx%7D`) | 500 (`UrlGenerationException`) | 500 |
+
+Apart from the handler: laravel-rust adds `X-Frame-Options`, `X-Content-Type-Options` and
+`X-Request-Id` to every response, and `Vary: access-control-request-method,
+access-control-request-headers` to the `api` group's (Laravel's `HandleCors` sends `Vary` on a
+preflight only); the `web` group's cookies have the same names and attributes, except that PHP also
+sends `expires` and writes `samesite=lax` in lower case; `php -S` adds `Connection: close` and
+`X-Powered-By`, the Rust server `Content-Length`; the `500` pages are each framework's own. In
+`cargo phrust diff` of the diff-app fixture with the generated crate as the candidate, the seven
+recorded redirect requests (`GET` and `POST`) pass.
+
+### Served disks
+
+For each local disk with `'serve' => true`, Laravel's `FilesystemServiceProvider::serveFiles()`
+registers `GET {uri}/{path}` (`storage.<disk>`, `ServeFile`: a file for a temporary signed URL)
+and `PUT {uri}/{path}` (`storage.<disk>.upload`, `ReceiveFile`: a temporary upload URL), with
+`where('path', '.*')`. `route:list` shows them as closures in that provider. laravel-rust 0.1.4
+serves a local disk from a mount, but with its own scheme (an `operation` query parameter, an
+absolute signature payload) and its own headers (`nosniff`, another CSP, byte ranges; see
+`laravel-rust-http-0.1.4/src/storage/web.rs`), so a URL PHP signed fails there and the answers
+differ. The generator writes the handlers itself instead (`src/http/handlers/storage.rs`, over
+`templates/laravel-rust-0.1/storage.rs`), registered on the PHP URIs as `{uri}/{*path}`:
+
+- the disk's root and `visibility` come from `config/filesystems.php`, or from Laravel's own copy
+  when the app doesn't configure the disk (Laravel merges `filesystems.disks` by name); `{uri}`
+  comes from `route:list`. The root is resolved against the Rust app's base path
+  (`storage_path('app/private')` → `<base>/storage/app/private`), so both apps must see the same
+  directory;
+- the signature is `UrlGenerator::hasValidRelativeSignature()`: HMAC-SHA256 of `/` + the raw
+  path trimmed of `/`, `?` and the raw query string without `signature` (trailing `?` trimmed),
+  under the raw `APP_KEY` string (`base64:` prefix included) or one of `APP_PREVIOUS_KEYS`,
+  compared with `hash_equals`; `signature` and `expires` are read as PHP fills `$_GET`, after the
+  global `TrimStrings` and `ConvertEmptyStringsToNull`; `expires` is compared to the time the way
+  PHP 8 compares an int to a string. A disk whose `visibility` is `public` serves without one;
+- `upload` must be false for `GET` and true for `PUT`. Laravel 13 changed where it is read: up to
+  some 13.x releases `$request->boolean('upload')` (a JSON or form body first, then the query),
+  later the query string only, and later releases also read `expires` from the raw query string
+  when the cleaned one has none. The generator reads the app's
+  `vendor/laravel/framework` and writes the rules it finds (the report's handler unit says
+  which); without `vendor/` it writes Laravel 13.45's;
+- a bad, expired or missing signature answers 404 when `APP_ENV` is `production` and 403
+  otherwise (`abort_unless(..., $isProduction ? 404 : 403)`);
+- the path is the route parameter Laravel binds (`rawurldecode()` of the path, slashes trimmed;
+  not UTF-8: no route, 404), normalized like Flysystem's `WhitespacePathNormalizer`: `\` is `/`,
+  `.` and empty segments are dropped, `..` past the root answers 404 (`PathTraversalDetected`), a
+  control or format character answers 500 (`CorruptedPathDetected` isn't caught);
+- a missing path answers 404; a directory 500 (`fileSize()` throws);
+- a file is sent with `ServeFile`'s and `FilesystemAdapter::response()`'s headers as Symfony
+  sends them: `Cache-Control`, `Content-Security-Policy`, `Content-Type` (libmagic's answer when
+  it is conclusive, else League's extension map, `; charset=utf-8` on `text/*`),
+  `Content-Length`, `Content-Disposition: inline` with Symfony's quoting and the `Str::ascii()`
+  fallback name. `Range` is ignored, as the PHP `StreamedResponse` ignores it;
+- `ReceiveFile` writes the body, creating the directories, and answers 204 even when the write
+  fails (`put()` reports and returns false).
+
+**Measured.** The same 43 requests went to a synthetic Laravel 13.45 app (`php artisan serve`, a
+private `local` disk and a public `exports` disk, both served) and to the crate generated from it
+(the same synthetic `APP_KEY`), and status, headers and body were compared. The URLs came from
+Laravel's own `temporaryUrl()` and `temporaryUploadUrl()`, or were signed by the test with the
+same key. All 43 were equal:
+
+| Requests | PHP | Rust |
+|---|---|---|
+| valid signature: text, nested `dir/sub/data.json`, a space, `çay.txt`, `100%.txt`, PNG, CSS, XML, no extension, an empty file, `./`, `a/../`, a trailing slash, a `Range` header, `upload` in a JSON body (13.45 reads the query only); `HEAD` | 200, same headers and bytes | 200, same |
+| public disk without a signature (`GET`, `HEAD`) | 200 | 200 |
+| expired, tampered, upper-case or missing signature, `expires` alone, a parameter added after signing, `upload=1` on `GET` (private and public disk) | 403 | 403 |
+| missing file; `../`, `..%2F`, `a/../../` past the root (signed) | 404 | 404 |
+| a directory; `%01` in the path | 500 | 500 |
+| `PUT` to a `temporaryUploadUrl` (a new nested file, an overwrite), then reading it back | 204, same file | 204, same file |
+| `PUT` without `upload=1`, tampered, `../` | 403, 403, 404 | 403, 403, 404 |
+| `APP_ENV=production`: valid; tampered, expired, missing signature, unsigned `PUT` | 200; 404 | 200; 404 |
+
+Error responses are each framework's own error page: status and `Content-Type` are equal, the
+page isn't. Every laravel-rust 0.1.4 response also carries `X-Frame-Options: SAMEORIGIN` and
+`X-Content-Type-Options: nosniff` (its global `SecurityHeaders` middleware) and `X-Request-Id`,
+which PHP doesn't send; they come from the framework's middleware, not from the handler.
+
+## The app's middleware
+
+A middleware class of the app (`App\...`, `Modules\...`) has its
+`handle(Request $request, Closure $next)` translated by the handler rules into a
+`#[middleware]` function, in full or not at all. One with parameters after `$next` (`string
+$role, string $mode = 'strict'`, which a route gives as `EnsureRole:manager`) becomes a struct
+that implements `laravel::http::Middleware`, and each route builds it with its own text
+(`ensure_role::EnsureRole(&["manager"])`): PHP's pipeline passes the text after `:` split on
+`,`, a parameter the route leaves out takes its PHP default, one without a default is PHP's
+`ArgumentCountError` (a `500`), and text past the last parameter is ignored, as PHP ignores extra
+arguments. Only text parameters (`string` or untyped) with literal defaults are translated; an
+`int` parameter (PHP coerces the text), a variadic, nullable or by-reference one is a gap. An app
+middleware that only package routes run (a panel's tenancy middleware, registered on the panel's
+routes) isn't translated: those routes are forwarded whole and PHP runs it there
+([below](#the-bridge-http_forward)). On top of the handler constructs it covers:
+
+- `$request->header('Name')` (the first value, as PHP reads it) and `$request->bearerToken()` by
+  Laravel's rule (the text after the last `Bearer `, any letter case, up to a comma), both
+  optional text; `$a ?: $b` on text (null, `""` and `"0"` are false); `hash('sha256', $x)`;
+- `abort($status, 'message')` (`laravel::abort_with`);
+- `if (! $x) { abort(...) }` and `if (! $x || <condition>) { abort(...) }` on an optional value:
+  `let Some(x) = x else { ... }`, after which `$x` is the value (`$x->field` reads work);
+- `Model::on('connection')->where(..)->first()` and `Model::on('connection')->find($key)`: the
+  query runs on that connection (`laravel::db::using_connection`);
+- `$model->field === null` / `!== null` on a nullable column of any type;
+- `$model->forceFill([...])->saveQuietly()` (`update!(..).quietly()`; a plain `save()` fires the
+  model's events, whose observers aren't translated, so it stays a gap);
+- `$request->attributes->set('name', $value)` (typed request attributes,
+  `crate::http::middleware::{set_attribute, attribute}`);
+- `$request->input('key')`: the text PHP reads after its global `TrimStrings` and
+  `ConvertEmptyStringsToNull` (the JSON or form body's field before the query string's, trimmed,
+  null when missing or empty). The body is read and put back for the rest of the request
+  (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
+  reads it;
+- `$this->service->method(...)` on a constructor-injected app class that the services generator
+  translated ([below](#application-services)): the service is constructed with `new()` and called
+  with text, integers, floats and booleans; its `php_rt::Value` result is a JSON value, as PHP's
+  `json_encode` writes the array. Before the call, the configuration the services read with
+  `config()` is installed (`crate::services::php_config()`: each key from the app's
+  `config/<file>.php`, or Laravel's own copy, with `env()` read by PHP's rules). A service's
+  exception is PHP's `500`;
+- on a JSON value: `! $claims` (PHP's truthiness: null, `false`, `0`, `""`, `"0"` and an empty
+  array are false), `$claims['key']` (a missing key is PHP's warning, an `ErrorException`) and
+  `$claims['key'] ?? null`, and `Model::on('connection')->find($claims['key'] ?? null)` (the value
+  as the model's key; null finds nothing);
+- `$request->header('X-Name') !== $text` (and `===`): an optional text against a text, as PHP
+  compares `null` with a string;
+- `return $next($request)`; every path must end the request or run `$next`;
+- a response changed after `$next`: `$response = $next($request);`, then
+  `$response->headers->set('Name', $text)` (replacing the header's values; with a literal `false`
+  third argument, adding one, as Symfony's `HeaderBag::set` does) and
+  `$response->headers->remove('Name')`, then `return $response;`
+  (`crate::http::middleware::set_header`). Laravel Rust's `Next::run` takes the request, so a
+  statement after `$next` that reads `$request` is a gap.
+- after `$next` (v0.11), the handler rules apply as in a handler (queries, collections, the app's
+  functions and services, `tenancy()->initialized`, ...), the request aside. In an app that uses
+  stancl/tenancy, when the rest of the middleware does more than set headers, `$next` runs in
+  `crate::bridge::keep_tenant`, which keeps the tenant the request initialized
+  (`tenancy()->initialize()` in the handler: stancl keeps it initialized for the rest of PHP's
+  request, where the Rust handler's `in_tenant` scope ends with its future), and the rest runs in
+  `crate::bridge::resume_tenant`: in that tenant (its connection, `tenancy()->initialized` true)
+  when there is one, as it is otherwise. Locale reads (`app()->getLocale()`, translations) in a
+  middleware are a gap: its code has no `Locale` extractor.
+
+A translated middleware is a `generated` unit; one that isn't keeps its stand-in, and its unit
+lists what stopped `handle()` with file and line.
+
+Removing `X-Frame-Options` after `$next` doesn't hold in the Rust app: laravel-rust's global
+`SecurityHeaders` (laravel-rust-http 0.1.5 `src/http/middleware/security.rs:41-50`) runs outside
+the route's middleware and adds `X-Frame-Options: SAMEORIGIN` back with `or_insert`, and a route
+can't skip a global middleware (the same file, lines 19-21, documents moving it into the `web`
+group and excluding it per route). The generated app keeps it global; the `Content-Security-Policy`
+`frame-ancestors` a middleware sets still reaches the browser, and CSP's `frame-ancestors`
+supersedes `X-Frame-Options` where both are present. The differential test doesn't compare
+either header by default ([diff.md](diff.md)).
+
+## The bridge: `http_forward`
+
+A route whose code belongs to a package (a Filament page or resource, a Livewire component or
+endpoint, a Horizon, Scramble or Boost controller, stancl/tenancy's asset route, any closure
+registered from `vendor/` other than Laravel's own) isn't translated or stubbed: the generated
+app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#http_forward-routes-a-package-owns)).
+
+- **Prefixes from `route:list`.** For each package route, the generator takes its leading literal
+  segments (up to the first parameter) and keeps the shortest run that holds no route of the
+  Rust app's own; prefixes under a shorter one merge into it. `/admin` covers `/admin` and
+  `/admin/users`, never `/administrator`. Livewire 4's `/livewire-<8 hex>` prefix comes from
+  `route:list` as the facts' copy had it, with that copy's `APP_KEY`; since v0.8 the generated
+  app writes it as `{livewire}` and both sides of the bridge compute it from the running app's
+  key, as Livewire's `EndpointResolver::prefix()` does (`/livewire-` and the first 8 hex digits
+  of `sha256(APP_KEY . 'livewire-endpoint')`; `phrust::forward_prefix`, and the PHP side's
+  `forward.prefixes`). A smoke request to Livewire's assets in a copy with another key found the
+  hard-coded prefix answering `404`.
+- **Generated code.** `src/bridge.rs` holds the prefixes (`FORWARD`), the bridge provider
+  (`PhpBridgeServiceProvider::new().forwarding(FORWARD)`, so the routes and the allow list can't
+  drift apart) and `routes`, which registers `phrust::forward_routes` outside any middleware
+  group. `src/app.rs` adds both. `.env.example` lists the prefixes in `PHRUST_BRIDGE_FORWARD`,
+  and `phrust/php/phrust-bridge.php` the keys the PHP side needs (`forward.prefixes`).
+- **Exact paths.** A route whose body only calls package APIs that read the browser's request (in
+  a Filament app, the home page that redirects by `Filament::auth()->check()` to
+  `$panel->getUrl()` or `getLoginUrl()`) is forwarded on its exact path (`/$`): an adapter call runs
+  without the browser's request, so it would see a guest and the bridge's host.
+- **Report.** Forwarded routes are `generated`, with `body: forwarded` and a `bridged` entry, and
+  count in `routes.complete`: the differential test judges them through the Rust app. Their
+  package middleware needs no stand-in. A package's own config file is `kept-in-PHP` with a
+  `bridged` entry when its package's routes are forwarded.
+- **Classes only forwarded routes reach.** An app class that only code run by forwarded routes
+  names (an admin panel's form-schema builders: `Section::make()`, `Grid::make()`, a `Schema`
+  parameter) runs in PHP with those pages, so its (b) constructs are `bridged` with
+  `http_forward`, not `adapter_call` gaps (`forwarded.rs`). "Only" is read conservatively: every
+  file that names the class (its short name as a word) must be under `Filament/` (Filament's
+  routes forwarded) or `Livewire/` (Livewire's forwarded), a forwarded route's action class, or
+  another such class; a controller, a job, a route file or a view that names it keeps the gaps.
+- **Methods only forwarded routes call.** A class other code reaches too (a catalog entry whose
+  `key()` a controller reads) may still have a method only the panel calls (its
+  `form(Schema $schema)`, declared by an interface every entry implements): the package types in
+  that method's signature are `bridged` with `http_forward`. Read from the parsed sources: every
+  call of the method's name (`->form(`, `?->form(`, `::form(`, any receiver) and every string that
+  spells it (a callable array, `method_exists`) must be in code only forwarded routes run, and a
+  Blade view that names it at all keeps the gap. A call through a variable method name
+  (`$o->$m()`) isn't counted: the Rust app can't make one either (it is a (c) gap where it
+  stands). Constructors are never moved this way.
+- **Middleware only package routes run.** An app middleware every route of which is a package
+  route (a panel's middleware that starts its tenant from the session) runs in PHP with those
+  forwarded routes: its unit is `kept-in-PHP` with a `bridged` `http_forward` entry, and no Rust
+  counterpart is written. One that any route of the Rust app's own runs is translated.
+- **Never by default.** Only prefixes that hold package routes and nothing else are written; `/`
+  is never a prefix.
+
+## The bridge: `adapter_call`
+
+A handler that calls a package's method on a model (`$order->attachLabel('urgent', 3);`, the
+model's class using the package's trait) can't run that method in Rust: the package has no Rust
+counterpart. The generator writes the call into the adapter manifest instead
+(`phrust/bridge-adapters.json`, `phrust.bridge-adapters/1`, [bridge.md](bridge.md#the-adapter-manifest-phrustbridge-adapters1)),
+and the handler calls the adapter through the bridge where PHP made the call:
+
+```rust
+crate::bridge::call("acme_attachments", "attachLabel", serde_json::json!({
+    "order": { "type": ("order".to_owned()), "id": (order.id) },
+    "arg0": ("urgent".to_owned()), "arg1": (3_i64)
+})).await?;
+```
+
+- **Recognized.** A statement whose result PHP drops, on a model variable, whose first method is
+  neither the model's own (nor an app trait's) nor one of Eloquent's (`save`, `update`, `load`,
+  ...), when the model's class uses exactly one trait from outside the app and Laravel. The
+  package is the app's `composer.json` `require` entry named after the trait's namespace
+  (`Acme\Attachments` → `acme/attachments`).
+- **The adapter.** One per package (`service`: the package name in snake case, `class`:
+  `<Service>Adapter`), one method per distinct call shape: `call.on` the model parameter, then the
+  chain with the arguments as parameters (`arg0`, ...), `returns: void`. Arguments may be text,
+  integers, floats, booleans and models; a model crosses as `{type: alias, id}`, so it needs a
+  morph alias (`Relation::enforceMorphMap`; PHP's schema refuses a model without one,
+  `php/src/Bridge/Schema/TypeMapper.php:263`). `phrust/php/phrust-bridge.php` adds the generated
+  adapters to `services`. Run `cargo phrust bridge adapters --manifest phrust/bridge-adapters.json
+  --out app/Phrust/Adapters` on the PHP app to write the class.
+- **As whom.** The call runs as a guest. It is wired only when no route of the handler has a
+  session (no `web` group, no `StartSession`): on a route with one, the package may read the
+  logged-in user (`auth()->user()`), and running the call as that user (`acting_as` with the
+  request's `PhpUser`) isn't wired yet, so the call stays a `third_party` gap rather than run as a
+  guest where PHP runs it as the user.
+- **The guard prefix.** A package call may write, so a body that isn't translated in full stops
+  before its first package call, as before its first write.
+- **Report.** The handler unit lists the call under `bridged` (`adapter_call`, the package, the
+  location and the adapter method), counted in `bridge.wired.adapter_call`.
+
+Not wired yet: a package call whose result the body uses, one with named or spread arguments or
+arguments of other types, a call on something other than a model variable (a facade, a
+function such as `activity()`), uploads and downloads (the bridge carries them, [bridge.md](bridge.md#files-uploads-and-downloads)),
+and calls in jobs, commands and the app's own functions.
+
+## A second session guard: `Auth::guard('name')`
+
+laravel-rust has one session guard per application (laravel-rust-http 0.1.5
+`src/auth/mod.rs:503-534`: `AuthConfig::session` panics on a second one; other user types
+authenticate through a `RequestGuard`). A PHP app's other session guards (an admin guard next to
+the users') therefore log users in only in PHP. `Auth::guard('staff')->check()`, `->guest()` and
+`->id()` (and `auth('staff')->...`) on a session guard of `config/auth.php` whose provider isn't
+the one the Rust app's own session guard logs in (the first provider, `with_auth`) ask the PHP
+app through the bridge with the browser's cookies, as `PhpUser` does for the
+default guard: `crate::bridge::php_user_on(&request, "staff")`, over the bridge's
+`PhpBridge::user_on_guard` (`POST /_phrust/auth/user` with the guard). `phrust/php/phrust-bridge.php`
+lists the guard in `auth.guards`, which the PHP side requires. `->id()` is the PHP key as JSON.
+`->user()` and `->logout()` aren't translated: the bridge reads the PHP session and never writes
+it, and the user's model isn't mapped from the bridge's answer yet. The Rust app's own guard
+(`auth()->user()`) isn't translated yet either.
+
+In the differential test (v0.11), an `X-Phrust-Act-As` for such a guard goes on to PHP: the
+generated replay shim, after its checks, puts a `phrust::ReplayActAs` on the request, and
+`php_user_on` sends it in the bridge's signed body (`"replay": {"act_as", "token"}`), where PHP's
+`auth/user` answers with that user only in a replay copy with the same token
+([bridge.md](bridge.md#the-logged-in-php-user-phpuser)). Before v0.11 the shim refused such a
+request (`403`), so a recorded request that acted as one never reached the app.
+
+## The bridge: `tenant_context`
+
+stancl/tenancy has no Rust counterpart: PHP decides the tenant and switches the database for it.
+When a translated middleware calls `tenancy()->initialize($tenant)` on a tenant model it found
+(the app resolves the tenant itself: by API key, by launch token, ...), the generated code asks the
+PHP app to resolve the same tenant and runs the rest of the request on the tenant's data:
+
+```rust
+let (phrust_tenant, phrust_connection) = crate::bridge::tenant(&tenant.id.to_string()).await?;
+request.extensions_mut().insert(phrust_tenant.clone());
+crate::bridge::in_tenant(phrust_tenant, phrust_connection, async move {
+    // the rest of the middleware, then Ok(next.run(request).await)
+})
+.await
+```
+
+- `crate::bridge::tenant` calls `resolve_context("tenant", "id", key)`
+  ([bridge.md](bridge.md#tenant_context-php-decides-the-tenant)): the PHP app's `StanclTenancy`
+  initializer finds the tenant and describes where its data is (its template connection and its
+  PostgreSQL schema), never how to log in. `phrust::context_connection` registers
+  `<connection>@<schema>` once, with `SET search_path TO "<schema>", public`.
+- `crate::bridge::in_tenant` runs the rest of the middleware and the request after it (the handler
+  included) with that connection as the default (`laravel::db::using_connection`), so the
+  tenant models' queries read the tenant's schema; a query that names a connection
+  (`Model::on('pgsql')`) still reads it. It also runs them in `phrust::with_context(tenant, ..)`:
+  `tenant()?->getTenantKey()` is `phrust::current_context("tenant")`'s `id` and
+  `tenancy()->initialized` is `is_some()` in every translated body and app function of the
+  request, and the bridge's calls run in the tenant without naming it.
+- The context is in the request's extensions for later bridge calls (`bridge.in_context(..)`).
+- The generated `phrust/php/phrust-bridge.php` adds `'contexts' => ['tenant' =>
+  StanclTenancy::class]`; `.env.example` names the Rust app's default connection like the PHP
+  tenancy template connection (`DB_CONNECTION=pgsql`). The crate takes `phrust` with its
+  `postgres` feature.
+- The report: the middleware unit is `generated` with a `bridged` `tenant_context` entry, counted
+  in `bridge.wired`. `tenant()` and `tenancy()` calls in bodies that aren't translated stay
+  `third_party` gaps (`bridge.unwired`). `tenancy()->initialize($tenant)` in a handler or an app
+  function that returns a response works the same way for the rest of its block.
+
+**`$tenant->run(fn)`** (v0.8; stancl/tenancy's `TenantRun::run`) on a tenant model (a class that
+extends stancl's `Tenant` and doesn't define its own `run()`) is translated where it stands:
+`$x = $tenant->run(..)`, `return $tenant->run(..)` (in one of the app's functions) and
+`$tenant->run(..);`. The callback's statements are translated by the body rules, as a
+`DB::transaction()` callback's are ([below](#transactions-jobs-and-model-events)): it sees what it
+`use`s (an arrow function, every variable), its `return`s give its value. They run inside
+`crate::bridge::run_in(&tenant.id.to_string(), async { .. })`, which resolves the tenant like
+`tenant()` above and runs the block in `phrust::with_context` and on the tenant's connection;
+after it the tenant before it (or none) is current again, as `run()` restores it. A callback that
+takes the tenant as its parameter is a gap. One difference: PHP's `run()` doesn't restore the
+tenant when the callback throws, so PHP renders that exception inside the tenant and the Rust app
+outside it; only an error page or render callback that reads the database would see it.
+
+The tenant's other bootstrappers (cache prefix, filesystem root) aren't applied to the Rust
+app's own cache and disk calls; translated bodies don't make such calls yet.
+
+## Exceptions: `abort()`, app exception classes and `withExceptions`
+
+`src/errors.rs` is PHP's view of an error. Translated code raises PHP's exceptions as
+`crate::errors::Exception`: its class and every class and interface it extends (for
+`instanceof`), its message, an `HttpException`'s status, an app exception class's own properties
+and a `ValidationException`'s messages.
+
+- `abort($status, $message)`, `abort_if` and `abort_unless` raise Symfony's `HttpException`
+  (`NotFoundHttpException` for a 404, as Laravel's `abort()` does) with PHP's message, which is
+  `""` when none is given. laravel-rust's own `abort` can't carry that: its `HttpError` is private
+  (`laravel-rust-core-0.1.4/src/error.rs:618`) and fills an empty message with the status's reason.
+- `Exception::of(error)` turns any error the request ended with into the exception PHP's render
+  callbacks would see, after Laravel's `Handler::prepareException`: laravel-rust's
+  `ModelNotFound` is a `NotFoundHttpException`, its `InvalidInput` a `ValidationException` with
+  the messages by field, another 4xx an `HttpException` with that status.
+- An app exception class (one that extends PHP's `Exception`, `RuntimeException`,
+  `LogicException`, ... directly or through other app classes, whose constructor only promotes
+  properties and passes `$message` to its parent) is followed by `exceptions::app_exception`: its
+  class chain, constructor parameters with their defaults, getters (`return $this->x;`) and static
+  factories (`return new self(...)`).
+
+**`withExceptions`.** The render callbacks in `bootstrap/app.php`
+(`$exceptions->render(function (Throwable $e, Request $request) { ... })`) are translated into a
+tree (`error_ir`, see [Layers](#layers-facts-ir-target)) that the target prints as `render` in
+`src/errors.rs`, and `src/app.rs` registers them with
+`with_errors(|errors, _| errors.respond(crate::errors::respond))`: the callbacks get
+`Exception::of(error)`, the first one that answers replaces Laravel Rust's response, `null`
+leaves it. The callback body is translated by its own rules:
+
+- `$request->is('api/*', ...)` (`Str::is` on the decoded path);
+- `$e instanceof X`, `$e->getMessage()`, `$e->getStatusCode()`, `$e->errors()` and an app class's
+  getters;
+- `[$a, $b, ...] = match (true) { cond => [...], ..., default => [...] }`, `match ($x)` on integers
+  or text, `?:`, `? :`, `&&`, `||`, `!`, `===`, concatenation and interpolation, arrays (keys,
+  lists and `...$spread`);
+- arrow functions assigned to a variable and called (`$f($x)`), inlined;
+- `config('app.debug')` (`env('APP_DEBUG')` by PHP's rules), `Lang::has($key)` and `__($key)`
+  (the generated translator, in the request's locale);
+- `return response()->json($data, $status)`: the body as PHP's `json_encode` writes it with
+  Laravel's default flags (`/` and non-ASCII escaped, key order kept), `Content-Type:
+  application/json`.
+
+Anything else in the callback is a gap of the `exceptions` unit, and then the app keeps Laravel
+Rust's own error rendering. `$request->expectsJson()`, `wantsJson()`, `ajax()` and `pjax()` are
+translated by Laravel's and Symfony's rules (the `Accept` header parsed and ordered as Symfony's
+`AcceptHeader` does). The `shouldRenderJsonWhen` callback (`fn (Request $request) =>
+$request->is('api/*') || $request->expectsJson()` in Laravel 13's skeleton) is translated by the
+same rules into a tree the target prints as `should_render_json`, which decides between Laravel's HTML error page (below) and
+Laravel Rust's own JSON.
+
+### HTML error pages
+
+PHP answers an HTTP exception on a request that doesn't want JSON with a Blade view: Laravel's
+`errors::404` and the others, or the app's own `resources/views/errors/404.blade.php`. The
+generated app answers with the same page. The rules, from Laravel 13.45's
+`Illuminate/Foundation/Exceptions/Handler.php`:
+
+- `render` (705-733): the app's render callbacks first; an `AuthenticationException` and a
+  `ValidationException` their own way (a redirect, a `401`); any other error goes on to
+  `renderExceptionResponse` (840-845);
+- JSON when `shouldReturnJson` (925-930) says so: the app's `shouldRenderJsonWhen` callback, or
+  `$request->expectsJson()`. Laravel Rust's own JSON stays there;
+- otherwise `prepareResponse` (952-965): an HTTP exception renders its view whatever `APP_DEBUG`
+  says; any other error becomes an `HttpException(500)` when `APP_DEBUG` is off (on, PHP shows its
+  debug page, and the app keeps Laravel Rust's);
+- `getHttpExceptionView` (1074-1089): `errors::<status>`, else `errors::<d>xx`. The `errors`
+  namespace (`RegisterErrorViewPaths.php:15-22`) is the app's `resources/views/errors` first,
+  then Laravel's own `Foundation/Exceptions/views`, so an app's `404.blade.php` replaces
+  Laravel's, and an app's `4xx.blade.php` answers a `418` but not a `404` (Laravel has a `404`);
+- the view gets `['errors' => new ViewErrorBag, 'exception' => $e]`, with the exception's status
+  and headers (1044-1047). The `403` page prints `__($exception->getMessage() ?: 'Forbidden')`.
+
+**Generated.** `error_pages.rs` converts every view `getHttpExceptionView` can reach (Laravel's
+`401`, `402`, `403`, `404`, `419`, `429`, `500`, `503` and the app's overrides, with the views they
+extend: `minimal`, `layout`, the app's own layouts) by the Blade rules above, with
+`$exception->getMessage()` and `$exception->getStatusCode()` read from the data the page passes.
+Laravel's views come from the app's `vendor/`, or without one from the copy of Laravel 13.45's in
+`crates/phrust-gen/templates/laravel/errors/` (MIT). The templates go to `resources/errors/`,
+which `src/app.rs` registers as the `errors` view namespace (`views.namespace("errors",
+"resources/errors")`), away from Laravel Rust's own `errors.<status>` lookup. `src/errors.rs`
+gets `page`, which `respond` calls after the app's render callbacks:
+
+```rust
+pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {
+    let e = Exception::of(error);
+    // if let Some(response) = render(&e, request) { return response; }  (with render callbacks)
+    page(&e, response, request)
+}
+```
+
+`page` takes PHP's view of the error (`Exception::of`: an `abort()`, a missing model, Laravel
+Rust's own `404` for an unknown path, its `419` for a CSRF mismatch, its `429`, its `503`), skips
+an `AuthenticationException`, a `ValidationException` and an app exception class with its own
+`render()`, asks `should_render_json`, picks the view, renders it with the exception and the
+request's locale, and answers with the view's status and the headers Symfony sends
+(`Content-Type: text/html; charset=utf-8`, `Cache-Control: no-cache, private`) over Laravel
+Rust's other headers (a `429`'s `Retry-After`, the session cookies). Blade prints what a view
+that extends another prints outside its sections before the layout, keeps the layout's last
+newline and left-trims every view it renders (`View/Engines/PhpEngine.php:62`); MiniJinja drops
+the first two, so the page adds them as fixed text and left-trims the whole: it is byte for byte
+PHP's.
+
+**The locale.** The page translates in the request's locale: the last `App::setLocale()` of the
+request, else `config('app.locale')`. Laravel Rust's error handler gets the request as it was
+before any middleware ran (a snapshot taken where the router starts: laravel-rust-http 0.1.4
+`src/errors/boundary.rs:79-101`, `src/errors/mod.rs:352-389`; 0.1.5 `src/errors/boundary.rs:177-196`),
+so a locale a middleware put in the request's extensions isn't there. `Locale::set` therefore
+also keeps the locale in the request's context (`laravel::context::add_hidden`, which every clone
+of the context shares), and `crate::lang::locale(request)` reads it from there first. Without
+language files, `__($key)` in an error view prints its key, as PHP's translator does when no line
+matches.
+
+**Report.** The `error_pages` unit lists every view by name and where it came from (`views`), the
+ones converted (`converted`), and gaps with file and line: a Blade construct the converter
+doesn't cover, a `withExceptions` statement that changes how errors render and isn't translated
+(then no page is generated: PHP's pages can't be followed), an exception class that renders
+itself, and Symfony's page for a status without a view (Handler.php:1055).
+
+**Measured.** A synthetic Laravel 13.45 app (`php -S` with Laravel's `server.php`, `APP_DEBUG`
+off; the `errors-app` fixture's sources: closures that `abort()`, a `Note` model bound by route,
+a CSRF-protected `POST`, the app's own `errors/404` and `errors/4xx`, `lang/tr.json`, a
+middleware that calls `App::setLocale('tr')`, the skeleton's `shouldRenderJsonWhen`) and the
+crate generated from it (with the app's `vendor/`, so Laravel's own views) got the same 26
+requests, once with `APP_LOCALE=en` and once with `APP_LOCALE=tr`; status, `Content-Type` and
+the body after the harness's normalization (`text_lines` for HTML, JSON compared as values) were
+compared. In each run the status was equal on 26 of 26, `Content-Type` on 25, and the body on 24,
+22 of them byte for byte (every error page; the other two are JSON, equal as values):
+
+| Requests | PHP | Rust |
+|---|---|---|
+| `abort(404)`, browser `Accept`, an unknown path (one and four segments), a missing `Note`, a non-numeric key: the app's `errors/404` (`Bulunamadı: Aradığınız sayfa burada değil.` with `tr`) | 404, page | 404, the same bytes |
+| `HEAD` of `abort(404)` | 404, no body | 404, no body |
+| `abort(403, 'No entry here')`, `abort(403)`: Laravel's `403` with the message, translated, or `Forbidden` | 403, page | 403, the same bytes |
+| `abort(401)`, `abort(402)`, `abort(429)`, `abort(500)`, `abort(503)`: Laravel's views | 401, 402, 429, 500, 503 | the same, the same bytes |
+| `abort(418)`: the app's `errors/4xx` (`getStatusCode()`, the message or a default) | 418, page | 418, the same bytes |
+| `POST /notes` without a token: Laravel's `419` (Laravel Rust's own CSRF check) | 419, page | 419, the same bytes |
+| `/tr/*` behind the `App::setLocale('tr')` middleware: `404`, `403` with a message, `500` in Turkish | the `tr` pages | the same bytes |
+| `X-Requested-With: XMLHttpRequest` with `Accept: text/html` (not JSON for PHP) | 404, page | 404, the same bytes |
+| `Accept: application/json`, `X-Requested-With: XMLHttpRequest` (JSON) | `{"message": ""}`, pretty | `{"message":""}`: equal as JSON |
+| `GET /api/missing` (no route; `shouldRenderJsonWhen` says JSON) | 404, `The route api/missing could not be found.` (JSON) | 404, Laravel Rust's HTML page |
+| `DELETE /missing`: the app's `errors/4xx` with the router's message | 405, `The DELETE method is not supported for route missing. Supported methods: GET, HEAD.`, `Allow: GET, HEAD` | 405, the same page with `Method Not Allowed`, `Allow: GET,HEAD` |
+
+The two differences are Laravel Rust's: a path no route matches is JSON in PHP but Laravel
+Rust's error handler renders HTML there (its `expects_json` sees no route: laravel-rust-http
+0.1.4 `src/routing/request.rs:13-28`, and the page leaves JSON answers alone), and Axum adds the
+`405`'s `Allow` to the router's placeholder response, which the error responders never see
+(`src/routing/table.rs:700-708`, `src/errors/boundary.rs:99-103`), so the page can't rebuild the
+router's message. Every error page also carries PHP's `Cache-Control: no-cache, private`; the
+responses the page doesn't make (the two `200`s, `/` and `/notes/1`, and the JSON errors) lack
+it, as Laravel Rust's responses do. All of the Rust app's responses, the pages included, carry
+Laravel Rust's `X-Frame-Options` and `X-Content-Type-Options` (see [Served disks](#served-disks)).
+
+## Replay: the generated app as a diff candidate
+
+Every generated app has `src/replay.rs`, the Rust side of the differential test's ActAs shim
+([diff.md](diff.md#5-the-contract-a-candidate-meets)), prepended to the global middleware. It
+does nothing unless the process is a replay copy: `PHRUST_DIFF_REPLAY=1`, `APP_ENV` set and not
+`production`, and a `.phrust-diff-replay` marker in the app's directory, in the PHP marker's
+format. Then a request with any `X-Phrust-*` header must come from a loopback TCP peer, carry no
+forwarding header and carry the marker's token (compared in constant time), or it gets `403`
+with `X-Phrust-Diff-Error`; the headers are removed before the app sees the request.
+
+- `X-Phrust-Act-As: <guard>:<id>` loads the user model by its key and logs it in for that
+  request only, as Laravel Rust's test client `acting_as` does (laravel-rust-http's
+  `RequestUser`, which `laravel` doesn't re-export: the generated crate depends on
+  `laravel-rust-http` for it). An unknown guard or user is `403`.
+- On a forwarded path the replay goes on to PHP inside the signed forward envelope, and the PHP
+  app's own shim checks and applies it.
+- `X-Phrust-Now` freezes the generated code's clock for that request ([The clock](#the-clock)),
+  as PHP's shim freezes Carbon's; the generated `phrust/phrust-diff.toml` sets
+  `clock = "recorded"`, so every target runs at the time the test ran the request. It is applied
+  only after every check above passed: a request that fails one is refused before the app runs,
+  and outside a replay copy every `X-Phrust-*` header is ignored.
+- `X-Phrust-Config` carries the config keys the recorded test changed before the request
+  ([diff.md](diff.md#2-identity-replay-the-actas-shim)). The shim checks it after the other checks
+  (a JSON object of dot keys; a secret key, by the same list as PHP's
+  `ReplayGuard::SECRET_CONFIG_NAMES`, or a value that holds an absolute path refuses the request
+  with `403`; a value's leading `{storage_path}` / `{base_path}` token becomes the app's own
+  storage and base path, the base path as `laravel::config().app.base_path` made absolute) and
+  runs the request with the overrides in a Tokio task-local value, like the clock, so two
+  requests never see each
+  other's config (`crate::replay::config_overrides()` / `config_override(key)`). The generated
+  code's config reads see them: `crate::services::php_config()` sets each override into the tree
+  as `config([...])` does (so `config('app.env')` in a handler, a middleware, an app function or a
+  service, through `config_json`, `config_text` and the services' `config()`), and the error
+  pages' `config('app.debug')` (`crate::errors::app_debug`). Not seen, as in PHP: `app.timezone`
+  (PHP sets the zone at boot), `app()->environment()` (bound at boot), and the translator's
+  locale (Laravel's translator keeps the locale it was built with, so the generated `Locale`
+  doesn't follow an `app.locale` override). Not seen, unlike PHP: laravel-rust's own
+  configuration (session, cookies, CSRF, the views' `app.name` and `app.url`), which it reads at
+  startup. On a forwarded route (`http_forward`) the header's text goes on to PHP in the signed
+  envelope (`ForwardReplay.config`), and PHP's shim parses and checks it as for a direct request.
+  Not seen either: what the generated code reads from the environment itself rather than
+  from the config tree, `QUEUE_CONNECTION` (`crate::queueing::target`, PHP's `queue.default`
+  as `config/queue.php` writes it): run the candidate with the PHP copy's value. A candidate
+  left on the default (`database`) pushes a job to laravel-rust's database queue, whose
+  `available_at` is a timestamp where Laravel's `jobs` table has an integer, and the request
+  fails at the commit (v0.10, the first pilot: three requests, `sync` in the copy).
+- `X-Phrust-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
+  the recording holds for them, in order, and refuses any other call
+  ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
+  answers. A malformed value is `403`.
+- `X-Phrust-Reconnect: 1` closes every pool of the database manager before the request
+  (`DatabaseManager::disconnect` for each of `connection_names()`, the tenant connections the
+  bridge added included). The harness sends it with the first request after it rebuilt the
+  database: on PostgreSQL it drops and re-creates it (`DROP DATABASE .. WITH (FORCE)`), which kills
+  every open connection, and laravel-rust 0.1.4 neither checks a pooled connection before it hands
+  it out (`db/pools.rs`: `test_before_acquire(false)`, a ping only after a minute idle) nor lets a
+  connection its own queries finished with go back to SQLx (`db/pools.rs:67-77`, `Parking`).
+  `disconnect` retires the old pools and closes the parked connections too
+  (`Parking::close`), so the request's queries open fresh ones. SQLx logs a warning for each dead
+  connection it tests on release while retiring; no request fails. Outside a replay copy the
+  header is refused like any other `X-Phrust-*` header.
+
+```sh
+cargo phrust diff recording --candidate-url http://127.0.0.1:8080 --candidate-db ... \
+  --candidate-token <the marker's token> --config phrust/phrust-diff.toml
+```
+
+## The clock
+
+`src/clock.rs` is the clock translated code reads: `now()`, `Carbon::now()` in a service,
+`now()->format(..)`, `$date->isPast()`, and every timestamp a translated write sets
+(`created_at`, `updated_at`, `now()` values). It is the system clock, except inside a replayed
+request, where the replay shim freezes it at `X-Phrust-Now` (a Tokio task-local value scoped to
+that request's future, so two requests never see each other's time).
+
+- Timestamps are written without their fraction, as Eloquent's `Y-m-d H:i:s` writes them
+  (`crate::clock::db_time`); a model's `updated_at` is written by the generated code on every
+  write it translates, so laravel-rust's own clock (which a replay can't move) doesn't set it.
+- `config('app.timezone')` is read as PHP reads it (a constant, or `env('APP_TIMEZONE', ..)`),
+  and PHP's `date()`/`format()` letters `d j m n Y y H G h g i s A a u v U P O` are written by
+  `php_format`; another letter is a gap at generation time.
+- PHP's `time()` isn't frozen by `Carbon::setTestNow()`: `php_rt::time()` reads the system clock,
+  `php_rt::now_timestamp()` (Carbon) the frozen one (`php_rt::set_clock`, installed in
+  `src/app.rs`).
+- **Not carried:** work that isn't awaited inside the request reads the system clock: a task
+  started with `tokio::spawn` or `laravel::task::spawn`, a queued job that runs later, an
+  after-commit callback that runs after the response. Carried since v0.10: a job the request
+  dispatches after the commit (`crate::queueing::run` re-enters the frozen time around it), since
+  PHP's `sync` job runs at the commit inside the same request, under the same
+  `Carbon::setTestNow()`. laravel-rust's own clock (session expiry,
+  signed URLs, `laravel::now()`) can't be moved by an application: (a), see the paths above.
+
+- **Carbon's arithmetic** (v0.12, `src/body_carbon.rs`, `src/clock.rs`): on a point in time
+  (`Ty::Time`), `Carbon::now()` (`Illuminate\Support\Carbon`, `Carbon\Carbon`), `addMonths()` /
+  `subMonths()`, `addDays()` / `subDays()`, `copy()`, `lt()` / `gt()` / `lte()` / `gte()`,
+  `toDateString()`, `toDateTimeString()`, `diffInMonths()` and `diffInDays()` follow nesbot/carbon
+  3.13.2 on PHP 8.4's `DateTime` (timelib) in the app's zone: whole microseconds (what PHP holds);
+  months overflow, Carbon's default (`Units::addUnit` with `rawAdd()` of a `CarbonInterval`: 31
+  January plus one month is 3 March, timelib's `do_range_limit`); the wall time is kept and read
+  back in the zone (a time a DST gap skips moves forward, an ambiguous one takes the earlier
+  offset); `diffInMonths()` / `diffInDays()` are Carbon 3's signed floats
+  (`Traits\Difference::diffInMonths` compares `Y`, `m`, then `dHisu`, then the fraction of the
+  next month in days; `diffInDays` takes `DateTime::diff()`'s whole days, timelib's
+  `timelib_diff_days`, then the fraction of the day between the two wall-clock day boundaries
+  around it). `src/clock.rs`'s tests hold 48 cases PHP 8.4.28 printed; the full set (390
+  additions, 120 differences, in UTC, Europe/Istanbul with its last DST year and New York's gaps
+  and folds) matched bit for bit (chain `seed-clock1`).
+- Carbon is mutable: `$d->addDays(1)` changes `$d`. The generated code holds a point in time as a
+  value, so a method that changes its receiver is translated only on a receiver nothing else
+  holds (`now()`, `Carbon::now()`, `->copy()`, or a chain of them); on a variable it is a gap
+  ("Carbon method that changes a date another variable holds"). A count that isn't an integer
+  (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
+- A date beyond the years -9999..9999 (jiff's range; PHP goes on) fails with
+  `Phrust\NotTranslated` at run time.
+
+## Diff coverage: what the differential test judged
+
+A route the generator calls complete (`routes.complete`: registered, every middleware mapped,
+the body translated in full) is still a candidate. It is accepted only when a recorded request
+ran it and the differential test passed it. Generate once, run `cargo phrust diff` with the crate
+as the candidate, then generate again with the diff's report:
+
+```sh
+cargo phrust generate path/to/app ... --out ../app-rust --diff diff.json
+```
+
+Each replayed request counts by what its answer measured ([diff.md](diff.md#reading-a-result-what-a-pass-measured)):
+the success path (PHP answered `2xx` or `3xx`), the error path (`4xx`, as the test recorded it),
+a refusal of what the test recorded as a success (the replay didn't reproduce the test), both
+sides failing (`5xx`), a FAIL, a setup gap (the request failed in the recording for a setup
+reason, such as a missing Vite manifest in the copy:
+[diff.md](diff.md#setup-gaps-what-the-recording-copy-couldnt-reproduce)), or a request the harness
+couldn't judge (unstable, skipped, an error). A setup gap is never a PASS, a FAIL or "both 5xx".
+A route's class follows from its requests:
+
+| Class | Meaning |
+|---|---|
+| `verified`, by `tests` | No FAIL, and a feature test's request passed on the success path. |
+| `verified`, by `smoke` | No FAIL, and only smoke requests ([diff.md](diff.md#smoke-requests-routes-no-test-reaches)) passed on the success path. Counted apart: a smoke request isn't a test of the app's behaviour. |
+| `verified_error_path_only` | No FAIL and no success-path PASS: only refusals were compared. |
+| `fail` | At least one FAIL. |
+| `setup_gap` | Requests, all of them setup gaps: not judged, because the recording copy failed them. |
+| `not_judged` | Requests, none of them judged (both `5xx`, unstable, skipped). |
+| `no_recorded_request` | No recorded request ran it. |
+
+Every route unit gets `details.diff` (its class, `by`, and its requests by what they measured).
+The report's `diff_coverage` sums them for complete routes (`complete`) and for the others
+(`not_complete`, each with `setup_gap` among the classes), counts the requests (`requests`, with
+`smoke`, `setup_gap` and `unmatched`: requests no route of the report answers), and lists the diff's `--only` globs when the run was filtered: routes
+outside them weren't replayed. The terminal summary prints the same counts. A complete route
+counts as accepted only as `verified` by `tests`; one verified by smoke requests only, or with no
+recorded request, is listed as such, never counted as accepted.
+
+## Proved, reviewed, decided
+
+Some answers the generator must not guess. Today: who may submit an input whose routes carry no
+`auth` middleware, and which classes a container resolution of a class computed at run time
+(`app($x)`) can name ([below](#a-class-computed-at-run-time-appx)). The flow is the same for every
+such question:
+
+1. **Proved → generated.** The generator reads the code for a proof, and when it finds one it
+   generates the answer and writes the proof into the report, with `file:line`.
+2. **Not proved → reviewed.** Otherwise the generated code fails closed (an input's `authorize`
+   returns `false`), the question goes to `needs_decision`, and the review list
+   (`phrust/review.json`, the report's `review`) says what the generator found, why it isn't a
+   proof, the decision it proposes, and what the code owner can change in the PHP so the next
+   run proves it.
+3. **Approved or fixed.** A human approves the proposal (a decisions file, below), or the code
+   owner changes the PHP and generates again. Nothing else turns a refusal into an answer.
+
+### Authorization the app's own middleware proves
+
+An app's own middleware may authenticate the caller (an API key, a signed token) instead of
+Laravel's `auth`. The generator proves it from the middleware's PHP (`src/derive.rs`):
+
+- every route that reaches the input runs a middleware that qualifies;
+- its `handle()` is translated in full (a stand-in can't be relied on);
+- `handle()` ends with the only `return $next($request);`, and on the one path that reaches it
+  there is at least one guard that refuses with 401 or 403 (`if (...) { abort(401, ..); }`,
+  `abort_if(.., 403)`, `abort_unless(.., 401)`) and, after the first guard, a statement that
+  records who the request is for (`$request->attributes->set(..)`) or starts its tenant
+  (`tenancy()->initialize(..)`). No other statement returns or runs `$next`. A check in one of the
+  class's own methods (its app parents' and its traits' included) that `handle()` calls as a
+  statement is followed, with its own lines as evidence.
+
+A proved input is `derived`: its `authorize` lets the request through only when one of those
+middleware did (each translated middleware marks the request it lets through), and the report's
+`derived` lists, per middleware, its file, its SHA-256 and the `file:line` of every guard and
+record. The proof is made again on every run from the code as it is. `anyone` is never derived:
+the generator only derives that a middleware authenticates.
+
+### The review list
+
+`phrust/review.json` (`phrust.review/1`) has one entry per question the generator couldn't
+answer:
+
+- `found`: what it read, route by route and middleware by middleware, with `file:line` (the
+  guards it found, the records, the statement that broke the proof);
+- `why`: why that isn't a proof;
+- `proposed`: the decision it proposes, as a `phrust.decisions/1` entry: `middleware` with the
+  middleware that refuse with 401/403 when every route has one, otherwise `authenticated`; never
+  `anyone`. Its `by` says it is a proposal;
+- `owner_fix`: what to change in the PHP so the generator proves it (put a guard before
+  `$next`, record the caller, put an authenticating middleware on the route, ...).
+
+The file's `decisions` object is a decisions file: after review, put your name in `by` and give it
+to `--decisions`, or follow `owner_fix` and generate again.
+
+Each entry has a `kind`: `authorization` (an input), `resolution` (a class computed at run time,
+below) or `session_write` (a session key the code doesn't prove, below). An entry whose question is the project owner's to
+answer has `proposed: null` and lists its `options` instead; it isn't in the `decisions` object.
+
+### A write to the PHP app's session: `session_write` (v0.11)
+
+The Rust app's sessions are its own ([compat.md](compat.md#sessions)), so a handler statement
+that writes the PHP app's session (`$request->session()->..`, `session()->..`, `Session::..`,
+`session([..])`) writes it through the bridge's `POST /_phrust/session/write`
+([bridge.md](bridge.md#writing-the-php-session-session_write)), a decision of the project owner
+(2026-12-04) among the three options the v0.8 review entry listed (`body_session.rs`):
+
+- **The keys are proved from the code.** A key is a literal, a class name (`X::class`, `self::class`),
+  a class constant of the app's whose value is one of these, or text built from them with `.`,
+  interpolation, `sha1()`, `strtolower()` and `strtoupper()`, computed by the generator as PHP
+  computes it (`'login_staff_'.sha1(SessionGuard::class)`, the key Laravel's session guard
+  `staff` keeps its user under, is a constant). Every proved key goes to `phrust/php/phrust-bridge.php`'s `session.keys`, the PHP
+  side's allow list, with the `file:line`s that write it, and the handler unit lists the write
+  under `bridged` (`session_write`, counted in `bridge.wired`). A key the code doesn't prove (read
+  from the request, a variable, `static::class`) is a gap: the handler's guard prefix answers
+  `501` from there, and a `session_write` review entry (`session:<file>:<line>`) says what was
+  found, with no proposal: the code owner makes the key provable, or the route is forwarded. A
+  pattern of keys is never allowed.
+- **The writes.** `put($key, $value)` and `put([..])`/`session([..])`, `forget($key)` and
+  `forget([..])` (and `remove()`/`pull()` whose value the statement drops), `regenerate()` and
+  `migrate()` with a literal `$destroy`. A value is a scalar, a list or a map (the bridge carries
+  JSON, and PHP's `json_decode(.., true)` gives back the same value); a model or a date would be
+  stored serialized by PHP, which the bridge never carries: a gap. `flush()` and `invalidate()`
+  would write every key, which no list of exact keys covers; `flash()`, `push()`, `increment()` and
+  the others aren't translated: gaps.
+- **When.** The writes are queued where PHP makes them (`crate::bridge::SessionWrites`, one per
+  handler) and sent once, with PHP's order, when the handler has its outcome, as PHP's
+  `StartSession` saves the session once after the action (also when the action threw: the
+  routing pipeline renders the exception first). The body's database writes and transactions
+  run before it, as in PHP. When PHP's session got another ID (`regenerate()`, `migrate()`, a
+  new session that a `put` started), the answer carries PHP's session cookie, which the response
+  sets; the `web` group's `EncryptCookies` encrypts it as PHP's does (the same `APP_KEY`,
+  [compat.md](compat.md#cookies)). An outcome that is an error can't carry it: the session is
+  written and the browser keeps its old cookie.
+- **Which session.** The one the browser's PHP session cookie names, never an ID the Rust app
+  picks. Without one, a write that only forgets changes nothing.
+- Only in route handlers: in one of the app's functions, a job or a command the statement stays a
+  gap (no response to carry the cookie).
+
+**`tenancy()->end()`** (v0.11) in a handler or one of the app's functions: stancl/tenancy's
+`Tenancy::end()` fires `EndingTenancy`, then returns at once when no tenant is initialized. With
+no listener of the app's on `EndingTenancy`, the generated `crate::bridge::end_tenant()` does
+nothing outside a tenant. php-facts' `laravel.events` lists the app's own events only, so the
+app's code is read instead: any mention of `EndingTenancy` under `app/` or `Modules/` other than an
+import and an empty entry of stancl's event map (`Events\EndingTenancy::class => [],` in the
+app's `TenancyServiceProvider`), or a wildcard listener that matches it, makes the statement a (b)
+gap. Inside one, the rest
+of the request would have to leave the tenant's connection, which the generated scopes can't (they
+end with the future that holds them), so it answers `501` there: a runtime gap, unless no
+middleware of the handler's routes starts a tenant and nothing before the statement in the body
+does, in which case that path can't happen and the handler is translated in full.
+
+### A class computed at run time: `app($x)`
+
+`app($x)` and `resolve($x)` whose argument isn't a class constant (v0.8, `src/resolve.rs`) let
+PHP choose the class when the request runs. The generator proves the set of classes from the code
+or asks:
+
+- **Proved.** The class is a method's answer (`app($format->renderer())`), the method takes no
+  arguments, and the receiver's type is declared in the code: a typed property or promoted
+  constructor parameter (`$this->formats->get(..)` and its declared return type), a parameter's
+  type, `new X`, or a static call's return type, with one assignment to the variable. Every
+  concrete class of the app that is that type (its subclasses, every implementation of an
+  interface, `app/**` and `Modules/**` alike) answers the method with one `return X::class;`. The
+  set is those classes, each with its `file:line`. A set of one is translated as `app(X::class)`.
+  A set of several is a dispatch (v0.10, `body_resolve.rs`): the class string picks the class
+  as Laravel's container does (case-insensitively, a leading `\` allowed), and the object is the
+  one app interface every class that implements one has in common, as a boxed trait object. Each
+  class is built as the container builds it: `new()` when its constructor takes nothing the
+  container would resolve, PHP's `BindingResolutionException` when a required primitive
+  parameter has no default (`Container::unresolvablePrimitive`, with Laravel's message), and a
+  gap when a service provider binds it to something else or its dependencies would be built.
+  A class the container builds that doesn't implement the interface is a gap too: the call on it
+  fails later in PHP, which the dispatch doesn't follow.
+- **Not proved** (a value from `config()`, a string built at run time, an implementation that
+  computes its answer, a receiver whose type isn't declared): a `dynamic` (c) gap with
+  `file:line`, a `needs_decision` question and a review entry (`kind: "resolution"`, unit
+  `resolve:<file>:<line>`) that lists what was read and proposes the classes the generator found.
+  A human approves the set (answer `classes`), bound to the file of the call and the files of the
+  classes it was read from; or the code owner names the class (`app(X::class)`) or makes the value
+  come from a method the generator can follow.
+
+### Decisions: `--decisions`
+
+A human's answers. Without an answer (and without a proof) the input's `authorize` returns
+`false` and the report asks the question (`needs_decision`), with the code an answer must be
+bound to (`binds`: the input's file and every app middleware on its routes, each with its
+SHA-256). An answer takes precedence over a proof.
+
+```json
+{
+  "format": "phrust.decisions/1",
+  "decisions": [{
+    "id": "D-1",
+    "unit": "input:AdmitStoreInput",
+    "answer": "middleware",
+    "middleware": ["App\\Http\\Middleware\\ResolveClient"],
+    "by": "who decided",
+    "at": "2026-12-03",
+    "binds": {
+      "input": {"file": "app/Http/Controllers/AdmitController.php", "sha256": "..."},
+      "middleware": [{"class": "App\\Http\\Middleware\\ResolveClient", "file": "app/Http/Middleware/ResolveClient.php", "sha256": "..."}]
+    }
+  }]
+}
+```
+
+- `answer`: `authenticated` (`#[validate(authenticated)]`), `middleware` (the route's own middleware
+  authenticates: `authorize` lets the request through only when one of the named middleware did,
+  which each translated middleware records on the request), or `anyone` (`#[validate(anyone)]`).
+  `anyone` is never a default: it is generated only from an explicit answer, and the report warns
+  about each one.
+- **Bound to the code.** When the input's file or a named middleware's file changed since the
+  answer, the decision is stale: the input denies again, and the report's `needs_decision` entry
+  says why (`stale`). A `middleware` answer also holds only when every route that reaches the input
+  runs one of the named middleware and that middleware is translated in full.
+- **Audited.** Every input that takes its authorization from a decision is listed in the report's
+  `decided` (unit, decision, answer, by, at), and the generated input names the decision.
+- The file is checked before anything is generated: the format, unique ids, one answer per unit,
+  `by` and `at`, the hashes a `middleware` answer needs.
+- **Resolutions** (`resolve:<file>:<line>`, [above](#a-class-computed-at-run-time-appx)): the answer
+  is `classes`, with `classes: ["App\\..", ..]`; `binds.input` is the file of the call and
+  `binds.classes` the classes' files (`{class, file, sha256}`). A changed file makes it stale.
+
+## Validated inputs
+
+Each inline `$request->validate([...])` (and `request()->validate`) becomes a
+`#[laravel::input]` struct in `src/http/inputs/`:
+
+- **Types** from the rules: `integer` → `i64`, `numeric` → `f64`, `boolean` → `bool`, `array` →
+  `Vec<serde_json::Value>`, `file`/`image` → `UploadedFile`, otherwise `String`.
+- **Presence**: `required` → `T`; `nullable` → `Option<T>`; neither → `Sometimes<T>` (may be
+  left out, never null, like PHP); `required|nullable` → `Option<T>` with `present`.
+- **Rules**: `max`/`min`/`between` by type (`max_length`, `max_value`, `max_items`,
+  `max_kilobytes`), `in` → `one_of`, `regex` (checked to compile as a Rust regex), `exists`/
+  `unique` (table form), `email`, `url`, `uuid`, `alpha_dash`, `date_format`, `confirmed`,
+  `after:today`, ... Rules without a mapping are listed on the struct and in the report. PHP's
+  `date` accepts anything `strtotime()` parses; Laravel Rust's takes a calendar date, so it is
+  noted.
+
+**Who may submit it** is derived from the middleware of every route that reaches the method:
+
+- every route runs `auth` → `#[validate(authenticated)]`;
+- every route runs `can:...` → a policy check; the `can:` middleware isn't wired to the generated
+  policies yet, so the input implements `ValidatesRequest` with `authorize` returning `false`;
+- every route runs one of the app's own middleware that the generator proves authenticates →
+  `derived` ([above](#authorization-the-apps-own-middleware-proves));
+- anything else (no auth middleware, a middleware that isn't proved, routes that disagree) →
+  `needs_decision`: `authorize` returns `false`, the report asks the question with the routes and
+  a hint, and the review list says what was found and proposes an answer.
+
+**`anyone` is never generated by the generator.** It is a human decision, written in a decisions
+file ([above](#decisions---decisions)).
+
+## Handler bodies
+
+A controller method or route closure is translated into a typed body IR and then into Rust, in
+full or not at all: a half-translated body can't compile. A body that isn't translated is a
+handler that answers `501 Not Implemented`, with a doc comment that names the PHP method and
+every gap, with file and line. These are the inputs for the next translation round.
+
+The translator covers:
+
+- returns of arrays and scalars (JSON or HTML responses), `response()->json($x, $status)`,
+  `response($text, $status)`, `response()->noContent()`, `redirect('/path')`,
+  `redirect()->to(..)`, `redirect()->route('name')` and `to_route('name')`, with parameters
+  too (v0.8: `['param' => $value]`, a list, or one value; text, integers and models, a model by
+  its `id`), each value encoded as Laravel's `RouteUrlGenerator` encodes it (`rawurlencode`, then
+  the characters it keeps: `/ @ : ; , = + ! * | ? & # %`) and a missing optional segment dropped
+  with its slash; values the path doesn't name (PHP's query string) and a missing required one
+  (PHP's `UrlGenerationException`) are gaps;
+- `abort($status)`, `abort_if`/`abort_unless` on boolean conditions;
+- `$x = ...` assignments, `if`/`elseif`/`else` on booleans, `foreach` over model lists;
+- string concatenation and interpolation, comparisons and arithmetic on matching scalar types,
+  `(string)`/`(int)` casts of scalars, `Str::uuid()`;
+- route parameters (`string $id`, `int $id`) and route model binding (`Note $note` →
+  `find_or_fail` on the parameter, which answers 404 like PHP's binding);
+- Eloquent: `Model::find`, `findOrFail`, `all`, and query chains
+  (`query`/`where`/`orderBy`/`orderByDesc`/`latest`/`oldest`/`limit`/`take`, then `get`,
+  `get([columns])`, `first`, `firstOrFail`, `count`, `exists`), model field reads, `load()` of
+  generated relations;
+- a first `$data = $request->validate([...])`, which becomes the handler's `Valid<Input>`;
+- `view('name', [...])`: the Blade view is converted to MiniJinja (below), the data passed as
+  JSON, and the relations the view reads on a model (`$note->user->name`) are loaded before
+  rendering, since Laravel Rust panics on a relation that isn't loaded and Blade loads it lazily;
+- `Str::random(n)`;
+- `__()`, `trans()`, `trans_choice()` (with literal replacement arrays and an optional locale),
+  `app()->getLocale()`, `currentLocale()`, `isLocale()` and their `App::` facade forms, and
+  `App::setLocale($x)` as a statement ([Localization](#localization)).
+
+Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
+
+- **The request.** `$request->attributes->get('x')` / `has('x')` read what the app's translated
+  middleware set (`set_attribute`), typed as the middleware set it (a model, an array value);
+  `$request->input('k')` and `$request->query('k', 'default')` read as PHP does after its global
+  `TrimStrings` and `ConvertEmptyStringsToNull`, and (v0.8) `$request->boolean('k')` is
+  `filter_var(.., FILTER_VALIDATE_BOOLEAN)` on that value (`crate::php::filter_bool`: `1`, `true`,
+  `on`, `yes` in any case; anything else and no value are false); a `validate()` that isn't the
+  first statement validates where it stands (`request.validate::<Input>()`). Such a handler takes
+  the request
+  itself (`mut request: laravel::http::Request`, last) instead of `Valid<T>`.
+- **The app's own methods** (`src/app_code.rs`): `$this->helper(..)` on the controller or an app
+  parent, `$this->service->method(..)` and a parameter the container resolves (`TokenIssuer
+  $tokens`) when the services translator can't run the method (Eloquent, models in its
+  signature), `Model::staticMethod(..)`, `self::..` inside them, `app(X::class)->m(..)`. Each PHP
+  method is translated once into a typed `async fn` (a `Request` parameter becomes
+  `&mut Request`, models are model structs, arrays are array values, a `View`/`JsonResponse`
+  return is a response), called where PHP calls it. A method that can't be translated makes its
+  caller's statement a gap with the method's first gap as evidence; a method translated up to a
+  guard prefix makes its caller stop where it stops (and is refused after a write).
+- **`throw`** of the app's exceptions (`new X(..)` with literal arguments, `X::factory()`), as
+  `crate::errors::Exception::app`, which the app's `withExceptions` callbacks render.
+- **Eloquent.** Queries on models and through relations (`$model->relation()->where(..)`, `?->`
+  included): `where` (two or three arguments), `whereKey`, `whereNull`/`whereNotNull`,
+  `whereIn`/`whereNotIn` with a list, `orderBy`, `latest`/`oldest`, `limit`, `lockForUpdate`,
+  local scopes (`->inSeason()`, inlined from `scopeInSeason`), then `get`, `first`, `firstOrFail`,
+  `count`, `exists`, `find`/`findOrFail`, `pluck('col')->all()`; `Model::create([...])`,
+  `$parent->relation()->create([...])`, `firstOrCreate`, `$model->update([...])`, `increment`/
+  `decrement`, `fresh()`, `refresh()`, attributes set on a model and written by `save()`
+  (below), `wasRecentlyCreated` after `create()`/`firstOrCreate()`. Relation properties
+  (`$order->customer?->country`) run the query where PHP loads them lazily. A model pinned to a connection (`getConnectionName()` returning a constant or
+  `config(..)`) is queried on it. A value is converted into its column's exact type (`i32`
+  columns, `Option`, PHP's `encrypted` cast with the app key); an optional value compared with a
+  NOT NULL column matches no row, as PHP's `where(col, null)`. A model's observers run with its
+  writes ([below](#transactions-jobs-and-model-events)).
+- **PHP's values** (`src/php.rs`): `in_array` (strict and not), `empty`, `(int)` and `(string)` of
+  array values, `??` with any default (`?? collect()` on a list of models), `+` on arrays,
+  `is_string`, `===`/`!==` between an optional value and a value, PHP's truthiness of models,
+  optional text and arrays in `if`, `&&`, `||`, `!`, `?:`; `bin2hex(random_bytes(n))`; a value
+  passed to a `string` parameter under `strict_types` (`TypeError` otherwise); PHP's warning and
+  error on `null` (`$x->field`, `$x->method()` on a value that may be null).
+- **Control flow.** `if ($x === null) { throw/return }` and `if (! $x || ..)` narrow `$x` for the
+  rest of the block; a variable every branch of an `if`/`else` assigns is declared before it with
+  the type the branches agree on; `abort_if`/`abort_unless` with a message; `$x ??= ..`;
+  `tenancy()->initialize($tenant)` in a handler or a function returning a response (the rest of
+  the block runs in the tenant, as in a middleware; when the rest can't be translated in full,
+  its guard prefix runs there and answers 501 where it stops); `$model->load(..)`/`loadMissing(..)` are
+  no-ops (relation reads query where they stand); `config('file.key')` reads the value PHP's
+  config files give it (with translated services).
+- **The tenant.** `tenant()?->getTenantKey()` and `tenancy()->initialized` read the tenant the
+  bridge put around the request (`phrust::current_context("tenant")`: the translated tenancy
+  middleware runs the rest of the request in `phrust::with_context`).
+
+Since v0.7, what the body rules leave as a gap on PHP values is translated by the services
+rules instead (`src/body_island.rs`, an **island**):
+
+- **PHP's values by PHP's rules.** An expression or a statement over arrays, text, numbers and the
+  app's value objects (`array_filter($a, fn ($v): bool => $v !== null)`, `isset($a['k'])`,
+  `(int) $a['n']`, `array_map('intval', ..)`, `round($m * $scale, 2)`, `$a['k'] = ..`, a `foreach`
+  over an array) is translated over `php_rt` (below), exactly as a service method would be. The
+  parts only the body rules know (a model's field, the request's input, a validated input's key,
+  a helper's result) are translated by them first and handed to the island as values; the body's
+  variables enter as PHP values (a JSON value as `json_decode($json, true)` reads it) and the
+  result comes back as a body value (an array as `json_encode` writes it). The body rules are
+  tried first; an island only translates what they leave.
+- **Only what is translated in full.** An island never calls a method of the app's classes that
+  the services rules translated only in part, or one that reaches such a method through its own
+  calls (it would answer `Phrust\NotTranslated` when it runs): that call is translated by the
+  handler rules (one of the app's functions, `Settings::resolve($key)` querying a model, say) or
+  stays a gap. A service a body calls directly is held to the same rule.
+- **`config()` with a computed key** (`config($key.'.ttl', 1800)`) reads what PHP reads: when the
+  app has services, `crate::services::php_config()` carries every setting of the app's own config
+  files (lists included), so a whole file or a branch of one comes back as PHP's array.
+- **The app's value objects in handlers.** An object of one of the app's classes whose methods
+  never change it (`readonly` value objects, the services translator's structs) is a value a
+  handler or an app function keeps (`Ty::Obj`): returned by a function (`: PriceTag`),
+  passed as a parameter, read in later islands (`$tag->amount`, `$tag->label()`), checked with
+  `instanceof`. `abort_unless($tag instanceof PriceTag, 404)` and `abort_if($x === null, 404)` narrow an
+  optional value for the rest of the block. An object whose methods change it isn't kept: PHP
+  shares it by handle, and a copy would diverge.
+- **The container.** `$this->x` and `app(X::class)` give a body the object the container gives
+  PHP: a singleton the app's service providers fill (below) as they leave it, or a new object of a
+  value class whose constructor takes nothing.
+- `$request->route('name')` (the matched route's parameter, `Request::route`), `$request->ip()`,
+  `url($path)` (`laravel::url::to`: the request's scheme and host, as PHP's `UrlGenerator::to`),
+  and a parameter's `array $x = []` default.
+
+Since v0.9 the handler rules also translate:
+
+- **Collections** (`src/body_coll.rs`). What a query's `get()`, a to-many relation read as a property
+  (`$order->items`, PHP's lazy `$order->items()->get()`, through `?->` too) or a `map()` gives is a
+  collection, and its methods follow Laravel's `Collection` on the items it holds. A collection of
+  models is a list while its keys are `0..n`, and a list of `(key, model)` pairs once a method keeps
+  keys that may no longer be (`filter()`, `take()`, `keyBy('column')`, where a later model with the
+  same key replaces the earlier one in its place, as `$a[$key] = $m` does); `values()` gives the list
+  back. `map()` gives the PHP array of its values, with the keys kept (a list or a map, as
+  `json_encode` writes it), and `filter()`, `take()`, `values()` and `count()` on it are PHP's
+  `array_filter`, `array_slice(.., true)`, `array_values` and `count`. Also `first()`, `get($key)` on
+  keyed models (PHP's key normalization: `"7"` is `7`), `isEmpty()`, `isNotEmpty()`, `count()` and
+  `all()`. Callbacks are closures with the item (and its key) whose body is one `return`. A chain
+  behind `?->` stops at the first `null`. A `foreach` over a list variable takes a copy (the list is
+  read again later); a loop that writes the models of a list variable is a gap, since PHP's
+  collection keeps the written objects.
+- **Queries.** A grouped `where(fn ($q) => $q->where(..)->orWhere(..)->orWhereNull(..))` is one OR
+  group ANDed with the rest (`IS NULL` on a NOT NULL column is never true, `IS NOT NULL` always is);
+  a nested eager load (`with('items.product')`) is accepted when every segment is a relation of the
+  model before it (relation reads query where they stand, so loading ahead changes nothing the body
+  shows); a constrained load (a closure) stays a gap.
+- **Dates.** Text written to a date or timestamp column is parsed like Eloquent's `fromDateTime()`
+  (`crate::php::date_from_text`): `Y-m-d` is the start of the day, `Y-m-d H:i:s` and the ISO 8601
+  forms keep the text's own wall time (the offset isn't applied, the fraction is dropped), `""` and
+  `"0"` are the database's error. Text only `strtotime()` reads (`tomorrow`, `+1 day`, an
+  overflowing day) answers 501 there: a path of the body that isn't translated, listed as the
+  unit's gap, so the route doesn't count as complete.
+- **Arrays.** `$a[$k1][$k2] = $v` and `$a[] = $v` on an array variable (`crate::php::json_set`:
+  missing levels become arrays, a list stays a list while its keys stay `0..n`, `[]` takes the next
+  integer key, writing into a scalar is PHP's `Error`), when the value needs the body rules (a
+  translation, a model's field); `$a[$key]` with a computed key (PHP's warning, an
+  `ErrorException`, for a missing key or a `null` array) and `$a[$key] ?? $default`.
+- **Loops.** `while` and `for` (the parser writes `for` as `init; while (cond) { body; step; }`)
+  whose body needs the body rules, without `break` or `continue`; `$i++`, `++$i`, `$i--`, `--$i`,
+  `$i += $n`, `$i -= $n` on integers. A `foreach` over a literal list whose value names something
+  looked up at run time (`$model->getAttribute($attr)`) is unrolled: the body once per value, in
+  order.
+- **Models.** `$model->getAttribute('name')` reads what `$model->name` reads, `null` for an
+  attribute the model doesn't have; an attribute with an accessor is a gap. In a `created`
+  observer, `$model->getAttributes()` is the raw attributes PHP's model holds after the create:
+  the given ones in order, the foreign key a relation's create sets, `updated_at`, `created_at`,
+  then the new key, each as PHP keeps it (a date as `fromDateTime()`'s text); the create binds
+  them for the observer, and a value PHP keeps as given in another type (text into an integer
+  column), an array or decimal cast is a gap. In a ternary,
+  `$x ? A : B` on a model that may be null and `$x !== null ? A : B` on any optional value (and `$text ? A : B`, by PHP's truthiness of
+  text) read `$x`
+  in `A` as the value it holds; `$x ? $query->get() : collect()` (or `[]`) is a list either way.
+- **A PHP session guard's user.** `Auth::guard('name')->user()` in a handler or in one of the app's
+  functions (an observer's service, say) is the PHP app's user on that guard, asked through the
+  bridge with the browser's cookies (`crate::bridge::GuardUser`: its provider model's class, key
+  and attributes), the default provider's guard included: the Rust app recognizes a user logged in
+  to PHP through the bridge ([compat.md](compat.md#sessions)). No cookies, no call and no user. A
+  function reads the cookies of the request it runs in (`src/request_context.rs`, a task-local value
+  a global middleware scopes to the request; none outside a request, as PHP's console has no
+  session; `request()->ip()` there reads the client's IP the same way). `getKey()`, `::class` and
+  `getAttribute('x')` / `->x` read it; the attributes read are
+  written into the generated `phrust/php/phrust-bridge.php` (`auth.attributes`), and a `$hidden`
+  attribute, which the bridge never sends, is a gap. A guard user passed to an Eloquent `Model`
+  parameter translates the method once for it.
+- **`php_rt`** gains `array_flip` and `array_diff_key`.
+
+Since v0.10 the handler rules also translate (`src/body_upsert.rs`; the events each path fires
+are in [Transactions, jobs and model events](#transactions-jobs-and-model-events)):
+
+- **The find-or-create family** on a model (`Model::updateOrCreate(..)`), a query
+  (`Model::query()->firstOrCreate(..)`) or a relation (`$bed->seedlings()->updateOrCreate(..)`,
+  which also sets the foreign key), as Laravel 13.45's `Eloquent\Builder` and
+  `Relations\HasOneOrMany` run them. `firstOrCreate($attributes, $values)` and
+  `updateOrCreate($attributes, $values)` find the row with `$attributes`, else create it from
+  `array_merge($attributes, $values)` in a savepoint inside a transaction, reading the row
+  another request inserted first on a unique index instead (`createOrFirst`); they run on
+  laravel-rust 0.1.5's
+  `first_or_create` (`src/model/write.rs:557-571`, `insert_or_first` at :693-711), which does the
+  same. `updateOrCreate()` then fills a found row with `$values` and saves it: the update runs only
+  when a value differs from the row's, with `updated_at`. Both arrays are evaluated once, in
+  order, before the query; a find value that may be null, a computed key, a key given twice and a
+  query with other clauses are gaps.
+- **`firstOrNew($attributes, $values)`** bound to a variable: the found row, or a new model built
+  in memory from `array_merge($attributes, $values)` (and a relation's foreign key), the other
+  fields at their defaults, that isn't in the database. `$m->exists` tells the two apart;
+  attributes set on it change it where they stand (in any block), and its `save()` inserts the
+  new model with the attributes `firstOrNew()` gave and the ones the code set (with the
+  timestamps), or updates a found one as `save()` does. Reading an attribute of a new model that
+  neither `firstOrNew()` nor the code gave, before `save()`, is a gap (PHP reads `null`); so is a
+  `save()` in another block than the `firstOrNew()`, and a model with a field a new model can't
+  leave unset (a NOT NULL timestamp, an enum).
+- **The change check** that decides whether a write runs (`save()`, `update([...])`, the fill of
+  `updateOrCreate()`) compares as Eloquent's `originalIsEquivalent` does: integers and text by
+  value, booleans by value when the model casts them to `boolean` (or PHP reads them from
+  PostgreSQL, which returns booleans; on SQLite and MySQL an uncast boolean column is an integer
+  PHP compares with the boolean the code set, a gap), and an `array`/`json` cast column as the
+  decoded arrays with their keys in order (`crate::php::json_identical`: a list is the array with
+  the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
+  another type than its column's (an array bound into an integer column, date text) and an
+  `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
+  (every value and `updated_at`), unless an `updated` observer depends on the check.
+- **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
+  `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
+  any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,
+  `skip_locked()`, `no_wait()`; `src/db/builder.rs:620-670`). Laravel's grammars write the same
+  clauses (`for share` is `lock in share mode` on MySQL, as laravel-rust writes a plain shared
+  lock), and neither writes one on SQLite. Any other clause (`for no key update`, `for key share`)
+  has no laravel-rust counterpart: an (a) gap with that evidence.
+- **`Model::count()`** and the other methods that run a query stand alone on the model
+  (`Model::exists()`, `Model::first()`, `Model::firstOrFail()`, `Model::get()`), as Eloquent
+  forwards them to a new query.
+- **`$model?->method(..)`** of one of the model's own methods on a model that may be null: the
+  method on the model when there is one, `null` otherwise (a method that returns a model that may
+  be null gives it as it is). A method that writes the model is a gap there.
+- **A package's model.** A write to a model whose class extends a package's model (not Laravel's
+  own) is a (b) gap: the package fires its own model events around it. For stancl/tenancy's
+  `Tenant` the evidence names its `$dispatchesEvents` (`vendor/stancl/tenancy/src/Database/Models/Tenant.php`)
+  and `TenantCreated`, which the app's tenancy service provider maps to the jobs that create and
+  migrate the tenant's database: only PHP runs them, and the bridge doesn't carry a write yet.
+
+PHP truthiness of other types, mixed-type comparisons and relation reads that would lazy-load
+(Laravel Rust panics on an unloaded relation) are never guessed in handler code: they are gaps.
+
+**Measured (v0.7).** A pilot app's 103 recorded requests, replayed with `cargo phrust diff` on
+PostgreSQL at the recorded time (`clock = "recorded"`):
+
+| | success path PASS | error path PASS | PHP rejects what was recorded as a success | both 5xx | setup gap | FAIL |
+|---|---|---|---|---|---|---|
+| v0.5 (`clock = "real"`) | 15 | 11 | 21 | 17 | | 39 |
+| v0.6, no decisions file | 16 | 21 | 3 | 17 | | 46 (19 answer 501, 27 denied by an input that needs a decision) |
+| v0.6, a file of proposed answers | 20 | 30 | 3 | 17 | | 33 (32 answer 501) |
+| v0.7, no decisions file | 22 | 30 | 3 | 17 | | 31 (30 answer 501, 1 is a second session guard the replay can't act as) |
+| v0.7, the same file of proposed answers | 22 | 30 | 3 | 17 | | 31 (the same) |
+| v0.8, no decisions file | 40 | 32 | 3 | 17 | (counted as FAIL) | 11 (7 answer 501; 3 answer 501 where PHP answers 500 too, because the test failed when it was recorded; 1 is the second session guard) |
+| v0.9, no decisions file | 44 | 32 | 3 | 17 | 3 | 4 (3 answer 501; 1 is the second session guard) |
+| v0.10, no decisions file | 47 | 32 | 3 | 17 | 3 | 1 (the second session guard) |
+
+A success-path PASS has a 2xx or 3xx primary answer and equal database changes (after the
+harness's noise filter). 23 of v0.5's 64 PASSes held only because the real clock had expired the
+recorded tokens, so both apps answered `401`; at the recorded time PHP accepts them. In v0.7 the
+pilot's six inputs behind its own API-key and launch-token middleware are derived (the generator
+proves both middleware authenticate), so the run without a decisions file no longer refuses them;
+the derived answers are the same as the proposed file's, and the two runs give the same results.
+Every remaining FAIL but one answers `501`: a handler that isn't translated in full fails closed
+(none answers `500`). The other is a route behind a second session guard, which the replay shim
+can't log a recorded user in to (`403`). 90 of the 104 routes are complete
+(v0.6: 88); 223/292 bodies and 3592/7535 expressions are translated (v0.6: 207/284 and
+2648/6893). The services translated by rules print the same bytes as PHP on 327 of 327 cases. On a
+second pilot (37 routes, 5 replayable requests) nothing changed: 5/5.
+
+**Measured (v0.8).** The same 103 recorded requests, on the merged v0.8 (the last row above;
+smoke requests are counted apart, below). The try/catch, app events and loops turned the 20
+requests v0.7 failed with `501` on one controller's handlers into 18 success-path and 2
+error-path PASSes; nothing that passed in v0.7 fails. Of the 11 FAILs, 7 answer `501` (handlers
+not translated in full; their first gaps: a ternary whose branches have different types, a
+timestamp column written from optional text, an eager load of a nested, constrained relation),
+3 answer `501` where PHP answers `500` too: the page's test failed in the recording
+copy itself (no Vite manifest there), so they measure the recording, not the translation (since
+v0.9 the harness counts them apart, as setup gaps:
+[diff.md](diff.md#setup-gaps-what-the-recording-copy-couldnt-reproduce)); and 1 is the second session guard, whose handler's session writes are now on
+the review list (`session_write`, two entries). 93 of the 104 routes are complete (v0.7: 90);
+230/302 bodies and 4326/8025 expressions are translated (v0.7: 223/292 and 3592/7535; v0.8 counts
+an app function a guard prefix cuts as partial, not generated), and 3 methods of classes only
+forwarded routes reach run in PHP. The services print the same bytes as PHP on 327 of 327 cases.
+
+The same run with the pilot's 22 smoke requests (as a guest only: the app's seeders fail in the
+copy, so no guard has a user): 8 pass on the success path, 13 on the error path, and 1 fails. That
+one is a `Route::redirect`: PHP's `RedirectController` answers with the relative `Location` it was
+given and Symfony's HTML body, laravel-rust's `route.redirect` with an absolute `Location` and no
+body, so redirect routes need a handler of their own (written since v0.9:
+[Redirect routes](#redirect-routes)). Diff coverage of the pilot's complete routes
+(`--diff`):
+
+| complete routes | verified by tests | verified by smoke requests only | error path only | FAIL | not judged | no recorded request |
+|---|---|---|---|---|---|---|
+| 93 | 20 | 8 | 14 | 1 | 17 | 33 |
+
+The 17 not judged are an admin panel's pages whose tests start the tenant in the test process:
+the replay can't, and both apps answer `500`. Of the 11 routes that aren't complete, 6 failed
+(the FAILs above), 2 passed on their error path only and 3 have no recorded request.
+
+On the second pilot (37 routes, all complete) the merged v0.8 passes every one of its 43 replayed
+requests with no difference: its 5 test requests as in v0.7 (2 success path, 2 error path, 1
+both `5xx`), and 38 smoke requests (19 routes, as a guest and as the first user: 23 success path,
+15 both `5xx`, where the panel's pages answer `500` for the logged-in user in the recording copy
+too). Before the Livewire prefix fix 6 of those smoke requests failed (the asset routes under the
+copy's key-derived prefix); now they pass. Its coverage:
+
+| complete routes | verified by tests | verified by smoke requests only | error path only | FAIL | not judged | no recorded request |
+|---|---|---|---|---|---|---|
+| 37 | 1 | 19 | 1 | 0 | 0 | 16 |
+
+Of its 66 bodies 23 are translated (as in v0.7) and 34 more run in PHP: methods of services only
+its admin panel's forwarded pages use. The 9 left are its 3 console commands, which take an
+injected service in `handle()` (one also runs a computed `require`, a `dynamic` gap), and 6 methods
+of services the Rust app's own code reaches (an Eloquent model in a signature, a JSON flag, `date()`).
+
+**Measured (v0.9).** The same recording on the merged v0.9 (the last row above), and the same
+smoke requests. Four test requests that failed with `501` in v0.8 pass on the success path: a
+home page (two requests: nested arrays of translations, a function cut after an early return,
+a model method that reads a translation by a computed key) and an API endpoint that creates
+rows in a loop (two requests: a date column written from optional text, a `for` loop that creates
+models, an observer whose service reads two session guards' users through the bridge and
+`getAttributes()`). The 3 requests whose test failed in the recording copy (no Vite manifest) are
+setup gaps now, counted apart (the "both 5xx" column keeps only requests both apps answer `500`
+to on their own). Nothing that passed in v0.8 fails. Of the 4 FAILs, 3 answer `501`: one
+endpoint's service picks a class computed at run time from a stateful registry (a method that
+returns an interface; the classes it can name extend an app class), builds a value object that holds a collection of models and throws an exception whose constructor passes
+more than a message to its parent; the fourth is the second session guard (`session_write`, a
+decision for the project owner). The smoke requests: 9 success path, 13 error path, 0 FAIL (v0.8:
+8, 13, 1): the `Route::redirect` route now answers like PHP's `RedirectController`. 93 of the 104
+routes are complete (as in v0.8: the two endpoints above stay partial, one because a date text
+only `strtotime()` reads answers 501 there, the other because a function behind an early return
+is still cut); 246/314 bodies and 5293/8370 expressions are translated (v0.8: 230/302 and
+4326/8025). The services print the same bytes as PHP on 327 of 327 cases. The pilot's queued
+webhook job (Laravel's `Http` client) and one of its three commands are generated in full; the
+other two commands stop at `updateOrCreate()`, `firstOrNew()` and a `firstOrCreate()` of an
+observed model. Diff coverage of the complete routes:
+
+| complete routes | verified by tests | verified by smoke requests only | error path only | FAIL | setup gap only | not judged | no recorded request |
+|---|---|---|---|---|---|---|---|
+| 93 | 20 | 9 | 14 | 0 | 0 | 17 | 33 |
+
+Of the 11 routes that aren't complete, 2 are verified by tests (the two above), 3 passed on their
+error path only, 1 has only setup-gap requests, 2 failed and 3 have no recorded request.
+
+The second pilot passes all 43 replayed requests with no difference, as in v0.8 (tests: 2 success
+path, 2 error path, 1 both `5xx`; smoke: 23 success path, 15 both `5xx`), with the same coverage
+(37 complete: 1 by tests, 19 by smoke requests only, 1 on the error path only, 16 with no recorded
+request). Its commands take their injected services now (69 bodies counted, 23 translated); they
+stop at `Model::count()`, a model method the rules don't read yet and, in
+one, the computed `require` (a `dynamic` gap).
+
+**Measured (v0.10).** The same recording and smoke requests on the v0.10 branch (the last row
+above). The three requests that answered `501` in v0.9 (one endpoint) pass on the success
+path, with the same body and the same rows: its service picks an engine, a
+class computed at run time from a stateful registry through a method that returns an interface
+(typed dispatch over the classes the code names), builds a value object that holds a keyed
+collection of models, and throws an app exception whose constructor passes more than a message;
+the job it dispatches after the commit (`sync` in the copy) is translated too, runs in the tenant
+the request runs in (stancl's `QueueTenancyBootstrapper`) and at the request's recorded time.
+On the way three translation errors showed up that the report didn't: a flag set again in a
+branch was folded to its literal (`foldable_vars`), a sync job ran on the central database, and
+it read the system clock. Nothing that passed in v0.9 fails. The one FAIL left is the second
+session guard (`session_write`, a decision for the project owner). Smoke requests: 9 success
+path, 13 error path, 0 FAIL, as in v0.9. 95 of the 104 routes are complete (v0.9: 93);
+278/334 bodies and 6696/8984 expressions are translated (v0.9: 246/314 and 5293/8370). The
+services print the same bytes as PHP on 327 of 327 cases. Both queued jobs and one of the three
+commands are generated in full; the other two stop at a write of a password column of a type
+the rules don't write yet, a package's model (stancl's `Tenant`, (b)) and `->run()`, and at methods of a module class the
+rules don't read yet. Diff coverage of the complete routes:
+
+| complete routes | verified by tests | verified by smoke requests only | error path only | FAIL | setup gap only | not judged | no recorded request |
+|---|---|---|---|---|---|---|---|
+| 95 | 21 | 9 | 14 | 0 | 0 | 17 | 34 |
+
+**The re-recorded first pilot (v0.10, apart).** The pilot was recorded again with the harness's
+per-request config capture (a deferred provider's config read in a separate process,
+`{storage_path}`/`{base_path}` tokens) and smoke requests for parameterized `GET` routes with
+parameters from the seeded copy's first rows: 127 requests (24 smoke), which replay against the
+same copy with no difference. Its new requests measure the recording, not the translation, so
+they are counted apart:
+
+| recording | success path PASS | error path PASS | PHP rejects what was recorded | both 5xx | setup gap | FAIL |
+|---|---|---|---|---|---|---|
+| v0.9's (103 + 22 smoke) | 56 | 45 | 3 | 17 | 3 | 1 |
+| v0.10's (103 + 24 smoke) | 55 | 46 | 0 | 18 | 3 | 5 |
+
+Of the five FAILs in the new recording, one is the second session guard; four answer `501` on
+routes only the new recording reaches: the home page behind one of the app's own middleware
+(middleware bodies aren't translated yet, and this one reads the tenant after `$next`), and
+three requests of a demo controller (`getAttributes()` of a model the caller didn't just
+create, a method of a service resolved through `app()`, a helper called with a value that
+isn't one of the app's models, a service call that leaves arguments to their defaults, `getTenantKey()`,
+`url()`). Its coverage: 95 complete routes, 21 verified by tests, 9 by smoke requests only, 15
+on their error path only, 0 FAIL, 18 not judged, 32 with no recorded request (v0.9's recording:
+34). Of the 33 complete routes with no recorded request in v0.9, the new smoke requests reach 2;
+the rest aren't `GET` routes or take a parameter the smoke run can't fill from the seeded copy
+(a plain `{id}`, a model with no row; the manifest's `smoke.errors` says why per parameter).
+
+The second pilot passes all 43 requests of its v0.9 recording with no difference, as in v0.9
+(tests: 2 success path, 2 error path, 1 both `5xx`; smoke: 23 success path, 15 both `5xx`).
+Re-recorded (5 tests and 42 smoke requests), its 47 requests give 27 success-path and 2
+error-path PASSes, 18 setup gaps (its panel's pages, which answer `500` in the recording copy
+too) and 0 FAIL;
+coverage 37 complete, 1 by tests, 21 by smoke requests only (v0.9: 19), 1 on the error path
+only, 14 with no recorded request (v0.9: 16). 72 of its bodies are counted, 24 translated, 34
+more run in PHP; its seed command now stops at `Model::query()->delete()`, `Cache::rememberForever()`
+in a model method and `->random()`.
+
+**Measured (v0.11).** The v0.11 branch on both pilots' recordings, each counted apart: the
+first pilot's v0.9 recording (103 test requests and 22 smoke requests), its v0.10 recording
+(103 and 24) and the same v0.10 recording with v0.11's smoke requests (103 and 62, the smoke
+run's new methods, parameters and bodies). Nothing that passed in v0.10 fails, on any of them:
+
+| first pilot | success path PASS | error path PASS | PHP rejects what was recorded | both 5xx | setup gap | FAIL |
+|---|---|---|---|---|---|---|
+| v0.9's recording, v0.10 | 56 | 45 | 3 | 17 | 3 | 1 |
+| v0.9's recording, v0.11 | 57 | 45 | 3 | 17 | 3 | 0 |
+| v0.10's recording, v0.10 | 55 | 46 | 0 | 18 | 3 | 5 |
+| v0.10's recording, v0.11 | 60 | 46 | 0 | 18 | 3 | 0 |
+| v0.10's recording + v0.11 smoke, v0.11 | 79 | 53 | 0 | 30 | 3 | 0 |
+
+Of those, the smoke requests alone: v0.9's recording 9 success path and 13 error path; v0.10's
+9, 14 and 1 both `5xx`; with v0.11's smoke requests 28, 21 and 13 both `5xx` (their tests'
+requests: 51, 32, 17 both `5xx`, 3 setup gaps, as in v0.10's recording). The six FAILs that
+v0.10 left now pass on the success path: the second session guard's route (the session write
+through the bridge, [above](#a-write-to-the-php-apps-session-session_write-v011)), the home page
+behind the app's own middleware that reads the tenant after `$next`, and the demo controller's
+three requests. 99 of the 104 routes are complete (v0.10: 95); 308/354 bodies and 7602/9381
+expressions are translated (v0.10: 278/334 and 6696/8984; v0.11 credits a `while` or `for`
+body once, where v0.10 credited it twice, so the expression counts aren't comparable one to
+one). The services print the same bytes as PHP on 327 of 327 cases. Diff coverage of the
+complete routes:
+
+| recording | complete routes | verified by tests | verified by smoke requests only | error path only | FAIL | setup gap only | not judged | no recorded request |
+|---|---|---|---|---|---|---|---|---|
+| v0.9's | 99 | 23 | 9 | 16 | 0 | 0 | 17 | 34 |
+| v0.10's | 99 | 25 | 9 | 15 | 0 | 0 | 18 | 32 |
+| v0.10's + v0.11 smoke | 99 | 25 | 15 | 16 | 0 | 0 | 18 | 25 |
+
+Of the 32 complete routes with no recorded request in v0.10's recording, v0.11's smoke requests
+reach 7; the other 25 say why in the manifest's `smoke.errors`: ids that live in Redis, a
+Livewire component or file name with no value to fill, export and import tables the app doesn't
+have, model tables with no row in the demo tenant, a registry key that isn't a table row, and a
+route the testing environment doesn't register. The five routes still partial are four pages
+whose views don't convert yet (a Blade `@php` directive, `Js::from()`, a model method called in
+a view, and a view name computed over views none of which converts) and one write of a date text
+only `strtotime()` reads, a run-time gap by design. Of the three commands, one is generated in
+full; the setup command now writes the password column, creates the stancl tenant through the
+bridge (class (b)) and runs `->run()`, and stops at `getChanges()` in an `updated` observer after
+`updateOrCreate()` found its row and at a user model's `creating()` observer (an observer that
+runs before the write); the module-sync command reads the module classes' methods and stops at
+`getChanges()` after `save()` on a found row.
+
+The second pilot passes all 43 requests of its v0.9 recording with no difference (tests: 2
+success path, 2 error path, 1 both `5xx`; smoke: 23 success path, 15 both `5xx`; coverage 37
+complete: 1 by tests, 19 by smoke requests only, 1 on the error path only, 16 with no recorded
+request), and all 47 of its v0.10 recording (27 success path, 2 error path, 18 setup gaps, 0
+FAIL; 1, 21, 1 and 14). With v0.11's smoke requests (5 tests, 58 smoke requests): 36 success
+path, 6 error path, 21 setup gaps (its panel's pages, which answer `500` in the recording copy
+too), 0 FAIL; coverage 1 by tests, 27 by smoke requests only, 3 on the error path only, 6 with
+no recorded request (of v0.10's 14, the smoke requests reach 8). 72 bodies are counted, 24
+translated. Its seed command now runs `Model::query()->delete()` and `->random()`, and stops at a
+model method's `Cache::rememberForever()` over its relations (a `not_yet` gap with a review
+entry that proposes `recompute`), `Carbon::now()->subMonths()`, `new Model([..])` and a model
+method that saves with a unique code.
+
+**Measured (v0.12).** The v0.12 branch on the same recordings, each counted apart, and on a
+new recording of the first pilot. Every request replays as with v0.11, with no FAIL:
+
+| first pilot | success path PASS | error path PASS | PHP rejects what was recorded | both 5xx | setup gap | FAIL |
+|---|---|---|---|---|---|---|
+| v0.9's recording, v0.11 | 57 | 45 | 3 | 17 | 3 | 0 |
+| v0.9's recording, v0.12 | 57 | 45 | 3 | 17 | 3 | 0 |
+| v0.10's recording, v0.11 | 60 | 46 | 0 | 18 | 3 | 0 |
+| v0.10's recording, v0.12 | 60 | 46 | 0 | 18 | 3 | 0 |
+| v0.10's recording + v0.11 smoke, v0.11 | 79 | 53 | 0 | 30 | 3 | 0 |
+| v0.10's recording + v0.11 smoke, v0.12 | 79 | 53 | 0 | 30 | 3 | 0 |
+| v0.12's recording (pages), v0.12 | 7 | 6 | 0 | 0 | 0 | 0 |
+
+(Smoke requests within those, as in v0.11: 9 and 13; 9, 14 and 1 both `5xx`; 28, 21 and 13 both
+`5xx`; the v0.12 recording has none.) The four pages v0.11 left partial are generated now (103 of
+104 routes complete; the last one is the date text only `strtotime()` reads). The older
+recordings can't judge them: two of the pages' success path is a setup gap there (they were
+recorded without a Vite build, so PHP answers `500`) and the other two have no recorded
+request. So the first pilot was recorded once more, apart from the others: the app's own feature
+test of two of the pages and one feature test written for the recording (a tenant and a signed
+token for each of the other two), with a Vite manifest that lists the three entries the views name (the app ships no
+build; the manifest exists only in the recording's work copy, and the replay gives the Rust app
+the same file). Its 13 requests: the four pages pass on the success path (seven requests, the
+pages' `@vite` tags included: [Laravel's `Vite`](#views-blade-into-minijinja)) and on their
+error path (six). All three commands are generated (v0.11: one). 321/362 bodies and 7742/9529
+expressions are translated (v0.11: 308/354 and 7602/9381, which counted some expressions twice:
+11 units reported more than they have, see [the report](#the-report-phrustgenerate1)); no
+decision is needed. The services print the same bytes as PHP on 327 of 327 cases. Diff coverage
+of the complete routes:
+
+| recording | complete routes | verified by tests | verified by smoke requests only | error path only | FAIL | setup gap only | not judged | no recorded request |
+|---|---|---|---|---|---|---|---|---|
+| v0.9's | 103 | 23 | 9 | 17 | 0 | 1 | 17 | 36 |
+| v0.10's | 103 | 25 | 9 | 16 | 0 | 1 | 18 | 34 |
+| v0.10's + v0.11 smoke | 103 | 25 | 15 | 17 | 0 | 1 | 18 | 27 |
+| v0.12's (pages) | 103 | 4 | 0 | 0 | 0 | 0 | 0 | 99 |
+
+The second pilot passes every request of its three recordings as with v0.11 (v0.9's: 25
+success path, 2 error path, 16 both `5xx`; v0.10's: 27, 2 and 18 setup gaps; with v0.11's smoke
+requests: 36, 6 and 21 setup gaps; 0 FAIL on each). Its model method's
+`Cache::rememberForever()` now shares the PHP app's `database` cache store, so the `recompute`
+decision v0.11 asked for is gone (no decision is needed); 32/77 bodies and 1544/4947 expressions
+are translated (v0.11: 24/72 and 910/4291; `switch` and `for` statements v0.11 left unsupported
+count now). Its seed command still stops at a model method that saves with a unique code (a
+`catch` that falls through, `save()` on a model parameter, and a trait's `creating` closure that
+sets an attribute) and at a pipeline service (an island closure that calls the service's own
+method, `DB::table()` writes, `array_chunk()`); the reindex command at `chunkById()`.
+
+**Guard prefix.** A body that isn't translated in full keeps the statements before its first gap
+or its first write, whichever comes first, and answers `501` from there: validation, `abort()`,
+`abort_if()` and the other guards answer like PHP, and the success path fails closed. A write is
+any statement that calls a method that writes or sends (`create`, `update`, `save`, `delete`,
+`sync`, `attach`, `associate`, `dispatch`, `lockForUpdate`, `transaction`, `put`, `send`, ...), a
+facade that does I/O (`DB`, `Cache`, `Http`, `Mail`, `Queue`, `Event`, `Bus`, `Storage`, `Log`,
+`Session`, ...), a function that does (`dispatch()`, `event()`, `session()`, `cache()`, ...) or a
+constructor-injected service, unless the services translator translated every method of its
+class (plain computation over PHP's values, no I/O; `body::php_writes`). Nothing before the cut
+writes, so stopping there leaves the same state a 501 stub does. The unit stays `partial`, with the cut's `file:line`
+and reason in its `details` (`cut`, `cut_reason`) and its reasons, and every gap from the cut on.
+A guard-prefix route never counts in `routes.complete`: the differential test judges its error
+paths, and its success path answers 501. A prefix is kept only when the body's first statement
+is translated, no handler parameter is a gap, and the prefix doesn't already end every path.
+
+### More handler rules (v0.10)
+
+- **App exceptions whose constructor passes more than a message.** The constructors of an app
+  exception's classes compose: the caller calls the nearest one, each passes its parameters or
+  literals up with `parent::__construct(..)` (by position or name, the parent's defaults for the
+  rest), each promotes its parameters into properties, and the top one's first argument is PHP's
+  message (`exceptions.rs`). A constructor that computes what it passes is still a gap.
+- **A query builder kept in a variable** (`$q = Model::query()->scope();`) whose later
+  statements read it once on every path (one read, or one in each branch of a single ternary)
+  is inlined there. PHP's builder is mutable, so a second chain on it would see the first one's
+  `where()`: then it isn't inlined, nor when a variable the builder reads is assigned before the
+  use, nor inside a loop.
+- **`$request->integer('key', $default)`** (Laravel 13 `InteractsWithData::integer`):
+  `intval()` of the input as `TrimStrings` and `ConvertEmptyStringsToNull` leave it, the default
+  only when the request doesn't have the key (`input_value`, which also reads `key[..]=` as an
+  array, the last pair winning, as `parse_str` does).
+- **`mb_substr()`** in UTF-8, PHP 8's negative start and length rules (`crate::php::mb_substr`).
+- **Writes to a model that may be missing** (`->first()`): `$m->increment()`, `decrement()` and
+  `update()` run on the model, PHP's `Error` ("Call to a member function decrement() on null")
+  when it's null; a field read on it is already PHP's `ErrorException`.
+- **`increment()`/`decrement()` of a nullable column.** laravel-rust 0.1.5's `update!` arithmetic
+  takes non-null columns only (`Increment<T>`/`Decrement<T>`, laravel-rust-database
+  `model/write.rs:295-310`), so the string-keyed update writes `col = col + n` as Laravel's query
+  does (NULL stays NULL), and the model gets PHP's `null + n`.
+- **`getChanges()` in an `updated` observer** after `increment()`/`decrement()` (Laravel 13
+  `Model::incrementOrDecrement`): the column it moved, as its new value, when the amount is a
+  non-zero literal. After `update()` (its dirty attributes) it is still a gap.
+- **`app(Singleton::class)->method()`** on a container singleton (or a value class) whose method
+  the services rules translate in full runs in an island over `phrust_booted()`, as an injected
+  one does.
+- **A nullable model field checked in the branch's condition** (`if ($m->f !== null && ..)`, any
+  conjunct of a chain of `&&`) is read as its value inside the branch (`.expect("checked against
+  null above")`), when the branch only reads `$m`'s properties: a method call on `$m`, `$m` as
+  an argument, a write to one of its fields or an `unset()` could change the field (PHP's
+  objects are handles), and then it stays optional.
+- **`$m->json['key'] ?? $default`** on a JSON column that may be null: PHP's `??` reads a null
+  column as missing, so the default (`json_or`).
+- **`Model::query()->..->get()->filter(fn)->each(fn ($m) => Job::dispatch(..))`**: the query runs
+  once, then a loop over its models (the `filter` closure as the loop's condition), as for a
+  variable that holds the models.
+- **`$m->fresh()->loadMissing('rel')` as a value** (`$this->notify($m->fresh()->loadMissing('rel'))`):
+  `fresh()` loads no relation (Laravel 13 `Model::fresh`, `with([])`), so it is `load('rel')`, the
+  model with the relation loaded as PHP serializes it; when the row is gone, PHP's `Error` ("Call
+  to a member function loadMissing() on null"). `loadMissing()` on another model is still a gap:
+  what it loaded before decides what it loads now.
+- **A value known at translation time** (`$has = $request->hasSession();` in a global middleware,
+  or a literal `true`/`false`) folds the branches on it only when the variable is set once, by a
+  statement at the body's top level, and is no `foreach`/`catch` variable (`foldable_vars`). A
+  flag set again in a branch (`$oversize = $grams > 20000; if (..) { $oversize = false; }`) keeps its
+  run-time value: before v0.10 its `false` was folded, every later read was `false` on every
+  path, and the body still counted as translated in full.
+
+### More handler rules (v0.11)
+
+- **A `map()` callback with statements** (`function (Shelf $s) use ($x): ?array { $g = ..; if
+  ($g === null) { return null; } return [..]; }`): the statements run in an async block per item
+  (`crate::php::block`), so a query or a bridge call in them runs where PHP runs it; their
+  `return`s give the item's value (the callback's declared type, or the one type all its returns
+  give; a block that can end without one gives `null`, a JSON value). PHP's `use ($x)` copies:
+  a callback that assigns a variable it uses is a gap.
+- **Collections of values** (`body_coll.rs`): `flatMap(fn ($m) => [..])` on models is Laravel's
+  `map()->collapse()` (`Arr::collapse`: the arrays merged by `array_merge`, integer keys
+  renumbered, a later string key replacing the earlier one's value in its place, a value that
+  isn't an array left out); `map(fn (string $x) => ..)` on an array value types the item by the
+  callback's hint (`string` under `strict_types`: PHP's `TypeError` for another type; untyped:
+  the value as it is); `unique()` is `array_unique($items, SORT_REGULAR)` (the first of each group
+  of loosely equal values keeps its key; two numeric strings compare as numbers); `implode($sep,
+  $array)` converts each value as PHP does (an array is the "Array to string conversion"
+  `ErrorException`).
+- **`get(['a', 'b'])` and the model's own methods.** Eloquent's `get($columns)` selects only those
+  columns, so the models hold no other attribute (a read of another is `null`, or
+  `MissingAttributeException` with `preventAccessingMissingAttributes()`). When a `map()` or
+  `filter()` callback reads only those columns of its item, directly or through the model's own
+  methods (and the `$this->x()` they call), the full models read the same values, so the
+  callback runs on models: `->get(['title', 'price'])->map(fn ($b) => $b->priceTag())`.
+  Anything else that names the item (passing it on, `toArray()`, a relation, an accessor) keeps
+  the selection, a list of JSON objects.
+- **Eager loads** (`->with('books.author')`): laravel-rust's eager loading (`.with(Shelf::books
+  .with(Book::author))`, one `where fk in (..)` query per relation, as Eloquent runs them:
+  laravel-rust-database 0.1.5 `src/model/relation.rs` `related_rows`), and a read of a loaded
+  relation (`$s->books`, `$b->author?->name`, in the callback of a collection of such models too) reads what it
+  loaded instead of querying. Before v0.11 each read ran a query of its own (`where fk = ?`),
+  which returns the same rows in another order where PostgreSQL picks another plan: the first
+  pilot's home page listed a relation's rows in another order than PHP.
+- **`$tenant->getTenantKey()`** on a stancl/tenancy tenant model is its `id` (stancl's
+  `Tenant::getTenantKey()` is `getAttribute(getTenantKeyName())`, and `getTenantKeyName()` is
+  `'id'`, vendor/stancl/tenancy/src/Database/Models/Tenant.php:37-45), unless the app's class
+  overrides either.
+- **A translated service's method with arguments left to their defaults, named arguments and
+  arrays**: positional arguments first, then named ones by parameter name, a parameter left out
+  takes its PHP default (the catalog's Rust expression); an array argument is the value as
+  `json_decode(.., true)` reads it. Named arguments written out of the parameters' order are a
+  gap unless each is a plain value (their order of evaluation would change).
+- **`mb_strtolower()` / `mb_strtoupper()`**: Unicode's full case mapping, the Greek final sigma
+  included (PHP 8.3's mbstring), as Rust's `str::to_lowercase` / `to_uppercase`.
+- **Redirects** answer like Laravel's `Redirector`: Symfony's `RedirectResponse`, its HTML page
+  (`setTargetUrl()`), `text/html; charset=utf-8` and `Location` (`crate::php::redirect_response`;
+  laravel-rust's `Redirect` has no body). `redirect()->away($url)` keeps the URL as given;
+  `redirect($path)` and `->to()` make it absolute (`UrlGenerator::to`).
+- **`getAttributes()` in a `created` observer after `firstOrCreate()`, `updateOrCreate()` (also
+  through a relation) and `firstOrNew()` + `save()`**: the attributes the create leaves, in PHP's
+  order: the find's keys, then the values' new keys (`array_merge`), or for `firstOrNew()` the
+  arrays' keys and then each attribute the code set, in the order it first set it (one set in a
+  branch only when that branch ran); a relation's foreign key; `performInsert`'s `updated_at`,
+  `created_at` and the new key. An `array` cast holds `json_encode()`'s text (`/` and non-ASCII
+  escaped, `crate::php::php_json_encode`). A model with `$attributes` defaults is a gap (they
+  come first).
+- **`view($name, [..])` with a name computed at run time** (`view($style->view(), ..)`): the
+  candidates are the app's views whose names the expression's literal start and end allow (an
+  app method's one `return` is followed: `return 'catalog::'.$this->kind;` allows `catalog::*`),
+  each converted; the generated code renders the one the name names, answers 501 for a candidate
+  that didn't convert (its gaps are listed as run-time gaps), and raises PHP's
+  `InvalidArgumentException` (`View [x] not found.`, or `No hint path defined for [ns].` for an
+  unknown namespace) for any other name. A computed name no view matches is a gap.
+- **The app's own view namespaces** (`$this->loadViewsFrom($path, 'ns')` in a provider's `boot()`
+  or `register()`, `view_ns.rs`): read from the providers php-facts lists, with the path spelled
+  out in the code (literal text, `__DIR__`, `.`, `base_path()`, `resource_path()`, a property's
+  default, a local variable assigned once, `parent::boot()` followed, `if (is_dir($path))`
+  decided by the app's files). Laravel searches the app's `resources/views/vendor/<ns>` first;
+  the generated crate writes the namespace's converted views to `resources/views-ns/<ns>` and
+  registers it (`views.namespace(..)`). Before v0.11 every `ns::view` was a package's view.
+
+### More handler rules (v0.12)
+
+- **A view name a private method's parameter carries** (`return $this->face($code,
+  'cards.front');` → `view($side, ..)`): when every call of the private method is
+  `$this->face(..)` in its class (a private method can't be called from anywhere else; the class
+  uses no trait, has no `__call`, and nothing names the method dynamically: `$this->$m()`, a
+  callable, a string with its name) and the method never changes the parameter (no assignment,
+  `++`, `unset`, `foreach` variable, reference, closure `use`, by-reference argument), the
+  parameter's values are the literals the calls pass (a call that leaves it out gives its literal
+  default). The candidates are exactly those views (concatenations and ternaries of such values
+  too, at most 64), where v0.11 took every view the name's literal start and end allowed; the
+  generated code names them in a comment with the call sites as evidence. A value the app has no
+  view for raises PHP's `View [x] not found.` (a package namespace answers 501). Otherwise the
+  v0.11 rule stays (the literal start and end), and the comment says so.
+
+## Transactions, jobs and model events
+
+**`DB::transaction(function () use (..) { .. })`** (v0.7) is translated where it stands: returned
+from one of the app's functions, assigned (`$order = DB::transaction(..)`) or run for its effect,
+with a closure or an arrow function. The closure's statements are translated by the same rules,
+inside `laravel::db::transaction(async |_| -> laravel::Result<T> { .. })`:
+
+- the closure sees the variables it `use`s (an arrow function, every variable); its `return`s give
+  the transaction's value, typed by the closure's return type or by what it returns;
+- the callback's queries on the default connection belong to the transaction
+  (laravel-rust-database 0.1.5 `src/db/transaction.rs`: `run_once` runs the callback in
+  `callbacks::scope(transaction.frame(), ..)`), so a `throw`, an `abort()` or a failed query rolls
+  everything back and goes on up, as PHP's `ManagesTransactions::transaction` rethrows after
+  `rollBack()`;
+- a model the closure writes is the caller's (it borrows it), as PHP's closure shares the
+  object; a `use`d variable the closure assigns is a gap, since PHP changes only the closure's
+  copy;
+- `$attempts` above 1, a closure that takes the connection, and returns of different types are
+  gaps.
+
+**Jobs.** `X::dispatch(..)`, `dispatch(new X(..))`, `X::dispatchSync(..)` and `dispatch_sync(..)`
+of a queued job the generator generates (`app/Jobs`, `ShouldQueue` or `ShouldQueueAfterCommit`),
+with `->afterCommit()`, `->beforeCommit()`, `->onConnection('..')` and `->onQueue('..')`, build the
+generated job from the constructor's arguments and call `crate::queueing::dispatch`. Where the
+job runs is decided at run time, by PHP's production rules (Laravel 13
+`Queue::shouldDispatchAfterCommit`, `Queue::enqueueUsing`, `SyncQueue::push`) and the app's
+`config/queue.php` (the connection the job names, else `queue.default`; each connection's driver
+and `after_commit`, with `env()` read by PHP's rules):
+
+| PHP | Generated |
+|---|---|
+| after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`) |
+| the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
+| any other driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`) |
+| any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 500 on this path only |
+
+A dispatch that isn't after commit for every connection and doesn't name `sync`, and can run
+inside a transaction, makes its unit `partial` with that (a) gap (`job pushed to a queue inside a
+transaction`), though its body is translated in full: inside a `DB::transaction()` closure, or in
+one of the app's functions, which a caller may run inside one (the gap then reaches the callers
+that do, and stays the function's own). A handler's own statements run outside a transaction.
+A route whose handler has the gap doesn't count in `routes.complete`. The job's connection
+must exist in Laravel Rust's queue configuration under PHP's name (`database`, `redis`, `sqs`,
+`sync`). `crate::queueing::in_transaction()` tells a transaction from none by registering a
+no-op `after_commit` callback (it runs at once only outside one).
+
+The SQLite crates carry the rules' tests in `src/queueing.rs` (the `tx-app` fixture runs them in
+CI), on a pool of connections to a file of the test's own, without the test transaction
+`refresh_database` wraps around a test: a job's query that didn't join the caller's transaction
+would take another connection and keep its row. A `sync` job's row is there before the commit
+and gone after a rollback; an after-commit job's row appears only after the commit, never after
+a rollback, at once outside a transaction; a job PHP would push before the commit fails inside a
+transaction and is pushed outside one.
+
+**Events** (v0.8). `E::dispatch(..)`, `event(new E(..))` and `Event::dispatch(new E(..))` of one of
+the app's events run, where the statement stands, the listeners PHP's dispatcher holds for it, in
+its order. Which ones those are is the app's run-time registration (event discovery in
+`app/Listeners`, `Event::listen()` in its providers; a listener found both ways is held, and run,
+twice), so php-facts reads them from the booted app (`laravel.events`, [php-facts.md](php-facts.md));
+without that record the dispatch is a gap. The event is built once from its constructor's promoted
+parameters, and each listener's `handle(E $event)` is translated into one of the app's functions
+that takes the event's properties as its parameters (`$event->orderId` reads one). Gaps: a
+`ShouldQueue` listener (PHP pushes it to the queue), a closure or wildcard listener, a listener
+that returns a value (a `false` stops the ones after it), a listener that uses the event other
+than by reading its properties, an event that implements `ShouldBroadcast` or
+`ShouldDispatchAfterCommit`, and an event whose constructor does more than promote its parameters.
+
+**`try`/`catch`** (v0.8). A `try` block runs in an `async` block whose error is the PHP exception it
+threw; each `catch (A | B $e)` tests PHP's view of that exception (`Exception::caught`: what was
+thrown, before Laravel's `prepareException`, so a missing model is still Eloquent's
+`ModelNotFoundException` with its message) in order, and an exception no `catch` takes goes on up
+as it came. The variables the block declares come out of it. Translated shapes: no `finally`, no
+`return`, `break` or `continue` in the `try` block, and every `catch` ends by throwing or
+returning. `throw $e` of the caught exception rethrows the error unchanged. An exception is a value
+too: `new X(..)` of PHP's exceptions (`RuntimeException`, `InvalidArgumentException`, ...) or the
+app's with any arguments the body rules translate, a function that returns one,
+`$e->getMessage()`, the app class's getters and `$e instanceof X`. A translated service's
+exception keeps PHP's class chain (`RuntimeException` is caught as one, `TypeError` isn't an
+`Exception`), and Phrust's own `NotTranslated` extends nothing a `catch` names. An error the
+framework raises other than a missing model (a failed query, say) is caught as Laravel Rust
+reports it: its class is `Exception`, not PHP's `QueryException`.
+
+**Model events and observers.** A write runs the observers PHP runs, in PHP's order (Laravel 13
+`Model::save`, `performInsert`, `performUpdate`, `incrementOrDecrement`): `create()` fires
+`saving`, `creating`, then `created`, `saved`; `update([...])` and `save()` fire `saving`,
+`updating`, then `updated` (when a value changed), `saved`; `increment()`/`decrement()` fire
+`updating`, then `updated`. The observers are the ones the app's providers register with
+`Model::observe(X::class)` or `Model::observe([X::class, ..])` in `boot()`, in that order, and
+(v0.8) the ones a `foreach` over a literal list of class constants registers with
+`$model::observe(X::class)` (unrolled in the list's order); each method is translated once into
+`src/app_code.rs` and called on the model after the write.
+
+- An observer method that runs before the query (`saving`, `creating`, `updating`) is a gap: it
+  can change or stop the write; v0.12 runs `saving` and `creating` before a find-or-create's
+  insert (below).
+- (v0.10) `updated` after `update([...])` or `save()` runs when the change check finds a value
+  that changed, inside the same branch as the update; `saved` runs after it either way.
+- (v0.12) **`$model->getChanges()` in an `updated` observer** after `update([...])`, `save()`,
+  `updateOrCreate()` (on a model, a query or a relation, when it finds the row) and the `save()`
+  of a `firstOrNew()` model it found: what the update changed, as Laravel 13 keeps it
+  (`Model::performUpdate`, Model.php:1469-1500: `updateTimestamps()`, the update of
+  `getDirtyForUpdate()`, `syncChanges()`, then `updated`; `HasAttributes::syncChanges` :2208 keeps
+  `getDirty()` :2301, the attributes `originalIsEquivalent()` :2350 calls changed, in the model's
+  attribute order, each with its raw value). The generated write keeps a flag per value it compares
+  (`phrust_d<i>`, the same change check as before) and one for `updated_at` (`phrust_du`: its text,
+  `fromDateTime()` in whole seconds, differs from the row's, so two writes in the same second leave
+  it out, as PHP does), runs the update when a flag is set, then binds `phrust_changes`, a JSON
+  object with each changed attribute in the table's column order, before the `updated` observers.
+  A value is there as PHP holds it after `setAttribute()`: text, integers and booleans as given, the
+  text `json_encode()` made for an `array`/`json` cast (`crate::php::php_json_encode`), the hash
+  for a `hashed` column, `Y-m-d H:i:s` for a date.
+  - The order is the table's only for a model a query read in the body (`find()`, `findOrFail()`,
+    route binding, `first()`, `firstOrFail()`, the row `updateOrCreate()` or `firstOrNew()`
+    found): a model the code created holds its attributes in the create's order, so `getChanges()`
+    after `update()` / `save()` of one is a gap (`getChanges() of a model the caller didn't just
+    change`, with the reason).
+  - A value PHP keeps in another type than the column's (text into an integer column, say) is a
+    gap, as for `getAttributes()`.
+  - `getChanges()` in a `saved` observer (this write's changes, or an earlier write's when nothing
+    changed) and in a `created` observer (empty) stay gaps.
+  - Generated code without an observer that reads `getChanges()` is unchanged.
+- (v0.12) **Observers that run before a find-or-create's insert** (`saving`, then `creating`, on
+  `firstOrCreate()` and `updateOrCreate()` on a model, a query or a relation, from the providers'
+  `observe()` or `#[ObservedBy]`): `Model::save()` (Model.php:1355-1397) fires `saving`, then
+  `performInsert()` (:1553-1597) fires `creating` before `updateTimestamps()` and the insert;
+  `HasEvents::fireModelEvent()` (Concerns/HasEvents.php:205-225) fires them with the dispatcher's
+  `until()` (Events/Dispatcher.php:267-270, `invokeListeners` :320-345), which stops at the first
+  listener that returns anything but `null` (a `false` stops the write). The generated code finds
+  the row; when there is none it builds the new model in memory (`phrust_draft`: the attributes
+  `array_merge($attributes, $values)` and a relation's foreign key give, the other fields at their
+  defaults, `__connection` included), calls the observer methods on it in PHP's order (event by
+  event, each event's observers in registration order), then runs the find-or-create as before
+  (laravel-rust 0.1.5 `first_or_create`, src/model/write.rs:557-571: it finds again and inserts,
+  reading the row on a unique violation, as `createOrFirst()` does). An exception an observer
+  throws goes up with nothing written, as in PHP. Translated shapes: observer methods declared
+  `void` (or with no return type) that only read attributes the arrays give (`$model->email`):
+  PHP's new model has nothing else yet (no key, no timestamps). Gaps, with the reason: an
+  observer that returns a value (it can stop the write or the other listeners), one that sets an
+  attribute or is translated as changing the model, one that reads an attribute the arrays don't
+  give or uses the model otherwise (`isDirty()`, passing it on), a model whose fields a new model
+  can't leave unset; and the before-write observers of every other write (`create()`, `save()`,
+  `update()`, the update path of `updateOrCreate()`, `firstOrNew()`'s `save()`, `increment()`),
+  and the closures an app trait's `boot<Trait>()` registers (`static::creating(fn ..)`, which
+  usually set attributes), which stay the gaps v0.11 and `boot_hooks` give.
+- A create inside an expression (`return Model::create(..)`, an arrow function's value) is a gap
+  when observers run after it; `$x = Model::create(..)` and `Model::create(..);` call them.
+- (v0.10) `firstOrCreate()` runs `created`, then `saved`, only when it creates; the find runs no
+  event. `updateOrCreate()` runs them when it creates, and when it found the row `updated` (when a
+  value changed), then `saved`. A `firstOrNew()` model's `save()` runs `created` and `saved` when
+  it inserts, `updated` (when a value changed) and `saved` when it was found; `firstOrNew()` itself
+  runs nothing. These run inside the expression (a block that gives the model), so a
+  find-or-create anywhere in a body calls them where PHP fires them. With two observers each event
+  runs on both before the next event (`created` on both, then `saved` on both).
+- `#[ObservedBy]`, `$dispatchesEvents`, `booted()` and an `observe()` the generator can't follow (a
+  loop over a computed list, a computed observer) keep every write of the model a gap.
+- Code Laravel runs when a model boots or is created, outside the model's own file (v0.12):
+  Laravel 13's `Model::bootTraits()` (`Illuminate/Database/Eloquent/Model.php:387-418`) calls
+  every static `boot<Trait>()` (or `#[Boot]`) method of the traits `class_uses_recursive()`
+  finds and runs every `initialize<Trait>()` (or `#[Initialize]`) on each new instance; an
+  ancestor's `booted()` and `$dispatchesEvents` apply to the model too. The generator walks the
+  model's app ancestors and app traits: a `boot<Trait>()` made only of `static::<event>(..)`
+  calls keeps the writes that fire those events a gap (a `creating` closure leaves updates
+  alone); anything else there keeps every write of the model a gap. Traits from vendor
+  packages aren't read yet.
+
+**Attributes and `save()`.** `$model->x = $value`, `+=` and `-=` (integers) change the model where
+they stand; `$model->save()` writes them as Eloquent's `performUpdate` does: only when one
+differs from its original (the value before the first change since the model was read or saved),
+the changed ones and `updated_at`. Columns are compared by the change check above (v0.10 adds
+`array`/`json` casts and asks a `boolean` cast of an uncast boolean column on SQLite and MySQL);
+other types, `encrypted` columns, and a `save()` in another block than the changes are gaps.
+`refresh()` reads the model again by its key (a missing row is PHP's `ModelNotFoundException`).
+
+**Eloquent's `Model` in a signature** (v0.8). A parameter typed
+`Illuminate\Database\Eloquent\Model` (an observer registered on several models, a helper that
+takes any model) takes the caller's model: the method is translated once for each model class it
+is called with (`change_log_created_board`). `$model->getKey()` reads the key attribute, as
+`getAttribute($this->getKeyName())` does, and `$model::class` / `get_class($model)` is the model's
+PHP class.
+
+**Models a function writes.** A model parameter that one of the app's functions writes
+(`update`, `increment`, an attribute and `save()`, `refresh()`, or a call that writes it) is
+passed as `&mut`: the caller's model changes as PHP's object does. A function that writes such a
+parameter and then rebinds the variable is a gap.
+
+## Views: Blade into MiniJinja
+
+laravel-rust 0.1.4 renders views with MiniJinja (`laravel-rust-http` `src/view/jinja.rs`), from
+`resources/views/<name>.html` at run time. A view a translated handler renders is converted by
+rules, with the views it includes and extends:
+
+- `{{ $x }}` → `{{ (x)|php }}`, `{!! $x !!}` → `{{ (x)|php|safe }}`. Laravel Rust's escaping is
+  Blade's (`&#039;` for `'`), but MiniJinja prints `true` and `1.0` where PHP prints `1` and `1`,
+  so every echo goes through the generated `php` filter (PHP's `echo`, floats with `precision=14`).
+- `@if`/`@elseif`/`@else`/`@unless`/`@isset`/`@empty` → `{% if %}` with the `php_truthy` filter
+  (PHP calls `"0"` false, MiniJinja true); `@foreach` (with or without keys, `$loop` mapped) and
+  `@forelse`; `@csrf`, `@method`, `@include`, `@extends`/`@section`/`@yield`, `@vite` (below).
+- **`@vite([...])`** (generators v0.12) → `{{ php_vite(..) }}`: Laravel 13's `Vite::__invoke`
+  for a build, reproduced in the generated `src/views.rs` (`vite_tags`, registered after
+  laravel-rust's built-ins so it replaces laravel-rust's `vite()`, which prints one relative
+  `<script>` and a comment when the manifest is missing: laravel-vite-rust 0.1.1
+  `src/lib.rs:219-270`). It reads `public/build/manifest.json` (`Illuminate/Foundation/Vite.php`
+  `:952-965`), and for each entry its chunk (`:1039-1046`) and its imports depth first with their
+  CSS (`:1009-1028`); it prints the preloads first (CSS before scripts, `:458-462`), then the
+  stylesheets, then the scripts, each once, with Laravel's attributes in Laravel's order
+  (`:700-726`, `:777-804`, `parseAttributes` `:827-835`), `integrity` when the manifest carries
+  it, and URLs from the same root as the views' `asset()`. It fails closed where Laravel throws:
+  a missing manifest (`Vite manifest not found at: ..`) or entry (`Unable to locate file in Vite
+  manifest: ..`) is the `ViewException` `CompilerEngine` raises, so the app's error page answers
+  500 as PHP's does; a `public/hot` file (the dev server) is an error at run time, or a gap when
+  the app ships one. Livewire's `data-navigate-track="reload"` is added only when the installed
+  package proves it (`LivewireServiceProvider` boots `SupportNavigate`, which calls
+  `Vite::useScriptTagAttributes` / `useStyleTagAttributes`). An app that customizes Vite
+  (`useCspNonce`, `useScriptTagAttributes`, `useStyleTagAttributes`, `usePreloadTagAttributes`,
+  `useIntegrityKey`, `useBuildDirectory`, `useManifestFilename`, `useHotFile`,
+  `withEntryPoints`, `createAssetPathsUsing`, a prefetch strategy) keeps every view that uses
+  `@vite` a gap. A custom `ASSET_URL` isn't read yet.
+- The file's last newline: PHP prints it (only a directive's `?>` eats a newline, and the
+  converter drops those), MiniJinja drops a template's last newline (`keep_trailing_newline` is
+  off in laravel-rust's environment). An app view whose converted template ends with a newline
+  ends with `{{ "\n" }}` instead (generators v0.12), so a page and an included partial end as
+  PHP's do; a layout an error view extends then needs no `\n` after it (`error_pages.rs` `frame`
+  reads the template's end). Blade's left-trim of every rendered view (`PhpEngine::evaluatePath`)
+  is still reproduced only for error pages.
+
+- `@json($x)` → `{{ (x)|php_json|safe }}` and `json_encode($x)` in a view → `php_json_plain`:
+  `crate::php::php_json_encode_flags` with Blade's flags (`JSON_HEX_TAG | JSON_HEX_APOS |
+  JSON_HEX_AMP | JSON_HEX_QUOT`, Laravel 13 `CompilesJson::$encodingOptions`) or none. Floats are
+  `json_encode`'s (`crate::php::float_repr`, `serialize_precision=-1`: `1.0` → `1`, `1e25` →
+  `1.0e+25`), not serde's.
+- `@js($x)`, and `{{ Js::from($x) }}` / `{{ \Illuminate\Support\Js::from($x) }}` (one argument)
+  → `{{ (x)|php_js|safe }}`: `crate::php::js_from`, Laravel 13 `Js::from($x)->toHtml()`
+  (`Illuminate/Support/Js.php:73-97`, `:133-144`): a string as its JSON between single quotes,
+  `[]` and `{}` as they are, another array as `JSON.parse('..')` of its JSON encoded again, a
+  number, boolean or null as its JSON; every encoding with `REQUIRED_FLAGS` (`JSON_HEX_TAG |
+  JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE`, `:26-32`). `{{ }}` doesn't
+  escape it: Blade's `e()` prints an `Htmlable` as its `toHtml()`. Inside another expression
+  (`'a'.Js::from($x)`) it is text and is escaped, as in PHP. A second argument (flags) is a gap.
+- `@php($x = ..)` and `@php ... @endphp` whose statements are assignments to variables →
+  `{% set x = .. %}` (generators v0.12). Blade stores every `@php(.*?)@endphp` before compiling
+  anything else (`BladeCompiler::storePhpBlocks`, Laravel 13 `BladeCompiler.php:430-435`), so an
+  `@php` with an `@endphp` after it is a block even when parentheses follow it (and `<?php(` isn't
+  PHP: a gap); `@php` alone with no `@endphp` is printed as it is (`CompilesRawPhp::compilePhp`).
+  Only at the template's top level (a MiniJinja `set` inside `{% if %}`, `{% for %}` or
+  `{% block %}` is that block's) and in a view that doesn't `@extends` a layout (Blade runs the
+  child's `@php` before the layout, which sees the variable). Other code, an assignment to a
+  property or an array item, or a variable named like a MiniJinja keyword is a gap.
+- **A model method called in a view** (`{{ $note->summary('x') }}`, generators v0.12): PHP calls
+  it while the view renders, after the handler returned; the generated handler computes it right
+  before it renders, as a `Result`, and passes it as view data `phrust::call::<n>` (a key no
+  template variable can name). The template reads `phrust_call(n)`; when the call failed its key
+  is missing, and `crate::views::render` raises the call's error only if the template reaches it,
+  as Laravel's `CompilerEngine::handleViewException` does (`View/Engines/CompilerEngine.php:107-119`):
+  an `HttpException`, `HttpResponseException`, `RecordNotFoundException` or
+  `RecordsNotFoundException` as it is, anything else as a `ViewException`
+  (`<message> (View: <path>)`, `:129`, once per view the error crosses; PHP's path is the Blade
+  file's absolute path, the generated one the file's path in the app). laravel-rust renders a view
+  synchronously (`laravel-rust-http` 0.1.5 `src/view/mod.rs:193`, `jinja.rs:211-245`), so the
+  call the render reached is read right after it. That is PHP's behavior when nothing can change
+  between the two moments and the call changes nothing itself, so a call is computed only when:
+  the receiver is a variable of the view's data that the handler passes as it is (`'note' =>
+  $note`, a model variable), not a `@foreach` variable or one a view sets (`@php`, `@include`
+  data, a loop variable of a view that includes this one); the arguments are literals; the
+  method is translated in full (no guard prefix, no run-time gap); and it writes nothing (its
+  body and every app method it calls on `$this`, `php_writes`). Otherwise a gap names the
+  condition. The same call twice in a view is computed once (it writes nothing). An error view
+  (`errors::404`, ...) or a view one uses has no handler to compute it: a gap.
+- PHP expressions: variables, properties and array items, literals, `.`, `??`, `?:`, comparisons,
+  `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
+  `csrf_token()`, `old()`, `count()`, `config('app.name')`,
+  Carbon's `toIso8601String()`, `str_replace()` with text (`php_str_replace`).
+- Translations and the locale: `__()`/`trans()` → `php_trans(key, {..}, locale)`,
+  `trans_choice()` → `php_trans_choice(..)`, `@lang(..)` and `@choice(..)` unescaped, as Blade
+  echoes them, `app()->getLocale()` and `config('app.locale')` → `php_locale()`. The handler
+  passes the request's locale in the view data (`phrust::locale`, a key no template variable can
+  name); see [Localization](#localization).
+- Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
+  `?>`), an echo keeps it.
+
+What isn't converted is a gap of the handler that renders the view, with the view's file and
+line: Livewire and Filament directives `third_party`, Blade components (`<x-...>`), the block form
+`@lang ... @endlang` and other directives `not_yet`.
+
+## Localization
+
+laravel-rust 0.1.4 has no localization of its own (no `locale` or `trans` in any
+`laravel-rust-*` `src/`, no localization page in its `docs/`). The language files are data, so the
+generator writes the translator: `src/lang/`, plain Rust over the request's extensions.
+
+**The lines.** Laravel's `FileLoader` reads its own `lang/en/*.php` first (from
+`vendor/laravel/framework/src/Illuminate/Translation/lang`, when `vendor/` is there; a warning
+otherwise), then the app's lang path: `resources/lang` when that directory exists, else `lang`
+(Laravel 13 `Application::bindPathsInContainer`). The generator merges them the same way:
+`lang/<locale>/<group>.php` with `array_replace_recursive`, `lang/<locale>.json` with
+`array_merge` (which renumbers integer-like keys, as PHP does), and package overrides
+`lang/vendor/<namespace>/<locale>/<group>.php` as the namespace's lines (`__('pkg::file.key')`).
+Language files are parsed with the PHP parser and read as data: strings, numbers, booleans, null,
+nested arrays, constant concatenation. A line PHP computes (a function call, a constant) is left
+out, so it answers its key, and listed as a `not_yet` gap with file and line. `src/lang/lines.rs`
+holds the result as static tables.
+
+**The rules.** `src/lang/translator.rs` is Laravel 13's `Translator` and `MessageSelector`, rule
+by rule:
+
+- `get` (`__()`, `trans()`): the JSON line of the locale first (a `""` or `"0"` line answers the
+  key, as `$line ?: $key` does), then `group.key.path` by `Arr::get` (a literal key with dots
+  first), in the locale and then the fallback locale; a non-string scalar is a miss; a key nobody
+  has answers itself. `__('file')` and other keys that name an array give the whole group, with
+  every leaf replaced.
+- `choice` (`trans_choice()`): the locale is the current one if it has the key, else the fallback
+  (`localeForChoice`); `{n}` and `[a,b]`/`[a,*]`/`[*,b]` conditions compare like PHP 8 compares a
+  number with a string; otherwise `getPluralIndex`, with Laravel's locale list (`tr` → one form,
+  `en` → two, `ru`, `ar`, `pl`, ... their own); `:count` is added unless given.
+- `makeReplacements`: `:key`, `:Key` (`Str::ucfirst`) and `:KEY` (`Str::upper`, `mb_strtoupper`),
+  applied with `strtr` (longest key first, replaced text never searched again). Values may be
+  text, integers, floats (printed with `precision=14`), booleans and null.
+
+**The locale.** `config('app.locale')` and `config('app.fallback_locale')` come from
+`config/app.php`: `env('APP_LOCALE', 'en')` becomes a `Localization` section that reads the same
+variable with PHP's default (`.env` is never read by the generator); a string stays a constant.
+The locale is per request:
+
+- `crate::lang::Locale` is an extractor (`FromRequestParts`): the locale a middleware put in the
+  request extensions, else the configured one. A handler that translates takes it as
+  `phrust_locale: crate::lang::Locale` (before `Valid<T>`); a view it renders gets it in its data.
+- A middleware that calls `App::setLocale($x)` / `app()->setLocale($x)` becomes
+  `crate::lang::set_locale(&mut request, x)?` (signature
+  `pub fn set_locale(request: &mut laravel::http::Request, locale: &str) -> laravel::Result<()>`),
+  and `app()->getLocale()` in a middleware `crate::lang::locale(&request)`. Like Laravel's
+  translator, a locale with `/` or `\` is refused (500).
+- `App::setLocale($x)` in a handler body sets the handler's own `Locale` for the rest of the body.
+- Jobs, commands and policies run outside a request: `Locale::default()`, the configured locale,
+  as PHP's queue worker and console have it.
+
+**Measured.** For the `translate-app` fixture's lines, Laravel 13.15's own `Translator` (PHP) and
+the generated `translator.rs` (Rust) were run on every key, intermediate key and missing key ×
+every locale (and an unknown and an empty one) × five replacement sets × explicit locales, every
+`trans_choice` key × 27 numbers (ints, negatives, floats) × three replacement sets, and
+`MessageSelector::choose` on 55 lines × 27 numbers × 30 locales: the answers match except where
+the fixture's one computed line (a listed gap) is involved. On a pilot app's 652 lines in two
+locales (with Laravel's own `en` lines) every one of 457,128 cases matched.
+
+**Limits.** A package's own lines live in its directory, which only its service provider knows:
+`__('pkg::key')` answers the app's override, or the key where PHP would print the package's line.
+An array asked for in `choice` or echoed in a view prints `Array` where PHP throws. Keys computed
+at run time are looked up at run time; a computed key that names a group gives its text form.
+## Jobs, commands and policies
+
+Each class becomes its laravel-rust 0.1.5 counterpart, with its method bodies translated by the
+handler rules. A body that isn't translated in full fails closed: a job's `handle` and a
+command return an error, a policy ability denies.
+
+- **Jobs** (`app/Jobs`, classes implementing `ShouldQueue`): a `#[derive(Queueable)]` struct with
+  the constructor's parameters as fields (`int`, `string`, `bool`, `float`, `array`, models), and
+  `#[job(..)]` on `handle`. `$this->field` reads the field. PHP's `$tries` is `tries = N`, and a
+  `backoff()` that returns a literal list (or number), or a `$backoff` property, is
+  `backoff = [10.seconds(), ..]`: laravel-rust counts `tries` as every attempt, as PHP does, and
+  each `backoff` entry is the wait before the retry it stands for, the last one repeating
+  (laravel-rust docs/queues.md, "Retries and timeouts"). `$this->attempts()` is the attempt the
+  worker runs (`handle` takes laravel-rust's `&Attempt`, `attempt.number()`), and
+  `$this->backoff()[$i] ?? $default` reads the literal list. `now()->addSeconds($n)` (also
+  `subSeconds`, `addMinutes`, `subMinutes`) moves the time by an exact duration, and
+  `$ok ? now() : null` is a nullable time. Since v0.10: a `backoff()` computed from numbers, the
+  class's constants and `+`, `-`, `*` (`[self::PAUSE, self::PAUSE * 3 - 1]`) is folded into the
+  list; one that reads the job (`$this->base * 2`) is an (a) gap, because PHP computes it for each
+  dispatched job (`Queue::createObjectPayload` stores `getJobBackoff($job)` in the payload) and
+  laravel-rust's job options belong to the job type (`fn options()` without `self`,
+  laravel-rust-queue-macros 0.1.5 `src/job.rs:121-133`). `$timeout` (seconds, above 0) is
+  `timeout = N.seconds()` and `$maxExceptions` is `max_errors = N` (both also 60 seconds and none
+  by default, as PHP's worker). `failed(Throwable $e)` is laravel-rust's `failed` hook: its body is
+  translated with `$e` the error that failed the job (`crate::errors::Exception::caught`), on a
+  fresh instance as PHP's worker unserializes one; a hook that reads `$this->attempts()` is a gap.
+  `middleware()` returning `[]` is none; one with Laravel's own job middleware
+  (`WithoutOverlapping`, `RateLimited`, `ThrottlesExceptions`, ...) is an (a) gap: laravel-rust
+  0.1.5 runs job middleware (`#[middleware]`, `src/queue/middleware.rs`) but has none of
+  `Illuminate\Queue\Middleware`'s classes (its docs build overlap prevention from a cache lock,
+  docs/queues.md:727); the app's own middleware classes aren't translated yet. `$failOnTimeout`,
+  `$deleteWhenMissingModels` and `retryUntil()` are gaps. One difference stays: PHP's worker
+  kills itself when an attempt runs past `$timeout` and the job comes back after the queue's
+  `retry_after`; laravel-rust ends the attempt at its next `.await` and retries it after its
+  `backoff`. Both count the attempt, and the job fails for good after the same attempts.
+- **Jobs in a tenant** (v0.10): when `config/tenancy.php` registers stancl/tenancy's
+  `QueueTenancyBootstrapper` in `bootstrappers` (`body::tx::queue_tenancy`), PHP queues every
+  job with the key of the tenant it was dispatched in (`Queue::createPayloadUsing`, a top-level
+  `tenant_id` in the payload) and initializes that tenant when the job runs (`JobProcessing`,
+  the `sync` connection included), so its queries run on the tenant's database; a job queued
+  outside a tenant runs centrally. The generated job gets `pub tenant_id: Option<String>`, each
+  dispatch sets it to `crate::bridge::current_tenant()` (the tenant the code runs in, `None`
+  outside one), and `handle()` runs the translated body in `crate::bridge::run_in(&key, ..)`
+  when there is one and centrally when there isn't; `failed()` likewise (PHP calls it before
+  `JobFailed` ends the tenancy, Laravel 13 `Job::fail`). Two differences from PHP stay:
+  laravel-rust 0.1.5's payload has no place for a key of its own (laravel-rust-queue
+  `src/queue/payload.rs:23`, a fixed struct), so the key travels in the job's data, not at the
+  payload's top level; and the payloads of the two apps aren't each other's format anyway
+  (laravel-rust's `{version, id, job, data, ..}` against Laravel's
+  `{uuid, displayName, job: "Illuminate\Queue\CallQueuedHandler@call", data: {command}}`), so
+  a PHP worker doesn't run a job the Rust app queued, or the other way round. A job property
+  named `tenant_id` under the bootstrapper is a gap. Without the bootstrapper a job is
+  generated exactly as before. Needed in Rust and not in PHP: laravel-rust runs a `sync` job in
+  a fresh context that drops the caller's default connection (laravel-rust-core 0.1.5
+  `src/context/mod.rs:652`, `Context::fresh`; laravel-rust-queue `src/queue/payload.rs:335`),
+  so without the job's own `run_in` a sync job would query the central database, where PHP's
+  same-process sync job is still in the tenant.
+- **Commands** (`app/Console/Commands`): a `#[command("<name>")]` function whose arguments come
+  from `$signature` (`{file}`, `{file?}`, `{--force}`, `{--limit=}`, `{--mode=fast}`, with their
+  descriptions), which hands them to the command's translated code, `run(.., out)`, with PHP's
+  output (`src/console_php.rs`). `$this->argument()` and `$this->option()` read them, also
+  through `(int)` (PHP's string to integer: leading digits, an exponent, saturating) and
+  `(bool)`. The function returns `laravel::Result<u8>`, the exit code (laravel-rust
+  docs/console.md, "Exit status"): `SUCCESS`, `FAILURE`, `INVALID` and literal codes are
+  mapped.
+- **Policies** (`app/Policies`): a `#[policy]` impl, one function per ability, taking `&User`
+  and the model. An ability that queries the database is an `async fn` (laravel-rust's `#[policy]`
+  accepts async abilities).
+
+A job's and a command's `handle()` see the app as a handler does (v0.9): the app's own methods
+(`src/app_code.rs`), the translated services, and the services the container injects, into a
+command's constructor (promoted parameters) or into `handle()` (`handle(Importer $importer)`, a
+job's too). Each is resolved as a handler's injected parameter is: a class the services translator
+translated in full is constructed and called over PHP's values (`php_rt`), one that uses Eloquent
+or models is translated into one of the app's functions, a container singleton the providers fill
+is read as they left it, and a method that isn't translated in full (`World::fully_translated`) is
+a gap at the call. A function that needs the HTTP request, or that is translated only up to a
+guard prefix, is a gap in a job or a command (there is no request to answer).
+`Illuminate\Filesystem\Filesystem` is the `File` facade's object (below). Any other framework
+class in `handle()` is a gap.
+
+What a command prints is what PHP prints when the output isn't a terminal:
+
+| PHP | Generated (`src/console_php.rs`) |
+|---|---|
+| `$this->info($text)`, `comment()`, `error()`, `warn()`, `question()`, `line($text, $style)` | Laravel writes `<style>text</style>` to stdout; Symfony 8.1's `OutputFormatter` drops the style tags it knows (`info`, `comment`, `error`, `question`, `warning` once `warn()` defined it, `fg=`/`bg=`/`options=`/`href=`, `</>`), keeps any other tag as written, and prints `\<` as `<`. `out.line(style, text)` does the same |
+| `$this->newLine($n)` | `$n` line ends |
+| `$this->table($headers, $rows)` | Symfony's `Table` in its `default` style (`+`, `-`, `|`): each column as wide as its widest cell (`Helper::width`: wide East Asian characters count 2, combining marks 0), a cell with line breaks on several lines, a row that isn't an array or a cell that is one PHP's exception |
+| `$bar = $this->output->createProgressBar($n)`, `advance($step)`, `start()`, `finish()` | Symfony's `ProgressBar` on stderr (`ProgressBar::__construct` takes `getErrorOutput()`), with `SymfonyStyle`'s bar characters (`▓`, `░`), undecorated: a new line per redraw (before every redraw past step 0 with Symfony Console 8.1, before every redraw but the first with 7.4 and 8.2: read from the app's own `vendor/symfony/console`), drawn at the last step and otherwise at most every 1/25 s, on a new tenth of the way or after a second. How many lines it prints depends on the time, in PHP as in Rust |
+| `$this->call('x', [..])`, `callSilently('x', [..])` | the other command's `run`, with the caller's output or none (PHP's `NullOutput`); its arguments by name (`'--limit' => 5`). A command that isn't translated, or arguments its signature doesn't take, make the caller a gap |
+
+The `File` facade, `Illuminate\Filesystem\Filesystem` and the paths helpers run on the file system
+as PHP does: `File::isDirectory()`/`is_dir()`, `exists()`/`file_exists()`, `isFile()`/`is_file()`,
+`missing()`, `ensureDirectoryExists()` (`mkdir` recursive, `0755`), `copy()`, `glob()` (libc's
+rules: `*`, `?`, `[..]`, a leading dot matched only by a dot, sorted), `directories()`, `files()`
+and `allFiles()` (Symfony Finder: dot files and VCS directories skipped, symlinked directories not
+followed, sorted by path; each found file's `getExtension()`, `getFilename()`, `getPathname()`,
+`getRelativePathname()`, `getRelativePath()`), `basename()`, `dirname()` (`zend_dirname`),
+`File::extension()` and `File::name()`. A failure is PHP's warning as Laravel raises it
+(`ErrorException`, `mkdir(): File exists`), a missing directory for Finder its
+`DirectoryNotFoundException`. `foreach` over such a list is a Rust `for`, with `continue` and
+`break`. `base_path($path)` is under the Rust app's own base path (`APP_BASE_PATH`, made absolute
+as PHP's `dirname(__DIR__)` is), and `public_path()`, `storage_path()`, `resource_path()`,
+`app_path()`, `database_path()`, `config_path()` and `lang_path()` under it, joined as Laravel's
+`joinPaths()` joins them.
+
+### More command rules (v0.11)
+
+Commands (and the app's model methods they call) gained the constructs a setup or seeding
+command uses (`src/body_console.rs`, `target/console_0_1.rs`); each follows Laravel 13's source:
+
+- **A query's `delete()` and `update([...])`** (`Model::query()->whereIn(..)->update([..])`, also on
+  a relation): Eloquent's `Builder::delete()` / `update()`, one statement, no model events, no
+  casts (the values are bound as they are), and `update()` sets `updated_at`
+  (`addUpdatedAtColumn`, `freshTimestampString()`) unless the array does. laravel-rust's
+  `delete()` and `update_values()` run no hooks either. A model PHP soft-deletes
+  (`SoftDeletingScope`'s `onDelete`), a column whose model write would cast the value (`array`,
+  `json`, `hashed`, `encrypted`), an eager load or a row lock on the query is a gap.
+- **A `hashed` column written from text** (`'password' => 'secret'` in `create`, `firstOrCreate`,
+  `updateOrCreate`, an attribute set): `HasAttributes::castAttributeAsHashedString`. A value
+  `Hash::isHashed()` recognizes is kept once `Hash::verifyConfiguration()` accepts it (bcrypt, a
+  cost no higher than `BCRYPT_ROUNDS`; anything else is its `RuntimeException`); other text is
+  `Hash::make()`, which is laravel-rust's `hash::make` (`$2y$`, `BCRYPT_ROUNDS`, the same
+  variable both apps read). PHP's `password_get_info()` is followed byte for byte (`$2y$` and 60
+  bytes; `$2b$` isn't a hash to PHP and is hashed again). The change check compares the hashes,
+  so text always counts as a change (a new salt), as in PHP (`crate::php::hashed_cast`).
+- **A `foreach` over rows written in the code**: an array literal, a constant of the class
+  (`self::ROWS`, or `static::` on a final class) or a variable set to one in the same block and not
+  changed since, with `[$a, $b]` or `['k' => $a]` destructuring. The body is translated once per
+  row with the key and the values put in as the literals they are, each pass in its own scope (a
+  read of a loop variable after the loop is a gap); a body that changes a loop variable, stops the
+  loop (`break`, `continue`, `return`) or shadows one in a closure is a gap.
+- **`each()` over a query** (`Model::query()->pluck('col')->each(fn)`, `->cursor()->each(fn)`,
+  `->lazy()`): a loop over the column's values in their own type, or over the models. PHP's
+  `each()` stops when the callback returns `false`: a closure's body is the loop's when it never
+  returns (and only reads what it `use`s: each call gets its own copy), an arrow function's when
+  it calls one of the app's methods declared `void` (or one returning a number, text or the model
+  itself). The callback's parameter type must take the items as they are. `cursor()` reads the
+  rows as the loop goes; the generated code reads them before it (laravel-rust's `get()`), which
+  differs only when the loop's own writes change which rows the query matches.
+- **`static::query()` / `self::query()`** in one of a model's own methods is the model, when no
+  other model of the app extends it (late static binding would name the subclass).
+- **A container singleton's array of objects** (`$shelf->all()` with `@return array<string,
+  Format>`, the element one of the app's interfaces, named as the file imports it and unique
+  among the app's classes): the body keeps it as PHP holds it (`Ty::Php`, a `php_rt::Value`), a
+  `foreach` takes it object by object (the interface's trait object, out of the services'
+  `dyn_<trait>()`), its key typed by the docblock, and the object's methods and `count()`,
+  `array_keys()`, `implode()` of the array are islands. This is how a command reads the
+  definitions the app's modules register at boot (`Modules\*\Providers`, `phrust_booted()`).
+- **`random()`** on a collection of models: `Arr::random()`'s `(new Randomizer)->pickArrayKeys(..)`
+  with PHP's default engine, the CSPRNG: one model picked uniformly (`crate::php::random_pick`),
+  and "You requested 1 items, but there are only 0 items available." with none. Its value has no
+  seed, so a test compares what it picked by shape, never by value.
+- **`groupBy('col')`** on models (by an integer or text column: groups keyed as PHP keys them, a
+  boolean as its integer, null as `""`, in the order their first model came), `$groups[$key] ??
+  collect()`, and **`sortBy('col')`** on an integer column (`asort`, `SORT_REGULAR`, stable,
+  keys kept).
+- **`Cache::rememberForever($key, fn)`** (also `remember($key, $ttl, fn)`, `sear()`) returned by
+  one of the app's functions is the closure's value, computed on every call; `Cache::forget($key)`
+  has nothing to forget. This is rule (A), for a store the generator can't prove is `database`
+  (v0.12 shares a `database` store: [the PHP app's cache store](#the-php-apps-cache-store-shared-v012)); recomputing is proved
+  equal to PHP's cached value only when **the closure reads the code and its constants alone**:
+  literals, constants (`X::C`, `X::class`), its own local variables, operators, array reads and
+  writes, `isset()`, `empty()`, `match`; no call, property, `new`, `$this`, `use`d variable or
+  `echo`. Its value is then the same on every call, whatever PHP's store holds. A closure that
+  reads anything else (the database, as a model method's closure over its relations does) equals
+  PHP's cached value only while the app forgets the key on every change to what it reads; a
+  change without a forget gives PHP the old value and the Rust app the new one. The generator
+  can't prove that, so it is a `not_yet` gap and a review entry (`cache:<file>:<line>`, kind
+  `cache`) whose proposal is `recompute`; a human who checked the app's forgets approves it with
+  `--decisions`, bound to the file's SHA-256 like every decision, and the function is translated.
+  The key and the time to live are evaluated first, as PHP evaluates them.
+- **A package model's write through the bridge** (`Tenant::firstOrCreate([..], [..])`,
+  `create([..])`, `updateOrCreate([..], [..])` on a model whose class extends a package's model):
+  the package fires its own model events around the write (stancl/tenancy's `Tenant`:
+  `$dispatchesEvents`, and `TenantCreated` creates and migrates the tenant's database through
+  the jobs the app's `TenancyServiceProvider` lists), which only PHP runs, so it is class (b). The
+  write goes to the PHP app as an `adapter_call`: a static adapter method
+  (`"on": {"class": ..}`, the arrays as `array<string, T>` parameters, `"returns": {"kind":
+  "value"}` with the row's key) that `cargo phrust bridge adapters` writes, then the model is read
+  back by its key. The unit lists it under `bridged`, with the evidence. It is wired in a
+  command (which has no user) and in a handler none of whose routes has a session; values of
+  more than one type in one array, or a computed array, keep the (b) gap.
+- **`$tenant->run(fn)`** in a command runs the closure in the tenant as in a handler
+  (`crate::bridge::run_in`); the command's crate registers the bridge provider like the web app's.
+- **`tenancy()->central(fn)`** (stancl/tenancy 3 `Tenancy::central`), returned, assigned or run
+  for its effect: the closure's statements run outside the tenant, on the app's default (central)
+  connection and with no tenant context (`crate::bridge::central`, `phrust::without_context`),
+  and the tenant around it is current again afterwards. A callback that takes the previous tenant
+  is a gap. PHP doesn't initialize the tenant again when the callback throws; the generated scope
+  ends either way.
+- **`#[ObservedBy(X::class)]`** (and a list) on a model is read as Laravel 13's
+  `HasEvents::bootHasEvents` registers it: those observers first, then the providers'
+  `observe()` calls. An observer method that runs before a write (`creating`, `updating`,
+  `saving`) is still a gap: it can change or stop the write.
+
+### More command rules (v0.12)
+
+Commands and the app's functions they call gained what a seeding command uses; each rule follows
+PHP 8.4 / Laravel 13.45:
+
+- **`for` with `continue`** (`php.rs`): `for (init; cond; step)` is `init; while (cond) { body;
+  step; }` with `step` copied in front of every `continue` of the loop (the copies count as
+  expressions of the body). A `continue` inside a `try` stays unsupported (`step` would run
+  inside the `try`, before its `finally`), so do several conditions.
+- **`break` / `continue` in a body's loop**: a loop the rules render as a Rust `for` / `while`
+  (models, a JSON list, `while`) takes `break;` / `continue;` of its own in its body, at any depth
+  of `if`s; inside a `try`, another loop, an unrolled loop or a tenant's rest it stays a gap.
+- **`switch`** (`php.rs`): an `if` chain, each group of labels `$var == A || $var == B` (PHP's
+  loose comparison, in the cases' order), `default` the `else`. Exact when the subject is a
+  variable (PHP reads it once), no case with statements falls through into the next (each ends
+  with `break`, `return`, `throw`, `continue 2` or `break 2`), a `break` sits only at the end of
+  its case and `default` has its own body; otherwise the whole `switch` stays unsupported. In a
+  case, `continue 2` / `break 2` are the loop around the `switch`'s `continue` / `break`;
+  `continue` acts like `break` on a `switch` in PHP and stays unsupported; a loop inside a case
+  counts its own levels.
+- **Numbers PHP computes** (islands, `services.rs`): a float with an operand of any other type is a
+  float (`+ - * /`, PHP's result or its `TypeError`), `min()` / `max()` over floats a float, so an
+  island like `($months - 2) / 3 + ($n / 8)` gives the body a float. An island binds a point in
+  time's Carbon call (`$born->diffInMonths(now())`) as the body translated it.
+- **Islands with their own loops**: a statement island may hold `break` / `continue` of a loop
+  inside it (a `foreach` over an array with an early `break`); a `return`, or a jump of a loop
+  outside the island, keeps it a gap. `mt_srand($seed);` is an island statement, and `++$i` /
+  `$i++` on an integer variable is an expression the services rules translate (the variable is
+  written back to the body). An island evaluates the nodes it binds from the body once, before
+  it runs: a node that draws a random number, writes a model or assigns (`array_rand()`,
+  `->save()`, `++`) stays inside the island, so it runs where PHP runs it (a pick in a loop runs
+  once per pass). `PHRUST_DEBUG_ISLANDS=1` on `cargo phrust generate` prints why a statement
+  island failed.
+- **A float in a string** (`"{$months} months"`) is PHP's text for it (`precision=14`,
+  `crate::php::float_text`), not Rust's shortest form (a v0.11 bug the garden e2e found).
+- **`array_rand($array)`** (one key, `php_rt::array_rand`): PHP 8.4's `php_array_pick_keys()` on
+  the default engine, the MT19937 `mt_rand()` / `mt_srand()` share: `php_random_range(0, n - 1)`
+  (the unbiased range, even in `MT_RAND_PHP` mode) and the key at that position; an empty array
+  is PHP's `ValueError`. PHP draws over the hash table's used slots: for an array that lost
+  elements to `unset()` the pick is still uniform, but a seeded engine picks another key.
+- **A property's literal default** (`private array $names = ['a', 'b'];`, read as
+  `$this->names[..]`): the literal, when the class (and the traits it uses) never writes the
+  property: no assignment to it or into it, no `++`/`--`, `unset()`, reference or `foreach` by
+  reference, and no call gets it except ones that only read an array (`count()`,
+  `array_rand()`, `in_array()`, `implode()`, ...). The property must be private, or the class a
+  command (the container builds it, no subclass redeclares it).
+- **`new Model([..])`** (`body_upsert.rs`): `firstOrNew()`'s new path alone (Laravel 13.45
+  `Model::__construct` fills the attributes as `Builder::newModelInstance` does, nothing is read
+  from the database): the model's `save()` inserts it with the events and observers PHP fires on
+  insert, and the rest of `firstOrNew()`'s rules (a read before the save, `$attributes` defaults,
+  attributes set afterwards) apply.
+- (v0.12) **`throw ValidationException::withMessages(['field' => 'message' | ['message', ..]])`**:
+  Laravel 13's factory adds each message to a validator's message bag in order (once per key:
+  `MessageBag::add`), and the exception's message is `summarize()`'s (the first message, then
+  "(and N more error(s))"). The generated code raises laravel-rust 0.1.5's `InvalidInput` with the
+  same (field, message) pairs in order, as a 422 error
+  (`laravel::Error::new(422, InvalidInput::new().with(..))`): its `Display` writes the same summary
+  (src/validation/invalid_input.rs:136-153) and laravel-rust renders it as a failed `validate()`
+  (422 JSON with `message` and `errors`, or a redirect back with the errors and the old input,
+  invalid_input.rs:157-176). Keys must be literals and messages text (`__()` included); a computed
+  array is a gap. In a command it ends the command with an error, as PHP's uncaught exception
+  does (exit code 1 on both sides; the error text on stderr isn't compared).
+- (v0.12) `tenant()->getTenantKey()` without `?->` is PHP's `Error` ("Call to a member function
+  getTenantKey() on null") when no tenant is initialized, and the key's text otherwise
+  (`crate::php::must_some`); `tenant()?->getTenantKey()` stays the optional key.
+
+- **`Enum::tryFrom($v)`** in the services rules is `?Enum` (`try_from_value`), so its methods stay
+  callable: **`$e?->method(..)`** on an optional object runs the method when there is one
+  (arguments evaluated only then, as PHP) and gives null otherwise; on an object that can't be
+  null it is the plain call; `?Enum === Enum::Case` compares the case. `$this` in an enum's
+  method compares as the case it is. services-app's `Tier` case (`labelOf`, `rewards`, `isTop`) is
+  checked against PHP.
+- **`$m->method()` on a model that may be null** (no `?->`): PHP's `Error` ("Call to a member
+  function method() on null", before the arguments are evaluated) when it is null, else the
+  method (`crate::php::must_some`).
+- **Text written to a `date`-cast attribute** (`'born_on' => $d->toDateString()`): Eloquent stores
+  `fromDateTime()`'s `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes.php:1096`, `:1625`). On
+  PostgreSQL a `date` column keeps that text's day, the `Date` the generated model writes, so the
+  write is translated with a run-time check of the default connection's driver
+  (`crate::php::date_cast_from_text`): any other driver fails closed with `Phrust\NotTranslated`
+  (a run-time gap in the report) instead of storing a value PHP wouldn't. Empty text and `0` are
+  PHP's database error; a form `date_from_text` doesn't read answers 501. A model with its own
+  `$connection` keeps the gap.
+
+### The PHP app's cache store, shared (v0.12)
+
+`Cache::rememberForever()` (and `sear()`), `Cache::remember()` with an integer or `null` time to
+live, and `Cache::forget()` read and write **the PHP app's own cache store** when the generator
+proves it is the `database` store: both apps see the same entry, stale or fresh, so the
+translation is equal to PHP by construction, with no decision (generators v0.11 needed a human's
+`recompute` answer for a closure that reads the database).
+
+**The proof, at generation time** (`src/cache_store.rs`):
+
+- `config/cache.php` (or Laravel's own copy in `vendor/laravel/framework/config/cache.php`), with
+  Laravel's own `stores` merged in (`LoadConfiguration::mergeableOptions`, Laravel 13.45
+  `src/Illuminate/Foundation/Bootstrap/LoadConfiguration.php:140-152`): `default` is a literal or
+  `env('CACHE_STORE', '<literal>')` whose literal names a store with `driver` `database`. Each
+  store's driver, its `connection` and `table` (literals or `env()` with a literal default), and
+  `prefix` (a literal, `env('CACHE_PREFIX', ...)`, or Laravel's own
+  `Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'`, also with `'_'`) are read; the store
+  itself is chosen at run time from the environment, as `CacheManager::store()` chooses it
+  (CacheManager.php:65-70, :116-127, :184-218, :460-497).
+- No listener of Laravel's cache events (`Illuminate\Cache\Events\*`; `Repository` fires them on
+  every call): the app's own code (`app/`, `Modules/`, `routes/`, `bootstrap/`, `config/`) must not
+  name them, php-facts' wildcard listeners must not match them, and no package Laravel discovers
+  (`vendor/composer/installed.json`, `extra.laravel.providers`) may name them. A package listener
+  makes every `Cache::` call a `(b)` gap, the app's own a `not_yet` gap.
+- No stancl/tenancy (`vendor/stancl/tenancy`, `config/tenancy.php` or the audit's packages): a call
+  that may run in a tenant is `not_yet` (its cache bootstrapper changes the store per tenant).
+- **The value is plain** (`null`, booleans, numbers, text, arrays of those), proved from the
+  closure's PHP: model columns whose cast is plain (`int`, `float`, `boolean`, `array`, `json`,
+  `decimal:*`, `encrypted`, no cast), a backed enum's `->value`, relations read into arrays through
+  `get()->map(fn ..)->all()`, `groupBy()`, `sortBy()`, `values()`, the model's own methods that
+  return such arrays (read recursively), literals and scalar functions. A date (`created_at`, a
+  `datetime` cast), an enum case, a model, a collection returned as it is, or anything the check
+  can't read is a `not_yet` gap with what it found: `serialize()` writes an object with its class,
+  which the Rust app can neither write nor read. An `array`/`json` cast the generated model keeps
+  as text (a `text` column on PostgreSQL, models.rs) is a gap too: its translated read is the
+  JSON text, not PHP's array.
+
+Two body rules came with it (any body, not only cache closures): `$model->field->value` on a
+column cast to a string-backed enum reads the case's value (the generated enum serializes to it),
+and `$model->method();` as a statement calls a method the model's class declares (not static, a
+scope, an accessor or a relation), its result dropped (`$line->forgetTimetable();`).
+
+When the default store isn't `database` (`file`, `redis`, ..., or a config the generator can't
+read), the v0.11 rule stays: a closure over the code and its constants is recomputed, any other
+waits for a `recompute` decision (`cache:<file>:<line>`); its review entry now says why the store
+isn't shared.
+
+**What the generated app does** (`src/php_cache.rs`, from `templates/laravel-rust-0.1/php_cache.rs`
+and `php_serialize.rs`, generated only when a translated body uses it):
+
+| Store (run time) | Generated app |
+| --- | --- |
+| `database` | The PHP app's table (`DB_CACHE_CONNECTION`, `DB_CACHE_TABLE` as config/cache.php reads them), through laravel-rust's query builder (a query joins an open transaction). One row by `prefix.key`; `value` is PHP's `serialize()` text, base64 when it holds a NUL byte on PostgreSQL and SQLite (`DatabaseStore::serialize()`/`unserialize()`, Laravel 13.45 `src/Illuminate/Cache/DatabaseStore.php:603-635`); `expiration` is integer seconds, `now + ttl` (:189-204), `forever()` 315360000 s (:329-332). A read ignores a row whose `expiration` isn't after now and deletes it with its `flexible()` marker (:127-167, :464-478); `forget()` deletes the key and its marker (:447-455). |
+| `array` | In memory for as long as PHP's application lives: one request (a global middleware scopes it, as the built-in server and `artisan serve` boot a fresh application per request), or the process for a command (`ArrayStore`, :85-102, :112-120, :163-166, :204-213, :272-275, milliseconds as PHP computes them). |
+| anything else | Fails closed: the call is an error (a `500`, a command's non-zero exit), never a miss. A store laravel-rust 0.1.5 doesn't define itself (`file`, `memcached`, `dynamodb`, ...) already stops the app at boot ("default cache store `file` isn't defined", `laravel-rust-core` 0.1.5 `src/config/cache.rs:24-25`). |
+
+Laravel's `Repository` semantics are kept: a cached `null` is a miss (`rememberForever` computes
+again), `remember()` with a time to live of zero or less forgets the key (`Repository::put`,
+:368-397), and a cached value of another type than the function returns is PHP's `TypeError`
+(fails closed). An entry the codec can't read (an object, a reference, a malformed value) fails
+closed too. The clock is the generated clock (`crate::clock`), so a replayed request expires
+entries at the recorded time.
+
+The codec (`php_serialize.rs`) is checked against PHP's own `serialize()` on 58 values
+(`tests/php_serialize.rs`, `tests/fixtures/php-serialize-cases.json`, made by
+`php-serialize-cases.php`): integers, floats (`d:` + `php::float_export`, the one float printer:
+`1.0E+25`, `-0`, `INF`, `NAN`, `5.0E-324`), text with NUL and UTF-8 bytes, lists, maps, integer
+keys from numeric text (`"10"` is `i:10`, `"01"` and `"-0"` stay text), nested arrays.
+
+laravel-rust 0.1.5's own cache isn't used, and three of its behaviours are upstream candidates:
+its `Repository` stores JSON (`laravel-rust-cache` 0.1.5 `src/cache/repository.rs:688-717`) and a
+store's raw handle isn't public (`CacheManager::resolve`, `src/cache.rs:155`); its database store
+keeps `expiration` as a rounded timestamp (`src/cache/database.rs:394-403`, written at :199); its
+default prefix is `{slug}_cache_` (`laravel-rust-core` 0.1.5 `src/config/cache.rs:451-453`).
+laravel-rust also refuses to start when `CACHE_STORE` names a store it doesn't define
+(`src/config/cache.rs:24-25`, `from_env` :75-84): the generated app declares its own `cache`
+config section (`#[laravel::config::section]`) that adds PHP's `array` as laravel-rust's `memory`
+store, so a run with `CACHE_STORE=array` (phpunit's) starts.
+
+In the differential test the PHP side runs with phpunit's `CACHE_STORE` (usually `array`): the
+Rust candidate must get the same `CACHE_STORE` (the replay scripts pass it).
+
+### Laravel's HTTP client
+
+`Http::withHeaders([..])->withBody($body, $type)->post($url)` (and `get`, `put`, `patch`,
+`delete`, `head`; `withToken()`, `acceptJson()`, `asJson()`, `post($url, $data)` with an array)
+is `crate::http_client::Pending::new("POST", url).header(..).body(..).send().await?`, in handlers,
+jobs, commands and the app's functions (`src/http_client.rs`). It keeps Laravel's semantics: a
+request returns its response whatever the status (no `throw()`); `successful()` is a 2xx status,
+`ok()`, `failed()`, `clientError()`, `serverError()`, `status()`, `body()`, `json()` and
+`header($name)` read it; a connection that fails throws `Illuminate\Http\Client\ConnectionException`;
+`withBody()` and `asJson()` replace a `Content-Type` that `withHeaders()` set, as
+`contentType()` assigns it; a header given twice gets both values (`array_merge_recursive`);
+`array_filter([..])` around the headers drops a value PHP calls false (null, `""`, `"0"`); `$data`
+is sent as `json_encode` writes it; Guzzle's `User-Agent: GuzzleHttp/<major>` is sent unless the
+code sets one (v0.10: the major version of the app's own Guzzle, `ClientInterface::MAJOR_VERSION`
+in its `vendor/`, else its `composer.lock`, else 7). It sends with laravel-rust 0.1.5's own client (`laravel::http::client`, the
+`reqwest` client the generated app already depends on through `laravel-rust`), so
+laravel-rust's `client::fake()` answers it in the app's tests.
+
+Inside a differential replay it never reaches the network: the answers the recording holds for
+the replayed request (`X-Phrust-Http-Fakes`, [diff.md](diff.md)) answer its calls in order, the
+next one when its method and URL are the call's, and any other call fails with
+`StrayRequestException` ("Attempted request to [url] without a matching fake."), as PHP's shim
+refuses it with `Http::preventStrayRequests()`. The answers are a Tokio task-local value of the
+request's future (`crate::http_client::replayed`, which the replay shim wraps around the request,
+behind the same checks as `X-Phrust-Now`), and a process that is a replay copy refuses a call made
+outside them (a spawned task).
+
+Since v0.10 (Laravel 13.45 `PendingRequest::send`, Guzzle 8 `Client::applyOptions`):
+
+- `asForm()` sends `$data` as `http_build_query($data, '', '&')` writes it (`+` for a space,
+  nested arrays as `key%5Bsub%5D`, `null` left out, `true`/`false` as `1`/`0`, a float as PHP
+  prints it) with `Content-Type: application/x-www-form-urlencoded`.
+- `get($url, $query)` and `head($url, $query)` replace the URL's query with
+  `http_build_query($query, '', '&', PHP_QUERY_RFC3986)` (`%20` for a space; text as it is,
+  `null` keeps the URL), as Guzzle's `query` option does.
+- `timeout($seconds)` limits each attempt (Laravel's default, 30 seconds, is laravel-rust's).
+  The message of the `ConnectionException` a timeout throws is laravel-rust's, not cURL's (which
+  carries the milliseconds it waited, and differs from run to run in PHP too).
+- `retry($times, $sleepMilliseconds, $when, $throw)` (also by name, `throw: false`, and a list of
+  waits, `retry([100, 200])`, which gives one attempt more than waits) runs `send()`'s loop over
+  Laravel's `retry()` helper: a successful response is returned; a failed one (4xx, 5xx) throws
+  a `RequestException` when an attempt is left and `$when` (called with that exception) agrees,
+  and on the last attempt of a retried request when `$throw` is on; any other response is
+  returned. A thrown exception (a failed connection included) is retried while attempts are left
+  and `$when` agrees, after the wait (the list's entry for the attempt, else the fixed one). The
+  `RequestException`'s message is `RequestException::prepareMessage`'s: the status, then Guzzle's
+  `Message::bodySummary` of at most 120 bytes (` (truncated...)` after a longer body, a split
+  UTF-8 character dropped, none for an empty body or one with a control or format character). `$when`
+  is a closure whose body is one `return` of a boolean over the exception (`fn (Throwable $e) =>
+  $e instanceof ConnectionException`); a wait computed by a closure and a `$when` that reads
+  other variables are gaps. In a replay each attempt takes the next recorded answer, as each
+  attempt was a call when the test ran.
+- `Http::pool(fn (Pool $pool) => [$pool->get(..), $pool->as('name')->post(..), ..])` sends the
+  requests together (`crate::http_client::pool`, every one at once in the same task, as
+  `PendingRequest::pool` does with its default concurrency), keyed as `Pool` keys them: the next
+  integer, or the `as()` name. A failed connection is a value among the results, not thrown, as
+  PHP keeps the `ConnectionException` there. `$responses[$key]->status()` (and the response's
+  other methods) reads one; an exception in its place is PHP's `Error` ("Call to undefined
+  method"), a key the pool doesn't hold PHP's warning. Iterating the results is a gap: PHP's
+  array holds them in the order they arrived. In a replay the requests take the recorded answers
+  in the pool's order.
+
+One difference has no laravel-rust 0.1.5 counterpart (a): its client is reqwest 0.13.5's, which
+adds `Accept: */*` to a request that sets no `Accept` (`ClientBuilder::new`,
+`src/async_impl/client.rs:285`, merged into each request at :2631-2635), and the transport hook
+laravel-rust gives (`configure_transport`) can only add default headers (`default_headers`,
+:1172-1177), never remove one; Guzzle sends no `Accept` there. `*/*` is what a missing `Accept`
+means (RFC 9110, 12.5.1), so only a server that reads the raw header can tell.
+
+Measured (v0.10, `sync-app`'s differential test): the same commands on PHP (Laravel 13.45,
+Guzzle 8) and on the crate generated from that copy print the same bytes, and leave the same
+rows (beds, seedlings, 29 journal lines in the same order: `created`, `saved`, the second
+observer's `saved`, then on a rerun only the `saved` lines, on a new height `updated` then
+`saved`; the station `firstOrNew()` inserts, then finds, then updates). Its recording server
+received the same 14 requests (method, URL with the query, the form body with nested arrays, a
+float and UTF-8, `Content-Type`, `Authorization`, `User-Agent: GuzzleHttp/8`, three attempts of a
+retried call), apart from reqwest's `Accept: */*`; the messages of the `RequestException`s
+(`bodySummary` cut at 120 bytes) are the same. On PostgreSQL both apps skip the row another
+session holds `for update` (PHP sends `FOR UPDATE SKIP LOCKED` as written, laravel-rust
+`for update skip locked`). The queued job fails for good after its second run on both
+(`$maxExceptions = 2` of `$tries = 4`), and `failed()` writes the same line.
+
+Attachments are gaps.
+
+## Application services
+
+The app's own classes that no other generator owns (under `app/**` and `Modules/**`, outside
+`Http`, `Models`, `Jobs`, `Console`, `Policies`, `Providers`, `Filament`, `Livewire` and the like)
+are translated into plain Rust modules, `src/services/<namespace>.rs`, over PHP's value semantics
+(`src/php_rt.rs`, copied from `crates/phrust-gen/templates/laravel-rust-0.1/php_rt.rs`). The
+translation uses no Laravel Rust API, so it doesn't depend on the release.
+
+The translation is a tree (`php_ir`, see [Layers](#layers-facts-ir-target)) the target prints:
+`src/services/<namespace>.rs`, the equivalence driver's arms in `src/services/mod.rs` (derived
+from the methods' signatures) and the islands inside handlers, commands and jobs come from the
+same nodes.
+
+- A class becomes a struct (promoted constructor parameters and properties as fields, in PHP's
+  declaration order) with an `impl`: `new` for the constructor, associated functions for static
+  methods, `const` for scalar class constants and a function for array constants. A readonly
+  value object derives `Clone, Debug, PartialEq`. An interface becomes a trait, a backed enum a
+  Rust enum with `value()`, `from_value()`, `try_from_value()` and `cases()`.
+- Types come from the PHP hints: `int` is `i64`, `float` `f64`, `string` `php_rt::Str` (bytes),
+  `bool` `bool`, an app class its struct, `?T` `Option<T>`. `array`, `mixed` and untyped values
+  are `php_rt::Value`, a PHP array with PHP's semantics (ordered int and string keys, copy on
+  write); the docblock shapes (`list<int>`, `array{a: int}`, `@phpstan-type`) are recorded in the
+  catalog. A value that leaves an array for a typed slot goes through PHP's `strict_types` check
+  (`TypeError`), or the coercive one when the file doesn't declare `strict_types`.
+- Every method returns `php_rt::Result<T>`: any PHP call can throw. `throw new X($message)` is an
+  error with PHP's class and message.
+- Objects of a class with a mutating method (`$this->x = ...`, `$this->n++`) are passed as
+  `&mut`, others as `&`; an interface parameter is `&dyn Trait` or `&mut dyn Trait`. Local
+  variables are typed from their assignments (they become `Value` when the types differ).
+- Statements: assignments (also compound, `[$a, $b] = [...]` and array element writes), `if`,
+  `foreach`, `while`, `for` (as `while`, when its body has no `continue`), `match`, `return`,
+  `throw`, `unset`, `break`, `continue` (of the innermost loop: `break 2` and `continue 2` are
+  gaps everywhere, never a jump to the wrong loop). Built-in functions: strings (`substr`, `str_pad`,
+  `sprintf`, `number_format`, `implode`/`explode`, `strtr`, `trim`, ...), arrays (`count`,
+  `array_map`/`array_filter` with arrow functions, `array_sum`, `array_values`, `in_array`,
+  `array_fill`, `array_merge`, ...), numbers (`round`, `intdiv`, `min`/`max`, `abs`, ...),
+  `hash`/`hash_hmac` (SHA-256), `hash_equals`, `base64_*`, `bin2hex`, `hexdec`, `json_encode`,
+  `json_decode(.., true)`, `mt_srand`/`mt_rand`, `random_int`/`random_bytes`, `config()`,
+  `time()` and `Carbon::now()->getTimestamp()`.
+- A parameter the body assigns is a `mut` binding; `$a ?? $b` evaluates `$b` only when `$a` is
+  null (a `match`, so `$b` may throw).
+- A method is translated in full or not at all. One that isn't returns `Phrust\NotTranslated`
+  and the report has a gap with file and line: an Eloquent query, a framework type in a
+  signature, traits, inheritance from a class that isn't one of the app's services and nullsafe
+  access are `not_yet`; a class outside the app is (b); variable variables, dynamic calls and
+  magic methods are (c).
+- **Inheritance** (v0.10). A class that extends another of the app's service classes gets what
+  its ancestors declare and it doesn't, as PHP resolves it, nearest ancestor first: their
+  properties (an ancestor constructor's promoted parameters too) before its own, then constants,
+  methods and interfaces. An inherited method keeps its declaring class (`self::` names it, its
+  gaps point at its file) and `$this->m()` in it reaches the subclass's `m`, PHP's late binding: a
+  template method in an abstract class calls each subclass's hook. An abstract class has no
+  objects; its abstract methods are stubs no code calls, and dispatches leave it out.
+  `parent::m()` in an instance method (v0.11) calls the nearest ancestor's `m` without late
+  binding: that method is copied into the class as `phrustParent_<Class>_<m>` (its declaring
+  class and file kept, its own `parent::` calls resolved from there) and called there; `$this->x()`
+  inside it still reaches the subclass's `x`. A constructor's `parent::__construct()` is composed
+  as above; a static `parent::m()` isn't followed yet.
+- **Interface-typed values** (v0.10). A return, property or local typed with one of the app's
+  interfaces is a boxed trait object (`Box<dyn Trait>`): an object of a class that implements it
+  is boxed into the slot, an untyped value is converted by the interface's `dyn_<trait>()` (PHP's
+  `TypeError` when it holds something else), and a copy is a copy of the object
+  (`box_<trait>()`; the translated objects are values, as the services rules hold them).
+- **`app($class)` in a service** (v0.10). `return app($class);` into an interface slot, with a
+  class string computed at run time (a `config()` value, typically): the container builds the
+  class the string names among the interface's concrete implementors (no constructor
+  arguments, no binding that builds something else); another app class is PHP's `TypeError` on
+  the return, any other string the container's "Target class [..] does not exist.".
+- **Null checks narrow** (v0.10). After `if ($x === null) { throw ..; }`, inside
+  `if ($x !== null) { .. }`, after `$x = <not null>` (and `is_null()`, `!`, `&&`, `||` of those),
+  a nullable variable is its value: the branches that fall through join, a loop or a `try` that
+  assigns it widens it again, and an object whose methods mutate it isn't narrowed (its copy
+  would take the change).
+
+### Classes only PHP runs
+
+A service only forwarded routes reach (the rule of [`http_forward`](#the-bridge-http_forward),
+"Classes only forwarded routes reach", `forwarded.rs`) is never called by the Rust app: its
+methods run in PHP, behind those routes. Since v0.8 that covers its untranslated methods too,
+not only its package constructs: a method the services rules couldn't translate isn't a gap of
+the Rust app. Its `not_yet` gaps are dropped, the unit lists the class as bridged
+(`http_forward`, with the files that name it) and keeps their count in
+`details.forwarded_only`, and `coverage.methods_forwarded` counts those methods, apart from the
+translated ones. A method only forwarded routes call, on a class other code reaches too, is
+moved the same way (`details.forwarded_methods`). `dynamic` gaps stay, and a unit with no gap
+left is `generated`.
+
+### PHP's semantics (`php_rt`)
+
+The runtime's rules are PHP 8.4's, and each one is checked against PHP (`tests/php_rt.rs` runs
+thousands of generated values through both):
+
+- Integers are `i64`. A typed `+ - *` that overflows fails with `ArithmeticError` (PHP would go on
+  with a float; the typed slot can't hold one, so the translation fails closed). Untyped values
+  overflow into a float as PHP does. `/` of two integers is an integer when exact, a float
+  otherwise; `intdiv` and `%` by zero throw `DivisionByZeroError`; `%` has the dividend's sign;
+  `<<` and `>>` by a negative count throw `ArithmeticError`, by 64 or more give 0 (or -1), and
+  `>>` is arithmetic. `(int)` of a float truncates and wraps modulo 2^64; NaN and infinities
+  give 0.
+- Floats print with `precision=14` (`echo`, `(string)`, interpolation: `1.0E+25`, `-0`) and with
+  `serialize_precision=-1` in `json_encode` (the shortest round-trip digits, `1.0e+17`) and in
+  `serialize()` / `var_export` (`1.0E+17`). These rules are one source: the generator copies
+  this section of `php_rt.rs` into every generated `src/php.rs` too (v0.12), so handlers,
+  views and the cache codec print floats exactly as the services do, with or without services.
+  `round` is PHP 8.4's `_php_math_round` step by step (the integral part is corrected when
+  `integral ± 1` scaled back is the value; `round(1.005, 2)` is `1.01`); `sprintf('%.Nf')` rounds
+  the exact binary value half to even, as PHP does (`sprintf('%.1f', 0.25)` is `0.2`).
+  `number_format` takes PHP's integer path for ints and for floats of 2^52 and more (exact),
+  rounds to tens or hundreds with negative decimals, and prints `inf`/`nan` as PHP does.
+- `zend_dtoa`'s quirks are kept: the shortest form rounds an exact tie to the even digit
+  (`842892308120621.25` prints `842892308120621.2`), and with `precision=14` a 15-digit integer
+  that ties keeps its trailing zero (`748745923184705.0` prints `7.4874592318470E+14`).
+- Comparisons are PHP 8's: numbers and numeric strings as numbers, other strings byte by byte,
+  null and bools as bools, arrays by size and then key by key; `===` compares type and value.
+- `mt_srand`/`mt_rand` are PHP's MT19937 (the corrected `MT_RAND_MT19937`, and `MT_RAND_PHP`),
+  per thread like PHP's per request: `mt_rand()` is the 32-bit output shifted right by one,
+  `mt_rand($min, $max)` uses PHP's rejection sampling (two outputs, low word first, past 32 bits).
+- `random_int`, `random_bytes` read the operating system's CSPRNG and fail closed
+  (`Random\RandomException`) without one. Their output has no seed, so the equivalence test
+  compares it by shape (`redact`), never byte for byte; `php_rt::set_random_source` replaces the
+  source in tests.
+- Reading a missing array key throws `ErrorException`, as PHP's warning does under Laravel; `??`,
+  `isset` and `empty` don't.
+- `config()` reads what the application installed with `php_rt::set_config`; before that it
+  throws, so a key never reads as empty because nobody installed it. The clock is
+  `php_rt::set_now` (tests) or the system clock.
+
+### Container singletons the service providers fill
+
+A registry the app's service providers fill at boot (`$this->app->singleton(Registry::class)` in
+one provider, `$this->app->make(Registry::class)->register(new Entry(..))` in the `boot()` of
+others) is state PHP builds before any request. The generator replays it: `Registry::phrust_booted()`
+is a new object, then every call the providers make on it, in PHP's order: the `register()` of
+every provider the app loaded, then every `boot()`, in the order the app registered them
+(php-facts' `laravel.providers`, [php-facts.md](php-facts.md)). `parent::boot()` is followed into
+the app's provider base classes, and `$this->definition()` in an argument is the provider's own
+method returning one expression. A provider that uses the class in any other way, or php-facts
+without the provider list, leaves a gap on the class and no `phrust_booted()`. A body gets a copy
+of the booted state each time it reads the singleton, as a PHP-FPM request gets its own; a body
+that calls a method that changes it is a gap.
+
+### Value objects that hold models
+
+A class of the app's whose constructor only promotes its parameters, one of them a model or a
+`Collection<K, Model>` (its docblock names the model), can't be a services struct: those hold PHP
+values. Since v0.10 the handler rules translate it as a struct of `src/app_code.rs` (`RecordDef`,
+`body_app.rs`): `new X(..)` fills it (a keyed collection keeps PHP's keys), `$x->prop` reads a
+field, and a method whose body is one `return` is that expression with `$this` and the
+arguments put in (plain arguments only: a variable, a literal, a variable's property, so none is
+evaluated twice or out of order). A method with statements is a gap.
+
+### The catalog
+
+`services::analyze` returns, with the modules and the report units, a catalog of every PHP class:
+its class (`php_ir::ClassRef`: kind, module, identifier), whether it is mutable (passed as
+`&mut`) and whether it is a container singleton the service providers fill (built as they leave
+it), its constructor, the container bindings
+from `app/Providers/*ServiceProvider.php` (`singleton`, `bind`, `scoped`), its public
+properties and constants, and for each method the Rust name, the receiver (`static`, `ref`,
+`mut`), the parameter types (`php_ir::Ty`) and their PHP defaults (literals), the return type and
+whether the body was translated. The handler translator uses it to construct a service and
+call it.
+
+The catalog's types and defaults are the tree's, not Rust text; a parameter's and a result's
+type is also kept as the report shows it in a gap's evidence ("argument `$x` of type ..."), which
+is report text only.
+
+### Equivalence: Rust and PHP print the same bytes
+
+Generated next to the services: `src/bin/phrust_services.rs`, a driver that reads cases
+(`phrust.service-cases/1`) on stdin and prints one JSON line per case, and
+`phrust/service-driver.php`, which runs the same cases on the PHP app (its Composer autoloader,
+no boot, no `.env`; `config` and `now` come from the case). A case is a list of steps: `new`,
+`static` or `call` on an object a previous step named with `let`; arguments may be
+`{"$ref": name}`, `{"$new": class, "args": [..]}` or `{"$static": "Class::method", "args": [..]}`.
+Objects print as their class and public properties, exceptions as their class and message.
+
+```sh
+php phrust/service-driver.php /path/to/php-app < cases.json > php.jsonl
+cargo run --bin phrust_services < cases.json > rust.jsonl
+cmp php.jsonl rust.jsonl
+```
+
+## The report: `phrust.generate/1`
+
+```text
+schema            "phrust.generate/1"
+generator         { name, version }
+target            { id: "laravel-rust-0.1", laravel_rust: "0.1.4" }
+inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
+summary           { units, by_status { status: n }, by_kind { kind: { status: n } } }
+routes            { total, registered, complete, body_only, stub_categories { category: n },
+                    route_gaps[] { route, gap, class } }
+coverage          { methods_total, methods_translated, expressions_total, expressions_translated,
+                    methods_forwarded?, expressions_forwarded? }
+lang?             { locales[], groups, lines, json_lines, locale, fallback_locale, uses }
+units[]           { kind, id, status, reasons[], gaps[] { class, construct, location?, evidence, bridge? },
+                    bridged[] { strategy, construct, location?, how }, file?, source?, details }
+needs_decision[]  { unit, question, options[], emitted, hint?, binds?, stale? }
+derived[]         { unit, answer, middleware[], evidence[] { class, file, sha256, guards[], records[] } }
+                                                         inputs proved from the app's middleware
+review[]          { unit, kind, question, found[], why, proposed, owner_fix[] }   phrust/review.json
+decided[]         { unit, decision, answer, middleware[]?, by, at }   inputs a human decided
+gaps[]            { class, construct, count, first, bridge? }   every gap, counted
+bridge            { by_strategy { strategy: n }, by_package { strategy: { construct: n } },
+                    wired { strategy: n }, unwired { strategy: n } }
+deferred[]        { kind, count, note }                  what isn't generated at all yet
+warnings[]
+diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_tests,
+                    verified_by_smoke_only, verified_error_path_only, fail, not_judged,
+                    no_recorded_request }, not_complete { ... }, requests { replayed, smoke,
+                    success, error_path, reject_only, both_5xx, fail, not_judged, unmatched },
+                    unmatched_routes[]? }                 with --diff (above)
+```
+
+- `kind` is `model`, `migration`, `config`, `route`, `middleware`, `handler`, `input`, `job`,
+  `command`, `policy`, `service`, `function` (`function:<Class>::<method>`, one of the app's own
+  methods a handler calls, in `src/app_code.rs`), `exceptions` (`exceptions:bootstrap/app.php`, the
+  `withExceptions` render callbacks), `error_pages` (one unit, `error_pages`: Laravel's HTML
+  error pages, `details.views`, `details.converted`) or `lang` (one unit per language table,
+  `lang:<locale>/<group>`, `lang:<namespace>::<locale>/<group>`, `lang:<locale>.json`, and
+  `lang:settings`).
+- A guard-prefix handler is `partial` with `details.cut` and `details.cut_reason`, and is counted
+  in `routes.stub_categories` as `guard prefix`. So is one of the app's functions translated up to
+  a guard prefix (v0.8; before, such a function was reported `generated` and counted in
+  `coverage.methods_translated`).
+- `lang` (when the app has language files or translates): the locales, the number of group
+  tables, lines and JSON lines, the locale settings as generated, and how many translated bodies
+  translate or read the locale.
+- `routes.complete` counts routes registered with every middleware mapped and the body
+  translated in full: the routes the differential test can judge. Run `cargo phrust diff` with
+  the generated app as the candidate and `--only` on those routes.
+- `coverage.expressions_translated` counts the PHP expressions inside statements that were
+  translated in full; `methods_translated` counts whole bodies (handlers, middleware, jobs,
+  commands, policy abilities and service methods). `methods_forwarded` counts the untranslated
+  methods of classes (or the methods) only forwarded routes reach ([Classes only PHP runs](#classes-only-php-runs)):
+  they run in PHP, and are neither translated nor a gap of the Rust app.
+- The report has no timestamp of its own, so the same inputs give the same bytes.
+
+- **Expressions are counted once.** A statement of a body is credited once even when two rules
+  translate it (one that gave up halfway, then the one that succeeded): `credit_stmt` remembers
+  the body's own statements by address (`T::originals`, `body::stmt_addresses`; a rule's copies
+  aren't deduplicated, since a dropped copy's address is reused). An `each()` callback and an
+  unrolled loop's copies (`foreach (['name', ..] as $attr)` over `getAttribute($attr)`) aren't
+  counted again. Before v0.12 the first pilot reported 11 units above their totals (by up to
+  60 expressions each); the test
+  `no_unit_counts_more_expressions_than_it_has` checks every unit of every fixture.
+  `PHRUST_DEBUG_COUNTS=1` on `cargo phrust generate` prints a statement credited above its size.
+
+## Not generated yet
+
+Feature tests (`#[laravel::test]`), form requests, event listeners, notifications and mail are
+counted in `deferred` (from the audit) and planned. Translating a feature test needs
+what the differential test already replays (the request, the acting user, the database state),
+plus Pest's and PHPUnit's assertion APIs mapped to Laravel Rust's test client; until then the
+differential test covers behaviour, on the same requests.
+
+## Limitations
+
+- The translator covers the constructs listed above; everything else is a `not_yet` gap with
+  file and line, never a guess.
+- A date text only `strtotime()` reads (a route that writes a date from the request's text): no
+  rule-based proof of the format exists. The value is the client's request input; the app's `date` rule
+  accepts anything `strtotime()` parses and `checkdate()` accepts (Laravel 13
+  `ValidatesAttributes::validateDate`, `Validation/Concerns/ValidatesAttributes.php:593-610`), and
+  Eloquent's `asDateTime` passes what isn't `Y-m-d` or the connection's date format to
+  `Date::parse` (`Database/Eloquent/Concerns/HasAttributes.php:1562-1606`); nothing in the app
+  narrows the format. laravel-rust 0.1.5 has no `strtotime()` grammar: its `date` rule takes
+  `YYYY-MM-DD` only (`laravel-rust-http` `src/validation/dates.rs:11-23`, `:141-151`). The route
+  stays translated with a run-time gap: the forms the generated code reads (`Y-m-d`,
+  `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
+  text answers 501. No recorded request sends the field. Closing it means porting
+  timelib's date grammar (PHP's `parse_date.re`) into `src/php.rs`: producible, but its own item.
+- A JSON column (`array`/`json` cast) is written by laravel-rust from a `serde_json::Value`, so its
+  text is serde_json's: a `/` is written as `/` (PHP's `json_encode()` writes `\/`) and non-ASCII
+  text as UTF-8 (PHP: `\uXXXX`). The values decode the same; a raw-text comparison of such a column
+  differs. This reaches the logbook/audit tables `getChanges()` fills: a `hashed` value (bcrypt's
+  alphabet has `/`) or an array cast's text inside the changes.
+- The shared cache store covers `return Cache::rememberForever()` / `sear()` / `remember()` (an
+  integer or `null` time to live) as a statement of one of the app's functions, and
+  `Cache::forget()` as a statement anywhere, on the `database` and `array` stores; the value
+  assigned to a variable (`$x = Cache::remember(..)`), `Cache::get()`/`put()`/`has()`/
+  `flexible()`/`tags()`/`lock()`, a `DateInterval` or date time to live, `Cache::store('name')`
+  and the `redis` and `file` stores are not translated yet. The codec follows Laravel 13's
+  `DatabaseStore` (the same lines in 13.15.0, 13.30.1 and 13.45.0). `APP_NAME` (the prefix's slug)
+  must be printable ASCII: other text fails closed (`Str::ascii()`'s transliteration isn't
+  followed). The proof's stancl/tenancy check is coarse: any app with stancl/tenancy installed
+  gets `not_yet` for every shared-store call, even one no tenant can reach.
+- Islands need the services rules: an app with no service class under `app/` gets none (the
+  services catalog isn't built), so a number only an island computes stays a gap there.
+- `array_rand()` over an array with `unset()` holes and a seeded engine picks another key than
+  PHP (uniform either way).
+- The app's own methods are translated when every construct in them is (above). Not yet: queued,
+  closure and wildcard listeners, observer methods that run before a write (but `saving`/`creating`
+  before a find-or-create's insert, v0.12), a job pushed to a non-`sync`
+  queue inside a transaction (laravel-rust can't: (a), [above](#transactions-jobs-and-model-events)),
+  model accessors, collection methods beyond those listed above (`groupBy`, `sum`, `sortBy`, a
+  `filter()` callback with statements), a constrained eager load, `$model->getChanges()` and
+  `getAttributes()` anywhere but in a `created` observer right after a create (`create()`, the
+  find-or-create family, `firstOrNew()` + `save()`), an app object that holds
+  models (a value class whose property is a collection), objects whose methods change them (only the
+  app's value objects are kept as values), `$request->integer()` and `boolean()` with a default
+  other than `false` (the input helper can't tell a missing key from an empty one yet), a
+  `$tenant->run()` callback that takes the tenant. `adapter_call` is wired for a package method called on a model in a handler
+  on routes without a session ([above](#the-bridge-adapter_call)); other package calls are
+  classified, not wired.
+- A middleware that answers with a response of its own (`return response(...)`), reads the
+  request after `$next`, reads the locale, or changes the response other than by setting and
+  removing headers isn't translated yet; nor is a middleware parameter that isn't text. Of the auth guards, only another
+  session guard's `check()`, `guest()` and `id()` are translated (through the bridge,
+  [above](#a-second-session-guard-authguardname)).
+- `$request->hasSession()` is translated only in a global middleware, where it is `false` in PHP
+  (the session starts later, in the `web` group).
+- Error responses ([HTML error pages](#html-error-pages)): a status with no `errors::` view
+  (`405`, `422`, `501`, ... when the app has no `4xx`/`5xx` view) gets Symfony's
+  `HtmlErrorRenderer` page in PHP and Laravel Rust's page in the Rust app; so does an error view
+  PHP fails to render. JSON error bodies are Laravel Rust's own (`{"message": ...}` with its
+  messages; PHP's `prepareJsonResponse`, Handler.php:1120-1147, isn't generated), and a path no
+  route matches is HTML in the Rust app where PHP's `shouldRenderJsonWhen` says JSON. Laravel
+  Rust's own `405` prints `Method Not Allowed` where PHP's router names the method and the route,
+  and its `Allow` is `GET,HEAD` (the error handler never sees it). With `APP_DEBUG` on, a non-HTTP
+  error shows each framework's own debug page. Without language files, a `403` message that names
+  one of Laravel's own lines (`auth.failed`) prints its key.
+- Routes that share a Laravel Rust pattern but have different middleware: the dispatcher runs
+  the first route's middleware (a gap on the others).
+- Sessions aren't shared with PHP. In the differential test the replay shim logs the act-as
+  user in (above), so a route behind `auth` gives its real answer; in production, a user logged
+  in to PHP is a guest to the Rust app's own `auth` routes until they use `PhpUser`.
+- The generated clock follows `X-Phrust-Now`; laravel-rust's own clock doesn't
+  ([The clock](#the-clock)).
+- Commands print PHP's form for an output that isn't a terminal on a terminal too (no colours, a
+  progress bar redrawn on a new line); prompts (`ask()`, `confirm()`, `choice()`), `alert()`,
+  `$this->components`, a verbosity argument and a computed table style are gaps. A job's
+  `$failOnTimeout`, `$deleteWhenMissingModels`, `retryUntil()` and its own middleware classes are
+  gaps (not mapped yet); a `backoff()` that reads the job and Laravel's job middleware have no
+  laravel-rust 0.1.5 counterpart (a).
+- Expression and partial indexes, accessors and filtered relations are listed, not generated.
+  An `encrypted` cast is encrypted when a translated write sets it and decrypted when a
+  translated body reads it (from the model's `casts()` or `$casts`). A model passed to a view
+  carries the stored (encrypted) value: a view that prints an encrypted column isn't checked yet.
+- Tenant schemas (stancl/tenancy) aren't created by the base migration; tenant models are typed
+  from the schema given after the default one.
+- Served disks: PHP asks libmagic for a file's type; the generated handler knows the signatures of
+  common formats (PNG, JPEG, GIF, WebP, PDF, gzip, XML, SVG, HTML, PHP, JSON) and otherwise uses
+  League's extension map, so a file whose content libmagic names differently can get another
+  `Content-Type`. `Str::ascii()` is followed for Latin letters only (other non-ASCII characters
+  are dropped from the fallback file name). The handler reads the file into memory where PHP
+  streams it, and assumes Laravel's default global middleware (`TrimStrings`,
+  `ConvertEmptyStringsToNull`); `post_max_size` isn't applied to uploads. Files a web server
+  serves before PHP (the `public/storage` link of `storage:link`) aren't routes: serve `public/`
+  in front of the Rust app the way it was served in front of PHP.
+
+## Tests
+
+`cargo test -p phrust-gen` runs the unit tests and the golden tests. The generator runs on the
+fixtures, with committed php-facts and schemas, and its output must match
+`crates/phrust-gen/tests/golden/<fixture>/` byte for byte, twice in a row:
+
+- `diff-app`: the differential-test fixture (`php/tests/fixtures/diff-app`). Its generated app
+  runs as a `cargo phrust diff` candidate against the fixture's recording. A synthetic
+  `phrust.diff/1` (`tests/fixtures/diff-app/diff.json`) gives the report its `diff_coverage`
+  with every class: a route verified by tests, one by smoke requests only, a FAIL, a refusal of a
+  recorded success, an unstable request, a request on no route and a route whose only request is
+  a setup gap. Since v0.9 its six redirect routes (plain, `307`, permanent with a parameter, an
+  absolute destination, a destination without `/`, one in the `api` group) get the
+  `route_redirects` handlers; `tests/redirect.rs` checks the rules on 35 cases against
+  Laravel 13.45's answers (`tests/fixtures/redirect-cases.json`, `redirect-cases.php`).
+- `translate-app`: a few routes, a controller, a job, a command and a policy that exercise the
+  body translator, and language files (`en`, `tr`, JSON, a package override), a translating view
+  and translating handlers for localization; every body must be translated in full, except one
+  command that holds dynamic PHP on purpose (`require $path`, `call_user_func()` after the
+  translator's first gap; the report must name both with `file:line`). Two Livewire routes in
+  its php-facts are forwarded, so its golden crate carries `src/bridge.rs` and depends on this
+  repository's `phrust` crate by path. Two served disks (`local`, private, and `exports`,
+  public) give it `src/http/handlers/storage.rs`. A service only a Livewire component uses runs
+  in PHP (its untranslated method is counted as forwarded) next to one a controller names, and
+  a redirect to a named route with a parameter that needs encoding.
+- `tenant-app`: an API-key middleware that starts a stancl/tenancy tenant on PostgreSQL
+  (`tenant_context`), and a handler whose query runs in the tenant's schema; a second middleware
+  that reads a token from the bearer header or the input, asks one of the app's services for its
+  claims and starts the tenant they name; a `withExceptions` render callback (destructured
+  `match (true)`, an arrow function, an app exception class's getters, a spread); and a handler
+  translated as a guard prefix (a 404 guard, then its first write). Since v0.10 its
+  `config/tenancy.php` registers stancl's `QueueTenancyBootstrapper`, and a job is dispatched
+  from a route in the tenant and from a central one: the job carries `tenant_id` and runs in
+  `run_in` or centrally. Since v0.11 a handler starts the tenant its path names and redirects
+  away to a URL built from `getTenantKey()`, behind a middleware that reads the tenant after
+  `$next` (`keep_tenant`/`resume_tenant`) and names its rows in a header (`flatMap`, `map` with
+  a `string` item, `unique`, `implode`). Its golden crate compiles with `phrust`'s `postgres`
+  feature.
+- `services-app`: service classes (an interface, value objects, a backed enum, MT19937 and HMAC
+  number streams, a signed ticket, a weighted ladder, a small board, text cleaning, and since
+  v0.11 a subclass whose methods call `parent::m()` while the parent's method calls back into
+  the subclass with `$this->`). `tests/services.rs`
+  compiles the translation with `rustc`, runs `cases.json` through it and compares the output
+  byte for byte with `expected.jsonl`, which is PHP's output for the same cases; when `php` is
+  installed it runs the PHP side too (`PHRUST_BLESS=1` rewrites `expected.jsonl` from PHP).
+- `errors-app`: Laravel's HTML error pages, the synthetic app of the measurement above (its
+  php-facts from Laravel 13.45, without `vendor/`, so Laravel's views come from the bundled
+  copy): `abort()` with and without a message, a missing model, a CSRF mismatch, the app's own
+  `errors/404` and `errors/4xx`, `tr` lines and a middleware that sets the locale, and the
+  skeleton's `shouldRenderJsonWhen` callback.
+- `bridge-app` (v0.7): a handler that calls a package's method on a model (`adapter_call`: its
+  crate carries `phrust/bridge-adapters.json` and `crate::bridge::call`), a middleware with a
+  required and an optional text parameter on two routes with different text, a middleware that
+  sets and removes response headers after `$next`, and a handler that asks a second session
+  guard through the bridge (`Auth::guard('staff')`). Since v0.8 a handler that writes the PHP
+  app's session went to the review list with its options and no proposal; since v0.11 its
+  `forget` of a literal key behind the second guard is translated (`session_write`).
+- `flow-app` (v0.6): a controller whose helper on an abstract parent reads a request attribute
+  its middleware set, a `validate()` after it, a service that uses Eloquent (a query, `throw` of
+  the app's exception factories, `firstOrCreate`, `update`, `increment`, `create` with an
+  `encrypted` cast, a random seed and its hash), relation reads with `?->`, a global middleware
+  (`$middleware->append`) that reads the query string, `hasSession()` and the browser's
+  preferred language, and a decisions file (`decisions.json`) that leaves the input's
+  authorization to the client middleware. The workflow also runs its crate's own unit tests:
+  the clock (two concurrent requests with their own frozen time, a spawned task on the system
+  clock), the replay shim's checks (a request that fails one is never frozen, `X-Phrust-Now` is
+  ignored outside a replay copy; `X-Phrust-Config` with a secret or malformed key or an absolute
+  path refuses the request, a path token takes the app's own path, and two concurrent requests
+  keep their own config), `crate::php::php_config()` with
+  and without a request's config, and `src/php.rs`. Two more tests run it without its decisions
+  file: the client middleware is proved to authenticate, so the input is `derived`; and with the
+  middleware changed so that it no longer records the client, the input refuses, the review list
+  says what was found and proposes the answer, and that proposal, given to `--decisions`, decides
+  it.
+- `tx-app` (v0.7, SQLite): `DB::transaction()` returned, assigned and run for its effect (a
+  closure and an arrow function), jobs dispatched inside and outside it (the connection's rule,
+  `ShouldQueueAfterCommit`, `->afterCommit()`, `->onQueue()`), an event (a gap), an observer
+  registered in a provider and called after a relation's `create()`, attributes set and saved,
+  `refresh()`, `wasRecentlyCreated` after `firstOrCreate()`, and a model a function writes
+  (`&mut`). The workflow runs its crate's own tests: PHP's dispatch rules on laravel-rust
+  ([above](#transactions-jobs-and-model-events)).
+- `run-app` (v0.8, PostgreSQL): a stancl/tenancy tenant's `run()` callback in a handler (its
+  query in the tenant's schema, its value back in the handler), an observer a provider registers in
+  a `foreach` over model classes whose method takes Eloquent's `Model` (`getKey()`, `::class`),
+  and two container resolutions of a class computed at run time: one proved from every
+  implementation of an interface, one from `config()` that goes to the review list.
+- `coll-app` (v0.9): collections of models (`filter`, `map`, `keyBy`, `take`, `values`, `get`,
+  `first`, `isEmpty`, `count`), a to-many relation read as a property, a grouped `where` with
+  `orWhereNull`, a nested eager load, a date text written to a timestamp column, a `for` loop that
+  creates models, nested array writes, a ternary that narrows a model that may be null, and an
+  observer whose service reads a second session guard's user through the bridge
+  (`src/request_context.rs`) and attributes by name in an unrolled loop. Since v0.11: the nested
+  eager load is laravel-rust's (the relation reads read what it loaded); a `map()` callback with
+  statements whose item looks a value object up through `app()` and gives `null` for some,
+  `flatMap`, `unique` and `map` over values, `implode()` and `mb_strtolower()`; `get($columns)`
+  whose `map()` reads only those columns through a model method, behind a relation read used as
+  a condition; `firstOrNew()` + `save()` (an `array` cast, an attribute set in a branch) and
+  `firstOrCreate()` through a relation, both observed by `getAttributes()`, then a redirect
+  away; and a view name computed by a value object over the app's own view namespace
+  (`loadViewsFrom()` in the provider, `__DIR__`, a property's default, `is_dir()`). Its crate's
+  unit tests (with `flow-app`'s) run `src/php.rs`'s: nested array writes, collection keys, date
+  texts, `collapse`, `unique`, `implode` and PHP's `json_encode()`.
+- `events-app` (v0.8): a `try`/`catch` around a service that throws PHP's and the app's
+  exceptions, an exception a helper builds from computed values, an app event whose listener
+  php-facts recorded twice (event discovery and `Event::listen()`), and a loop over a value
+  object's array.
+- `fleet-app` (v0.10, SQLite): an abstract class whose template method calls its subclasses'
+  hook, interface-typed returns out of a container singleton the service provider fills, a class
+  picked by a config key and built by the container, a class the code names through an
+  interface method (a dispatch), a null check that narrows, an app exception whose constructor
+  passes literals to its parent's, a value object that holds a keyed collection of models, a
+  decrement of a model that may be missing and of a nullable column with an `updated` observer
+  that reads `getChanges()`, `$request->integer()` and `mb_substr()`, a flag set again in a
+  branch, and jobs: a nullable field checked in an `if`, `??` on a nullable JSON column,
+  `fresh()->loadMissing()` as an argument and `->get()->filter()->each()` that dispatches.
+  Without stancl's bootstrapper its jobs keep their shape.
+- `worker-app` (v0.9, SQLite): console commands with services injected into the constructor (a
+  plain one, over `php_rt`) and into `handle()` (one that uses Eloquent, in `src/app_code.rs`),
+  their arguments and options, lines in each style, a table, a progress bar and `newLine()`; a
+  command that archives files with the `File` facade (`isDirectory`, `directories`, `allFiles`,
+  `glob`, `copy`, `ensureDirectoryExists`, `continue` in the loop) and runs the first one with
+  `callSilently()`; and a queued job that signs a JSON document with `hash_hmac()`, posts it with
+  `Http::withHeaders(array_filter([..]))->withBody(..)->post(..)`, reads `successful()` and
+  `status()`, then creates a row through a relation whose values are ternaries on the answer
+  (the time it was taken, or the next try: `now()->addSeconds(..)` of `backoff()` indexed by
+  `attempts()`, with a `??` default), and has `$tries`. The workflow runs
+  its crate's own tests: the console's PHP output rules, `hash_hmac`, and the HTTP client in a
+  replay (a recorded answer, a failed connection, a stray request refused) and outside one
+  (laravel-rust's client, faked).
+- `sync-app` (v0.10, SQLite): a greenhouse that brings its beds, seedlings and weather stations
+  in line with a plan: `updateOrCreate()` on a model, a query and a relation, `firstOrCreate()`
+  (bound with `wasRecentlyCreated`, and run for its effect through a relation), `firstOrNew()`
+  with attributes set in two blocks, `exists` and `save()`, two observers on one model (`created`,
+  `updated`, `saved`; the second only `saved`) and one on another, an `array` cast compared by the
+  change check, `Model::count()`, a model method called with `?->`, a claim that takes the first
+  idle row `lock('FOR UPDATE SKIP LOCKED')` inside a transaction, `sharedLock()` in a handler; a
+  command that talks to a weather service with `asForm()`, `get($url, $query)`, `retry()` (a
+  number, a list of waits, `throw: false`, a `when` closure), `timeout()` and `Http::pool()`;
+  and a queued job with `$tries`, `$maxExceptions`, `$timeout`, a `backoff()` computed from a
+  constant, an empty `middleware()` and `failed(Throwable $e)`. Its crate's unit tests run the
+  HTTP client's new rules (`http_build_query`, `bodySummary`, the retry loop, the pool) and
+  `src/php.rs`'s `json_identical`. A differential test runs the same commands and job on PHP
+  (the diff fixture's Laravel 13.45 app with these classes) and on the crate generated from that
+  copy, and compares stdout, the tables, the requests a recording server received and the queue's
+  end state; a second crate, generated with the schema as PostgreSQL reports it, takes part in a
+  row-lock test while another session holds a row.
+- `catalog-app` (v0.11, SQLite): a lending library's console commands. One brings the catalog's
+  formats in line with the ones three modules (`Modules\*\Providers`, extending an abstract
+  provider of the app) put on a container singleton at boot, taken object by object from its
+  `@return array<string, Interface>` (`Ty::Php`), with `firstOrNew()` and an attribute set only
+  for a new row, then `cursor()->each()` into a model's static method whose
+  `pluck()->each(closure)` uses `static::query()->firstOrCreate()`. One sets up a reading room: a
+  `hashed` password through `updateOrCreate()`, `callSilently()` of the first, a `foreach` over a
+  class constant's rows with `[$a, $b, $c]` destructuring, `+` on a JSON column, and a query's
+  `whereNotIn()->update()` / `whereIn()->update()`. One fills a register: a query's `delete()`,
+  `random()` on a collection, `random_int()` and a model method whose
+  `Cache::rememberForever()` closure groups related models (`groupBy`, `?? collect()`),
+  sorts them (`sortBy`) and maps them to another model method, its relations ordered by their
+  definition (`->orderBy('position')`). That closure reads the database, so its recomputation
+  is a human's answer: the fixture's `decisions.json` answers `recompute`, and a test generates
+  it without the file (a `not_yet` gap, a review entry `cache:<file>:<line>` that proposes
+  `recompute`) and then with the review's proposal as the decisions file (decided). A
+  differential test runs the three commands on PHP (the diff fixture's Laravel 13.45 app with
+  these classes and modules) and on the crate generated from that copy with the same decisions:
+  the same stdout, and the same tables after each run; compared by shape, and said so: the
+  hashed password (each side's hash verifies the password, `$2y$` with the configured rounds)
+  and what `random()` and `random_int()` picked (every pick in range). A unit test checks which
+  closures read the code and its constants alone.
+- `marina-app` (v0.12): commands whose writes run a logbook observer that records `getChanges()`
+  after every update (`update([..])`, `save()`, `updateOrCreate()` on a query and through a
+  relation, a found `firstOrNew()` model's `save()`) and `getAttributes()` after every create,
+  and a `creating` observer (`#[ObservedBy]`) that runs before a find-or-create's insert.
+- `cache-app` (v0.12): a ferry line whose timetable (`rememberForever()`, `groupBy()`, `sortBy()`,
+  an `array` cast with `?? []`, a model method's array with a string-backed enum's `->value`), fare
+  count (`remember()` with 600 s) and `forget()` (in a `void` model method called as a statement)
+  use the PHP app's `database` store, and a cached date that stays a gap;
+  `catalog-app` gets a `file` default store, so rule (A) and its `recompute` decision stay covered.
+  `tests/php_serialize.rs`: the codec against PHP's `serialize()`.
+- `garden-app` (v0.12): two commands. `garden:plan` lays beds out back from today (Carbon's
+  `subMonths`/`addMonths`/`subDays`/`addDays`/`copy`/`lt`/`toDateString`/`diffInMonths`/
+  `diffInDays`, a `for` with `continue`, a `while` with `break`, a `continue` in a loop over
+  models, floats from islands printed in a string); `garden:sow` seeds the MT engine and sows
+  beds from a property's literal list (`switch` with `continue 2`, `++$i` in a condition,
+  `break`/`continue` in an island's loop, `array_rand()`, `mt_rand()`, `new Model([..])` and
+  `save()`). Its e2e (the diff fixture's Laravel 13.45 app with the fixture's classes, PHP 8.4.28)
+  runs six steps in UTC, Europe/Istanbul and America/New_York:
+  the same stdout on all 18 and the same tables. `src/clock.rs`'s
+  `carbon_arithmetic_matches_php` holds 48 PHP-printed cases.
+- `coll-app` (v0.12 views): a shelf's card, front and back, through a private method whose view
+  parameter only takes the literals its two callers pass (`face($code, 'cards.front')`), with
+  `@php` inline and block, `Js::from()` and `@js`, a model method the view calls twice with two
+  literal arguments, and a third view calling a method that writes through `$this->mark()` (a
+  gap). The test `the_v0_12_view_rules` checks the generated code, the converted views and the
+  units' status. `php.rs`'s `js_from_and_json_encode_flags_print_what_php_prints` compares
+  `js_from` and `php_json_encode_flags` with PHP 8.4's own output (Laravel 13 `Js`) for eleven
+  values (text with every escaped character, U+2028 and DEL, lists with floats, objects, empty
+  arrays, scalars) under five flag sets; it runs in the coll-app crate's unit tests.
+- The views e2e (run by hand, not in CI): the diff fixture's Laravel 13.45 app with coll-app's
+  classes, routes and views copied in, against the crate generated from that copy, on the same
+  SQLite rows: the card pages for a shelf with labels, one without, one whose label isn't text
+  (the method's `TypeError` raised through the view: both 500, the same error page) and one that
+  doesn't exist (both 404) answer byte for byte the same; the page whose view calls a writing
+  method answers 501 (not translated) where PHP answers 200.
+- `campus-app` (v0.11, PostgreSQL): a command that opens a stancl/tenancy campus: the tenant
+  model's `firstOrCreate()` through the bridge (a static `adapter_call` that returns the row's
+  key; its manifest is checked by `cargo phrust bridge adapters`), `$campus->run(fn)` with a
+  query's `update()` inside, and a static model method that walks a column's values with
+  `pluck()->each()`.
+- `desk-app` (v0.11): a help desk whose handlers write the PHP app's session through the bridge
+  (`session_write`): `put`, `forget` and `regenerate()` on keys the code proves (a literal, a
+  class constant, `sha1(self::class)` folded to its text), listed in the generated
+  `phrust-bridge.php`'s `session.keys` with `file:line`; a key computed at run time (a review
+  entry with no proposal, and a gap); and `tenancy()->end()` outside a tenant
+  (`crate::bridge::end_tenant`). The bridge's own side (the signed endpoint, the allowlist, the
+  refused key, a bad signature, a stale timestamp, the regenerated cookie) is tested in the
+  medialibrary example's PHPUnit suite (`BridgeSessionWriteTest`) and the `phrust` crate's unit
+  tests.
+
+`PHRUST_BLESS=1` rewrites the golden files. The `generate` workflow runs `cargo check` on the
+golden crates against laravel-rust 0.1.5, with warnings denied.

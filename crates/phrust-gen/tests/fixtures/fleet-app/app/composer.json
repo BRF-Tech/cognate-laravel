@@ -1,0 +1,9 @@
+{
+    "name": "phrust/fleet-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.10 tests: an abstract class whose template method calls its subclasses' hook, interface-typed returns from a container singleton the provider fills, a class picked by a config key and built by the container, a class the code names through an interface method, a nullable check that narrows, an app exception whose constructor passes literals to its parent's, a value object holding a keyed collection of models, a decrement of a model that may be missing and of a nullable column with an observer reading getChanges(), $request->integer() and mb_substr(). Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

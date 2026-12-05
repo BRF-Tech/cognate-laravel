@@ -1,0 +1,12 @@
+{
+    "name": "phrust/campus-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.11 tests: a command that opens a campus, a stancl/tenancy tenant created through the bridge, runs a block in it and assigns the campus its desks. Never installed or run.",
+    "require": {
+        "stancl/tenancy": "^3.9"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

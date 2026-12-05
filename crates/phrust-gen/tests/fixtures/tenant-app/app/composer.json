@@ -1,0 +1,9 @@
+{
+    "name": "phrust/tenant-fixture",
+    "description": "A tiny Laravel app's sources for the generator's tenant_context tests: an API-key middleware that starts a stancl/tenancy tenant. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

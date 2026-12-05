@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Daily, so a new laravel-rust 0.1.x or illuminate release runs through the compatibility kit.
+    - cron: '17 5 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      # The services' equivalence tests (phrust-gen tests/services.rs, tests/php_rt.rs) run the
+      # same cases through PHP; php_rt follows PHP 8.4 (round() changed in 8.4).
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Includes the compatibility kit's Rust tests against the committed PHP fixtures.
+      - run: cargo test --workspace
+      - run: cargo run -p cargo-phrust -- phrust version
+
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer
+      - run: composer validate --strict
+      - run: composer validate --strict --no-check-publish --working-dir=compat/php
+      - run: php -l php/src/Phrust.php
+      - run: php -l compat/php/phrust-compat.php
+
+  # The compatibility kit's full cycle: Laravel PHP writes fixtures that Laravel Rust reads, and
+  # the other way round. See docs/compat.md.
+  compat:
+    name: compat (Laravel PHP ${{ matrix.laravel }}, PHP ${{ matrix.php }}, laravel-rust ${{ matrix.laravel-rust }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel: ['12', '13']
+        # locked: the version in Cargo.lock. latest: the newest 0.1.x release on crates.io.
+        laravel-rust: [locked, latest]
+        include:
+          - laravel: '12'
+            php: '8.3'
+          - laravel: '13'
+            php: '8.4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+          coverage: none
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: compat-${{ runner.os }}-${{ matrix.laravel-rust }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: compat-${{ runner.os }}-${{ matrix.laravel-rust }}-
+      - name: Use the latest laravel-rust 0.1.x
+        if: matrix.laravel-rust == 'latest'
+        run: cargo update
+      - name: Show the versions under test
+        run: |
+          cargo run -q -p phrust-compat -- version
+          php --version | head -n 1
+      - name: Install Laravel PHP ${{ matrix.laravel }}
+        run: composer update --working-dir=compat/php --no-interaction --no-progress --prefer-dist --with "illuminate/support:${{ matrix.laravel }}.*"
+      - name: Laravel PHP writes its fixtures
+        run: php compat/php/phrust-compat.php generate
+      - name: Laravel Rust writes its fixtures
+        run: cargo run -q -p phrust-compat -- generate
+      - name: Laravel Rust reads the Laravel PHP fixtures
+        run: cargo test -p phrust-compat
+      - name: Laravel PHP reads the Laravel Rust fixtures
+        run: php compat/php/phrust-compat.php verify

@@ -1,0 +1,4 @@
+{% set edge = "dotted" %}{% set scale = (card["ratio"] * 2) %}<div class="back {{ (edge)|php }}" data-scale="{{ (scale)|php }}">
+    <p>{{ (card["note"])|php }} ({{ (card["ratio"])|php }}, {{ (card["whole"])|php }})</p>
+    <script>window.labels = {{ ((card["labels"] if (card["labels"] is defined and card["labels"] is not none) else []))|php_js|safe }};</script>
+</div>{{ "\n" }}

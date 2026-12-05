@@ -1,0 +1,109 @@
+{
+    "producer": {
+        "side": "php",
+        "framework": "illuminate/encryption",
+        "version": "v13.45.0",
+        "runtime": "PHP 8.4.22"
+    },
+    "sessions": [
+        {
+            "variant": "php",
+            "serialization": "php",
+            "encrypted": false,
+            "directory": "sessions/php",
+            "id": "gZenaPkwnY1vN8PjfQkW88wIqemJF0LiQxYXb74v",
+            "set_cookie": "laravel_session=eyJpdiI6InZlTjVWbE94NGNDcTVwK2VFWlZ4Wnc9PSIsInZhbHVlIjoiK3BETE5HblJSYXVjZDlJUklJbmY0NXBwS1p6ZHJQZXVsUWpYbXpSU2crekRBdXRReWlQdEI2RW1FQWNCTU0rck1sRkNzbXBmZVlrT2dLQUxSbGsyallOTStscnRSTDRtTmJFdmpBemp4QXJSdGYrNHFENExrZU1udVdRUGhlRnAiLCJtYWMiOiI0MjMxN2ZlYzAxNTFhMDA1ZWY3MTdhNzExMDA3M2NiNGQyNDZkY2VlZTJhYmZkODBlMDIwYWI3NTNmYTk3ZGViIiwidGFnIjoiIn0%3D; path=/; httponly; samesite=lax",
+            "attributes": {
+                "_token": "tlMSp0ZivNE4BuPNQ5kv9wAz8YD9sYrdFKFdQLaF",
+                "theme": "dark",
+                "cart": {
+                    "items": [
+                        1,
+                        2,
+                        3
+                    ]
+                },
+                "status": "Saved!",
+                "_flash": {
+                    "new": [],
+                    "old": [
+                        "status"
+                    ]
+                },
+                "_previous": {
+                    "url": "https://example.test/dashboard"
+                },
+                "login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d": 42,
+                "password_hash_web": "9011fd5686b33bea706f96d7c2b02ab8ead7859efed031fc57b112fc49f542a9"
+            },
+            "user_id": 42,
+            "user_key": "login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d"
+        },
+        {
+            "variant": "json",
+            "serialization": "json",
+            "encrypted": false,
+            "directory": "sessions/json",
+            "id": "UryW96ZWtV0UzZHA6pXoAoHhXCJO3GfMumDIQIbv",
+            "set_cookie": "laravel_session=eyJpdiI6ImM0NnVOQTJqWG84OURnQ1MvWk9BZ2c9PSIsInZhbHVlIjoiY3BITmc4RGNCMGhXR0ptTE5iZFNud1JhNkhidG1JWnhMTm1LZEhBdGw0OUlpSzUrWmtHMkJQSDRxVVRDempZWVJVRHkzZHlkRW9uM3FSYnhUbjZtMkFmekxiSXpXRTBpRk5Fam1MMHpZdHBQYmVYcjIwSys5UHkzaGIwNEY5dkkiLCJtYWMiOiJlOWM3YzYwMzc4ZjIxZmM4MTY4OTNlZTZhZjRjZGRiNWRmNzZlZjEzNjcyNzU1NGYzODkyYWRkMDM4ZjEwOThiIiwidGFnIjoiIn0%3D; path=/; httponly; samesite=lax",
+            "attributes": {
+                "_token": "sg35aK8t9exuKH1zAl8Kq5S0y5sbCIT61bVLNjEB",
+                "theme": "dark",
+                "cart": {
+                    "items": [
+                        1,
+                        2,
+                        3
+                    ]
+                },
+                "status": "Saved!",
+                "_flash": {
+                    "new": [],
+                    "old": [
+                        "status"
+                    ]
+                },
+                "_previous": {
+                    "url": "https://example.test/dashboard"
+                },
+                "login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d": 42,
+                "password_hash_web": "0487233e70438ffd73c01da47ac2f1ccda24e1fea86483afa6a8bf100c3a0de7"
+            },
+            "user_id": 42,
+            "user_key": "login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d"
+        },
+        {
+            "variant": "json-encrypted",
+            "serialization": "json",
+            "encrypted": true,
+            "directory": "sessions/json-encrypted",
+            "id": "HcuYLbSYo7o9bp2gtvOeLjM9WKQQ4aAIqGaK0qo0",
+            "set_cookie": "laravel_session=eyJpdiI6ImsxV1U3N21pQm9KdDkra0RDZjRGV0E9PSIsInZhbHVlIjoiSDVTTWlxTHRFdk5ZUTFYOVJzZHU5S1hSWU5LelpHdmcrSVM4bkRJSS8wOGd3dVVGY04zaEFRQ0txSGtqbGh0V1ZIU2NIUGpyazZRU1VPS2lrVVp3S3FTK2xkYWRjQUZEV2YxbVJlNEl3ZzdneVlDSFNYNFlXc2NFSmNqcklreWIiLCJtYWMiOiI1Y2Y0ZTcwOTVjNWYwZjBjOGM2YjdmYzMwNzU5YWZjMmQ5OGJmZmZkZTVhM2UyOTAyYzU3OGQxNzNiMjliZTczIiwidGFnIjoiIn0%3D; path=/; httponly; samesite=lax",
+            "attributes": {
+                "_token": "OQHnJ8cr0RuRnb6PRe1OmHIQyrLmzoKC48lD7PK1",
+                "theme": "dark",
+                "cart": {
+                    "items": [
+                        1,
+                        2,
+                        3
+                    ]
+                },
+                "status": "Saved!",
+                "_flash": {
+                    "new": [],
+                    "old": [
+                        "status"
+                    ]
+                },
+                "_previous": {
+                    "url": "https://example.test/dashboard"
+                },
+                "login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d": 42,
+                "password_hash_web": "112d1cae2a7ccf28538f8b6290f09f1a90aab8752d46420177f57c8dcbe28c48"
+            },
+            "user_id": 42,
+            "user_key": "login_web_59ba36addc2b2f9401580f014c7f58ea4e30989d"
+        }
+    ]
+}

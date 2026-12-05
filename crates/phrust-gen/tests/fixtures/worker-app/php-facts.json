@@ -1,0 +1,387 @@
+{
+  "schema": "phrust.php-facts/1",
+  "generated_at": "2026-12-04T00:00:00Z",
+  "generator": {
+    "package": "brf-tech/phrust",
+    "version": "0.0.1"
+  },
+  "app_root": "crates/phrust-gen/tests/fixtures/worker-app/app",
+  "types": {
+    "models": [
+      {
+        "class": "App\\Models\\Order",
+        "file": "app/Models/Order.php",
+        "line": 7,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Partner",
+        "file": "app/Models/Partner.php",
+        "line": 9,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\PartnerNotice",
+        "file": "app/Models/PartnerNotice.php",
+        "line": 9,
+        "abstract": false
+      }
+    ]
+  },
+  "laravel": {
+    "routes": [
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/orders/open",
+        "name": null,
+        "action": "App\\Http\\Controllers\\OrderController@open",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/OrderController.php:10",
+        "order": 0
+      }
+    ],
+    "models": [
+      {
+        "class": "App\\Models\\Order",
+        "raw": {
+          "class": "App\\Models\\Order",
+          "database": "sqlite",
+          "table": "orders",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "number",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "status",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "total",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "integer"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Partner",
+        "raw": {
+          "class": "App\\Models\\Partner",
+          "database": "sqlite",
+          "table": "partners",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "callback_url",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "shared_secret",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "key_label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "boolean"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "notices",
+              "type": "HasMany",
+              "related": "App\\Models\\PartnerNotice"
+            }
+          ]
+        }
+      },
+      {
+        "class": "App\\Models\\PartnerNotice",
+        "raw": {
+          "class": "App\\Models\\PartnerNotice",
+          "database": "sqlite",
+          "table": "partner_notices",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "partner_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "invoice_number",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "try_no",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "integer"
+            },
+            {
+              "name": "outcome",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "http_code",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "integer"
+            },
+            {
+              "name": "acknowledged_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "retry_after",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [
+            {
+              "name": "partner",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Partner"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "lazy_loading": {
+    "recorded": false,
+    "violations": []
+  },
+  "errors": []
+}

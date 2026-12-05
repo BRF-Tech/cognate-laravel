@@ -1,0 +1,963 @@
+//! Models: `#[model]` structs from `model:show` (casts, hidden attributes, relations), the
+//! live schema (column types) and the model's source (relation arguments, traits), plus Rust
+//! enums for PHP backed-enum casts and morph enums for polymorphic relations.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::facts::{Facts, PhpModel};
+use crate::ir::{self, Driver, FieldType, RelationKind};
+use crate::names;
+use crate::php::{self, Expr};
+use crate::report::{Gap, GapClass, Kind, Status, Unit};
+use crate::schema::{Column, DbSchema, Table};
+
+/// Names `#[model]` generates as associated functions or methods: a field can't use them.
+const RESERVED: &[&str] = &[
+    "query",
+    "find",
+    "find_or_fail",
+    "create",
+    "update",
+    "delete",
+    "all",
+    "save",
+    "fresh",
+    "refresh",
+    "load",
+    "with",
+    "replicate",
+    "increment",
+    "decrement",
+    "update_values",
+    "first",
+    "get",
+    "key",
+    "destroy",
+    "is",
+    "is_not",
+    "exists",
+];
+
+pub struct Output {
+    pub models: Vec<ir::Model>,
+    pub enums: Vec<ir::EnumType>,
+    pub morphs: Vec<ir::MorphEnum>,
+    pub units: Vec<Unit>,
+    /// PHP class -> Rust struct, for the generated models.
+    pub structs: BTreeMap<String, String>,
+}
+
+struct Pending {
+    php: PhpModel,
+    name: String,
+    module: String,
+    table: Table,
+    file: Option<String>,
+    source: Option<std::rc::Rc<php::File>>,
+    model: ir::Model,
+    gaps: Vec<Gap>,
+}
+
+pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
+    let morph_map = morph_map(facts);
+    let mut units = Vec::new();
+    let mut taken = BTreeSet::new();
+
+    // Struct names: the class basename, made unique by prefixing namespace segments.
+    let mut classes: Vec<&PhpModel> = facts.models.iter().collect();
+    classes.sort_by(|a, b| a.class.cmp(&b.class));
+    let mut basenames: BTreeMap<String, usize> = BTreeMap::new();
+    for m in &classes {
+        *basenames
+            .entry(names::type_name(names::basename(&m.class)))
+            .or_default() += 1;
+    }
+
+    let mut pending: Vec<Pending> = Vec::new();
+    for m in classes {
+        let base = names::type_name(names::basename(&m.class));
+        let name = if basenames[&base] > 1 {
+            let segments: Vec<&str> = m.class.split('\\').collect();
+            let prefix = segments
+                .len()
+                .checked_sub(2)
+                .map(|i| names::type_name(segments[i]))
+                .unwrap_or_default();
+            names::unique(format!("{prefix}{base}"), &mut taken)
+        } else {
+            names::unique(base, &mut taken)
+        };
+        let unit_id = format!("model:{}", m.class);
+        let Some(table) = schema.table(&m.table).cloned() else {
+            units.push(
+                Unit::new(Kind::Model, unit_id, Status::KeptInPhp).reason(format!(
+                    "its table `{}` isn't in the database schema that was read",
+                    m.table
+                )),
+            );
+            continue;
+        };
+        let file = m.file.clone().or_else(|| facts.class_file(&m.class));
+        let source = file.as_deref().and_then(|f| facts.parse(f));
+        let module = names::ident(&name);
+        let morph_name = morph_map
+            .iter()
+            .find(|(_, class)| *class == m.class)
+            .map(|(alias, _)| alias.clone())
+            .unwrap_or_else(|| m.class.clone());
+        pending.push(Pending {
+            php: m.clone(),
+            name: name.clone(),
+            module,
+            table,
+            file,
+            source,
+            model: ir::Model {
+                class: m.class.clone(),
+                name,
+                module: String::new(),
+                table: m.table.clone(),
+                morph_name,
+                fields: Vec::new(),
+                relations: Vec::new(),
+                notes: Vec::new(),
+                authenticatable: false,
+            },
+            gaps: Vec::new(),
+        });
+    }
+
+    let structs: BTreeMap<String, String> = pending
+        .iter()
+        .map(|p| (p.php.class.clone(), p.name.clone()))
+        .collect();
+    let mut enums: BTreeMap<String, ir::EnumType> = BTreeMap::new();
+    let mut enum_names = taken.clone();
+
+    // Columns.
+    for p in &mut pending {
+        p.model.module = p.module.clone();
+        let location = p.file.clone();
+        let attrs: BTreeMap<&str, &crate::facts::PhpAttribute> = p
+            .php
+            .attributes
+            .iter()
+            .map(|a| (a.name.as_str(), a))
+            .collect();
+        let pk = &p.table.primary_key;
+        let key_column = match pk.as_slice() {
+            [single] => Some(single.clone()),
+            _ => None,
+        };
+        if key_column.is_none() && !p.table.columns.iter().any(|c| c.name == "id") {
+            p.gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "model without a single-column primary key".to_owned(),
+                location: location.clone(),
+                evidence: format!(
+                    "`{}` has the primary key ({}); the generator handles models with one key column",
+                    p.table.name,
+                    pk.join(", ")
+                ),
+                bridge: None,
+            });
+        }
+        let mut field_names = BTreeSet::new();
+        for column in &p.table.columns {
+            let attr = attrs.get(column.name.as_str()).copied();
+            let cast = attr.and_then(|a| a.cast.clone());
+            let (ty, note) = field_type(
+                driver,
+                column,
+                cast.as_deref(),
+                facts,
+                &mut enums,
+                &mut enum_names,
+            );
+            let Some(mut ty) = ty else {
+                p.gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: format!("column type `{}`", column.ty),
+                    location: location.clone(),
+                    evidence: format!(
+                        "`{}.{}`: no mapping for this column type yet; the field is left out",
+                        p.table.name, column.name
+                    ),
+                    bridge: None,
+                });
+                continue;
+            };
+            let mut hidden = attr.is_some_and(|a| a.hidden);
+            if let Some(note) = note {
+                p.model.notes.push(note.clone());
+                if note.contains("encrypted") {
+                    hidden = true;
+                    p.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "encrypted cast".to_owned(),
+                        location: location.clone(),
+                        evidence: note,
+                        bridge: None,
+                    });
+                }
+            }
+            if ty == FieldType::PasswordHash {
+                hidden = true;
+            }
+            let mut name = names::ident(&column.name);
+            if RESERVED.contains(&name.as_str()) {
+                name = format!("{name}_column");
+            }
+            let name = names::unique(name, &mut field_names);
+            if key_column.as_deref() == Some(column.name.as_str()) && column.name != "id" {
+                // keep the declared type for keys
+            }
+            if matches!(ty, FieldType::Bool) && column.auto_increment {
+                ty = FieldType::I64;
+            }
+            p.model.fields.push(ir::Field {
+                column: (name != column.name).then(|| column.name.clone()),
+                ty,
+                nullable: column.nullable,
+                has_default: !column.auto_increment && column.default.is_some(),
+                key: key_column.as_deref() == Some(column.name.as_str()) && column.name != "id",
+                hidden,
+                doc: None,
+                name,
+            });
+        }
+        for a in &p.php.attributes {
+            if a.appended {
+                p.gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "appended attribute (accessor in $appends)".to_owned(),
+                    location: location.clone(),
+                    evidence: format!(
+                        "`{}` is computed by a PHP accessor and serialized with the model; accessor bodies aren't translated into models yet",
+                        a.name
+                    ),
+                    bridge: None,
+                });
+            } else if a.cast.as_deref() == Some("accessor")
+                || a.cast.as_deref() == Some("attribute")
+            {
+                p.gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "attribute accessor/mutator".to_owned(),
+                    location: location.clone(),
+                    evidence: format!("`{}` has a PHP accessor or mutator", a.name),
+                    bridge: None,
+                });
+            }
+        }
+        if let Some(src) = &p.source
+            && let Some(class) = src.class(&p.php.class)
+        {
+            if class.traits.iter().any(|t| t.ends_with("\\SoftDeletes")) {
+                p.model.notes.push(
+                    "PHP soft-deletes this model (`SoftDeletes`). Laravel Rust 0.1.4 has the `deleted_at` column but no query-level soft delete: filter `deleted_at` in every query."
+                        .to_owned(),
+                );
+            }
+            if class.traits.iter().any(|t| {
+                t.contains("Tenancy")
+                    || t.contains("BelongsToTenant")
+                    || t.contains("CentralConnection")
+            }) {
+                p.model.notes.push(format!(
+                    "Uses tenancy traits ({}): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant.",
+                    class.traits.iter().filter(|t| t.contains("Tenan") || t.contains("Central")).cloned().collect::<Vec<_>>().join(", ")
+                ));
+            }
+        }
+        if let Some(conn) = &p.php.connection
+            && conn != "sqlite"
+            && conn != "pgsql"
+            && conn != "mysql"
+        {
+            p.model.notes.push(format!(
+                "PHP reads it on the `{conn}` connection; the struct uses the default connection."
+            ));
+        }
+    }
+
+    // Relations.
+    let by_class: BTreeMap<String, usize> = pending
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.php.class.clone(), i))
+        .collect();
+    // (child index, morph name) -> parents (index)
+    let mut morph_groups: BTreeMap<(usize, String), BTreeSet<usize>> = BTreeMap::new();
+    let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
+    let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
+    for (i, p) in pending.iter().enumerate() {
+        let mut rel_names = p
+            .model
+            .fields
+            .iter()
+            .map(|f| f.name.clone())
+            .collect::<BTreeSet<_>>();
+        for rel in &p.php.relations {
+            let location = p.file.clone();
+            let gap = |construct: &str, evidence: String| Gap {
+                class: GapClass::NotYet,
+                construct: construct.to_owned(),
+                location: location.clone(),
+                evidence,
+                bridge: None,
+            };
+            let call = p
+                .source
+                .as_ref()
+                .and_then(|s| s.class(&p.php.class))
+                .and_then(|c| c.method(&rel.name))
+                .and_then(relation_call);
+            let Some(call) = call else {
+                gaps[i].push(gap(
+                    "relation whose definition isn't a plain `return $this->...()`",
+                    format!("`{}::{}()`", names::basename(&p.php.class), rel.name),
+                ));
+                continue;
+            };
+            // An order the definition gives (v0.11): `orderBy('col')`, `orderBy('col', 'desc')`,
+            // `orderByDesc('col')`, `latest()`, `oldest()` (with a column or `created_at`).
+            let mut order: Vec<(String, bool)> = Vec::new();
+            let mut extra = None;
+            for (m, a) in call.chain.iter().zip(&call.chain_args) {
+                match (m.as_str(), a.as_slice()) {
+                    ("withTimestamps" | "withPivot" | "as", _) => {}
+                    ("orderBy", [Expr::Str(c)]) => order.push((c.clone(), false)),
+                    ("orderBy", [Expr::Str(c), Expr::Str(d)])
+                        if d.eq_ignore_ascii_case("asc") || d.eq_ignore_ascii_case("desc") =>
+                    {
+                        order.push((c.clone(), d.eq_ignore_ascii_case("desc")));
+                    }
+                    ("orderByDesc", [Expr::Str(c)]) => order.push((c.clone(), true)),
+                    ("latest", []) => order.push(("created_at".to_owned(), true)),
+                    ("oldest", []) => order.push(("created_at".to_owned(), false)),
+                    ("latest", [Expr::Str(c)]) => order.push((c.clone(), true)),
+                    ("oldest", [Expr::Str(c)]) => order.push((c.clone(), false)),
+                    _ => {
+                        extra = Some(m.clone());
+                        break;
+                    }
+                }
+            }
+            if !order.is_empty() && !matches!(rel.kind.as_str(), "HasMany" | "HasOne") {
+                extra = call
+                    .chain
+                    .iter()
+                    .find(|m| m.starts_with("order") || *m == "latest" || *m == "oldest")
+                    .cloned();
+            }
+            if let Some(extra) = extra {
+                gaps[i].push(gap(
+                    "filtered or customised relation",
+                    format!(
+                        "`{}::{}()` chains `->{extra}()`; only plain relations are mapped so far",
+                        names::basename(&p.php.class),
+                        rel.name
+                    ),
+                ));
+                continue;
+            }
+            let related = by_class.get(&rel.related).copied();
+            let field = names::unique(names::ident(&rel.name), &mut rel_names);
+            let kind = rel.kind.as_str();
+            let str_arg = |n: usize| call.args.get(n).and_then(|a| a.as_str()).map(str::to_owned);
+            let has_dynamic_arg = call
+                .args
+                .iter()
+                .skip(1)
+                .any(|a| !matches!(a, Expr::Str(_) | Expr::Null));
+            if has_dynamic_arg && !matches!(kind, "MorphTo") {
+                gaps[i].push(gap(
+                    "relation with computed key arguments",
+                    format!(
+                        "`{}::{}()` passes keys that aren't string literals",
+                        names::basename(&p.php.class),
+                        rel.name
+                    ),
+                ));
+                continue;
+            }
+            match kind {
+                "BelongsTo" | "HasOne" | "HasMany" | "BelongsToMany" => {
+                    let Some(ri) = related else {
+                        gaps[i].push(gap(
+                            "relation to a model that wasn't generated",
+                            format!("`{}::{}()` -> `{}`", names::basename(&p.php.class), rel.name, rel.related),
+                        ));
+                        continue;
+                    };
+                    let target = pending[ri].name.clone();
+                    let mut args = Vec::new();
+                    let optional;
+                    let mut keys = None;
+                    match kind {
+                        "BelongsTo" => {
+                            let fk = str_arg(1).unwrap_or_else(|| format!("{}_id", names::snake(&rel.name)));
+                            let Some(col) = p.table.columns.iter().find(|c| c.name == fk) else {
+                                gaps[i].push(gap("relation whose key column isn't in the schema", format!("`{}.{fk}`", p.table.name)));
+                                continue;
+                            };
+                            optional = col.nullable;
+                            if fk != format!("{field}_id") {
+                                args.push(("foreign_key".to_owned(), field_of(&p.model, &fk)));
+                            }
+                            if let Some(owner) = str_arg(2).filter(|o| o != "id") {
+                                args.push(("owner_key".to_owned(), field_of(&pending[ri].model, &owner)));
+                            }
+                            keys = Some((fk.clone(), str_arg(2).unwrap_or_else(|| "id".to_owned())));
+                        }
+                        "HasOne" | "HasMany" => {
+                            let fk = str_arg(1).unwrap_or_else(|| format!("{}_id", names::snake(names::basename(&p.php.class))));
+                            if !pending[ri].table.columns.iter().any(|c| c.name == fk) {
+                                gaps[i].push(gap("relation whose key column isn't in the schema", format!("`{}.{fk}`", pending[ri].table.name)));
+                                continue;
+                            }
+                            if fk != format!("{}_id", names::snake(&p.name)) {
+                                args.push(("foreign_key".to_owned(), field_of(&pending[ri].model, &fk)));
+                            }
+                            if let Some(local) = str_arg(2).filter(|o| o != "id") {
+                                args.push(("local_key".to_owned(), field_of(&p.model, &local)));
+                            }
+                            keys = Some((fk.clone(), str_arg(2).unwrap_or_else(|| "id".to_owned())));
+                            optional = true;
+                        }
+                        _ => {
+                            let (a, b) = (names::snake(names::basename(&p.php.class)), names::snake(names::basename(&rel.related)));
+                            let mut pair = [a.clone(), b.clone()];
+                            pair.sort();
+                            let table = str_arg(1).unwrap_or_else(|| pair.join("_"));
+                            let fpk = str_arg(2).unwrap_or_else(|| format!("{a}_id"));
+                            let rpk = str_arg(3).unwrap_or_else(|| format!("{b}_id"));
+                            if schema.table(&table).is_none() {
+                                gaps[i].push(gap("relation whose pivot table isn't in the schema", format!("`{table}`")));
+                                continue;
+                            }
+                            let (ra, rb) = (names::snake(&p.name), names::snake(&target));
+                            let mut rpair = [ra.clone(), rb.clone()];
+                            rpair.sort();
+                            if table != rpair.join("_") {
+                                args.push(("table".to_owned(), table));
+                            }
+                            if fpk != format!("{ra}_id") {
+                                args.push(("foreign_join_key".to_owned(), fpk));
+                            }
+                            if rpk != format!("{rb}_id") {
+                                args.push(("related_join_key".to_owned(), rpk));
+                            }
+                            optional = false;
+                        }
+                    }
+                    let rk = match kind {
+                        "BelongsTo" => RelationKind::BelongsTo,
+                        "HasOne" => RelationKind::HasOne,
+                        "HasMany" => RelationKind::HasMany,
+                        _ => RelationKind::BelongsToMany,
+                    };
+                    relations[i].push(ir::Relation {
+                        kind: rk,
+                        field,
+                        target,
+                        optional: optional && matches!(rk, RelationKind::BelongsTo | RelationKind::HasOne),
+                        args,
+                        morph_field: None,
+                        php_name: rel.name.clone(),
+                        keys,
+                        order: order.clone(),
+                    });
+                }
+                "MorphMany" | "MorphOne" => {
+                    let (Some(ri), Some(morph)) = (related, str_arg(1)) else {
+                        gaps[i].push(gap("morph relation to a model that wasn't generated", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
+                        continue;
+                    };
+                    if call.args.len() > 2 {
+                        gaps[i].push(gap("morph relation with custom columns", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
+                        continue;
+                    }
+                    morph_groups.entry((ri, morph.clone())).or_default().insert(i);
+                    relations[i].push(ir::Relation {
+                        kind: if kind == "MorphMany" { RelationKind::MorphMany } else { RelationKind::MorphOne },
+                        field,
+                        target: pending[ri].name.clone(),
+                        optional: kind == "MorphOne",
+                        args: Vec::new(),
+                        morph_field: Some((pending[ri].name.clone(), names::ident(&morph))),
+                        php_name: rel.name.clone(),
+                        keys: None,
+                        order: Vec::new(),
+                    });
+                }
+                "MorphTo" => {
+                    // Built below from the parents that point at it.
+                    let name = str_arg(0).unwrap_or_else(|| rel.name.clone());
+                    if call.args.len() > 1 {
+                        gaps[i].push(gap("morph relation with custom columns", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
+                        continue;
+                    }
+                    morph_groups.entry((i, names::snake(&name))).or_default();
+                }
+                other => gaps[i].push(gap(
+                    &format!("{other} relation"),
+                    format!("`{}::{}()`: the generator maps belongs-to, has-one, has-many, belongs-to-many and the morph-one/many/to relations", names::basename(&p.php.class), rel.name),
+                )),
+            }
+        }
+    }
+
+    // Morph enums and `morph_to` fields.
+    let mut morphs = Vec::new();
+    for ((child, morph), parents) in &morph_groups {
+        if parents.is_empty() {
+            gaps[*child].push(Gap {
+                class: GapClass::NotYet,
+                construct: "morph-to relation with no known parents".to_owned(),
+                location: pending[*child].file.clone(),
+                evidence: format!(
+                    "`{}::{morph}`: no generated model declares a morphMany/morphOne to it, so the parent list (Laravel Rust's #[morph] enum) can't be built",
+                    pending[*child].name
+                ),
+                bridge: None,
+            });
+            continue;
+        }
+        let type_col = format!("{morph}_type");
+        let id_col = format!("{morph}_id");
+        let table = &pending[*child].table;
+        let (Some(tc), Some(ic)) = (
+            table.columns.iter().find(|c| c.name == type_col),
+            table.columns.iter().find(|c| c.name == id_col),
+        ) else {
+            gaps[*child].push(Gap {
+                class: GapClass::NotYet,
+                construct: "morph relation whose columns aren't in the schema".to_owned(),
+                location: pending[*child].file.clone(),
+                evidence: format!("`{}.{type_col}` / `{id_col}`", table.name),
+                bridge: None,
+            });
+            continue;
+        };
+        let enum_name = names::unique(
+            format!("{}{}", pending[*child].name, names::type_name(morph)),
+            &mut enum_names,
+        );
+        let variants: Vec<(String, String)> = parents
+            .iter()
+            .map(|&pi| (pending[pi].name.clone(), pending[pi].name.clone()))
+            .collect();
+        morphs.push(ir::MorphEnum {
+            name: enum_name.clone(),
+            module: pending[*child].module.clone(),
+            variants,
+        });
+        let optional = tc.nullable || ic.nullable;
+        if let Some(f) = pending[*child]
+            .model
+            .fields
+            .iter_mut()
+            .find(|f| f.name == names::ident(&type_col))
+        {
+            f.ty = FieldType::MorphType(enum_name.clone());
+        }
+        let mut taken: BTreeSet<String> = pending[*child]
+            .model
+            .fields
+            .iter()
+            .map(|f| f.name.clone())
+            .chain(relations[*child].iter().map(|r| r.field.clone()))
+            .collect();
+        let field = names::ident(morph);
+        if taken.contains(&field) {
+            gaps[*child].push(Gap {
+                class: GapClass::NotYet,
+                construct: "morph-to field name taken".to_owned(),
+                location: pending[*child].file.clone(),
+                evidence: format!("`{field}` is already a field of `{}`", pending[*child].name),
+                bridge: None,
+            });
+            continue;
+        }
+        taken.insert(field.clone());
+        relations[*child].push(ir::Relation {
+            kind: RelationKind::MorphTo,
+            field,
+            target: enum_name,
+            optional,
+            args: Vec::new(),
+            morph_field: None,
+            php_name: morph.clone(),
+            keys: None,
+            order: Vec::new(),
+        });
+    }
+
+    let mut models = Vec::new();
+    for (i, mut p) in pending.into_iter().enumerate() {
+        p.model.relations = std::mem::take(&mut relations[i]);
+        p.gaps.extend(std::mem::take(&mut gaps[i]));
+        let status = if p.gaps.is_empty() {
+            Status::Generated
+        } else {
+            Status::Partial
+        };
+        let mut unit = Unit::new(Kind::Model, format!("model:{}", p.php.class), status)
+            .file(format!("src/models/{}.rs", p.module))
+            .source(p.file.clone())
+            .detail("fields", p.model.fields.len())
+            .detail("relations", p.model.relations.len());
+        for n in &p.model.notes {
+            unit = unit.reason(n.clone());
+        }
+        unit.gaps = p.gaps.clone();
+        units.push(unit);
+        // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
+        // derive `Authenticatable` (laravel-rust docs/authentication.md, "Registering the
+        // session guard"), with the hashed password and the remember token.
+        if p.model.class == auth_model(facts)
+            && p.model
+                .fields
+                .iter()
+                .any(|f| f.name == "password" && f.ty == FieldType::PasswordHash && !f.nullable)
+        {
+            p.model.authenticatable = true;
+            for f in &mut p.model.fields {
+                if f.name == "remember_token" && f.ty == FieldType::Text {
+                    f.ty = FieldType::RememberToken;
+                }
+            }
+        }
+        models.push(p.model);
+    }
+    Output {
+        models,
+        enums: enums.into_values().collect(),
+        morphs,
+        units,
+        structs,
+    }
+}
+
+/// The Rust field that holds a column (relation key arguments name fields, not columns).
+fn field_of(model: &ir::Model, column: &str) -> String {
+    model
+        .fields
+        .iter()
+        .find(|f| f.column.as_deref() == Some(column) || (f.column.is_none() && f.name == column))
+        .map(|f| f.name.clone())
+        .unwrap_or_else(|| column.to_owned())
+}
+
+/// `return $this->belongsTo(User::class, 'author_id')->withDefault();` -> the relation call.
+struct RelationCall {
+    args: Vec<Expr>,
+    chain: Vec<String>,
+    /// The arguments of each chained call, in `chain`'s order.
+    chain_args: Vec<Vec<Expr>>,
+}
+
+fn relation_call(method: &php::FunctionLike) -> Option<RelationCall> {
+    let returned = method.body.iter().rev().find_map(|s| match s {
+        php::Stmt::Return(_, Some(e)) => Some(e),
+        _ => None,
+    })?;
+    let mut chain = Vec::new();
+    let mut chain_args = Vec::new();
+    let mut e = returned;
+    loop {
+        match e {
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                ..
+            } => {
+                if php::is_this(object) {
+                    chain.reverse();
+                    chain_args.reverse();
+                    return Some(RelationCall {
+                        args: args.iter().map(|a| a.value.clone()).collect(),
+                        chain,
+                        chain_args,
+                    });
+                }
+                chain.push(method.clone());
+                chain_args.push(args.iter().map(|a| a.value.clone()).collect());
+                e = object;
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// The app's morph map (`Relation::morphMap([...])` and friends) from its providers.
+fn morph_map(facts: &Facts) -> Vec<(String, String)> {
+    let mut files = facts.php_files_in("app/Providers");
+    files.push("bootstrap/app.php".to_owned());
+    let mut out = Vec::new();
+    for f in files {
+        let Some(file) = facts.parse(&f) else {
+            continue;
+        };
+        let mut visit = |e: &Expr| {
+            if let Expr::StaticCall {
+                class,
+                method,
+                args,
+            } = e
+                && class.ends_with("Relations\\Relation")
+                && matches!(
+                    method.as_str(),
+                    "morphMap" | "enforceMorphMap" | "requireMorphMap"
+                )
+                && let Some(Expr::Array(items)) = args.first().map(|a| &a.value)
+            {
+                for item in items {
+                    let class = match &item.value {
+                        Expr::ClassName(c) => Some(c.clone()),
+                        Expr::Str(s) => Some(s.trim_start_matches('\\').to_owned()),
+                        _ => None,
+                    };
+                    if let (Some(Expr::Str(alias)), Some(class)) = (&item.key, class) {
+                        out.push((alias.clone(), class));
+                    }
+                }
+            }
+        };
+        for s in &file.statements {
+            php::visit_stmt(s, &mut visit);
+        }
+        for c in &file.classes {
+            for m in &c.methods {
+                for s in &m.body {
+                    php::visit_stmt(s, &mut visit);
+                }
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// The Rust field type for a column, refined by the PHP cast. The note explains a cast that
+/// couldn't be honoured.
+fn field_type(
+    driver: Driver,
+    column: &Column,
+    cast: Option<&str>,
+    facts: &Facts,
+    enums: &mut BTreeMap<String, ir::EnumType>,
+    enum_names: &mut BTreeSet<String>,
+) -> (Option<FieldType>, Option<String>) {
+    let ty = column.ty.as_str();
+    let base = if column.user_defined || ty.ends_with("[]") {
+        None
+    } else {
+        match driver {
+            Driver::Postgres => pg_type(ty),
+            Driver::Sqlite => sqlite_type(ty),
+        }
+    };
+    let Some(base) = base else {
+        return (None, None);
+    };
+    let Some(cast) = cast else {
+        return (Some(base), None);
+    };
+    let lower = cast.to_ascii_lowercase();
+    let textual = base == FieldType::Text;
+    let sqlite = driver == Driver::Sqlite;
+    let keep = |why: String| (Some(base.clone()), Some(why));
+    match lower.as_str() {
+        "int" | "integer" | "string" => (Some(base), None),
+        "bool" | "boolean" => match base {
+            FieldType::Bool => (Some(base), None),
+            FieldType::I64 | FieldType::I32 | FieldType::I16 if sqlite => {
+                (Some(FieldType::Bool), None)
+            }
+            _ => keep(format!(
+                "`{}` is cast to bool in PHP but is a `{ty}` column; kept as its column type",
+                column.name
+            )),
+        },
+        "float" | "double" | "real" => match base {
+            FieldType::F64 | FieldType::F32 | FieldType::Decimal => (Some(FieldType::F64), None),
+            _ => (Some(base), None),
+        },
+        c if c == "datetime"
+            || c == "immutable_datetime"
+            || c == "timestamp"
+            || c.starts_with("datetime:")
+            || c.starts_with("immutable_datetime:") =>
+        {
+            match base {
+                FieldType::Timestamp => (Some(base), None),
+                FieldType::Text if sqlite => (Some(FieldType::Timestamp), None),
+                FieldType::Date => (Some(FieldType::Date), None),
+                _ => keep(format!(
+                    "`{}` is a datetime cast on a `{ty}` column; kept as its column type",
+                    column.name
+                )),
+            }
+        }
+        c if c == "date" || c == "immutable_date" || c.starts_with("date:") => match base {
+            FieldType::Date | FieldType::Timestamp => (Some(FieldType::Date), None),
+            FieldType::Text if sqlite => (Some(FieldType::Date), None),
+            _ => keep(format!(
+                "`{}` is a date cast on a `{ty}` column; kept as its column type",
+                column.name
+            )),
+        },
+        c if c.starts_with("decimal:") => (Some(FieldType::Decimal), None),
+        "array" | "json" | "object" | "collection" => match base {
+            FieldType::Json => (Some(base), None),
+            FieldType::Text if sqlite => (Some(FieldType::Json), None),
+            _ => keep(format!(
+                "`{}` is a `{cast}` cast on a `{ty}` column; kept as text",
+                column.name
+            )),
+        },
+        "hashed" => (Some(FieldType::PasswordHash), None),
+        c if c.starts_with("encrypted") => (
+            Some(base),
+            Some(format!(
+                "`{}` has PHP's `{cast}` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+                column.name
+            )),
+        ),
+        "accessor" | "attribute" => (Some(base), None),
+        _ if lower.ends_with("asarrayobject")
+            || lower.ends_with("ascollection")
+            || lower.ends_with("asencryptedarrayobject") =>
+        {
+            match base {
+                FieldType::Json => (Some(base), None),
+                FieldType::Text if sqlite => (Some(FieldType::Json), None),
+                _ => keep(format!(
+                    "`{}` has the `{cast}` cast on a `{ty}` column; kept as its column type",
+                    column.name
+                )),
+            }
+        }
+        _ => {
+            // A class: a PHP backed enum becomes a Rust enum on a text column.
+            if let Some((_, file)) = facts.class(cast)
+                && let Some(class) = file.class(cast)
+                && class.kind == php::ClassKind::Enum
+            {
+                if class.backing.as_deref() == Some("string") && textual {
+                    let name = enums.get(cast).map(|e| e.name.clone()).unwrap_or_else(|| {
+                        names::unique(names::type_name(names::basename(cast)), enum_names)
+                    });
+                    let variants: Vec<(String, String)> = class
+                        .cases
+                        .iter()
+                        .filter_map(|(n, v)| {
+                            v.as_ref()
+                                .and_then(|v| v.as_str())
+                                .map(|v| (names::type_name(n), v.to_owned()))
+                        })
+                        .collect();
+                    if variants.len() == class.cases.len() && !variants.is_empty() {
+                        enums.entry(cast.to_owned()).or_insert(ir::EnumType {
+                            name: name.clone(),
+                            php_class: cast.to_owned(),
+                            module: "enums".to_owned(),
+                            variants,
+                        });
+                        return (Some(FieldType::Enum(name)), None);
+                    }
+                }
+                return keep(format!(
+                    "`{}` is cast to the enum `{cast}` ({}-backed) on a `{ty}` column; Laravel Rust stores enums in text columns, so it stays its column type",
+                    column.name,
+                    class.backing.as_deref().unwrap_or("pure")
+                ));
+            }
+            keep(format!(
+                "`{}` has the custom cast `{cast}`; kept as its column type",
+                column.name
+            ))
+        }
+    }
+}
+
+fn pg_type(ty: &str) -> Option<FieldType> {
+    let head = ty.split('(').next().unwrap_or(ty).trim();
+    Some(match head {
+        "bigint" | "int8" | "bigserial" => FieldType::I64,
+        "integer" | "int" | "int4" | "serial" => FieldType::I32,
+        "smallint" | "int2" | "smallserial" => FieldType::I16,
+        "boolean" | "bool" => FieldType::Bool,
+        "real" | "float4" => FieldType::F32,
+        "double precision" | "float8" => FieldType::F64,
+        "numeric" | "decimal" => FieldType::Decimal,
+        "character varying" | "varchar" | "text" | "character" | "char" | "bpchar" | "citext"
+        | "name" => FieldType::Text,
+        "uuid" => FieldType::Uuid,
+        "json" | "jsonb" => FieldType::Json,
+        "date" => FieldType::Date,
+        "bytea" => FieldType::Bytes,
+        "inet" => FieldType::IpAddr,
+        _ if head.starts_with("timestamp") => FieldType::Timestamp,
+        _ if head.starts_with("time") => FieldType::Time,
+        _ => return None,
+    })
+}
+
+fn sqlite_type(ty: &str) -> Option<FieldType> {
+    let head = ty.split('(').next().unwrap_or(ty).trim();
+    Some(match head {
+        "tinyint" if ty.contains("(1)") => FieldType::Bool,
+        "boolean" | "bool" => FieldType::Bool,
+        "integer" | "int" | "bigint" | "smallint" | "tinyint" | "mediumint" => FieldType::I64,
+        "varchar" | "text" | "char" | "clob" | "string" | "nvarchar" | "character varying" => {
+            FieldType::Text
+        }
+        "numeric" | "decimal" => FieldType::Decimal,
+        "float" | "double" | "real" | "double precision" => FieldType::F64,
+        "datetime" | "timestamp" => FieldType::Timestamp,
+        "date" => FieldType::Date,
+        "time" => FieldType::Time,
+        "blob" => FieldType::Bytes,
+        _ => return None,
+    })
+}
+
+/// The model config/auth.php's `users` provider names: `App\Models\User` unless the file
+/// says otherwise (`env('AUTH_MODEL', App\Models\User::class)` keeps the default).
+fn auth_model(facts: &Facts) -> String {
+    let default = "App\\Models\\User".to_owned();
+    let Some(file) = facts.parse("config/auth.php") else {
+        return default;
+    };
+    let mut found = None;
+    for st in &file.statements {
+        crate::php::visit_stmt(st, &mut |e| {
+            if let crate::php::Expr::Array(items) = e {
+                for i in items {
+                    if matches!(&i.key, Some(crate::php::Expr::Str(k)) if k == "model") {
+                        let class = match &i.value {
+                            crate::php::Expr::ClassName(c) => Some(c.clone()),
+                            crate::php::Expr::Call(n, args) if n == "env" => {
+                                match crate::php::Expr::positional(args, 1) {
+                                    Some(crate::php::Expr::ClassName(c)) => Some(c.clone()),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                        if found.is_none() {
+                            found = class;
+                        }
+                    }
+                }
+            }
+        });
+    }
+    found.unwrap_or(default)
+}

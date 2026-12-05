@@ -1,0 +1,14 @@
+/target/
+/vendor/
+/compat/php/vendor/
+composer.lock
+.phpunit.result.cache
+.env
+.env.*
+.claude/worktrees/
+.claude/settings.local.json
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

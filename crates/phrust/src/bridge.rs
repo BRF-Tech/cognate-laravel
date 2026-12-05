@@ -1,0 +1,899 @@
+//! The [`PhpBridge`] trait: what the Rust side calls, whatever the transport.
+
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+
+use crate::download::Download;
+use crate::error::BridgeError;
+use crate::forward::{ForwardContexts, ForwardRequest, ForwardResponse};
+use crate::queue::{DispatchOptions, Dispatched};
+
+/// The future a [`PhpBridge`] method returns. Boxed, so `dyn PhpBridge` works and the container
+/// can hand out `Inject<dyn PhpBridge>`.
+pub type BridgeFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, BridgeError>> + Send + 'a>>;
+
+/// Calls `#[Expose]` methods of the PHP app.
+///
+/// [`HttpBridge`](crate::HttpBridge) is the implementation that talks to the PHP app; tests can
+/// register their own double with `singleton_as` / `instance_as`. Generated clients take a
+/// `&dyn PhpBridge`, so they work with either.
+///
+/// ```no_run
+/// use laravel::container::Inject;
+/// use phrust::PhpBridge;
+/// use serde_json::json;
+///
+/// async fn attach(bridge: Inject<dyn PhpBridge>) -> laravel::Result<String> {
+///     let media = bridge
+///         .call("media", "add", json!({ "post": { "type": "post", "id": 1 }, "path": "notes.txt" }))
+///         .await?;
+///
+///     Ok(media["uuid"].as_str().unwrap_or_default().to_owned())
+/// }
+/// ```
+pub trait PhpBridge: Send + Sync {
+    /// Calls `service.method` with named arguments (a JSON object), and returns its result.
+    fn call_with<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+        options: CallOptions,
+    ) -> BridgeFuture<'a, Value>;
+
+    /// Calls `service.method` with named arguments and the default options: not idempotent, so
+    /// never repeated.
+    fn call<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+    ) -> BridgeFuture<'a, Value> {
+        self.call_with(service, method, args, CallOptions::default())
+    }
+
+    /// The user logged in to the PHP app, for the `Cookie` header a browser sent to the Rust app,
+    /// or `None` for a guest. [`PhpUser`](crate::PhpUser) calls this once per request.
+    fn user<'a>(&'a self, cookie_header: &'a str) -> BridgeFuture<'a, Option<PhpUserData>> {
+        let _ = cookie_header;
+        Box::pin(async { Err(BridgeError::Unsupported("user")) })
+    }
+
+    /// The user a named PHP session guard has for the browser's `Cookie` header, or `None` for
+    /// a guest: [`user`](Self::user) for another guard than `PHRUST_BRIDGE_GUARD`. The guard
+    /// must be one of `phrust-bridge.auth.guards` (`403 guard_not_allowed` otherwise). For an app
+    /// with several session guards (an admin guard next to the users'), when the Rust app reads
+    /// one that only PHP logs users in to.
+    fn user_on_guard<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        guard: &'a str,
+    ) -> BridgeFuture<'a, Option<PhpUserData>> {
+        let _ = (cookie_header, guard);
+        Box::pin(async { Err(BridgeError::Unsupported("user_on_guard")) })
+    }
+
+    /// [`user_on_guard`](Self::user_on_guard) in a differential-test replay (`cargo phrust diff`):
+    /// the user the recorded test acted as on `guard`, which PHP's replay shim alone may answer.
+    /// The act-as travels in the signed body; PHP refuses it (`403 replay_not_allowed`) unless it
+    /// runs as a replay copy with the same token. A production request never carries one: only
+    /// the generated replay shim makes a [`ReplayActAs`], after its own checks.
+    fn user_on_guard_replayed<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        guard: &'a str,
+        replay: &'a ReplayActAs,
+    ) -> BridgeFuture<'a, Option<PhpUserData>> {
+        let _ = (cookie_header, guard, replay);
+        Box::pin(async { Err(BridgeError::Unsupported("user_on_guard_replayed")) })
+    }
+
+    /// Writes the PHP app's session for the browser's `Cookie` header (`POST
+    /// /_phrust/session/write`): `ops`, a JSON list of `{"op": "put", "key", "value"}`,
+    /// `{"op": "forget", "keys": [..]}`, `{"op": "regenerate", "destroy"}` and
+    /// `{"op": "migrate", "destroy"}`, in order, saved once. PHP writes only keys
+    /// `phrust-bridge.session.keys` lists (`403 session_key_not_allowed` otherwise, and nothing is
+    /// written). The session is the one the browser's PHP session cookie names, never one the
+    /// caller picks. The answer has PHP's session cookie when its ID changed (or a new session
+    /// was started to hold a `put`): the response must carry it.
+    fn session_write<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Value,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        let _ = (cookie_header, ops);
+        Box::pin(async { Err(BridgeError::Unsupported("session_write")) })
+    }
+
+    /// The PHP side's protocol, schema digest and limits. The service provider checks them when
+    /// the app boots.
+    fn health(&self) -> BridgeFuture<'_, Health> {
+        Box::pin(async { Err(BridgeError::Unsupported("health")) })
+    }
+
+    /// Finds a PHP context, such as a tenant, by one of its keys: `resolve_context("tenant",
+    /// "domain", "acme.example.com")`. PHP's context initializer (`phrust-bridge.contexts`)
+    /// decides which keys it knows (`id`, `domain`, an API key, ...). `None` when nothing
+    /// matches.
+    ///
+    /// Run later calls in it with [`InContext`]: PHP enters the context around each of them (for
+    /// stancl/tenancy, `tenancy()->initialize()` ... `end()`).
+    fn resolve_context<'a>(
+        &'a self,
+        name: &'a str,
+        by: &'a str,
+        value: &'a str,
+    ) -> BridgeFuture<'a, Option<PhpContext>> {
+        let _ = (name, by, value);
+        Box::pin(async { Err(BridgeError::Unsupported("resolve_context")) })
+    }
+
+    /// Sends a whole browser request to the PHP app's own routes and returns its streamed answer
+    /// (`http_forward`). The route handler is `phrust::forward_to_php`.
+    fn forward(&self, request: ForwardRequest) -> BridgeFuture<'_, ForwardResponse> {
+        let _ = request;
+        Box::pin(async { Err(BridgeError::Unsupported("forward")) })
+    }
+
+    /// Calls a method whose result is a file (a PHP `Phrust\Bridge\Download`: an Excel export, a
+    /// PDF, a resized image) and returns its bytes as a verified stream. Generated clients use it
+    /// for such methods; [`call_with`](Self::call_with) refuses them.
+    fn download_with<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+        options: CallOptions,
+    ) -> BridgeFuture<'a, Download> {
+        let _ = (service, method, args, options);
+        Box::pin(async { Err(BridgeError::Unsupported("download")) })
+    }
+
+    /// Runs several calls in one request (`POST /_phrust/batch`), one after the other on the PHP
+    /// side, and returns each one's outcome in order: one call failing doesn't stop the others,
+    /// and nothing is rolled back. Saves the per-call overhead (a round trip, a signature, a
+    /// nonce) when a handler makes many small calls. `options` applies to the batch: its timeout,
+    /// its schema digest, and contexts and a user for the calls that name none; `idempotent`
+    /// says every call in it is safe to repeat.
+    fn call_batch<'a>(
+        &'a self,
+        calls: Vec<BatchCall>,
+        options: CallOptions,
+    ) -> BridgeFuture<'a, Vec<Result<Value, BridgeError>>> {
+        let _ = (calls, options);
+        Box::pin(async { Err(BridgeError::Unsupported("call_batch")) })
+    }
+
+    /// Puts a call on the PHP app's queue (`POST /_phrust/queue/dispatch`) instead of running it
+    /// now: a `BridgeJob` the PHP workers (Horizon included) run later, with retries. The outcome
+    /// comes back as the `phrust.job` callback ([`Callbacks::on_job`](crate::Callbacks)). A second
+    /// dispatch with the same idempotency key pushes nothing and answers the first job.
+    fn dispatch<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+        options: DispatchOptions,
+    ) -> BridgeFuture<'a, Dispatched> {
+        let _ = (service, method, args, options);
+        Box::pin(async { Err(BridgeError::Unsupported("dispatch")) })
+    }
+}
+
+impl dyn PhpBridge + '_ {
+    /// This bridge, with every call and forwarded request running in `context` on the PHP side.
+    #[must_use]
+    pub fn in_context<'a>(&'a self, context: &PhpContext) -> InContext<'a> {
+        InContext::new(self, context)
+    }
+}
+
+tokio::task_local! {
+    static CURRENT: BTreeMap<String, PhpContext>;
+}
+
+/// Runs `future` in `context`: [`current_context`] returns it inside, and every call, dispatch
+/// and forwarded request [`HttpBridge`](crate::HttpBridge) makes inside runs in it on the PHP side
+/// (a context the call names itself wins). A middleware that resolved a tenant wraps the rest of
+/// the request in it, so handlers know the tenant (`tenant()->getTenantKey()` is
+/// `current_context("tenant")`'s `id`) and their bridge calls run in it without passing it on.
+///
+/// Scopes nest: an inner context of the same name replaces the outer one for the inner future.
+pub async fn with_context<F: Future>(context: PhpContext, future: F) -> F::Output {
+    let mut contexts = CURRENT.try_with(Clone::clone).unwrap_or_default();
+    contexts.insert(context.name.clone(), context);
+    CURRENT.scope(contexts, future).await
+}
+
+/// Runs `future` without the context named `name` (stancl/tenancy's `tenancy()->central()`:
+/// the callback runs outside the tenant); the contexts around it are back afterwards.
+pub async fn without_context<F: Future>(name: &str, future: F) -> F::Output {
+    let mut contexts = CURRENT.try_with(Clone::clone).unwrap_or_default();
+    contexts.remove(name);
+    CURRENT.scope(contexts, future).await
+}
+
+/// The context named `name` that [`with_context`] put around the running code, if any:
+/// `current_context("tenant").is_some()` is stancl's `tenancy()->initialized`.
+#[must_use]
+pub fn current_context(name: &str) -> Option<PhpContext> {
+    CURRENT
+        .try_with(|contexts| contexts.get(name).cloned())
+        .ok()
+        .flatten()
+}
+
+/// The contexts around the running code, by name and ID, added to what a call names.
+pub(crate) fn add_current_contexts(target: &mut BTreeMap<String, String>) {
+    let _ = CURRENT.try_with(|contexts| {
+        for (name, context) in contexts {
+            target
+                .entry(name.clone())
+                .or_insert_with(|| context.id.clone());
+        }
+    });
+}
+
+/// A PHP context, such as a tenant, as [`PhpBridge::resolve_context`] returns it.
+///
+/// `data` is what the PHP side's initializer chooses to tell (for stancl/tenancy: the tenant's
+/// database or PostgreSQL schema name, its driver, its template connection's name). It never
+/// holds a password or a connection URL.
+#[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
+pub struct PhpContext {
+    /// The context's name, such as `tenant`.
+    pub name: String,
+    /// The context's ID on the PHP side, such as the tenant's key.
+    pub id: String,
+    /// What PHP tells about it.
+    #[serde(default)]
+    pub data: Map<String, Value>,
+}
+
+impl PhpContext {
+    /// The PostgreSQL schema the context's data lives in, when PHP gave one and it is a plain
+    /// lowercase identifier (letters, digits and `_`, not starting with a digit, at most 63
+    /// bytes).
+    #[must_use]
+    pub fn schema(&self) -> Option<&str> {
+        self.data
+            .get("schema")
+            .and_then(Value::as_str)
+            .filter(|schema| is_identifier(schema))
+    }
+
+    /// An item of `data`, decoded into `T`.
+    #[must_use]
+    pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
+        self.data
+            .get(key)
+            .and_then(|value| T::deserialize(value).ok())
+    }
+}
+
+pub(crate) fn is_identifier(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= 63
+        && bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_lowercase() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// A bridge whose calls and forwarded requests run in PHP contexts, such as a tenant. Generated
+/// clients take it like any bridge:
+///
+/// ```no_run
+/// # use phrust::PhpBridge as _;
+/// # async fn example(bridge: &dyn phrust::PhpBridge) -> Result<(), phrust::BridgeError> {
+/// let Some(tenant) = bridge.resolve_context("tenant", "domain", "acme.example.com").await? else {
+///     return Ok(());
+/// };
+/// let tenant_bridge = bridge.in_context(&tenant);
+/// let total = tenant_bridge.call("invoices", "total", serde_json::json!({})).await?;
+/// # Ok(()) }
+/// ```
+pub struct InContext<'a> {
+    bridge: &'a dyn PhpBridge,
+    contexts: BTreeMap<String, String>,
+}
+
+impl<'a> InContext<'a> {
+    /// `bridge`, in `context`.
+    #[must_use]
+    pub fn new(bridge: &'a dyn PhpBridge, context: &PhpContext) -> Self {
+        Self {
+            bridge,
+            contexts: BTreeMap::from([(context.name.clone(), context.id.clone())]),
+        }
+    }
+
+    /// Adds another context, such as a locale next to a tenant.
+    #[must_use]
+    pub fn and(mut self, context: &PhpContext) -> Self {
+        self.contexts
+            .insert(context.name.clone(), context.id.clone());
+        self
+    }
+
+    /// The contexts this bridge runs in, by name.
+    #[must_use]
+    pub const fn contexts(&self) -> &BTreeMap<String, String> {
+        &self.contexts
+    }
+
+    fn add_contexts(&self, target: &mut BTreeMap<String, String>) {
+        for (name, id) in &self.contexts {
+            target.entry(name.clone()).or_insert_with(|| id.clone());
+        }
+    }
+}
+
+impl std::fmt::Debug for InContext<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InContext")
+            .field("contexts", &self.contexts)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PhpBridge for InContext<'_> {
+    fn call_with<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+        mut options: CallOptions,
+    ) -> BridgeFuture<'a, Value> {
+        self.add_contexts(&mut options.context);
+        self.bridge.call_with(service, method, args, options)
+    }
+
+    fn user<'a>(&'a self, cookie_header: &'a str) -> BridgeFuture<'a, Option<PhpUserData>> {
+        self.bridge.user(cookie_header)
+    }
+
+    fn user_on_guard<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        guard: &'a str,
+    ) -> BridgeFuture<'a, Option<PhpUserData>> {
+        self.bridge.user_on_guard(cookie_header, guard)
+    }
+
+    fn user_on_guard_replayed<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        guard: &'a str,
+        replay: &'a ReplayActAs,
+    ) -> BridgeFuture<'a, Option<PhpUserData>> {
+        self.bridge
+            .user_on_guard_replayed(cookie_header, guard, replay)
+    }
+
+    // A session write names no context: PHP's session store doesn't follow a tenant (its
+    // handler is resolved before the tenant starts).
+    fn session_write<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Value,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        self.bridge.session_write(cookie_header, ops)
+    }
+
+    fn health(&self) -> BridgeFuture<'_, Health> {
+        self.bridge.health()
+    }
+
+    fn resolve_context<'a>(
+        &'a self,
+        name: &'a str,
+        by: &'a str,
+        value: &'a str,
+    ) -> BridgeFuture<'a, Option<PhpContext>> {
+        self.bridge.resolve_context(name, by, value)
+    }
+
+    fn download_with<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+        mut options: CallOptions,
+    ) -> BridgeFuture<'a, Download> {
+        self.add_contexts(&mut options.context);
+        self.bridge.download_with(service, method, args, options)
+    }
+
+    fn dispatch<'a>(
+        &'a self,
+        service: &'a str,
+        method: &'a str,
+        args: Value,
+        mut options: DispatchOptions,
+    ) -> BridgeFuture<'a, Dispatched> {
+        self.add_contexts(&mut options.call.context);
+        self.bridge.dispatch(service, method, args, options)
+    }
+
+    fn call_batch<'a>(
+        &'a self,
+        mut calls: Vec<BatchCall>,
+        options: CallOptions,
+    ) -> BridgeFuture<'a, Vec<Result<Value, BridgeError>>> {
+        for call in &mut calls {
+            self.add_contexts(&mut call.context);
+        }
+        self.bridge.call_batch(calls, options)
+    }
+
+    fn forward(&self, mut request: ForwardRequest) -> BridgeFuture<'_, ForwardResponse> {
+        let mut contexts = request
+            .extensions_mut()
+            .remove::<ForwardContexts>()
+            .unwrap_or_default();
+        for (name, id) in &self.contexts {
+            contexts.0.entry(name.clone()).or_insert_with(|| id.clone());
+        }
+        request.extensions_mut().insert(contexts);
+        self.bridge.forward(request)
+    }
+}
+
+/// How to make one call.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CallOptions {
+    /// The method is safe to repeat (`#[Expose(idempotent: true)]`), so the client may retry it
+    /// after a transport error or a timeout.
+    pub idempotent: bool,
+    /// Sent as `Idempotency-Key`: PHP runs the call once per key and answers repeats with the
+    /// first outcome, so the client may retry it too.
+    pub idempotency_key: Option<String>,
+    /// The schema digest the caller was generated from, sent as `X-Phrust-Schema`. PHP answers
+    /// `409 schema_mismatch` when its schema differs.
+    pub schema: Option<String>,
+    /// Overrides the client's timeout for this call.
+    pub timeout: Option<Duration>,
+    /// The PHP contexts the call runs in, by name: `{"tenant": "acme"}`. Sent in the signed body.
+    pub context: BTreeMap<String, String>,
+    /// The PHP user the call runs as (`Auth::setUser` for the call only), from the signed body.
+    /// `None`: a guest.
+    pub acting_as: Option<ActingAs>,
+    /// Files sent with the call (multipart), referenced from the arguments by
+    /// [`attach`](Self::attach).
+    pub uploads: Vec<Upload>,
+}
+
+impl CallOptions {
+    /// Default options.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Marks the call as safe to repeat.
+    #[must_use]
+    pub const fn idempotent(mut self, idempotent: bool) -> Self {
+        self.idempotent = idempotent;
+        self
+    }
+
+    /// Sends an `Idempotency-Key`.
+    #[must_use]
+    pub fn idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
+        self
+    }
+
+    /// Sends the schema digest the caller was generated from.
+    #[must_use]
+    pub fn schema(mut self, digest: impl Into<String>) -> Self {
+        self.schema = Some(digest.into());
+        self
+    }
+
+    /// Overrides the timeout.
+    #[must_use]
+    pub const fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
+    /// Runs the call in a PHP context, such as a tenant.
+    #[must_use]
+    pub fn context(mut self, context: &PhpContext) -> Self {
+        self.context
+            .insert(context.name.clone(), context.id.clone());
+        self
+    }
+
+    /// Runs the call as this PHP user: the one [`PhpUser`](crate::PhpUser) found for the
+    /// browser's session. PHP sets it on the guard for the call only, so `auth()->user()`, gates
+    /// and policies see it.
+    #[must_use]
+    pub fn acting_as(mut self, user: &PhpUserData) -> Self {
+        self.acting_as = Some(ActingAs {
+            guard: None,
+            id: user.id.clone(),
+        });
+        self
+    }
+
+    /// Runs the call as the user with this key, on `guard` (PHP's first allowed guard when
+    /// `None`). Prefer [`acting_as`](Self::acting_as) with the [`PhpUser`](crate::PhpUser) of the
+    /// request: the ID then comes from the PHP app's own session, never from the client.
+    #[must_use]
+    pub fn acting_as_id(mut self, guard: Option<&str>, id: impl Into<Value>) -> Self {
+        self.acting_as = Some(ActingAs {
+            guard: guard.map(str::to_owned),
+            id: id.into(),
+        });
+        self
+    }
+
+    /// Adds a file to send with the call and returns the argument value that names it:
+    /// `{"upload": {"part", "name", "type", "size", "sha256"}}`. PHP hands the method an
+    /// `UploadedFile` with exactly these bytes.
+    pub fn attach(&mut self, upload: Upload) -> Value {
+        let part = format!("upload{}", self.uploads.len());
+        let reference = serde_json::json!({ "upload": {
+            "part": part,
+            "name": upload.name,
+            "type": upload.content_type,
+            "size": upload.bytes.len(),
+            "sha256": crate::protocol::sha256_hex(&upload.bytes),
+        } });
+        self.uploads.push(upload);
+        reference
+    }
+
+    /// Whether the client may repeat the call.
+    #[must_use]
+    pub const fn retryable(&self) -> bool {
+        self.idempotent || self.idempotency_key.is_some()
+    }
+}
+
+/// One call of a batch ([`PhpBridge::call_batch`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BatchCall {
+    /// The service.
+    pub service: String,
+    /// The exposed method.
+    pub method: String,
+    /// Named arguments, a JSON object.
+    pub args: Value,
+    /// The PHP contexts the call runs in.
+    pub context: BTreeMap<String, String>,
+    /// The PHP user the call runs as.
+    pub acting_as: Option<ActingAs>,
+}
+
+impl BatchCall {
+    /// A call of `service.method` with named arguments.
+    #[must_use]
+    pub fn new(service: impl Into<String>, method: impl Into<String>, args: Value) -> Self {
+        Self {
+            service: service.into(),
+            method: method.into(),
+            args,
+            context: BTreeMap::new(),
+            acting_as: None,
+        }
+    }
+
+    /// Runs this call as the PHP user.
+    #[must_use]
+    pub fn acting_as(mut self, user: &PhpUserData) -> Self {
+        self.acting_as = Some(ActingAs {
+            guard: None,
+            id: user.id.clone(),
+        });
+        self
+    }
+
+    /// Runs this call in a PHP context.
+    #[must_use]
+    pub fn context(mut self, context: &PhpContext) -> Self {
+        self.context
+            .insert(context.name.clone(), context.id.clone());
+        self
+    }
+}
+
+/// The PHP user a call runs as: `{"guard"?, "id"}` in the call's signed body.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ActingAs {
+    /// The guard, one of `phrust-bridge.auth.guards`; PHP's first when `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guard: Option<String>,
+    /// The user's key.
+    pub id: Value,
+}
+
+/// A file sent with a call: the PHP method gets it as an `UploadedFile` (multipart on the wire,
+/// its size and SHA-256 in the signed body).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Upload {
+    /// The client file name PHP reports (`getClientOriginalName()`).
+    pub name: String,
+    /// The type PHP reports (`getClientMimeType()`).
+    pub content_type: String,
+    /// The bytes.
+    pub bytes: bytes::Bytes,
+}
+
+impl Upload {
+    /// A file with these bytes.
+    #[must_use]
+    pub fn new(
+        name: impl Into<String>,
+        content_type: impl Into<String>,
+        bytes: impl Into<bytes::Bytes>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            content_type: content_type.into(),
+            bytes: bytes.into(),
+        }
+    }
+}
+
+/// A differential-test replay's act-as on one of PHP's session guards (`<guard>:<id>`), with
+/// the replay copy's token: [`PhpBridge::user_on_guard_replayed`]. Only the generated replay shim
+/// makes one, after the checks PHP's shim makes (replay mode, loopback peer, no forwarding
+/// header, the token); PHP checks the token again and answers only in a replay copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplayActAs {
+    /// `<guard>:<id>`, as `X-Phrust-Act-As` carried it.
+    pub act_as: String,
+    /// The replay copy's token (`X-Phrust-Replay-Token`).
+    pub token: String,
+}
+
+impl ReplayActAs {
+    /// The guard it names.
+    #[must_use]
+    pub fn guard(&self) -> &str {
+        self.act_as.split_once(':').map_or("", |(guard, _)| guard)
+    }
+}
+
+/// What `POST /_phrust/session/write` answered: PHP's session cookie when the write changed the
+/// session's ID or started one.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct SessionWritten {
+    #[serde(default)]
+    pub cookie: Option<SessionCookie>,
+}
+
+/// PHP's session cookie, as its `StartSession` would set it (Symfony's `Cookie`, with the plain
+/// session ID: the Rust app's `EncryptCookies` encrypts it on the way out, as PHP's does).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SessionCookie {
+    /// `session.cookie`.
+    pub name: String,
+    /// The whole `Set-Cookie` value.
+    pub header: String,
+}
+
+impl SessionCookie {
+    /// The `Set-Cookie` value, checked: it sets the session cookie it names, to a session ID
+    /// (40 ASCII letters and digits), and is a valid header.
+    pub fn header_value(&self) -> Result<http::HeaderValue, BridgeError> {
+        let (pair, _) = self.header.split_once(';').unwrap_or((&self.header, ""));
+        let valid = pair.split_once('=').is_some_and(|(name, value)| {
+            name.trim() == self.name
+                && value.trim().len() == 40
+                && value.trim().bytes().all(|b| b.is_ascii_alphanumeric())
+        });
+        if !valid {
+            return Err(BridgeError::invalid(
+                "the session cookie in the session write's answer isn't a session ID cookie",
+            ));
+        }
+        http::HeaderValue::from_str(&self.header).map_err(|_| {
+            BridgeError::invalid(
+                "the session cookie in the session write's answer isn't a valid header",
+            )
+        })
+    }
+}
+
+/// The PHP app's logged-in user, as `POST /_phrust/auth/user` returns it.
+#[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
+pub struct PhpUserData {
+    /// The model's morph alias, such as `user`.
+    #[serde(rename = "type")]
+    pub model_type: String,
+    /// The model's key: a number or a string.
+    pub id: Value,
+    /// The attributes listed in `phrust-bridge.auth.attributes`, minus the model's `$hidden`.
+    #[serde(default)]
+    pub attributes: Map<String, Value>,
+    /// How PHP found the user: `session`, or `remember` (the remember-me cookie, read without
+    /// logging the user in).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+
+impl PhpUserData {
+    /// The key as an integer, when it is one.
+    #[must_use]
+    pub fn id_i64(&self) -> Option<i64> {
+        self.id.as_i64()
+    }
+
+    /// The key as a string: a string key, or an integer key's digits.
+    #[must_use]
+    pub fn id_string(&self) -> String {
+        match &self.id {
+            Value::String(id) => id.clone(),
+            other => other.to_string(),
+        }
+    }
+
+    /// An attribute decoded into `T`, or `None` when it is missing or doesn't fit.
+    #[must_use]
+    pub fn attribute<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
+        self.attributes
+            .get(name)
+            .and_then(|value| T::deserialize(value).ok())
+    }
+}
+
+/// What `GET /_phrust/health` reports.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Health {
+    /// The protocol, `phrust.bridge/1`.
+    pub protocol: String,
+    /// The version of the `brf-tech/phrust` Composer package.
+    #[serde(default)]
+    pub package: String,
+    /// The PHP version.
+    #[serde(default)]
+    pub php: String,
+    /// The Laravel version.
+    #[serde(default)]
+    pub laravel: String,
+    /// The PHP SAPI, such as `frankenphp`, `cli-server` or `fpm-fcgi`.
+    #[serde(default)]
+    pub sapi: String,
+    /// The digest of the PHP app's bridge schema.
+    pub schema_digest: String,
+    /// PHP's `max_execution_time` in seconds; 0 means unlimited.
+    #[serde(default)]
+    pub max_execution_time: i64,
+    /// The PHP app's session cookie name.
+    #[serde(default)]
+    pub session_cookie: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn contexts_scope_the_code_inside() {
+        let tenant = |id: &str| PhpContext {
+            name: "tenant".to_owned(),
+            id: id.to_owned(),
+            data: Map::new(),
+        };
+        assert_eq!(current_context("tenant"), None);
+        let seen = with_context(tenant("acme"), async {
+            let outer = current_context("tenant").map(|context| context.id);
+            let inner = with_context(tenant("globex"), async {
+                current_context("tenant").map(|context| context.id)
+            })
+            .await;
+            let mut named = BTreeMap::from([("tenant".to_owned(), "explicit".to_owned())]);
+            add_current_contexts(&mut named);
+            let mut empty = BTreeMap::new();
+            add_current_contexts(&mut empty);
+            (outer, inner, named, empty)
+        })
+        .await;
+        assert_eq!(seen.0.as_deref(), Some("acme"));
+        assert_eq!(seen.1.as_deref(), Some("globex"));
+        assert_eq!(
+            seen.2["tenant"], "explicit",
+            "a context the call names wins"
+        );
+        assert_eq!(seen.3["tenant"], "acme");
+        assert_eq!(current_context("tenant"), None);
+    }
+
+    #[test]
+    fn options_say_when_a_call_may_be_repeated() {
+        assert!(!CallOptions::new().retryable());
+        assert!(CallOptions::new().idempotent(true).retryable());
+        assert!(CallOptions::new().idempotency_key("k").retryable());
+    }
+
+    #[test]
+    fn contexts_tell_only_plain_schema_names() {
+        let tenant: PhpContext = serde_json::from_value(json!({
+            "name": "tenant",
+            "id": "acme",
+            "data": { "schema": "tenant_acme", "driver": "pgsql" }
+        }))
+        .unwrap();
+        assert_eq!(tenant.schema(), Some("tenant_acme"));
+        assert_eq!(tenant.get::<String>("driver").as_deref(), Some("pgsql"));
+
+        for schema in ["Tenant", "tenant-acme", "a\"; DROP", "", "9x"] {
+            let other = PhpContext {
+                data: Map::from_iter([("schema".to_owned(), json!(schema))]),
+                ..tenant.clone()
+            };
+            assert_eq!(other.schema(), None, "{schema}");
+        }
+        assert!(is_identifier(&"a".repeat(63)));
+        assert!(!is_identifier(&"a".repeat(64)));
+    }
+
+    #[test]
+    fn users_decode_from_the_php_answer() {
+        let user: PhpUserData = serde_json::from_value(json!({
+            "type": "user",
+            "id": 7,
+            "attributes": { "name": "Ada", "email": "ada@example.com" }
+        }))
+        .unwrap();
+
+        assert_eq!(user.model_type, "user");
+        assert_eq!(user.id_i64(), Some(7));
+        assert_eq!(user.id_string(), "7");
+        assert_eq!(user.attribute::<String>("name").as_deref(), Some("Ada"));
+        assert_eq!(user.attribute::<i64>("name"), None);
+    }
+
+    #[test]
+    fn a_session_write_answer_sets_only_a_session_id_cookie() {
+        let id = "a".repeat(40);
+        let written: SessionWritten = serde_json::from_value(json!({
+            "cookie": {
+                "name": "app_php_session",
+                "header": format!("app_php_session={id}; expires=Fri, 04 Dec 2026 12:00:00 GMT; Max-Age=7200; path=/; httponly; samesite=lax")
+            }
+        }))
+        .unwrap();
+        let cookie = written.cookie.unwrap();
+        assert!(cookie.header_value().is_ok());
+
+        let none: SessionWritten = serde_json::from_value(json!({ "cookie": null })).unwrap();
+        assert!(none.cookie.is_none());
+
+        for header in [
+            format!("other={id}; path=/"),
+            "app_php_session=short; path=/".to_owned(),
+            format!("app_php_session={}; path=/", "a".repeat(41)),
+            format!("app_php_session={}!; path=/", "a".repeat(39)),
+            format!("app_php_session={id}; path=/\r\nX-Injected: 1"),
+        ] {
+            let cookie = SessionCookie {
+                name: "app_php_session".to_owned(),
+                header: header.clone(),
+            };
+            assert!(cookie.header_value().is_err(), "{header}");
+        }
+    }
+
+    #[test]
+    fn a_replay_act_as_names_its_guard() {
+        let replay = ReplayActAs {
+            act_as: "staff:7".to_owned(),
+            token: "t".repeat(64),
+        };
+        assert_eq!(replay.guard(), "staff");
+    }
+}

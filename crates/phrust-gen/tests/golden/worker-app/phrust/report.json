@@ -1,0 +1,317 @@
+{
+  "schema": "phrust.generate/1",
+  "generator": {
+    "name": "phrust-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "phrust.php-facts/1",
+      "generated_at": "2026-12-04T00:00:00Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 3,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 15,
+    "by_status": {
+      "generated": 12,
+      "partial": 3
+    },
+    "by_kind": {
+      "command": {
+        "generated": 2
+      },
+      "config": {
+        "partial": 1
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "function": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 1
+      },
+      "job": {
+        "generated": 1
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 3
+      },
+      "route": {
+        "generated": 1
+      },
+      "service": {
+        "generated": 1,
+        "partial": 1
+      }
+    }
+  },
+  "routes": {
+    "total": 1,
+    "registered": 1,
+    "complete": 1,
+    "body_only": 0,
+    "stub_categories": {},
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 9,
+    "methods_translated": 8,
+    "expressions_total": 284,
+    "expressions_translated": 279
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Order",
+      "status": "generated",
+      "file": "src/models/order.rs",
+      "source": "app/Models/Order.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Partner",
+      "status": "generated",
+      "file": "src/models/partner.rs",
+      "source": "app/Models/Partner.php",
+      "details": {
+        "fields": 8,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\PartnerNotice",
+      "status": "generated",
+      "file": "src/models/partner_notice.rs",
+      "source": "app/Models/PartnerNotice.php",
+      "details": {
+        "fields": 10,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/0001_01_01_000000_phrust_base_schema.rs",
+      "details": {
+        "tables": 3,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:queue",
+      "status": "partial",
+      "reasons": [
+        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+      ],
+      "source": "config/queue.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/orders/open",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/OrderController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/orders/open",
+        "php": "App\\Http\\Controllers\\OrderController@open"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@open",
+      "status": "generated",
+      "file": "src/http/handlers/order_controller.rs",
+      "source": "app/Http/Controllers/OrderController.php:10",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "job",
+      "id": "job:App\\Jobs\\NotifyPartnerOfPaidInvoice",
+      "status": "generated",
+      "file": "src/jobs/notify_partner_of_paid_invoice.rs",
+      "source": "app/Jobs/NotifyPartnerOfPaidInvoice.php:17"
+    },
+    {
+      "kind": "command",
+      "id": "command:orders:summarize",
+      "status": "generated",
+      "file": "src/console/summarize_orders.rs",
+      "source": "app/Console/Commands/SummarizeOrders.php:9",
+      "details": {
+        "php": "App\\Console\\Commands\\SummarizeOrders"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "command:reports:archive",
+      "status": "generated",
+      "file": "src/console/archive_reports.rs",
+      "source": "app/Console/Commands/ArchiveReports.php:9",
+      "details": {
+        "php": "App\\Console\\Commands\\ArchiveReports"
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\OrderStats",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Phrust\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Eloquent query in a service",
+          "location": "app/Services/OrderStats.php:12",
+          "evidence": "App\\Models\\Order::query()"
+        }
+      ],
+      "file": "src/services/services.rs",
+      "source": "app/Services/OrderStats.php:8",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 2,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\ReportFormatter",
+      "status": "generated",
+      "file": "src/services/services.rs",
+      "source": "app/Services/ReportFormatter.php:6",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "src/errors.rs",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Services\\OrderStats::countOpen",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Services/OrderStats.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "rust": "order_stats_count_open"
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "Eloquent query in a service",
+      "count": 1,
+      "first": "app/Services/OrderStats.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

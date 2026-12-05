@@ -1,0 +1,3 @@
+{% extends "errors::minimal.html" %}
+
+{% block title %}{{ (php_trans("Unauthorized"))|php }}{% endblock %}{% block code %}{{ ("401")|php }}{% endblock %}{% block message %}{{ (php_trans("Unauthorized"))|php }}{% endblock %}

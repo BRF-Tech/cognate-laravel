@@ -1,0 +1,346 @@
+[
+  {
+    "case": 1,
+    "source": "/c1",
+    "destination": "/",
+    "status": 302,
+    "request": "/c1",
+    "params": {},
+    "location": "/"
+  },
+  {
+    "case": 2,
+    "source": "/c2",
+    "destination": "/notes/create",
+    "status": 302,
+    "request": "/c2",
+    "params": {},
+    "location": "/notes/create"
+  },
+  {
+    "case": 3,
+    "source": "/c3",
+    "destination": "notes/create",
+    "status": 302,
+    "request": "/c3",
+    "params": {},
+    "location": "notes/create"
+  },
+  {
+    "case": 4,
+    "source": "/c4",
+    "destination": "https://example.com/docs?x=1",
+    "status": 302,
+    "request": "/c4",
+    "params": {},
+    "location": "https://example.com/docs?x=1"
+  },
+  {
+    "case": 5,
+    "source": "/c5/{id}",
+    "destination": "/notes/{id}",
+    "status": 302,
+    "request": "/c5/7",
+    "params": {
+      "id": "7"
+    },
+    "location": "/notes/7"
+  },
+  {
+    "case": 6,
+    "source": "/c6/{id}",
+    "destination": "/notes/{id}",
+    "status": 302,
+    "request": "/c6/a%20b",
+    "params": {
+      "id": "a b"
+    },
+    "location": "/notes/a%20b"
+  },
+  {
+    "case": 7,
+    "source": "/c7/{id}",
+    "destination": "/notes/{id}",
+    "status": 302,
+    "request": "/c7/%C3%A7ay",
+    "params": {
+      "id": "çay"
+    },
+    "location": "/notes/%C3%A7ay"
+  },
+  {
+    "case": 8,
+    "source": "/c8/{id}",
+    "destination": "/n/{id}/{other?}",
+    "status": 302,
+    "request": "/c8/3",
+    "params": {
+      "id": "3"
+    },
+    "location": "/n/3"
+  },
+  {
+    "case": 9,
+    "source": "/c9/{id}",
+    "destination": "/n/{missing}",
+    "status": 302,
+    "request": "/c9/3",
+    "params": {
+      "id": "3"
+    },
+    "location": null
+  },
+  {
+    "case": 10,
+    "source": "/c10/{id?}",
+    "destination": "/n/{id?}",
+    "status": 302,
+    "request": "/c10",
+    "params": {},
+    "location": "/n"
+  },
+  {
+    "case": 11,
+    "source": "/c11/{a}/{b}",
+    "destination": "/y/{b}/{a}",
+    "status": 302,
+    "request": "/c11/1/2",
+    "params": {
+      "a": "1",
+      "b": "2"
+    },
+    "location": "/y/2/1"
+  },
+  {
+    "case": 12,
+    "source": "/c12",
+    "destination": "/search?q=a b&x={y?}",
+    "status": 302,
+    "request": "/c12",
+    "params": {},
+    "location": "/search?q=a%20b&x="
+  },
+  {
+    "case": 13,
+    "source": "/c13",
+    "destination": "/caf é/x",
+    "status": 302,
+    "request": "/c13",
+    "params": {},
+    "location": "/caf%20%C3%A9/x"
+  },
+  {
+    "case": 14,
+    "source": "/c14",
+    "destination": "/it's",
+    "status": 302,
+    "request": "/c14",
+    "params": {},
+    "location": "/it%27s"
+  },
+  {
+    "case": 15,
+    "source": "/c15",
+    "destination": "/a&b<c>\"d",
+    "status": 302,
+    "request": "/c15",
+    "params": {},
+    "location": "/a&b%3Cc%3E%22d"
+  },
+  {
+    "case": 16,
+    "source": "/c16/{id}",
+    "destination": "https://example.com/{id}",
+    "status": 302,
+    "request": "/c16/5",
+    "params": {
+      "id": "5"
+    },
+    "location": "https://example.com/5"
+  },
+  {
+    "case": 17,
+    "source": "/c17/{id}",
+    "destination": "/notes/{id}",
+    "status": 302,
+    "request": "/c17/7?x=1",
+    "params": {
+      "id": "7"
+    },
+    "location": "/notes/7"
+  },
+  {
+    "case": 18,
+    "source": "/c18",
+    "destination": "/b/%41",
+    "status": 302,
+    "request": "/c18",
+    "params": {},
+    "location": "/b/%41"
+  },
+  {
+    "case": 19,
+    "source": "/c19/{id}",
+    "destination": "/notes/{id}",
+    "status": 302,
+    "request": "/c19/a+b",
+    "params": {
+      "id": "a+b"
+    },
+    "location": "/notes/a+b"
+  },
+  {
+    "case": 20,
+    "source": "/c20/{id}",
+    "destination": "/notes/{id}",
+    "status": 302,
+    "request": "/c20/a:b@c",
+    "params": {
+      "id": "a:b@c"
+    },
+    "location": "/notes/a:b@c"
+  },
+  {
+    "case": 21,
+    "source": "/c21",
+    "destination": "//evil.example/x",
+    "status": 302,
+    "request": "/c21",
+    "params": {},
+    "location": "/evil.example/x"
+  },
+  {
+    "case": 22,
+    "source": "/c22",
+    "destination": "b",
+    "status": 302,
+    "request": "/c22",
+    "params": {},
+    "location": "b"
+  },
+  {
+    "case": 23,
+    "source": "/c23",
+    "destination": "/x",
+    "status": 303,
+    "request": "/c23",
+    "params": {},
+    "location": "/x"
+  },
+  {
+    "case": 24,
+    "source": "/c24",
+    "destination": "/x",
+    "status": 307,
+    "request": "/c24",
+    "params": {},
+    "location": "/x"
+  },
+  {
+    "case": 25,
+    "source": "/c25",
+    "destination": "/x",
+    "status": 308,
+    "request": "/c25",
+    "params": {},
+    "location": "/x"
+  },
+  {
+    "case": 26,
+    "source": "/c26",
+    "destination": "/x",
+    "status": 201,
+    "request": "/c26",
+    "params": {},
+    "location": "/x"
+  },
+  {
+    "case": 27,
+    "source": "/c27",
+    "destination": "/x",
+    "status": 200,
+    "request": "/c27",
+    "params": {},
+    "location": null
+  },
+  {
+    "case": 28,
+    "source": "/c28",
+    "destination": "",
+    "status": 302,
+    "request": "/c28",
+    "params": {},
+    "location": null
+  },
+  {
+    "case": 29,
+    "source": "/c29/{id}",
+    "destination": "/n/{id}",
+    "status": 302,
+    "request": "/c29/%7Bx%7D",
+    "params": {
+      "id": "{x}"
+    },
+    "location": null
+  },
+  {
+    "case": 30,
+    "source": "/c30/{id}",
+    "destination": "/n/{id}#frag",
+    "status": 302,
+    "request": "/c30/1",
+    "params": {
+      "id": "1"
+    },
+    "location": "/n/1#frag"
+  },
+  {
+    "case": 31,
+    "source": "/c31",
+    "destination": "/x y/",
+    "status": 302,
+    "request": "/c31",
+    "params": {},
+    "location": "/x%20y"
+  },
+  {
+    "case": 32,
+    "source": "/c32",
+    "destination": "/ü",
+    "status": 302,
+    "request": "/c32",
+    "params": {},
+    "location": "/%C3%BC"
+  },
+  {
+    "case": 33,
+    "source": "/c33",
+    "destination": "/x",
+    "status": 301,
+    "request": "/c33",
+    "params": {},
+    "location": "/x"
+  },
+  {
+    "case": 34,
+    "source": "/c34/{id}",
+    "destination": "/n/{id}/{id}",
+    "status": 302,
+    "request": "/c34/1",
+    "params": {
+      "id": "1"
+    },
+    "location": null
+  },
+  {
+    "case": 35,
+    "source": "/c35/{slug}",
+    "destination": "/p/{slug}.html",
+    "status": 302,
+    "request": "/c35/intro",
+    "params": {
+      "slug": "intro"
+    },
+    "location": "/p/intro.html"
+  }
+]

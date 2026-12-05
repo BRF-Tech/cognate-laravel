@@ -1,0 +1,213 @@
+{
+    "producer": {
+        "side": "php",
+        "framework": "illuminate/encryption",
+        "version": "v13.45.0",
+        "runtime": "PHP 8.4.22"
+    },
+    "strings": [
+        {
+            "name": "aes-256-cbc/ascii",
+            "cipher": "aes-256-cbc",
+            "key": "current",
+            "plaintext": "Hello from Laravel",
+            "payload": "eyJpdiI6InhIVFFZN21VWkdJTDIxNXhvZGRaSWc9PSIsInZhbHVlIjoidkt2UldkbitJTG1qODlLQjY1d2M3b3E5WUtGY0ZNNmJEa2QzeU81aS8yMD0iLCJtYWMiOiIwNzhjMDE0YTQyMWIzNzIyMWFkNTc3MGU5MTU5ZmViYjM3NTMwY2IzYzY0NDYwZmIxNDQxN2E3Zjg0Njg2NTFmIiwidGFnIjoiIn0="
+        },
+        {
+            "name": "aes-256-cbc/utf8",
+            "cipher": "aes-256-cbc",
+            "key": "current",
+            "plaintext": "Türkçe: ğüşıöç İĞÜŞÖÇ, emoji 🚀",
+            "payload": "eyJpdiI6InVreEd3d0VBdjhLT3o4MUtyM1ZIU1E9PSIsInZhbHVlIjoicHJLVTRCY2JqWlZHMUdMcldaOHdmZS9nWE0yenpuYzVRMzhwcmw0TkM1amI2d3J0L0dTWnhEN0hxTjBmVGZRWSIsIm1hYyI6IjY2NWNlOWVjZjA5MzBkMDFkZjY4NjllMzk5NDFiNmEzYzM1OGNjZWIzNzRmMjJjNjhmYzU2OTk1MzVkODJhNzUiLCJ0YWciOiIifQ=="
+        },
+        {
+            "name": "aes-256-cbc/empty",
+            "cipher": "aes-256-cbc",
+            "key": "current",
+            "plaintext": "",
+            "payload": "eyJpdiI6ImhuTkFLV0dNT1p6MzVKM00vR0VxNFE9PSIsInZhbHVlIjoibnhpOVZ4VzVqcnBZNk9sRXlqRGcwdz09IiwibWFjIjoiZmE2OGMzZjM2NDMzZmEyODQ1NTI4NDFjYWYxZDdiN2Q1M2E5NTg0NzAxMDljMTU1Yjk2MGZlYjA0NTNkMDU3NyIsInRhZyI6IiJ9"
+        },
+        {
+            "name": "aes-256-cbc/json-like",
+            "cipher": "aes-256-cbc",
+            "key": "current",
+            "plaintext": "{\"a\":\"b/c\",\"d\":[1,2]}",
+            "payload": "eyJpdiI6IlUzblY1V3RHdFRYNFBZR3pyQ0ZIMEE9PSIsInZhbHVlIjoidGpLMjJPZVR3eUhCQnNpc2dJa1hWcGtwbDg5QUVnY3dXVzZsdlc0RjlNUT0iLCJtYWMiOiIzODY2Y2Q2MmRkMzExYmM1ZTQ1MjkyMDc2MTEwMTJkOTdkMTI2Y2JjZjNhYmM0NjlmMTFlM2E5NTU5MDRlNzgwIiwidGFnIjoiIn0="
+        },
+        {
+            "name": "aes-256-cbc/long",
+            "cipher": "aes-256-cbc",
+            "key": "current",
+            "plaintext": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "payload": "eyJpdiI6InY4MENGYllYSGZmSW02RmZhNVl0d1E9PSIsInZhbHVlIjoidUsyZCt3eHlEYnRXOGlTTXFGVjhmTEpGcHpQVVg2ODZGMHZMUk5sVGVpcVE4ODNFUnI1WXN0V0FwMHZwVC90M3A3QkIyeDYreDNZYVVEenl3RTRRYkhOOWpZZjNjKzZiQ2QrMW5kSDFreVE4VUw3cDZQaHZrOWErQmpmdFlRaklXQi9yUzAzVjQvRUMyUzJXOUR6cmk3UHNTSThuc2Rvek56Qms3Ym0wVWtlSlU2MG1qNjVRelM4NENVL2d0RnZHL3lGTVZQK24rYVZpemhRc2RhMVVibDZlYSsrZzZwdm1xbTV3QmpWZVVkNDJpYUMrUEZmK0E2VzhHWSs4YUxKYmI4eTRkK2hISkkyaDRZTmdzUWxadlRIU29nckwwTGhYU3o5Y3ZpanVrWWlXbFc4QWdyVXRGNWRoQTQ4Z1VIWFN3KzNtN29GZGcwNjA3YVl4bTlQT0tXVjNaaVVRSWl6MUdHUXJIbXVCMHI3QUxQYUJ1RVczcGxKelcxSEFUYmVuTWNUT2dQcjEwMFROMTZ0Mkd6RllBTTVQMzM2SS9zZ3dSVXRTTVY2dmtiTjlBSUZqU0dCazlBc1R2V3ArblJUcjJoWUcvQkdhVGxKWnVNZmhSZ3dINk1YdjZ3dnF4OGd2YVkwc1JHMTk2bWhRbmtDdmtwQ2hpQkFQMklnS1R5eUREUUhNc2pzbnFrR0ZsbmY2Y0kyYWRVSTRFcHJzK0RJRC94N1RSbmNDczZRODkzYnF2NkNQT1RDY0hJcFYzZ2VwQ2ZaWGFoZmprc2xLTGYvUUhVVUF2MXlSYkdWOVpRR3VrSkVRdnhYZWNIQ0hmd3ZKeEJFU051WWZnSTN5aUFkSEZFVXV0dkZ1cEVyZWRXNEFsTzMzWWNKTE5wQUozUWNxZ2xBbmdKZCtLTDlneklTM0lZc2hYcU5paGN5QTZRZEJpMkg5RmFGMDZCTy8rbXcxcjNVR3FjMDdvOEJPZ00xWExFVTZXa3NYMHlWSmtjQURsTHZXRHo5KzhTbDVpOGI3MmEyMXBFcFVPYzI1Z3J1cWNPbTVxYndzN2RDZ1RmVjQ3NllFS2Z3UUlYU215TjBZMHJPZm5Sb2NOQUJ1VUw5ZlhRY1BLa2xjSTlXMXdHMzR2NUFYNEdUMTNRNzRtYTVzRWNzQjl6M0tCRWZoNGc3UG9aTVJyNDI3SFB3cDZTcWw0YXNEL1ZvTFFmTDFJZC9RR3hGSXhDQzR6b09FRWVIaHFwem1qejBZK2tNZitnNzBxRzVDV2Q0UXBkbGFkcFVYOFhkTE5oVzBHbmM3cE4vZXQxRzFFWjZJWVJSalVSMVI3Y3R1andDdU9qcDgwc1E1UnpFUWliK3RZK2szcVVBOWxlZFlFWUhiVzQ0RUdLL0tteXlGYVJoUWVNdUgvZTZ0enhqaGJZK3dNK2x1T3ZvTGZyM3kyY1Y0RnpUbVZscDFLTHUzdmM1eFBmQUtTWFVaS0RBQUZ2U1U3Ylh0OUFoMzZKcXdHZWpyQVdLUmttc0Z3M2krTFp5eVhTUEh2NDBEQWYzWXllNWF1T0VCZGd5L3k0clF2WDlmOGM2ejh2YU1DU2lXL0t5SURwbUlhcXlmZGp4Slh5eTg5dm5SRnFhbUU1TzVnKzBJMTJsMFRabWZrZHVkSHRsSjdVeHBwQ3I0ZXdsRGVRQThSLzgzSVVBZDhIWjdjNlN1eUs3WHJRb2dHRTdEbktzalZ6b294NWFXaGtub0lya1ZIVmFteUdZSDY1ZGY2QzRKOFExK01JMFRYL2hRUWI4YWV4VUF2MCtlazBjYmFYd0pEOWFsM1ZSb0paSEhVN3NRcVJXTjBiZWRCVTE1amJMUjc3TT0iLCJtYWMiOiJiMzE3OGU0MjA0MTkxYWU2ZDk1MzkwNTNlMDkxNzk1MWY4N2UwMzBiODViMTFmN2NhZTcxYTNlYzM4OTNjZjA5IiwidGFnIjoiIn0="
+        },
+        {
+            "name": "aes-256-cbc/rotated",
+            "cipher": "aes-256-cbc",
+            "key": "previous",
+            "plaintext": "encrypted before the key rotation",
+            "payload": "eyJpdiI6IkVHZVg5MmVORG1QUzhUcUZYUGJBZUE9PSIsInZhbHVlIjoiZmZYQXZjcFJENkdJVmx0czUxMXFEUk91eHhpL0hmSFhJZ3E4KytLR2Rhb01qY2VSZldEeFRFNjUxcnN4R2ROYiIsIm1hYyI6IjRjNTBmNDUxNTQ3ZjNmMzkzZWE5ODU4OTYyZDU3OTMzMDE3ZTMxZmRlOTVhYzc0MGFmNWM0OTRjMWE1Yjg2NmQiLCJ0YWciOiIifQ=="
+        },
+        {
+            "name": "aes-128-cbc/ascii",
+            "cipher": "aes-128-cbc",
+            "key": "current",
+            "plaintext": "Hello from Laravel",
+            "payload": "eyJpdiI6InJvbGx3NkdNbWMyN2lkYzhxNDNTWXc9PSIsInZhbHVlIjoiQjJDOFhEckw0TjM1OWRjbVRyUlE3Z1pLaE5ZVkNMUUNJRFM5a0Ezc2VhWT0iLCJtYWMiOiJjODQyZDc3NWZhZmNiMGEyZmYxMzRiOWEwMjhlYWNhODRjNmQzMzAyOThhNzZjMjM0ZWYyYjAwOGJlMTEzZWJkIiwidGFnIjoiIn0="
+        },
+        {
+            "name": "aes-128-cbc/utf8",
+            "cipher": "aes-128-cbc",
+            "key": "current",
+            "plaintext": "Türkçe: ğüşıöç İĞÜŞÖÇ, emoji 🚀",
+            "payload": "eyJpdiI6Imk5MlF3ZlJpVGRIalVTVFFSc25uUFE9PSIsInZhbHVlIjoiMTB0bWFGWUNyYnVLOU9XR09jcDJJcWt5OXhSM08zcUFvZmR5S29vUUZPMHVPNEpMV3dZQVJOOSt1U0hKWUdJdyIsIm1hYyI6IjRjOTViZDg5NzFmYTllYTI1ZWZhMjUyMzcwNDIzNzJmNzRlNDQ0MmFjNDdlYzI2ZjZlOTNjMjA3OTRlMTBkMWIiLCJ0YWciOiIifQ=="
+        },
+        {
+            "name": "aes-128-cbc/empty",
+            "cipher": "aes-128-cbc",
+            "key": "current",
+            "plaintext": "",
+            "payload": "eyJpdiI6ImxIb3pLaDgzaWtVdTBHVzhvNDQ3Y2c9PSIsInZhbHVlIjoiNXRHTU5LVkt2S2l0UFBOWHhZMFNkZz09IiwibWFjIjoiZmIxNjJkZjViNDZjZGQ5MmM2OGEwYjFkZmZmYzU4MTVlMzYyZTE4NDdkYTY1MDczZDc2ZGJjNDYxMzJmY2Q5ZiIsInRhZyI6IiJ9"
+        },
+        {
+            "name": "aes-128-cbc/json-like",
+            "cipher": "aes-128-cbc",
+            "key": "current",
+            "plaintext": "{\"a\":\"b/c\",\"d\":[1,2]}",
+            "payload": "eyJpdiI6IjhLdXJqN0FrRnYvcnB5b2Z3VkFIY3c9PSIsInZhbHVlIjoiNzE1MEpaZ3ZTZmZxTW4vZGJkc0svcU5YT3hqT3Y2bTFaUUw0VkZuOEx6bz0iLCJtYWMiOiJmYmNjNTdmODU3ODFjNmMxZWIwOTYwNzViYmE5YjJhNzllYTlkNjYwZjE5MjQwY2ZjODQ4ZmEyMzhmNzE2M2Y0IiwidGFnIjoiIn0="
+        },
+        {
+            "name": "aes-128-cbc/long",
+            "cipher": "aes-128-cbc",
+            "key": "current",
+            "plaintext": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "payload": "eyJpdiI6IkdBZlhpYitVc2srTGVjWjVDRVdlWFE9PSIsInZhbHVlIjoiOHBPVE1BUkpqRFRkaSs3azZhM0V0a0tJTjgrdXY0OG5RdGdKV3RBK1lsd1RHUHFla2JzZTVKbzY3QjlaTjNVTXhIVDV2WWhJSXNUWWxFekxpc1FhWWhYQTZMaXFsY0tDWFg2ZFJyT2ZvdFI3d0s2QkxNSkxHSDZNRVdNeXc2d1ZGVkE2Wno0RGxMRXNEMCtoVVp4c2syQmVjWWp2VmFLNVBDTzhWT2RHclFxTEI2c0NmRjk0MzFYTHNrUnQ1YjZOc0g2U29VV3BKUldFTWFaelFKMHJacHR3UjBNNzhmUTVpYWJrUGF0NUc5V0FEK29xMUIvdWdQYzVhbC9VOHVMV2ZRVXhuV0ZyYlREbkp5cGFwa3VPRk1ReUZoYmUxdDVack5mT24wdDU4ZExzVGNzWTRQMkI1N2E4VThZeGxDa2JhdWljK1NoNUx1S1BVSlhPRis1SXFEUlN5M0pvdFEzMVloOUdTSk1Ja20wQzZ3SW05Um9hUTBGYXgyRzlqWThCcTFCVndJRzNwaDhBYVdhOStNOXZyenBJdjVOODJGL2gxYmEwTUFmM1Jha3BCdlhHWDM3cys5VFVrWThtQ1BNcUh0VjUwNTRlNUREZEJ1UTY2Z0EvMEZObEhMR3gxdnMzelJ3WHVYQXcyZUpxbGVkQ0FvNkNoV1I0Y2NIMndkQnRjRVFtNW1PWDV1aG1ycDlLV2haeVJHNm9lRHJEV1hUV1A4Z2taYjJ5emtyMlVPODMwYnpKbVZ6cE8reVYxUUtTQ0s2T1RMamliNVA1M1hJZ25kZ0EzVGxNMlpOM3ZNY1JtazI2RDIrQ08wL1IvdUVVOG4yZ0MzNmFvK0FBZXdLbEJGaXp4Z1hpSlozZ1BUajl5azdPaFRlWnZDamVOR2FhMEpoakh3SWFmVy9IcytZdndEY0kwT2FERDdJV1FHSW5kcGEwaGU2R3dUcE9aeUg2SHR5SldyVUR3bXNzendsaldSbDh6enc2eE8rcGNEVFh5TXVJNVZ3Z25iOHorNDJzYXdBaXM4RVllelMrNXFJR0pUaGo3ejZtU2JvaUhaaEQ4L1Z0THhvMDJnU25EaHNoRGdmVVdBeERWQVNhMW9oU09CbVJHZ1REQ0lacFpYVytha29MeVFhaklpdG5IQkFFbUtLN0l1OU5veGZuZEdoVTB3MjIwaGswa01yZnJQZTBBdVByUURJdHFoRVY1aUpYa1duU3hqWERCTDFPN0h4U3hJZTdMTmNrNTRpaG9EaWQvMVRUZ2lRQ0JubXI3UGFNUE42UE1henVxaWZCdklnSkR2NWQyYkRrd1NIMzZBNlJ4MlRJTnkrSmlDRTFLSUI5Y1l5bVFlQzI1cjVsTldpdjI0d1BaNTJ2Yk5SNFNtZzFsVWZ5MHRObUpzU3k0UkI5SkpHQ1Rld1VSeW5iVTR0bEU2WGhXRlJtaXd6Y0oyb2lUVElrM3pKb0ZKbDRpQmFxTEFiTW9sZXhBSSttSDVtSWFVbm9qWERHU2xyc1NJT3FTTFlKVUpBUkhzR2pYcFdKTzl2L0ZkYmt0a1NiRDNNVEV5WkpCYmFoRE9qOW5mTEsxcW9DaDNpSHc3WU55ZXAxdkVNL2RVeGgyRjIvRkx4TzBiUXFBbUcyK1lwK2QyL2pZVzZaM0RaYW83dkhUZmpsQmZ5Nkd6SWxxa3U0UE9FaVFXdGI4QlRPRGNnRGRkaWwrbGpNL3RYRkRIaGFKSTJReVZFc2ZqMTB6Rk45UVRZR3Z2SFQ5aGNrV252UGdCaDlreUVFdDc2TkdEYkh3NU56L2tKV2R6blBhMmRqdTlUSElhVkxuNnRsUHU5cG13bjNOcmpzc1JibTRobz0iLCJtYWMiOiJhMDQ3NWE1ZjFiZmNiOThkM2RiZjU0MzEwY2IyMWRiZGQ4MjBlY2UzZWM0MjQ1YmY4NzllNWZlZjBjNDBmYWE5IiwidGFnIjoiIn0="
+        },
+        {
+            "name": "aes-128-cbc/rotated",
+            "cipher": "aes-128-cbc",
+            "key": "previous",
+            "plaintext": "encrypted before the key rotation",
+            "payload": "eyJpdiI6Im9GNHFlRFdoRjV0ZXNYMTcrTVJkR2c9PSIsInZhbHVlIjoiM2h4M0EwWXlKZ2hJMGRGVUNHOENNb1FsUjcvS0NoNkFNMGdQQncrKzlhM0xXakQ3N0gwUVl4US9VVDg2K01MVyIsIm1hYyI6ImUxOWI3MjZhNTgzNWNlMDdlYTVmNWMyYTg0Y2U2Yjg0ZjZmN2QzYTgzNGE5ZGI5OGNhMDA4ODdiYTdmODZiZDEiLCJ0YWciOiIifQ=="
+        },
+        {
+            "name": "aes-256-gcm/ascii",
+            "cipher": "aes-256-gcm",
+            "key": "current",
+            "plaintext": "Hello from Laravel",
+            "payload": "eyJpdiI6IlVYNkVXQTNmb2c0RnNnNGEiLCJ2YWx1ZSI6ImJEUytpOXp0WFMxSE5OL21QVHhJeklzdyIsIm1hYyI6IiIsInRhZyI6IlZoWm0xOElFWjdtd0s0Q2JobkhOR0E9PSJ9"
+        },
+        {
+            "name": "aes-256-gcm/utf8",
+            "cipher": "aes-256-gcm",
+            "key": "current",
+            "plaintext": "Türkçe: ğüşıöç İĞÜŞÖÇ, emoji 🚀",
+            "payload": "eyJpdiI6IkwvWitZVzVXdlNKTWdaajkiLCJ2YWx1ZSI6InNFM1czeHdkMjhuRjRoME9uWmloRWJRdS90YzAvTUtqZFgxYVN6NWovcmpxMjBwRzJkblo0M2x2dHAyejRvQT0iLCJtYWMiOiIiLCJ0YWciOiJKTXAySlVOYmNmbjVCYTRxcGtUUXZnPT0ifQ=="
+        },
+        {
+            "name": "aes-256-gcm/empty",
+            "cipher": "aes-256-gcm",
+            "key": "current",
+            "plaintext": "",
+            "payload": "eyJpdiI6IlhzSXRXSzBNYUtRdDZZYjEiLCJ2YWx1ZSI6IiIsIm1hYyI6IiIsInRhZyI6InRHZmVRUkp4QzJ0MFIyV0p4ZlFlWVE9PSJ9"
+        },
+        {
+            "name": "aes-256-gcm/json-like",
+            "cipher": "aes-256-gcm",
+            "key": "current",
+            "plaintext": "{\"a\":\"b/c\",\"d\":[1,2]}",
+            "payload": "eyJpdiI6Ik1NUGQreHl4c25tajhIQXciLCJ2YWx1ZSI6IklYdE1vTEl6YS9FNlcrSkRtQlBtMGQ2Y0RFVUsiLCJtYWMiOiIiLCJ0YWciOiJwVU9ieWZkQTRqWFA5YUkrVUR6VEZnPT0ifQ=="
+        },
+        {
+            "name": "aes-256-gcm/long",
+            "cipher": "aes-256-gcm",
+            "key": "current",
+            "plaintext": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "payload": "eyJpdiI6IkZXck5JR2xsT213UHdLNzciLCJ2YWx1ZSI6ImtmbVJsN0pQTE5YS21nMlpucDdhYzJQNmZHWFJKaUdFQ1dKaVVjNTNHK3p4REdNM3owYVFqdENZYVdIS0J0K2NxSFJDeDZ1dDRFeC9reE9TcnFTdUlacnVIVnFtU2ZvK1U2SHFzbithd1dYeUk2bzVtZ3I0ZWtYUHVMNlVLbzR5WFpzczlCUkg4VEliZ3ByL0U5VENNQUlGQ3BYSlBabmMwRTV3SDFuOWxoNWlJc3pXVHlyWlVlVnBpcExEdlJ1eGlqckFNMStDNHBnMGpodDY4clpBUFVVNjN0ZE9obGtBMGF4UWpDdnZYTDFrMHR3MHozN0pBVzJrRXNkekNpdGFNMFlzTGZPUFVjZXVoNEN5TEtOUmV5V3Rtb3NKOWozOTRDTmdFcnVlaXhqcXUvK1VvRW5sU3ZxVkNGNHQ3K0QwWmNFd3kyZjgxbk5IeDAyNkpWYVVRVkxFTFRSZXUzZU5mTDEydk4wQ05FZ1VVREhUUWhwajhOSForR3A3SDZpSlphZEt0R283cXkrTFoySDNxRWc1eURTdE9IMFlkOTVBWUVDU0h6M2I0dkorTXA4bUFWcXdyWlRlc0pCY2tqNm5GSnI2TkNmVUtydnB1Rm55c25OanlCeldEeW1VZ2ZCa3E2SC9HOFJibXErODlRaDZLa0pVR0Nyd243bkxYVW9FMlFBbUJKS0tlZm1WUHVXanZJdmVqcjdQVWpGZjgrL2o5SFE2MjRTdTNRWUlyMnMyY2ZQNGpsbTVjM3hvYTJmL3A2NFFicXdSZVB1NFovK2NhZllyYTZEQ0d3REplMDBTRDBGNWdaSm9zaUFjYXcrcklMVGF0MkNVS0xmVnZYNmNNb29WdjJwY0pVVWQ0alpZTHhybk9NUyszU3U3b1ZSTnNWZ1RGVTYvcmZQSTVvYzFFOHlGTjNEY2ZnN0htVHJlU2hqckZMWStBZVNRaXFRdTg5QUdMa1BURms0WS8ra3VBTmFwVlY1OXp5Wm91UkI3QUgwNCtybzkwSjVQN0pUdmFGQi9DTzlsSk0rZWN4dFduQWQrQXZHVXNkYTVSV2ZpSTZyTG4yRTFzWU55ODRac1BzOTU3Vk5LcFYvQWhwTnBPN2pSeXlwc3k4eW84enREdWlmN2JMNzRGWXFxV2U3ZVliSUhYVE1TdGRycWtSdmoyVzlmSHhxNUNzMDB0NkIvbW1DZU5oTjhiMTBuOWU1YVZNaUcwRm1NUjJocEx2a0NrVGYzWWQvRi9GZ044ekNhV0FYTzdPVkYzMWtRR1NvcllPY0hLaWRoNFE2ZDloeG0xRml6MVhrWnlDYVJEK241L0k3aUduVk9vT0pxcG94enhNTm10a3kxcU1udFhGeGhZR1p6dXVoYUc3emdwdVZOMFhJaTZnV1NWT1diWHF1RFZJSVVXSUJKNHhCVVRtVlZBK3FkMkE2djRuS0ZSV2JMSlJ0aEhYbWEzc3BGSk5SVUlIb1ZoK3ZuNXRSSWVSelJlazd2QnB6YlluQXU3RXlON3NHSytsVFZPMUg2T1ZjZUNaUTVKWUVoaUVPTEZzc3Iyam0xTWg0ZGtVMEVDalpUMDgrWUloWkR0UWVISk56UVYxd3JTbHBGT2JOdUhzM1ZON3ZWRVEyOVI3MjBMbHBrbjl6VmJYb01uWDBwbTkzclgrY1UrTE1rUDFqSURvSDJRWit0UWZyYXpVT1hQMDRLWk1sVHV5Mm1PeExqQzYwbUpQM0F5dlUwQ2t5WFJBS2ZyVEZIU3NFSGJBOXRHbGhyN1pmaE1pL0pOeTJnaFl5T0RsaUdEMUViZnJKVFo4STdrN2wzK3c9PSIsIm1hYyI6IiIsInRhZyI6IlcrM011SmtMem9wOEZDOTFFK09vOUE9PSJ9"
+        },
+        {
+            "name": "aes-256-gcm/rotated",
+            "cipher": "aes-256-gcm",
+            "key": "previous",
+            "plaintext": "encrypted before the key rotation",
+            "payload": "eyJpdiI6ImpSNllOaDNSeENEdTVqYy8iLCJ2YWx1ZSI6ImtkMWdmV3lFNFQydFlUZFUzcHJ4cWtKVmM4ODFSZ25OanVEZkU2WWNhbUllIiwibWFjIjoiIiwidGFnIjoiR1FkODJuVzJZVXd3REhLcjhsUWJCQT09In0="
+        },
+        {
+            "name": "aes-128-gcm/ascii",
+            "cipher": "aes-128-gcm",
+            "key": "current",
+            "plaintext": "Hello from Laravel",
+            "payload": "eyJpdiI6ImNmSmJMYXZyNThWMllyMm4iLCJ2YWx1ZSI6IlJxVVFCL2VoaFRKWHVxT1FxUzJiNlFJViIsIm1hYyI6IiIsInRhZyI6IkhHRWQ2TFdzM3lsVFcyY1doeGNHaUE9PSJ9"
+        },
+        {
+            "name": "aes-128-gcm/utf8",
+            "cipher": "aes-128-gcm",
+            "key": "current",
+            "plaintext": "Türkçe: ğüşıöç İĞÜŞÖÇ, emoji 🚀",
+            "payload": "eyJpdiI6IjVXQmx4RlNnNm1BR2x0ck8iLCJ2YWx1ZSI6IlhJODRJYWhKT0FaaTlwTjBLWWhEVVV3cFZQOFRyNm9CMWcvaDQ3WUV5ekRVTUVhYzExN3Zqa1NYaUdwT0JQST0iLCJtYWMiOiIiLCJ0YWciOiJ4SVhEWEpWRThWNWVURTVDSSt6R1Z3PT0ifQ=="
+        },
+        {
+            "name": "aes-128-gcm/empty",
+            "cipher": "aes-128-gcm",
+            "key": "current",
+            "plaintext": "",
+            "payload": "eyJpdiI6IlQ0UjU5VHU2ZjY4aEtrN2oiLCJ2YWx1ZSI6IiIsIm1hYyI6IiIsInRhZyI6Ik9qQzdMaktNV3IyZGpEdzRCczhBaXc9PSJ9"
+        },
+        {
+            "name": "aes-128-gcm/json-like",
+            "cipher": "aes-128-gcm",
+            "key": "current",
+            "plaintext": "{\"a\":\"b/c\",\"d\":[1,2]}",
+            "payload": "eyJpdiI6IjBRUFVaSWdubWl5aERiTm4iLCJ2YWx1ZSI6InRXcEtlcXo2aStwcUZ2WjVncC9JV2JNa1pESmEiLCJtYWMiOiIiLCJ0YWciOiJScXkvQTE1VzhodVJQcWhqdXRFTkVRPT0ifQ=="
+        },
+        {
+            "name": "aes-128-gcm/long",
+            "cipher": "aes-128-gcm",
+            "key": "current",
+            "plaintext": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "payload": "eyJpdiI6ImI0Wk9xWVVGakNiR3VJankiLCJ2YWx1ZSI6Iis3ZXdFWjdDclUrUERKM0g3Q3J6THFsd3JiTzdRNnBaWFl2amo4QTQzQS9SM1JtU2NLekpRdkV4ZzZCTyt0RGlzRTdBRS9ldG03aTRlbUxSMU45SmR6RGYrTEVYdkRPSEsvbkU5djNzRWd1b1FLY0Q0LzAxanoycnNXUTg5b0F3Z0U0UHZEeXNZbktUeDdlZGNpQ3BLVWRHVnpHcFF6em5wSU1sb1VZQjg2ZHIwMnRtZk5LNTVYWWhPTmJ4aC9ZY01palQvU0x5STJVcVJnSkJiYmMwT3J0bWdpR2oxYnh2NVhBRTV5cHRQRkR1RFZ1bHdKc1MvR2JTY2ZMMlVmV1dQMDB3UEVmSDdVdzlYSXdNTzNZZ1liRXlIaGVMRDAvMkVnb2JjL1FtMHJXS09Pd2VlNEoxaFF0L1daNXJKVWczRFdxL1oxMXhpMEZEaFNiSEltUEI1dkRwRHVMQkRZVW1VeFprTUdzYWpuVXQreXU0ZkhyNGIvS2dvSkhkZ1hHSUVWaThGbUYvYUMzbk1OVVNzeUIzb1A5Sm9OV1p2aEVJZndTSXNtRnJLVW0zYjJsYmd4V2kva2p6cEQxRW02N3VHRE9NNVlucFJmcmhVVGp1Rnk3Ui9sYUpiQy81YlBlcG1KWHZLM1JRbkFFR0dHd0FGc3VTNFhZeHFIcnJUaFlCTzNMZ05EOTV1SW1LUGx3OUdVQ1JKUDA1dzhkYUpCaTRYbmRINzBZWG9yUk9LeUZreWhOTFR5STMvbUhjT1o3N2ppTTQ5YnVKbGRXbDdDTVFsNCtoUzZrWE54ZDhJZkxJamlQeGRNUDBHa1psNTNmRVV4d1E4Vm9nejhsV0N3QTNORHhQY1lXNEhFM3AwVGlOaFZuRTNzZ2xsVDBpWXBHR1lSRm5halVUeEpOSFJvRWFsMTJOc3ZVT2IzeTh5dGk2TnFnN0g3TU1yU29vS0E1L250VVp2eVRYak00RDBzZFZHQ1lFVERSMFZhVktibVI0RmZlV2RzQ1podEZVV2ptNGRZektPR2x1c3l1dXFnZG04LzFQRGZPZFBha0liUlZiRGRPYXpsSmhWZ1VyM0RJaTlKK0VVcVdCNVZDc1NZcU9YQUtuWFdOVU9HSTlnT0xybVIyUStRRGEzb0VrazcxcGRuZ2kxRndLb0k4c3ZjZXh0LzdpcTBDS29YUlZ2VE9VMnFRL1d0dUZ5ZUxJbmtpUUlFWVdDeHl3Sk51ZFZuMVBDMnZmSjd2alIrQUxsbW1nUFRjeEU3aVArd0s4N09rcGtrOFJua3VFaFgrRjk2SnA3Z1FHbmtGZG9DRVYrc2xDMVRqQitXeE0rUHEzalI5ejg3N1BtamFJZ2N6enJRbEdFbjBBQnBmWFNrU1dKYzIyMG9GM3QzVDNIajB5YStNc3prdjArVHFRd2RXNmNOVWZqeVpCcytVeFZlTXg0anNLazBrUDZLeVlXNzB6UW1HQ1ZIZDBuY3J2dTdQS24yYmtveHZuL2FZbWNXQWJ3RExHei85SXd0NVZCSkM0aWwzUHh0TmpXN3ZvTzJGTTFFeDNqMjhQYVpuRTZxbzA1YTdCVnl4SDBXQWd2K0FKZkRFL2ZDZGkvMWpmVzNLbW9QTCtZdXhCVTB3d2hiR1lUQjI3aDRPam9JWmI1MEwrc3RLUVR4d3h6L2xRQmpiZVJickxnc3lJdHdrUmNWS1M2VDJjRjQwZ25QcWpTK0tHaDkrdlNrWDcxcUFEdmQ5bzYydXZXWmsrc1BGdUJsQzJaR09IdWVNUnVDaUR6S3VNdkdjeFVWQmZyajV5emEvcHVwV3NXbVlCSUE9PSIsIm1hYyI6IiIsInRhZyI6Ik5FcXgrcldPck9aU2dTRVkvcFgrbmc9PSJ9"
+        },
+        {
+            "name": "aes-128-gcm/rotated",
+            "cipher": "aes-128-gcm",
+            "key": "previous",
+            "plaintext": "encrypted before the key rotation",
+            "payload": "eyJpdiI6IlUrc0lEbVZRaFN0bWs3Tk4iLCJ2YWx1ZSI6ImtnMmp3MVdna01MeHQ3UnhFam1GR0pGUzRVM29HZXExc1lqUHQvRXVEUnNZIiwibWFjIjoiIiwidGFnIjoic2NJUkQvS1VkWUtabFp5MTZkTVZ1UT09In0="
+        }
+    ],
+    "values": [
+        {
+            "name": "encrypt-array",
+            "cipher": "aes-256-cbc",
+            "format": "php-serialize",
+            "value": {
+                "user_id": 42,
+                "roles": [
+                    "admin",
+                    "editor"
+                ]
+            },
+            "payload": "eyJpdiI6IjFsMVFKSzdUY1BHSExYVVZ1cE1UaEE9PSIsInZhbHVlIjoicU9UWUJ2Y285SnF2d0ttSkpJTWRLa0dTOWxFcVA3c3NTQ0diejNYRy9OTjlCUTJsaHRlOG4wK1ZER0xETmFubUpQRDl1WGRmSWgyQnJzYTFSUWZ0UXhLMUN1czNlb2ZKaFlXYno4Qm9HQzg9IiwibWFjIjoiYWMxYjU1ZjI5MzM2NjBjMzIzNjJlZDFlNTAxNWIwOTM1MTE5NWM4NGRiZDA3NmEyMGYxNWMzZjI3NzM1ZjQyYyIsInRhZyI6IiJ9"
+        },
+        {
+            "name": "encrypt-string",
+            "cipher": "aes-256-cbc",
+            "format": "php-serialize",
+            "value": "hello",
+            "payload": "eyJpdiI6IlpDM3hOR3VrNkRjSW1XNmVjNHR6SlE9PSIsInZhbHVlIjoiWkFqUEt6UE5GU1Z5WE1wbVVLVFBhdz09IiwibWFjIjoiY2NhY2E4YjAxM2IyNjUyMTc3NTgwMGVmYTAyMzdkYjE3Y2I5YjZmMWJiNGMzMjAxNjg2MDQ4NzViYzgwMGE1OSIsInRhZyI6IiJ9"
+        },
+        {
+            "name": "encryptString-json",
+            "cipher": "aes-256-cbc",
+            "format": "json",
+            "value": {
+                "user_id": 42,
+                "roles": [
+                    "admin",
+                    "editor"
+                ]
+            },
+            "payload": "eyJpdiI6ImNVRG9SMGNJajlmWGxNZmFqUGdWelE9PSIsInZhbHVlIjoiYjA0eDB0NzVxRTEvOTVKMWtHTllLSDRVYjJUbGhXN3BBczJGQ2tyNGJoYWtKWklyTzNRZCswOXI2SnNsMXYwbyIsIm1hYyI6IjVkZGJiYWVlOWRjZWFlMjlhOWZiMGI5ODI4YTIzZjcwYjhlZjAzYTIxODMyYTg4ZmNiZjk1MDc4NGUwZTQ3OGUiLCJ0YWciOiIifQ=="
+        }
+    ]
+}

@@ -1,0 +1,6 @@
+# The repository ignores .env.* and composer.lock; this example commits both.
+!.env.example
+!composer.lock
+/vendor/
+/database/*.sqlite
+/.phpunit.cache/

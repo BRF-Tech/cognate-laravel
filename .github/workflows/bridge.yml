@@ -1,0 +1,152 @@
+name: Bridge
+
+# The PHP bridge (docs/bridge.md): the example app's PHP tests, the freshness of the schema
+# fixture, the generated clients and the generated adapters, and the end-to-end run of both apps
+# over TCP and a Unix socket (calls, adapter_call, http_forward, tenant_context, acting_as, files,
+# queued calls and callbacks). The `packages` job runs the package matrix (examples/packages):
+# common Composer packages, each called from Rust. The workspace's Rust tests (HttpBridge,
+# PhpUser, the callback routes, the generators' golden tests) run in ci.yml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'crates/phrust/**'
+      - 'crates/phrust-bridge-gen/**'
+      - 'crates/cargo-phrust/**'
+      - 'php/src/**'
+      - 'examples/medialibrary/**'
+      - 'examples/packages/**'
+      - 'composer.json'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/bridge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    name: bridge (Laravel ${{ matrix.laravel }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - laravel: '12'
+            php: '8.3'
+          - laravel: '13'
+            php: '8.4'
+    env:
+      # PHP 8.5; 1.14.0 ships PHP 8.6, which Laravel 12 doesn't run on (see e2e.sh).
+      FRANKENPHP_VERSION: '1.13.6'
+      FRANKENPHP_SHA256: 'f0639ab1cdb0dd8c311c1d37b3278952b3c2b328106e09672b23f344f01d110a' # frankenphp-linux-x86_64 v1.13.6 (release asset digest)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+          coverage: none
+          extensions: pdo_sqlite, sqlite3, fileinfo, gd, curl
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            examples/medialibrary/rust/target
+          key: bridge-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'examples/medialibrary/rust/Cargo.lock') }}
+          restore-keys: bridge-${{ runner.os }}-
+
+      - name: Lint the bridge's PHP
+        run: find php/src/Bridge -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Install the example app (Laravel ${{ matrix.laravel }})
+        working-directory: examples/medialibrary/php
+        run: |
+          if [ "${{ matrix.laravel }}" = "13" ]; then
+            composer install --no-interaction --no-progress --prefer-dist
+          else
+            composer update --no-interaction --no-progress --prefer-dist --with-all-dependencies --with "laravel/framework:${{ matrix.laravel }}.*"
+          fi
+          php artisan --version
+
+      - name: PHP tests (security, calls, identity, signature vectors)
+        working-directory: examples/medialibrary/php
+        run: vendor/bin/phpunit
+
+      - name: The schema fixture is up to date
+        working-directory: examples/medialibrary/php
+        run: |
+          php artisan phrust:schema --output "$RUNNER_TEMP/schema.json"
+          diff -u ../../../crates/phrust-bridge-gen/tests/fixtures/medialibrary.schema.json "$RUNNER_TEMP/schema.json"
+
+      - name: The example's generated clients are up to date
+        run: cargo run -q -p cargo-phrust -- phrust bridge generate --schema "$RUNNER_TEMP/schema.json" --out examples/medialibrary/rust/src/php --check
+
+      - name: The example's generated adapters are up to date (adapter_call)
+        run: cargo run -q -p cargo-phrust -- phrust bridge adapters --manifest examples/medialibrary/phrust/bridge-adapters.json --out examples/medialibrary/php/app/Phrust/Adapters --check
+
+      - name: The phrust crate with every feature (the PostgreSQL context connection)
+        run: |
+          cargo clippy -p phrust --all-features --all-targets -- -D warnings
+          cargo test -p phrust --all-features
+
+      - name: The example's Rust app
+        run: |
+          cargo fmt --manifest-path examples/medialibrary/rust/Cargo.toml --check
+          cargo clippy --manifest-path examples/medialibrary/rust/Cargo.toml --all-targets -- -D warnings
+
+      - name: End to end (artisan serve on TCP, FrankenPHP on a Unix socket)
+        run: bash examples/medialibrary/e2e.sh
+
+  packages:
+    name: package matrix (Laravel 13, PHP 8.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer
+          coverage: none
+          extensions: pdo_sqlite, sqlite3, fileinfo, gd, zip, curl
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            examples/packages/rust/target
+          key: packages-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'examples/packages/rust/Cargo.lock') }}
+          restore-keys: packages-${{ runner.os }}-
+
+      - name: Install the package matrix app
+        working-directory: examples/packages/php
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: The generated adapters and clients are up to date
+        run: |
+          cargo run -q -p cargo-phrust -- phrust bridge adapters --manifest examples/packages/phrust/bridge-adapters.json --out examples/packages/php/app/Phrust/Adapters --check
+          (cd examples/packages/php && php artisan phrust:schema --output "$RUNNER_TEMP/packages-schema.json")
+          cargo run -q -p cargo-phrust -- phrust bridge generate --schema "$RUNNER_TEMP/packages-schema.json" --out examples/packages/rust/src/php --check
+
+      - name: The package matrix's Rust app
+        run: |
+          cargo fmt --manifest-path examples/packages/rust/Cargo.toml --check
+          cargo clippy --manifest-path examples/packages/rust/Cargo.toml --all-targets -- -D warnings
+
+      - name: End to end (every package from Rust)
+        run: bash examples/packages/e2e.sh

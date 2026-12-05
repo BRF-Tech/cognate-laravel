@@ -1,0 +1,84 @@
+{
+  "producer": {
+    "side": "rust",
+    "framework": "laravel-rust",
+    "version": "0.1.4",
+    "runtime": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "sessions": [
+    {
+      "variant": "json",
+      "serialization": "json",
+      "encrypted": false,
+      "directory": "sessions/json",
+      "id": "GMBOToXMS5XNhe5bWgiYxHpYbXVtQ87SH3CTyCzu",
+      "set_cookie": "laravel_session=eyJpdiI6InBXUmMzRHRjRDdsLzRid1pTd0hlWVE9PSIsInZhbHVlIjoiZys2VWtGbXJuNVZmV29OZTdFL3pRU3o2RmZIRkI3dVZkdzlGN3FzNENSVTE2dkNtcGFJdDNPd3A2b2dkS09mbng0L044Tit0ZXh4YXdhbkU4L0xDTkEvL3pzZkhKVjZRSGVrS0Y0Ykt5VFI4K0JhelpLOHFaODNjSTBicHZ3ZksiLCJtYWMiOiJhZDQxMDAyNjNjMDg5MmZkNjM1ZDg1OTNlNDI2NmVlMGJmOTZiNjk1ZmQ5OTkxZmRmYjNlYzU2OTU0ZTdiMTJlIiwidGFnIjoiIn0%3D; HttpOnly; SameSite=Lax; Path=/; Max-Age=7200",
+      "attributes": {
+        "_token": "pMSeD4YnZW1ibn1gfJmUDZkweXlhMyH05Vb61yQp",
+        "theme": "dark",
+        "cart": {
+          "items": [
+            1,
+            2,
+            3
+          ]
+        },
+        "_auth": {
+          "web": {
+            "id": 42,
+            "fingerprint": "placeholder"
+          }
+        },
+        "status": "Saved!",
+        "_flash": {
+          "new": [],
+          "old": [
+            "status"
+          ]
+        },
+        "_previous": {
+          "url": "http://localhost/session/write"
+        }
+      },
+      "user_id": 42,
+      "user_key": "_auth.web.id"
+    },
+    {
+      "variant": "json-encrypted",
+      "serialization": "json",
+      "encrypted": true,
+      "directory": "sessions/json-encrypted",
+      "id": "1iNgTvqxb44LvfnzAyi8WYjYxxEASXEAbOIW52XM",
+      "set_cookie": "laravel_session=eyJpdiI6IkdDOVRrcmRJN2R0OE1vcythcXJxcVE9PSIsInZhbHVlIjoiSnNGV0lFUkU2TWNSNmVBRk0zSVVNTjREeUxmb3NZQ2c4d1RHSHREVHFGL3Q3UFBVeDVHOEFUbFBjNWtJT29BbjhlSWtLWGcyaDVVOTdFU1lDc0x2Z2MwTTJGL1RGbU5YOHhBd0YzUSttd0t1NzdBemZaZFNlYUIxZ25vTlEvS0YiLCJtYWMiOiI5YWU5NDg0ODZiZGQ0NTY0M2QzYTZhMGQ5OTAyMzVmY2ZlZDgxYmZkZDEzOWYxYmZkMjVlMDQ5NTU1MzIxY2NiIiwidGFnIjoiIn0%3D; HttpOnly; SameSite=Lax; Path=/; Max-Age=7200",
+      "attributes": {
+        "_token": "dbHPD9QtPIlhzN2ZIQhT0kxZgGHaM7Q6RTu0aOcN",
+        "theme": "dark",
+        "cart": {
+          "items": [
+            1,
+            2,
+            3
+          ]
+        },
+        "_auth": {
+          "web": {
+            "id": 42,
+            "fingerprint": "placeholder"
+          }
+        },
+        "status": "Saved!",
+        "_flash": {
+          "new": [],
+          "old": [
+            "status"
+          ]
+        },
+        "_previous": {
+          "url": "http://localhost/session/write"
+        }
+      },
+      "user_id": 42,
+      "user_key": "_auth.web.id"
+    }
+  ]
+}

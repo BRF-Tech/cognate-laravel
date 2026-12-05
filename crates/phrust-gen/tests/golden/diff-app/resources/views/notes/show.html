@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="request-id" content="{{ (nonce)|php }}">
+    <title>{{ (note.title)|php }}</title>
+</head>
+<body>
+    <h1>{{ (note.title)|php }}</h1>
+    <p class="body">{{ (note.body)|php }}</p>
+    <p class="meta">Created {{ ((note.created_at)|php_iso8601)|php }} by {{ ((note.user.name if (note.user.name is defined and note.user.name is not none) else "nobody"))|php }}</p>
+</body>
+</html>{{ "\n" }}

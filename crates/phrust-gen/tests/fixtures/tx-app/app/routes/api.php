@@ -1,0 +1,11 @@
+<?php
+
+use App\Http\Controllers\OrderController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('orders/{number}/{total}', [OrderController::class, 'store']);
+Route::post('orders/{order}/confirm', [OrderController::class, 'confirm']);
+Route::post('orders/{order}/bill', [OrderController::class, 'bill']);
+Route::post('orders/{order}/ship', [OrderController::class, 'ship']);
+Route::post('orders/{order}/revise', [OrderController::class, 'revise']);
+Route::post('orders/{number}/reopen', [OrderController::class, 'reopen']);

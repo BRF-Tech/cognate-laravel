@@ -1,0 +1,52 @@
+{
+    "producer": {
+        "side": "php",
+        "framework": "illuminate/encryption",
+        "version": "v13.45.0",
+        "runtime": "PHP 8.4.22"
+    },
+    "hashes": [
+        {
+            "name": "bcrypt-12",
+            "algorithm": "bcrypt",
+            "rounds": 12,
+            "password": "correct horse battery staple",
+            "hash": "$2y$12$LnYClrxx9hsB2v7UkQ0XFOO3YJUyRdUyrnIXdxAQXADihfC351hv."
+        },
+        {
+            "name": "bcrypt-12-unicode",
+            "algorithm": "bcrypt",
+            "rounds": 12,
+            "password": "Türkçe parola ğüşıöç",
+            "hash": "$2y$12$y3wh4IOgNz/eiPbFDhJPfOYbdkWiG0cXh5oyOpO/sokFah7.WfmEm"
+        },
+        {
+            "name": "bcrypt-10",
+            "algorithm": "bcrypt",
+            "rounds": 10,
+            "password": "correct horse battery staple",
+            "hash": "$2y$10$wJcZAbyzooE31BWw3.I7AO1aQW/4ZNfk/PTuNnatyXxgcF3Um2522"
+        },
+        {
+            "name": "bcrypt-10-long-password",
+            "algorithm": "bcrypt",
+            "rounds": 10,
+            "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "hash": "$2y$10$iuULqR/nlExy1qmI9/vyzOl55cVkNpM.Bi.8P.CofoXJPaZOHFfLW"
+        },
+        {
+            "name": "argon2i",
+            "algorithm": "argon2i",
+            "rounds": null,
+            "password": "correct horse battery staple",
+            "hash": "$argon2i$v=19$m=1024,t=2,p=2$a215d21SS0I3d0kyVmY1VA$JLW84RhcHOH2udODliMQQqRuWKiZ7h36stOo4T2eSNI"
+        },
+        {
+            "name": "argon2id",
+            "algorithm": "argon2id",
+            "rounds": null,
+            "password": "correct horse battery staple",
+            "hash": "$argon2id$v=19$m=1024,t=2,p=2$blcyc1BTSEIybVducEFHSQ$KsQu6/WSoe3EmjC0+v3A/G2FSXL1pu6yPRKgS2e1Ghs"
+        }
+    ]
+}

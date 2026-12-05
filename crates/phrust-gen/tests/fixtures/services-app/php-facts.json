@@ -1,0 +1,21 @@
+{
+    "schema": "phrust.php-facts/1",
+    "generated_at": "2026-12-02T00:00:00Z",
+    "generator": {
+        "package": "brf-tech/phrust",
+        "version": "0.0.1"
+    },
+    "app_root": "crates/phrust-gen/tests/fixtures/services-app/app",
+    "types": {
+        "models": []
+    },
+    "laravel": {
+        "routes": [],
+        "models": []
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": []
+}
