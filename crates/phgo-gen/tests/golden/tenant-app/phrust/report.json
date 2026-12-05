@@ -1,0 +1,522 @@
+{
+  "schema": "phrust.generate/1",
+  "generator": {
+    "name": "phrust-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-go-0.2",
+    "laravel_rust": "go.laravel.com v0.2.0"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "phrust.php-facts/1",
+      "generated_at": "2026-12-03T00:00:00Z"
+    },
+    "database": {
+      "driver": "pgsql",
+      "schemas": [
+        "public",
+        "tenant_sample"
+      ],
+      "tables": 4,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 24,
+    "by_status": {
+      "generated": 13,
+      "partial": 11
+    },
+    "by_kind": {
+      "config": {
+        "partial": 2
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 2,
+        "partial": 3
+      },
+      "job": {
+        "partial": 1
+      },
+      "middleware": {
+        "generated": 3
+      },
+      "migration": {
+        "partial": 1
+      },
+      "model": {
+        "generated": 4
+      },
+      "route": {
+        "generated": 2,
+        "partial": 3
+      },
+      "service": {
+        "generated": 1
+      }
+    }
+  },
+  "routes": {
+    "total": 5,
+    "registered": 5,
+    "complete": 4,
+    "body_only": 0,
+    "stub_categories": {
+      "guard prefix": 1
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 11,
+    "methods_translated": 10,
+    "expressions_total": 259,
+    "expressions_translated": 257
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\AccessKey",
+      "status": "generated",
+      "file": "models/access_key.go",
+      "source": "app/Models/AccessKey.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\KeyIndex",
+      "status": "generated",
+      "file": "models/key_index.go",
+      "source": "app/Models/KeyIndex.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Note",
+      "status": "generated",
+      "file": "models/note.go",
+      "source": "app/Models/Note.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Tenant",
+      "status": "generated",
+      "file": "models/tenant.go",
+      "source": "app/Models/Tenant.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "partial",
+      "reasons": [
+        "`tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+      ],
+      "file": "database/migrations/migrations.go",
+      "details": {
+        "tables": 2,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:queue",
+      "status": "partial",
+      "reasons": [
+        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/queue.php"
+    },
+    {
+      "kind": "config",
+      "id": "config:tenancy",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/tenancy.php",
+      "details": {
+        "constants": 2,
+        "settings": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/boards/{tenant}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/NoteController.php:35",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/boards/{tenant}",
+        "php": "App\\Http\\Controllers\\NoteController@board"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/notes",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/NoteController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/notes",
+        "php": "App\\Http\\Controllers\\NoteController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/central/notes/{id}/seen",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/NoteController.php:46",
+          "evidence": "AppS::Dispatch"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/NoteController.php:34",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/central/notes/{id}/seen",
+        "php": "App\\Http\\Controllers\\NoteController@seenCentral"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/notes/{id}/archive",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/NoteController.php:15",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/v1/notes/{id}/archive",
+        "php": "App\\Http\\Controllers\\NoteController@archive"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/notes/{id}/seen",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/NoteController.php:27",
+          "evidence": "AppS::Dispatch"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/NoteController.php:26",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/notes/{id}/seen",
+        "php": "App\\Http\\Controllers\\NoteController@seen"
+      }
+    },
+    {
+      "kind": "middleware",
+      "id": "middleware:App\\Http\\Middleware\\StampNoteTitles",
+      "status": "generated",
+      "reasons": [
+        "`handle()` translated"
+      ],
+      "file": "handlers/middleware.go",
+      "source": "app/Http/Middleware/StampNoteTitles.php:18"
+    },
+    {
+      "kind": "middleware",
+      "id": "middleware:App\\Http\\Middleware\\TenantFromAccessKey",
+      "status": "generated",
+      "reasons": [
+        "`handle()` translated"
+      ],
+      "bridged": [
+        {
+          "strategy": "tenant_context",
+          "construct": "tenancy()->initialize()",
+          "location": "app/Http/Middleware/TenantFromAccessKey.php:15",
+          "how": "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `phrust-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`phrust::context_connection`)"
+        }
+      ],
+      "file": "handlers/middleware.go",
+      "source": "app/Http/Middleware/TenantFromAccessKey.php:15"
+    },
+    {
+      "kind": "middleware",
+      "id": "middleware:App\\Http\\Middleware\\TenantFromSignedToken",
+      "status": "generated",
+      "reasons": [
+        "`handle()` translated"
+      ],
+      "bridged": [
+        {
+          "strategy": "tenant_context",
+          "construct": "tenancy()->initialize()",
+          "location": "app/Http/Middleware/TenantFromSignedToken.php:16",
+          "how": "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `phrust-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`phrust::context_connection`)"
+        }
+      ],
+      "file": "handlers/middleware.go",
+      "source": "app/Http/Middleware/TenantFromSignedToken.php:16"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@archive",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/NoteController.php:21 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->delete()",
+          "location": "app/Http/Controllers/NoteController.php:21",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/note_controller.go",
+      "source": "app/Http/Controllers/NoteController.php:16",
+      "details": {
+        "cut": "app/Http/Controllers/NoteController.php:21",
+        "cut_reason": "write",
+        "expressions": 13,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@board",
+      "status": "generated",
+      "file": "handlers/note_controller.go",
+      "source": "app/Http/Controllers/NoteController.php:35",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@index",
+      "status": "generated",
+      "file": "handlers/note_controller.go",
+      "source": "app/Http/Controllers/NoteController.php:11",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@seen",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/NoteController.php:27",
+          "evidence": "AppS::Dispatch"
+        }
+      ],
+      "file": "handlers/note_controller.go",
+      "source": "app/Http/Controllers/NoteController.php:27",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@seenCentral",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/NoteController.php:46",
+          "evidence": "AppS::Dispatch"
+        }
+      ],
+      "file": "handlers/note_controller.go",
+      "source": "app/Http/Controllers/NoteController.php:46",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "job",
+      "id": "job:App\\Jobs\\MarkNoteSeen",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: queued jobs",
+          "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "app/Jobs/MarkNoteSeen.php:13"
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\SignedTokens",
+      "status": "generated",
+      "file": "services/support.go",
+      "source": "app/Support/SignedTokens.php:8",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "php/errors.go",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 1
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "php/errors.go",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: an app-level statement (body_app)",
+      "count": 4,
+      "first": "app/Http/Controllers/NoteController.php:46"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: config sections",
+      "count": 2,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "->delete()",
+      "count": 1,
+      "first": "app/Http/Controllers/NoteController.php:21"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: queued jobs",
+      "count": 1,
+      "first": null
+    }
+  ],
+  "bridge": {
+    "by_strategy": {
+      "tenant_context": 2
+    },
+    "by_package": {
+      "tenant_context": {
+        "tenancy()->initialize()": 2
+      }
+    },
+    "wired": {
+      "tenant_context": 2
+    },
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

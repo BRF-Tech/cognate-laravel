@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="{{out (php (strReplace (locale) "_" "-"))}}">
+<head><title>{{out (php (trans "messages.nested.title"))}}</title></head>
+<body>
+    <h1>{{out (php (trans "messages.welcome" (dict "name" (get $ "user"))))}}</h1>
+    <p>{{out (php (trans "Good morning, :name" (dict "name" (get $ "user"))))}}</p>
+    <p>{{out (php (trans "messages.quote"))}}</p>
+    <p>{{out (php (transChoice "messages.items" (get $ "n")))}}</p>
+    <p>{{out (php (transChoice "messages.apples" (get $ "n") (list) "en"))}}</p>
+    {{if (jtruthy (phpTruthy (jeq (locale) (php "tr"))))}}    <p>{{out (php (trans "Hello"))}}</p>
+    {{end}}</body>
+</html>

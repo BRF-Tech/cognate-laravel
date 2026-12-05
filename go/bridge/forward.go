@@ -1,0 +1,458 @@
+package bridge
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+)
+
+// ClientInfo is who sent a forwarded request, as the app sees it (behind trusted proxies, what
+// they report). PHP takes the client's address, scheme and host only from here, signed.
+type ClientInfo struct {
+	// IP is the client's address.
+	IP string
+	// Secure is whether the client used HTTPS.
+	Secure bool
+	// Host is the host the client asked for, with a port when it isn't the scheme's default.
+	Host string
+}
+
+// ForwardReplay is a differential-test replay (cargo phrust diff) that the app checked and
+// passes on to PHP in the signed envelope, never as a header. Set it with [WithReplay] only
+// after the checks PHP's own replay shim makes; a production request never carries one.
+type ForwardReplay struct {
+	// ActAs is X-Phrust-Act-As: "<guard>:<id>".
+	ActAs *string `json:"act_as"`
+	// Config is X-Phrust-Config, as text.
+	Config *string `json:"config,omitempty"`
+	// HTTPFakes is X-Phrust-Http-Fakes, as text.
+	HTTPFakes *string `json:"http_fakes,omitempty"`
+	// Now is X-Phrust-Now: an ISO 8601 time.
+	Now *string `json:"now"`
+	// Token is X-Phrust-Replay-Token.
+	Token string `json:"token"`
+}
+
+type replayKey struct{}
+
+// WithReplay returns ctx whose forwarded requests carry replay in their envelope.
+func WithReplay(ctx context.Context, replay *ForwardReplay) context.Context {
+	return context.WithValue(ctx, replayKey{}, replay)
+}
+
+// forwardEnvelope is the X-Phrust-Forward envelope, its keys in sorted order.
+type forwardEnvelope struct {
+	Context map[string]string `json:"context"`
+	For     string            `json:"for"`
+	Host    string            `json:"host"`
+	Length  *int64            `json:"length"`
+	Proto   string            `json:"proto"`
+	Replay  *ForwardReplay    `json:"replay,omitempty"`
+}
+
+// hopByHop are the headers that belong to one connection (RFC 9110, 7.6.1), never forwarded.
+var hopByHop = map[string]bool{
+	"Connection":          true,
+	"Keep-Alive":          true,
+	"Proxy-Connection":    true,
+	"Proxy-Authenticate":  true,
+	"Proxy-Authorization": true,
+	"Te":                  true,
+	"Trailer":             true,
+	"Transfer-Encoding":   true,
+	"Upgrade":             true,
+}
+
+// clientClaims are the headers that claim to know the client: PHP learns the client only from
+// the signed envelope, and refuses bridge requests that carry one of them.
+var clientClaims = map[string]bool{
+	"Forwarded":          true,
+	"X-Forwarded-For":    true,
+	"X-Forwarded-Host":   true,
+	"X-Forwarded-Proto":  true,
+	"X-Forwarded-Port":   true,
+	"X-Forwarded-Prefix": true,
+	"X-Real-Ip":          true,
+	"X-Client-Ip":        true,
+	"True-Client-Ip":     true,
+	"Cf-Connecting-Ip":   true,
+}
+
+// connectionListed returns the header names a Connection header lists, canonical.
+func connectionListed(header http.Header) map[string]bool {
+	listed := map[string]bool{}
+	for _, value := range header.Values("Connection") {
+		for name := range strings.SplitSeq(value, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				listed[http.CanonicalHeaderKey(name)] = true
+			}
+		}
+	}
+
+	return listed
+}
+
+func isBridgeHeader(name string) bool {
+	return strings.HasPrefix(strings.ToLower(name), headerPrefixLowercase)
+}
+
+// droppedOnRequest reports whether a browser header stays behind: hop-by-hop headers, client
+// claims, the bridge's own headers, the host (it travels in the envelope), the length (set
+// again) and Expect (the client's transport answers it).
+func droppedOnRequest(name string, listed map[string]bool) bool {
+	return hopByHop[name] || clientClaims[name] || isBridgeHeader(name) || listed[name] ||
+		name == "Host" || name == "Content-Length" || name == "Expect"
+}
+
+// Forwarded is PHP's answer to a forwarded request: its status, its headers (without
+// hop-by-hop headers and the bridge's own) and its body, streamed. Closing Body ends the
+// exchange and frees its concurrency slot; always close it.
+type Forwarded struct {
+	Status int
+	Header http.Header
+	Body   io.ReadCloser
+}
+
+// Forward sends a browser request whole to the PHP app's own routes (http_forward) and returns
+// PHP's answer with its body still streaming. The request goes to /{prefix}/forward{target}
+// with the signed envelope: client, host, scheme, body length, the PHP contexts of ctx
+// ([InContext]) and a replay ([WithReplay]). The target is request.RequestURI, the path and
+// query as the browser sent them.
+//
+// Refused before anything is sent ([*RefusedError]): a path outside Config.Forward (404), a "."
+// or ".." segment, plain or percent-encoded (400), a body over ForwardMaxBody (413). A body
+// with a length is streamed; a chunked one is read up to the limit and sent with a length,
+// since PHP's built-in server can't read chunked bodies. Timeout covers the time to PHP's
+// headers, not the body. An answer without PHP's signature for this request is an
+// [*InvalidResponseError].
+func (c *Client) Forward(ctx context.Context, request *http.Request, client ClientInfo) (*Forwarded, error) {
+	target, err := targetOf(request)
+	if err != nil {
+		return nil, err
+	}
+	rawPath, query, hasQuery := strings.Cut(target, "?")
+	path, err := url.PathUnescape(rawPath)
+	if err != nil {
+		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path isn't valid percent-encoding"}
+	}
+	if !c.cfg.Forwards(path) {
+		return nil, &RefusedError{Status: http.StatusNotFound, Reason: path + " isn't under a forwarded prefix (PHRUST_BRIDGE_FORWARD)"}
+	}
+	if hasDotSegment(rawPath) || hasDotSegment(path) {
+		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path has a . or .. segment"}
+	}
+
+	body, length, err := c.forwardBody(request)
+	if err != nil {
+		return nil, err
+	}
+
+	encoded, err := marshal(forwardEnvelope{
+		Context: ContextsOf(ctx),
+		For:     client.IP,
+		Host:    client.Host,
+		Length:  length,
+		Proto:   map[bool]string{true: "https", false: "http"}[client.Secure],
+		Replay:  replayOf(ctx),
+	})
+	if err != nil {
+		return nil, &ConfigError{Reason: "couldn't encode the forward envelope: " + err.Error()}
+	}
+	envelope := EncodeHeader(encoded)
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	nonce := NewNonce()
+	signature := c.key.Sign(ForwardPayload(request.Method, target, timestamp, nonce, envelope))
+
+	release, err := c.acquire(ctx, c.forwards)
+	if err != nil {
+		return nil, err
+	}
+	exchange, cancel := context.WithCancel(ctx)
+	done := sync.OnceFunc(func() {
+		cancel()
+		release()
+	})
+
+	out := &http.Request{
+		Method: request.Method,
+		URL: &url.URL{
+			Scheme:     "http",
+			Host:       c.endpoint.host,
+			Opaque:     c.basePath() + "/" + c.cfg.Prefix + "/forward" + rawPath,
+			RawQuery:   query,
+			ForceQuery: hasQuery && query == "",
+		},
+		Proto:      "HTTP/1.1",
+		ProtoMajor: 1,
+		ProtoMinor: 1,
+		Header:     http.Header{},
+		Host:       c.endpoint.host,
+		Body:       body,
+	}
+	if c.endpoint.socket == "" {
+		out.URL.Host = c.endpoint.address
+	}
+	out = out.WithContext(exchange)
+	listed := connectionListed(request.Header)
+	for name, values := range request.Header {
+		if !droppedOnRequest(name, listed) {
+			out.Header[name] = append([]string(nil), values...)
+		}
+	}
+	if _, sent := out.Header["User-Agent"]; !sent {
+		// No User-Agent of the client's own: PHP sees what the browser sent.
+		out.Header["User-Agent"] = nil
+	}
+	if length != nil {
+		out.ContentLength = *length
+	}
+	if out.ContentLength == 0 {
+		out.Body = http.NoBody
+	}
+	out.Header.Set(HeaderForward, envelope)
+	out.Header.Set(HeaderTimestamp, timestamp)
+	out.Header.Set(HeaderNonce, nonce)
+	out.Header.Set(HeaderSignature, signature)
+
+	timer := time.AfterFunc(c.cfg.Timeout, cancel)
+	response, err := c.http.Do(out)
+	inTime := timer.Stop()
+	if err != nil || !inTime {
+		if response != nil {
+			response.Body.Close()
+		}
+		done()
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case !inTime:
+			return nil, &TimeoutError{After: c.cfg.Timeout}
+		}
+
+		return nil, &TransportError{Err: err}
+	}
+
+	signatures := response.Header.Values(HeaderSignature)
+	if len(signatures) != 1 || !c.key.Verify(ForwardResponsePayload(nonce, response.StatusCode), signatures[0]) {
+		response.Body.Close()
+		done()
+
+		return nil, &InvalidResponseError{Reason: "the forwarded request's " + strconv.Itoa(response.StatusCode) + " answer isn't signed by the PHP app: is the bridge enabled there, with the same APP_KEY, and " + path + " under phrust-bridge.forward.prefixes?"}
+	}
+
+	header := http.Header{}
+	listed = connectionListed(response.Header)
+	for name, values := range response.Header {
+		if !hopByHop[name] && !isBridgeHeader(name) && !listed[name] {
+			header[name] = append([]string(nil), values...)
+		}
+	}
+
+	return &Forwarded{
+		Status: response.StatusCode,
+		Header: header,
+		Body:   &forwardedBody{ReadCloser: response.Body, done: done},
+	}, nil
+}
+
+// forwardedBody frees the forward's slot when it is closed.
+type forwardedBody struct {
+	io.ReadCloser
+	done func()
+}
+
+func (b *forwardedBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.done()
+
+	return err
+}
+
+func (c *Client) basePath() string {
+	if c.endpoint.socket != "" {
+		return ""
+	}
+
+	return c.endpoint.base
+}
+
+func replayOf(ctx context.Context) *ForwardReplay {
+	replay, _ := ctx.Value(replayKey{}).(*ForwardReplay)
+
+	return replay
+}
+
+// targetOf returns the path and query as the browser sent them.
+func targetOf(request *http.Request) (string, error) {
+	target := request.RequestURI
+	if target == "" && request.URL != nil {
+		target = request.URL.RequestURI()
+	}
+	if strings.HasPrefix(target, "/") {
+		return target, nil
+	}
+	parsed, err := url.ParseRequestURI(target)
+	if err != nil || parsed.Opaque != "" || !strings.HasPrefix(parsed.EscapedPath(), "/") {
+		return "", &RefusedError{Status: http.StatusBadRequest, Reason: "the request target isn't a path"}
+	}
+	target = parsed.EscapedPath()
+	if parsed.RawQuery != "" || parsed.ForceQuery {
+		target += "?" + parsed.RawQuery
+	}
+
+	return target, nil
+}
+
+// forwardBody returns the body to send and its length: the browser's body when it has a
+// length, a chunked body read up to the limit, and no body (length null) otherwise.
+func (c *Client) forwardBody(request *http.Request) (io.ReadCloser, *int64, error) {
+	limit := c.cfg.ForwardMaxBody
+	tooLarge := &RefusedError{Status: http.StatusRequestEntityTooLarge, Reason: "the request body is larger than " + strconv.FormatInt(limit, 10) + " bytes (PHRUST_BRIDGE_FORWARD_MAX_BODY)"}
+	chunked := len(request.TransferEncoding) > 0 || request.ContentLength < 0
+	declared := !chunked && (request.ContentLength > 0 || request.Header.Get("Content-Length") != "")
+
+	switch {
+	case declared:
+		if request.ContentLength > limit {
+			return nil, nil, tooLarge
+		}
+		length := request.ContentLength
+		body := request.Body
+		if body == nil || length == 0 {
+			body = http.NoBody
+		}
+
+		return io.NopCloser(body), &length, nil
+	case chunked && request.Body != nil:
+		read, err := io.ReadAll(io.LimitReader(request.Body, limit+1))
+		if err != nil {
+			return nil, nil, &TransportError{Err: errors.Join(errors.New("reading the request body"), err)}
+		}
+		if int64(len(read)) > limit {
+			return nil, nil, tooLarge
+		}
+		length := int64(len(read))
+
+		return io.NopCloser(bytes.NewReader(read)), &length, nil
+	}
+
+	return http.NoBody, nil, nil
+}
+
+// hasDotSegment reports whether a path has a "." or ".." segment, plain or percent-encoded.
+func hasDotSegment(path string) bool {
+	for segment := range strings.SplitSeq(path, "/") {
+		segment = strings.ReplaceAll(strings.ReplaceAll(segment, "%2e", "."), "%2E", ".")
+		if segment == "." || segment == ".." {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Forwarder is the Laravel Go middleware that forwards its route's requests to PHP and answers
+// with PHP's answer, streamed: status, headers and every Set-Cookie as PHP sent them, the body
+// as it comes. It must run on a route registered with routing.Router.Handle (a standard
+// route), whose body Laravel Go leaves unread: [Client.ForwardRoutes] registers them. It never
+// calls next.
+//
+// Refusals answer with their status (404, 400, 413), through the app's error rendering; a PHP
+// app that can't be reached, doesn't answer in time or doesn't sign its answer, 502.
+type Forwarder struct {
+	Client *Client
+}
+
+// Handle implements web.Middleware.
+func (f Forwarder) Handle(r *web.Request, _ web.Next) *web.Response {
+	if !r.Route().Standard {
+		return web.Fail(&web.Error{Status: http.StatusInternalServerError, Err: &ConfigError{Reason: "bridge.Forwarder runs on a standard route (routing.Router.Handle), whose body isn't parsed: use Client.ForwardRoutes"}})
+	}
+
+	answer, err := f.Client.Forward(r, r.Request, ClientInfo{IP: r.IP(), Secure: r.IsSecure(), Host: r.Host})
+	if err != nil {
+		if refused, ok := errors.AsType[*RefusedError](err); ok {
+			return web.Fail(&web.Error{Status: refused.Status, Err: err})
+		}
+
+		return web.Fail(&web.Error{Status: http.StatusBadGateway, Err: err})
+	}
+	r.OnFinish(func() { answer.Body.Close() })
+
+	res := web.Stream(func(w io.Writer) error {
+		defer answer.Body.Close()
+		_, err := io.CopyBuffer(w, answer.Body, make([]byte, 32<<10))
+
+		return err
+	})
+	res.Status = answer.Status
+	res.Header = answer.Header
+	if _, typed := res.Header["Content-Type"]; !typed {
+		// PHP sent no Content-Type: the Go server mustn't guess one.
+		res.Header["Content-Type"] = nil
+	}
+
+	return res
+}
+
+// unreachable is the handler of the forwarded routes: Forwarder answers before it.
+var unreachable = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	http.Error(w, "the bridge's Forwarder middleware didn't run", http.StatusInternalServerError)
+})
+
+// ForwardRoutes registers the forwarded prefixes (Config.Forward, PHRUST_BRIDGE_FORWARD) on
+// route as standard routes for every method: each prefix itself and every path below it
+// ({path...}), a prefix ending in "$" only its exact path, and "/" every path no other route
+// has. Register them on the bare router (laravel.Routes.Bare), outside the web group: its
+// EncryptCookies would rewrite the PHP app's cookies and StartSession and the CSRF check
+// would run on PHP's requests. middleware runs before the forward, such as one that resolves a
+// tenant into the request's context ([InContext]).
+//
+// The routes have no body limit of Laravel Go's (its default is 2 MiB, Limits.Body) and no
+// route timeout: ForwardMaxBody and Timeout apply instead.
+func (c *Client) ForwardRoutes(route *routing.Router, middleware ...web.Middleware) {
+	forwarded := route.
+		Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).
+		Timeout(-1).
+		Middleware(append(append([]web.Middleware(nil), middleware...), Forwarder{Client: c})...)
+
+	for _, pattern := range ForwardPatterns(c.cfg.Forward) {
+		forwarded.Handle(pattern, unreachable)
+	}
+}
+
+// ForwardPatterns returns the route patterns that cover prefixes, each once: a prefix and
+// "{prefix}/{path...}", the exact path of a prefix ending in "$", and "/{path...}" for "/".
+func ForwardPatterns(prefixes []string) []string {
+	var patterns []string
+	seen := map[string]bool{}
+	add := func(pattern string) {
+		if !seen[pattern] {
+			seen[pattern] = true
+			patterns = append(patterns, pattern)
+		}
+	}
+	for _, prefix := range prefixes {
+		switch exact, isExact := strings.CutSuffix(prefix, "$"); {
+		case isExact:
+			add(exact)
+		case prefix == "/":
+			add("/{path...}")
+		default:
+			add(prefix)
+			add(prefix + "/{path...}")
+		}
+	}
+
+	return patterns
+}

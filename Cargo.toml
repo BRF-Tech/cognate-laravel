@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/phgo-gen",
+    "crates/cargo-phgo",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+authors = ["BRF Tech"]
+repository = "https://github.com/brf-tech/phgo"
+keywords = ["laravel", "php", "go", "migration", "transpiler"]
+categories = ["development-tools", "web-programming"]
+
+# Phrust's generators (facts, IR, decisions, report), pinned to one commit of Phrust main: E1's public
+# analysis (`load`, `analyze`, `render`). Cargo.lock records the commit. On the build machine
+# the URL is rewritten to a local mirror (docs/go.md, "How Phgo uses Phrust").
+[workspace.dependencies]
+phrust-gen = { git = "https://github.com/BRF-Tech/phrust", rev = "0bffa9c521615ff58086e282cfffd9618bb19541" }
+serde_json = "1"
