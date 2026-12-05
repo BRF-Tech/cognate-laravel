@@ -53,13 +53,60 @@ pub async fn tenant(key: &str) -> laravel::Result<(phrust::PhpContext, String)> 
 
 /// `$tenant->run(fn)` (stancl/tenancy's `TenantRun::run`): `future` runs in the tenant `key`, its
 /// queries on the tenant's connection and later bridge calls in its context, and its value comes
-/// back; afterwards the tenant before it (or none) is current again, as `run()` restores it.
+/// back; afterwards the tenant before it (or none) is current again, as `run()` restores it. A
+/// tenant the callback initializes ends with it too: `keep_tenant` holds it here, so neither a
+/// caller nor a middleware around `$next` goes on in it.
 pub async fn run_in<T, F>(key: &str, future: F) -> laravel::Result<T>
 where
     F: std::future::Future<Output = laravel::Result<T>>,
 {
     let (context, connection) = tenant(key).await?;
-    phrust::with_context(context, laravel::db::using_connection(connection, future)).await
+    run_scope(context, connection, future).await
+}
+
+/// `run_in` once the tenant is resolved. The callback's future is boxed before the scope holds
+/// it, so the scope's own future stays small. Unboxed, each `run_in` inside a `run_in` (a queued
+/// job, run synchronously, that dispatches another) held the whole callback once more, and a
+/// debug build overflowed tokio's 2 MiB worker stack.
+fn run_scope<T, F>(
+    context: phrust::PhpContext,
+    connection: String,
+    future: F,
+) -> impl std::future::Future<Output = laravel::Result<T>>
+where
+    F: std::future::Future<Output = laravel::Result<T>>,
+{
+    let scoped = Box::pin(phrust::with_context(
+        context,
+        laravel::db::using_connection(connection, future),
+    ));
+    async move {
+        let (out, _) = keep_tenant(scoped).await;
+        out
+    }
+}
+
+#[cfg(test)]
+mod run_scope_tests {
+    /// `run_in`'s scope doesn't grow with the callback: a callback that holds 64 KiB across an
+    /// await (a large job's future is that size) stays behind a box.
+    #[test]
+    fn the_scope_does_not_hold_the_callback() {
+        let callback = async {
+            let buffer = [7u8; 64 * 1024];
+            std::future::ready(()).await;
+            Ok::<usize, laravel::Error>(buffer.iter().map(|b| usize::from(*b)).sum())
+        };
+        assert!(std::mem::size_of_val(&callback) >= 64 * 1024);
+        let tenant = phrust::PhpContext {
+            name: "tenant".to_owned(),
+            id: "north".to_owned(),
+            data: Default::default(),
+        };
+        let scope = super::run_scope(tenant, "tenant".to_owned(), callback);
+        let size = std::mem::size_of_val(&scope);
+        assert!(size < 4 * 1024, "run_in's scope is {size} bytes");
+    }
 }
 
 /// `tenancy()->central(fn)` (stancl/tenancy 3 `Tenancy::central`): `future` runs outside the
@@ -99,9 +146,10 @@ tokio::task_local! {
     static PHRUST_KEPT_TENANT: std::cell::RefCell<Option<(phrust::PhpContext, String)>>;
 }
 
-/// A middleware's `$next` (v0.11): runs `future` (the rest of the request) and gives its response
-/// with the tenant it initialized, if any: stancl keeps a tenant initialized for the rest of
-/// PHP's request, so the middleware still sees it after `$next`.
+/// A middleware's `$next` (v0.11), or a call of one of the app's functions that may initialize
+/// a tenant (F7): runs `future` and gives its output with the tenant it initialized, if any:
+/// stancl keeps a tenant initialized for the rest of PHP's request, so the middleware after
+/// `$next`, and the caller after the call, go on in it (`resume_tenant`).
 pub async fn keep_tenant<T, F>(future: F) -> (T, Option<(phrust::PhpContext, String)>)
 where
     F: std::future::Future<Output = T>,
@@ -118,9 +166,11 @@ where
         .await
 }
 
-/// The rest of a middleware after `$next` (v0.11): in the tenant the request initialized
-/// (`keep_tenant`), its queries on the tenant's connection and `tenancy()->initialized` true, or
-/// as it is without one.
+/// The rest of a middleware after `$next` (v0.11), or of a caller after the call (F7): in the
+/// tenant the request initialized (`keep_tenant`), its queries on the tenant's connection and
+/// `tenancy()->initialized` true, or as it is without one. The tenant stays initialized for the
+/// rest of the request around this one too (a middleware around `$next`, the caller's caller):
+/// it is kept there as `in_tenant` keeps it.
 pub async fn resume_tenant<T, F>(
     kept: Option<(phrust::PhpContext, String)>,
     future: F,
@@ -130,6 +180,9 @@ where
 {
     match kept {
         Some((context, connection)) => {
+            let _ = PHRUST_KEPT_TENANT.try_with(|outer| {
+                *outer.borrow_mut() = Some((context.clone(), connection.clone()));
+            });
             phrust::with_context(context, laravel::db::using_connection(connection, future)).await
         }
         None => future.await,

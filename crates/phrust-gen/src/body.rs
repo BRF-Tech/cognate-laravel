@@ -40,6 +40,8 @@ pub mod tx;
 pub mod upsert;
 #[path = "body_views.rs"]
 pub mod views;
+#[path = "body_walk.rs"]
+pub mod walk;
 #[path = "body_worker.rs"]
 pub mod worker;
 
@@ -969,6 +971,44 @@ struct T<'c, 'a> {
     /// A private method's text parameters whose values are the literals its calls pass
     /// (`views::param_literals`, generators v0.12): the candidates of a view name built from one.
     param_values: BTreeMap<String, views::ParamValues>,
+    /// The body may leave a tenant initialized for its caller (`app::AppFn::tenant`, F7).
+    starts_tenant: bool,
+    /// Calls of methods that may start a tenant translated so far (F7): a statement that adds
+    /// one has it as its whole value (`tenant_call_shape`).
+    tenant_calls: usize,
+    /// Translating the rest of the body's own `tenancy()->initialize()` (`tenant_rest`).
+    in_tenant_rest: bool,
+}
+
+/// Whether a statement's translation has a call of a method that may start a tenant as its whole
+/// value (F7), `$x = $this->m(..);`, `$this->m(..);` or `return $this->m(..);`, and no other such
+/// call among its arguments.
+pub(crate) fn tenant_call_shape(out: &[S]) -> bool {
+    match out {
+        [S::Let { value, .. } | S::Assign { value, .. } | S::Expr(value) | S::Return(value)] => {
+            is_tenant_call(value)
+        }
+        [S::App(a)] => match &**a {
+            AppS::Effect(e) | AppS::Return(e) | AppS::ReturnResponse(e) => is_tenant_call(e),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Whether `e` is a call of a method that may start a tenant (`AppE::Call { tenant: true }`)
+/// whose arguments aren't such calls.
+pub(crate) fn is_tenant_call(e: &E) -> bool {
+    let tenant = |x: &E| matches!(x, E::App(a) if matches!(&**a, AppE::Call { tenant: true, .. }));
+    match e {
+        E::App(a) => match &**a {
+            AppE::Call {
+                tenant: true, args, ..
+            } => !args.iter().any(tenant),
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 /// The addresses of a body's statements, nested blocks and closures' bodies included.
@@ -2215,6 +2255,9 @@ impl<'c, 'a> T<'c, 'a> {
             credited: std::collections::HashSet::new(),
             originals: std::collections::HashSet::new(),
             param_values: BTreeMap::new(),
+            starts_tenant: false,
+            tenant_calls: 0,
+            in_tenant_rest: false,
         }
     }
 
@@ -2856,7 +2899,27 @@ impl T<'_, '_> {
         self.counts.translated += n;
     }
 
+    /// A statement. One with a call of a method that may start a tenant (F7) has it as its
+    /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        let calls = self.tenant_calls;
+        let out = self.stmt_rules(s)?;
+        // A rule that gave up after translating the call may have counted it once more: the
+        // statement's translation decides.
+        if self.tenant_calls == calls || (tenant_call_shape(&out) && walk::tenant_calls(&out) == 1)
+        {
+            return Some(out);
+        }
+        self.gap(
+            s.line(),
+            GapClass::NotYet,
+            app::TENANT_CALL_GAP,
+            "the call isn't the whole value of its statement (`$x = $this->m(..);`, `$this->m(..);`, `return $this->m(..);`)".to_owned(),
+        );
+        None
+    }
+
+    fn stmt_rules(&mut self, s: &Stmt) -> Option<Vec<S>> {
         // `break;` / `continue;` of a loop rendered as a Rust loop (v0.12): the same jump.
         if self.jump_ok && matches!(s, Stmt::Break(_) | Stmt::Continue(_)) {
             let w = if matches!(s, Stmt::Break(_)) {

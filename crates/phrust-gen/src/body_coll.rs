@@ -646,6 +646,7 @@ impl T<'_, '_> {
             declared: declared.clone(),
             returns: Vec::new(),
             in_tx,
+            run: false,
         });
         let body = self.block(&f.body);
         let scope = std::mem::replace(&mut self.tx, outer).unwrap_or_default();

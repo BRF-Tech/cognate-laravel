@@ -712,6 +712,29 @@ crate::bridge::in_tenant(phrust_tenant, phrust_connection, async move {
   in `bridge.wired`. `tenant()` and `tenancy()` calls in bodies that aren't translated stay
   `third_party` gaps (`bridge.unwired`). `tenancy()->initialize($tenant)` in a handler or an app
   function that returns a response works the same way for the rest of its block.
+- **The caller goes on in the tenant (F7).** stancl's `tenancy()` is one per request: a tenant an
+  app function initializes stays initialized after the function returns, for its caller and the
+  rest of the request. Such a function is marked (`AppFn::tenant`), and so is every function that
+  calls one, as each callee is translated before its caller; the call carries the mark
+  (`AppE::Call { tenant }`). Where the call is the whole value of a statement of the caller's own
+  block (`$x = $this->open($id);`, `$this->open($id);`), the generated code runs it in
+  `crate::bridge::keep_tenant` and the rest of the caller's body in
+  `crate::bridge::resume_tenant`, in the tenant the call left (its connection, its context); a
+  `return $this->open($id);` needs nothing more. `resume_tenant` also keeps the tenant for the
+  scope around it (the caller's caller, a middleware around `$next`), as `in_tenant` does, and
+  `run_in` keeps a tenant its callback initializes to itself, as `run()` gives the one before it
+  back. Before F7 the caller went on outside the tenant: its writes went to the default
+  connection, and to a table of the same name in the central schema when there was one. A call
+  of such a function anywhere else (in a nested block, a loop, a `try`, a callback of
+  `DB::transaction()`, `$tenant->run()` or `tenancy()->central()`, after the body's own
+  `initialize()`, in a middleware, a job or a command, or anywhere inside a larger expression:
+  an argument at any depth, an array, a closure, a `match` arm) is a `not_yet` gap: "call of a
+  method that starts a tenant, where the code after it can't go on in the tenant".
+  `tenancy()->initialize()` itself inside a callback other than a tenant's `run()` is one too
+  ("tenancy()->initialize() inside a callback whose tenant the generated code can't carry"):
+  stancl keeps that tenant after `DB::transaction()`, after `tenancy()->central()` when no
+  tenant was initialized before it, and after a collection's callback, where the generated
+  code's tenant ends with the callback.
 
 **`$tenant->run(fn)`** (v0.8; stancl/tenancy's `TenantRun::run`) on a tenant model (a class that
 extends stancl's `Tenant` and doesn't define its own `run()`) is translated where it stands:

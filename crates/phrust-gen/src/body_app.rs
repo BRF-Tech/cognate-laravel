@@ -118,6 +118,10 @@ pub struct AppFn {
     pub runtime_gaps: Vec<Gap>,
     /// Paths that fail closed only when the function runs inside its caller's transaction.
     pub tx_runtime_gaps: Vec<Gap>,
+    /// The function may leave a stancl/tenancy tenant initialized for its caller: its own
+    /// `tenancy()->initialize()`, or a call of a function that may (F7). PHP's `tenancy()` keeps
+    /// a tenant for the rest of the request, so the code after the call runs in it.
+    pub tenant: bool,
     pub counts: Counts,
 }
 
@@ -725,6 +729,10 @@ pub enum AppE {
         /// Pass the request (`&mut request`) at this position.
         request: Option<usize>,
         locale: bool,
+        /// The callee may leave a tenant initialized (`AppFn::tenant`, F7): the code after the
+        /// call runs in it. Such a call is always the whole value of a statement of a handler's
+        /// or function's own block (`T::tenant_call_refused`, `tenant_call_shape`).
+        tenant: bool,
     },
     /// `$request->attributes->get('name')`: an `Option<T>` for a model, the value or null for
     /// JSON.
@@ -1523,6 +1531,18 @@ impl T<'_, '_> {
         }
         let arg = super::tenancy_initialize(s)?;
         let line = s.line();
+        // F7: in a callback other than a tenant's `run()`, PHP keeps the tenant after the callback
+        // (after `DB::transaction()`; after `tenancy()->central()` when no tenant was initialized
+        // before it; after a collection's callback), where the generated code's tenant ends with
+        // the callback.
+        if self.tx.as_ref().is_some_and(|t| !t.run) {
+            self.app_gap(
+                line,
+                TENANT_IN_CALLBACK_GAP,
+                "stancl keeps it after `DB::transaction()`, after `tenancy()->central()` when no tenant was initialized before it, and after a collection's callback; the generated code's ends with the callback".to_owned(),
+            );
+            return Some(None);
+        }
         if self.ctx.mode == Mode::Function && self.ctx.returns != Some(Ty::Response) {
             self.app_gap(
                 line,
@@ -1558,11 +1578,18 @@ impl T<'_, '_> {
         if let Some(app) = self.ctx.app {
             app.tenant_used.set(true);
         }
+        // Outside a callback the tenant outlives the function: its caller goes on in it (F7).
+        // In a `$tenant->run()` or `tenancy()->central()` callback stancl gives the tenant before
+        // it back; in a `DB::transaction()` callback it stays, which the targets don't carry yet.
+        if self.tx.is_none() {
+            self.starts_tenant = true;
+        }
         // The rest of the block, statement by statement: when it can't be translated in full, its
         // guard prefix (nothing in it writes) runs in the tenant and answers 501 where it stops.
         let gaps_at = self.gaps.len();
         let mut body = Vec::new();
         let mut stop: Option<(u32, &'static str)> = None;
+        let outer_rest = std::mem::replace(&mut self.in_tenant_rest, true);
         for st in rest {
             if super::php_writes(st, &self.ctx.effectful_injected()) && stop.is_none() {
                 // Translated in full or not at all from here: a write is never behind a cut.
@@ -1592,6 +1619,7 @@ impl T<'_, '_> {
                 }
             }
         }
+        self.in_tenant_rest = outer_rest;
         if let Some((at_line, reason)) = stop {
             let gaps: Vec<Gap> = self.gaps.drain(gaps_at..).collect();
             if body.is_empty() || super::leaves(&body) || self.wrote {
@@ -3970,7 +3998,39 @@ const APP_QUERY: &[&str] = &[
     "lazy",
 ];
 
+/// The gap of a call of a method that may start a tenant where the code after it can't go on in
+/// the tenant (F7).
+pub(crate) const TENANT_CALL_GAP: &str =
+    "call of a method that starts a tenant, where the code after it can't go on in the tenant";
+
+/// The gap of `tenancy()->initialize()` in a callback other than a tenant's `run()` (F7).
+pub(crate) const TENANT_IN_CALLBACK_GAP: &str =
+    "tenancy()->initialize() inside a callback whose tenant the generated code can't carry";
+
 impl T<'_, '_> {
+    /// Why a call of a method that may leave a tenant initialized (`AppFn::tenant`, F7) isn't
+    /// translated here, or `None` when it is. PHP keeps the tenant for the rest of the request;
+    /// the targets carry it to the code after the call only for a call in a handler's or a
+    /// function's own block (not a nested block, a callback, a `try` or the rest of the body's
+    /// own `tenancy()->initialize()`), where the code after it is the rest of that block.
+    fn tenant_call_refused(&self) -> Option<&'static str> {
+        if !matches!(self.ctx.mode, Mode::Handler | Mode::Function) {
+            return Some("outside a route action or one of the app's methods");
+        }
+        if self.tx.is_some() {
+            return Some(
+                "inside a callback (`DB::transaction()`, `$tenant->run()`, `tenancy()->central()`)",
+            );
+        }
+        if !self.scopes.is_empty() {
+            return Some("inside a block (an `if`, a loop, a `try`, a callback)");
+        }
+        if self.in_tenant_rest {
+            return Some("after the body's own `tenancy()->initialize()`");
+        }
+        None
+    }
+
     /// A call of the app's PHP method `class::method`: translated once into `src/app_code.rs`.
     pub(super) fn call_app(
         &mut self,
@@ -4170,6 +4230,14 @@ impl T<'_, '_> {
             );
             return None;
         }
+        if f.tenant {
+            if let Some(why) = self.tenant_call_refused() {
+                self.app_gap(line, TENANT_CALL_GAP, format!("`{key}`: {why}"));
+                return None;
+            }
+            self.tenant_calls += 1;
+            self.starts_tenant = true;
+        }
         if f.locale {
             self.uses_locale = true;
         }
@@ -4198,6 +4266,7 @@ impl T<'_, '_> {
                 args: out,
                 request: f.request,
                 locale: f.locale,
+                tenant: f.tenant,
             })),
             f.ret.clone(),
         ))
@@ -4496,6 +4565,7 @@ impl T<'_, '_> {
                 cut: None,
                 runtime_gaps: Vec::new(),
                 tx_runtime_gaps: Vec::new(),
+                tenant: false,
                 counts: Counts::default(),
             });
         }
@@ -4570,6 +4640,7 @@ impl T<'_, '_> {
         }
         app.busy.borrow_mut().remove(&key);
         let counts = t.counts;
+        let tenant = t.starts_tenant;
         let locale = t.uses_locale;
         let runtime_gaps = t.runtime_gaps.clone();
         let tx_runtime_gaps = t.tx_runtime_gaps.clone();
@@ -4624,6 +4695,7 @@ impl T<'_, '_> {
             cut,
             runtime_gaps,
             tx_runtime_gaps,
+            tenant,
             counts,
         })
     }

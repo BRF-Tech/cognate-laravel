@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use super::{HEADER, expr, json, rust_ty, stmt, top};
+use super::{HEADER, expr, json, own_stmts, rust_ty, stmt, top};
 use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
@@ -89,9 +89,7 @@ pub fn module(app: &App) -> String {
             f.rust,
             params.join(", ")
         );
-        for st in stmts {
-            stmt(&mut s, st, 1);
-        }
+        own_stmts(&mut s, stmts, 1, false);
         s.push_str("}\n");
     }
     s
@@ -552,6 +550,49 @@ fn exc_expr(e: &crate::body::try_::ExcE) -> String {
     }
 }
 
+/// The future of a call of a translated function (`AppE::Call`), not awaited: what
+/// `crate::bridge::keep_tenant` runs for a call that may start a tenant (F7, `own_stmts`).
+pub fn tenant_future(e: &AppE) -> String {
+    let AppE::Call {
+        function,
+        args,
+        request,
+        locale,
+        ..
+    } = e
+    else {
+        return format!("async {{ Ok::<_, laravel::Error>({}) }}", app_expr(e));
+    };
+    let mut a = Vec::new();
+    if request.is_some() {
+        a.push("&mut request".to_owned());
+    }
+    if *locale {
+        a.push(format!("&{}", crate::body::LOCALE_VAR));
+    }
+    let by_ref = args
+        .iter()
+        .any(|x| matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })));
+    if !by_ref {
+        a.extend(args.iter().map(expr));
+        return format!("crate::app_code::{function}({})", a.join(", "));
+    }
+    // As `app_expr`: the other arguments first, then the call with the model borrowed.
+    let mut lets = String::new();
+    for (i, x) in args.iter().enumerate() {
+        if matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })) {
+            a.push(expr(x));
+        } else {
+            let _ = write!(lets, "let phrust_arg{i} = {}; ", top(x));
+            a.push(format!("phrust_arg{i}"));
+        }
+    }
+    format!(
+        "async {{ {lets}crate::app_code::{function}({}).await }}",
+        a.join(", ")
+    )
+}
+
 /// An app-level expression.
 pub fn app_expr(e: &AppE) -> String {
     match e {
@@ -560,6 +601,7 @@ pub fn app_expr(e: &AppE) -> String {
             args,
             request,
             locale,
+            tenant: _,
         } => {
             let mut a = Vec::new();
             if request.is_some() {

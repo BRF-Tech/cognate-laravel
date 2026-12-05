@@ -28,6 +28,9 @@ pub struct TxScope {
     /// The closure runs inside a transaction: a `DB::transaction()` callback, or a tenant's
     /// `run()` callback inside one.
     pub in_tx: bool,
+    /// The closure is a tenant's `run()` callback: stancl gives the tenant before it back when it
+    /// ends, so a tenant initialized inside doesn't outlive it (F7).
+    pub run: bool,
 }
 
 /// What runs a closure the body rules translate in place: a transaction, or a tenant's `run()`.
@@ -521,6 +524,7 @@ impl T<'_, '_> {
             declared: declared.clone(),
             returns: Vec::new(),
             in_tx,
+            run: matches!(runner, Runner::Tenant(_)),
         });
         // A transaction's closure is left out of its statement's count (`closure_exprs`); any
         // other closure is in it already (`credit_stmt`), so its block isn't counted again.

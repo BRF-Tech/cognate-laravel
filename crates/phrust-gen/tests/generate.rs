@@ -73,6 +73,11 @@
 //!   command that sows beds from a seeded tin: a `switch` with `continue 2`, `++$i` in a
 //!   condition, `break` and `continue` in an island's loop, `array_rand()` of a property's literal
 //!   default, and `new Model([..])` saved.
+//! - `apiary-app` (F7, PostgreSQL): the differential-test fixture of a stancl/tenancy tenant one
+//!   of the app's methods starts (`php/tests/fixtures/apiary-app`): its callers go on in it (a
+//!   write after the call, to a table the central schema has too and to one only the tenant
+//!   has; two methods deep), and the calls the targets can't follow with the tenant are gaps (in
+//!   a transaction's and a central() callback, a `try`, an `if` that goes on).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -101,6 +106,7 @@ const FIXTURES: &[&str] = &[
     "cache-app",
     "marina-app",
     "garden-app",
+    "apiary-app",
 ];
 
 fn root() -> PathBuf {
@@ -132,6 +138,10 @@ fn options(fixture: &str) -> Options {
         "cache-app" => (fixtures.join("app"), "cache-fixture-rust"),
         "marina-app" => (fixtures.join("app"), "marina-fixture-rust"),
         "garden-app" => (fixtures.join("app"), "garden-fixture-rust"),
+        "apiary-app" => (
+            root().join("../../php/tests/fixtures/apiary-app"),
+            "apiary-fixture-rust",
+        ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -187,6 +197,82 @@ fn read_tree(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
             out.insert(rel, text);
         }
     }
+}
+
+/// Every statement list of an analysis: handlers, the app's functions, translated
+/// middleware, jobs (and their `failed()`), commands and policies.
+fn bodies(app: &phrust_gen::ir::App) -> Vec<(String, &[phrust_gen::body::S])> {
+    let mut out: Vec<(String, &[phrust_gen::body::S])> = Vec::new();
+    for m in &app.handlers {
+        for h in &m.handlers {
+            if let phrust_gen::body::Body::Translated(t) = &h.body {
+                out.push((format!("handler {}", h.php), &t.stmts));
+            }
+        }
+    }
+    for f in &app.app_fns {
+        if let Ok(stmts) = &f.body {
+            out.push((format!("function {}", f.key), stmts));
+        }
+    }
+    for m in &app.middleware {
+        if let Some(stmts) = &m.body {
+            out.push((format!("middleware {}", m.php_class), stmts));
+        }
+    }
+    for j in &app.jobs {
+        if let Some(stmts) = &j.body {
+            out.push((format!("job {}", j.php_class), stmts));
+        }
+        if let Some((_, stmts)) = &j.failed {
+            out.push((format!("job {} failed()", j.php_class), stmts));
+        }
+    }
+    for c in &app.commands {
+        if let Some(stmts) = &c.body {
+            out.push((format!("command {}", c.php_class), stmts));
+        }
+    }
+    for p in &app.policies {
+        for m in &p.methods {
+            if let Some(stmts) = &m.body {
+                out.push((format!("policy {}::{}", p.php_class, m.name), stmts));
+            }
+        }
+    }
+    out
+}
+
+/// F7: the typed walk (`body::walk`) goes through every statement of every fixture's analysis
+/// and finds apiary-app's calls of methods that start a tenant. On the 641 statements of all the
+/// fixtures it agreed with the `Debug`-text count it replaced, except in two tenant-app
+/// statements whose `AppS::Dispatch` carries the tenant (its own `tenant: true`, not a call).
+#[test]
+fn the_tenant_call_walk_goes_through_every_fixture() {
+    let mut statements = 0usize;
+    let mut calls = 0usize;
+    let mut apiary = 0usize;
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, db) = phrust_gen::load(&options).expect("load");
+        let analysis = phrust_gen::analyze(&options, facts, db).expect("analyze");
+        for (_, stmts) in bodies(&analysis.app) {
+            for s in stmts {
+                statements += 1;
+                let walked = phrust_gen::body::walk::tenant_calls(std::slice::from_ref(s));
+                calls += walked;
+                if *fixture == "apiary-app" {
+                    apiary += walked;
+                }
+            }
+        }
+    }
+    eprintln!("tenant call walk: {statements} statements, {calls} tenant calls");
+    assert!(statements > 0);
+    assert!(
+        apiary > 0,
+        "apiary-app's methods that start a tenant aren't called"
+    );
 }
 
 #[test]

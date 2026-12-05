@@ -3209,6 +3209,80 @@ fn island_back(back: crate::body::IslandBack, v: &str) -> String {
     }
 }
 
+/// A handler's or a function's own statements (`tail`: a last `return` is the body's tail
+/// expression, as a handler writes it). A statement whose whole value is a call of a function
+/// that may leave a tenant initialized (`AppE::Call { tenant: true }`, F7) runs the call in
+/// `crate::bridge::keep_tenant`, and the statements after it in the tenant the call left
+/// (`crate::bridge::resume_tenant`), as PHP's `tenancy()` keeps a tenant for the rest of the
+/// request. Phrust's rules allow such a call only in this block (`body::tenant_call_shape`), so
+/// the statements after it are the rest of the body; a `return` of it needs nothing more: the
+/// callee keeps the tenant for a middleware around `$next` itself.
+///
+/// Both futures are boxed: each level would otherwise hold its callee's whole future, and a debug
+/// build copies those on the stack as it builds them. A handler that called a function that called
+/// another one this way overflowed tokio's 2 MiB worker stack (apiary-app's `rounds`).
+fn own_stmts(s: &mut String, stmts: &[S], depth: usize, tail: bool) {
+    let ind = "    ".repeat(depth);
+    let last = stmts.len().saturating_sub(1);
+    for (i, st) in stmts.iter().enumerate() {
+        if let Some((call, bind)) = tenant_call(st) {
+            let _ = writeln!(
+                s,
+                "{ind}let (phrust_value, phrust_kept) = crate::bridge::keep_tenant(Box::pin({})).await;",
+                app_code::tenant_future(call)
+            );
+            let _ = writeln!(s, "{ind}{bind} = phrust_value?;");
+            let _ = writeln!(
+                s,
+                "{ind}crate::bridge::resume_tenant(phrust_kept, Box::pin(async move {{"
+            );
+            own_stmts(s, &stmts[i + 1..], depth + 1, false);
+            let _ = writeln!(s, "{ind}}}))\n{ind}.await");
+            return;
+        }
+        match st {
+            S::Return(e) if tail && i == last => {
+                let _ = writeln!(s, "{ind}Ok({})", response(e));
+            }
+            _ => stmt(s, st, depth),
+        }
+    }
+}
+
+/// A statement other than a `return` whose whole value is a call of a function that may start a
+/// tenant: the call, and where its value goes (`let x`, `x`, `let _`).
+fn tenant_call(st: &S) -> Option<(&crate::body::AppE, String)> {
+    match st {
+        S::Let {
+            name,
+            value,
+            mutable,
+        } => Some((
+            as_tenant_call(value)?,
+            format!(
+                "let {}{}",
+                if *mutable { "mut " } else { "" },
+                names::ident(name)
+            ),
+        )),
+        S::Assign { name, value } => Some((as_tenant_call(value)?, names::ident(name))),
+        S::Expr(value) => Some((as_tenant_call(value)?, "let _".to_owned())),
+        S::App(a) => match &**a {
+            crate::body::AppS::Effect(value) => Some((as_tenant_call(value)?, "let _".to_owned())),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `e` as a call of a function that may start a tenant (`AppE::Call { tenant: true }`).
+fn as_tenant_call(e: &E) -> Option<&crate::body::AppE> {
+    match e {
+        E::App(a) if matches!(&**a, crate::body::AppE::Call { tenant: true, .. }) => Some(&**a),
+        _ => None,
+    }
+}
+
 fn translated(h: &Handler, t: &crate::body::Translated) -> String {
     let mut args = Vec::new();
     for p in &t.params {
@@ -3245,15 +3319,7 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
         }
     }
     let mut body = String::new();
-    let last = t.stmts.len().saturating_sub(1);
-    for (i, st) in t.stmts.iter().enumerate() {
-        match st {
-            S::Return(e) if i == last => {
-                let _ = writeln!(body, "    Ok({})", response(e));
-            }
-            _ => stmt(&mut body, st, 1),
-        }
-    }
+    own_stmts(&mut body, &t.stmts, 1, true);
     // A body that only lends the request out (`&request`: a PHP guard's user) doesn't need it
     // `mut` (warnings are errors).
     if !body.contains("&mut request") && !body.contains("request.") {
@@ -3776,6 +3842,10 @@ fn response(e: &E) -> String {
                 expr(name)
             )
         }
+        // A response a variable holds (`$response = $this->m(..); ...; return $response;`, F7):
+        // moved, not cloned. `laravel::http::Response` isn't `Clone`, and a return is the
+        // variable's last use.
+        E::Var(v, Ty::Response) => format!("{}.into_response()", names::ident(v)),
         other => format!("{}.into_response()", expr(other)),
     }
 }
