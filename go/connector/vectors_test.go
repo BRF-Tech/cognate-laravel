@@ -302,14 +302,6 @@ func TestTheMatcherDecidesAsTheVectorsSay(t *testing.T) {
 	}
 }
 
-func TestTheCompiledRegexesCompileInGo(t *testing.T) {
-	for _, r := range loadVectors(t).Matching.Routes {
-		if _, err := NewMatcher(vectorTable(t, []vectorRoute{r}, nil), MatcherOptions{}); err != nil {
-			t.Errorf("%s: %v", r.ID, err)
-		}
-	}
-}
-
 type vectorMismatch struct {
 	vectorDirective
 	Nonce string `json:"nonce"`

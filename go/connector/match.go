@@ -1,14 +1,13 @@
 package connector
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
-	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/phgo/go/routematch"
 )
 
 // The reasons PHP gets a request without a route of its own being matched for it (the envelope's
@@ -39,22 +38,17 @@ type Decision struct {
 	Why string
 }
 
-// Matcher matches requests the way Laravel's router does, on a table's routes.
+// Matcher matches requests the way Laravel's router does, on a table's routes: routematch
+// selects the route; the doubt rules, the prefixes, the method override and the owner are the
+// connector's.
 type Matcher struct {
 	table    *Table
-	routes   []matcherRoute
-	byMethod map[string][]int
+	routes   *routematch.Routes
 	methods  []string
 	prefixes []string
 	// The method override's limits (MatcherOptions).
 	maxBody      int64
 	maxInputVars int
-}
-
-type matcherRoute struct {
-	*Route
-	path *regexp.Regexp
-	host *regexp.Regexp
 }
 
 // MatcherOptions are the matcher's limits.
@@ -71,35 +65,39 @@ type MatcherOptions struct {
 func NewMatcher(table *Table, options MatcherOptions) (*Matcher, error) {
 	m := &Matcher{
 		table:        table,
-		byMethod:     map[string][]int{},
 		maxBody:      options.MaxOverrideBody,
 		maxInputVars: options.MaxInputVars,
 	}
 	if m.maxInputVars <= 0 {
 		m.maxInputVars = 1000
 	}
-	for i := range table.Routes {
-		r := &table.Routes[i]
-		path, err := regexp.Compile(r.Regex)
-		if err != nil {
-			return nil, &TableError{Reason: fmt.Sprintf("the route %q's regex doesn't compile: %v", r.ID, err)}
-		}
-		route := matcherRoute{Route: r, path: path}
+	// The table's routes are in PHP's router order with its fallback routes last, so none is
+	// marked a fallback here.
+	routes := make([]routematch.Route, len(table.Routes))
+	for i, r := range table.Routes {
+		routes[i] = routematch.Route{Methods: r.Methods, Regex: r.Regex}
 		if r.HostRegex != nil {
-			host, err := regexp.Compile(*r.HostRegex)
-			if err != nil {
-				return nil, &TableError{Reason: fmt.Sprintf("the route %q's host regex doesn't compile: %v", r.ID, err)}
-			}
-			route.host = host
+			routes[i].HostRegex = *r.HostRegex
 		}
-		m.routes = append(m.routes, route)
-		for _, method := range r.Methods {
-			m.byMethod[method] = append(m.byMethod[method], len(m.routes)-1)
-			if !slices.Contains(m.methods, method) {
-				m.methods = append(m.methods, method)
-			}
+		if r.Scheme != nil {
+			routes[i].Scheme = *r.Scheme
 		}
 	}
+	compiled, err := routematch.Compile(routes)
+	if err != nil {
+		var bad *routematch.RegexError
+		if !errors.As(err, &bad) {
+			return nil, &TableError{Reason: err.Error()}
+		}
+		which := "regex"
+		if bad.Host {
+			which = "host regex"
+		}
+
+		return nil, &TableError{Reason: fmt.Sprintf("the route %q's %s doesn't compile: %v", table.Routes[bad.Index].ID, which, bad.Err)}
+	}
+	m.routes = compiled
+	m.methods = compiled.Methods()
 	for _, p := range table.Prefixes {
 		prefix := p.Prefix
 		if prefix == bridge.LivewirePrefix {
@@ -153,13 +151,8 @@ func (m *Matcher) Decide(in Request) Decision {
 			return php(FallbackPrefix, "under "+prefix)
 		}
 	}
-	// UriValidator: rtrim($request->getPathInfo(), '/') ?: '/', then rawurldecode().
-	trimmed := strings.TrimRight(rawPath, "/")
-	if trimmed == "" {
-		trimmed = "/"
-	}
-	path := bridge.RawURLDecode(trimmed)
-	if !utf8.ValidString(path) {
+	path, ok := routematch.Normalize(rawPath)
+	if !ok {
 		return php(FallbackUnmatched, "the path isn't valid UTF-8 (PHP's routes match none)")
 	}
 	if first, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/"); first == "index.php" {
@@ -190,25 +183,14 @@ func (m *Matcher) Decide(in Request) Decision {
 	}
 }
 
-// first is Laravel's matchAgainstRoutes for one method: the first route, in router order, whose
-// path, scheme and host match (fallback routes are last in the table).
-func (m *Matcher) first(method, path, host string, secure bool) *matcherRoute {
-	for _, i := range m.byMethod[method] {
-		r := &m.routes[i]
-		if !r.path.MatchString(path) {
-			continue
-		}
-		if r.Scheme != nil && (*r.Scheme == "https") != secure {
-			continue
-		}
-		if r.host != nil && !r.host.MatchString(host) {
-			continue
-		}
-
-		return r
+// first is the table's route PHP's router selects for one method (routematch.First), or nil.
+func (m *Matcher) first(method, path, host string, secure bool) *Route {
+	i := m.routes.First(method, path, host, secure)
+	if i < 0 {
+		return nil
 	}
 
-	return nil
+	return &m.table.Routes[i]
 }
 
 // owner is who answers a method: the route's owner, or PHP when nothing or an approximate route
