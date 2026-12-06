@@ -30,7 +30,7 @@ func middlewareStampNoteTitles(r *web.Request, next web.Next) *web.Response {
 	var titles any = []any{}
 	_ = titles
 	if bridgeapp.TenancyInitialized(r) {
-		phgo2, err := model.Query[models.Note]().OrderBy("id").Get(r)
+		phgo2, err := php.Get(r, model.Query[models.Note]().OrderBy("id"))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -156,13 +156,13 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 	}
 	phgo11 := php.Now(r)
 	phgo12 := php.Now(r)
-	phgo13, err := model.Query[models.AccessKey]().Where("id", "=", phgo10.ID).Update(r, db.Values{"last_used_at": phgo11, "updated_at": phgo12})
+	phgo13, err := model.Query[models.AccessKey]().Where("id", "=", phgo10.ID).Update(r, db.Values{"last_used_at": php.DBTime(phgo11), "updated_at": php.DBTime(phgo12)})
 	if err != nil {
 		return web.Fail(err)
 	}
 	_ = phgo13
-	phgo10.LastUsedAt = php.Ptr(phgo11)
-	phgo10.UpdatedAt = php.Ptr(phgo12)
+	phgo10.LastUsedAt = php.Ptr(php.ModelTime(phgo11))
+	phgo10.UpdatedAt = php.Ptr(php.ModelTime(phgo12))
 	r = php.SetAttribute(r, "accessKey", phgo10)
 	return next(r)
 }

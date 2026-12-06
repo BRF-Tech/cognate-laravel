@@ -6,6 +6,7 @@ package php
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -130,7 +131,67 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 		}
 	}
 
-	return db.Table(table).InsertReturning[T](ctx, values)
+	row, err := db.Table(table).InsertReturning[T](ctx, values)
+
+	return FromDB(row), err
+}
+
+// FromDB moves the times a query read into the app's zone (FromDBTime): a model's date and
+// time fields, its loaded relations' (fields tagged `model`), a list of either, and the times
+// among plucked values. A time already moved stays as it is, so a model met twice (load() on a
+// model that was read) is right.
+func FromDB[T any](v T) T {
+	fromDB(reflect.ValueOf(&v).Elem())
+
+	return v
+}
+
+func fromDB(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			fromDB(v.Elem())
+		}
+	case reflect.Slice, reflect.Array:
+		for i := range v.Len() {
+			fromDB(v.Index(i))
+		}
+	case reflect.Interface:
+		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
+			v.Set(reflect.ValueOf(FromDBTime(t)))
+		}
+	case reflect.Struct:
+		if t, ok := v.Interface().(time.Time); ok {
+			if v.CanSet() {
+				v.Set(reflect.ValueOf(FromDBTime(t)))
+			}
+			return
+		}
+		ty := v.Type()
+		for i := range ty.NumField() {
+			f := ty.Field(i)
+			if !f.IsExported() {
+				continue
+			}
+			if _, column := f.Tag.Lookup("db"); column || f.Tag.Get("model") != "" {
+				fromDB(v.Field(i))
+			}
+		}
+	}
+}
+
+// Get is a query's get(): its rows, their times in the app's zone (FromDB).
+func Get[T any](ctx context.Context, q *model.Builder[T]) ([]T, error) {
+	rows, err := q.Get(ctx)
+
+	return FromDB(rows), err
+}
+
+// Pluck is a query's pluck($column): the column's values, a time in the app's zone (FromDB).
+func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
+	values, err := q.Pluck[any](ctx, column)
+
+	return FromDB(values), err
 }
 
 // Must is `$model->field` on a model that may be null, without `?->`: PHP's warning, which
@@ -211,6 +272,7 @@ func Find[T any](ctx context.Context, key any) (*T, error) {
 		}
 		return nil, err
 	}
+	m = FromDB(m)
 
 	return &m, nil
 }
@@ -239,6 +301,7 @@ func First[T any](ctx context.Context, q *model.Builder[T]) (*T, error) {
 		}
 		return nil, err
 	}
+	m = FromDB(m)
 
 	return &m, nil
 }
@@ -274,7 +337,7 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 		loaded.PHPLoaded(relations...)
 	}
 
-	return m, nil
+	return FromDB(m), nil
 }
 
 // MarkLoaded records relations a query's with() loaded on each of its models.
@@ -305,6 +368,7 @@ func QueryFind[T any](ctx context.Context, q *model.Builder[T], key any) (*T, er
 		}
 		return nil, err
 	}
+	m = FromDB(m)
 
 	return &m, nil
 }
@@ -338,4 +402,48 @@ func ParamInt(text string) (int64, bool) {
 	n, err := strconv.ParseInt(text, 10, 64)
 
 	return n, err == nil
+}
+
+// TextBindings are whereIn()/whereNotIn()'s values on a text column as PHP binds them
+// (Illuminate\Database\Query\Builder::whereIn, Connection::prepareBindings, PDO): an array's
+// values in order (an associative one's too), each as PHP's string of it (a bool as "1" or
+// "0", prepareBindings' (int)), null as NULL. Laravel Go's WhereIn/WhereNotIn then compile an
+// empty list as PHP's grammar does (`0 = 1` / `1 = 1`, db/query.go:620-623). A value that
+// isn't an array is count()'s TypeError; an array inside one is Laravel's
+// InvalidArgumentException (PHP lets a nested array of one value through to PDO's "Array to
+// string conversion": a 500 as well).
+func TextBindings(v any) ([]any, error) {
+	var items []any
+	switch list := v.(type) {
+	case []any:
+		items = list
+	case Object:
+		items = make([]any, 0, len(list))
+		for _, p := range list {
+			items = append(items, p.Value)
+		}
+	default:
+		return nil, Thrown("count(): Argument #1 ($value) must be of type Countable|array, "+TypeName(v)+" given", "TypeError", "Error", "Throwable")
+	}
+	out := make([]any, 0, len(items))
+	for _, item := range items {
+		switch x := item.(type) {
+		case nil:
+			out = append(out, nil)
+		case bool:
+			if x {
+				out = append(out, "1")
+			} else {
+				out = append(out, "0")
+			}
+		case []any, Object:
+			return nil, Thrown("Nested arrays may not be passed to whereIn method.", "InvalidArgumentException", "LogicException", "Exception", "Throwable")
+		case string, int, int64, float64:
+			out = append(out, Str(x))
+		default:
+			return nil, &Exception{Classes: []string{NotTranslatedClass}, Message: "a whereIn() value of this kind isn't translated"}
+		}
+	}
+
+	return out, nil
 }

@@ -6,7 +6,9 @@
 package handlers
 
 import (
+	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -14,11 +16,65 @@ import (
 //
 // Routes: `GET|HEAD api/books/{code}/copies`.
 //
-// phgo: the Laravel Go target can't render this body yet:
-// - where() with this operator: eq_raw
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// phgo: translated by rules; accepted once it passes `cargo phrust diff`.
 func GenreControllerCopies(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	phgo1, err := php.First(r, model.Query[models.Book]().Where("title", "=", code))
+	if err != nil {
+		return web.Fail(err)
+	}
+	book := phgo1
+	_ = book
+	if book == nil {
+		return php.Abort(404, "")
+	}
+	phgo2 := *book
+	_ = phgo2
+	var phgo3 *models.Shelf
+	phgo4, err := php.First(r, model.Query[models.Shelf]().Where("id", "=", phgo2.ShelfId))
+	if err != nil {
+		return web.Fail(err)
+	}
+	phgo3 = phgo4
+	var phgo5 any
+	if phgo3 != nil {
+		var phgo7 *models.Shelf
+		phgo8, err := php.First(r, model.Query[models.Shelf]().Where("id", "=", phgo2.ShelfId))
+		if err != nil {
+			return web.Fail(err)
+		}
+		phgo7 = phgo8
+		phgo9, err := php.MustSome(phgo7, "books")
+		if err != nil {
+			return web.Fail(err)
+		}
+		phgo10, err := php.Get(r, model.Query[models.Book]().Where("shelf_id", "=", phgo9.ID).WhereNotNull("shelf_id"))
+		if err != nil {
+			return web.Fail(err)
+		}
+		var phgo6 []php.Entry
+		for phgo11, phgo12 := range phgo10 {
+			_ = phgo11
+			b := phgo12
+			_ = b
+			phgo13, err := AppBookPriceTag(r, b)
+			if err != nil {
+				return web.Fail(err)
+			}
+			phgo6 = append(phgo6, php.Entry{Key: int64(phgo11), Value: php.Object{{Key: "title", Value: b.Title}, {Key: "tag", Value: phgo13}}})
+		}
+		phgo14, err := php.CollValues(php.KeyedArray(phgo6))
+		if err != nil {
+			return web.Fail(err)
+		}
+		phgo5 = phgo14
+	} else {
+		phgo5 = []any{}
+	}
+	var copies any = phgo5
+	_ = copies
+	return php.JSONResponse(php.Object{{Key: "copies", Value: copies}}, 200)
 }
 
 // GenreControllerFeatured is PHP's `App\Http\Controllers\GenreController@featured` (app/Http/Controllers/GenreController.php:18).

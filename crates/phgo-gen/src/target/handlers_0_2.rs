@@ -986,15 +986,31 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             let held = self.temp();
             self.line(&format!("{held} := {}", bare(code)));
-            values.push((model_column(m, f), model_field(m, f), held, field.nullable));
+            values.push((
+                model_column(m, f),
+                model_field(m, f),
+                held,
+                field.nullable,
+                want == Ty::Time,
+            ));
         }
         self.uses("go.laravel.com/model");
         self.uses("go.laravel.com/db");
         self.uses("app/models");
+        // A time is written as Eloquent writes it: the app zone's wall clock (php.DBTime).
         let sets: Vec<String> = values
             .iter()
-            .map(|(col, _, held, _)| format!("{}: {held}", quote(col)))
+            .map(|(col, _, held, _, time)| {
+                if *time {
+                    format!("{}: php.DBTime({held})", quote(col))
+                } else {
+                    format!("{}: {held}", quote(col))
+                }
+            })
             .collect();
+        if values.iter().any(|v| v.4) {
+            self.uses("app/php");
+        }
         let t = self.temp();
         self.line(&format!(
             "{t}, err := model.Query[models.{model}]().Where(\"id\", \"=\", {target}.ID).Update(r, db.Values{{{}}})",
@@ -1006,7 +1022,13 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         self.line(&format!("_ = {t}"));
-        for (_, field, held, nullable) in &values {
+        for (_, field, held, nullable, time) in &values {
+            // The model then holds the time Eloquent reads back from what it wrote.
+            let held = if *time {
+                format!("php.ModelTime({held})")
+            } else {
+                held.clone()
+            };
             if *nullable {
                 self.uses("app/php");
                 self.line(&format!("{target}.{field} = php.Ptr({held})"));
@@ -1890,7 +1912,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.model(model)?;
                 self.uses("go.laravel.com/model");
                 self.uses("app/models");
-                let t = self.fallible(format!("model.Query[models.{model}]().Get(r)"));
+                self.uses("app/php");
+                let t = self.fallible(format!("php.Get(r, model.Query[models.{model}]())"));
                 (t, Ty::Models(model.clone()))
             }
             E::Query {
@@ -2389,6 +2412,23 @@ impl<'a, 'c> Gen<'a, 'c> {
                         _ => (format!("{code}.Attribute({})", quote(name)), Ty::Json),
                     }
                 }
+                AppE::Clock { op, args } => self.clock(op, args)?,
+                // `$request->input('key')` where the request may not have the key (the value of
+                // `$request->integer()`): nil then.
+                AppE::InputValue(key) => {
+                    self.uses("app/php");
+                    (
+                        format!("php.InputOpt(r, {})", quote(key)),
+                        Ty::Opt(Box::new(Ty::Json)),
+                    )
+                }
+                AppE::Loaded {
+                    of,
+                    of_optional,
+                    field,
+                    many,
+                    ..
+                } => self.loaded(of, *of_optional, field, *many)?,
                 other => {
                     return unsupported(
                         "an app-level expression (body_app)",
@@ -2622,6 +2662,14 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.Must({}, {})", code(0), code(1)));
                 (format!("(*{t})"), Ty::Model(m))
             }
+            // `$request->integer('key', $default)`: the default without the key, else intval().
+            ("input_integer", [Ty::Opt(v), Ty::Int]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (
+                    format!("php.InputInteger({}, {})", code(0), code(1)),
+                    Ty::Int,
+                )
+            }
             ("random_hex", [Ty::Int]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.RandomHex({})", code(0)));
@@ -2667,7 +2715,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 FieldType::I32 => self.fallible(format!("php.OptToI32({code})")),
                 FieldType::I16 => self.fallible(format!("php.OptToI16({code})")),
                 FieldType::Uuid => self.fallible(format!("php.OptToUUID({code})")),
-                FieldType::Timestamp | FieldType::DateTime => format!("php.OptDBTime({code})"),
+                FieldType::Timestamp | FieldType::DateTime | FieldType::Date => {
+                    format!("php.OptDBTime({code})")
+                }
                 _ => code,
             };
             return Ok((out, Ty::Opt(Box::new(base))));
@@ -2682,7 +2732,9 @@ impl<'a, 'c> Gen<'a, 'c> {
             FieldType::I32 => self.fallible(format!("php.ToI32({code})")),
             FieldType::I16 => self.fallible(format!("php.ToI16({code})")),
             FieldType::Uuid => self.fallible(format!("php.ToUUID({code})")),
-            FieldType::Timestamp | FieldType::DateTime => format!("php.DBTime({code})"),
+            FieldType::Timestamp | FieldType::DateTime | FieldType::Date => {
+                format!("php.DBTime({code})")
+            }
             _ => code,
         };
         if col.nullable {
@@ -2690,6 +2742,146 @@ impl<'a, 'c> Gen<'a, 'c> {
         } else {
             Ok((out, base))
         }
+    }
+
+    /// Carbon on a point in time (`AppE::Clock`, Phrust's body_carbon.rs): format(),
+    /// isPast()/isFuture(), the month and day shifts, the comparisons and the differences, as
+    /// PHP computes them in the app's zone (`php/carbon.go`).
+    fn clock(&mut self, op: &str, args: &[E]) -> R<(String, Ty)> {
+        if let ("format", [at, E::Str(f)]) = (op, args) {
+            // Only the letters php.CarbonFormat writes; `\` takes the next character.
+            let mut escaped = false;
+            for c in f.chars() {
+                if escaped {
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c.is_ascii_alphabetic() && !CARBON_FORMAT_LETTERS.contains(c) {
+                    return unsupported(
+                        "a date format letter the Go runtime doesn't write",
+                        format!("`{c}` in `{f}`"),
+                    );
+                }
+            }
+            if escaped {
+                return unsupported("a date format that ends in `\\`", format!("`{f}`"));
+            }
+            let (code, ty) = self.expr(at)?;
+            if ty != Ty::Time {
+                return unsupported("format() of a value of this type", format!("{ty:?}"));
+            }
+            self.uses("app/php");
+            return Ok((
+                format!("php.CarbonFormat({}, {})", bare(code), quote(f)),
+                Ty::Str,
+            ));
+        }
+        let mut a = Vec::new();
+        for x in args {
+            a.push(self.expr(x)?);
+        }
+        let types: Vec<&Ty> = a.iter().map(|(_, t)| t).collect();
+        let code = |i: usize| bare(a[i].0.clone());
+        self.uses("app/php");
+        Ok(match (op, types.as_slice()) {
+            ("is_past", [Ty::Time]) => (format!("php.CarbonIsPast(r, {})", code(0)), Ty::Bool),
+            ("is_future", [Ty::Time]) => (format!("php.CarbonIsFuture(r, {})", code(0)), Ty::Bool),
+            ("add_months" | "sub_months" | "add_days" | "sub_days", [Ty::Time, Ty::Int]) => {
+                let f = match op {
+                    "add_months" => "CarbonAddMonths",
+                    "sub_months" => "CarbonSubMonths",
+                    "add_days" => "CarbonAddDays",
+                    _ => "CarbonSubDays",
+                };
+                let t = self.fallible(format!("php.{f}({}, {})", code(0), code(1)));
+                (t, Ty::Time)
+            }
+            ("lt" | "gt" | "lte" | "gte", [Ty::Time, Ty::Time]) => {
+                let f = match op {
+                    "lt" => "CarbonLt",
+                    "gt" => "CarbonGt",
+                    "lte" => "CarbonLte",
+                    _ => "CarbonGte",
+                };
+                (format!("php.{f}({}, {})", code(0), code(1)), Ty::Bool)
+            }
+            ("diff_in_months" | "diff_in_days", [Ty::Time, Ty::Time]) => {
+                let f = if op == "diff_in_months" {
+                    "CarbonDiffInMonths"
+                } else {
+                    "CarbonDiffInDays"
+                };
+                let t = self.fallible(format!("php.{f}({}, {})", code(0), code(1)));
+                (t, Ty::Float)
+            }
+            _ => {
+                return unsupported(
+                    "Carbon on a point in time of this kind (AppE::Clock)",
+                    format!("{op} {types:?}"),
+                );
+            }
+        })
+    }
+
+    /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Phrust v0.11): the
+    /// relation field Laravel Go's `With` filled (models_0_2.rs). PHP hands out the object the
+    /// parent holds, and so does the Go pointer (a belongs-to or has-one, nil when there is
+    /// none) or slice (a has-many). On a model that may be null (`?->`): nil when it is.
+    fn loaded(&mut self, of: &E, of_optional: bool, field: &str, many: bool) -> R<(String, Ty)> {
+        let (code, ty) = self.expr(of)?;
+        let source = match (&ty, of_optional) {
+            (Ty::Model(m), false) | (Ty::OptModel(m), true) => self.model(m)?,
+            _ => {
+                return unsupported(
+                    "a loaded relation read on a value of this type",
+                    format!("{ty:?}"),
+                );
+            }
+        };
+        let Some(rel) = source.relations.iter().find(|r| r.field == field) else {
+            return unsupported(
+                "a relation the IR doesn't list",
+                format!("{}::{field}", source.class),
+            );
+        };
+        if !super::models_0_2::loadable(rel) || many != (rel.kind == RelationKind::HasMany) {
+            return unsupported(
+                "reading a loaded relation of this kind",
+                format!("{}::{field}", source.class),
+            );
+        }
+        let target = rel.target.clone();
+        self.model(&target)?;
+        let go_field = pascal(field);
+        let read = if many {
+            Ty::Models(target)
+        } else {
+            Ty::OptModel(target)
+        };
+        if !of_optional {
+            return Ok((format!("{code}.{go_field}"), read));
+        }
+        let ty = if many { Ty::Opt(Box::new(read)) } else { read };
+        let go = self.typ(&ty)?;
+        let held = if is_plain_name(&code) {
+            code
+        } else {
+            self.hold(bare(code))
+        };
+        let t = self.temp();
+        self.line(&format!("var {t} {go}"));
+        self.line(&format!("if {held} != nil {{"));
+        self.depth += 1;
+        if many {
+            let list = self.temp();
+            self.line(&format!("{list} := {held}.{go_field}"));
+            self.line(&format!("{t} = &{list}"));
+        } else {
+            self.line(&format!("{t} = {held}.{go_field}"));
+        }
+        self.depth -= 1;
+        self.line("}");
+        Ok((t, ty))
     }
 
     /// `$post->author` (belongs-to) or `$book->cover` (has-one) read as a query: the related
@@ -3659,6 +3851,22 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(result)
     }
 
+    /// A value bound in a where() clause: a time as Eloquent binds it, the app zone's wall
+    /// clock (`Connection::prepareBindings`, the grammar's `Y-m-d H:i:s`; php.DBTime).
+    fn db_binding(&mut self, code: String, ty: &Ty) -> String {
+        match ty {
+            Ty::Time => {
+                self.uses("app/php");
+                format!("php.DBTime({code})")
+            }
+            Ty::Opt(inner) if **inner == Ty::Time => {
+                self.uses("app/php");
+                format!("php.OptDBTime({code})")
+            }
+            _ => code,
+        }
+    }
+
     /// One where() clause of a query (`or`: an OR inside a group).
     fn clause(&mut self, m: &Model, f: &str, op: &str, v: &E, or: bool) -> R<String> {
         let col = model_column(m, f);
@@ -3675,6 +3883,39 @@ impl<'a, 'c> Gen<'a, 'c> {
             (other, _) => other,
         };
         Ok(match (op, or) {
+            // A has-one or has-many relation's own constraint (`$parent->children()`,
+            // Laravel 13 HasOneOrMany::addConstraints): `where(fk, '=', key)` and
+            // `whereNotNull(fk)`, the key already converted to the column's type.
+            ("eq_raw", false) => {
+                format!(".Where({qcol}, \"=\", {}).WhereNotNull({qcol})", bare(vc))
+            }
+            // whereIn()/whereNotIn() of a list on a text column: each value as PHP binds it
+            // (php.TextBindings); Laravel Go compiles an empty list as PHP's grammar does
+            // (`0 = 1` / `1 = 1`, go.laravel.com db/query.go:620-623). Laravel Go has no
+            // OrWhereIn: inside an OR group it is a group of its own.
+            ("is_in_text" | "is_not_in_text", _) => {
+                if vt != Ty::Json {
+                    return unsupported(
+                        "whereIn() of a value that isn't a list",
+                        format!("{vt:?}"),
+                    );
+                }
+                self.uses("app/php");
+                let list = self.fallible(format!("php.TextBindings({})", bare(vc)));
+                let method = if op == "is_in_text" {
+                    "WhereIn"
+                } else {
+                    "WhereNotIn"
+                };
+                if or {
+                    format!(
+                        ".OrWhereGroup(func(q *model.Builder[models.{0}]) *model.Builder[models.{0}] {{ return q.{method}({qcol}, {list}) }})",
+                        m.name
+                    )
+                } else {
+                    format!(".{method}({qcol}, {list})")
+                }
+            }
             ("is_null", false) => format!(".WhereNull({qcol})"),
             ("is_not_null", false) => format!(".WhereNotNull({qcol})"),
             ("is_null", true) => format!(".OrWhereRaw({})", raw("is null")),
@@ -3692,7 +3933,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     other => return unsupported("where() with this operator", other.to_owned()),
                 };
                 let method = if or { "OrWhere" } else { "Where" };
-                format!(".{method}({qcol}, {}, {})", quote(sql), bare(vc))
+                let value = self.db_binding(bare(vc), &vt);
+                format!(".{method}({qcol}, {}, {value})", quote(sql))
             }
         })
     }
@@ -3792,7 +4034,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         let marks = with.join(", ");
         Ok(match &q.end {
             QEnd::Get => {
-                let t = self.fallible(format!("{b}.Get(r)"));
+                self.uses("app/php");
+                let t = self.fallible(format!("php.Get(r, {b})"));
                 if !with.is_empty() {
                     self.uses("app/php");
                     self.line(&format!("php.MarkLoaded({t}, {marks})"));
@@ -3843,10 +4086,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             QEnd::Exists => (self.fallible(format!("{b}.Exists(r)")), Ty::Bool),
             QEnd::Pluck(col) => {
                 let col = quote(&model_column(m, col));
-                (self.fallible(format!("{b}.Pluck[any](r, {col})")), Ty::Json)
+                self.uses("app/php");
+                (self.fallible(format!("php.Pluck(r, {b}, {col})")), Ty::Json)
             }
             QEnd::GetFields(fields) => {
-                let rows = self.fallible(format!("{b}.Get(r)"));
+                let rows = self.fallible(format!("php.Get(r, {b})"));
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
@@ -3916,7 +4160,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 "ge" => ">=",
                 other => return unsupported("where() with this operator", other.to_owned()),
             };
-            let _ = write!(q, ".Where({col}, {}, {})", quote(sql), bare(vc));
+            let value = self.db_binding(bare(vc), &vt);
+            let _ = write!(q, ".Where({col}, {}, {value})", quote(sql));
         }
         for (f, desc) in order {
             let col = quote(&model_column(m, f));
@@ -3933,11 +4178,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/models");
         Ok(match terminal {
             QueryEnd::Get => {
-                let t = self.fallible(format!("{q}.Get(r)"));
+                self.uses("app/php");
+                let t = self.fallible(format!("php.Get(r, {q})"));
                 (t, Ty::Models(model.to_owned()))
             }
             QueryEnd::GetFields(fields) => {
-                let rows = self.fallible(format!("{q}.Get(r)"));
+                let rows = self.fallible(format!("php.Get(r, {q})"));
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
@@ -4057,6 +4303,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 }
+
+/// The date format letters `php.CarbonFormat` (php/carbon.go) writes.
+const CARBON_FORMAT_LETTERS: &str = "djmnYyHGhgisAauvUPO";
 
 /// Code without the parentheses around the whole of it.
 fn bare(s: String) -> String {

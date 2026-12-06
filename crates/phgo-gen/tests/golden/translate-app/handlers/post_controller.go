@@ -52,7 +52,7 @@ func PostControllerFirst(r *web.Request, params []string) *web.Response {
 //
 // phgo: translated by rules; accepted once it passes `cargo phrust diff`.
 func PostControllerIndex(r *web.Request, params []string) *web.Response {
-	phgo1, err := model.Query[models.Post]().Where("published", "=", true).OrderByDesc("id").Limit(10).Get(r)
+	phgo1, err := php.Get(r, model.Query[models.Post]().Where("published", "=", true).OrderByDesc("id").Limit(10))
 	if err != nil {
 		return web.Fail(err)
 	}

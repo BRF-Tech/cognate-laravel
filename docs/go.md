@@ -1023,6 +1023,23 @@ app-level expressions (28: `AppE::Clock`, `AppE::InputValue`, `AppE::Loaded`), `
 Every failure is still a fail-closed 501. Phrust F7 (#31) made the Rust target keep a tenant for the
 caller too, so both targets now reach PHP's order on that path, and herbarium-app (#32) pins it.
 
+| Round | What it adds | Pilot 1 tests (old / new recording) | Pilot 1 smoke11, v12 | Pilot 2 |
+|---|---|---|---|---|
+| P1b | `AppE::Clock` and Carbon arithmetic, `AppE::InputValue`, `AppE::Loaded`, `$request->integer()`, `where()` raw equality and `whereIn()` of text; the app's time zone in the database, as Eloquent writes and reads it | success 14, error 10, both 5xx 17, setup gap 3, FAIL 59 | unchanged | unchanged |
+
+P1b moves one test from FAIL to the error path. As with P1a, the requests it unblocks mostly stop
+at the next construct the Go target doesn't render: the 59 failing tests' first gaps are now
+app-level expressions (25: `AppE::Upsert` 14, `AppE::ValidatedJson` 11), a query that runs only
+when optional values are there (8), an app function that writes a model it is passed (7), runtime
+gaps (6) and a view whose name is computed (6). Every failure is still a fail-closed 501.
+
+The database zone has no effect on either pilot's categories. Pilot 1 runs in UTC, and pilot 2's
+recordings never read back a timestamp they wrote. It is measured against PHP instead, on a
+services library fixture of 32 PHP-made cases (Go 32 of 32) and five zone cases (Go 5 of 5). In
+the zone cases, timestamps are written and read back in a non-UTC app zone: on both sides of a
+spring-forward change, a wall time inside the skipped hour, and a wall time repeated by the autumn
+fold, which PHP reads as the later one.
+
 ## Decisions
 
 Taken on 2026-12-05 (Burak decided 1 and 4).

@@ -66,6 +66,29 @@ func InputValue(r *web.Request, key string) (any, bool) {
 	return current, true
 }
 
+// InputOpt is $request->input($key) as a value the request may not have: nil when it
+// doesn't have the key (a key whose value is null, or empty text the global middleware made
+// null, is there).
+func InputOpt(r *web.Request, key string) *any {
+	v, ok := InputValue(r, key)
+	if !ok {
+		return nil
+	}
+
+	return &v
+}
+
+// InputInteger is $request->integer($key, $default) (Laravel 13 InteractsWithData::integer:
+// intval($this->input($key, $default))): the default when the request doesn't have the key,
+// else PHP's (int) of the value, null as 0.
+func InputInteger(v *any, def int64) int64 {
+	if v == nil {
+		return def
+	}
+
+	return JSONInt(*v)
+}
+
 // InputText is $request->input($key) read as text in a middleware: nil when missing, null
 // or empty (after the global middleware).
 func InputText(r *web.Request, key string) *string {

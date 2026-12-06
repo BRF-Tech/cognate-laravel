@@ -63,7 +63,7 @@ func NoteControllerSeenCentral(r *web.Request, params []string) *web.Response {
 //
 // phgo: translated by rules; accepted once it passes `cargo phrust diff`.
 func NoteControllerIndex(r *web.Request, params []string) *web.Response {
-	phgo1, err := model.Query[models.Note]().OrderBy("id").Get(r)
+	phgo1, err := php.Get(r, model.Query[models.Note]().OrderBy("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
