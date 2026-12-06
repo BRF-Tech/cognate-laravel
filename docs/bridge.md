@@ -413,6 +413,10 @@ PHRUST_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forward
     'prefixes' => ['/admin', '/livewire-4aeeedbb'],   // PHP: what it accepts forwarded
     'max_body' => 64 * 1024 * 1024,
 ],
+'connector' => [
+    'table' => env('COGNATE_CONNECTOR_TABLE'),                    // the connector's signed routing table
+    'previous_table' => env('COGNATE_CONNECTOR_PREVIOUS_TABLE'),  // the one before it, while a deploy rolls
+],
 ```
 
 Livewire 4 derives its endpoint prefix from `APP_KEY`
@@ -450,6 +454,11 @@ segment (plain or percent-encoded) is `400`, a body over `PHRUST_BRIDGE_FORWARD_
 response's headers, not the body. At most `PHRUST_BRIDGE_FORWARD_MAX_CONCURRENCY` forwarded
 requests are in flight, bodies included. When PHP can't be reached, or its answer isn't signed
 for this request, the route answers `502`.
+
+Behind the connector ([connector.md](connector.md)) no app forwards: the connector sends each
+request to its owner, PHP's in this same signed forward. Such a forward names the connector's
+signed routing table and the route (or why PHP gets it without one), and PHP accepts it by that
+table instead of `forward.prefixes` ([Signing](#signing)).
 
 Register forwarded routes outside the `web` group, and don't put middleware that reads the body in
 front of them: Laravel Rust's `EncryptCookies` would rewrite the PHP app's cookies, and a body read
@@ -1013,7 +1022,9 @@ bridge's defenses, each covered by a test in
    client's address, scheme and host only from the signed envelope; a request that carries any
    forwarding header is refused (`403`), so neither the browser nor a proxy can choose them.
    Only paths under `phrust-bridge.forward.prefixes` (default: none) are forwarded, compared
-   after percent-decoding as the router matches them; `.` and `..` segments are `400`, and the
+   after percent-decoding as the router matches them, unless the forward names the connector's
+   signed routing table: then only a route the table gives PHP (matched again by PHP's own
+   router before its middleware runs) or a fallback; `.` and `..` segments are `400`, and the
    bridge's own prefix is never forwarded. The body isn't signed, because it is streamed: its
    length is in the envelope and must match `Content-Length` (no chunked bodies). PHP's answer
    carries a signature over the nonce and the status; the Rust app refuses an unsigned one
@@ -1130,6 +1141,28 @@ envelope   = base64url, no padding, of a JSON object:
               "proto": "http" | "https"}
 forward    = "phrust-bridge/v1/forward\n" METHOD "\n" TARGET "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(envelope))
 answer     = "phrust-bridge/v1/forward-response\n" NONCE "\n" STATUS
+```
+
+A forward from the connector ([connector.md](connector.md)) adds keys that a forward without
+them leaves out, so the bytes above don't change:
+
+```
+table      = {"version": n, "digest": "sha256:..."}   the signed routing table it matched with
+route      = "GET|HEAD things/{thing}"                the PHP route it matched, or
+fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending"
+replayable = true | false                             whether the connector holds the whole body
+replay.reconnect = true                               a differential replay after a database reset
+```
+
+PHP accepts such a forward only when the table is `phrust-bridge.connector.table` (or
+`previous_table`), signed under `APP_KEY` (or `APP_PREVIOUS_KEYS`), the route is PHP's in it (or
+the forward names a fallback), and its own router matches the rebuilt request to that route
+before the route's middleware runs. Otherwise it answers a signed `409` whose
+`X-Cognate-Directive` names `table_unknown`, `route_not_php` or `route_mismatch`:
+
+```
+table      = "cognate-connector/v1/table\n" DIGEST     (key: HMAC-SHA256(APP_KEY bytes, "cognate-connector/v1/table"))
+directive  = "cognate-connector/v1/directive\n" NONCE "\n" STATUS "\n" hex(SHA-256(X-Cognate-Directive))
 ```
 
 `TARGET` is the original path and query as the browser sent them (`/admin/users?page=2`); the

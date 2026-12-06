@@ -39,6 +39,8 @@ type ForwardReplay struct {
 	HTTPFakes *string `json:"http_fakes,omitempty"`
 	// Now is X-Phrust-Now: an ISO 8601 time.
 	Now *string `json:"now"`
+	// Reconnect is X-Phrust-Reconnect: the harness rebuilt the database since the last request.
+	Reconnect bool `json:"reconnect,omitempty"`
 	// Token is X-Phrust-Replay-Token.
 	Token string `json:"token"`
 }
@@ -50,14 +52,40 @@ func WithReplay(ctx context.Context, replay *ForwardReplay) context.Context {
 	return context.WithValue(ctx, replayKey{}, replay)
 }
 
-// forwardEnvelope is the X-Phrust-Forward envelope, its keys in sorted order.
+// forwardEnvelope is the X-Phrust-Forward envelope, its keys in sorted order. The routing
+// fields are left out when empty, so a forward without them keeps today's bytes.
 type forwardEnvelope struct {
-	Context map[string]string `json:"context"`
-	For     string            `json:"for"`
-	Host    string            `json:"host"`
-	Length  *int64            `json:"length"`
-	Proto   string            `json:"proto"`
-	Replay  *ForwardReplay    `json:"replay,omitempty"`
+	Context    map[string]string `json:"context"`
+	Fallback   string            `json:"fallback,omitempty"`
+	For        string            `json:"for"`
+	Host       string            `json:"host"`
+	Length     *int64            `json:"length"`
+	Proto      string            `json:"proto"`
+	Replay     *ForwardReplay    `json:"replay,omitempty"`
+	Replayable *bool             `json:"replayable,omitempty"`
+	Route      string            `json:"route,omitempty"`
+	Table      *TableRef         `json:"table,omitempty"`
+}
+
+// TableRef names the connector's signed routing table a forward was routed with.
+type TableRef struct {
+	Digest  string `json:"digest"`
+	Version int64  `json:"version"`
+}
+
+// Routing is how the connector (Phrust docs/connector.md) routed a forwarded request: it goes
+// in the signed envelope, and the PHP side checks it against its own copy of the table instead
+// of its prefix list.
+type Routing struct {
+	// Table is the table the request was matched with.
+	Table TableRef
+	// Route is the ID of the PHP-owned route the connector matched; empty with a Fallback.
+	Route string
+	// Fallback says why PHP gets a request no route of its own was matched for: "unmatched",
+	// "approx" or "reroute:flash_pending".
+	Fallback string
+	// Replayable is whether the connector holds the whole body.
+	Replayable bool
 }
 
 // hopByHop are the headers that belong to one connection (RFC 9110, 7.6.1), never forwarded.
@@ -120,7 +148,9 @@ func droppedOnRequest(name string, listed map[string]bool) bool {
 type Forwarded struct {
 	Status int
 	Header http.Header
-	Body   io.ReadCloser
+	// Nonce is the forward's nonce, which a signed answer of PHP's is bound to.
+	Nonce string
+	Body  io.ReadCloser
 }
 
 // Forward sends a browser request whole to the PHP app's own routes (http_forward) and returns
@@ -136,16 +166,32 @@ type Forwarded struct {
 // headers, not the body. An answer without PHP's signature for this request is an
 // [*InvalidResponseError].
 func (c *Client) Forward(ctx context.Context, request *http.Request, client ClientInfo) (*Forwarded, error) {
+	return c.forward(ctx, request, client, nil)
+}
+
+// ForwardRouted is [Client.Forward] for a request the connector routed by its signed table: the
+// envelope names the table, the route or the fallback, and Config.Forward isn't consulted (the
+// PHP side checks the table). Dot segments and the body limit are refused as for Forward.
+func (c *Client) ForwardRouted(ctx context.Context, request *http.Request, client ClientInfo, routing Routing) (*Forwarded, error) {
+	return c.forward(ctx, request, client, &routing)
+}
+
+func (c *Client) forward(ctx context.Context, request *http.Request, client ClientInfo, routing *Routing) (*Forwarded, error) {
 	target, err := targetOf(request)
 	if err != nil {
 		return nil, err
 	}
 	rawPath, query, hasQuery := strings.Cut(target, "?")
 	path, err := url.PathUnescape(rawPath)
+	if routing != nil {
+		// Routed by the table: decoded as PHP decodes it (rawurldecode), which keeps a "%" that
+		// doesn't start an escape.
+		path, err = RawURLDecode(rawPath), nil
+	}
 	if err != nil {
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path isn't valid percent-encoding"}
 	}
-	if !c.cfg.Forwards(path) {
+	if routing == nil && !c.cfg.Forwards(path) {
 		return nil, &RefusedError{Status: http.StatusNotFound, Reason: path + " isn't under a forwarded prefix (PHRUST_BRIDGE_FORWARD)"}
 	}
 	if hasDotSegment(rawPath) || hasDotSegment(path) {
@@ -157,21 +203,30 @@ func (c *Client) Forward(ctx context.Context, request *http.Request, client Clie
 		return nil, err
 	}
 
-	encoded, err := marshal(forwardEnvelope{
+	envelope := forwardEnvelope{
 		Context: ContextsOf(ctx),
 		For:     client.IP,
 		Host:    client.Host,
 		Length:  length,
 		Proto:   map[bool]string{true: "https", false: "http"}[client.Secure],
 		Replay:  replayOf(ctx),
-	})
+	}
+	if routing != nil {
+		table := routing.Table
+		replayable := routing.Replayable
+		envelope.Table = &table
+		envelope.Route = routing.Route
+		envelope.Fallback = routing.Fallback
+		envelope.Replayable = &replayable
+	}
+	encoded, err := marshal(envelope)
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the forward envelope: " + err.Error()}
 	}
-	envelope := EncodeHeader(encoded)
+	header := EncodeHeader(encoded)
 	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
 	nonce := NewNonce()
-	signature := c.key.Sign(ForwardPayload(request.Method, target, timestamp, nonce, envelope))
+	signature := c.key.Sign(ForwardPayload(request.Method, target, timestamp, nonce, header))
 
 	release, err := c.acquire(ctx, c.forwards)
 	if err != nil {
@@ -195,7 +250,7 @@ func (c *Client) Forward(ctx context.Context, request *http.Request, client Clie
 		Proto:      "HTTP/1.1",
 		ProtoMajor: 1,
 		ProtoMinor: 1,
-		Header:     http.Header{},
+		Header:     RequestHeaders(request.Header),
 		Host:       c.endpoint.host,
 		Body:       body,
 	}
@@ -203,12 +258,6 @@ func (c *Client) Forward(ctx context.Context, request *http.Request, client Clie
 		out.URL.Host = c.endpoint.address
 	}
 	out = out.WithContext(exchange)
-	listed := connectionListed(request.Header)
-	for name, values := range request.Header {
-		if !droppedOnRequest(name, listed) {
-			out.Header[name] = append([]string(nil), values...)
-		}
-	}
 	if _, sent := out.Header["User-Agent"]; !sent {
 		// No User-Agent of the client's own: PHP sees what the browser sent.
 		out.Header["User-Agent"] = nil
@@ -219,7 +268,7 @@ func (c *Client) Forward(ctx context.Context, request *http.Request, client Clie
 	if out.ContentLength == 0 {
 		out.Body = http.NoBody
 	}
-	out.Header.Set(HeaderForward, envelope)
+	out.Header.Set(HeaderForward, header)
 	out.Header.Set(HeaderTimestamp, timestamp)
 	out.Header.Set(HeaderNonce, nonce)
 	out.Header.Set(HeaderSignature, signature)
@@ -247,20 +296,20 @@ func (c *Client) Forward(ctx context.Context, request *http.Request, client Clie
 		response.Body.Close()
 		done()
 
-		return nil, &InvalidResponseError{Reason: "the forwarded request's " + strconv.Itoa(response.StatusCode) + " answer isn't signed by the PHP app: is the bridge enabled there, with the same APP_KEY, and " + path + " under phrust-bridge.forward.prefixes?"}
+		allowed := path + " under phrust-bridge.forward.prefixes"
+		if routing != nil {
+			allowed = "the connector's table loaded (phrust-bridge.connector.table)"
+		}
+
+		return nil, &InvalidResponseError{Reason: "the forwarded request's " + strconv.Itoa(response.StatusCode) + " answer isn't signed by the PHP app: is the bridge enabled there, with the same APP_KEY, and " + allowed + "?"}
 	}
 
-	header := http.Header{}
-	listed = connectionListed(response.Header)
-	for name, values := range response.Header {
-		if !hopByHop[name] && !isBridgeHeader(name) && !listed[name] {
-			header[name] = append([]string(nil), values...)
-		}
-	}
+	answer := ResponseHeaders(response.Header)
 
 	return &Forwarded{
 		Status: response.StatusCode,
-		Header: header,
+		Header: answer,
+		Nonce:  nonce,
 		Body:   &forwardedBody{ReadCloser: response.Body, done: done},
 	}, nil
 }
@@ -347,6 +396,88 @@ func (c *Client) forwardBody(request *http.Request) (io.ReadCloser, *int64, erro
 	}
 
 	return http.NoBody, nil, nil
+}
+
+// RequestHeaders returns a copy of a browser request's headers without those that stay behind on
+// a forward: hop-by-hop headers and those Connection lists, client claims (Forwarded,
+// X-Forwarded-*, X-Real-Ip, ...), the bridge's own X-Phrust-* headers, Host, Content-Length and
+// Expect.
+func RequestHeaders(header http.Header) http.Header {
+	out := http.Header{}
+	listed := connectionListed(header)
+	for name, values := range header {
+		if !droppedOnRequest(name, listed) {
+			out[name] = append([]string(nil), values...)
+		}
+	}
+
+	return out
+}
+
+// ResponseHeaders returns a copy of an answer's headers without hop-by-hop headers, those
+// Connection lists, and the bridge's own X-Phrust-* headers.
+func ResponseHeaders(header http.Header) http.Header {
+	out := http.Header{}
+	listed := connectionListed(header)
+	for name, values := range header {
+		if !hopByHop[name] && !isBridgeHeader(name) && !listed[name] {
+			out[name] = append([]string(nil), values...)
+		}
+	}
+
+	return out
+}
+
+// IsHopByHop reports whether a canonical header name belongs to one connection (RFC 9110,
+// 7.6.1); the names a Connection header lists are too.
+func IsHopByHop(name string) bool {
+	return hopByHop[name]
+}
+
+// IsClientClaim reports whether a canonical header name claims to know the client (Forwarded,
+// X-Forwarded-*, X-Real-Ip, ...).
+func IsClientClaim(name string) bool {
+	return clientClaims[name]
+}
+
+// RawURLDecode decodes a path as PHP's rawurldecode does: every "%" and two hex digits is that
+// byte, and anything else, a "%" that doesn't start an escape and "+" included, stays as it is.
+func RawURLDecode(s string) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	out := make([]byte, 0, len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) && isHex(s[i+1]) && isHex(s[i+2]) {
+			out = append(out, unhex(s[i+1])<<4|unhex(s[i+2]))
+			i += 2
+
+			continue
+		}
+		out = append(out, s[i])
+	}
+
+	return string(out)
+}
+
+func isHex(c byte) bool {
+	return ('0' <= c && c <= '9') || ('a' <= c && c <= 'f') || ('A' <= c && c <= 'F')
+}
+
+func unhex(c byte) byte {
+	switch {
+	case '0' <= c && c <= '9':
+		return c - '0'
+	case 'a' <= c && c <= 'f':
+		return c - 'a' + 10
+	default:
+		return c - 'A' + 10
+	}
+}
+
+// HasDotSegment reports whether a path has a "." or ".." segment, plain or percent-encoded.
+func HasDotSegment(path string) bool {
+	return hasDotSegment(path)
 }
 
 // hasDotSegment reports whether a path has a "." or ".." segment, plain or percent-encoded.

@@ -978,6 +978,11 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::replay::replay);\n        })",
     );
+    // Behind the connector (docs/connector.md) the app is a plain upstream: only the
+    // connector's address may name the client in X-Forwarded-*.
+    s.push_str(
+        "\n        // Behind the connector, only its address may name the client (X-Forwarded-For,\n        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy\n        // is trusted; an entry that isn't an address stops the app at boot.\n        .with_middleware(|middleware, _| {\n            if let Ok(proxies) = std::env::var(\"TRUSTED_PROXIES\") {\n                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));\n            }\n        })",
+    );
     if app.php_cache.is_some() {
         // Each request's own `array` cache store, as PHP boots an application per request
         // (src/php_cache.rs).

@@ -1,0 +1,585 @@
+package connector
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/brf-tech/phgo/go/bridge"
+)
+
+// phpStandIn is the PHP app's bridge as far as the connector sees it: it verifies forwards
+// signed with the bridge key, records their envelopes and bodies, answers GET health, and
+// answers as a test says.
+type phpStandIn struct {
+	t      *testing.T
+	key    bridge.SigningKey
+	server *httptest.Server
+	mu     sync.Mutex
+	seen   []seenForward
+	answer func(w http.ResponseWriter, f seenForward)
+}
+
+type seenForward struct {
+	Method   string
+	Target   string
+	Nonce    string
+	Envelope map[string]any
+	Header   http.Header
+	Body     string
+}
+
+func newPHPStandIn(t *testing.T) *phpStandIn {
+	t.Helper()
+	key, err := bridge.DeriveKey(testAppKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &phpStandIn{t: t, key: key}
+	p.answer = func(w http.ResponseWriter, f seenForward) {
+		p.sign(w, f.Nonce, http.StatusOK)
+		http.SetCookie(w, &http.Cookie{Name: "a", Value: "1"})
+		http.SetCookie(w, &http.Cookie{Name: "b", Value: "2"})
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, "php answered "+f.Target)
+	}
+	p.server = httptest.NewServer(http.HandlerFunc(p.serve))
+	t.Cleanup(p.server.Close)
+
+	return p
+}
+
+func (p *phpStandIn) sign(w http.ResponseWriter, nonce string, status int) {
+	w.Header().Set(bridge.HeaderSignature, p.key.Sign(bridge.ForwardResponsePayload(nonce, status)))
+}
+
+func (p *phpStandIn) serve(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/_phrust/health" {
+		nonce := r.Header.Get(bridge.HeaderNonce)
+		body := []byte(`{"ok":true,"result":{"protocol":"phrust.bridge/1"}}`)
+		w.Header().Set(bridge.HeaderSignature, p.key.Sign(bridge.ResponsePayload(nonce, http.StatusOK, body)))
+		w.Write(body)
+
+		return
+	}
+	target, ok := strings.CutPrefix(r.RequestURI, "/_phrust/forward")
+	if !ok {
+		http.Error(w, "not a forward", http.StatusNotFound)
+
+		return
+	}
+	envelope := r.Header.Get(bridge.HeaderForward)
+	nonce := r.Header.Get(bridge.HeaderNonce)
+	payload := bridge.ForwardPayload(r.Method, target, r.Header.Get(bridge.HeaderTimestamp), nonce, envelope)
+	if !p.key.Verify(payload, r.Header.Get(bridge.HeaderSignature)) {
+		http.Error(w, "bad signature", http.StatusUnauthorized)
+
+		return
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(envelope)
+	var decoded map[string]any
+	json.Unmarshal(raw, &decoded)
+	body, _ := io.ReadAll(r.Body)
+	f := seenForward{Method: r.Method, Target: target, Nonce: nonce, Envelope: decoded, Header: r.Header.Clone(), Body: string(body)}
+	p.mu.Lock()
+	p.seen = append(p.seen, f)
+	p.mu.Unlock()
+	p.answer(w, f)
+}
+
+func (p *phpStandIn) forwards() []seenForward {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return append([]seenForward(nil), p.seen...)
+}
+
+// rustStandIn is a generated app as a plain upstream.
+type rustStandIn struct {
+	key    bridge.SigningKey
+	server *httptest.Server
+	hits   atomic.Int32
+	mu     sync.Mutex
+	last   *http.Request
+	body   string
+	answer func(w http.ResponseWriter, r *http.Request)
+}
+
+func newRustStandIn(t *testing.T) *rustStandIn {
+	t.Helper()
+	key, err := bridge.PeerKey(testAppKey, bridge.AudienceRust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := &rustStandIn{key: key}
+	u.answer = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, "rust answered "+r.RequestURI)
+	}
+	u.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u.hits.Add(1)
+		body, _ := io.ReadAll(r.Body)
+		u.mu.Lock()
+		u.last, u.body = r.Clone(r.Context()), string(body)
+		u.mu.Unlock()
+		u.answer(w, r)
+	}))
+	t.Cleanup(u.server.Close)
+
+	return u
+}
+
+func (u *rustStandIn) seen() (*http.Request, string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	return u.last, u.body
+}
+
+// reroute answers a signed reroute to PHP, as a generated app's session middleware does when
+// PHP's session has pending flash.
+func (u *rustStandIn) reroute(w http.ResponseWriter, r *http.Request) {
+	header, signature, err := SignDirective(u.key, r.Header.Get(HeaderNonce), http.StatusConflict, Directive{Kind: KindReroute, To: PHP, Reason: "flash_pending", V: 1})
+	if err != nil {
+		panic(err)
+	}
+	w.Header().Set(HeaderDirective, header)
+	w.Header().Set(HeaderDirectiveSignature, signature)
+	w.WriteHeader(http.StatusConflict)
+}
+
+// testRoutes: things are the generated app's, a form POST and the rest are PHP's, admin is a
+// package prefix.
+func testRoutes() []Route {
+	return []Route{
+		plainRoute("GET|HEAD things/{thing}", "rust", 0, []string{"GET", "HEAD"}, "(?s)^/things/(?:[^/]+)$"),
+		plainRoute("POST things", PHP, 1, []string{"POST"}, "(?s)^/things$"),
+		plainRoute("PUT|PATCH things/{thing}", "rust", 2, []string{"PUT", "PATCH"}, "(?s)^/things/(?:[^/]+)$"),
+		plainRoute("GET|HEAD socket", "rust", 3, []string{"GET", "HEAD"}, "(?s)^/socket$"),
+		plainRoute("GET|HEAD php-socket", PHP, 4, []string{"GET", "HEAD"}, "(?s)^/php\\-socket$"),
+	}
+}
+
+type harness struct {
+	t         *testing.T
+	php       *phpStandIn
+	rust      *rustStandIn
+	connector *Connector
+	server    *httptest.Server
+	client    *http.Client
+	logs      *bytes.Buffer
+}
+
+func newHarness(t *testing.T, configure func(*Config)) *harness {
+	t.Helper()
+	h := &harness{t: t, php: newPHPStandIn(t), rust: newRustStandIn(t), logs: &bytes.Buffer{}}
+	compiled := compiledTable(t, testRoutes(), []Prefix{{Prefix: "/admin", Owner: PHP}})
+	signed, err := Sign(compiled, SignOptions{Version: 9, IssuedAt: "2026-12-06T12:00:00Z", Apps: testApps(h.php.server.URL, h.rust.server.URL)}, tableKey(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "routes.json")
+	if err := os.WriteFile(path, signed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{
+		Table: path, AppKey: testAppKey, AppEnv: "testing", Timeout: 5 * time.Second,
+		HealthInterval: time.Hour, DownAfter: 1, MaxBody: 1 << 20, ReplayMaxBody: 64 << 10,
+		PHPConcurrency: 8, MaxInputVars: 1000,
+		Logger: slog.New(slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	}
+	if configure != nil {
+		configure(&cfg)
+	}
+	h.connector, err = New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.server = httptest.NewServer(h.connector)
+	t.Cleanup(h.server.Close)
+	h.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	return h
+}
+
+func (h *harness) do(method, target string, body io.Reader, header http.Header) (*http.Response, string) {
+	h.t.Helper()
+	request, err := http.NewRequest(method, h.server.URL+target, body)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for name, values := range header {
+		request.Header[name] = values
+	}
+	response, err := h.client.Do(request)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer response.Body.Close()
+	text, _ := io.ReadAll(response.Body)
+
+	return response, string(text)
+}
+
+func TestRoutesGoToTheirOwners(t *testing.T) {
+	h := newHarness(t, nil)
+
+	response, text := h.do("GET", "/things/7?x=1", nil, http.Header{"Cookie": {"s=abc"}, "X-Phrust-Act-As": {"web:1"}, "X-Cognate-Nonce": {"forged"}})
+	if response.StatusCode != 200 || text != "rust answered /things/7?x=1" {
+		t.Fatalf("a rust route: %d %q", response.StatusCode, text)
+	}
+	seen, _ := h.rust.seen()
+	if seen.Host != strings.TrimPrefix(h.server.URL, "http://") || seen.Header.Get("X-Forwarded-For") != "127.0.0.1" ||
+		seen.Header.Get("X-Forwarded-Proto") != "http" || seen.Header.Get("Cookie") != "s=abc" ||
+		seen.Header.Get("X-Phrust-Act-As") != "" || seen.Header.Get(HeaderNonce) == "forged" || seen.Header.Get(HeaderNonce) == "" {
+		t.Fatalf("the upstream saw %v %v", seen.Host, seen.Header)
+	}
+
+	response, text = h.do("POST", "/things", strings.NewReader("name=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}})
+	if response.StatusCode != 200 || text != "php answered /things" || len(response.Header.Values("Set-Cookie")) != 2 {
+		t.Fatalf("a php route: %d %q %v", response.StatusCode, text, response.Header)
+	}
+	f := h.php.forwards()[0]
+	table := f.Envelope["table"].(map[string]any)
+	if f.Envelope["fallback"] != FallbackApprox || f.Body != "name=x" || table["digest"] != h.connector.Table().Digest || table["version"] != float64(9) {
+		t.Fatalf("the forward: %+v", f)
+	}
+
+	h.do("GET", "/nowhere", nil, nil)
+	h.do("GET", "/admin/users", nil, nil)
+	h.do("DELETE", "/things/7", nil, nil)
+	got := h.php.forwards()
+	if got[1].Envelope["fallback"] != FallbackUnmatched || got[2].Envelope["fallback"] != FallbackPrefix || got[3].Envelope["fallback"] != FallbackUnmatched {
+		t.Fatalf("fallbacks: %v %v %v", got[1].Envelope, got[2].Envelope, got[3].Envelope)
+	}
+	if _, ok := got[1].Envelope["route"]; ok {
+		t.Fatal("a fallback named a route")
+	}
+}
+
+func TestAPHPRouteIsNamedInTheEnvelope(t *testing.T) {
+	h := newHarness(t, nil)
+	response, _ := h.do("POST", "/things", nil, nil)
+	f := h.php.forwards()[0]
+	if response.StatusCode != 200 || f.Envelope["route"] != "POST things" || f.Envelope["replayable"] != true {
+		t.Fatalf("%d %v", response.StatusCode, f.Envelope)
+	}
+}
+
+func TestAFlashPendingRerouteReplaysTheRequestToPHP(t *testing.T) {
+	h := newHarness(t, nil)
+	h.rust.answer = h.rust.reroute
+	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"text/plain"}, "Cookie": {"s=abc"}})
+	if response.StatusCode != 200 || text != "php answered /things/7" {
+		t.Fatalf("%d %q", response.StatusCode, text)
+	}
+	f := h.php.forwards()[0]
+	if f.Envelope["fallback"] != FallbackReroute || f.Body != "title=x" || f.Header.Get("Cookie") != "s=abc" || f.Method != "PUT" {
+		t.Fatalf("the replay: %+v", f)
+	}
+	if response.Header.Get(HeaderDirective) != "" {
+		t.Fatal("the directive reached the client")
+	}
+}
+
+func TestBrokenDirectivesAndRefusalsAre502(t *testing.T) {
+	cases := map[string]func(h *harness){
+		"a forged reroute": func(h *harness) {
+			h.rust.answer = func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set(HeaderDirective, "eyJraW5kIjoicmVyb3V0ZSJ9")
+				w.Header().Set(HeaderDirectiveSignature, strings.Repeat("0", 64))
+				w.WriteHeader(http.StatusConflict)
+			}
+		},
+		"a reroute of a body that isn't held": func(h *harness) {
+			h.rust.answer = h.rust.reroute
+		},
+		"a reroute from php (a loop)": func(h *harness) {
+			h.rust.answer = h.rust.reroute
+			h.php.answer = func(w http.ResponseWriter, f seenForward) {
+				header, signature, _ := SignDirective(h.php.key, f.Nonce, http.StatusConflict, Directive{Kind: KindReroute, To: PHP, Reason: "flash_pending", V: 1})
+				w.Header().Set(HeaderDirective, header)
+				w.Header().Set(HeaderDirectiveSignature, signature)
+				h.php.sign(w, f.Nonce, http.StatusConflict)
+				w.WriteHeader(http.StatusConflict)
+			}
+		},
+		"a route mismatch": func(h *harness) {
+			h.php.answer = func(w http.ResponseWriter, f seenForward) {
+				header, signature, _ := SignDirective(h.php.key, f.Nonce, http.StatusConflict, Directive{Kind: KindError, Code: "route_mismatch", Expected: "POST things", Matched: "POST other", V: 1})
+				w.Header().Set(HeaderDirective, header)
+				w.Header().Set(HeaderDirectiveSignature, signature)
+				h.php.sign(w, f.Nonce, http.StatusConflict)
+				w.WriteHeader(http.StatusConflict)
+			}
+		},
+		"an unsigned php answer": func(h *harness) {
+			h.php.answer = func(w http.ResponseWriter, _ seenForward) {
+				w.WriteHeader(http.StatusOK)
+			}
+		},
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, nil)
+			setup(h)
+			var response *http.Response
+			switch name {
+			case "a reroute of a body that isn't held":
+				response, _ = h.do("PUT", "/things/7", strings.NewReader(strings.Repeat("x", 100<<10)), nil)
+			case "a reroute from php (a loop)":
+				response, _ = h.do("PUT", "/things/7", strings.NewReader("x"), nil)
+			case "a forged reroute":
+				response, _ = h.do("GET", "/things/7", nil, nil)
+			default:
+				response, _ = h.do("POST", "/things", nil, nil)
+			}
+			if response.StatusCode != http.StatusBadGateway {
+				t.Fatalf("%d, want 502", response.StatusCode)
+			}
+		})
+	}
+}
+
+func TestADownAppIs502WithoutAConnection(t *testing.T) {
+	h := newHarness(t, nil)
+	h.rust.server.Close()
+	response, _ := h.do("GET", "/things/7", nil, nil)
+	if response.StatusCode != http.StatusBadGateway {
+		t.Fatalf("an upstream that doesn't answer: %d", response.StatusCode)
+	}
+	h.connector.probeAll(t.Context())
+	if h.connector.up("rust") || !h.connector.up(PHP) {
+		t.Fatal("the probes didn't mark rust down and php up")
+	}
+	response, _ = h.do("GET", "/things/7", nil, nil)
+	if response.StatusCode != http.StatusBadGateway {
+		t.Fatalf("a down app: %d", response.StatusCode)
+	}
+	health, text := h.do("GET", HealthPath, nil, nil)
+	if health.StatusCode != http.StatusServiceUnavailable || !strings.Contains(text, `"rust":{"up":false`) {
+		t.Fatalf("health: %d %s", health.StatusCode, text)
+	}
+	response, _ = h.do("POST", "/things", nil, nil)
+	if response.StatusCode != 200 {
+		t.Fatalf("php is still up: %d", response.StatusCode)
+	}
+}
+
+func TestRequestsTheConnectorRefuses(t *testing.T) {
+	h := newHarness(t, nil)
+	for target, want := range map[string]int{
+		"/things/../admin": http.StatusBadRequest,
+		"/things/%2e%2e/x": http.StatusBadRequest,
+		"/things/%2E/x":    http.StatusBadRequest,
+		"/things/./x":      http.StatusBadRequest,
+	} {
+		conn, err := net.Dial("tcp", strings.TrimPrefix(h.server.URL, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n", target)
+		response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		conn.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != want {
+			t.Errorf("%s: %d, want %d", target, response.StatusCode, want)
+		}
+	}
+	conn, err := net.Dial("tcp", strings.TrimPrefix(h.server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprint(conn, "GET /things/7 HTTP/1.1\r\nHost: bad_host!\r\nConnection: close\r\n\r\n")
+	bad, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	conn.Close()
+	if err != nil || bad.StatusCode != http.StatusBadRequest || h.rust.hits.Load() != 0 {
+		t.Fatalf("a host that isn't a host name: %v %v, %d upstream hits", bad, err, h.rust.hits.Load())
+	}
+
+	small := newHarness(t, func(cfg *Config) { cfg.MaxBody = 1024 })
+	response, _ := small.do("POST", "/things", strings.NewReader(strings.Repeat("x", 4096)), nil)
+	if response.StatusCode != http.StatusRequestEntityTooLarge || len(small.php.forwards()) != 0 {
+		t.Fatalf("a body over the limit: %d, %d forwards", response.StatusCode, len(small.php.forwards()))
+	}
+	chunked := struct{ io.Reader }{strings.NewReader(strings.Repeat("x", 4096))}
+	response, _ = small.do("PUT", "/things/7", chunked, nil)
+	if response.StatusCode == http.StatusOK {
+		t.Fatalf("a chunked body over the limit reached the upstream: %d", response.StatusCode)
+	}
+}
+
+func TestOnlyTrustedProxiesNameTheClient(t *testing.T) {
+	h := newHarness(t, nil)
+	h.do("GET", "/things/7", nil, http.Header{"X-Forwarded-For": {"203.0.113.9"}, "X-Forwarded-Proto": {"https"}})
+	seen, _ := h.rust.seen()
+	if seen.Header.Get("X-Forwarded-For") != "127.0.0.1" || seen.Header.Get("X-Forwarded-Proto") != "http" {
+		t.Fatalf("an untrusted peer named the client: %v", seen.Header)
+	}
+
+	h = newHarness(t, func(cfg *Config) { cfg.TrustedProxies = []string{"127.0.0.1"} })
+	h.do("GET", "/things/7", nil, http.Header{"X-Forwarded-For": {"198.51.100.1, 203.0.113.9"}, "X-Forwarded-Proto": {"https"}, "X-Forwarded-Host": {"app.example.com"}})
+	seen, _ = h.rust.seen()
+	if seen.Header.Get("X-Forwarded-For") != "203.0.113.9" || seen.Header.Get("X-Forwarded-Proto") != "https" || seen.Host != "app.example.com" {
+		t.Fatalf("a trusted proxy's client: %v %v", seen.Host, seen.Header)
+	}
+	h.do("POST", "/things", nil, http.Header{"X-Forwarded-For": {"203.0.113.9"}, "X-Forwarded-Proto": {"https"}, "X-Forwarded-Host": {"app.example.com"}})
+	f := h.php.forwards()[0]
+	if f.Envelope["for"] != "203.0.113.9" || f.Envelope["proto"] != "https" || f.Envelope["host"] != "app.example.com" || f.Header.Get("X-Forwarded-For") != "" {
+		t.Fatalf("php's envelope: %v %v", f.Envelope, f.Header)
+	}
+	if _, err := parseTrust([]string{"*"}); err == nil {
+		t.Fatal("trusting everyone was accepted")
+	}
+}
+
+func TestTheHealthEndpointIsOnlyLocalAndDirect(t *testing.T) {
+	h := newHarness(t, nil)
+	response, text := h.do("GET", HealthPath, nil, nil)
+	if response.StatusCode != 200 || !strings.Contains(text, `"format":"cognate.routes/1"`) {
+		t.Fatalf("%d %s", response.StatusCode, text)
+	}
+	h.do("GET", HealthPath, nil, http.Header{"X-Forwarded-For": {"203.0.113.9"}})
+	if f := h.php.forwards(); len(f) != 1 || f[0].Target != HealthPath {
+		t.Fatalf("a proxied health request wasn't routed: %v", f)
+	}
+}
+
+func TestReplayIntake(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".phrust-diff-workdir"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("ab", 32)
+	marker := filepath.Join(dir, ".phrust-diff-replay")
+	content, _ := json.Marshal(map[string]string{"token": token, "workspace": dir})
+	if err := os.WriteFile(marker, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, func(cfg *Config) { cfg.Replay, cfg.ReplayMarker = true, marker })
+
+	response, _ := h.do("GET", "/things/7", nil, http.Header{"X-Phrust-Act-As": {"web:1"}})
+	if response.StatusCode != http.StatusForbidden || response.Header.Get("X-Phrust-Diff-Error") == "" {
+		t.Fatalf("no token: %d %v", response.StatusCode, response.Header)
+	}
+	replay := http.Header{"X-Phrust-Replay-Token": {token}, "X-Phrust-Act-As": {"web:1"}, "X-Phrust-Now": {"2026-12-06T12:00:00.000000Z"}, "X-Phrust-Reconnect": {"1"}}
+	response, _ = h.do("GET", "/things/7", nil, replay)
+	seen, _ := h.rust.seen()
+	if response.StatusCode != 200 || seen.Header.Get("X-Phrust-Act-As") != "web:1" || seen.Header.Get("X-Phrust-Reconnect") != "1" ||
+		seen.Header.Get("X-Forwarded-For") != "" || response.Header.Get(HeaderServedBy) != "rust" {
+		t.Fatalf("the upstream's replay: %d %v, served by %q", response.StatusCode, seen.Header, response.Header.Get(HeaderServedBy))
+	}
+	response, _ = h.do("POST", "/things", nil, replay)
+	f := h.php.forwards()[0]
+	r := f.Envelope["replay"].(map[string]any)
+	if r["token"] != token || r["act_as"] != "web:1" || r["reconnect"] != true || f.Header.Get("X-Phrust-Act-As") != "" || response.Header.Get(HeaderServedBy) != "php; approx" && response.Header.Get(HeaderServedBy) != "php" {
+		t.Fatalf("php's replay: %v %v %q", f.Envelope, f.Header, response.Header.Get(HeaderServedBy))
+	}
+	proxied := replay.Clone()
+	proxied.Set("Via", "1.1 proxy")
+	if response, _ := h.do("GET", "/things/7", nil, proxied); response.StatusCode != http.StatusForbidden {
+		t.Fatalf("a proxied replay: %d", response.StatusCode)
+	}
+
+	if _, err := loadReplay(marker, "production"); err == nil {
+		t.Fatal("replay mode in production")
+	}
+	os.Remove(filepath.Join(dir, ".phrust-diff-workdir"))
+	if _, err := loadReplay(marker, "testing"); err == nil {
+		t.Fatal("a marker outside a diff workspace")
+	}
+}
+
+func TestWebSocketsAreTunnelledToTheirUpstream(t *testing.T) {
+	h := newHarness(t, nil)
+	h.rust.answer = func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") != "websocket" {
+			http.Error(w, "no upgrade", http.StatusBadRequest)
+
+			return
+		}
+		conn, rw, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+		rw.Flush()
+		line, _ := rw.ReadString('\n')
+		rw.WriteString("echo " + line)
+		rw.Flush()
+	}
+	conn, err := net.Dial("tcp", strings.TrimPrefix(h.server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	fmt.Fprint(conn, "GET /socket HTTP/1.1\r\nHost: example.com\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+	reader := bufio.NewReader(conn)
+	response, err := http.ReadResponse(reader, nil)
+	if err != nil || response.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("%v %v", response, err)
+	}
+	fmt.Fprint(conn, "hello\n")
+	line, _ := reader.ReadString('\n')
+	if line != "echo hello\n" {
+		t.Fatalf("through the tunnel: %q", line)
+	}
+
+	response2, _ := h.do("GET", "/php-socket", nil, http.Header{"Connection": {"Upgrade"}, "Upgrade": {"websocket"}})
+	f := h.php.forwards()
+	if response2.StatusCode != 200 || len(f) != 1 || f[0].Header.Get("Upgrade") != "" {
+		t.Fatalf("a php-owned upgrade: %d %v", response2.StatusCode, f)
+	}
+}
+
+func TestABadlySignedTableRefusesTheStart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "routes.json")
+	signed, err := Sign(compiledTable(t, testRoutes(), nil), SignOptions{Version: 1, IssuedAt: "x", Apps: testApps("http://127.0.0.1:1", "http://127.0.0.1:2")}, tableKey(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(path, signed, 0o600)
+	_, err = New(Config{Table: path, AppKey: "base64:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=", Timeout: time.Second, MaxBody: 1, ReplayMaxBody: 1})
+	if err == nil || !strings.Contains(err.Error(), "signature") {
+		t.Fatalf("a table under another APP_KEY: %v", err)
+	}
+	if _, err := New(Config{Table: filepath.Join(t.TempDir(), "missing.json"), AppKey: testAppKey}); err == nil {
+		t.Fatal("a missing table")
+	}
+}
+
+func TestConfigFromEnvRefusesWhatDoesntParse(t *testing.T) {
+	env := map[string]string{"COGNATE_CONNECTOR_LISTEN": "127.0.0.1:0", "COGNATE_CONNECTOR_TABLE": "t.json", "APP_KEY": testAppKey, "COGNATE_CONNECTOR_TIMEOUT": "soon"}
+	if _, err := ConfigFromEnv(func(k string) string { return env[k] }); err == nil {
+		t.Fatal("a timeout that isn't a number")
+	}
+	env["COGNATE_CONNECTOR_TIMEOUT"] = "2.5"
+	env["COGNATE_CONNECTOR_REPLAY"] = "yes"
+	if _, err := ConfigFromEnv(func(k string) string { return env[k] }); err == nil {
+		t.Fatal("a replay switch that isn't 1")
+	}
+	delete(env, "COGNATE_CONNECTOR_REPLAY")
+	cfg, err := ConfigFromEnv(func(k string) string { return env[k] })
+	if err != nil || cfg.Timeout != 2500*time.Millisecond {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+}

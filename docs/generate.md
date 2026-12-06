@@ -325,6 +325,14 @@ report names the rule: an optional parameter before a required segment, a wildca
 that isn't the last segment, or a `where()` regex Rust's `regex` crate rejects (look-around,
 possessive quantifiers).
 
+**Behind the connector** ([connector.md](connector.md)) the generated app is a plain upstream:
+`src/app.rs` trusts the proxies `TRUSTED_PROXIES` names (comma-separated addresses or CIDRs,
+the connector's), so only the connector names the client in `X-Forwarded-For`, `-Proto` and
+`-Host`; unset, no proxy is trusted, as before. `cargo phrust connector-table --php-facts F
+--generated OUT [--placement P]` writes the connector's routing table (`OUT/cognate/routes.json`):
+the generated app owns the routes its report says it generated in full, and PHP owns the rest,
+throttled routes included.
+
 **`/up`** renders the app's own `health-up.blade.php` (or, without `vendor/`, Laravel 11-13's copy
 in `templates/laravel/`) by Blade's rules: the app's name escaped like `e()`, `$exception = null`,
 and the "Response rendered in N ms" line PHP prints when `LARAVEL_START` is defined (it always is

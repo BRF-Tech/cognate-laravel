@@ -21,6 +21,14 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })
+        // Behind the connector, only its address may name the client (X-Forwarded-For,
+        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy
+        // is trusted; an entry that isn't an address stops the app at boot.
+        .with_middleware(|middleware, _| {
+            if let Ok(proxies) = std::env::var("TRUSTED_PROXIES") {
+                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));
+            }
+        })
         // Laravel's HTML error pages (src/errors.rs).
         .with_errors(|errors, _| {
             errors.respond(crate::errors::respond);

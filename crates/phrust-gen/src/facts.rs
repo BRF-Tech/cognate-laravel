@@ -28,6 +28,12 @@ pub struct PhpRoute {
     /// The route's position in the router, which is the order PHP tries routes in. `None` with
     /// php-facts files from before the router stage.
     pub order: Option<usize>,
+    /// The scheme the route is restricted to (`http` or `https`, from the route's action), or
+    /// `None`. php-facts files from before the field have none for every route.
+    pub scheme: Option<String>,
+    /// The route's middleware with every group and alias resolved, as the router runs it
+    /// (`Router::gatherRouteMiddleware`). `None` with php-facts files from before the field.
+    pub middleware_expanded: Option<Vec<String>>,
 }
 
 impl PhpRoute {
@@ -172,6 +178,53 @@ fn string(v: &Value) -> Option<String> {
     v.as_str().map(str::to_owned)
 }
 
+/// The routes of a php-facts document (`laravel.routes`), in the order `route:list` prints them.
+pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
+    facts["laravel"]["routes"]
+        .as_array()
+        .map(|routes| {
+            routes
+                .iter()
+                .map(|r| PhpRoute {
+                    domain: string(&r["domain"]).filter(|d| !d.is_empty()),
+                    methods: r["method"]
+                        .as_str()
+                        .unwrap_or("GET")
+                        .split('|')
+                        .map(str::to_owned)
+                        .collect(),
+                    uri: string(&r["uri"]).unwrap_or_default(),
+                    name: string(&r["name"]).filter(|n| !n.is_empty()),
+                    action: string(&r["action"]).unwrap_or_else(|| "Closure".to_owned()),
+                    middleware: r["middleware"]
+                        .as_array()
+                        .map(|m| m.iter().filter_map(string).collect())
+                        .unwrap_or_default(),
+                    path: string(&r["path"]),
+                    wheres: r["wheres"]
+                        .as_object()
+                        .map(|w| {
+                            w.iter()
+                                .filter_map(|(k, v)| Some((k.clone(), string(v)?)))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    order: r["order"].as_u64().map(|o| o as usize),
+                    scheme: string(&r["scheme"]),
+                    middleware_expanded: r["middleware_expanded"]
+                        .as_array()
+                        .map(|m| m.iter().filter_map(string).collect()),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default()
+}
+
+/// Reads a php-facts file's routes only (what the connector's table needs).
+pub fn load_routes(php_facts: &Path) -> Result<Vec<PhpRoute>> {
+    Ok(routes_of(&read_json(php_facts)?))
+}
+
 impl Facts {
     pub fn load(app_dir: &Path, php_facts: &Path, audit: Option<&Path>) -> Result<Facts> {
         let mut warnings = Vec::new();
@@ -191,40 +244,7 @@ impl Facts {
                 }
             }
         }
-        let routes = facts["laravel"]["routes"]
-            .as_array()
-            .map(|routes| {
-                routes
-                    .iter()
-                    .map(|r| PhpRoute {
-                        domain: string(&r["domain"]).filter(|d| !d.is_empty()),
-                        methods: r["method"]
-                            .as_str()
-                            .unwrap_or("GET")
-                            .split('|')
-                            .map(str::to_owned)
-                            .collect(),
-                        uri: string(&r["uri"]).unwrap_or_default(),
-                        name: string(&r["name"]).filter(|n| !n.is_empty()),
-                        action: string(&r["action"]).unwrap_or_else(|| "Closure".to_owned()),
-                        middleware: r["middleware"]
-                            .as_array()
-                            .map(|m| m.iter().filter_map(string).collect())
-                            .unwrap_or_default(),
-                        path: string(&r["path"]),
-                        wheres: r["wheres"]
-                            .as_object()
-                            .map(|w| {
-                                w.iter()
-                                    .filter_map(|(k, v)| Some((k.clone(), string(v)?)))
-                                    .collect()
-                            })
-                            .unwrap_or_default(),
-                        order: r["order"].as_u64().map(|o| o as usize),
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+        let routes = routes_of(&facts);
         if routes.is_empty() {
             warnings.push(
                 "php-facts has no routes: the route:list stage failed or didn't run (see its errors[])"

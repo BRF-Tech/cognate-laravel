@@ -7,12 +7,16 @@ namespace Phrust\Bridge\Http;
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Events\RouteMatched;
 use Phrust\Bridge\BridgeException;
 use Phrust\Bridge\Callback\Reentry;
+use Phrust\Bridge\Connector\ConnectorRefusal;
+use Phrust\Bridge\Connector\RoutingTable;
 use Phrust\Bridge\Context\Contexts;
 use Phrust\Bridge\Responder;
 use Phrust\Bridge\Signer;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 /**
@@ -32,12 +36,30 @@ use Throwable;
  *
  * The response gets X-Phrust-Signature over the request's nonce and the status; its body isn't
  * signed, because it is sent as it is produced.
+ *
+ * A forward from the connector (docs/connector.md) names the signed routing table it was matched
+ * with (`table`: version and digest), and either the PHP route it matched (`route`) or why PHP
+ * gets it without one (`fallback`: unmatched, approx, prefix, reroute:flash_pending). Such a
+ * forward is accepted by the table, not by the prefix list: the table must be one of
+ * `phrust-bridge.connector.table` / `previous_table`, the route must be PHP's in it, and PHP's own
+ * router must match the rebuilt request to that same route before any of its middleware or its
+ * handler runs. Otherwise the answer is a signed `409` whose X-Cognate-Directive says why
+ * (`table_unknown`, `route_not_php`, `route_mismatch`); the connector answers the client `502`.
  */
 final class ForwardedRequests
 {
     public const FORWARDED_ATTRIBUTE = 'phrust.bridge.forwarded';
 
     private const ENTERED_ATTRIBUTE = 'phrust.bridge.forward.contexts';
+
+    /** The route the connector matched, which PHP's router must match too (RouteMatched). */
+    public const EXPECTED_ROUTE_ATTRIBUTE = 'phrust.bridge.connector.expected';
+
+    /** The route PHP's router matched for a forward that names one. */
+    public const MATCHED_ROUTE_ATTRIBUTE = 'phrust.bridge.connector.matched';
+
+    /** The fallbacks a forward from the connector may name. */
+    public const FALLBACKS = ['unmatched', 'approx', 'prefix', 'reroute:flash_pending'];
 
     /**
      * The longest `replay.http_fakes` / `replay.config` text an envelope may carry (bytes). They
@@ -78,24 +100,147 @@ final class ForwardedRequests
                 static fn (string $timestamp, string $nonce): string => Signer::forwardPayload($method, $target, $timestamp, $nonce, $header),
             );
             $envelope = self::envelope($header);
-            $this->checkTarget($target);
+            $expected = $this->routing($envelope);
+            $this->checkTarget($target, $envelope['table'] === null);
             $this->checkBody($request, $envelope);
             $this->contexts->enter($envelope['context']);
             $request->attributes->set(self::ENTERED_ATTRIBUTE, $envelope['context'] !== []);
+        } catch (ConnectorRefusal $e) {
+            return self::sign(self::refusal($request, $e, (string) $nonce, (string) $key), $nonce, $key);
         } catch (BridgeException $e) {
             return self::sign(Responder::error($request, $e), $nonce, $key);
         }
 
+        $forwarded = $this->rebuild($request, $target, $envelope);
+        if ($expected !== null) {
+            $forwarded->attributes->set(self::EXPECTED_ROUTE_ATTRIBUTE, $expected);
+        }
         // A forwarded request is the Rust app waiting too: synchronous callbacks are refused
         // while it runs (package events queue theirs, see EventCallbacks).
         Reentry::enter();
         try {
-            $response = $next($this->rebuild($request, $target, $envelope));
+            $response = $next($forwarded);
         } finally {
             Reentry::leave();
         }
 
+        if ($expected !== null) {
+            $matched = $forwarded->attributes->get(self::MATCHED_ROUTE_ATTRIBUTE);
+            if ($matched !== $expected) {
+                $refusal = new ConnectorRefusal('route_mismatch', 'PHP\'s router matches another route than the connector named.', $expected, is_string($matched) ? $matched : null);
+
+                return self::sign(self::refusal($request, $refusal, (string) $nonce, (string) $key), $nonce, $key);
+            }
+        }
+
         return self::sign($response, $nonce, $key);
+    }
+
+    /**
+     * The route the connector says PHP's router will match, for a forward that names a table and
+     * a route; null for a forward without a table, or with a fallback.
+     *
+     * @param  array{route: string|null, table: array{version: int, digest: string}|null, fallback: string|null}  $envelope
+     */
+    private function routing(array $envelope): ?string
+    {
+        $named = $envelope['table'];
+        if ($named === null) {
+            if ($envelope['route'] !== null || $envelope['fallback'] !== null) {
+                throw BridgeException::badRequest('A forward that names a route or a fallback names its routing table.');
+            }
+
+            return null;
+        }
+        if (($envelope['route'] === null) === ($envelope['fallback'] === null)) {
+            throw BridgeException::badRequest('A routed forward names a route or a fallback, not both.');
+        }
+        $table = null;
+        foreach ($this->tables() as $loaded) {
+            if ($loaded->version === $named['version'] && hash_equals($loaded->digest, $named['digest'])) {
+                $table = $loaded;
+            }
+        }
+        if ($table === null) {
+            throw new ConnectorRefusal('table_unknown', 'The routing table the forward names isn\'t one this app has loaded.');
+        }
+        if ($envelope['fallback'] !== null) {
+            return null;
+        }
+        if ($table->owner($envelope['route']) !== 'php') {
+            throw new ConnectorRefusal('route_not_php', 'The routing table doesn\'t give this route to PHP.', $envelope['route']);
+        }
+
+        return $envelope['route'];
+    }
+
+    /**
+     * The routing tables this app accepts: `phrust-bridge.connector.table`, and the previous one
+     * while a deploy rolls. A configured table that can't be read is logged and accepts nothing.
+     *
+     * @return list<RoutingTable>
+     */
+    private function tables(): array
+    {
+        $appKey = (string) $this->config->get('app.key', '');
+        if ($appKey === '') {
+            return [];
+        }
+        $keys = Signer::keys($appKey, array_values((array) $this->config->get('app.previous_keys', [])), Signer::TABLE_CONTEXT);
+        $tables = [];
+        foreach (['table', 'previous_table'] as $setting) {
+            $path = $this->config->get('phrust-bridge.connector.'.$setting);
+            if (! is_string($path) || $path === '') {
+                continue;
+            }
+            try {
+                $tables[] = RoutingTable::load($path, $keys);
+            } catch (BridgeException $e) {
+                self::warn('phrust-bridge: phrust-bridge.connector.'.$setting.': '.$e->getMessage());
+            }
+        }
+
+        return $tables;
+    }
+
+    /**
+     * A refused routed forward: a signed `409` whose X-Cognate-Directive (an `error` directive,
+     * signed with the key that verified the forward and bound to its nonce) tells the connector
+     * why.
+     */
+    private static function refusal(Request $request, ConnectorRefusal $refusal, string $nonce, string $key): Response
+    {
+        $response = Responder::error($request, new BridgeException(409, $refusal->error, $refusal->getMessage()));
+        $directive = ['code' => $refusal->error, 'kind' => 'error', 'v' => 1];
+        if ($refusal->expected !== null) {
+            $directive['expected'] = $refusal->expected;
+        }
+        if ($refusal->matched !== null) {
+            $directive['matched'] = $refusal->matched;
+        }
+        ksort($directive, SORT_STRING);
+        $header = rtrim(strtr(base64_encode((string) json_encode($directive, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        $response->headers->set('X-Cognate-Directive', $header);
+        $response->headers->set('X-Cognate-Directive-Signature', Signer::sign($key, Signer::directivePayload($nonce, 409, $header)));
+
+        return $response;
+    }
+
+    /**
+     * RouteMatched, for a forward the connector named a route for: records the route PHP's router
+     * matched, and stops a different one before its middleware and handler run.
+     */
+    public static function routeMatched(RouteMatched $event): void
+    {
+        $expected = $event->request->attributes->get(self::EXPECTED_ROUTE_ATTRIBUTE);
+        if (! is_string($expected)) {
+            return;
+        }
+        $matched = RoutingTable::routeId($event->route);
+        $event->request->attributes->set(self::MATCHED_ROUTE_ATTRIBUTE, $matched);
+        if ($matched !== $expected) {
+            throw new HttpException(409, 'The route PHP matched isn\'t the one the connector named.');
+        }
     }
 
     /**
@@ -153,7 +298,7 @@ final class ForwardedRequests
     }
 
     /**
-     * @return array{for: string, proto: string, host: string, length: int|null, context: array<string, string>, replay: array{token: string, act_as: string|null, now: string|null, http_fakes: string|null, config: string|null}|null}
+     * @return array{for: string, proto: string, host: string, length: int|null, context: array<string, string>, replay: array{token: string, act_as: string|null, now: string|null, http_fakes: string|null, config: string|null}|null, route: string|null, table: array{version: int, digest: string}|null, fallback: string|null, replayable: bool|null}
      */
     private static function envelope(string $header): array
     {
@@ -196,8 +341,11 @@ final class ForwardedRequests
                 && (($replay['now'] ?? null) === null || is_string($replay['now']))
                 && $text($replay['http_fakes'] ?? null)
                 && $text($replay['config'] ?? null);
+            if ($valid && array_key_exists('reconnect', $replay) && ! is_bool($replay['reconnect'])) {
+                $valid = false;
+            }
             if (! $valid) {
-                throw BridgeException::badRequest('The envelope\'s `replay` must hold a token, and optionally act_as, now, and http_fakes and config as text of at most '.self::MAX_REPLAY_TEXT.' bytes.');
+                throw BridgeException::badRequest('The envelope\'s `replay` must hold a token, and optionally act_as, now, reconnect, and http_fakes and config as text of at most '.self::MAX_REPLAY_TEXT.' bytes.');
             }
             $replay = [
                 'token' => $replay['token'],
@@ -208,14 +356,40 @@ final class ForwardedRequests
             ];
         }
 
-        return ['for' => $for, 'proto' => $proto, 'host' => $host, 'length' => $length, 'context' => Contexts::validate($context), 'replay' => $replay];
+        // The connector's routing (docs/connector.md): left out of a forward it didn't route.
+        $route = $envelope['route'] ?? null;
+        if ($route !== null && (! is_string($route) || $route === '' || strlen($route) > 4096)) {
+            throw BridgeException::badRequest('The envelope\'s `route` must be a route ID.');
+        }
+        $table = $envelope['table'] ?? null;
+        if ($table !== null) {
+            $valid = is_array($table)
+                && is_int($table['version'] ?? null)
+                && is_string($table['digest'] ?? null)
+                && preg_match('/^sha256:[0-9a-f]{64}$/', $table['digest']) === 1;
+            if (! $valid) {
+                throw BridgeException::badRequest('The envelope\'s `table` must hold a version and a sha256 digest.');
+            }
+            $table = ['version' => $table['version'], 'digest' => $table['digest']];
+        }
+        $fallback = $envelope['fallback'] ?? null;
+        if ($fallback !== null && ! in_array($fallback, self::FALLBACKS, true)) {
+            throw BridgeException::badRequest('The envelope\'s `fallback` must be one of '.implode(', ', self::FALLBACKS).'.');
+        }
+        $replayable = $envelope['replayable'] ?? null;
+        if ($replayable !== null && ! is_bool($replayable)) {
+            throw BridgeException::badRequest('The envelope\'s `replayable` must be true or false.');
+        }
+
+        return ['for' => $for, 'proto' => $proto, 'host' => $host, 'length' => $length, 'context' => Contexts::validate($context), 'replay' => $replay, 'route' => $route, 'table' => $table, 'fallback' => $fallback, 'replayable' => $replayable];
     }
 
     /**
-     * Only paths under `phrust-bridge.forward.prefixes`, compared after percent-decoding (as the
-     * router matches them), without `.` or `..` segments, and never the bridge's own endpoints.
+     * Only paths under `phrust-bridge.forward.prefixes` (for a forward without a routing table),
+     * compared after percent-decoding (as the router matches them), without `.` or `..`
+     * segments, and never the bridge's own endpoints.
      */
-    private function checkTarget(string $target): void
+    private function checkTarget(string $target, bool $byPrefix = true): void
     {
         $path = rawurldecode((string) strtok($target, '?'));
         $segments = explode('/', $path);
@@ -227,6 +401,9 @@ final class ForwardedRequests
         $bridge = '/'.trim((string) $this->config->get('phrust-bridge.prefix', '_phrust'), '/');
         if (self::under($path, $bridge)) {
             throw new BridgeException(404, 'not_forwarded', 'The bridge\'s own endpoints are never forwarded.');
+        }
+        if (! $byPrefix) {
+            return;
         }
 
         foreach ((array) $this->config->get('phrust-bridge.forward.prefixes', []) as $prefix) {

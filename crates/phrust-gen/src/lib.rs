@@ -18,6 +18,7 @@ pub mod bridge_php;
 pub mod cache_store;
 pub mod classes;
 pub mod config;
+pub mod connector;
 pub mod decisions;
 pub mod derive;
 pub mod diff_coverage;

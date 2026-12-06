@@ -30,6 +30,18 @@ func SchemaDigest(schema []byte) (string, error) {
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
+// DecodeJSON decodes one JSON value as the canonical form needs it: numbers kept as their text
+// ([json.Number]), anything after the value refused.
+func DecodeJSON(raw []byte) (any, error) {
+	return decodeJSON(raw)
+}
+
+// CanonicalJSON writes a value [DecodeJSON] gave as the bridge's canonical JSON: the same bytes
+// as Phrust's Canonical::encode and phrust_bridge_gen::canonical_json (see canonicalJSON).
+func CanonicalJSON(value any) []byte {
+	return canonicalJSON(value)
+}
+
 // decodeJSON decodes one JSON value, keeping numbers as their text ([json.Number]), and refuses
 // anything after it.
 func decodeJSON(raw []byte) (any, error) {

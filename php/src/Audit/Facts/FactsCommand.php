@@ -467,9 +467,10 @@ final class FactsCommand
     }
 
     /**
-     * Adds what `route:list` doesn't print to each route: its `where()` constraints and the
-     * order the router tries it in (route-wheres.php). Returns how many routes it matched; a
-     * failure is a warning, since the routes themselves are complete without it.
+     * Adds what `route:list` doesn't print to each route: its `where()` constraints, the order
+     * the router tries it in, its scheme restriction and its middleware with groups and aliases
+     * resolved (route-wheres.php). Returns how many routes it matched; a failure is a warning,
+     * since the routes themselves are complete without it.
      */
     private function routerFacts(): int|string
     {
@@ -479,6 +480,13 @@ final class FactsCommand
             $this->error('route:list', "reading the routes' where() constraints from the router failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
 
             return 'failed';
+        }
+        // The router couldn't resolve middleware groups (RouteMiddleware): no route has
+        // middleware_expanded, and the facts say why.
+        foreach (explode("\n", $result['stderr']) as $line) {
+            if (str_starts_with($line, RouteMiddleware::WARNING)) {
+                $this->error('route:list', substr($line, strlen(RouteMiddleware::WARNING)), 'warning');
+            }
         }
         $index = [];
         foreach ($router as $route) {
@@ -491,6 +499,10 @@ final class FactsCommand
             if (isset($index[$key])) {
                 $route->wheres = $index[$key]->wheres;
                 $route->order = $index[$key]->order;
+                $route->scheme = $index[$key]->scheme ?? null;
+                if (isset($index[$key]->middleware_expanded)) {
+                    $route->middleware_expanded = $index[$key]->middleware_expanded;
+                }
                 $matched++;
             }
         }

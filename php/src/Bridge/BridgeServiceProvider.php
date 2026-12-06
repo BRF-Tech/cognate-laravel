@@ -8,6 +8,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -94,6 +95,10 @@ final class BridgeServiceProvider extends ServiceProvider
                     // The PHP -> Rust callbacks live on the Rust side (`/_phrust/callback/{name}`).
                 });
         }
+
+        // A forward the connector routed names its route: PHP's router must match the same one
+        // before the route's middleware and handler run (ForwardedRequests::routeMatched).
+        $this->app->make(Dispatcher::class)->listen(RouteMatched::class, [ForwardedRequests::class, 'routeMatched']);
 
         // http_forward: before routing, so the forwarded request is routed by its original path.
         $prepend = static function ($kernel): void {

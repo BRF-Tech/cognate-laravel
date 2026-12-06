@@ -89,6 +89,14 @@ const WEB_MEMBERS: &[&str] = &[
     "App\\Http\\Middleware\\EncryptCookies",
 ];
 
+/// Whether a route's middleware is the `web` group (or one of its members, such as
+/// `StartSession`): the route starts PHP's session, and the Rust app registers it in `web`.
+pub fn is_web(middleware: &[String]) -> bool {
+    middleware
+        .iter()
+        .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
+}
+
 /// Middleware both groups run (route model binding happens in the handler in Laravel Rust).
 const GROUP_NEUTRAL: &[&str] = &[
     "Illuminate\\Routing\\Middleware\\SubstituteBindings",
@@ -420,10 +428,7 @@ pub fn analyze(
         }
 
         // Group and middleware.
-        let is_web = r
-            .middleware
-            .iter()
-            .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()));
+        let is_web = is_web(&r.middleware);
         let is_api = !is_web && r.middleware.iter().any(|m| m == "api");
         let mut middleware = global_refs.clone();
         let mut stubbed = Vec::new();

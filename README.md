@@ -27,6 +27,10 @@
 
 The same facts, intermediate representation, review flow, bridge protocol and differential test drive two targets. **Laravel Rust** (laravel-rust 0.1.5) is the target described above. **Laravel Go** (`go.laravel.com` v0.2.0, formerly the separate Phgo project) is the second: `cargo phgo generate` takes `cargo phrust generate`'s inputs and options and writes a Laravel Go app, a Go client speaks the same `phrust.bridge/1` protocol to the PHP app, and the compatibility kit has a Go side. Both are primary targets: a new generator feature lands for both, or its pull request says why only one. The Go target is bringing itself to the Rust target's results on real apps, recording by recording; the design, the measurements and the IR → Laravel Go mapping are in [docs/go.md](docs/go.md).
 
+## The connector (step A in progress)
+
+One routing layer in front of the PHP app and the generated apps: `cognate-connector`, a small Go binary behind the web server, matches every request once, the way Laravel's router does, against a signed routing table compiled from the PHP app's routes (`cargo phrust connector-table`), and passes the raw request to its owner: PHP in the bridge's signed forward, a generated app as a plain upstream. PHP owns everything a generated app didn't generate in full, every throttled route, and every request that doesn't match or matches doubtfully; it checks the routes the connector names against its own router. See [docs/connector.md](docs/connector.md).
+
 ## Roadmap
 
 | Phase | Target | Deliverable |
@@ -42,7 +46,7 @@ The same facts, intermediate representation, review flow, bridge protocol and di
 
 ```
 crates/phrust          Laravel Rust package: the PHP bridge
-crates/cargo-phrust    CLI: `cargo phrust audit`, `cargo phrust bridge generate`, `cargo phrust bridge adapters`, `cargo phrust diff`, `cargo phrust generate`, `cargo phrust convert`
+crates/cargo-phrust    CLI: `cargo phrust audit`, `cargo phrust bridge generate`, `cargo phrust bridge adapters`, `cargo phrust diff`, `cargo phrust generate`, `cargo phrust connector-table`, `cargo phrust convert`
 crates/phrust-audit    The auditor library behind `cargo phrust audit`
 crates/phrust-bridge-gen  Typed Rust clients from a PHP app's bridge schema (`cargo phrust bridge generate`) and PHP adapters from a manifest of package calls (`cargo phrust bridge adapters`)
 crates/phrust-compat   Laravel PHP <-> Laravel Rust compatibility kit (Rust side)
@@ -50,10 +54,10 @@ crates/phrust-diff     The differential test harness behind `cargo phrust diff`
 crates/phrust-gen      The deterministic generators behind `cargo phrust generate`
 crates/phgo-gen        The Laravel Go target over the generators' IR (templates/laravel-go-0.2/)
 crates/cargo-phgo      CLI: `cargo phgo generate` (the options of `cargo phrust generate`)
-go/                    Go module: the bridge client (go/bridge) and the kit's Go side (go/compat)
+go/                    Go module: the bridge client (go/bridge), the connector (go/connector, go/cmd/cognate-connector) and the kit's Go side (go/compat)
 compat/                The kit's PHP harness, test keys and fixtures (PHP, Rust and Go)
 docker/phgo-dev        The Go target's build image (a pinned Go toolchain)
-docs/                  Documentation: docs/compat.md, docs/audit.md, docs/php-facts.md, docs/diff.md, docs/bridge.md, docs/generate.md, docs/go.md
+docs/                  Documentation: docs/compat.md, docs/audit.md, docs/php-facts.md, docs/diff.md, docs/bridge.md, docs/generate.md, docs/go.md, docs/connector.md
 examples/medialibrary  Bridge example: a PHP app with spatie/laravel-medialibrary and a Laravel Rust app calling it
 examples/packages      The bridge's package matrix: common Composer packages, each called from a Laravel Rust app
 php/src                Composer package `brf-tech/phrust` (PHP side of the bridge and of the auditor)

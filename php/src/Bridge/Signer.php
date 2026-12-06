@@ -50,6 +50,18 @@ final class Signer
     /** The audience of a Laravel Rust app. */
     public const AUDIENCE_RUST = 'laravel-rust';
 
+    /**
+     * The connector's routing table (docs/connector.md): the context of its key
+     * (HMAC-SHA256(APP_KEY bytes, this)) and the first line of what that key signs.
+     */
+    public const TABLE_CONTEXT = 'cognate-connector/v1/table';
+
+    /**
+     * An app's directive to the connector (a reroute, a refused forward), signed with the key
+     * that verified the forward and bound to its nonce and the answer's status.
+     */
+    public const DIRECTIVE_CONTEXT = 'cognate-connector/v1/directive';
+
     /** An audience: lowercase words of letters and digits joined by `-`, at most 64 bytes. */
     private const AUDIENCE = '/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/';
 
@@ -207,6 +219,28 @@ final class Signer
             $nonce,
             (string) $status,
             hash('sha256', $body),
+        ]);
+    }
+
+    /**
+     * The routing table's signature: the context and the table's digest.
+     */
+    public static function tablePayload(string $digest): string
+    {
+        return self::TABLE_CONTEXT."\n".$digest;
+    }
+
+    /**
+     * A directive: the forward's nonce, the answer's status and the SHA-256 of the
+     * X-Cognate-Directive header's value.
+     */
+    public static function directivePayload(string $nonce, int $status, string $header): string
+    {
+        return implode("\n", [
+            self::DIRECTIVE_CONTEXT,
+            $nonce,
+            (string) $status,
+            hash('sha256', $header),
         ]);
     }
 

@@ -89,6 +89,15 @@ return [
         'max_body' => (int) env('PHRUST_BRIDGE_FORWARD_MAX_BODY', 64 * 1024 * 1024),
     ],
 
+    // The connector (docs/connector.md): the signed routing table this app accepts forwards by
+    // (cognate-connector table sign), and the previous one while a deploy rolls. A forward that
+    // names a table is accepted only for a route the table gives PHP, or with a fallback; a
+    // forward without one is checked against forward.prefixes above.
+    'connector' => [
+        'table' => env('COGNATE_CONNECTOR_TABLE'),
+        'previous_table' => env('COGNATE_CONNECTOR_PREVIOUS_TABLE'),
+    ],
+
     // tenant_context: contexts Rust may resolve and run calls and forwarded requests in. Each
     // is a Phrust\Bridge\Context\ContextInitializer class, or an array with the initializer and
     // ContextResolver classes for extra keys:

@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use phrust_audit::report::Report;
 
 mod bridge;
+mod connector;
 mod diff;
 mod generate;
 
@@ -20,6 +21,8 @@ USAGE:
 COMMANDS:
     audit      Report what a Laravel PHP app needs to move to Laravel Rust (preview)
     bridge     Write typed Rust clients for a PHP app's #[Expose] methods (preview)
+    connector-table
+               Write the connector's routing table for a generated app (preview)
     diff       Replay recorded requests against PHP and candidate targets and compare
     generate   Write a Laravel Rust app from a Laravel PHP app's facts, by rules (pre-alpha)
     convert    Convert a Laravel PHP app to Laravel Rust, unit by unit (Phase 3-4)
@@ -66,6 +69,7 @@ fn main() -> ExitCode {
         }
         Some("audit") => audit(&args[1..]),
         Some("bridge") => bridge::run(&args[1..]),
+        Some("connector-table") => connector::main(&args[1..]),
         Some("diff") => diff::main(&args[1..]),
         Some("generate") => generate::main(&args[1..]),
         Some("convert") => {

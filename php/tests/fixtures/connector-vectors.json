@@ -1,0 +1,1160 @@
+{
+    "description": "The connector's shared test vectors (docs/connector.md). `signing`: the routing table's and the directives' signatures, computed with an implementation independent of the three suites. `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks last) and requests; `route` is the route Laravel 13's router matches (null: none, 404 or 405; absent: PHP refuses the request or reads it in a way no table can, so only the connector's answer is given), checked by the PHP suite against Laravel's router (also as a route:cache collection); `compiled` is what the table compiler writes for a route, checked by the Rust suite; `connector` is the connector's decision with every route owned by the generated app (a route ID, or php:<fallback>), checked by the Go suite. A route marked `shared` has a method, domain and URI another route has: the compiler marks both approximate.",
+    "signing": {
+        "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        "previous_app_key": "base64:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
+        "nonce": "00112233445566778899aabbccddeeff",
+        "table": {
+            "context": "cognate-connector/v1/table",
+            "key": "64a29863f82f57287a8be099de8fa5e05d779b8f4130c146d13c138dc7b1cd11",
+            "canonical": "{\"apps\":{\"php\":{\"prefix\":\"_phrust\",\"url\":\"unix:///run/php/app.sock\",\"via\":\"forward\"},\"rust\":{\"audience\":\"laravel-rust\",\"health\":\"/up\",\"url\":\"http://127.0.0.1:8081\",\"via\":\"upstream\"}},\"format\":\"cognate.routes/1\",\"generator\":{\"name\":\"phrust-gen\",\"version\":\"0.0.1\"},\"issued_at\":\"2026-12-06T12:00:00Z\",\"prefixes\":[{\"owner\":\"php\",\"prefix\":\"/admin\"},{\"owner\":\"php\",\"prefix\":\"{livewire}\"}],\"routes\":[{\"approx\":false,\"domain\":null,\"host_regex\":null,\"id\":\"GET|HEAD things/{thing}\",\"methods\":[\"GET\",\"HEAD\"],\"order\":0,\"owner\":\"rust\",\"regex\":\"(?s)^/things/(?:[^/]+)$\",\"scheme\":null,\"session\":true,\"uri\":\"things/{thing}\"},{\"approx\":false,\"domain\":null,\"host_regex\":null,\"id\":\"POST things\",\"methods\":[\"POST\"],\"order\":1,\"owner\":\"php\",\"regex\":\"(?s)^/things$\",\"scheme\":null,\"session\":true,\"uri\":\"things\",\"why\":[\"partial in the rust app's report: café/ü\\tline end \\\"quoted\\\" \\\\ back\"]}],\"target\":\"rust\",\"unmatched\":\"php\",\"version\":7}",
+            "digest": "sha256:03e4d73debc7aceec56436197a3240b309f81ae51129a839bd3324034aa0657e",
+            "signature": "b7f3018546b863ee814bf3dc8f84e9bf9f6f63208942026edb749928a9a08e33",
+            "signature_previous_key": "f67fda5d8ebded3bc73622053f35f10aff4c6bf4659c9bf340ed5bbc69957087",
+            "signed": {
+                "format": "cognate.routes/1",
+                "generator": {
+                    "name": "phrust-gen",
+                    "version": "0.0.1"
+                },
+                "target": "rust",
+                "version": 7,
+                "issued_at": "2026-12-06T12:00:00Z",
+                "apps": {
+                    "php": {
+                        "via": "forward",
+                        "url": "unix:///run/php/app.sock",
+                        "prefix": "_phrust"
+                    },
+                    "rust": {
+                        "via": "upstream",
+                        "url": "http://127.0.0.1:8081",
+                        "health": "/up",
+                        "audience": "laravel-rust"
+                    }
+                },
+                "prefixes": [
+                    {
+                        "prefix": "/admin",
+                        "owner": "php"
+                    },
+                    {
+                        "prefix": "{livewire}",
+                        "owner": "php"
+                    }
+                ],
+                "routes": [
+                    {
+                        "id": "GET|HEAD things/{thing}",
+                        "order": 0,
+                        "methods": [
+                            "GET",
+                            "HEAD"
+                        ],
+                        "domain": null,
+                        "uri": "things/{thing}",
+                        "scheme": null,
+                        "regex": "(?s)^/things/(?:[^/]+)$",
+                        "host_regex": null,
+                        "approx": false,
+                        "session": true,
+                        "owner": "rust"
+                    },
+                    {
+                        "id": "POST things",
+                        "order": 1,
+                        "methods": [
+                            "POST"
+                        ],
+                        "domain": null,
+                        "uri": "things",
+                        "scheme": null,
+                        "regex": "(?s)^/things$",
+                        "host_regex": null,
+                        "approx": false,
+                        "session": true,
+                        "owner": "php",
+                        "why": [
+                            "partial in the rust app's report: café/ü\tline end \"quoted\" \\ back"
+                        ]
+                    }
+                ],
+                "unmatched": "php",
+                "digest": "sha256:03e4d73debc7aceec56436197a3240b309f81ae51129a839bd3324034aa0657e",
+                "signature": "b7f3018546b863ee814bf3dc8f84e9bf9f6f63208942026edb749928a9a08e33"
+            }
+        },
+        "directive": {
+            "context": "cognate-connector/v1/directive",
+            "reroute": {
+                "audience": "laravel-rust",
+                "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11",
+                "status": 409,
+                "json": "{\"kind\":\"reroute\",\"reason\":\"flash_pending\",\"to\":\"php\",\"v\":1}",
+                "header": "eyJraW5kIjoicmVyb3V0ZSIsInJlYXNvbiI6ImZsYXNoX3BlbmRpbmciLCJ0byI6InBocCIsInYiOjF9",
+                "signature": "dd809681cfe01ef59df9ed19e750ded41062c39712ff58de20698cd7bce83d19"
+            },
+            "error": {
+                "audience": "php",
+                "key": "fba44472db01f3aa52b5dfa1dc2df0035d8ea8fd0e77f56aef57c20e34ad59f9",
+                "status": 409,
+                "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}",
+                "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ",
+                "signature": "76858c86ac2564bf6f50f8450523e4298865cc1e8ab255f2e0d713d9f9698e68"
+            }
+        }
+    },
+    "matching": {
+        "routes": [
+            {
+                "id": "GET|HEAD //{account}.example.com/dashboard",
+                "order": 0,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": "{account}.example.com",
+                "uri": "dashboard",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/dashboard$",
+                    "host_regex": "(?is)^(?:[^\\.]+)\\.example\\.com$",
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD /",
+                "order": 1,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "/",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD things/create",
+                "order": 2,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "things/create",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/things/create$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD things/{thing}",
+                "order": 3,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "things/{thing}",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/things/(?:[^/]+)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "POST things",
+                "order": 4,
+                "methods": [
+                    "POST"
+                ],
+                "domain": null,
+                "uri": "things",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/things$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "PUT|PATCH things/{thing}",
+                "order": 5,
+                "methods": [
+                    "PUT",
+                    "PATCH"
+                ],
+                "domain": null,
+                "uri": "things/{thing}",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/things/(?:[^/]+)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "DELETE things/{thing}",
+                "order": 6,
+                "methods": [
+                    "DELETE"
+                ],
+                "domain": null,
+                "uri": "things/{thing}",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/things/(?:[^/]+)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD users/{id}",
+                "order": 7,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "users/{id}",
+                "wheres": {
+                    "id": "[0-9]+"
+                },
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/users/(?:[0-9]+)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD users/{name}",
+                "order": 8,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "users/{name}",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/users/(?:[^/]+)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD files/{name}.{ext}",
+                "order": 9,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "files/{name}.{ext}",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/files/(?:[^/\\.]+)\\.(?:[^/]+)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD posts/{post?}",
+                "order": 10,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "posts/{post?}",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/posts(?:/(?:[^/]+))?$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD docs/{path}",
+                "order": 11,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "docs/{path}",
+                "wheres": {
+                    "path": ".*"
+                },
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/docs/(?:.*)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD codes/{code}",
+                "order": 12,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "codes/{code}",
+                "wheres": {
+                    "code": "^\\d{3}$"
+                },
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/codes/(?:\\p{Nd}{3})$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD slugs/{slug}",
+                "order": 13,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "slugs/{slug}",
+                "wheres": {
+                    "slug": "(?=[a-z])[a-z0-9-]+"
+                },
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/slugs/(?:(?s:.*))$",
+                    "host_regex": null,
+                    "approx": true
+                }
+            },
+            {
+                "id": "GET|HEAD dashboard",
+                "order": 14,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "dashboard",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/dashboard$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD secure-only",
+                "order": 15,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "secure-only",
+                "wheres": {},
+                "fallback": false,
+                "scheme": "https",
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/secure\\-only$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD dupe",
+                "order": 16,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "dupe",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": true,
+                "compiled": {
+                    "regex": "(?s)^/dupe$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD|POST dupe",
+                "order": 17,
+                "methods": [
+                    "GET",
+                    "HEAD",
+                    "POST"
+                ],
+                "domain": null,
+                "uri": "dupe",
+                "wheres": {},
+                "fallback": false,
+                "scheme": null,
+                "session": true,
+                "shared": true,
+                "compiled": {
+                    "regex": "(?s)^/dupe$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            },
+            {
+                "id": "GET|HEAD {fallbackPlaceholder}",
+                "order": 18,
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "domain": null,
+                "uri": "{fallbackPlaceholder}",
+                "wheres": {
+                    "fallbackPlaceholder": ".*"
+                },
+                "fallback": true,
+                "scheme": null,
+                "session": true,
+                "shared": false,
+                "compiled": {
+                    "regex": "(?s)^/(?:.*)$",
+                    "host_regex": null,
+                    "approx": false
+                }
+            }
+        ],
+        "requests": [
+            {
+                "method": "GET",
+                "path": "/",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD /",
+                "connector": "GET|HEAD /"
+            },
+            {
+                "method": "GET",
+                "path": "/things/create",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD things/create",
+                "connector": "GET|HEAD things/create",
+                "note": "registered before things/{thing}"
+            },
+            {
+                "method": "GET",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD things/{thing}",
+                "connector": "GET|HEAD things/{thing}"
+            },
+            {
+                "method": "HEAD",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD things/{thing}",
+                "connector": "GET|HEAD things/{thing}"
+            },
+            {
+                "method": "get",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD things/{thing}",
+                "connector": "php:approx",
+                "note": "PHP uppercases the method; an upstream may not"
+            },
+            {
+                "method": "POST",
+                "path": "/things",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "POST things",
+                "connector": "POST things"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": null,
+                "connector": "php:unmatched",
+                "note": "no POST route: PHP answers 405"
+            },
+            {
+                "method": "OPTIONS",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": null,
+                "connector": "php:unmatched",
+                "note": "PHP answers OPTIONS itself"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=PUT",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=delete",
+                "route": "DELETE things/{thing}",
+                "connector": "DELETE things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=PUT&_method=DELETE",
+                "route": "DELETE things/{thing}",
+                "connector": "DELETE things/{thing}",
+                "note": "the last one wins"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": ".method=PUT",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}",
+                "note": "PHP names .method _method"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "+_method=PUT",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}",
+                "note": "a leading space is dropped"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method%00x=PUT",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}",
+                "note": "a name ends at a NUL byte"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "+method=PUT",
+                "route": null,
+                "connector": "php:unmatched",
+                "note": "a leading space is dropped, so this is `method`"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "payment_method=PUT",
+                "route": null,
+                "connector": "php:unmatched"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method[]=PUT",
+                "connector": "php:approx",
+                "note": "PHP's 400"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=PU+T",
+                "connector": "php:approx",
+                "note": "PHP's 400"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {
+                    "X-HTTP-Method-Override": "PATCH"
+                },
+                "content_type": null,
+                "body": "",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {
+                    "X-HTTP-Method-Override": "0"
+                },
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=DELETE",
+                "route": "DELETE things/{thing}",
+                "connector": "DELETE things/{thing}",
+                "note": "an override header of 0 doesn't count"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {
+                    "X-HTTP-Method-Override": "DELETE"
+                },
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=PUT",
+                "route": "DELETE things/{thing}",
+                "connector": "DELETE things/{thing}",
+                "note": "the header comes first"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7?_method=PUT",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}",
+                "note": "the query's _method"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7?_method=PUT",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "a=1",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7?_method=PUT",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/x-www-form-urlencoded",
+                "body": "_method=DELETE",
+                "route": "DELETE things/{thing}",
+                "connector": "DELETE things/{thing}",
+                "note": "the body comes first"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/json",
+                "body": "{\"_method\":\"PUT\"}",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/vnd.api+json; charset=utf-8",
+                "body": "{\"_method\":\"put\"}",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/json",
+                "body": "{\"_method\":5}",
+                "route": null,
+                "connector": "php:unmatched",
+                "note": "a non-string _method leaves POST"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7?_method=PUT",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/json",
+                "body": "{\"_method\":null}",
+                "route": null,
+                "connector": "php:unmatched",
+                "note": "the body's null _method hides the query's"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7?_method=PUT",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/json",
+                "body": "[\"_method\"]",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}",
+                "note": "a list has no _method"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7?_method=PUT",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "application/json",
+                "body": "{\"_method\":",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}",
+                "note": "invalid JSON is empty"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "multipart/form-data; boundary=vector-boundary",
+                "body": "--vector-boundary\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nx\r\n--vector-boundary\r\nContent-Disposition: form-data; name=\"_method\"\r\n\r\nPUT\r\n--vector-boundary--\r\n",
+                "route": "PUT|PATCH things/{thing}",
+                "connector": "PUT|PATCH things/{thing}"
+            },
+            {
+                "method": "POST",
+                "path": "/things/7",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": "multipart/form-data; boundary=vector-boundary",
+                "body": "--vector-boundary\r\nContent-Disposition: form-data; name*=UTF-8''_method\r\n\r\nPUT\r\n--vector-boundary--\r\n",
+                "connector": "php:approx",
+                "note": "PHP doesn't read name*="
+            },
+            {
+                "method": "GET",
+                "path": "/users/42",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD users/{id}",
+                "connector": "GET|HEAD users/{id}"
+            },
+            {
+                "method": "GET",
+                "path": "/users/42/",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD users/{id}",
+                "connector": "GET|HEAD users/{id}",
+                "note": "trailing slashes are trimmed"
+            },
+            {
+                "method": "GET",
+                "path": "/users/bob",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD users/{name}",
+                "connector": "GET|HEAD users/{name}"
+            },
+            {
+                "method": "GET",
+                "path": "/files/report.pdf",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD files/{name}.{ext}",
+                "connector": "GET|HEAD files/{name}.{ext}"
+            },
+            {
+                "method": "GET",
+                "path": "/files/report.tar.gz",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD files/{name}.{ext}",
+                "connector": "GET|HEAD files/{name}.{ext}"
+            },
+            {
+                "method": "GET",
+                "path": "/files/report",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD {fallbackPlaceholder}",
+                "connector": "GET|HEAD {fallbackPlaceholder}",
+                "note": "no dot: the fallback"
+            },
+            {
+                "method": "GET",
+                "path": "/posts",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD posts/{post?}",
+                "connector": "GET|HEAD posts/{post?}"
+            },
+            {
+                "method": "GET",
+                "path": "/posts/hello",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD posts/{post?}",
+                "connector": "GET|HEAD posts/{post?}"
+            },
+            {
+                "method": "GET",
+                "path": "/docs/a/b/c",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD docs/{path}",
+                "connector": "GET|HEAD docs/{path}"
+            },
+            {
+                "method": "GET",
+                "path": "/docs",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD {fallbackPlaceholder}",
+                "connector": "GET|HEAD {fallbackPlaceholder}",
+                "note": "docs/{path} needs the slash, which rtrim removed"
+            },
+            {
+                "method": "GET",
+                "path": "/codes/123",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD codes/{code}",
+                "connector": "GET|HEAD codes/{code}"
+            },
+            {
+                "method": "GET",
+                "path": "/codes/%D9%A1%D9%A2%D9%A3",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD codes/{code}",
+                "connector": "GET|HEAD codes/{code}",
+                "note": "\\d under PHP's u flag is \\p{Nd}"
+            },
+            {
+                "method": "GET",
+                "path": "/codes/12",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD {fallbackPlaceholder}",
+                "connector": "GET|HEAD {fallbackPlaceholder}"
+            },
+            {
+                "method": "GET",
+                "path": "/slugs/abc",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD slugs/{slug}",
+                "connector": "php:approx"
+            },
+            {
+                "method": "GET",
+                "path": "/dashboard",
+                "host": "acme.example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD //{account}.example.com/dashboard",
+                "connector": "GET|HEAD //{account}.example.com/dashboard"
+            },
+            {
+                "method": "GET",
+                "path": "/dashboard",
+                "host": "ACME.Example.COM:8443",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD //{account}.example.com/dashboard",
+                "connector": "GET|HEAD //{account}.example.com/dashboard"
+            },
+            {
+                "method": "GET",
+                "path": "/dashboard",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD dashboard",
+                "connector": "GET|HEAD dashboard"
+            },
+            {
+                "method": "GET",
+                "path": "/secure-only",
+                "host": "example.com",
+                "secure": true,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD secure-only",
+                "connector": "GET|HEAD secure-only"
+            },
+            {
+                "method": "GET",
+                "path": "/secure-only",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD {fallbackPlaceholder}",
+                "connector": "GET|HEAD {fallbackPlaceholder}"
+            },
+            {
+                "method": "GET",
+                "path": "/dupe",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD|POST dupe",
+                "connector": "php:approx",
+                "note": "the later route replaces the earlier for GET"
+            },
+            {
+                "method": "POST",
+                "path": "/dupe",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD|POST dupe",
+                "connector": "php:approx"
+            },
+            {
+                "method": "GET",
+                "path": "/things/caf%C3%A9",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD things/{thing}",
+                "connector": "GET|HEAD things/{thing}"
+            },
+            {
+                "method": "GET",
+                "path": "/things/%FF",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": null,
+                "connector": "php:unmatched",
+                "note": "not UTF-8: PHP's u-flag regexes match nothing"
+            },
+            {
+                "method": "GET",
+                "path": "/things/a%2Fb",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD {fallbackPlaceholder}",
+                "connector": "GET|HEAD {fallbackPlaceholder}",
+                "note": "an encoded slash is a slash for the router"
+            },
+            {
+                "method": "GET",
+                "path": "/things/a%zz",
+                "host": "example.com",
+                "secure": false,
+                "headers": {},
+                "content_type": null,
+                "body": "",
+                "route": "GET|HEAD things/{thing}",
+                "connector": "GET|HEAD things/{thing}",
+                "note": "rawurldecode keeps a % that doesn't start an escape"
+            }
+        ]
+    }
+}

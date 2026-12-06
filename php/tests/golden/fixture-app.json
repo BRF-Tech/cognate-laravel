@@ -1337,7 +1337,16 @@
                 ],
                 "path": "routes/web.php:6",
                 "wheres": {},
-                "order": 1
+                "order": 1,
+                "scheme": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
             },
             {
                 "domain": null,
@@ -1350,7 +1359,12 @@
                 ],
                 "path": "routes/api.php:6",
                 "wheres": {},
-                "order": 0
+                "order": 0,
+                "scheme": null,
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
             },
             {
                 "domain": null,
@@ -1365,7 +1379,16 @@
                 "wheres": {
                     "id": "[0-9]+"
                 },
-                "order": 5
+                "order": 5,
+                "scheme": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
             },
             {
                 "domain": null,
@@ -1378,7 +1401,16 @@
                 ],
                 "path": null,
                 "wheres": {},
-                "order": 2
+                "order": 2,
+                "scheme": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
             },
             {
                 "domain": null,
@@ -1392,7 +1424,17 @@
                 ],
                 "path": null,
                 "wheres": {},
-                "order": 4
+                "order": 4,
+                "scheme": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
             },
             {
                 "domain": null,
@@ -1405,7 +1447,16 @@
                 ],
                 "path": null,
                 "wheres": {},
-                "order": 3
+                "order": 3,
+                "scheme": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ]
             },
             {
                 "domain": null,
@@ -1418,7 +1469,9 @@
                 "wheres": {
                     "path": ".*"
                 },
-                "order": 6
+                "order": 6,
+                "scheme": null,
+                "middleware_expanded": []
             },
             {
                 "domain": null,
@@ -1431,7 +1484,9 @@
                 "wheres": {
                     "path": ".*"
                 },
-                "order": 7
+                "order": 7,
+                "scheme": null,
+                "middleware_expanded": []
             }
         ],
         "models": [

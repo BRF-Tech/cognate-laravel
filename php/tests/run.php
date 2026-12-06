@@ -21,6 +21,7 @@ declare(strict_types=1);
  */
 
 use Phrust\Audit\Facts\EnvFile;
+use Phrust\Audit\Facts\RouteMiddleware;
 use Phrust\Audit\Facts\Workspace;
 use Phrust\Audit\LazyLoadingRecorder;
 
@@ -88,6 +89,35 @@ $check($summary['violations'] === [
     ]],
 ], 'lazy loading: one entry per model and relation, with call sites');
 $check(LazyLoadingRecorder::summarize($tmp.'/missing.jsonl')['recording_processes'] === 0, 'lazy loading: a missing log means nothing was recorded');
+
+// 1b2. RouteMiddleware: middleware_expanded only when every group and alias is resolved.
+$reason = RouteMiddleware::kernel(static function (): void {
+    throw new RuntimeException('an afterResolving hook failed');
+});
+$check(is_string($reason) && str_contains($reason, 'RuntimeException') && ! str_contains($reason, 'hook failed'), 'middleware: a kernel that throws leaves every route without middleware_expanded, and says why (the class, not the message)');
+$check(RouteMiddleware::kernel(static fn () => null) === null, 'middleware: a kernel that builds expands');
+$router = static fn (array $gathered): object => new class($gathered)
+{
+    public function __construct(private array $gathered)
+    {
+    }
+
+    public function gatherRouteMiddleware(object $route): array
+    {
+        return $this->gathered;
+    }
+};
+$route = new stdClass;
+$check(RouteMiddleware::expand($router(['Illuminate\\Routing\\Middleware\\ThrottleRequests:api', static fn () => null]), $route) === ['Illuminate\\Routing\\Middleware\\ThrottleRequests:api', 'Closure'], 'middleware: resolved classes and closures are expanded');
+$check(RouteMiddleware::expand($router(['web']), $route) === null, 'middleware: an unresolved group leaves the route without middleware_expanded');
+$check(RouteMiddleware::expand($router(['throttle:60,1']), $route) === null, 'middleware: an unresolved alias leaves the route without middleware_expanded');
+$check(RouteMiddleware::expand(new class
+{
+    public function gatherRouteMiddleware(object $route): array
+    {
+        throw new RuntimeException('no');
+    }
+}, $route) === null, 'middleware: a router that throws leaves the route without middleware_expanded');
 
 // 1c. Workspace
 $source = $tmp.'/source';
@@ -184,6 +214,17 @@ if (is_array($facts)) {
         }
     }
     $check(($legacy['wheres']['id'] ?? null) === '[0-9]+' && $ordered === count($facts['laravel']['routes']), 'golden: every route carries its router order, and whereNumber() its constraint');
+    $expandedWeb = $expandedApi = null;
+    foreach ($facts['laravel']['routes'] as $route) {
+        if (in_array('web', $route['middleware'] ?? [], true)) {
+            $expandedWeb ??= $route['middleware_expanded'] ?? null;
+        }
+        if (in_array('api', $route['middleware'] ?? [], true)) {
+            $expandedApi ??= $route['middleware_expanded'] ?? null;
+        }
+    }
+    $check(is_array($expandedWeb) && in_array('Illuminate\\Session\\Middleware\\StartSession', $expandedWeb, true), 'golden: a web route\'s middleware_expanded resolves the web group (StartSession)');
+    $check(is_array($expandedApi) && in_array('Illuminate\\Routing\\Middleware\\ThrottleRequests:api', $expandedApi, true), 'golden: an api route\'s middleware_expanded shows the throttle throttleApi() puts in the api group');
     $check(($facts['laravel']['providers'] ?? null) === ['App\Providers\AppServiceProvider'], "golden: the app's own service providers, in registration order (packages' left out)");
     $digest = ['class' => 'App\Listeners\QueuePostDigest', 'method' => 'handle', 'queued' => false];
     $check(($facts['laravel']['events']['events']['App\Events\PostPublished'] ?? null) === [$digest, $digest] && ($facts['laravel']['events']['wildcards'] ?? null) === [], "golden: an app event's listeners as the dispatcher holds them (found by discovery and registered with Event::listen(): twice)");

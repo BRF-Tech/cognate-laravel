@@ -8,22 +8,38 @@ declare(strict_types=1);
  * constraints. `route:list --json` sorts the routes by URI and doesn't print the constraints;
  * the generator needs both (a constraint decides which route answers, and the first match wins).
  *
- * Output: [{order, domain, methods[], uri, wheres{param: regex}, fallback}]. `order` is the
- * position PHP tries the route at: registration order, with fallback routes last (the
- * RouteCollection matches them after every other route).
+ * Output: [{order, domain, methods[], uri, wheres{param: regex}, fallback, scheme,
+ * middleware_expanded[]}]. `order` is the position PHP tries the route at: registration order,
+ * with fallback routes last (the RouteCollection matches them after every other route). `scheme`
+ * is `http` or `https` when the route's action restricts it to one (Laravel's SchemeValidator),
+ * null otherwise. `middleware_expanded` is the route's middleware with every group and alias
+ * resolved, as the router runs it (RouteMiddleware): a throttle inside a group (`throttleApi()`)
+ * is visible there, and not in route:list's names. A route whose middleware can't be resolved
+ * has no `middleware_expanded`; when the HTTP kernel can't be built, no route has it, and the
+ * reason goes to stderr after RouteMiddleware::WARNING.
  */
 
 define('LARAVEL_START', microtime(true));
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
+if (! class_exists(Phrust\Audit\Facts\RouteMiddleware::class, false)) {
+    require __DIR__.'/RouteMiddleware.php';
+}
 
 $app = require $root.'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+// The groups and aliases reach the router when the HTTP kernel is built (RouteMiddleware).
+$unavailable = Phrust\Audit\Facts\RouteMiddleware::kernel(static fn () => $app->make(Illuminate\Contracts\Http\Kernel::class));
+if ($unavailable !== null) {
+    fwrite(STDERR, Phrust\Audit\Facts\RouteMiddleware::WARNING.$unavailable."\n");
+}
+
+$router = $app->make('router');
 $routes = [];
 $fallbacks = [];
-foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
+foreach ($router->getRoutes()->getRoutes() as $route) {
     if ($route->isFallback) {
         $fallbacks[] = $route;
     } else {
@@ -41,14 +57,20 @@ foreach ([...$routes, ...$fallbacks] as $route) {
         }
     }
     ksort($wheres);
-    $out[] = [
+    $entry = [
         'order' => $order,
         'domain' => $route->getDomain(),
         'methods' => $route->methods(),
         'uri' => $route->uri(),
         'wheres' => (object) $wheres,
         'fallback' => (bool) $route->isFallback,
+        'scheme' => $route->httpOnly() ? 'http' : ($route->secure() ? 'https' : null),
     ];
+    $expanded = $unavailable === null ? Phrust\Audit\Facts\RouteMiddleware::expand($router, $route) : null;
+    if ($expanded !== null) {
+        $entry['middleware_expanded'] = $expanded;
+    }
+    $out[] = $entry;
     $order++;
 }
 
