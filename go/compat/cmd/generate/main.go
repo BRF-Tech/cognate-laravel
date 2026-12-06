@@ -1,8 +1,8 @@
 // Command generate writes the Laravel Go fixtures of Phgo's compatibility kit.
 //
-//	PHGO_PHRUST_DIR=<phrust checkout> go run ./compat/cmd/generate <dir>
+//	go run ./compat/cmd/generate <dir>       (PHGO_PHRUST_DIR=<another checkout> optional)
 //
-// <dir> is normally the repository's compat/fixtures/go. The keys are the Phrust checkout's
+// <dir> is normally the repository's compat/fixtures/go. The keys are the checkout's
 // compat/keys.json (test-only keys); compat/php/verify-go.php checks the fixtures with Laravel PHP.
 package main
 
@@ -16,7 +16,7 @@ import (
 
 func main() {
 	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: PHGO_PHRUST_DIR=<phrust checkout> generate <dir>")
+		fmt.Fprintln(os.Stderr, "usage: generate <dir>   (PHGO_PHRUST_DIR=<another checkout> optional)")
 		os.Exit(2)
 	}
 	out := os.Args[1]

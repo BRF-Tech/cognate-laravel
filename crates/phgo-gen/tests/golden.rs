@@ -1,7 +1,7 @@
 //! The golden tests: the Laravel Go target on Phrust's own synthetic fixtures must write exactly
 //! the files under `tests/golden/<fixture>`, and the same bytes twice in a row. The fixtures'
-//! inputs are read from a Phrust checkout of the pinned commit, never copied into this
-//! repository: `PHGO_PHRUST_DIR` names it. `PHGO_BLESS=1` rewrites the golden files (and says
+//! inputs are Phrust's own, read from this checkout (`crates/phrust-gen/tests/fixtures`,
+//! `php/tests/fixtures`), never copied; `PHGO_PHRUST_DIR` can name another checkout. `PHGO_BLESS=1` rewrites the golden files (and says
 //! which stale ones it removes). On the build machine every golden app must also pass
 //! `gofmt -l` (empty), `go vet ./...` and `go build ./...` with the provided go.sum.
 
@@ -32,12 +32,12 @@ const FIXTURES: &[&str] = &[
 /// (the differential test's), not `crates/phrust-gen/tests/fixtures/<name>/app`.
 const PHP_APPS: &[&str] = &["diff-app", "apiary-app", "herbarium-app"];
 
+/// The checkout Phrust's fixtures are read from: this repository (two levels above this crate),
+/// unless `PHGO_PHRUST_DIR` names another one.
 fn phrust_dir() -> PathBuf {
     match std::env::var_os("PHGO_PHRUST_DIR") {
         Some(dir) => PathBuf::from(dir),
-        None => panic!(
-            "PHGO_PHRUST_DIR must name a checkout of the pinned Phrust commit: the golden tests read Phrust's fixtures from it"
-        ),
+        None => root().join("..").join(".."),
     }
 }
 

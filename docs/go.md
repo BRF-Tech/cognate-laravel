@@ -52,17 +52,18 @@ a target next to it, and the facts, the IR and the report stay.
 
 ## How Phgo uses Phrust
 
-Phgo never copies Phrust code. The parts both converters need are Phrust's, and Phgo consumes
-them as a library or as a tool, pinned to one Phrust commit (today `main` at
-`51f264b042c9f95c1c7e7718db6a119893b8c107`: generators v0.12 plus the extension points, the
-structured layer and the parity fixes below; the tools that judge, `cargo phrust diff` and the recordings, are v0.12's,
-`0f087e1`):
+Phgo never copies Phrust code. The parts both converters need are Phrust's, and the Go target
+consumes them as a library or as a tool. **Since 2026-12-06 Phgo lives in Phrust's repository**
+(merged with its history, at the same paths), so it uses the generators of the same checkout
+through a path dependency, with no pinned commit. Until then it was pinned to one Phrust commit,
+last `51f264b`. The tools that judge the pilots, `cargo phrust diff` and the recordings, are still
+v0.12's (`0f087e1`):
 
 | Shared part | Where it lives | How Phgo uses it |
 |---|---|---|
 | PHP facts (`php/bin/phrust-facts`, `phrust.php-facts/1`) | Phrust `php/` | the tool, as is; its JSON is the generator's input |
 | The auditor's `audit.json` | Phrust `crates/phrust-audit` | the tool, as is |
-| Facts loading, PHP parsing (mago), schema reading, the decisions into the IR, `review.json`, `--decisions`, `--diff` coverage, the report | Phrust `crates/phrust-gen` | a Cargo git dependency of `crates/phgo-gen` (`rev = "<sha>"`); Phgo adds a second target over the same IR ([extension point E1](#e1-a-public-analysis-and-a-pluggable-target)) |
+| Facts loading, PHP parsing (mago), schema reading, the decisions into the IR, `review.json`, `--decisions`, `--diff` coverage, the report | Phrust `crates/phrust-gen` | a path dependency of `crates/phgo-gen` (the workspace's `phrust-gen`); Phgo adds a second target over the same IR ([extension point E1](#e1-a-public-analysis-and-a-pluggable-target)) |
 | The differential harness (`cargo phrust diff`, `phrust-diff record`/`smoke`, `phrust.diff/1`) | Phrust `crates/phrust-diff`, `php/bin/phrust-diff` | the tool, as is: a candidate is a base URL (Phrust `docs/diff.md`, "The contract a candidate meets"), so a Go app is judged exactly like a Rust one, with the same recordings |
 | The bridge's PHP package (`brf-tech/phrust`) and protocol `phrust.bridge/1` | Phrust `php/src`, `docs/bridge.md` | the same Composer package in the PHP app; Phgo adds a Go client of the same protocol |
 | The compatibility kit's PHP harness and PHP fixtures | Phrust `compat/php`, `compat/fixtures/php` | the PHP fixtures are read by Phgo's Go tests as they are; the harness checks Go's fixtures ([E2](#e2-an-includable-compatibility-harness)) |
@@ -540,7 +541,7 @@ handler, `phprt.NotTranslated` in a service, `php.FailClosed` in a middleware) f
 
 Same method as Phrust's kit (Phrust `docs/compat.md`): each framework produces values with its
 own code, the other consumes them, and every result is pinned by a test, compatible or not. The
-PHP side is Phrust's, used as it is from a checkout of the pinned commit (`PHGO_PHRUST_DIR`):
+PHP side is Phrust's, used as it is from this repository (`PHGO_PHRUST_DIR` can name another checkout):
 its harness `compat/php/phrust-compat.php`, its PHP fixtures `compat/fixtures/php` (Laravel PHP
 13.45.0 on PHP 8.4.22) and its test-only keys `compat/keys.json`.
 
@@ -597,16 +598,15 @@ PHP app's session cookie name replaces the PHP session cookie in the browser.
 
 ```sh
 cd go
-PHGO_PHRUST_DIR=<phrust checkout> go test -count=1 ./compat/...         # PHP -> Go, and Go -> Go round trip
-PHGO_PHRUST_DIR=<phrust checkout> go run ./compat/cmd/generate ../compat/fixtures/go
+go test -count=1 ./compat/...                                          # PHP -> Go, and Go -> Go round trip
+go run ./compat/cmd/generate ../compat/fixtures/go
 cd ..
-PHRUST_COMPAT_AUTOLOAD=<vendor>/autoload.php PHGO_PHRUST_DIR=<phrust checkout> \
-  php compat/php/verify-go.php                                         # Go -> PHP
+PHRUST_COMPAT_AUTOLOAD=<vendor>/autoload.php php compat/php/verify-go.php  # Go -> PHP
 ```
 
-- The Phrust checkout needs the includable harness (PR #23).
+- The PHP side is this repository's; another checkout named by `PHGO_PHRUST_DIR` needs the includable harness (PR #23).
 - `<vendor>` is Phrust's `compat/php/composer.json` installed with the PHP that runs the check (Phrust lesson #2).
-- Without `PHGO_PHRUST_DIR`, the PHP → Go tests skip; the kit's runner fails on any skip.
+- The PHP → Go tests skip only when no checkout is found (neither this repository nor `PHGO_PHRUST_DIR`); the kit's runner fails on any skip.
 - The committed `compat/fixtures/go` comes from Laravel Go v0.2.0 on go1.27.4.
 
 ### Measured runs
@@ -694,7 +694,7 @@ net/http details the client handles:
 | | Result |
 |---|---|
 | `go test ./bridge`: a stand-in PHP side over TCP and a Unix socket (signatures, PHP errors, unsigned and forged answers, timeouts, concurrency and the queue, retries, the response limit, the pool, cookie forwarding, session writes, contexts, forward streaming with a 20 MiB answer past a 1 MiB call limit, chunked bodies, every `Set-Cookie`, refusals) and a real `laravel.New` app with Laravel's default stacks | 43 passed, 0 failed, 0 skipped (br-test3); `gofmt -l` none, `go vet ./...` ok |
-| shared vectors, read from Phrust's `php/tests/fixtures/bridge-vectors.json` (`PHGO_PHRUST_DIR`) | key derivation, request, response, forward envelope and signature, forward answer, download, callback, callback answer: all equal (3 tests of the 43) |
+| shared vectors, read from `php/tests/fixtures/bridge-vectors.json` (this repository's, or `PHGO_PHRUST_DIR`'s) | key derivation, request, response, forward envelope and signature, forward answer, download, callback, callback answer: all equal (3 tests of the 43) |
 | e2e: Phrust's `examples/medialibrary/php` at 0f087e1 under `php artisan serve` on 127.0.0.1 (PHP 8.4.28, Laravel 13.45.0, 4 workers), the Go client in a `laravel.New` app | 16 passed, 0 failed, 0 skipped (10 tests, 6 subtests; br-e2e-2) |
 | call p50 / p99 (`diagnostics.ping`) | 16.11 / 25.30 ms |
 | forward p50 / p99 (`GET /panel/whoami` through the Go app) | 15.19 / 27.10 ms |

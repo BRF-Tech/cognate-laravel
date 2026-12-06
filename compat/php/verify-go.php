@@ -3,7 +3,7 @@
 /**
  * Phgo for Laravel: compatibility kit, Laravel PHP checks what Laravel Go produced.
  *
- *   PHGO_PHRUST_DIR=<phrust checkout> php verify-go.php [DIR]    (default: ../fixtures/go)
+ *   php verify-go.php [DIR]    (default: ../fixtures/go; PHGO_PHRUST_DIR=<another checkout> optional)
  *
  * The fixtures come from `go run ./compat/cmd/generate` (Laravel Go v0.2.0). Every check runs
  * Laravel's own classes through Phrust's harness (compat/php/phrust-compat.php of the Phrust
@@ -18,9 +18,13 @@ declare(strict_types=1);
 use Illuminate\Hashing\BcryptHasher;
 
 $phrust = getenv('PHGO_PHRUST_DIR');
-$harness = is_string($phrust) && $phrust !== '' ? $phrust.'/compat/php/phrust-compat.php' : '';
-if ($harness === '' || ! is_file($harness)) {
-    fwrite(STDERR, "PHGO_PHRUST_DIR must name a Phrust checkout with compat/php/phrust-compat.php\n");
+if (! is_string($phrust) || $phrust === '') {
+    // This repository: compat/php/ is two levels below its root.
+    $phrust = dirname(__DIR__, 2);
+}
+$harness = $phrust.'/compat/php/phrust-compat.php';
+if (! is_file($harness)) {
+    fwrite(STDERR, "{$phrust} has no compat/php/phrust-compat.php (PHGO_PHRUST_DIR can name another Phrust checkout)\n");
     exit(2);
 }
 // A harness that runs its command line on include would exit here with its usage text.

@@ -3,8 +3,8 @@
 // and the same stores? Each framework produces values with its own code and the other one
 // consumes them; every result is pinned by a test, compatible or not.
 //
-// The Laravel PHP side is Phrust's kit (github.com/brf-tech/phrust, compat/), used as it is
-// from a checkout named by PHGO_PHRUST_DIR:
+// The Laravel PHP side is Phrust's kit (compat/ of this repository), used as it is; PHGO_PHRUST_DIR
+// can name another checkout:
 //
 //   - Laravel PHP produces, Laravel Go consumes: the tests of this package open Phrust's
 //     committed compat/fixtures/php with Laravel Go's own API (crypt, the EncryptCookies
@@ -32,8 +32,8 @@ import (
 	"go.laravel.com/session"
 )
 
-// PhrustDirVar names the environment variable that holds the path of a Phrust checkout
-// (the pinned commit): its compat/keys.json and compat/fixtures/php are the kit's PHP side.
+// PhrustDirVar names the environment variable that can hold the path of another Phrust checkout
+// than this repository: its compat/keys.json and compat/fixtures/php are the kit's PHP side.
 const PhrustDirVar = "PHGO_PHRUST_DIR"
 
 // LaravelGo is the Laravel Go release the kit targets. The framework's own version constant
@@ -220,17 +220,42 @@ func (k Keys) ForCipher(cipher string) KeyPair {
 	return k.AES256
 }
 
-// PhrustDir returns the Phrust checkout that PHGO_PHRUST_DIR names.
+// PhrustDir returns the Phrust checkout the kit reads: the one PHGO_PHRUST_DIR names, otherwise
+// this repository, the nearest directory above the working directory with compat/keys.json.
 func PhrustDir() (string, error) {
 	dir := os.Getenv(PhrustDirVar)
 	if dir == "" {
-		return "", fmt.Errorf("compat: %s isn't set: point it at a checkout of the pinned Phrust commit", PhrustDirVar)
+		found, err := RepositoryDir(filepath.Join("compat", "keys.json"))
+		if err != nil {
+			return "", fmt.Errorf("compat: %s isn't set and %w", PhrustDirVar, err)
+		}
+		dir = found
 	}
 	if _, err := os.Stat(filepath.Join(dir, "compat", "keys.json")); err != nil {
 		return "", fmt.Errorf("compat: %s=%s has no compat/keys.json: %w", PhrustDirVar, dir, err)
 	}
 
 	return dir, nil
+}
+
+// RepositoryDir returns the nearest directory at or above the working directory that holds
+// marker (a slash-free relative path such as compat/keys.json): the repository the Go module
+// lives in.
+func RepositoryDir(marker string) (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, marker)); err == nil {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", fmt.Errorf("no directory above the working directory holds %s", marker)
+		}
+		dir = parent
+	}
 }
 
 // LoadKeys reads compat/keys.json of a Phrust checkout.

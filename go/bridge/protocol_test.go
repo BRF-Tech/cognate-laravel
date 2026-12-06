@@ -9,14 +9,17 @@ import (
 	"testing"
 )
 
-// vectors reads the bridge's shared signing vectors from a Phrust checkout
-// ($PHGO_PHRUST_DIR/php/tests/fixtures/bridge-vectors.json): the file Phrust's PHP and Rust
-// suites read, never a copy. Without PHGO_PHRUST_DIR the test is skipped and says so.
+// vectors reads the bridge's shared signing vectors (php/tests/fixtures/bridge-vectors.json of
+// this repository, or of the checkout PHGO_PHRUST_DIR names): the file Phrust's PHP and Rust
+// suites read, never a copy. Without either the test is skipped and says so.
 func vectors(t *testing.T) map[string]any {
 	t.Helper()
 	dir := os.Getenv("PHGO_PHRUST_DIR")
 	if dir == "" {
-		t.Skip("PHGO_PHRUST_DIR isn't set: the shared vectors live in a Phrust checkout (php/tests/fixtures/bridge-vectors.json)")
+		dir = repositoryDir(filepath.Join("php", "tests", "fixtures", "bridge-vectors.json"))
+	}
+	if dir == "" {
+		t.Skip("no Phrust checkout: the shared vectors live in php/tests/fixtures/bridge-vectors.json")
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "php", "tests", "fixtures", "bridge-vectors.json"))
 	if err != nil {
@@ -28,6 +31,25 @@ func vectors(t *testing.T) map[string]any {
 	}
 
 	return decoded
+}
+
+// repositoryDir returns the nearest directory at or above the working directory that holds
+// marker, or "" when there is none.
+func repositoryDir(marker string) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, marker)); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
 
 // text returns the string at a slash-separated path of the vectors.

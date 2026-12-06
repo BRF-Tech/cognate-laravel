@@ -16,8 +16,8 @@ import (
 // the kit's runner sets it and fails on any skip.
 func phpFixtures(t *testing.T) (string, Keys) {
 	t.Helper()
-	if os.Getenv(PhrustDirVar) == "" {
-		t.Skipf("%s isn't set: the PHP fixtures come from a Phrust checkout", PhrustDirVar)
+	if _, err := PhrustDir(); err != nil {
+		t.Skipf("no Phrust checkout: %v", err)
 	}
 	phrust, err := PhrustDir()
 	if err != nil {
