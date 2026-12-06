@@ -8,6 +8,8 @@ members = [
     "crates/phrust-audit",
     "crates/phrust-diff",
     "crates/phrust-gen",
+    "crates/phgo-gen",
+    "crates/cargo-phgo",
 ]
 
 [workspace.package]
@@ -20,3 +22,9 @@ repository = "https://github.com/brf-tech/phrust"
 homepage = "https://github.com/brf-tech/phrust"
 keywords = ["laravel", "php", "migration", "bridge", "transpiler"]
 categories = ["development-tools", "web-programming"]
+
+# Shared by the Laravel Go target's crates (crates/phgo-gen, crates/cargo-phgo): Phrust's
+# generators (facts, IR, decisions, report) from this checkout.
+[workspace.dependencies]
+phrust-gen = { path = "crates/phrust-gen", version = "0.0.1" }
+serde_json = "1"

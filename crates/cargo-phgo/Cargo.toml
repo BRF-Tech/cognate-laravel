@@ -1,0 +1,20 @@
+[package]
+name = "cargo-phgo"
+description = "Phgo for Laravel CLI: write a Laravel Go app from a Laravel PHP app's facts (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities", "development-tools::cargo-plugins"]
+
+[[bin]]
+name = "cargo-phgo"
+path = "src/main.rs"
+
+[dependencies]
+phgo-gen = { path = "../phgo-gen", version = "0.0.1" }
+phrust-gen.workspace = true

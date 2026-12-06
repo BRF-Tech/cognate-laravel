@@ -1,0 +1,182 @@
+//! The golden tests: the Laravel Go target on Phrust's own synthetic fixtures must write exactly
+//! the files under `tests/golden/<fixture>`, and the same bytes twice in a row. The fixtures'
+//! inputs are read from a Phrust checkout of the pinned commit, never copied into this
+//! repository: `PHGO_PHRUST_DIR` names it. `PHGO_BLESS=1` rewrites the golden files (and says
+//! which stale ones it removes). On the build machine every golden app must also pass
+//! `gofmt -l` (empty), `go vet ./...` and `go build ./...` with the provided go.sum.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use phrust_gen::{Options, SchemaSource};
+
+/// Phrust's fixtures the Laravel Go target is checked on: the first six since the start, then
+/// the ones with application services, tenants and try/catch, then the differential-test apps of
+/// Phrust F7 (a tenant one of the app's functions starts) and of what the app's own functions
+/// return to a handler.
+const FIXTURES: &[&str] = &[
+    "diff-app",
+    "translate-app",
+    "errors-app",
+    "bridge-app",
+    "tx-app",
+    "coll-app",
+    "services-app",
+    "tenant-app",
+    "events-app",
+    "apiary-app",
+    "herbarium-app",
+];
+
+/// The fixtures whose app is a whole Laravel app under Phrust's `php/tests/fixtures/<name>`
+/// (the differential test's), not `crates/phrust-gen/tests/fixtures/<name>/app`.
+const PHP_APPS: &[&str] = &["diff-app", "apiary-app", "herbarium-app"];
+
+fn phrust_dir() -> PathBuf {
+    match std::env::var_os("PHGO_PHRUST_DIR") {
+        Some(dir) => PathBuf::from(dir),
+        None => panic!(
+            "PHGO_PHRUST_DIR must name a checkout of the pinned Phrust commit: the golden tests read Phrust's fixtures from it"
+        ),
+    }
+}
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn options(fixture: &str) -> Options {
+    let phrust = phrust_dir();
+    let fixtures = phrust
+        .join("crates/phrust-gen/tests/fixtures")
+        .join(fixture);
+    let app_dir = if PHP_APPS.contains(&fixture) {
+        phrust.join("php/tests/fixtures").join(fixture)
+    } else {
+        fixtures.join("app")
+    };
+    let package = format!("{}-fixture-go", fixture.trim_end_matches("-app"));
+    Options {
+        app_dir,
+        php_facts: fixtures.join("php-facts.json"),
+        audit: None,
+        schema: SchemaSource::File(fixtures.join("schema.json")),
+        package: Some(package),
+        phrust: phrust_gen::ir::PhrustDep::default(),
+        decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
+        diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
+    }
+}
+
+/// Every generated file, plus the report, by path.
+fn outputs(fixture: &str) -> BTreeMap<String, String> {
+    let options = options(fixture);
+    let (facts, db) = phrust_gen::load(&options).expect("load");
+    let analysis = phrust_gen::analyze(&options, facts, db).expect("analyze");
+    let target = phgo_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let generated = phgo_gen::render(analysis, &target);
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.clone()))
+        .collect();
+    out.insert(
+        "phrust/report.json".to_owned(),
+        serde_json::to_string_pretty(&generated.report).unwrap() + "\n",
+    );
+    out
+}
+
+fn read_tree(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            read_tree(&path, base, out);
+        } else {
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.insert(rel, std::fs::read_to_string(&path).unwrap());
+        }
+    }
+}
+
+#[test]
+fn output_matches_the_golden_files() {
+    for fixture in FIXTURES {
+        let golden = root().join("tests/golden").join(fixture);
+        let out = outputs(fixture);
+        if std::env::var_os("PHGO_BLESS").is_some() {
+            let mut existing = BTreeMap::new();
+            read_tree(&golden, &golden, &mut existing);
+            for stale in existing.keys().filter(|k| !out.contains_key(*k)) {
+                eprintln!("bless {fixture}: removing the stale golden file {stale}");
+                std::fs::remove_file(golden.join(stale)).unwrap();
+            }
+            for (path, contents) in &out {
+                let p = golden.join(path);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(p, contents).unwrap();
+            }
+        }
+        let mut expected = BTreeMap::new();
+        read_tree(&golden, &golden, &mut expected);
+        assert_eq!(
+            out.keys().collect::<Vec<_>>(),
+            expected.keys().collect::<Vec<_>>(),
+            "{fixture}: the set of generated files changed; rerun with PHGO_BLESS=1 and read the diff"
+        );
+        for (path, contents) in &out {
+            assert_eq!(
+                contents, &expected[path],
+                "{fixture}/{path} differs from the golden file; rerun with PHGO_BLESS=1 and read the diff"
+            );
+        }
+    }
+}
+
+#[test]
+fn output_is_deterministic() {
+    for fixture in FIXTURES {
+        assert_eq!(outputs(fixture), outputs(fixture), "{fixture}");
+    }
+}
+
+#[test]
+fn every_file_is_lf_and_every_go_file_names_its_package() {
+    for fixture in FIXTURES {
+        for (path, contents) in outputs(fixture) {
+            assert!(!contents.contains('\r'), "{fixture}/{path} has a CR");
+            if path.ends_with(".go") {
+                assert!(
+                    contents.lines().any(|l| l.starts_with("package ")),
+                    "{fixture}/{path} has no package clause"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_report_names_the_laravel_go_target() {
+    let options = options("diff-app");
+    let (facts, db) = phrust_gen::load(&options).expect("load");
+    let analysis = phrust_gen::analyze(&options, facts, db).expect("analyze");
+    let generated = phgo_gen::render(analysis, &phgo_gen::LaravelGo02::new(None));
+    assert_eq!(generated.report.target.id, "laravel-go-0.2");
+    assert_eq!(
+        generated.report.target.laravel_rust,
+        "go.laravel.com v0.2.0"
+    );
+    // No unit keeps a Rust file of Phrust's target.
+    for u in &generated.report.units {
+        if let Some(f) = &u.file {
+            assert!(!f.ends_with(".rs"), "{}: {f}", u.id);
+        }
+    }
+}

@@ -1,0 +1,53 @@
+{
+  "format": "phrust.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a phrust.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "input:PaymentPayInput",
+      "kind": "authorization",
+      "question": "Who may submit `PaymentPayInput`? Reached by POST api/accounts/{account}/payments.",
+      "found": [
+        "`POST api/accounts/{account}/payments` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:PaymentPayInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/PaymentController.php",
+            "sha256": "902848acbdb40855f9612afa67ce9f7f7043b03ac75e7d7d398429b8321a2edf"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/accounts/{account}/payments`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "phrust.decisions/1",
+    "decisions": [
+      {
+        "id": "R-1",
+        "unit": "input:PaymentPayInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/PaymentController.php",
+            "sha256": "902848acbdb40855f9612afa67ce9f7f7043b03ac75e7d7d398429b8321a2edf"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      }
+    ]
+  }
+}

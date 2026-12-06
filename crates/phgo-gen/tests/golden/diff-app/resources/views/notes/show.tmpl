@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="request-id" content="{{out (php (get $ "nonce"))}}">
+    <title>{{out (php (get (get $ "note") "title"))}}</title>
+</head>
+<body>
+    <h1>{{out (php (get (get $ "note") "title"))}}</h1>
+    <p class="body">{{out (php (get (get $ "note") "body"))}}</p>
+    <p class="meta">Created {{out (php (iso8601 (get (get $ "note") "created_at")))}} by {{out (php (cond (jand (defined (get (get (get $ "note") "user") "name")) (notnone (get (get (get $ "note") "user") "name"))) (get (get (get $ "note") "user") "name") "nobody"))}}</p>
+</body>
+</html>
