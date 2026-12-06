@@ -219,22 +219,33 @@ final class AuthUserResolver
      */
     private function describe(Authenticatable $user, string $via): array
     {
-        $allowed = array_values(array_filter((array) $this->config->get('phrust-bridge.auth.attributes', ['name', 'email']), 'is_string'));
-        $attributes = [];
-        if ($user instanceof Model) {
-            // attributesToArray applies casts and leaves out $hidden attributes (password,
-            // remember_token): those never cross, even when listed.
-            $attributes = array_intersect_key($user->attributesToArray(), array_flip($allowed));
-            $type = $user->getMorphClass();
-        } else {
-            $type = 'user';
-        }
+        $attributes = self::attributesOf($user, (array) $this->config->get('phrust-bridge.auth.attributes', ['name', 'email']));
 
         return [
-            'type' => $type,
+            'type' => $user instanceof Model ? $user->getMorphClass() : 'user',
             'id' => $user->getAuthIdentifier(),
             'attributes' => $attributes === [] ? new \stdClass : $attributes,
             'via' => $via,
         ];
+    }
+
+    /**
+     * The attributes of `$user` that may leave PHP: the listed ones
+     * (`phrust-bridge.auth.attributes`), never `$hidden` ones. A package host's call carries them
+     * with `acting_as` too (PeerClient).
+     *
+     * @param  array<array-key, mixed>  $allowed
+     * @return array<string, mixed>
+     */
+    public static function attributesOf(Authenticatable $user, array $allowed): array
+    {
+        if (! $user instanceof Model) {
+            return [];
+        }
+        $allowed = array_values(array_filter($allowed, 'is_string'));
+
+        // attributesToArray applies casts and leaves out $hidden attributes (password,
+        // remember_token): those never cross, even when listed.
+        return array_intersect_key($user->attributesToArray(), array_flip($allowed));
     }
 }

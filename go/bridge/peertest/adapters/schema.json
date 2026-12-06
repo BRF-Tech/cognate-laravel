@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "protocol": "phrust.bridge/1",
+  "host": "go",
+  "services": {
+    "textkit": {
+      "description": "A small Go package only Go has, served to the PHP and Rust apps (the bridge's end-to-end test).",
+      "package": {
+        "module": "github.com/brf-tech/phgo/go",
+        "version": "v0.0.0"
+      },
+      "methods": {
+        "shout": {
+          "description": "The text in capitals, repeated.",
+          "idempotent": true,
+          "acting_as": "none",
+          "context": "none",
+          "db": "none",
+          "params": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "times": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false,
+            "x-phrust-order": [
+              "text",
+              "times"
+            ]
+          },
+          "returns": {
+            "type": "string"
+          }
+        },
+        "badge": {
+          "description": "A badge for a text, as a file.",
+          "idempotent": true,
+          "acting_as": "none",
+          "context": "none",
+          "db": "none",
+          "timeout_ms": 2000,
+          "params": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false,
+            "x-phrust-order": [
+              "text",
+              "size"
+            ]
+          },
+          "returns": {
+            "type": "string",
+            "contentEncoding": "binary",
+            "x-phrust-download": true
+          },
+          "errors": [
+            {
+              "code": "validation_failed",
+              "status": 422,
+              "message": "The text is too long for a badge.",
+              "field": "text"
+            }
+          ]
+        },
+        "check": {
+          "description": "Fails the way its kind says: every error kind the bridge carries.",
+          "idempotent": false,
+          "acting_as": "none",
+          "context": "none",
+          "db": "none",
+          "params": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false,
+            "x-phrust-order": [
+              "kind"
+            ]
+          },
+          "returns": {
+            "type": "null"
+          },
+          "errors": [
+            {
+              "code": "validation_failed",
+              "status": 422,
+              "message": "The kind is too long.",
+              "field": "kind"
+            },
+            {
+              "code": "http_error",
+              "status": 410,
+              "message": "This badge is gone."
+            },
+            {
+              "code": "application_error",
+              "status": 500,
+              "message": "The printer is jammed.",
+              "exception": "App\\Exceptions\\PrinterJammed"
+            },
+            {
+              "code": "forbidden",
+              "status": 403,
+              "message": "The call refused the action."
+            },
+            {
+              "code": "model_not_found",
+              "status": 404,
+              "message": "A model the call looked up does not exist."
+            },
+            {
+              "code": "unauthenticated",
+              "status": 401,
+              "message": "The call needs a user."
+            }
+          ]
+        },
+        "explode": {
+          "description": "Panics.",
+          "idempotent": false,
+          "acting_as": "none",
+          "context": "none",
+          "db": "none",
+          "params": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false,
+            "x-phrust-order": []
+          },
+          "returns": {
+            "type": "null"
+          }
+        },
+        "wait": {
+          "description": "Waits, within a budget of 300 ms.",
+          "idempotent": false,
+          "acting_as": "none",
+          "context": "none",
+          "db": "none",
+          "timeout_ms": 300,
+          "params": {
+            "type": "object",
+            "properties": {
+              "ms": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "ms"
+            ],
+            "additionalProperties": false,
+            "x-phrust-order": [
+              "ms"
+            ]
+          },
+          "returns": {
+            "type": "string"
+          }
+        },
+        "greet": {
+          "description": "Greets the acting user, in the caller's tenant.",
+          "idempotent": false,
+          "acting_as": "required",
+          "context": "tenant",
+          "db": "none",
+          "params": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false,
+            "x-phrust-order": []
+          },
+          "returns": {
+            "type": "string"
+          }
+        },
+        "tally": {
+          "description": "Adds one to a tally and returns it.",
+          "idempotent": false,
+          "acting_as": "none",
+          "context": "none",
+          "db": "none",
+          "params": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "additionalProperties": false,
+            "x-phrust-order": [
+              "key"
+            ]
+          },
+          "returns": {
+            "type": "integer"
+          }
+        },
+        "record": {
+          "description": "Stands for a package that writes the app's database.",
+          "idempotent": false,
+          "acting_as": "none",
+          "context": "none",
+          "db": "write",
+          "params": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "note"
+            ],
+            "additionalProperties": false,
+            "x-phrust-order": [
+              "note"
+            ]
+          },
+          "returns": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {},
+  "digest": "sha256:438f9e3969149f2980cc4eb22f4f7435c9c6e3e74306789dcc4a853ba06282ab"
+}

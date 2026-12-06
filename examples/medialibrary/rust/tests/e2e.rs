@@ -296,7 +296,7 @@ async fn application_errors_reach_rust_without_their_message() {
 
     let error = php::diagnostics(&bridge(&url)).fail().await.unwrap_err();
 
-    let BridgeError::Php(php_error) = &error else {
+    let BridgeError::Application(php_error) = &error else {
         panic!("{error}")
     };
     assert_eq!(

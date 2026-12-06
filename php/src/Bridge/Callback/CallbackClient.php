@@ -7,8 +7,9 @@ namespace Phrust\Bridge\Callback;
 use Illuminate\Contracts\Config\Repository as Config;
 use Phrust\Bridge\Responder;
 use Phrust\Bridge\Signer;
+use Phrust\Bridge\Transport\Destination;
+use Phrust\Bridge\Transport\InvalidDestination;
 use stdClass;
-use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Sends a signed callback to the Rust app: `POST {callback.url}/{callback.prefix}/callback/{name}`,
@@ -100,25 +101,11 @@ final class CallbackClient
             throw new CallbackFailed('phrust-bridge.callback.url (PHRUST_BRIDGE_CALLBACK_URL) is not set.', false);
         }
         $prefix = trim((string) $this->config->get('phrust-bridge.callback.prefix', '_phrust'), '/');
-        $path = '/'.$prefix.'/callback/'.$name;
 
-        if (str_starts_with($base, 'unix://')) {
-            return ['http://localhost'.$path, substr($base, strlen('unix://'))];
+        try {
+            return Destination::resolve($base, '/'.$prefix.'/callback/'.$name, 'phrust-bridge.callback.url');
+        } catch (InvalidDestination $e) {
+            throw new CallbackFailed($e->getMessage(), false);
         }
-        $parts = parse_url($base);
-        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = (string) ($parts['host'] ?? '');
-        if ($scheme === 'http') {
-            $literal = trim($host, '[]');
-            $loopback = $host === 'localhost'
-                || (filter_var($literal, FILTER_VALIDATE_IP) !== false && IpUtils::checkIp($literal, ['127.0.0.0/8', '::1/128']));
-            if (! $loopback) {
-                throw new CallbackFailed('phrust-bridge.callback.url: plain http:// is only for loopback; use https:// or a unix:// socket for another host.', false);
-            }
-        } elseif ($scheme !== 'https') {
-            throw new CallbackFailed('phrust-bridge.callback.url must be unix://, http://<loopback> or https://.', false);
-        }
-
-        return [rtrim($base, '/').$path, null];
     }
 }

@@ -7,20 +7,34 @@ use serde_json::Value;
 
 /// A failed bridge call.
 ///
-/// [`BridgeError::Php`] is an answer from the PHP app: the call reached PHP, which refused it
-/// (such as `invalid_arguments` or `not_exposed`) or whose method threw (`application_error`).
-/// The other variants mean no usable answer arrived.
+/// [`BridgeError::Php`] is an error answer from the host (the PHP app, or a Go or Rust app that
+/// hosts packages): it refused the call (such as `invalid_arguments` or `not_exposed`).
+/// [`BridgeError::Application`] is the host's uncaught error: the method threw, or the package
+/// failed or panicked (`application_error`). The other variants mean no usable answer arrived, or
+/// the client refused to send.
 ///
-/// In a Laravel Rust app, `?` turns it into a `laravel::Error`; [`PhpBridgeServiceProvider`]
-/// gives it the status 502, so a route whose bridge call fails answers `502 Bad Gateway` without
-/// showing the PHP side's message.
-///
-/// [`PhpBridgeServiceProvider`]: crate::PhpBridgeServiceProvider
+/// In a Laravel Rust app, `?` turns it into a `laravel::Error` with its own status (the
+/// `laravel` feature derives it): `500` for [`BridgeError::Application`] and
+/// [`BridgeError::TransactionOpen`], as if the call had failed in the Rust app itself
+/// (`docs/bridge-peers.md`, decision 3), and `502 Bad Gateway` for every other variant. The
+/// page never shows the host's message. An app can map the type to another status with
+/// `with_errors`.
 #[derive(Debug, Clone)]
+#[cfg_attr(feature = "laravel", derive(laravel::errors::Status))]
+#[cfg_attr(feature = "laravel", status(502))]
 #[non_exhaustive]
 pub enum BridgeError {
-    /// The PHP app answered with an error. Boxed, so `Result<_, BridgeError>` stays small.
+    /// The host refused the call. Boxed, so `Result<_, BridgeError>` stays small.
     Php(Box<PhpError>),
+    /// The host's uncaught error (`application_error`): its method threw, or its package failed
+    /// or panicked. Boxed like [`BridgeError::Php`].
+    #[cfg_attr(feature = "laravel", status(500))]
+    Application(Box<PhpError>),
+    /// The client refused to send a call that touches the host's database (`db: read` or
+    /// `write`) from inside an open transaction: the host's work wouldn't see the transaction's
+    /// rows, nor roll back with it. Names the call.
+    #[cfg_attr(feature = "laravel", status(500))]
+    TransactionOpen(String),
     /// The PHP app couldn't be reached, or the connection failed mid-request.
     Transport(String),
     /// No answer in time. `queued` is true when the call waited for a free slot (the client's
@@ -74,6 +88,10 @@ pub struct PhpError {
     /// The exception class, for `application_error`.
     #[serde(default)]
     pub exception: Option<String>,
+    /// The exception class, its parents and its interfaces, when the host sends them (a Go or
+    /// Rust package host does), so a caller can match the class as PHP's `catch` would.
+    #[serde(default)]
+    pub exception_chain: Vec<String>,
     /// The ID under which the PHP app reported the exception (`phrust_trace_id` in its log
     /// context), to find the full error there.
     #[serde(default)]
@@ -99,21 +117,41 @@ impl BridgeError {
         }
     }
 
-    /// The PHP error code, when PHP answered with an error.
+    /// The host's error code, when the host answered with an error.
     #[must_use]
     pub fn code(&self) -> Option<&str> {
         match self {
-            Self::Php(error) => Some(&error.code),
+            Self::Php(error) | Self::Application(error) => Some(&error.code),
             _ => None,
         }
     }
 
-    /// The HTTP status of PHP's error answer, when PHP answered with an error.
+    /// The HTTP status of the host's error answer, when the host answered with an error.
     #[must_use]
     pub fn status(&self) -> Option<u16> {
         match self {
-            Self::Php(error) => Some(error.status),
+            Self::Php(error) | Self::Application(error) => Some(error.status),
             _ => None,
+        }
+    }
+
+    /// The host's error answer, when it answered with one: refused or failed.
+    #[must_use]
+    pub fn answer(&self) -> Option<&PhpError> {
+        match self {
+            Self::Php(error) | Self::Application(error) => Some(error),
+            _ => None,
+        }
+    }
+
+    /// An error answer as its variant: [`BridgeError::Application`] for `application_error`,
+    /// [`BridgeError::Php`] for the rest.
+    #[must_use]
+    pub fn from_answer(error: PhpError) -> Self {
+        if error.code == "application_error" {
+            Self::Application(Box::new(error))
+        } else {
+            Self::Php(Box::new(error))
         }
     }
 
@@ -134,7 +172,7 @@ impl BridgeError {
 impl fmt::Display for BridgeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Php(error) => {
+            Self::Php(error) | Self::Application(error) => {
                 write!(f, "the PHP app answered {} `{}`", error.status, error.code)?;
                 if !error.message.is_empty() {
                     write!(f, ": {}", error.message)?;
@@ -176,6 +214,10 @@ impl fmt::Display for BridgeError {
             Self::Refused { status, reason } => {
                 write!(f, "the request wasn't forwarded ({status}): {reason}")
             }
+            Self::TransactionOpen(call) => write!(
+                f,
+                "`{call}` touches the host's database, so it isn't sent from inside an open transaction"
+            ),
         }
     }
 }
@@ -188,14 +230,16 @@ mod tests {
 
     #[test]
     fn messages_name_the_code_and_the_trace() {
-        let error = BridgeError::Php(Box::new(PhpError {
+        let error = BridgeError::from_answer(PhpError {
             status: 500,
             code: "application_error".into(),
             message: "The method threw an exception.".into(),
             exception: Some("RuntimeException".into()),
+            exception_chain: Vec::new(),
             trace_id: Some("abc".into()),
             details: None,
-        }));
+        });
+        assert!(matches!(error, BridgeError::Application(_)));
 
         assert_eq!(
             error.to_string(),

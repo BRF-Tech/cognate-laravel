@@ -17,9 +17,13 @@ default = ["laravel"]
 # The service provider, `Inject<dyn PhpBridge>`, `PhpUser` and `BridgeConfig::from_env`.
 # `cargo phrust` turns it off: it only needs the client to fetch a schema.
 laravel = ["dep:laravel-rust", "dep:tracing"]
+# The app's database transactions: a call to a package host that touches the host's database
+# (`db: read` or `write`) is refused inside an open one. Without it, such a call is refused
+# outright, because the client can't tell. Turns on laravel-rust's `database`.
+database = ["laravel", "laravel-rust/database"]
 # `context_connection`: a Laravel Rust database connection whose search_path is a PHP tenant's
 # PostgreSQL schema. Turns on laravel-rust's `database-postgres`.
-postgres = ["laravel", "laravel-rust/database-postgres"]
+postgres = ["database", "laravel-rust/database-postgres"]
 
 [dependencies]
 # No default features: Inertia, MiniJinja and SQLx aren't needed.

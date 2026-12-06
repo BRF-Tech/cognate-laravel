@@ -361,6 +361,11 @@ func dict[T any](value any, target *map[string]T, read func(any, *T) string) str
 	return ""
 }
 
+// Ptr returns a pointer to v: generated adapters pass a nullable parameter's default with it.
+func Ptr[T any](v T) *T {
+	return &v
+}
+
 // A Download is a file a hosted method returns: its bytes, signed with their name, type and
 // length (as a PHP Download is).
 type Download struct {

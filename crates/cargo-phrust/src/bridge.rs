@@ -10,23 +10,33 @@ const USAGE: &str = "\
 Write typed Rust clients for a PHP app's #[Expose] methods (preview)
 
 USAGE:
-    cargo phrust bridge generate --schema <FILE|URL> --out <DIR> [--check]
-    cargo phrust bridge adapters --manifest <FILE> --out <DIR> [--check]
+    cargo phrust bridge generate --schema <FILE|URL> [--lang rust|php] --out <DIR> [--check]
+    cargo phrust bridge adapters --manifest <FILE> [--host php|go] --out <DIR> [--check]
 
 The schema comes from `php artisan phrust:schema --output schema.json`, or from the running PHP
 app: --schema unix:///path/to/php.sock or http://127.0.0.1:8000. A URL needs the app's APP_KEY in
 the environment, to sign the request (PHRUST_BRIDGE_PREFIX if the routes aren't under _phrust).
 
 The command writes <DIR>/mod.rs; add `mod php;` (or the directory's name) to the Rust app.
+With --lang php it writes PHP stubs of a package host's schema (a Go app's bridge.Host, from
+`bridge adapters --host go`) instead: one <Service>Client.php per service in the namespace
+--namespace, over Phrust\\Bridge\\Peer\\PeerClient.
 
 `adapters` reads a phrust.bridge-adapters/1 or /2 manifest (third-party package calls, such as
 the one cargo phrust generate writes to phrust/bridge-adapters.json) and writes one PHP class with
 #[Expose] methods per PHP-hosted adapter into <DIR> (for example app/Phrust/Adapters), plus
 services.php for phrust-bridge.services. Then generate the schema and the Rust clients as usual.
+With --host go it writes the Go package host's adapters for the Go-hosted ones instead: adapters.go
+(the calls and the registry bridge.NewHost serves, in the Go package --package, default adapters)
+and schema.json (the host's schema, in the PHP app's format and digest).
 
 OPTIONS:
     --schema <FILE|URL>    Where to read the schema
+    --lang <rust|php>      The clients' language (generate; default rust)
+    --namespace <NS>       The PHP stubs' namespace (generate --lang php)
     --manifest <FILE>      The adapter manifest (adapters)
+    --host <php|go>        Which host's adapters to write (adapters; default php)
+    --package <NAME>       The Go package of --host go's files (default adapters)
     --out <DIR>            The directory of the generated module or PHP classes
     --check                Don't write; fail when the files aren't what would be generated
     -h, --help             Print this message
@@ -88,11 +98,14 @@ pub fn run(args: &[String]) -> ExitCode {
 struct Options {
     schema: String,
     out: PathBuf,
+    lang: String,
+    namespace: Option<String>,
     check: bool,
 }
 
 fn parse(args: &[String]) -> Result<Option<Options>, String> {
     let (mut schema, mut out, mut check) = (None, None, false);
+    let (mut lang, mut namespace) = ("rust".to_owned(), None);
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (flag, inline) = match arg.split_once('=') {
@@ -109,20 +122,39 @@ fn parse(args: &[String]) -> Result<Option<Options>, String> {
             "-h" | "--help" => return Ok(None),
             "--schema" => schema = Some(value("--schema")?),
             "--out" => out = Some(PathBuf::from(value("--out")?)),
+            "--lang" => lang = value("--lang")?,
+            "--namespace" => namespace = Some(value("--namespace")?),
             "--check" => check = true,
             other => return Err(format!("unexpected argument `{other}`")),
+        }
+    }
+    match (lang.as_str(), &namespace) {
+        ("rust", None) => {}
+        ("rust", Some(_)) => return Err("--namespace is for --lang php".to_owned()),
+        ("php", None) => return Err("--lang php needs --namespace".to_owned()),
+        ("php", Some(_)) => {}
+        (other, _) => {
+            return Err(format!(
+                "--lang `{other}`: this version writes rust and php clients"
+            ));
         }
     }
 
     Ok(Some(Options {
         schema: schema.ok_or("--schema is required")?,
         out: out.ok_or("--out is required")?,
+        lang,
+        namespace,
         check,
     }))
 }
 
 fn generate(options: &Options) -> Result<ExitCode, String> {
     let schema = phrust_bridge_gen::unwrap_schema(read_schema(&options.schema)?);
+    if options.lang == "php" {
+        let namespace = options.namespace.as_deref().unwrap_or_default();
+        return generate_php(options, &schema, namespace);
+    }
     let code = phrust_bridge_gen::generate(&schema)
         .map_err(|error| format!("{}: {error}", options.schema))?;
     let digest = phrust_bridge_gen::digest(&schema);
@@ -152,14 +184,64 @@ fn generate(options: &Options) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// `--lang php`: one stub per service, written or checked like the adapters.
+fn generate_php(
+    options: &Options,
+    schema: &serde_json::Value,
+    namespace: &str,
+) -> Result<ExitCode, String> {
+    let files = phrust_bridge_gen::generate_php_clients(schema, namespace)
+        .map_err(|error| format!("{}: {error}", options.schema))?;
+    let digest = phrust_bridge_gen::digest(schema);
+    if options.check {
+        let stale: Vec<String> = files
+            .iter()
+            .filter(|file| {
+                std::fs::read_to_string(options.out.join(&file.name))
+                    .unwrap_or_default()
+                    .replace("\r\n", "\n")
+                    != file.content
+            })
+            .map(|file| options.out.join(&file.name).display().to_string())
+            .collect();
+        if stale.is_empty() {
+            println!("{} is up to date ({digest})", options.out.display());
+            return Ok(ExitCode::SUCCESS);
+        }
+        eprintln!(
+            "out of date: {}\nrun `cargo phrust bridge generate --schema {} --lang php --namespace {namespace} --out {}`",
+            stale.join(", "),
+            options.schema,
+            options.out.display()
+        );
+        return Ok(ExitCode::FAILURE);
+    }
+    std::fs::create_dir_all(&options.out)
+        .map_err(|error| format!("{}: {error}", options.out.display()))?;
+    for file in &files {
+        let path = options.out.join(&file.name);
+        std::fs::write(&path, &file.content)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    println!(
+        "Wrote {} files to {} ({digest})",
+        files.len(),
+        options.out.display()
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
 struct AdapterOptions {
     manifest: PathBuf,
     out: PathBuf,
+    host: String,
+    package: String,
     check: bool,
 }
 
 fn parse_adapters(args: &[String]) -> Result<Option<AdapterOptions>, String> {
     let (mut manifest, mut out, mut check) = (None, None, false);
+    let (mut host, mut package) = ("php".to_owned(), None);
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (flag, inline) = match arg.split_once('=') {
@@ -176,14 +258,26 @@ fn parse_adapters(args: &[String]) -> Result<Option<AdapterOptions>, String> {
             "-h" | "--help" => return Ok(None),
             "--manifest" => manifest = Some(PathBuf::from(value("--manifest")?)),
             "--out" => out = Some(PathBuf::from(value("--out")?)),
+            "--host" => host = value("--host")?,
+            "--package" => package = Some(value("--package")?),
             "--check" => check = true,
             other => return Err(format!("unexpected argument `{other}`")),
         }
+    }
+    if !matches!(host.as_str(), "php" | "go") {
+        return Err(format!(
+            "--host `{host}`: this version writes php and go hosts' adapters"
+        ));
+    }
+    if package.is_some() && host != "go" {
+        return Err("--package is for --host go".to_owned());
     }
 
     Ok(Some(AdapterOptions {
         manifest: manifest.ok_or("--manifest is required")?,
         out: out.ok_or("--out is required")?,
+        host,
+        package: package.unwrap_or_else(|| "adapters".to_owned()),
         check,
     }))
 }
@@ -194,19 +288,30 @@ fn adapters(options: &AdapterOptions) -> Result<ExitCode, String> {
         std::fs::read_to_string(&options.manifest).map_err(|error| format!("{source}: {error}"))?;
     let manifest: serde_json::Value =
         serde_json::from_str(&text).map_err(|error| format!("{source} isn't JSON: {error}"))?;
-    let files = phrust_bridge_gen::generate_adapters(&manifest)
-        .map_err(|error| format!("{source}: {error}"))?;
+    let files: Vec<(String, String)> = if options.host == "go" {
+        phrust_bridge_gen::generate_go_host(&manifest, &options.package)
+            .map_err(|error| format!("{source}: {error}"))?
+            .into_iter()
+            .map(|file| (file.name, file.content))
+            .collect()
+    } else {
+        phrust_bridge_gen::generate_adapters(&manifest)
+            .map_err(|error| format!("{source}: {error}"))?
+            .into_iter()
+            .map(|file| (file.name, file.content))
+            .collect()
+    };
 
     if options.check {
         let stale: Vec<String> = files
             .iter()
-            .filter(|file| {
-                let current = std::fs::read_to_string(options.out.join(&file.name))
+            .filter(|(name, content)| {
+                let current = std::fs::read_to_string(options.out.join(name))
                     .unwrap_or_default()
                     .replace("\r\n", "\n");
-                current != file.content
+                current != *content
             })
-            .map(|file| options.out.join(&file.name).display().to_string())
+            .map(|(name, _)| options.out.join(name).display().to_string())
             .collect();
         if stale.is_empty() {
             println!(
@@ -217,8 +322,9 @@ fn adapters(options: &AdapterOptions) -> Result<ExitCode, String> {
             return Ok(ExitCode::SUCCESS);
         }
         eprintln!(
-            "out of date: {}\nrun `cargo phrust bridge adapters --manifest {source} --out {}`",
+            "out of date: {}\nrun `cargo phrust bridge adapters --manifest {source} --host {} --out {}`",
             stale.join(", "),
+            options.host,
             options.out.display()
         );
         return Ok(ExitCode::FAILURE);
@@ -226,10 +332,9 @@ fn adapters(options: &AdapterOptions) -> Result<ExitCode, String> {
 
     std::fs::create_dir_all(&options.out)
         .map_err(|error| format!("{}: {error}", options.out.display()))?;
-    for file in &files {
-        let path = options.out.join(&file.name);
-        std::fs::write(&path, &file.content)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+    for (name, content) in &files {
+        let path = options.out.join(name);
+        std::fs::write(&path, content).map_err(|error| format!("{}: {error}", path.display()))?;
     }
     println!("Wrote {} files to {}", files.len(), options.out.display());
     Ok(ExitCode::SUCCESS)

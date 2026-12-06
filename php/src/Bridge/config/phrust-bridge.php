@@ -125,4 +125,14 @@ return [
         'max_value' => 16384,
     ],
 
+    // Package hosts PHP calls (docs/bridge-peers.md): another app that serves packages written
+    // in its own language, such as a Laravel Go app's bridge.Host, by its name in call chains.
+    // `url` follows the callback's rules (unix:///path.sock, http:// to loopback only, https://);
+    // `audience` names the key the calls are signed with. The generated stubs
+    // (`cargo phrust bridge generate --lang php`) call through Phrust\Bridge\Peer\PeerClient.
+    //
+    //     'go' => ['url' => 'unix:///run/app/go-packages.sock', 'audience' => 'laravel-go',
+    //              'prefix' => '_phrust', 'timeout' => 10, 'retries' => 2],
+    'peers' => [],
+
 ];

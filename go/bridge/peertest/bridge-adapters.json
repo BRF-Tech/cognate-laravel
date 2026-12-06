@@ -1,0 +1,90 @@
+{
+  "format": "phrust.bridge-adapters/2",
+  "adapters": [
+    {
+      "service": "textkit",
+      "host": "go",
+      "description": "A small Go package only Go has, served to the PHP and Rust apps (the bridge's end-to-end test).",
+      "package": { "module": "github.com/brf-tech/phgo/go", "version": "v0.0.0" },
+      "imports": { "textkit": "github.com/brf-tech/phgo/go/bridge/peertest/textkit" },
+      "methods": [
+        {
+          "name": "shout",
+          "description": "The text in capitals, repeated.",
+          "idempotent": true,
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "times", "type": "int", "default": 1 }
+          ],
+          "call": { "function": "textkit.Shout", "args": [{ "param": "text" }, { "param": "times" }] },
+          "returns": { "kind": "value", "type": "string" }
+        },
+        {
+          "name": "badge",
+          "description": "A badge for a text, as a file.",
+          "idempotent": true,
+          "timeout_ms": 2000,
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "size", "type": "?int", "default": null }
+          ],
+          "call": { "function": "textkit.Badge", "ctx": true, "args": [{ "param": "text" }, { "param": "size" }], "returns_error": true },
+          "returns": { "kind": "download", "name": { "value": "badge.txt" }, "type": { "value": "text/plain" } },
+          "errors": [
+            { "is": "textkit.ErrTooLong", "code": "validation_failed", "field": "text", "message": "The text is too long for a badge." }
+          ]
+        },
+        {
+          "name": "check",
+          "description": "Fails the way its kind says: every error kind the bridge carries.",
+          "params": [{ "name": "kind", "type": "string" }],
+          "call": { "function": "textkit.Check", "args": [{ "param": "kind" }], "returns_error": true },
+          "errors": [
+            { "is": "textkit.ErrTooLong", "code": "validation_failed", "field": "kind", "message": "The kind is too long." },
+            { "is": "textkit.ErrGone", "code": "http_error", "status": 410, "message": "This badge is gone." },
+            { "is": "textkit.ErrJammed", "code": "application_error", "message": "The printer is jammed.", "php_class": "App\\Exceptions\\PrinterJammed" },
+            { "is": "textkit.ErrDenied", "code": "forbidden" },
+            { "is": "textkit.ErrMissing", "code": "model_not_found" },
+            { "is": "textkit.ErrNoUser", "code": "unauthenticated" }
+          ]
+        },
+        {
+          "name": "explode",
+          "description": "Panics.",
+          "call": { "function": "textkit.Explode" }
+        },
+        {
+          "name": "wait",
+          "description": "Waits, within a budget of 300 ms.",
+          "timeout_ms": 300,
+          "params": [{ "name": "ms", "type": "int" }],
+          "call": { "function": "textkit.Wait", "ctx": true, "args": [{ "param": "ms" }], "returns_error": true },
+          "returns": { "kind": "value", "type": "string" }
+        },
+        {
+          "name": "greet",
+          "description": "Greets the acting user, in the caller's tenant.",
+          "acting_as": "required",
+          "context": "tenant",
+          "call": { "function": "textkit.Greet", "args": [{ "user": "id" }, { "user": "attributes.name" }, { "tenant": "id" }] },
+          "returns": { "kind": "value", "type": "string" }
+        },
+        {
+          "name": "tally",
+          "description": "Adds one to a tally and returns it.",
+          "params": [{ "name": "key", "type": "string" }],
+          "call": { "function": "textkit.Tally", "args": [{ "param": "key" }] },
+          "returns": { "kind": "value", "type": "int" }
+        },
+        {
+          "name": "record",
+          "description": "Stands for a package that writes the app's database.",
+          "db": "write",
+          "params": [{ "name": "note", "type": "string" }],
+          "call": { "function": "textkit.Record", "ctx": true, "args": [{ "param": "note" }], "returns_error": true },
+          "returns": { "kind": "value", "type": "int" }
+        }
+      ]
+    }
+  ]
+}

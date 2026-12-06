@@ -35,8 +35,10 @@ use crate::protocol::PROTOCOL;
 /// until it is up, and PHP still refuses calls from clients generated from another schema.
 /// Turn the check off with `PHRUST_BRIDGE_BOOT_CHECK=false`.
 ///
-/// [`BridgeError`] gets the status 502, so a route's failed bridge call answers
-/// `502 Bad Gateway`. An app can give it another status with `with_errors`.
+/// A route's failed bridge call answers with [`BridgeError`]'s own status: `500` when the PHP
+/// method threw (`application_error`, as if it had thrown in the Rust app; `docs/bridge-peers.md`,
+/// decision 3) and `502 Bad Gateway` when no usable answer arrived or PHP refused the call. An app
+/// can give the type another status with `with_errors`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PhpBridgeServiceProvider {
     expected_digest: Option<&'static str>,
@@ -81,7 +83,8 @@ impl ServiceProvider for PhpBridgeServiceProvider {
     }
 
     fn register(&self, app: &mut Registrar) {
-        app.errors().status::<BridgeError>(502);
+        // No status mapping for BridgeError here: a mapping would override the status each
+        // variant derives (500 for the host's uncaught error, 502 for the rest).
         app.singleton_as(|app: Container| async move {
             let config = app.config().section::<BridgeConfig>().clone();
             let key = app.config().app.key.clone().unwrap_or_default();

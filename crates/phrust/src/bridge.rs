@@ -469,6 +469,15 @@ pub struct CallOptions {
     /// Files sent with the call (multipart), referenced from the arguments by
     /// [`attach`](Self::attach).
     pub uploads: Vec<Upload>,
+    /// The acting user's attributes, which a call to a Go or Rust package host carries with
+    /// `acting_as` (a PHP host loads the user itself). Set by [`acting_as`](Self::acting_as).
+    pub user_attributes: Option<Map<String, Value>>,
+    /// The method touches the host's database (`db: read` or `write`): the client refuses to
+    /// send it from inside an open transaction ([`BridgeError::TransactionOpen`]).
+    pub touches_database: bool,
+    /// The method runs in the caller's tenant (`context: tenant`): the client refuses to send it
+    /// outside one.
+    pub needs_tenant: bool,
 }
 
 impl CallOptions {
@@ -506,6 +515,30 @@ impl CallOptions {
         self
     }
 
+    /// The timeout, unless the options already have one: a generated client's method budget
+    /// (`timeout_ms`), which the caller's own timeout overrides.
+    #[must_use]
+    pub const fn timeout_or(mut self, timeout: Duration) -> Self {
+        if self.timeout.is_none() {
+            self.timeout = Some(timeout);
+        }
+        self
+    }
+
+    /// Marks a call that touches the host's database: never sent from inside a transaction.
+    #[must_use]
+    pub const fn touches_database(mut self, touches: bool) -> Self {
+        self.touches_database = touches;
+        self
+    }
+
+    /// Marks a call that runs in the caller's tenant: never sent outside one.
+    #[must_use]
+    pub const fn needs_tenant(mut self, needs: bool) -> Self {
+        self.needs_tenant = needs;
+        self
+    }
+
     /// Runs the call in a PHP context, such as a tenant.
     #[must_use]
     pub fn context(mut self, context: &PhpContext) -> Self {
@@ -523,6 +556,7 @@ impl CallOptions {
             guard: None,
             id: user.id.clone(),
         });
+        self.user_attributes = Some(user.attributes.clone());
         self
     }
 

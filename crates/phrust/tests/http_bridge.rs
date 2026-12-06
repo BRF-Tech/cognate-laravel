@@ -307,7 +307,9 @@ async fn php_errors_keep_their_code_status_and_trace() {
     let bridge = bridge(&url, |_| {});
 
     let error = bridge.call("test", "fail", json!({})).await.unwrap_err();
-    let BridgeError::Php(php) = &error else {
+    // The method threw: the host's uncaught error, a variant of its own (500 in a Laravel Rust
+    // app, docs/bridge-peers.md decision 3).
+    let BridgeError::Application(php) = &error else {
         panic!("{error}")
     };
     assert_eq!((php.status, php.code.as_str()), (500, "application_error"));
@@ -319,6 +321,7 @@ async fn php_errors_keep_their_code_status_and_trace() {
         (error.status(), error.code()),
         (Some(404), Some("not_exposed"))
     );
+    assert!(matches!(error, BridgeError::Php(_)), "{error}");
 }
 
 #[tokio::test]

@@ -42,6 +42,9 @@ use crate::transport::{self, BoxError, BridgeBody, HttpClient};
 /// [`forward`](PhpBridge::forward) sends a whole browser request to the PHP app's own routes
 /// (`http_forward`) and streams the answer back.
 pub struct HttpBridge {
+    /// Set for a bridge to a package host other than PHP (a Go or Rust app): calls carry the
+    /// peer body (`tenant`, `acting_as` with attributes, `scope`).
+    peer: Option<String>,
     pub(crate) config: BridgeConfig,
     pub(crate) endpoint: Endpoint,
     authority: String,
@@ -95,8 +98,34 @@ impl HttpBridge {
     ///
     /// Fails when the URL is missing or invalid, or `app_key` is empty or invalid.
     pub fn new(config: BridgeConfig, app_key: &str) -> Result<Self, BridgeError> {
+        Self::with_key(config, SigningKey::from_app_key(app_key)?, None)
+    }
+
+    /// A bridge to a package host other than PHP (`docs/bridge-peers.md`): a Laravel Go app's
+    /// `bridge.Host` for `audience` [`AUDIENCE_GO`](crate::protocol::AUDIENCE_GO). Calls are
+    /// signed with the audience's key, carry the caller's tenant and the acting user's attributes,
+    /// and a signed `scope` (the deadline, and this app in the chain); a call that touches the
+    /// host's database is refused inside an open transaction. Generated clients take it like any
+    /// bridge.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the URL is missing or invalid, `app_key` is empty or invalid, or the audience
+    /// isn't a plain name.
+    pub fn peer(config: BridgeConfig, app_key: &str, audience: &str) -> Result<Self, BridgeError> {
+        Self::with_key(
+            config,
+            SigningKey::peer(app_key, audience)?,
+            Some(PEER_NAME.to_owned()),
+        )
+    }
+
+    fn with_key(
+        config: BridgeConfig,
+        key: SigningKey,
+        peer: Option<String>,
+    ) -> Result<Self, BridgeError> {
         let endpoint = config.endpoint()?;
-        let key = SigningKey::from_app_key(app_key)?;
         let permits = Arc::new(Semaphore::new(config.max_concurrency.max(1)));
         let forward_permits = Arc::new(Semaphore::new(config.forward_max_concurrency.max(1)));
         let client = transport::client(
@@ -107,6 +136,7 @@ impl HttpBridge {
         );
 
         Ok(Self {
+            peer,
             authority: transport::authority(&endpoint),
             config,
             endpoint,
@@ -122,6 +152,127 @@ impl HttpBridge {
     #[must_use]
     pub const fn config(&self) -> &BridgeConfig {
         &self.config
+    }
+
+    /// Reads a package host's health and checks it speaks this protocol and serves the schema the
+    /// clients were generated from: the boot check of a bridge to a Go or Rust host.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the host can't be reached, speaks another protocol, or has another schema.
+    pub async fn check_host(&self, expected_digest: &str) -> Result<Health, BridgeError> {
+        let health = self.fetch_health().await?;
+        if health.protocol != protocol::PROTOCOL {
+            return Err(BridgeError::config(format!(
+                "the host speaks `{}`, this client speaks `{}`",
+                health.protocol,
+                protocol::PROTOCOL
+            )));
+        }
+        if health.schema_digest != expected_digest {
+            return Err(BridgeError::SchemaMismatch {
+                expected: expected_digest.to_owned(),
+                actual: health.schema_digest,
+            });
+        }
+        Ok(health)
+    }
+
+    /// The request of a call to a package host other than PHP: `{service, method, args,
+    /// acting_as?, tenant?, scope}`. Such a host takes the caller's tenant, never PHP's other
+    /// contexts, and no files yet.
+    fn peer_request<'a>(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+        options: &CallOptions,
+        timeout: Duration,
+    ) -> Result<Outgoing<'a>, BridgeError> {
+        if !options.uploads.is_empty() {
+            return Err(BridgeError::config(
+                "files aren't carried to Go or Rust package hosts yet",
+            ));
+        }
+        let mut body = json!({ "service": service, "method": method, "args": args });
+        let mut context = options.context.clone();
+        crate::bridge::add_current_contexts(&mut context);
+        if let Some(name) = context.keys().find(|name| *name != "tenant") {
+            return Err(BridgeError::config(format!(
+                "a Go or Rust package host takes only the caller's tenant, not the PHP context `{name}`"
+            )));
+        }
+        match context.get("tenant") {
+            Some(id) => {
+                let mut tenant = json!({ "id": id });
+                if let Some(current) =
+                    crate::bridge::current_context("tenant").filter(|current| &current.id == id)
+                    && !current.data.is_empty()
+                {
+                    tenant["data"] = Value::Object(current.data);
+                }
+                body["tenant"] = tenant;
+            }
+            None if options.needs_tenant => {
+                return Err(BridgeError::config(format!(
+                    "`{service}.{method}` runs in the caller's tenant: call it inside one"
+                )));
+            }
+            None => {}
+        }
+        if let Some(acting_as) = &options.acting_as {
+            let mut user = json!(acting_as);
+            if let Some(attributes) = &options.user_attributes {
+                user["attributes"] = Value::Object(attributes.clone());
+            }
+            body["acting_as"] = user;
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        // The host's deadline comes a margin before this client gives up (a tenth of the
+        // timeout, at most 250 ms), so the host stops first and its deadline_exceeded arrives.
+        let margin = (timeout / 10).min(Duration::from_millis(250));
+        let deadline = now.saturating_add(timeout - margin).as_millis();
+        body["scope"] = json!({ "deadline": u64::try_from(deadline).unwrap_or(u64::MAX), "chain": [self.peer.as_deref().unwrap_or(PEER_NAME)] });
+        let body = serde_json::to_vec(&body).map_err(|error| {
+            BridgeError::config(format!("couldn't encode the arguments: {error}"))
+        })?;
+        let mut headers = Vec::new();
+        if let Some(schema) = &options.schema {
+            headers.push((HeaderName::from_static(HEADER_SCHEMA), schema.clone()));
+        }
+        if let Some(key) = &options.idempotency_key {
+            headers.push((HeaderName::from_static(HEADER_IDEMPOTENCY_KEY), key.clone()));
+        }
+
+        Ok(Outgoing {
+            method: Method::POST,
+            endpoint: "call",
+            body: Bytes::from(body),
+            headers,
+            uploads: Vec::new(),
+        })
+    }
+
+    /// A call's request, to PHP or to a package host, after the refusals a client makes before
+    /// sending: a call that touches the host's database inside an open transaction.
+    async fn request_for<'a>(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+        options: &CallOptions,
+        timeout: Duration,
+    ) -> Result<Outgoing<'a>, BridgeError> {
+        if options.touches_database && in_transaction(service, method).await? {
+            return Err(BridgeError::TransactionOpen(format!("{service}.{method}")));
+        }
+        if self.peer.is_some() {
+            self.peer_request(service, method, args, options, timeout)
+        } else {
+            call_request("call", service, method, args, options, None)
+        }
     }
 
     /// The PHP app's bridge schema (`GET /_phrust/schema`), for `cargo phrust bridge generate`.
@@ -510,7 +661,7 @@ impl HttpBridge {
                 ..
             } if !status.is_success() => {
                 error.status = status.as_u16();
-                Err(BridgeError::Php(Box::new(error)))
+                Err(BridgeError::from_answer(error))
             }
             _ => Err(BridgeError::invalid(format!(
                 "HTTP {status} with a mismatched bridge body"
@@ -528,14 +679,12 @@ impl PhpBridge for HttpBridge {
         options: CallOptions,
     ) -> BridgeFuture<'a, Value> {
         Box::pin(async move {
-            let outgoing = call_request("call", service, method, args, &options, None)?;
+            let timeout = options.timeout.unwrap_or(self.config.timeout);
+            let outgoing = self
+                .request_for(service, method, args, &options, timeout)
+                .await?;
 
-            self.exchange(
-                &outgoing,
-                options.timeout.unwrap_or(self.config.timeout),
-                options.retryable(),
-            )
-            .await
+            self.exchange(&outgoing, timeout, options.retryable()).await
         })
     }
 
@@ -547,14 +696,13 @@ impl PhpBridge for HttpBridge {
         options: CallOptions,
     ) -> BridgeFuture<'a, Download> {
         Box::pin(async move {
-            let outgoing = call_request("call", service, method, args, &options, None)?;
+            let timeout = options.timeout.unwrap_or(self.config.timeout);
+            let outgoing = self
+                .request_for(service, method, args, &options, timeout)
+                .await?;
 
-            self.exchange_download(
-                &outgoing,
-                options.timeout.unwrap_or(self.config.timeout),
-                options.idempotent,
-            )
-            .await
+            self.exchange_download(&outgoing, timeout, options.idempotent)
+                .await
         })
     }
 
@@ -564,6 +712,9 @@ impl PhpBridge for HttpBridge {
         options: CallOptions,
     ) -> BridgeFuture<'a, Vec<Result<Value, BridgeError>>> {
         Box::pin(async move {
+            if self.peer.is_some() {
+                return Err(BridgeError::Unsupported("call_batch to a package host"));
+            }
             let mut encoded = Vec::with_capacity(calls.len());
             for call in calls {
                 let mut body =
@@ -616,6 +767,9 @@ impl PhpBridge for HttpBridge {
         mut options: DispatchOptions,
     ) -> BridgeFuture<'a, Dispatched> {
         Box::pin(async move {
+            if self.peer.is_some() {
+                return Err(BridgeError::Unsupported("dispatch to a package host"));
+            }
             if !options.call.uploads.is_empty() {
                 return Err(BridgeError::config(
                     "a queued call can't carry files: the files are gone once the request ends",
@@ -749,6 +903,36 @@ impl PhpBridge for HttpBridge {
 
 const USER_AGENT_VALUE: &str = concat!("phrust/", env!("CARGO_PKG_VERSION"));
 
+/// This app's name in a call's chain (`scope.chain`).
+const PEER_NAME: &str = "rust";
+
+/// Whether a database transaction is open around the running code: Laravel Rust runs an
+/// `after_commit` callback right away only outside one (laravel-rust-core 0.1.4,
+/// `src/db/callbacks.rs:417`), and inside one it waits for the commit.
+#[cfg(feature = "database")]
+#[allow(clippy::unnecessary_wraps)]
+async fn in_transaction(_service: &str, _method: &str) -> Result<bool, BridgeError> {
+    let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let seen = Arc::clone(&ran);
+    let registered = laravel::db::after_commit(move || async move {
+        seen.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    })
+    .await;
+    // A transaction that already rolled back refuses the callback: still inside one.
+    Ok(registered.is_err() || !ran.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// Without the `database` feature the client can't tell whether a transaction is open, so a call
+/// that touches the host's database is refused rather than sent blind.
+#[cfg(not(feature = "database"))]
+#[allow(clippy::unused_async)]
+async fn in_transaction(service: &str, method: &str) -> Result<bool, BridgeError> {
+    Err(BridgeError::config(format!(
+        "`{service}.{method}` touches the host's database: build phrust with its `database` feature, so the client can refuse it inside an open transaction"
+    )))
+}
+
 /// The request of a call or a dispatch: `{service, method, args, context?, acting_as?, job?}`,
 /// with the schema digest and the idempotency key as headers, and the uploads to send.
 fn call_request<'a>(
@@ -806,7 +990,7 @@ fn batch_outcome(outcome: Value) -> Result<Value, BridgeError> {
                 .and_then(|error| serde_json::from_value(error).ok())
                 .ok_or_else(|| BridgeError::invalid("a batch outcome has no error"))?;
             error.status = status;
-            Err(BridgeError::Php(Box::new(error)))
+            Err(BridgeError::from_answer(error))
         }
     }
 }

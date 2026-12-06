@@ -13,10 +13,14 @@
 //! [`phrust::PhpBridge`]: https://docs.rs/phrust
 
 pub mod adapters;
+pub mod go_host;
 pub mod manifest;
+pub mod php_client;
 
 pub use adapters::{ADAPTERS_FORMAT, PhpFile, generate_adapters};
+pub use go_host::{GoFile, generate_go_host};
 pub use manifest::{ADAPTERS_FORMAT_V2, Host, Manifest, parse as parse_manifest};
+pub use php_client::generate_php_clients;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
@@ -850,6 +854,36 @@ impl<'a> {client}<'a> {{
             ));
         }
         let requires_user = object.get("acting_as").and_then(Value::as_str) == Some("required");
+        // A package host's schema (docs/bridge-peers.md) says more about a method: its budget,
+        // whether it touches the host's database, whether it runs in the caller's tenant. A PHP
+        // app's schema has none of these keys, so its clients are written as before.
+        let mut extra_options = String::new();
+        let mut extra_docs = Vec::new();
+        if let Some(timeout) = object.get("timeout_ms").and_then(Value::as_u64) {
+            let _ = write!(
+                extra_options,
+                ".timeout_or(::std::time::Duration::from_millis({timeout}))"
+            );
+            extra_docs.push(format!(
+                "Its budget is {timeout} ms, unless the options give a timeout."
+            ));
+        }
+        if matches!(
+            object.get("db").and_then(Value::as_str),
+            Some("read" | "write")
+        ) {
+            extra_options.push_str(".touches_database(true)");
+            extra_docs.push(
+                "Touches the host's database: refused inside an open transaction.".to_owned(),
+            );
+        }
+        if object.get("context").and_then(Value::as_str) == Some("tenant") {
+            extra_options.push_str(".needs_tenant(true)");
+            extra_docs.push(
+                "Runs in the caller's tenant: refused outside one (`phrust::with_context`)."
+                    .to_owned(),
+            );
+        }
 
         let mut signature = String::new();
         let mut body = String::new();
@@ -951,6 +985,9 @@ impl<'a> {client}<'a> {{
                 "    /// Returns a file: its bytes stream, checked against PHP's signature."
             );
         }
+        for line in &extra_docs {
+            let _ = writeln!(self.out, "    /// {line}");
+        }
         let args = if order.is_empty() {
             "let args"
         } else {
@@ -983,7 +1020,7 @@ impl<'a> {client}<'a> {{
             let _ = write!(
                 self.out,
                 "    pub async fn {rust_name}(&self{signature}) -> Result<{}, BridgeError> {{
-{guard}        let mut options = self.options.clone().schema(SCHEMA_DIGEST).idempotent({idempotent});
+{guard}        let mut options = self.options.clone().schema(SCHEMA_DIGEST).idempotent({idempotent}){extra_options};
         {args} = serde_json::Map::new();
 {body}{call}    }}
 ",
@@ -994,7 +1031,7 @@ impl<'a> {client}<'a> {{
                 self.out,
                 "    pub async fn {rust_name}(&self{signature}) -> Result<{}, BridgeError> {{
 {guard}        {args} = serde_json::Map::new();
-{body}        let options = self.options.clone().schema(SCHEMA_DIGEST).idempotent({idempotent});
+{body}        let options = self.options.clone().schema(SCHEMA_DIGEST).idempotent({idempotent}){extra_options};
 {call}    }}
 ",
                 returns.name,

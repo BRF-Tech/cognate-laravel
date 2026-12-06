@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use laravel::Application;
 use laravel::config::Env;
 use laravel::container::Inject;
+use laravel::routing::Params;
 use laravel::testing::prelude::*;
 use phrust::{
     BridgeError, BridgeFuture, CallOptions, Health, PhpBridge, PhpBridgeServiceProvider, PhpUser,
@@ -40,8 +41,24 @@ impl PhpBridge for FakeBridge {
         _: CallOptions,
     ) -> BridgeFuture<'a, Value> {
         Box::pin(async move {
+            let answer = |status: u16, code: &str| {
+                BridgeError::from_answer(phrust::PhpError {
+                    status,
+                    code: code.to_owned(),
+                    message: "a secret detail".to_owned(),
+                    exception: None,
+                    exception_chain: Vec::new(),
+                    trace_id: Some("t-1".to_owned()),
+                    details: None,
+                })
+            };
             match (service, method) {
                 ("test", "ping") => Ok(args["message"].clone()),
+                ("test", "throws") => Err(answer(500, "application_error")),
+                ("test", "refused") => Err(answer(404, "not_exposed")),
+                ("test", "transaction") => {
+                    Err(BridgeError::TransactionOpen("textkit.record".to_owned()))
+                }
                 _ => Err(BridgeError::Transport("the PHP app is down".to_owned())),
             }
         })
@@ -129,6 +146,13 @@ fn app(fake: Arc<FakeBridge>, provider: PhpBridgeServiceProvider) -> Application
                     bridge.call("test", "down", json!({})).await?;
                     Ok::<_, laravel::Error>("unreachable")
                 });
+                route.get(
+                    "/fails/{method}",
+                    |bridge: Inject<dyn PhpBridge>, Params(method): Params<String>| async move {
+                        bridge.call("test", &method, json!({})).await?;
+                        Ok::<_, laravel::Error>("unreachable")
+                    },
+                );
             });
         })
         .create()
@@ -149,6 +173,27 @@ async fn failed_bridge_calls_answer_502_without_the_php_message() {
         .await
         .assert_status(502)
         .assert_dont_see("the PHP app is down");
+}
+
+/// The host's uncaught error is 500, as if the call had failed in the Rust app (decision 3 of
+/// docs/bridge-peers.md; it was 502), and so is a call refused inside a transaction; a refusal by
+/// the host and no answer stay 502. The page never shows the host's message.
+#[tokio::test]
+async fn a_hosts_uncaught_error_answers_500_and_the_rest_502() {
+    let app = app(FakeBridge::new(None), PhpBridgeServiceProvider::new());
+
+    for (method, status) in [
+        ("throws", 500),
+        ("transaction", 500),
+        ("refused", 502),
+        ("down", 502),
+    ] {
+        app.get(format!("/fails/{method}"))
+            .await
+            .assert_status(status)
+            .assert_dont_see("a secret detail")
+            .assert_dont_see("the PHP app is down");
+    }
 }
 
 #[tokio::test]

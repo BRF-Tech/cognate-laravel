@@ -72,7 +72,23 @@ const GO_RESERVED: &[&str] = &[
     "call",
     "result",
     "err",
+    "time",
+    "schema",
+    "services",
+    "content",
+    "embed",
 ];
+
+/// Prefixes of the names generated Go code declares itself (`arg_text`, `user_id`, `run_x_y`), and
+/// its result variables (`v0`, `v1`, ...): no import alias may take them.
+fn is_generated_name(name: &str) -> bool {
+    ["arg_", "user_", "tenant_", "run_"]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+        || name
+            .strip_prefix('v')
+            .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()))
+}
 
 /// The longest budget a manifest may give a call: ten minutes.
 pub const MAX_TIMEOUT_MS: u64 = 600_000;
@@ -599,7 +615,10 @@ impl GoAdapter {
             let path = path
                 .as_str()
                 .ok_or_else(|| Error(format!("{imports_at}.{name}: must be an import path")))?;
-            if !is_go_identifier(name) || GO_RESERVED.contains(&name.as_str()) {
+            if !is_go_identifier(name)
+                || GO_RESERVED.contains(&name.as_str())
+                || is_generated_name(name)
+            {
                 return Err(Error(format!(
                     "{imports_at}: `{name}` can't name an import in generated code"
                 )));
@@ -817,6 +836,25 @@ impl GoMethod {
                 )));
             }
             errors.push(declared);
+        }
+        for param in &params {
+            let used = call
+                .args
+                .iter()
+                .chain(call.chain.iter().flat_map(|step| step.args.iter()))
+                .chain(match &returns {
+                    Returns::Download { name, content_type } => {
+                        name.iter().chain(content_type.iter()).collect::<Vec<_>>()
+                    }
+                    _ => Vec::new(),
+                })
+                .any(|arg| *arg == Arg::Param(param.name.clone()));
+            if !used {
+                return Err(Error(format!(
+                    "{at}.params: `{}` isn't passed to the call (Go refuses an unused variable)",
+                    param.name
+                )));
+            }
         }
         if !errors.is_empty()
             && !call.returns_error
@@ -1424,7 +1462,7 @@ mod tests {
             "call": {
                 "new": "textkit.NewEncoder",
                 "args": [{ "tenant": "id" }],
-                "chain": [{ "method": "Encode", "ctx": true, "args": [{ "param": "text" }, { "param": "size" }, { "user": "attributes.name" }, { "user": "id" }], "returns_error": true }],
+                "chain": [{ "method": "Encode", "ctx": true, "args": [{ "param": "text" }, { "param": "size" }, { "param": "tags" }, { "user": "attributes.name" }, { "user": "id" }], "returns_error": true }],
             },
             "returns": { "kind": "download", "name": { "value": "code.png" }, "type": { "param": "text" } },
             "errors": [
@@ -1449,7 +1487,7 @@ mod tests {
         assert_eq!(method.timeout_ms, Some(2000));
         assert_eq!(method.params[1].ty, Type::Nullable(Box::new(Type::Int)));
         assert_eq!(
-            method.call.chain[0].args[2],
+            method.call.chain[0].args[3],
             Arg::UserAttribute("name".into())
         );
         assert_eq!(method.call.args, [Arg::TenantId]);
@@ -1603,6 +1641,10 @@ mod tests {
                 "listed twice",
             ),
             (
+                json!({ "name": "a", "params": [{ "name": "x", "type": "int" }], "call": call }),
+                "isn't passed to the call",
+            ),
+            (
                 json!({ "name": "a", "call": call, "returns": { "kind": "fields", "class": "R", "fields": [] } }),
                 "aren't generated for Go-hosted adapters yet",
             ),
@@ -1677,8 +1719,12 @@ mod tests {
             let error = with(json!({ "imports": { "textkit": path } }));
             assert!(error.contains(reason), "{path}: {error}");
         }
-        let error = with(json!({ "imports": { "context": "example.com/textkit" } }));
-        assert!(error.contains("can't name an import"), "{error}");
+        for name in [
+            "context", "time", "schema", "services", "v0", "arg_x", "run_a",
+        ] {
+            let error = with(json!({ "imports": { name: "example.com/textkit" } }));
+            assert!(error.contains("can't name an import"), "{name}: {error}");
+        }
         let error = with(
             json!({ "imports": { "textkit": "example.com/textkit", "other": "example.com/other" } }),
         );

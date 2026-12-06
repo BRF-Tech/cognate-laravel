@@ -21,6 +21,7 @@ use Phrust\Bridge\Callback\ReentryRefused;
 use Phrust\Bridge\Context\Contexts;
 use Phrust\Bridge\Download;
 use Phrust\Bridge\Idempotency;
+use Phrust\Bridge\Peer\Scope;
 use Phrust\Bridge\PublicException;
 use Phrust\Bridge\Queue\Dispatcher;
 use Phrust\Bridge\Responder;
@@ -93,7 +94,11 @@ final class BridgeController
             $uploads = self::isMultipart($request) ? $request->files->all() : [];
             $call = $this->parseCall($request, $body);
             $method = $call['method'];
-            $run = fn () => $this->runCall($method, $call['args'], $call['context'], $call['acting_as'], $uploads);
+            // A call's signed scope (docs/bridge-peers.md, "Call chains"): a deadline already
+            // passed and a chain that names PHP are refused; inside the call, a package call PHP
+            // makes (PeerClient) carries the chain and the deadline on.
+            $scope = Scope::accept($call['input']['scope'] ?? null);
+            $run = fn () => Scope::run($scope, fn () => $this->runCall($method, $call['args'], $call['context'], $call['acting_as'], $uploads));
 
             $key = $request->headers->get('Idempotency-Key');
             if ($key === null) {
@@ -106,7 +111,10 @@ final class BridgeController
             if ($method->returns->kind === 'download') {
                 throw new BridgeException(422, 'idempotency_unsupported', 'A call whose result is a Download can\'t carry an Idempotency-Key.');
             }
-            [$status, $payload, $replayed] = $this->idempotency(0)->run($call['service'], $call['name'], $this->idempotencyKey($key), $body, $run, self::scope($call));
+            // The fingerprint of a repeat: the call without its scope, whose deadline a retry
+            // carries anew.
+            $fingerprint = $scope === null ? $body : Responder::encode(array_diff_key($call['input'], ['scope' => true]));
+            [$status, $payload, $replayed] = $this->idempotency(0)->run($call['service'], $call['name'], $this->idempotencyKey($key), $fingerprint, $run, self::scope($call));
 
             return Responder::json($request, $status, $payload, $replayed ? ['Idempotent-Replayed' => 'true'] : []);
         });

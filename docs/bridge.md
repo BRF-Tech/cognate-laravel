@@ -179,7 +179,10 @@ warning. Calls then fail with `502` until PHP is up, and PHP still refuses calls
 another schema (`409 schema_mismatch`), because every generated call sends its digest.
 
 A failed call is a `phrust::BridgeError`. In a route, `?` turns it into a `laravel::Error` with
-status 502 and no PHP message in the page. The app can map it to another status with
+no PHP message in the page. Its status is `500` when the PHP method threw
+(`BridgeError::Application`, `application_error`), as if it had thrown in the Rust app, and
+`502` when PHP refused the call or no usable answer arrived ([bridge-peers.md](bridge-peers.md#decided),
+decision 3; a PHP method that threw was `502` before). The app can map it to another status with
 `with_errors`.
 
 ### Generating clients
@@ -189,6 +192,10 @@ php artisan phrust:schema --output schema.json
 cargo phrust bridge generate --schema schema.json --out src/php
 cargo phrust bridge generate --schema schema.json --out src/php --check   # in CI: fail when stale
 ```
+
+The same command writes the clients of a package host's schema (a Laravel Go app that serves Go
+packages, `--lang rust` or `--lang php`), and `cargo phrust bridge adapters --host go` writes that
+host's adapters: see [bridge-peers.md](bridge-peers.md#calling-a-package-host).
 
 `--schema` also takes the running app's URL (`unix:///...` or `http://...`); then `APP_KEY` must
 be in the environment to sign the request.

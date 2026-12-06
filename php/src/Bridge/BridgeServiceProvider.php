@@ -19,6 +19,8 @@ use Phrust\Bridge\Context\Contexts;
 use Phrust\Bridge\Http\BridgeController;
 use Phrust\Bridge\Http\ForwardedRequests;
 use Phrust\Bridge\Http\VerifyBridgeRequest;
+use Phrust\Bridge\Peer\CurlPeerTransport;
+use Phrust\Bridge\Peer\PeerTransport;
 use Phrust\Bridge\Queue\BridgeJob;
 use Throwable;
 
@@ -47,6 +49,7 @@ final class BridgeServiceProvider extends ServiceProvider
         // outlive their request.
         $this->app->scoped(Contexts::class);
         $this->app->bindIf(CallbackTransport::class, CurlTransport::class);
+        $this->app->bindIf(PeerTransport::class, CurlPeerTransport::class);
     }
 
     public function boot(): void

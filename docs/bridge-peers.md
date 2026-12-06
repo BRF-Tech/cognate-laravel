@@ -1,10 +1,12 @@
 # The three-way bridge: PHP, Rust and Go in one app (design)
 
-> **Status: design, decided; step 1 in progress.** This page is the design of the bridge between
-> three live apps: the Laravel PHP app, its Laravel Rust translation and its Laravel Go
-> translation. The decisions in [Decided](#decided) are binding. Step 1 (Go as a package host,
-> [Phased plan](#phased-plan)) is the first part being built; everything else here is still a
-> plan. The protocol it extends is [`phrust.bridge/1`](bridge.md#protocol-phrustbridge1).
+> **Status: design, decided; step 1 built.** This page is the design of the bridge between three
+> live apps: the Laravel PHP app, its Laravel Rust translation and its Laravel Go translation. The
+> decisions in [Decided](#decided) are binding. Step 1 (Go as a package host,
+> [Phased plan](#phased-plan)) is built: [the Go package host](#the-go-package-host), and
+> [PHP and Rust calling it](#calling-a-package-host), proven end to end by the medialibrary
+> example. Everything else here is still a plan. The protocol it extends is
+> [`phrust.bridge/1`](bridge.md#protocol-phrustbridge1).
 
 ## Contents
 
@@ -14,6 +16,7 @@
 - [Placement: the user's choice](#placement-the-users-choice)
 - [Package calls across all three](#package-calls-across-all-three)
 - [The Go package host](#the-go-package-host)
+- [Calling a package host](#calling-a-package-host)
 - [Split web flows and PHP's session](#split-web-flows-and-phps-session)
 - [Signing and transport](#signing-and-transport)
 - [Failure semantics](#failure-semantics)
@@ -429,6 +432,87 @@ aren't. A download can't carry a key.
 tell the user, the tenant and the chain (the caller's, then the host). A call the package makes to
 PHP with the Go client carries that scope on (the chain, the deadline) and is refused before
 sending when PHP is already in the chain (`*bridge.LoopError`, `508`).
+
+## Calling a package host
+
+### Generating the host's files and the callers' clients
+
+```sh
+# the Go host: adapters.go (the calls and the registry) and schema.json, in the Go package adapters
+cargo phrust bridge adapters --manifest phrust/bridge-adapters.json --host go --out go/adapters
+# the callers: typed PHP stubs and a typed Rust module, from the host's schema
+cargo phrust bridge generate --schema go/adapters/schema.json --lang php --namespace 'App\Phrust\Peers\Go' --out app/Phrust/Peers/Go
+cargo phrust bridge generate --schema go/adapters/schema.json --out src/textkit
+# in CI, each with --check
+```
+
+The generated Go code reads each argument strictly (`bridge.Arg[T]`), makes exactly the
+manifest's call, and assigns the result to a variable of its declared type, so a package whose
+signature differs from the manifest doesn't compile. A method's budget, its database rule and its
+tenant rule travel in the schema (`timeout_ms`, `db`, `context`), and both callers' generated
+clients apply them. The end-to-end test's package, manifest, generated files and host command
+are in `go/bridge/peertest`.
+
+### From PHP: `PeerClient`
+
+```php
+// config/phrust-bridge.php
+'peers' => [
+    'go' => ['url' => 'unix:///run/app/go-packages.sock', 'audience' => 'laravel-go'],
+],
+```
+
+```php
+$badge = app(\App\Phrust\Peers\Go\TextkitClient::class)->badge('ORDER-7');   // a Download
+$total = $textkit->with((new PeerOptions)->idempotencyKey('order-7'))->tally('orders');
+```
+
+`Phrust\Bridge\Peer\PeerClient` follows `CallbackClient`'s transport rules (the same
+`Phrust\Bridge\Transport\Destination` and curl settings: a Unix socket, plain HTTP to loopback
+only, HTTPS elsewhere, no redirects).
+
+- **Signing.** Every call is signed with the host's audience key and carries `scope`: the
+  deadline (the smaller of its budget and what is left of the call PHP is serving) and the chain
+  (PHP last). The answer must be signed for the call's nonce.
+- **Refused before sending:**
+  - a call to an app already in the chain (`PeerLoop`, 508);
+  - a `db: read|write` call while any open connection's `transactionLevel()` is above 0
+    (`TransactionOpen`, 500);
+  - a call that needs a user without one (`AuthenticationException`);
+  - a call that needs a tenant outside one.
+- **The user** is the guard's current user, unless the options name one. It is sent as
+  `{guard, id, attributes}`, with only `phrust-bridge.auth.attributes` and never `$hidden`.
+- **The tenant** is the options' one, or stancl/tenancy's current tenant.
+- **Answers** become PHP's own exceptions. PHP never instantiates a class a host names:
+  `application_error` is a `PeerCallFailed` (500) whose `isA($class)` matches the host's
+  `exception_chain`.
+- **Retries.** Only idempotent calls and calls with an `Idempotency-Key` are repeated, after a
+  transport failure or a 503, with a new nonce each time.
+- **On the PHP host,** `POST call` reads a caller's `scope` too: it refuses a passed deadline
+  (504) and a chain that names PHP (508), and its own package calls carry the scope on.
+
+### From Rust: `HttpBridge::peer`
+
+```rust
+let go = HttpBridge::peer(BridgeConfig::new("unix:///run/app/go-packages.sock"), &app_key, phrust::protocol::AUDIENCE_GO)?;
+go.check_host(textkit::SCHEMA_DIGEST).await?;               // the boot check: protocol and schema
+let shouted = textkit::textkit(&go).shout("hi", Some(2)).await?;
+```
+
+The generated typed client takes it like any bridge.
+
+- **What a call carries.** The client signs with the audience's key, and sends the caller's
+  tenant (`with_context`, the only context a package host takes), the acting user with its
+  attributes, and `scope` (deadline, chain `["rust"]`).
+- **What it refuses before sending:**
+  - a `db: read|write` call inside an open transaction (`BridgeError::TransactionOpen`). This
+    needs phrust's `database` feature; without it such a call is refused outright, because the
+    client can't tell;
+  - files;
+  - batches and queued calls.
+- **Behaviour change:** a host's uncaught error is `BridgeError::Application`. In a Laravel Rust
+  app it renders 500, as `TransactionOpen` does; every other bridge error stays 502. PHP's
+  `application_error` counts too: a PHP method that threw was 502 before.
 
 ## Split web flows and PHP's session
 

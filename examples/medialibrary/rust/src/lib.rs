@@ -40,6 +40,10 @@ use serde_json::{Value, json};
 /// The generated clients: `cargo phrust bridge generate --schema ... --out src/php`.
 #[rustfmt::skip]
 pub mod php;
+/// The textkit Go package, served by a Go package host (go/bridge/peertest): the typed client
+/// `cargo phrust bridge generate` wrote from the host's schema.
+#[rustfmt::skip]
+pub mod textkit;
 
 /// The application, before `create` or `run`.
 pub fn configure() -> ApplicationBuilder {
@@ -97,6 +101,29 @@ fn routes(route: &mut Router) {
     route.get("/exports/{name}", export);
     route.post("/jobs/increment/{counter}", queue_increment);
     route.get("/callbacks/{name}", received);
+    route.post("/textkit/record/{mode}", textkit_record);
+}
+
+/// The bridge to the Go package host that serves textkit (`go/bridge/peertest`), signed for its
+/// audience: `HttpBridge::peer(config, app_key, phrust::protocol::AUDIENCE_GO)`. The app
+/// registers it (`app.instance(TextkitHost(bridge))`) when it uses the package.
+pub struct TextkitHost(pub phrust::HttpBridge);
+
+/// Calls textkit's `record`, a package call that writes the host's database (`db: write`),
+/// outside a database transaction (`mode` `outside`) or inside one (`inside`), where the client
+/// refuses to send it: the route answers 500, as if the call had failed here.
+async fn textkit_record(
+    host: Inject<TextkitHost>,
+    Params(mode): Params<String>,
+) -> laravel::Result<Json<Value>> {
+    let client = textkit::textkit(&host.0);
+    let total = if mode == "inside" {
+        db::transaction(async |_| Ok::<_, laravel::Error>(client.record("note").await?)).await?
+    } else {
+        client.record("note").await?
+    };
+
+    Ok(Json(json!({ "total": total })))
 }
 
 /// A callback this app recorded.

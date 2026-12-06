@@ -12,7 +12,7 @@ publish = false
 
 [dependencies]
 laravel-rust = { version = "0.1.4", default-features = false, features = ["database-sqlite"] }
-phrust = { path = "../../../crates/phrust" }
+phrust = { path = "../../../crates/phrust", features = ["database"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
