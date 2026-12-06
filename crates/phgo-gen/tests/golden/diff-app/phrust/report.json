@@ -23,8 +23,8 @@
   "summary": {
     "units": 48,
     "by_status": {
-      "generated": 23,
-      "partial": 25
+      "generated": 25,
+      "partial": 23
     },
     "by_kind": {
       "error_pages": {
@@ -51,8 +51,8 @@
         "generated": 4
       },
       "route": {
-        "generated": 6,
-        "partial": 15
+        "generated": 8,
+        "partial": 13
       }
     }
   },
@@ -319,14 +319,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD storage/{path}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `storage` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
       "details": {
@@ -643,14 +636,7 @@
     {
       "kind": "route",
       "id": "route:PUT storage/{path}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `storage` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
       "details": {
@@ -1164,12 +1150,6 @@
       "construct": "laravel-go-0.2: Laravel's HTTP client",
       "count": 2,
       "first": "app/Http/Controllers/NoteController.php:36"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: a `storage` handler",
-      "count": 2,
-      "first": null
     },
     {
       "class": "not_yet",

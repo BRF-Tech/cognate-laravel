@@ -36,6 +36,31 @@ func FloatToInt(f float64) int64 {
 	return int64(uint64(m))
 }
 
+// StringToInt is PHP's (int) of a string (zval_get_long, Zend/zend_operators.c): its leading
+// number; one that doesn't fit an int, written as an integer or as a float, saturates to the
+// nearest end of the range (zend_dval_to_lval_cap), and an infinite one is 0. A float that
+// isn't text wraps instead (FloatToInt).
+func StringToInt(s string) int64 {
+	n, _, ok := LeadingNumber(s)
+	if !ok {
+		return 0
+	}
+	if i, isInt := n.(int64); isInt {
+		return i
+	}
+	f := n.(float64)
+	switch {
+	case math.IsNaN(f) || math.IsInf(f, 0):
+		return 0
+	case f >= 9.223372036854775807e18:
+		return math.MaxInt64
+	case f < -9.223372036854775808e18:
+		return math.MinInt64
+	}
+
+	return int64(f)
+}
+
 // LeadingNumber is the leading number of a string as PHP reads it ("12abc" is 12, "1e3"
 // 1000.0), and whether the whole string is that number; ok is false without one.
 func LeadingNumber(s string) (n any, whole bool, ok bool) {
@@ -132,14 +157,7 @@ func JSONInt(v any) int64 {
 		}
 		return 0
 	case string:
-		n, _, ok := LeadingNumber(v)
-		if !ok {
-			return 0
-		}
-		if i, isInt := n.(int64); isInt {
-			return i
-		}
-		return FloatToInt(n.(float64))
+		return StringToInt(v)
 	case Object:
 		if len(v) > 0 {
 			return 1

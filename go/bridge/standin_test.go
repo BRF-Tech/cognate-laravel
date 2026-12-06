@@ -59,6 +59,8 @@ type standin struct {
 	forward func(w http.ResponseWriter, r *http.Request, nonce string)
 	// sessionWrite answers POST session/write; nil answers {"cookie": null}.
 	sessionWrite func(w http.ResponseWriter, nonce string, body []byte)
+	// sessionTouch answers POST session/touch; nil answers sessionTouchAnswer.
+	sessionTouch func(w http.ResponseWriter, nonce string, body []byte)
 	// sessionCookie is what health reports.
 	sessionCookie string
 	healthCalls   atomic.Int32
@@ -238,6 +240,13 @@ func (s *standin) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.ok(w, nonce, map[string]any{"cookie": nil})
+	case "session/touch":
+		if s.sessionTouch != nil {
+			s.sessionTouch(w, nonce, body)
+
+			return
+		}
+		s.answer(w, nonce, http.StatusOK, `{"ok":true,"result":`+sessionTouchAnswer+`}`)
 	default:
 		s.answer(w, nonce, http.StatusNotFound, `{"ok":false,"error":{"code":"not_found","message":"Not Found."}}`)
 	}

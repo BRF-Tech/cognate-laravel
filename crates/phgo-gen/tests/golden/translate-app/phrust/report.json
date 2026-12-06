@@ -23,8 +23,8 @@
   "summary": {
     "units": 56,
     "by_status": {
-      "generated": 40,
-      "partial": 16
+      "generated": 45,
+      "partial": 11
     },
     "by_kind": {
       "command": {
@@ -57,8 +57,8 @@
         "partial": 1
       },
       "route": {
-        "generated": 14,
-        "partial": 6
+        "generated": 19,
+        "partial": 1
       },
       "service": {
         "generated": 2
@@ -173,14 +173,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD exports/{path}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `storage` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
       "details": {
@@ -350,14 +343,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD storage/{path}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `storage` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
       "details": {
@@ -381,16 +367,9 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD up",
-      "status": "partial",
+      "status": "generated",
       "reasons": [
         "Laravel's health route: the page PHP renders, from Laravel 11-13's `health-up.blade.php` (no vendor/ directory to read the app's)"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `health` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
       ],
       "file": "handlers/health.go",
       "details": {
@@ -421,14 +400,7 @@
     {
       "kind": "route",
       "id": "route:PUT exports/{path}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `storage` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
       "details": {
@@ -440,14 +412,7 @@
     {
       "kind": "route",
       "id": "route:PUT storage/{path}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a `storage` handler",
-          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
       "details": {
@@ -924,12 +889,6 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: a `storage` handler",
-      "count": 4,
-      "first": null
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go-0.2: console commands",
       "count": 3,
       "first": null
@@ -969,12 +928,6 @@
       "construct": "language line computed in PHP (strtoupper())",
       "count": 1,
       "first": "lang/tr/messages.php:11"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: a `health` handler",
-      "count": 1,
-      "first": null
     },
     {
       "class": "not_yet",

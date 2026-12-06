@@ -544,6 +544,100 @@ func TestSessionWrite(t *testing.T) {
 	}
 }
 
+// sessionTouchAnswer is a session/touch answer for an existing session with Laravel 13's
+// default config/session.php.
+const sessionTouchAnswer = `{"id":"` + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd" + `","token":"csrf-token-of-the-php-session-0000000000","started":false,"config":{"cookie":"php_session","lifetime":120,"expire_on_close":false,"path":"/","domain":null,"secure":null,"http_only":true,"same_site":"lax","partitioned":false},"xsrf":true}`
+
+func TestSessionTouch(t *testing.T) {
+	s := newStandin(t, false)
+	client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+	ctx := context.Background()
+	var mu sync.Mutex
+	status := http.StatusOK
+	answer := sessionTouchAnswer
+	s.sessionTouch = func(w http.ResponseWriter, nonce string, _ []byte) {
+		mu.Lock()
+		defer mu.Unlock()
+		if status != http.StatusOK {
+			s.answer(w, nonce, status, `{"ok":false,"error":{"code":"unavailable","message":"x"}}`)
+
+			return
+		}
+		s.answer(w, nonce, http.StatusOK, `{"ok":true,"result":`+answer+`}`)
+	}
+	set := func(newStatus int, newAnswer string) {
+		mu.Lock()
+		status, answer = newStatus, newAnswer
+		mu.Unlock()
+	}
+
+	route := "desk.remember"
+	previous := &PreviousURL{URL: "http://localhost/desk/remember/ada", Route: &route}
+	touched, err := client.SessionTouch(ctx, ParseCookies("php_session=enc; other=1"), previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(s.seen()[0].Body); got != `{"cookies":{"php_session":"enc"},"previous":{"url":"http://localhost/desk/remember/ada","route":"desk.remember"}}` {
+		t.Errorf("body %s", got)
+	}
+	want := SessionTouched{
+		ID:    "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd",
+		Token: "csrf-token-of-the-php-session-0000000000",
+		XSRF:  true,
+	}
+	wantConfig := SessionConfig{
+		Cookie:   "php_session",
+		Lifetime: 120,
+		Path:     "/",
+		HTTPOnly: true,
+		SameSite: "lax",
+	}
+	if touched.Config == nil || *touched.Config != wantConfig {
+		t.Errorf("config %+v", touched.Config)
+	}
+	touched.Config = nil
+	if *touched != want {
+		t.Errorf("touched %+v", *touched)
+	}
+
+	// A visitor without cookies still gets a session: PHP starts one.
+	if _, err := client.SessionTouch(ctx, nil, nil); err != nil {
+		t.Error(err)
+	}
+	if got := string(s.seen()[1].Body); got != `{"cookies":{},"previous":null}` {
+		t.Errorf("body without cookies %s", got)
+	}
+
+	// A null driver: no session, nothing to check (the PHP side's answer, SessionToucher.php:65).
+	set(http.StatusOK, `{"id":null,"token":null,"started":false,"config":null,"xsrf":false}`)
+	if touched, err := client.SessionTouch(ctx, nil, nil); err != nil || touched.Config != nil || touched.ID != "" || touched.Token != "" {
+		t.Errorf("null driver %+v %v", touched, err)
+	}
+
+	for _, bad := range []string{
+		`{"id":"short","token":"t","config":{"cookie":"php_session","lifetime":120}}`,
+		`{"id":"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd","token":"t","config":{"cookie":"other","lifetime":120}}`,
+		`{"id":"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd","token":null,"config":{"cookie":"php_session","lifetime":120}}`,
+		`{"id":"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd","token":"t","config":{"cookie":"php_session","lifetime":-1}}`,
+		`[]`,
+	} {
+		set(http.StatusOK, bad)
+		if _, err := client.SessionTouch(ctx, nil, nil); !isInvalid(err, "") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+
+	// Never repeated, since a timeout may mean PHP saved the session.
+	set(http.StatusServiceUnavailable, "")
+	before := len(s.seen())
+	if _, err := client.SessionTouch(ctx, nil, nil); Status(err) != 503 {
+		t.Errorf("%v", err)
+	}
+	if len(s.seen()) != before+1 {
+		t.Error("a session touch was repeated")
+	}
+}
+
 func TestContexts(t *testing.T) {
 	s := newStandin(t, false)
 	client := s.client(t, nil)

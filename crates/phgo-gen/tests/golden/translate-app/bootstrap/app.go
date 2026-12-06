@@ -103,10 +103,17 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 	m.Global.Prepend(php.Replay{Guards: map[string]php.ActAs{"web": actAs}, Forward: bridgeapp.Replay, IdleConnections: 2})
 	m.Web.Append(auth.Session[models.User]{})
 	m.Global.Append(php.Localized)
+	// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after
+	// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every
+	// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken
+	// (laravel.go:1013) is the only middleware taken out of its web group.
+	m.Web.Remove(middleware.ValidateCSRFToken{})
+	m.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})
+	m.Web = php.InsertAfter(m.Web, bridgeapp.PhpSession{}, bridgeapp.PreventRequestForgery{})
 	if php.IsReplayCopy() {
 		// CSRF verification is off in replay mode (the token cookie is still sent), and a
 		// loopback proxy's forwarding headers reach the shim, which refuses them.
-		m.Replace(middleware.ValidateCSRFToken{Except: []string{"*"}})
+		m.Replace(bridgeapp.PreventRequestForgery{Except: []string{"*"}})
 		m.Proxies = []string{"127.0.0.1", "::1"}
 	}
 }

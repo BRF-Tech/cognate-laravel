@@ -155,6 +155,11 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                         }
                     }
                     imports.extend(b.imports);
+                    let body = if b.session {
+                        session_scope(&body)
+                    } else {
+                        body
+                    };
                     Rendered {
                         code: format!("{}{sig}{body}}}\n", golang::comment(&doc, "")),
                         imports,
@@ -179,6 +184,22 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
             }
         }
     }
+}
+
+/// A handler body that writes the PHP app's session, run in a closure: its response, an error
+/// one too, goes through `bridgeapp.SessionWrites.Finish`, which sends the queued writes.
+fn session_scope(body: &str) -> String {
+    let mut inner = String::new();
+    for l in body.lines() {
+        if !l.is_empty() {
+            inner.push('\t');
+            inner.push_str(l);
+        }
+        inner.push('\n');
+    }
+    format!(
+        "\tphgoSession := &bridgeapp.SessionWrites{{}}\n\n\treturn phgoSession.Finish(r, func() *web.Response {{\n{inner}\t}}())\n"
+    )
 }
 
 /// The zero value of a Go type, for a function's early returns.
@@ -214,13 +235,21 @@ pub(super) fn app_function(cx: &Ctx, f: &phrust_gen::body::AppFn) -> Result<Rend
     g.ret_req = sig.tenant;
     let mut params = vec!["r *web.Request".to_owned()];
     for p in f.params.iter().filter(|p| !p.request) {
-        if p.by_ref {
-            return unsupported(
-                "an app function that writes a model it is passed",
-                f.key.clone(),
-            );
-        }
         let go = g.typ(&p.ty)?;
+        if p.by_ref {
+            // A model the function writes (`FnParam.by_ref`) is the caller's, as PHP passes the
+            // object: a pointer, read and written through as `(*name)`.
+            if !matches!(p.ty, Ty::Model(_)) {
+                return unsupported(
+                    "a value of this type that a function writes",
+                    format!("{}: {:?}", f.key, p.ty),
+                );
+            }
+            let name = local(&p.name);
+            params.push(format!("{name} *{go}"));
+            g.narrow(&p.name, p.ty.clone(), format!("(*{name})"));
+            continue;
+        }
         params.push(format!("{} {go}", local(&p.name)));
         g.declare(&p.name, p.ty.clone());
     }
@@ -525,6 +554,9 @@ struct Gen<'a, 'c> {
     tenant: bool,
     /// Rendering the rest of the body's own `tenancy()->initialize()`.
     after_init: bool,
+    /// The body writes the PHP app's session (`S::SessionWrite`): the handler queues the
+    /// writes on `phgoSession` and sends them with its response.
+    session: bool,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -543,6 +575,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             ret_req: false,
             tenant: false,
             after_init: false,
+            session: false,
         }
     }
 
@@ -1717,6 +1750,39 @@ impl<'a, 'c> Gen<'a, 'c> {
             S::Worker(_) => {
                 return unsupported("a console or File statement (body_worker)", describe_s(s));
             }
+            // A write to the PHP app's session (Phrust's body_session.rs): queued on the
+            // handler's `phgoSession` in PHP's order and sent once with its response
+            // (bridgeapp.SessionWrites.Finish), as PHP's StartSession saves the session once
+            // after the action.
+            S::SessionWrite(w) => {
+                use phrust_gen::body::session::SessionOp;
+                if !matches!(self.mode, Mode::Handler) {
+                    return unsupported(
+                        "a session write outside a handler's own statements",
+                        w.location.clone(),
+                    );
+                }
+                self.session = true;
+                self.uses("app/bridgeapp");
+                self.line(&format!("// {} ({})", w.construct, w.location));
+                for op in &w.ops {
+                    let line = match op {
+                        SessionOp::Put { key, value } => {
+                            let v = self.json_value(value)?;
+                            format!("phgoSession.Put({}, {v})", quote(key))
+                        }
+                        SessionOp::Forget(keys) => {
+                            let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
+                            format!("phgoSession.Forget({})", keys.join(", "))
+                        }
+                        SessionOp::Regenerate { destroy } => {
+                            format!("phgoSession.Regenerate({destroy})")
+                        }
+                        SessionOp::Migrate { destroy } => format!("phgoSession.Migrate({destroy})"),
+                    };
+                    self.line(&line);
+                }
+            }
             other => return unsupported("this statement", describe_s(other)),
         }
         Ok(())
@@ -2118,11 +2184,27 @@ impl<'a, 'c> Gen<'a, 'c> {
                     }
                     let mut a = vec!["r".to_owned()];
                     for x in args {
-                        if matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })) {
-                            return unsupported(
-                                "a call that passes a model to write",
-                                function.clone(),
-                            );
+                        // A model the function writes (`AppE::RefMut`): its address, so the
+                        // callee's writes are the caller's model's, as PHP passes the object.
+                        if let E::App(b) = x
+                            && let AppE::RefMut { var, model } = &**b
+                        {
+                            match self.lookup(var) {
+                                Some(Ty::Model(m)) if m == model => {}
+                                other => {
+                                    return unsupported(
+                                        "a model to write, passed as a value of another type",
+                                        format!("{function}: {other:?}"),
+                                    );
+                                }
+                            }
+                            let go = self.go_name(var);
+                            // A model the caller was itself passed to write is a pointer already.
+                            match go.strip_prefix("(*").and_then(|v| v.strip_suffix(')')) {
+                                Some(ptr) => a.push(ptr.to_owned()),
+                                None => a.push(format!("&{go}")),
+                            }
+                            continue;
                         }
                         let (code, _) = self.expr(x)?;
                         a.push(bare(code));

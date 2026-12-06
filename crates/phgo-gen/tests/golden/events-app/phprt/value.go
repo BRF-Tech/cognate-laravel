@@ -573,14 +573,7 @@ func ToInt(v Value) int64 {
 	case float64:
 		return FloatToInt(v)
 	case string:
-		n, _, ok := leadingNumber(v)
-		if !ok {
-			return 0
-		}
-		if i, isInt := n.(int64); isInt {
-			return i
-		}
-		return FloatToInt(n.(float64))
+		return php.StringToInt(v)
 	case *Array:
 		if v.Len() > 0 {
 			return 1

@@ -5,9 +5,18 @@ package php
 
 import (
 	"context"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata"
+
+	"go.laravel.com/config"
+	"go.laravel.com/cookie"
+	"go.laravel.com/crypt"
+	"go.laravel.com/web"
 )
 
 // The expectations below are written from PHP's documented behaviour (ext/date's timelib,
@@ -214,6 +223,34 @@ func TestInputIntegerLikePHP(t *testing.T) {
 	}
 }
 
+func TestStringToIntSaturatesLikePHP(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int64
+	}{
+		{"9223372036854775807", math.MaxInt64},
+		{"9223372036854775808", math.MaxInt64},
+		{"-9223372036854775808", math.MinInt64},
+		{"-9223372036854775809", math.MinInt64},
+		{"99999999999999999999abc", math.MaxInt64},
+		{"1e19", math.MaxInt64},
+		{"-1e19", math.MinInt64},
+		{"1e1000", 0},
+		{" 42 ", 42},
+		{"-0.5", 0},
+		{"12abc", 12},
+		{"abc", 0},
+	}
+	for _, c := range cases {
+		if got := StringToInt(c.in); got != c.want {
+			t.Errorf("(int) %q = %d; want %d", c.in, got, c.want)
+		}
+		if got := JSONInt(c.in); got != c.want {
+			t.Errorf("JSONInt(%q) = %d; want %d", c.in, got, c.want)
+		}
+	}
+}
+
 func TestTextBindingsLikePHP(t *testing.T) {
 	tenth, fifth := 0.1, 0.2
 	got, err := TextBindings([]any{"a", int64(7), 1.5, tenth + fifth, true, false, nil})
@@ -246,6 +283,174 @@ func TestTextBindingsLikePHP(t *testing.T) {
 		e, ok := err.(*Exception)
 		if !ok || e.Message != f.want || e.StatusCode() != 500 {
 			t.Errorf("TextBindings(%#v) = %v; want %q (500)", f.input, err, f.want)
+		}
+	}
+}
+
+// The served disks' signatures: HMAC-SHA256 under the raw APP_KEY string (the expected
+// signatures were computed with Python's hmac module, as PHP's hash_hmac computes them).
+func TestServedDiskSignatureLikePHP(t *testing.T) {
+	key := "base64:c2VlZC1saWJyYXJ5LWZpeHR1cmUta2V5LTAwMDAwMDA="
+	previous := "base64:b2xkLXNlZWQtbGlicmFyeS1rZXktMDAwMDAwMDAwMDA="
+	app := config.App{Key: key, PreviousKeys: []string{"", previous}}
+	cases := []struct {
+		path, query string
+		want        bool
+	}{
+		{"/storage/notes/a.txt", "expires=1700000000&signature=0bc5fbea9589cde8dfb4fb831757fe39f2b1459de41dd3cdaf7f276dc194fd97", true},
+		{"/storage/notes/a.txt", "signature=0bc5fbea9589cde8dfb4fb831757fe39f2b1459de41dd3cdaf7f276dc194fd97&expires=1700000000", true},
+		{"/storage/notes/a.txt/", "expires=1700000000&signature=0bc5fbea9589cde8dfb4fb831757fe39f2b1459de41dd3cdaf7f276dc194fd97", true},
+		{"/storage/notes/a.txt", "expires=1700000000&signature=b7fa36222cf414aa93a9afd0a9d4f5421d182b77a064f69814aade0862904bbd", true},
+		{"/storage/notes/b.txt", "expires=1700000000&signature=0bc5fbea9589cde8dfb4fb831757fe39f2b1459de41dd3cdaf7f276dc194fd97", false},
+		{"/storage/notes/a.txt", "expires=1700000001&signature=0bc5fbea9589cde8dfb4fb831757fe39f2b1459de41dd3cdaf7f276dc194fd97", false},
+		{"/storage/notes/a.txt", "expires=1700000000&upload=1&signature=8ddabcbe8d4ae07c9bbb2cced7af0c23db445e63db957939bfcba97027a65435", true},
+		{"/storage/caf%C3%A9.txt", "expires=1700000000&signature=8932022e3c5a2091ac2e429c005bf6c6cfe993e37f16fba2b33d19cdcbb11abd", true},
+		{"/storage/notes/a.txt", "expires=1700000000", false},
+	}
+	for _, c := range cases {
+		got, err := correctSignature(app, c.path, c.query)
+		if err != nil || got != c.want {
+			t.Errorf("signature of %s?%s = %v, %v; want %v", c.path, c.query, got, err, c.want)
+		}
+	}
+	_, err := correctSignature(app, "/storage/notes/a.txt", "signature[]=x")
+	if e, ok := err.(*Exception); !ok || e.StatusCode() != 500 {
+		t.Errorf("an array signature is PHP's Array to string conversion (a 500): %v", err)
+	}
+}
+
+func TestSignatureExpiryLikePHP(t *testing.T) {
+	ctx := WithNow(context.Background(), time.Unix(1700000000, 0))
+	cases := []struct {
+		query    string
+		fallback bool
+		want     bool
+	}{
+		{"expires=1700000000", false, true},
+		{"expires=1699999999", false, false},
+		{"expires=1.7e9", false, true},
+		{"expires=abc", false, true},
+		{"expires=0", false, true},
+		{"expires=", false, true},
+		{"", false, true},
+		{"expires[]=1", false, true},
+		{"expires=%20", false, true},
+		{"expires=%20", true, false},
+	}
+	for _, c := range cases {
+		disk := ServedDisk{URI: "/storage", ExpiresFallback: c.fallback}
+		if got := signatureNotExpired(ctx, disk, c.query); got != c.want {
+			t.Errorf("not expired(%q, fallback %v) = %v; want %v", c.query, c.fallback, got, c.want)
+		}
+	}
+}
+
+func TestDiskPathsLikePHP(t *testing.T) {
+	params := []struct {
+		raw  string
+		want string
+		ok   bool
+	}{
+		{"/storage/notes/a.txt", "notes/a.txt", true},
+		{"/storage/caf%C3%A9.txt", "café.txt", true},
+		{"/storage//a//b/", "/a//b", true},
+		{"/storage/%FF.txt", "", false},
+		{"/storage", "", false},
+		{"/other/a.txt", "", false},
+	}
+	for _, p := range params {
+		got, ok := diskParameter("/storage", p.raw)
+		if got != p.want || ok != p.ok {
+			t.Errorf("{path} of %q = %q, %v; want %q, %v", p.raw, got, ok, p.want, p.ok)
+		}
+	}
+	normal := []struct {
+		in     string
+		want   string
+		status int
+	}{
+		{"a/./b/../c", "a/c", 0},
+		{"/a//b/", "a/b", 0},
+		{`a\b`, "a/b", 0},
+		{"../x", "", 404},
+		{`a\..\..\x`, "", 404},
+		{"a/\u200bb", "", 500},
+		{"a/\x01b", "", 500},
+	}
+	for _, n := range normal {
+		got, err := normalizeDiskPath(n.in)
+		status := 0
+		if e, ok := err.(*Exception); ok {
+			status = e.StatusCode()
+		}
+		if got != n.want || status != n.status {
+			t.Errorf("normalize(%q) = %q, %v; want %q, %d", n.in, got, err, n.want, n.status)
+		}
+	}
+}
+
+func TestInlineDispositionLikePHP(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+		ok   bool
+	}{
+		{"a.txt", "inline; filename=a.txt", true},
+		{"my notes.txt", `inline; filename="my notes.txt"`, true},
+		{"café.txt", "inline; filename=cafe.txt; filename*=utf-8''caf%C3%A9.txt", true},
+		{"100%.txt", "inline; filename=100.txt; filename*=utf-8''100%25.txt", true},
+		{`a"b.txt`, `inline; filename="a\"b.txt"`, true},
+		{"a\tb.txt", "", false},
+	}
+	for _, c := range cases {
+		got, ok := inlineDisposition(c.name)
+		if got != c.want || ok != c.ok {
+			t.Errorf("disposition(%q) = %q, %v; want %q, %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestDiskMimeTypeLikePHP(t *testing.T) {
+	cases := []struct {
+		path, contents string
+		want           string
+		ok             bool
+	}{
+		{"a.png", "\x89PNG\r\n\x1a\nrest", "image/png", true},
+		{"a.dat", `{"a": 1}`, "application/json", true},
+		{"a.txt", "plain text", "text/plain", true},
+		{"a.csv", "", "text/csv", true},
+		{"a", "plain text", "", false},
+		{"a.txt", "<?php echo 1;", "text/x-php", true},
+		{"notes/A.PDF", "plain", "application/pdf", true},
+	}
+	for _, c := range cases {
+		got, ok := diskMimeType(c.path, []byte(c.contents))
+		if got != c.want || ok != c.ok {
+			t.Errorf("mime type of %s = %q, %v; want %q, %v", c.path, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestFilterBooleanLikePHP(t *testing.T) {
+	cases := []struct {
+		in   any
+		want bool
+	}{
+		{"yes", true},
+		{" On ", true},
+		{"TRUE", true},
+		{"1", true},
+		{"0", false},
+		{"2", false},
+		{true, true},
+		{int64(1), true},
+		{nil, false},
+		{[]any{"1"}, false},
+	}
+	for _, c := range cases {
+		if got := filterBoolean(c.in); got != c.want {
+			t.Errorf("filter_var(%#v, FILTER_VALIDATE_BOOLEAN) = %v; want %v", c.in, got, c.want)
 		}
 	}
 }
@@ -336,5 +541,204 @@ func TestFromDBMovesAModelsTimes(t *testing.T) {
 	values := FromDB([]any{stored, "text"})
 	if moved, ok := values[0].(time.Time); !ok || !moved.Equal(want) || values[1] != "text" {
 		t.Errorf("FromDB of plucked values = %v", values)
+	}
+}
+
+// PHP's session cookie and XSRF-TOKEN, as StartSession::addCookieToResponse() and
+// PreventRequestForgery::newCookie() build them from config('session').
+func TestSessionCookiesLikePHP(t *testing.T) {
+	inZone(t, "Europe/Berlin")
+	ctx := WithNow(context.Background(), at(2024, 3, 30, 10, 0, 0, 0))
+	cfg := SessionConfig{Cookie: "laravel_session", Lifetime: 120, Path: "/", HTTPOnly: true, SameSite: "lax"}
+	id := "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd"
+	c := SessionCookie(ctx, cfg, id)
+	if c.Name != "laravel_session" || c.Value != id || c.Path != "/" || c.Domain != "" || c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
+		t.Errorf("session cookie %+v", c)
+	}
+	// expires = now() + 120 minutes, from the request's clock; Max-Age the whole lifetime.
+	if !c.Expires.Equal(at(2024, 3, 30, 12, 0, 0, 0)) || c.MaxAge != 7200 {
+		t.Errorf("session cookie lasts until %s, Max-Age %d", c.Expires, c.MaxAge)
+	}
+	x := XSRFCookie(ctx, cfg, "token")
+	if x.Name != "XSRF-TOKEN" || x.Value != "token" || x.HttpOnly || x.SameSite != http.SameSiteLaxMode || !x.Expires.Equal(c.Expires) || x.MaxAge != 7200 {
+		t.Errorf("XSRF-TOKEN %+v", x)
+	}
+
+	// expire_on_close: the session cookie lasts as long as the browser; XSRF-TOKEN still the
+	// lifetime (availableAt(60 * lifetime)).
+	closing := cfg
+	closing.ExpireOnClose = true
+	if c := SessionCookie(ctx, closing, id); !c.Expires.IsZero() || c.MaxAge != 0 {
+		t.Errorf("expire_on_close session cookie %+v", c)
+	}
+	if x := XSRFCookie(ctx, closing, "token"); x.MaxAge != 7200 {
+		t.Errorf("expire_on_close XSRF-TOKEN %+v", x)
+	}
+
+	// The rest of the config: a domain, secure, strict / none / null SameSite, partitioned, no
+	// path (Symfony's `/`), and a lifetime of 0 (Max-Age=0).
+	other := SessionConfig{Cookie: "seeds", Lifetime: 0, Domain: ".seeds.test", Secure: true, SameSite: "Strict", Partitioned: true}
+	if c := SessionCookie(ctx, other, id); c.Path != "/" || c.Domain != ".seeds.test" || !c.Secure || c.HttpOnly || c.SameSite != http.SameSiteStrictMode || !c.Partitioned || c.MaxAge != -1 {
+		t.Errorf("other session cookie %+v", c)
+	}
+	other.SameSite = "none"
+	if c := SessionCookie(ctx, other, id); c.SameSite != http.SameSiteNoneMode {
+		t.Errorf("SameSite none: %v", c.SameSite)
+	}
+	other.SameSite = ""
+	if c := SessionCookie(ctx, other, id); c.SameSite != http.SameSiteDefaultMode {
+		t.Errorf("SameSite null: %v", c.SameSite)
+	}
+}
+
+type firstMiddleware struct{}
+
+func (firstMiddleware) Handle(r *web.Request, next web.Next) *web.Response {
+	return next(r)
+}
+
+type secondMiddleware struct{}
+
+func (secondMiddleware) Handle(r *web.Request, next web.Next) *web.Response {
+	return next(r)
+}
+
+type insertedMiddleware struct{}
+
+func (insertedMiddleware) Handle(r *web.Request, next web.Next) *web.Response {
+	return next(r)
+}
+
+func TestInsertAfter(t *testing.T) {
+	stack := web.Stack{firstMiddleware{}, secondMiddleware{}}
+	got := InsertAfter(stack, firstMiddleware{}, insertedMiddleware{})
+	if len(got) != 3 || got[1] != (insertedMiddleware{}) || got[2] != (secondMiddleware{}) || len(stack) != 2 {
+		t.Errorf("after the first: %v (the stack was %v)", got, stack)
+	}
+	if got := InsertAfter(stack, insertedMiddleware{}, insertedMiddleware{}); len(got) != 3 || got[2] != (insertedMiddleware{}) {
+		t.Errorf("without the middleware to follow, at the end: %v", got)
+	}
+}
+
+// csrfRequest is a request as PreventRequestForgery sees it.
+func csrfRequest(method, target, contentType, body string, header map[string]string) *web.Request {
+	hr := httptest.NewRequest(method, target, strings.NewReader(body))
+	if contentType != "" {
+		hr.Header.Set("Content-Type", contentType)
+	}
+	for k, v := range header {
+		hr.Header.Set(k, v)
+	}
+
+	return web.NewRequest(hr)
+}
+
+func TestPreventRequestForgeryLikePHP(t *testing.T) {
+	for method, reading := range map[string]bool{"GET": true, "HEAD": true, "OPTIONS": true, "POST": false, "PUT": false, "DELETE": false} {
+		if got := IsReading(csrfRequest(method, "/", "", "", nil)); got != reading {
+			t.Errorf("isReading(%s) = %v", method, got)
+		}
+	}
+
+	hook := csrfRequest("POST", "http://seeds.test/webhooks/frost?x=1", "", "", nil)
+	excepts := []struct {
+		except []string
+		want   bool
+	}{
+		{[]string{"webhooks/*"}, true},
+		{[]string{"/webhooks/frost/"}, true},
+		{[]string{"http://seeds.test/webhooks/*"}, true},
+		{[]string{"webhooks"}, false},
+		{[]string{"*"}, true},
+		{nil, false},
+	}
+	for _, e := range excepts {
+		if got := InExceptArray(hook, e.except); got != e.want {
+			t.Errorf("inExceptArray(%v) = %v", e.except, got)
+		}
+	}
+	if !InExceptArray(csrfRequest("POST", "http://seeds.test/", "", "", nil), []string{"/"}) {
+		t.Error("`/` excepts the root")
+	}
+
+	for _, o := range []struct {
+		site      string
+		allowSite bool
+		want      bool
+	}{
+		{"same-origin", false, true},
+		{"same-site", false, false},
+		{"same-site", true, true},
+		{"cross-site", true, false},
+		{"", false, false},
+	} {
+		r := csrfRequest("POST", "/", "", "", map[string]string{"Sec-Fetch-Site": o.site})
+		if got := ValidOrigin(r, o.allowSite); got != o.want {
+			t.Errorf("origin %q (same-site allowed %v) = %v", o.site, o.allowSite, got)
+		}
+	}
+
+	encrypter, err := crypt.New("base64:c2VlZC1saWJyYXJ5LWNzcmYtdGVzdC1rZXktMDAwMDA=", crypt.AES256CBC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := "application/x-www-form-urlencoded"
+	tokens := []struct {
+		name string
+		r    *web.Request
+		want any
+	}{
+		{"the form's _token", csrfRequest("POST", "/", form, "_token=abc", nil), "abc"},
+		{"a JSON _token", csrfRequest("POST", "/", "application/json", `{"_token":"abc"}`, nil), "abc"},
+		{"_token in the query string", csrfRequest("POST", "/?_token=abc", "", "", nil), "abc"},
+		{"_token before the header", csrfRequest("POST", "/", form, "_token=abc", map[string]string{"X-CSRF-TOKEN": "def"}), "abc"},
+		{"an empty _token gives way to the header", csrfRequest("POST", "/", form, "_token=", map[string]string{"X-CSRF-TOKEN": "def"}), "def"},
+		{"X-XSRF-TOKEN decrypted", csrfRequest("POST", "/", "", "", map[string]string{"X-XSRF-TOKEN": cookie.Encrypt(encrypter, "XSRF-TOKEN", "ghi")}), "ghi"},
+		{"X-XSRF-TOKEN of another cookie: PHP cuts the prefix unchecked", csrfRequest("POST", "/", "", "", map[string]string{"X-XSRF-TOKEN": cookie.Encrypt(encrypter, "laravel_session", "ghi")}), "ghi"},
+		{"X-XSRF-TOKEN that doesn't decrypt", csrfRequest("POST", "/", "", "", map[string]string{"X-XSRF-TOKEN": "garbage"}), ""},
+		{"no token", csrfRequest("POST", "/", "", "", nil), nil},
+	}
+	for _, c := range tokens {
+		got := RequestToken(c.r, encrypter)
+		if JSONEncode(got, 0) != JSONEncode(c.want, 0) {
+			t.Errorf("%s: token %#v; want %#v", c.name, got, c.want)
+		}
+	}
+
+	if TokensMatch("abc", RequestToken(csrfRequest("POST", "/", form, "_token[]=abc", nil), encrypter)) {
+		t.Error("an array _token isn't text: is_string() refuses it")
+	}
+	if !TokensMatch("abc", "abc") || TokensMatch("abc", "abd") || TokensMatch("abc", []any{"abc"}) || TokensMatch("abc", nil) || TokensMatch("abc", "") {
+		t.Error("tokensMatch: text equal to the session's token, nothing else")
+	}
+}
+
+// X-XSRF-TOKEN values PHP made (Laravel 13.45.0's Encrypter and CookieValuePrefix, PHP 8.4.28):
+// what PreventRequestForgery::getTokenFromRequest() read from each (CookieValuePrefix::remove of
+// the decrypted text, no prefix check) and whether tokensMatch() passed (cases-p2a.md W7, W11,
+// W12). The replay can't judge these (a replay copy turns the CSRF check off), so the table does.
+func TestXSRFHeaderTokenOfPHPMadeValues(t *testing.T) {
+	encrypter, err := crypt.New("base64:c2VlZC1saWJyYXJ5LWZpeHR1cmUta2V5LTAwMDAwMDA=", crypt.AES256CBC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const token = "xsrf-token-of-the-seed-library-000000000"
+	cases := []struct {
+		name, header, read string
+		matches            bool
+	}{
+		{"w7_xsrf_cookie", "eyJpdiI6InUwNGd1OXdXQXA2Z2w1ZWR1dzVHL1E9PSIsInZhbHVlIjoiT0hwM0cvWlZoUDdscGx3cVpabm5nb1d6ZkprT3RTeGZDRW5FL3orTWk0aXdmRjJENis4TGdwN0YycTJxWEZFZWdpMUJvL05IN1p5ZzY0Ujhrc1VJbVA0d244czdySnZMWis5OGp6ZldBb1M2YStSVkZVWDV2QktxSDZPbEhpOWQiLCJtYWMiOiJkYWU5ODQ4NDc3YmZlYzFhZDQ4ZjA1NTMwZjM5ZWQ4YmI1MWU0YTljMDAwYjk3YjI2ZWM5NWYzZDk3NjE1NTM4IiwidGFnIjoiIn0=", "xsrf-token-of-the-seed-library-000000000", true},
+		{"w11_other_cookies_prefix", "eyJpdiI6IjBFWWFoZVJlV1JjRms5Z0RWRUQ4SFE9PSIsInZhbHVlIjoiK3FPVkwvMGwwckF4dDFYWElLemJHdEljNzJwR0dSSzF0KytkdkxPNGFNL0dwb0dzcjFkY2hCd3JNVTkrS2dQS0FONXNWOE50SGg5dDFiZXFzYkRESDFzR0RSeEJZRFlkSnZYVlprbHNFN1VGSVM2NHI1ZTZYdG50cWtlMk0xckQiLCJtYWMiOiJjMTYzZjFlMDAzNGY2MDUyYzE1YWQwN2MwMzAyMGZmZDRiMjdlMjJjYzAzZTU0MjE4YThkZWZjZTBkNDA5MmE4IiwidGFnIjoiIn0=", "xsrf-token-of-the-seed-library-000000000", true},
+		{"w12_no_prefix", "eyJpdiI6ImRwUVMrR05KZkRHWFhzL2lsb1ZIbUE9PSIsInZhbHVlIjoidWdqN09walpQRE45ejZRZ2NFeHhrbUozUE5SckZBUm9Pckc4NXVaY0NZL3o0TTRKMjdQbk8vUEFZcDREV1pQSSIsIm1hYyI6IjIzYWU4MDNiNzYzMmRjOWQ4YTY5Yzk1Yjk3MTEyMGU2YzQ2ZjJiY2YyOGZkYjEwNTk5ZTlhYjlkNTM3MGI4YWMiLCJ0YWciOiIifQ==", "", false},
+		{"not_encrypted", "plain-text", "", false},
+	}
+	for _, c := range cases {
+		read := XSRFHeaderToken(encrypter, c.header)
+		if read != c.read {
+			t.Errorf("%s: read %q, PHP read %q", c.name, read, c.read)
+		}
+		if got := TokensMatch(token, read); got != c.matches {
+			t.Errorf("%s: tokensMatch %v, PHP %v", c.name, got, c.matches)
+		}
 	}
 }

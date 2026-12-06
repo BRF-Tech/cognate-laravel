@@ -18,11 +18,11 @@ func Bare(route *routing.Router, _ *config.Config) {
 	// GET|HEAD exports/{path} (Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111))
 	route.Get("/exports/{path...}", php.Params(handlers.StorageServeExports, "path")).Name("storage.exports")
 	// PUT exports/{path} (Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119))
-	route.Put("/exports/{path...}", php.Params(handlers.StorageReceiveExports, "path")).Name("storage.exports.upload")
+	route.Put("/exports/{path...}", php.Params(handlers.StorageReceiveExports, "path")).Middleware(php.RawBody).Name("storage.exports.upload")
 	// GET|HEAD storage/{path} (Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111))
 	route.Get("/storage/{path...}", php.Params(handlers.StorageServeLocal, "path")).Name("storage.local")
 	// PUT storage/{path} (Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119))
-	route.Put("/storage/{path...}", php.Params(handlers.StorageReceiveLocal, "path")).Name("storage.local.upload")
+	route.Put("/storage/{path...}", php.Params(handlers.StorageReceiveLocal, "path")).Middleware(php.RawBody).Name("storage.local.upload")
 	// The prefixes PHP's packages own: PHP answers them whole, through the bridge.
 	bridgeapp.Forward(route)
 }

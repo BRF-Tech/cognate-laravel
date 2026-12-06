@@ -468,9 +468,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app function that writes a model it is passed",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
           "location": "app/Services/Checkout.php:40",
-          "evidence": "App\\Services\\Checkout::bump"
+          "evidence": "AppS::Snapshot"
         }
       ],
       "source": "app/Services/Checkout.php:40",
@@ -576,7 +576,7 @@
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: an app-level statement (body_app)",
-      "count": 6,
+      "count": 7,
       "first": "app/Http/Controllers/OrderController.php:24"
     },
     {
@@ -626,12 +626,6 @@
       "construct": "laravel-go-0.2: an app function that fails closed on some paths (runtime gaps)",
       "count": 1,
       "first": "app/Services/Checkout.php:13"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: an app function that writes a model it is passed",
-      "count": 1,
-      "first": "app/Services/Checkout.php:40"
     },
     {
       "class": "not_yet",

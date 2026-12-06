@@ -67,9 +67,20 @@ func OrderControllerStaff(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD staff/leave`.
 //
-// phgo: the Laravel Go target can't render this body yet:
-// - this statement: SessionWrite
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// phgo: translated by rules; accepted once it passes `cargo phrust diff`.
 func OrderControllerLeave(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	phgoSession := &bridgeapp.SessionWrites{}
+
+	return phgoSession.Finish(r, func() *web.Response {
+		phgo1, err := bridgeapp.PhpUserOn(r, "staff")
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !(phgo1 != nil) {
+			return php.Abort(403, "")
+		}
+		// session()->forget() (app/Http/Controllers/OrderController.php:34)
+		phgoSession.Forget("acting_for")
+		return php.Redirect(r, "/staff", 302)
+	}())
 }
