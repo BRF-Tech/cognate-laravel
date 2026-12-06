@@ -93,7 +93,7 @@ func GenreControllerFeatured(r *web.Request, params []string) *web.Response {
 // Routes: `GET|HEAD api/pages/{kind}`.
 //
 // phgo: the Laravel Go target can't render this body yet:
-// - a view whose name is computed: ViewComputed
+// - a view whose name is computed, among views the target didn't convert: ViewComputed
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func GenreControllerPage(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

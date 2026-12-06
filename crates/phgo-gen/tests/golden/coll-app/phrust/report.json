@@ -276,7 +276,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view whose name is computed",
+          "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
           "location": "app/Http/Controllers/GenreController.php:77",
           "evidence": "ViewComputed"
         }
@@ -296,9 +296,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: with() of a relation of this kind",
+          "construct": "laravel-go-0.2: an app-level expression (body_app)",
           "location": "app/Http/Controllers/ShelfController.php:12",
-          "evidence": "App\\Models\\Shelf::books.shelf"
+          "evidence": "AppE::Coll"
         }
       ],
       "file": "routes/api.go",
@@ -319,9 +319,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a body that fails closed on some paths (runtime gaps)",
+          "construct": "laravel-go-0.2: a validated input the target didn't render",
           "location": "app/Http/Controllers/ShelfController.php:31",
-          "evidence": "text written to a date column in a form only strtotime() reads"
+          "evidence": "ShelfStoreInput"
         }
       ],
       "file": "routes/api.go",
@@ -451,7 +451,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view whose name is computed",
+          "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
           "location": "app/Http/Controllers/GenreController.php:77",
           "evidence": "ViewComputed"
         }
@@ -489,9 +489,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: with() of a relation of this kind",
+          "construct": "laravel-go-0.2: an app-level expression (body_app)",
           "location": "app/Http/Controllers/ShelfController.php:12",
-          "evidence": "App\\Models\\Shelf::books.shelf"
+          "evidence": "AppE::Coll"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -517,9 +517,9 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a body that fails closed on some paths (runtime gaps)",
+          "construct": "laravel-go-0.2: a validated input the target didn't render",
           "location": "app/Http/Controllers/ShelfController.php:31",
-          "evidence": "text written to a date column in a form only strtotime() reads"
+          "evidence": "ShelfStoreInput"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -660,7 +660,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view whose name is computed",
+          "construct": "laravel-go-0.2: a view that calls model methods",
           "location": "app/Http/Controllers/CardController.php:31",
           "evidence": "ViewComputed"
         }
@@ -915,15 +915,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: a view whose name is computed",
-      "count": 3,
-      "first": "app/Http/Controllers/GenreController.php:77"
+      "construct": "laravel-go-0.2: a validated input the target didn't render",
+      "count": 2,
+      "first": "app/Http/Controllers/ShelfController.php:31"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: a body that fails closed on some paths (runtime gaps)",
+      "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
       "count": 2,
-      "first": "app/Http/Controllers/ShelfController.php:31"
+      "first": "app/Http/Controllers/GenreController.php:77"
     },
     {
       "class": "not_yet",
@@ -933,15 +933,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: an app-level statement (body_app)",
+      "construct": "laravel-go-0.2: an app-level expression (body_app)",
       "count": 2,
-      "first": "app/Http/Controllers/GenreController.php:63"
+      "first": "app/Http/Controllers/ShelfController.php:12"
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: with() of a relation of this kind",
+      "construct": "laravel-go-0.2: an app-level statement (body_app)",
       "count": 2,
-      "first": "app/Http/Controllers/ShelfController.php:12"
+      "first": "app/Http/Controllers/GenreController.php:63"
     },
     {
       "class": "not_yet",
@@ -960,6 +960,12 @@
       "construct": "laravel-go-0.2: a validated input",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a view that calls model methods",
+      "count": 1,
+      "first": "app/Http/Controllers/CardController.php:31"
     },
     {
       "class": "not_yet",

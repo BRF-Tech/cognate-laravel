@@ -221,7 +221,7 @@ pub(super) fn app_function(cx: &Ctx, f: &phrust_gen::body::AppFn) -> Result<Rend
     let Some(sig) = cx.functions.get(&f.rust) else {
         return unsupported("an app function the target doesn't render", f.rust.clone());
     };
-    if !f.runtime_gaps.is_empty() || !f.tx_runtime_gaps.is_empty() {
+    if !runtime_gaps_rendered(&f.runtime_gaps) || !runtime_gaps_rendered(&f.tx_runtime_gaps) {
         return unsupported(
             "an app function that fails closed on some paths (runtime gaps)",
             f.key.clone(),
@@ -1372,7 +1372,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     fn translated(&mut self, t: &phrust_gen::body::Translated) -> R<String> {
-        if !t.runtime_gaps.is_empty() {
+        if !runtime_gaps_rendered(&t.runtime_gaps) {
             return unsupported(
                 "a body that fails closed on some paths (runtime gaps)",
                 t.runtime_gaps
@@ -2519,6 +2519,47 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 AppE::ClientIp => ("r.IP()".to_owned(), Ty::Str),
                 AppE::Php { op, args } => self.php_op(op, args)?,
+                // An exception as a value (Phrust's body_try.rs): `$e->getMessage()` of a caught
+                // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP
+                // would have raised with the driver's text) and `$e instanceof X` (its class
+                // chain). Building one (`new X(..)`), throwing one and an app class's getters
+                // stay gaps.
+                AppE::Exc(x) => {
+                    use phrust_gen::body::try_::ExcE;
+                    match &**x {
+                        ExcE::Message(of) => {
+                            let (code, ty) = self.expr(of)?;
+                            if !matches!(ty, Ty::Exc(_)) {
+                                return unsupported(
+                                    "getMessage() of a value that isn't an exception",
+                                    format!("{ty:?}"),
+                                );
+                            }
+                            self.uses("app/php");
+                            let t = self.fallible(format!("php.ExceptionMessage({})", bare(code)));
+                            (t, Ty::Str)
+                        }
+                        ExcE::Is { of, class } => {
+                            let (code, ty) = self.expr(of)?;
+                            if !matches!(ty, Ty::Exc(_)) {
+                                return unsupported(
+                                    "instanceof of a value that isn't an exception",
+                                    format!("{ty:?}"),
+                                );
+                            }
+                            (
+                                format!("{}.InstanceOf({})", bare(code), quote(class)),
+                                Ty::Bool,
+                            )
+                        }
+                        other => {
+                            return unsupported(
+                                "an exception value of this kind (AppE::Exc)",
+                                describe_dbg(other),
+                            );
+                        }
+                    }
+                }
                 // `new X(..)` of one of the app's exceptions, with literal arguments.
                 AppE::Exception(new) => {
                     use phrust_gen::exceptions::ExcLit;
@@ -3006,6 +3047,23 @@ impl<'a, 'c> Gen<'a, 'c> {
                     format!("php.InputInteger({}, {})", code(0), code(1)),
                     Ty::Int,
                 )
+            }
+            // `$request->boolean('key')` (Phrust's `filter_bool` of the input as text).
+            ("filter_bool", [Ty::Opt(v)]) if **v == Ty::Str => {
+                self.uses("app/php");
+                (format!("php.FilterBool({})", code(0)), Ty::Bool)
+            }
+            // Text written to a date column: Eloquent's fromDateTime() (php.DateFromText); a
+            // form only strtotime() reads answers 501 there (Phrust's runtime gap).
+            ("date_from_text", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DateFromText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_date_from_text", [Ty::Opt(v)]) if **v == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptDateFromText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
             }
             ("random_hex", [Ty::Int]) => {
                 self.uses("app/php");
@@ -4276,7 +4334,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             // (php.TextBindings); Laravel Go compiles an empty list as PHP's grammar does
             // (`0 = 1` / `1 = 1`, go.laravel.com db/query.go:620-623). Laravel Go has no
             // OrWhereIn: inside an OR group it is a group of its own.
-            ("is_in_text" | "is_not_in_text", _) => {
+            // ... and on an integer column: each value as PHP binds it there (php.IntBindings,
+            // the column's size checked as the database checks it).
+            (
+                "is_in_text" | "is_not_in_text" | "is_in_i64" | "is_not_in_i64" | "is_in_i32"
+                | "is_not_in_i32" | "is_in_i16" | "is_not_in_i16",
+                _,
+            ) => {
                 if vt != Ty::Json {
                     return unsupported(
                         "whereIn() of a value that isn't a list",
@@ -4284,8 +4348,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                     );
                 }
                 self.uses("app/php");
-                let list = self.fallible(format!("php.TextBindings({})", bare(vc)));
-                let method = if op == "is_in_text" {
+                let call = if op.ends_with("_text") {
+                    format!("php.TextBindings({})", bare(vc))
+                } else {
+                    format!("php.IntBindings({}, {})", bare(vc), &op[op.len() - 2..])
+                };
+                let list = self.fallible(call);
+                let method = if op.starts_with("is_in") {
                     "WhereIn"
                 } else {
                     "WhereNotIn"
@@ -4395,19 +4464,31 @@ impl<'a, 'c> Gen<'a, 'c> {
                 b.push_str(".NoWait()");
             }
         }
+        // Eager loads, nested ones (`items.product`) too: each segment a relation of the model
+        // before it that Laravel Go loads (its field's name, the relation's name there).
         let mut with = Vec::new();
+        let mut paths: Vec<Vec<(String, String)>> = Vec::new();
         for w in &q.with {
-            match m.relations.iter().find(|x| &x.field == w) {
-                Some(x) if !w.contains('.') && super::models_0_2::loadable(x) => {
-                    with.push(quote(w))
-                }
-                _ => {
+            let mut cur = m;
+            let mut steps = Vec::new();
+            for seg in w.split('.') {
+                let Some(x) = cur
+                    .relations
+                    .iter()
+                    .find(|x| x.php_name == seg || x.field == seg)
+                    .filter(|x| super::models_0_2::loadable(x))
+                else {
                     return unsupported(
                         "with() of a relation of this kind",
                         format!("{}::{w}", m.class),
                     );
-                }
+                };
+                steps.push((x.field.clone(), golang::pascal(&x.field)));
+                cur = self.model(&x.target)?;
             }
+            let names: Vec<&str> = steps.iter().map(|(f, _)| f.as_str()).collect();
+            with.push(quote(&names.join(".")));
+            paths.push(steps);
         }
         if !with.is_empty() {
             let _ = write!(b, ".With({})", with.join(", "));
@@ -4421,7 +4502,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.Get(r, {b})"));
                 if !with.is_empty() {
                     self.uses("app/php");
-                    self.line(&format!("php.MarkLoaded({t}, {marks})"));
+                    for l in mark_lines(&t, "rows", &marks, &paths) {
+                        self.line(&l);
+                    }
                 }
                 (t, Ty::Models(model))
             }
@@ -4429,7 +4512,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.First(r, {b})"));
                 if !with.is_empty() {
-                    self.line(&format!("php.MarkLoadedOne({t}, {marks})"));
+                    for l in mark_lines(&t, "ptr", &marks, &paths) {
+                        self.line(&l);
+                    }
                 }
                 (t, Ty::OptModel(model))
             }
@@ -4437,7 +4522,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.FirstOrFail(r, {b}, {})", quote(&class)));
                 if !with.is_empty() {
-                    self.line(&format!("php.MarkLoadedOne(&{t}, {marks})"));
+                    for l in mark_lines(&t, "val", &marks, &paths) {
+                        self.line(&l);
+                    }
                 }
                 (t, Ty::Model(model))
             }
@@ -4451,13 +4538,17 @@ impl<'a, 'c> Gen<'a, 'c> {
                         quote(&class)
                     ));
                     if !with.is_empty() {
-                        self.line(&format!("php.MarkLoadedOne(&{t}, {marks})"));
+                        for l in mark_lines(&t, "val", &marks, &paths) {
+                            self.line(&l);
+                        }
                     }
                     (t, Ty::Model(model))
                 } else {
                     let t = self.fallible(format!("php.QueryFind(r, {b}, {})", bare(k)));
                     if !with.is_empty() {
-                        self.line(&format!("php.MarkLoadedOne({t}, {marks})"));
+                        for l in mark_lines(&t, "ptr", &marks, &paths) {
+                            self.line(&l);
+                        }
                     }
                     (t, Ty::OptModel(model))
                 }
@@ -4663,8 +4754,67 @@ impl<'a, 'c> Gen<'a, 'c> {
                     parts.join(", ")
                 )
             }
-            E::ViewComputed { .. } => {
-                return unsupported("a view whose name is computed", describe_e(e));
+            // `view($name, [..])` with a name computed at run time (Phrust's ViewComputed): one of
+            // the views it can name, rendered as a view of that name; one this target or Phrust
+            // didn't convert answers 501; any other name is FileViewFinder's
+            // InvalidArgumentException (php.ViewNotFound), after the data, as PHP evaluates
+            // view()'s arguments before it finds the view.
+            E::ViewComputed {
+                name,
+                views,
+                untranslated,
+                namespaces,
+                data,
+                calls,
+                ..
+            } => {
+                if !calls.is_empty() {
+                    return unsupported("a view that calls model methods", describe_e(e));
+                }
+                let (code, ty) = self.expr(name)?;
+                if ty != Ty::Str {
+                    return unsupported("a view name that isn't text", format!("{ty:?}"));
+                }
+                let v = self.hold(bare(code));
+                let (known, unknown): (Vec<&String>, Vec<&String>) =
+                    views.iter().partition(|n| self.cx.views.contains(*n));
+                if known.is_empty() {
+                    return unsupported(
+                        "a view whose name is computed, among views the target didn't convert",
+                        describe_e(e),
+                    );
+                }
+                let mut parts = Vec::new();
+                for (k, x) in data {
+                    let c = self.json_value(x)?;
+                    parts.push(format!("{{Key: {}, Value: {c}}}", quote(k)));
+                }
+                let names =
+                    |list: &[&String]| list.iter().map(|n| quote(n)).collect::<Vec<_>>().join(", ");
+                self.line(&format!("switch {v} {{"));
+                self.line(&format!("case {}:", names(&known[..])));
+                let mut not_here: Vec<&String> = unknown;
+                not_here.extend(untranslated.iter());
+                if !not_here.is_empty() {
+                    self.line(&format!("case {}:", names(&not_here[..])));
+                    self.depth += 1;
+                    self.fail_line(&format!(
+                        "php.NotTranslatedHere(\"a view the target didn't convert: \" + {v})"
+                    ));
+                    self.depth -= 1;
+                }
+                self.line("default:");
+                self.depth += 1;
+                let known_ns: Vec<String> = namespaces.iter().map(|n| quote(n)).collect();
+                let ns = if known_ns.is_empty() {
+                    String::new()
+                } else {
+                    format!(", {}", known_ns.join(", "))
+                };
+                self.fail_line(&format!("php.ViewNotFound({v}{ns})"));
+                self.depth -= 1;
+                self.line("}");
+                format!("php.View(r, {v}, php.Object{{{}}})", parts.join(", "))
             }
             other => {
                 let (code, ty) = self.expr(other)?;
@@ -4752,6 +4902,54 @@ fn is_time(ty: &Ty) -> bool {
         Ty::Opt(inner) => **inner == Ty::Time,
         _ => false,
     }
+}
+
+/// Phrust's runtime gaps (a path of a translated body that answers 501) the Go target renders as
+/// its own runtime 501: text written to a date column in a form only strtotime() reads
+/// (php.DateFromText). Any other one keeps the whole body a gap.
+fn runtime_gaps_rendered(gaps: &[Gap]) -> bool {
+    gaps.iter()
+        .all(|g| g.construct == "text written to a date column in a form only strtotime() reads")
+}
+
+/// The lines that record a query's with() relations as loaded on `target` (`kind`: "rows" a
+/// list, "ptr" a pointer, "val" a model value): php.MarkLoaded / MarkLoadedOne when every path
+/// is one relation, else php.MarkLoadedPath for each path, in the order with() names them.
+fn mark_lines(
+    target: &str,
+    kind: &str,
+    marks: &str,
+    paths: &[Vec<(String, String)>],
+) -> Vec<String> {
+    let addr = if kind == "val" {
+        format!("&{target}")
+    } else {
+        target.to_owned()
+    };
+    if paths.iter().all(|p| p.len() == 1) {
+        let call = if kind == "rows" {
+            "MarkLoaded"
+        } else {
+            "MarkLoadedOne"
+        };
+        return vec![format!("php.{call}({addr}, {marks})")];
+    }
+    paths
+        .iter()
+        .map(|p| {
+            let steps: Vec<String> = p
+                .iter()
+                .map(|(name, field)| {
+                    format!(
+                        "php.LoadStep{{Name: {}, Field: {}}}",
+                        quote(name),
+                        quote(field)
+                    )
+                })
+                .collect();
+            format!("php.MarkLoadedPath({addr}, {})", steps.join(", "))
+        })
+        .collect()
 }
 
 /// The body type a column's value has (`None`: a column the target doesn't read or write).

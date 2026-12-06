@@ -267,9 +267,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level expression (body_app)",
+          "construct": "laravel-go-0.2: an exception value of this kind (AppE::Exc)",
           "location": "app/Http/Controllers/PaymentController.php:48",
-          "evidence": "AppE::Exc"
+          "evidence": "New"
         }
       ],
       "source": "app/Http/Controllers/PaymentController.php:48",
@@ -429,15 +429,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: an app-level expression (body_app)",
-      "count": 1,
-      "first": "app/Http/Controllers/PaymentController.php:48"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go-0.2: an app-level statement (body_app)",
       "count": 1,
       "first": "app/Services/Ledger.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: an exception value of this kind (AppE::Exc)",
+      "count": 1,
+      "first": "app/Http/Controllers/PaymentController.php:48"
     },
     {
       "class": "not_yet",

@@ -26,7 +26,7 @@ func ShelfControllerSummary(r *web.Request, params []string) *web.Response {
 // Routes: `GET|HEAD api/shelves`.
 //
 // phgo: the Laravel Go target can't render this body yet:
-// - with() of a relation of this kind: App\Models\Shelf::books.shelf
+// - an app-level expression (body_app): AppE::Coll
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -37,7 +37,7 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/shelves`.
 //
 // phgo: the Laravel Go target can't render this body yet:
-// - a body that fails closed on some paths (runtime gaps): text written to a date column in a form only strtotime() reads
+// - a validated input the target didn't render: ShelfStoreInput
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

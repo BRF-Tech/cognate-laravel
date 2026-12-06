@@ -361,6 +361,43 @@ func MarkLoadedOne[T any](m *T, relations ...string) {
 	}
 }
 
+// LoadStep is one relation of a with() path: the name PHPLoaded records and the Go field
+// that holds what it loaded.
+type LoadStep struct {
+	Name, Field string
+}
+
+// MarkLoadedPath records a with() path ("a.b") as loaded: its first relation on v (a list of
+// models, a pointer to one or the address of one), each next one on the models the one before
+// loaded, as Eloquent's eager load sets them (nested relations on the related models).
+func MarkLoadedPath(v any, steps ...LoadStep) {
+	markLoadedPath(reflect.ValueOf(v), steps)
+}
+
+func markLoadedPath(v reflect.Value, steps []LoadStep) {
+	if len(steps) == 0 || !v.IsValid() {
+		return
+	}
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			markLoadedPath(v.Elem(), steps)
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			markLoadedPath(v.Index(i), steps)
+		}
+	case reflect.Struct:
+		if !v.CanAddr() {
+			return
+		}
+		if loaded, ok := v.Addr().Interface().(Loaded); ok {
+			loaded.PHPLoaded(steps[0].Name)
+		}
+		markLoadedPath(v.FieldByName(steps[0].Field), steps[1:])
+	}
+}
+
 // FirstOrCreate is Eloquent's firstOrCreate($attributes, $values) (Laravel 13.45
 // Illuminate/Database/Eloquent/Builder.php:753-776, firstOrCreate and createOrFirst): the first row
 // where each of find's columns equals its value (null as IS NULL, where()'s shortcut), else a
@@ -458,22 +495,12 @@ func ParamInt(text string) (int64, bool) {
 // (Illuminate\Database\Query\Builder::whereIn, Connection::prepareBindings, PDO): an array's
 // values in order (an associative one's too), each as PHP's string of it (a bool as "1" or
 // "0", prepareBindings' (int)), null as NULL. Laravel Go's WhereIn/WhereNotIn then compile an
-// empty list as PHP's grammar does (`0 = 1` / `1 = 1`, db/query.go:620-623). A value that
-// isn't an array is count()'s TypeError; an array inside one is Laravel's
-// InvalidArgumentException (PHP lets a nested array of one value through to PDO's "Array to
-// string conversion": a 500 as well).
+// empty list as PHP's grammar does (`0 = 1` / `1 = 1`, db/query.go:620-623). The list's values
+// are whereInItems' (a list inside it as PHP takes it).
 func TextBindings(v any) ([]any, error) {
-	var items []any
-	switch list := v.(type) {
-	case []any:
-		items = list
-	case Object:
-		items = make([]any, 0, len(list))
-		for _, p := range list {
-			items = append(items, p.Value)
-		}
-	default:
-		return nil, Thrown("count(): Argument #1 ($value) must be of type Countable|array, "+TypeName(v)+" given", "TypeError", "Error", "Throwable")
+	items, err := whereInItems(v)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]any, 0, len(items))
 	for _, item := range items {
@@ -486,13 +513,122 @@ func TextBindings(v any) ([]any, error) {
 			} else {
 				out = append(out, "0")
 			}
-		case []any, Object:
-			return nil, Thrown("Nested arrays may not be passed to whereIn method.", "InvalidArgumentException", "LogicException", "Exception", "Throwable")
 		case string, int, int64, float64:
 			out = append(out, Str(x))
 		default:
 			return nil, &Exception{Classes: []string{NotTranslatedClass}, Message: "a whereIn() value of this kind isn't translated"}
 		}
+	}
+
+	return out, nil
+}
+
+// whereInItems are the values whereIn()'s list binds (Laravel 13.45 Query/Builder.php:1479-1513,
+// :4705-4708): a value that isn't an array is count()'s TypeError; the list's one-level flatten
+// must keep its count (a list inside it holds exactly one value, or the empty and the longer
+// ones even out), or it is Laravel's InvalidArgumentException; then the query's bindings are
+// flattened all the way (getBindings, Arr::flatten), one placeholder per value of the list, so
+// [[1]] binds 1 as [1] does, and a count that still differs is PDO's error.
+func whereInItems(v any) ([]any, error) {
+	items, ok := arrayValues(v)
+	if !ok {
+		return nil, Thrown("count(): Argument #1 ($value) must be of type Countable|array, "+TypeName(v)+" given", "TypeError", "Error", "Throwable")
+	}
+	oneLevel := 0
+	for _, item := range items {
+		if inner, ok := arrayValues(item); ok {
+			oneLevel += len(inner)
+		} else {
+			oneLevel++
+		}
+	}
+	if oneLevel != len(items) {
+		return nil, Thrown("Nested arrays may not be passed to whereIn method.", "InvalidArgumentException", "LogicException", "Exception", "Throwable")
+	}
+	flat := flattenAll(items, nil)
+	if len(flat) != len(items) {
+		return nil, Thrown("SQLSTATE[HY093]: Invalid parameter number: the number of bound variables doesn't match the number of tokens", QueryException...)
+	}
+
+	return flat, nil
+}
+
+// arrayValues are an array value's values in order (an associative array's too).
+func arrayValues(v any) ([]any, bool) {
+	switch list := v.(type) {
+	case []any:
+		return list, true
+	case Object:
+		items := make([]any, 0, len(list))
+		for _, p := range list {
+			items = append(items, p.Value)
+		}
+		return items, true
+	}
+
+	return nil, false
+}
+
+// flattenAll is Arr::flatten() without a depth: every scalar of the arrays, in order.
+func flattenAll(items []any, out []any) []any {
+	for _, item := range items {
+		if inner, ok := arrayValues(item); ok {
+			out = flattenAll(inner, out)
+		} else {
+			out = append(out, item)
+		}
+	}
+
+	return out
+}
+
+// IntBindings are whereIn()/whereNotIn()'s values on an integer column of bits bits (64, 32
+// or 16) as PHP binds them (Laravel 13.45 Query/Builder.php whereIn, Connection::prepareBindings
+// :778-794, PDO's bindValue): null as NULL, a bool as 1 or 0, an integer as it is, anything else
+// as the text PostgreSQL reads as an integer (surrounding blanks, a sign, digits), where text it
+// can't read, or a value past the column's range, is the database's error (QueryException);
+// an array inside the list is Laravel's InvalidArgumentException.
+func IntBindings(v any, bits int) ([]any, error) {
+	items, err := whereInItems(v)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]any, 0, len(items))
+	for _, item := range items {
+		var n int64
+		switch x := item.(type) {
+		case nil:
+			out = append(out, nil)
+			continue
+		case bool:
+			if x {
+				n = 1
+			}
+		case int64:
+			n = x
+		case int:
+			n = int64(x)
+		case float64, string:
+			text := strings.Trim(Str(x), " \t\n\r\v\f")
+			parsed, err := strconv.ParseInt(text, 10, 64)
+			if err != nil {
+				return nil, Thrown(`SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "`+Str(x)+`"`, QueryException...)
+			}
+			n = parsed
+		default:
+			return nil, &Exception{Classes: []string{NotTranslatedClass}, Message: "a whereIn() value of this kind isn't translated"}
+		}
+		switch bits {
+		case 32:
+			if _, err := ToI32(n); err != nil {
+				return nil, err
+			}
+		case 16:
+			if _, err := ToI16(n); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, n)
 	}
 
 	return out, nil

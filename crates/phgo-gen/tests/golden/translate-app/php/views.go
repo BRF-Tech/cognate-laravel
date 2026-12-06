@@ -135,6 +135,7 @@ func funcs(r *web.Request) template.FuncMap {
 	m["jtruthy"] = jinjaTruthy
 	m["jeq"] = looseEqual
 	m["jne"] = func(a, b any) bool { return !looseEqual(a, b) }
+	m["jcmp"] = viewCompare
 	m["concat"] = func(a, b any) string { return Str(plain(a)) + Str(plain(b)) }
 	m["php"] = func(v any) SafeHTML { return SafeHTML(E(plain(v))) }
 	m["phpTruthy"] = func(v any) bool { return Truthy(plain(v)) }
@@ -312,6 +313,97 @@ func looseEqual(a, b any) bool {
 	}
 
 	return reflect.DeepEqual(a, b)
+}
+
+// viewCompare is PHP 8's <, <=, > and >= in a view (Blade's `$a < $b`, which Phrust writes as
+// MiniJinja's comparison): two numbers by value; a number and a numeric string, or two numeric
+// strings, by value; any other two texts byte by byte (strcmp), a number then as its text. A
+// null, a bool, an array or any other value, which PHP's comparison converts otherwise, fails
+// closed (NotTranslatedHere, a 501).
+func viewCompare(op string, a, b any) (bool, error) {
+	c, ok := phpCompare(viewScalar(a), viewScalar(b))
+	if !ok {
+		return false, NotTranslatedHere("a comparison in a view of a value other than a number or text")
+	}
+	switch op {
+	case "<":
+		return c < 0, nil
+	case "<=":
+		return c <= 0, nil
+	case ">":
+		return c > 0, nil
+	case ">=":
+		return c >= 0, nil
+	}
+
+	return false, NotTranslatedHere("the comparison " + op + " in a view")
+}
+
+// viewScalar is a view's value as phpCompare reads it: safe HTML as its text.
+func viewScalar(v any) any {
+	v = plain(v)
+	if x, ok := v.(SafeHTML); ok {
+		return string(x)
+	}
+	if x, ok := v.(int); ok {
+		return int64(x)
+	}
+
+	return v
+}
+
+// phpCompare is PHP 8's <=> of two numbers or texts (Zend/zend_operators.c compare_function: a
+// numeric string is its number next to a number or another numeric string, else the number is
+// its text); ok is false for any other value.
+func phpCompare(a, b any) (int, bool) {
+	number := func(v any) (any, bool) {
+		switch x := v.(type) {
+		case int64, float64:
+			return x, true
+		case string:
+			if n, whole, ok := LeadingNumber(x); ok && whole {
+				return n, true
+			}
+		}
+		return nil, false
+	}
+	_, aText := a.(string)
+	_, bText := b.(string)
+	an, aNum := number(a)
+	bn, bNum := number(b)
+	switch {
+	case (aNum || aText) && (bNum || bText):
+	default:
+		return 0, false
+	}
+	if aNum && bNum {
+		if x, ok := an.(int64); ok {
+			if y, ok := bn.(int64); ok {
+				return cmpOrdered(x, y), true
+			}
+		}
+		return cmpOrdered(toFloat(an), toFloat(bn)), true
+	}
+
+	return strings.Compare(Str(a), Str(b)), true
+}
+
+func cmpOrdered[T int64 | float64](a, b T) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+func toFloat(v any) float64 {
+	if x, ok := v.(int64); ok {
+		return float64(x)
+	}
+	f, _ := v.(float64)
+	return f
 }
 
 // out prints a value a view prints without a filter: safe HTML as it is, anything else

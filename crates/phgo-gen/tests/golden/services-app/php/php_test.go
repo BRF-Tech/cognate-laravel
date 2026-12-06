@@ -765,3 +765,145 @@ func TestValidatedJSONLikePHP(t *testing.T) {
 		}
 	}
 }
+
+// $request->boolean('on') as PHP answered it (PHP-made: the scratch app's B cases), of the input
+// as InputText gives it (JSON true as "1"; false and null as none).
+func TestFilterBoolLikePHP(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for _, c := range []struct {
+		in   *string
+		want bool
+	}{
+		{text("1"), true}, {text("true"), true}, {text("YES"), true}, {text("On"), true}, {text("yes"), true},
+		{text("0"), false}, {text("no"), false}, {text("abc"), false}, {text("2"), false}, {text("off"), false},
+		{nil, false},
+	} {
+		if got := FilterBool(c.in); got != c.want {
+			t.Errorf("boolean(%v) = %v, PHP answers %v", c.in, got, c.want)
+		}
+	}
+}
+
+// whereIn()'s list on an integer column as PHP binds it (PHP-made: the scratch app's I cases;
+// a nested list of one value works, a longer one is the InvalidArgumentException unless the
+// one-level count evens out).
+func TestIntBindingsLikePHP(t *testing.T) {
+	for _, c := range []struct {
+		in   any
+		want string
+		err  string
+	}{
+		{[]any{int64(1), int64(3)}, "[1,3]", ""},
+		{[]any{"2", " 3 "}, "[2,3]", ""},
+		{[]any{true, int64(2)}, "[1,2]", ""},
+		{[]any{}, "[]", ""},
+		{[]any{int64(1), nil}, "[1,null]", ""},
+		{[]any{[]any{int64(1)}}, "[1]", ""},
+		{[]any{[]any{int64(1), int64(2)}, []any{}}, "[1,2]", ""},
+		{[]any{[]any{[]any{int64(3)}}, nil}, "[3,null]", ""},
+		{Object{{Key: "a", Value: int64(4)}}, "[4]", ""},
+		{[]any{"abc"}, "", `Illuminate\Database\QueryException`},
+		{[]any{[]any{int64(1), int64(2)}}, "", "InvalidArgumentException"},
+		{"x", "", "TypeError"},
+	} {
+		got, err := IntBindings(c.in, 64)
+		if c.err != "" {
+			e, ok := err.(*Exception)
+			if !ok || !e.InstanceOf(c.err) {
+				t.Errorf("IntBindings(%#v): %v, PHP throws %s", c.in, err, c.err)
+			}
+			continue
+		}
+		if err != nil || JSONEncode(got, 0) != c.want {
+			t.Errorf("IntBindings(%#v) = %s %v, PHP binds %s", c.in, JSONEncode(got, 0), err, c.want)
+		}
+	}
+	if _, err := IntBindings([]any{int64(3000000000)}, 32); err == nil {
+		t.Error("a value past a 4-byte column: no error")
+	}
+}
+
+// Text written to a date column as PHP stores it (PHP-made: the scratch app's D cases, app zone
+// Europe/Berlin): the text's own wall clock; what only strtotime() reads, a day past its month
+// and a wall time the zone skips fail closed; "0" is the database's error.
+func TestDateFromTextLikePHP(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	Zone = berlin
+	for text, want := range map[string]string{
+		"2030-01-02":                 "2030-01-02 00:00:00",
+		"2030-1-2":                   "2030-01-02 00:00:00",
+		"2030-01-02 03:04:05":        "2030-01-02 03:04:05",
+		"2030-01-02T03:04":           "2030-01-02 03:04:00",
+		"2030-01-02T03:04:05.123456": "2030-01-02 03:04:05",
+		"2030-01-02T03:04:05Z":       "2030-01-02 03:04:05",
+		"2030-01-02 03:04:05+05:00":  "2030-01-02 03:04:05",
+		"2030-07-01T10:00:00-0230":   "2030-07-01 10:00:00",
+	} {
+		at, err := DateFromText(text)
+		if err != nil || DBTime(at).Format("2006-01-02 15:04:05") != want {
+			t.Errorf("DateFromText(%q) = %v %v, PHP stores %s", text, at, err, want)
+		}
+	}
+	for _, text := range []string{"tomorrow", "2030-02-30", "2030-03-31 02:30:00", "20 March 2030"} {
+		_, err := DateFromText(text)
+		if e, ok := err.(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
+			t.Errorf("DateFromText(%q): %v, the generated code fails closed there", text, err)
+		}
+	}
+	for _, text := range []string{"0", ""} {
+		_, err := DateFromText(text)
+		if e, ok := err.(*Exception); !ok || !e.InstanceOf(`Illuminate\Database\QueryException`) {
+			t.Errorf("DateFromText(%q): %v, PHP's database refuses it", text, err)
+		}
+	}
+	if got, err := OptDateFromText(nil); got != nil || err != nil {
+		t.Errorf("OptDateFromText(nil) = %v %v", got, err)
+	}
+}
+
+// <, <=, > and >= in a view as PHP 8 compares (PHP-made: the scratch app's pages/delta view):
+// numbers by value, a numeric string as its number, other text byte by byte, a number next to
+// non-numeric text as its text; a null fails closed.
+func TestViewCompareLikePHP(t *testing.T) {
+	for _, c := range []struct {
+		op   string
+		a, b any
+		want bool
+	}{
+		{">", int64(3), int64(2), true},
+		{">", "10", "9", true},
+		{">=", int64(3), "3", true},
+		{"<", "Seeds of delta", "T", true},
+		{"<", int64(3), "abc", true},
+		{"<", 2.5, int64(3), true},
+		{"<=", "abc", "abd", true},
+		{">", " 7 ", int64(7), false},
+	} {
+		got, err := viewCompare(c.op, c.a, c.b)
+		if err != nil || got != c.want {
+			t.Errorf("%#v %s %#v = %v %v, PHP says %v", c.a, c.op, c.b, got, err, c.want)
+		}
+	}
+	if _, err := viewCompare("<", nil, int64(1)); err == nil {
+		t.Error("null < 1: no error, the view should fail closed")
+	}
+}
+
+// $e->getMessage() of a caught exception (PHP-made: the scratch try/catch app's parent and
+// anything cases): ModelNotFoundException's text; a Go error behind a 500 fails closed.
+func TestExceptionMessageLikePHP(t *testing.T) {
+	e := Caught(ModelNotFound(`App\Models\Packet`, int64(9)))
+	if got, err := ExceptionMessage(e); err != nil || got != `No query results for model [App\Models\Packet] 9` {
+		t.Errorf("getMessage() = %q %v", got, err)
+	}
+	if !e.InstanceOf("RuntimeException") || e.InstanceOf("InvalidArgumentException") {
+		t.Errorf("ModelNotFoundException's chain: %v", e.Classes)
+	}
+	if _, err := ExceptionMessage(Caught(context.Canceled)); err == nil {
+		t.Error("getMessage() of a Go error: no error, it should fail closed")
+	}
+}

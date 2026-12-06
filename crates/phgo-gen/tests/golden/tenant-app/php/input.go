@@ -68,6 +68,15 @@ func ValidatedJSON(r *web.Request, keys []string) Object {
 	return out
 }
 
+// FilterBool is $request->boolean($key) (Laravel 13.45 Illuminate/Support/Traits/
+// InteractsWithData.php boolean: filter_var($this->input($key, false), FILTER_VALIDATE_BOOLEAN))
+// of the input as text (InputText: true as "1", false, null and empty text as none): "1",
+// "true", "on" and "yes" in any case, around PHP's filter blanks, are true; anything else, and
+// no value, is false.
+func FilterBool(v *string) bool {
+	return v != nil && filterBoolean(*v)
+}
+
 // InputValue is data_get($request->input(), $key): dots go into nested arrays.
 func InputValue(r *web.Request, key string) (any, bool) {
 	var current any = Input(r)

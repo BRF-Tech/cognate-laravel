@@ -125,6 +125,24 @@ func NotTranslated() *web.Response {
 	return web.Fail(&Exception{Classes: []string{NotTranslatedClass}, Message: "Not Implemented", Status: http.StatusNotImplemented})
 }
 
+// NotTranslatedHere is the error of a path of a translated body the generated code doesn't
+// translate (Phrust's runtime gaps): Render answers it with 501, as NotTranslated does.
+func NotTranslatedHere(what string) error {
+	return &Exception{Classes: []string{NotTranslatedClass}, Message: what}
+}
+
+// ViewNotFound is FileViewFinder::find()'s InvalidArgumentException for a view name the app
+// doesn't have (Laravel 13.45 Illuminate/View/FileViewFinder.php: "No hint path defined for
+// [ns]." for a namespace it doesn't know, else "View [name] not found.").
+func ViewNotFound(name string, namespaces ...string) error {
+	message := "View [" + name + "] not found."
+	if ns, _, ok := strings.Cut(name, "::"); ok && !slices.Contains(namespaces, ns) {
+		message = "No hint path defined for [" + ns + "]."
+	}
+
+	return Thrown(message, "InvalidArgumentException", "LogicException", "Exception", "Throwable")
+}
+
 // ModelNotFound is Eloquent's ModelNotFoundException::setModel($class, [$key]):
 // "No query results for model [App\Models\Note] 7", or "... [App\Models\Note]." without a key.
 func ModelNotFound(class string, key any) *Exception {
@@ -180,6 +198,18 @@ func Caught(err error) *Exception {
 	}
 
 	return &Exception{Classes: ErrorClasses, Message: "Server Error", Cause: err}
+}
+
+// ExceptionMessage is $e->getMessage() of a caught exception: the message PHP's exception
+// carries. An error the generated code doesn't raise as PHP's (Caught's "Server Error" around a
+// Go error, such as the database's, whose PHP message would be the driver's text) fails closed
+// (NotTranslatedHere, a 501).
+func ExceptionMessage(e *Exception) (string, error) {
+	if e.Cause != nil {
+		return "", NotTranslatedHere("getMessage() of an error the generated code doesn't raise as PHP's")
+	}
+
+	return e.Message, nil
 }
 
 // Of is the PHP view of the error a request ended with, after Laravel's
