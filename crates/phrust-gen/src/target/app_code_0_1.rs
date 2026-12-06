@@ -29,6 +29,8 @@ const FALLIBLE: &[&str] = &[
     "decrypt",
     "decrypt_opt",
     "text_int_key",
+    "where_opt_text",
+    "where_opt_int",
     "date_from_text",
     "opt_date_from_text",
     "date_cast_from_text",
@@ -1297,9 +1299,11 @@ fn query(q: &AppQuery) -> String {
                 } else {
                     "is_not_in"
                 };
+                // Through the column's expression: PHP binds a null in the list as NULL, which
+                // the typed `is_in` of a NOT NULL column can't take (also below).
                 let _ = write!(
                     s,
-                    ".filter({m}::{f}.{method}(crate::php::text_list({})?))",
+                    ".filter({m}::{f}.expr().{method}(crate::php::text_list({})?))",
                     expr(v)
                 );
             }
@@ -1313,14 +1317,14 @@ fn query(q: &AppQuery) -> String {
                 let list = format!("crate::php::int_list({})?", expr(v));
                 let list = match &op[op.len() - 3..] {
                     "i32" => format!(
-                        "{list}.into_iter().map(crate::php::to_i32).collect::<laravel::Result<Vec<i32>>>()?"
+                        "{list}.into_iter().map(|v| v.map(crate::php::to_i32).transpose()).collect::<laravel::Result<Vec<Option<i32>>>>()?"
                     ),
                     "i16" => format!(
-                        "{list}.into_iter().map(crate::php::to_i16).collect::<laravel::Result<Vec<i16>>>()?"
+                        "{list}.into_iter().map(|v| v.map(crate::php::to_i16).transpose()).collect::<laravel::Result<Vec<Option<i16>>>>()?"
                     ),
                     _ => list,
                 };
-                let _ = write!(s, ".filter({m}::{f}.{method}({list}))");
+                let _ = write!(s, ".filter({m}::{f}.expr().{method}({list}))");
             }
             "eq_raw" => {
                 let _ = write!(s, ".filter({m}::{f}.eq({}))", top(v));

@@ -6869,12 +6869,14 @@ impl T<'_, '_> {
                     })),
                     false,
                 ),
+                // An array value: bound as PHP binds it (`crate::php::where_opt_*`: null is
+                // `whereNull()`, a bool 1 or 0, a number its text, an array 501).
                 Ty::Json if matches!(want, Ty::Str | Ty::Int) => (
                     E::App(Box::new(AppE::Php {
                         op: if want == Ty::Str {
-                            "json_key_text"
+                            "where_opt_text"
                         } else {
-                            "json_key_int"
+                            "where_opt_int"
                         },
                         args: vec![x],
                     })),

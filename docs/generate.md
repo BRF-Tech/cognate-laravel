@@ -1340,7 +1340,10 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   (`$order->customer?->country`) run the query where PHP loads them lazily. A model pinned to a connection (`getConnectionName()` returning a constant or
   `config(..)`) is queried on it. A value is converted into its column's exact type (`i32`
   columns, `Option`, PHP's `encrypted` cast with the app key); an optional value compared with a
-  NOT NULL column matches no row, as PHP's `where(col, null)`. A model's observers run with its
+  NOT NULL column matches no row, as PHP's `where(col, null)`. An array value in a `where`, a
+  `whereIn`/`whereNotIn` list or a write is bound as PHP binds it (`Connection::prepareBindings()`):
+  a null as `NULL` (a `whereNotIn` list that holds one matches no row), a bool as 1 or 0, a number
+  as its text; an array in a `where` answers 501. A model's observers run with its
   writes ([below](#transactions-jobs-and-model-events)).
 - **PHP's values** (`src/php.rs`): `in_array` (strict and not), `empty`, `(int)` and `(string)` of
   array values, `??` with any default (`?? collect()` on a list of models), `+` on arrays,

@@ -534,9 +534,11 @@ pub fn to_uuid(v: String) -> laravel::Result<laravel::str::Uuid> {
 
 const QUERY_EXCEPTION: &[&str] = &["Illuminate\\Database\\QueryException", "PDOException", "RuntimeException", "Exception", "Throwable"];
 
-/// An array value PHP binds to an integer column: PDO sends an integer as one and anything else
-/// as text (`(string)`), which the database reads; a value it can't read as an integer is the
-/// database's error, PHP's `QueryException`. `null` is SQL's `NULL`.
+/// An array value PHP binds to an integer column. `Connection::prepareBindings()` turns a bool into
+/// the integer 1 or 0 (Laravel 13.45 `Connection.php:778-794`); then PDO sends an integer as one
+/// and anything else as text (`(string)`, `bindValues()` `:757-770`), which the database reads; a
+/// value it can't read as an integer is the database's error, PHP's `QueryException`. `null` is
+/// SQL's `NULL`.
 pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {
     let bad = |what: String| error(QUERY_EXCEPTION, format!("SQLSTATE[22P02]: invalid input syntax for type bigint: \"{what}\""));
     match v {
@@ -550,7 +552,7 @@ pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {
         },
         Value::String(s) => s.trim().parse::<i64>().map(Some).map_err(|_| bad(s)),
         Value::Bool(true) => Ok(Some(1)),
-        Value::Bool(false) => Err(bad(String::new())),
+        Value::Bool(false) => Ok(Some(0)),
         Value::Array(_) | Value::Object(_) => Err(error(&["ErrorException", "Exception", "Throwable"], "Array to string conversion".to_owned())),
     }
 }
@@ -560,11 +562,13 @@ pub fn bind_int(v: Value) -> laravel::Result<i64> {
     bind_opt_int(v)?.ok_or_else(|| error(QUERY_EXCEPTION, "SQLSTATE[23502]: Not null violation".to_owned()))
 }
 
-/// An array value PHP binds to a text column: PHP's `(string)` of it, `null` as SQL's `NULL`, an
-/// array PHP's "Array to string conversion".
+/// An array value PHP binds to a text column: a bool as the integer 1 or 0
+/// (`Connection::prepareBindings()`, as in [`bind_opt_int`]), anything else as PHP's `(string)`,
+/// `null` as SQL's `NULL`, an array PHP's "Array to string conversion".
 pub fn bind_opt_text(v: Value) -> laravel::Result<Option<String>> {
     match v {
         Value::Null => Ok(None),
+        Value::Bool(b) => Ok(Some(if b { "1" } else { "0" }.to_owned())),
         Value::Array(_) | Value::Object(_) => Err(error(&["ErrorException", "Exception", "Throwable"], "Array to string conversion".to_owned())),
         other => Ok(Some(json_text(other))),
     }
@@ -807,12 +811,24 @@ pub fn json_key_text(v: Value) -> Option<String> {
     }
 }
 
-/// An array value used as an integer key.
-pub fn json_key_int(v: Value) -> Option<i64> {
+/// The value of `where($col, $value)`, `whereKey()` or `find()` on a text column when it is an
+/// array value (request input, a decoded array), bound as `Query\Builder::where()` binds it:
+/// `null` is its `whereNull()` (`None`; Laravel 13.45 `Query/Builder.php:988-990`), any other
+/// scalar as [`bind_opt_text`] binds it (`:1025-1027`). An array answers 501: `where()` binds its
+/// first value after `Arr::flatten()` (`flattenValue()`, `:4824-4827`) and `find()` turns it into
+/// `whereIn()`; neither is translated.
+pub fn where_opt_text(v: Value) -> laravel::Result<Option<String>> {
     match v {
-        Value::Number(n) => n.as_i64(),
-        Value::String(s) => s.parse().ok(),
-        _ => None,
+        Value::Array(_) | Value::Object(_) => Err(laravel::abort(501)),
+        other => bind_opt_text(other),
+    }
+}
+
+/// [`where_opt_text`] on an integer column: the value as [`bind_opt_int`] binds it.
+pub fn where_opt_int(v: Value) -> laravel::Result<Option<i64>> {
+    match v {
+        Value::Array(_) | Value::Object(_) => Err(laravel::abort(501)),
+        other => bind_opt_int(other),
     }
 }
 
@@ -1631,6 +1647,51 @@ mod tests {
         assert_eq!(php_json_encode(&json!([1.0, 1e25, 0.1, -0.0, 1e-7])), "[1,1.0e+25,0.1,-0,1.0e-7]");
         assert_eq!(float_text(0.1 + 0.2), "0.3");
         assert_eq!(float_export(1e25), "1.0E+25");
+    }
+
+    #[test]
+    fn values_bind_like_php() {
+        use serde_json::json;
+        let some = |s: &str| Some(s.to_owned());
+        // `Connection::prepareBindings`, then PDO: null stays NULL, a bool is 1 or 0, a number
+        // its `(string)` (`precision=14`), text the database reads as an integer or its error.
+        assert_eq!(bind_opt_text(json!(false)).unwrap(), some("0"));
+        assert_eq!(bind_opt_text(json!(true)).unwrap(), some("1"));
+        assert_eq!(bind_opt_text(json!(2.0)).unwrap(), some("2"));
+        assert_eq!(bind_opt_text(json!(null)).unwrap(), None);
+        assert_eq!(bind_opt_int(json!(false)).unwrap(), Some(0));
+        assert_eq!(bind_opt_int(json!(true)).unwrap(), Some(1));
+        assert_eq!(bind_opt_int(json!(10.0)).unwrap(), Some(10));
+        assert_eq!(bind_opt_int(json!(" 7 ")).unwrap(), Some(7));
+        assert!(bind_opt_int(json!(2.5)).is_err());
+        assert!(bind_opt_int(json!("x")).is_err());
+        assert_eq!(bind_int(json!(false)).unwrap(), 0);
+        // `whereIn()` / `whereNotIn()` lists: each value as above.
+        assert_eq!(
+            text_list(json!(["A", null, true, false, 7, 2.0, 1.5])).unwrap(),
+            vec![some("A"), None, some("1"), some("0"), some("7"), some("2"), some("1.5")]
+        );
+        assert_eq!(text_list(json!([null])).unwrap(), vec![None]);
+        assert_eq!(text_list(json!([])).unwrap(), Vec::<Option<String>>::new());
+        assert_eq!(
+            int_list(json!([6, null, true, false, 10.0, "4"])).unwrap(),
+            vec![Some(6), None, Some(1), Some(0), Some(10), Some(4)]
+        );
+        assert!(int_list(json!(["x"])).is_err());
+        // A list in the list: `InvalidArgumentException` when a one-level flatten changes the
+        // count, the array's binding error otherwise; a value that isn't a list is an error too.
+        assert!(text_list(json!([["A", "B"]])).is_err());
+        assert!(text_list(json!([[]])).is_err());
+        assert!(text_list(json!([["A"]])).is_err());
+        assert!(text_list(json!("A")).is_err());
+        assert!(int_list(json!([[6, 10]])).is_err());
+        // `where()`: null is `whereNull()`, a scalar binds as above, an array answers 501.
+        assert_eq!(where_opt_text(json!(true)).unwrap(), some("1"));
+        assert_eq!(where_opt_text(json!(null)).unwrap(), None);
+        assert_eq!(where_opt_int(json!(true)).unwrap(), Some(1));
+        assert!(where_opt_int(json!("x")).is_err());
+        assert!(where_opt_text(json!(["A"])).is_err());
+        assert!(where_opt_int(json!([6])).is_err());
     }
 
     #[test]

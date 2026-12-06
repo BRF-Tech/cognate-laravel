@@ -84,6 +84,11 @@
 //!   abort(..)`, `abort_if()`), hold, read with `?->`, pass to another method and test as a
 //!   condition; and a response returned after the method starts a stancl/tenancy tenant,
 //!   which a middleware reads after `$next` and a caller writes in after the call.
+//! - `kiln-app` (F13, PostgreSQL): the differential-test fixture of `whereIn()` and
+//!   `whereNotIn()` on a text column (`php/tests/fixtures/kiln-app`), each value of the list bound
+//!   as PHP binds it: a null as `NULL` (a `not in` list that holds one matches no row), a bool as
+//!   1 or 0, a whole float as its string, a list in the list an error; read with `count()` and
+//!   written with `update()`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -114,6 +119,7 @@ const FIXTURES: &[&str] = &[
     "garden-app",
     "apiary-app",
     "herbarium-app",
+    "kiln-app",
 ];
 
 fn root() -> PathBuf {
@@ -152,6 +158,10 @@ fn options(fixture: &str) -> Options {
         "herbarium-app" => (
             root().join("../../php/tests/fixtures/herbarium-app"),
             "herbarium-fixture-rust",
+        ),
+        "kiln-app" => (
+            root().join("../../php/tests/fixtures/kiln-app"),
+            "kiln-fixture-rust",
         ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };

@@ -78,8 +78,8 @@ pub(crate) async fn run(
         }
     }
     let on_show = serde_json::json!([("978-0-11".to_owned()), ("978-0-22".to_owned())]);
-    let _ = Volume::query().filter(Volume::isbn.is_not_in(crate::php::text_list(on_show.clone())?)).update_values(laravel::db::Values::new().set(Volume::listed.name(), false).set(Volume::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await? as i64;
-    let _ = Volume::query().filter(Volume::isbn.is_in(crate::php::text_list(on_show.clone())?)).update_values(laravel::db::Values::new().set(Volume::listed.name(), true).set(Volume::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await? as i64;
+    let _ = Volume::query().filter(Volume::isbn.expr().is_not_in(crate::php::text_list(on_show.clone())?)).update_values(laravel::db::Values::new().set(Volume::listed.name(), false).set(Volume::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await? as i64;
+    let _ = Volume::query().filter(Volume::isbn.expr().is_in(crate::php::text_list(on_show.clone())?)).update_values(laravel::db::Values::new().set(Volume::listed.name(), true).set(Volume::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await? as i64;
     let _ = crate::app_code::branch_format_assign_all(branch.id).await?;
     out.line(Some("info"), &format!("Reading room open: {} volumes listed", (Volume::query().filter(Volume::listed.eq(true)).count().await? as i64)));
     Ok(0)

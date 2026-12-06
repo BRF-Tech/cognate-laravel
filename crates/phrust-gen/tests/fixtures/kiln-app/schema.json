@@ -1,0 +1,74 @@
+{
+  "schema": "phrust.db-schema/1",
+  "driver": "pgsql",
+  "schemas": [
+    "public"
+  ],
+  "tables": [
+    {
+      "schema": "public",
+      "name": "glazes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('glazes_id_seq'::regclass)"
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "batch",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "cone",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "retired",
+          "type": "boolean",
+          "nullable": false,
+          "auto_increment": false,
+          "default": "false"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "glazes_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}
