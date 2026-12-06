@@ -1,0 +1,34 @@
+{
+  "producer": {
+    "side": "go",
+    "framework": "laravel-go",
+    "version": "0.2.0",
+    "runtime": "go1.27.4"
+  },
+  "cookies": [
+    {
+      "name": "theme",
+      "value": "dark",
+      "key": "current",
+      "set_cookie": "theme=eyJpdiI6IkxzbFp4L3lXazFySnlEdFFVdU55VXc9PSIsInZhbHVlIjoidVRnWGFGeXk3T3k1VjdlL1hiT2FyQ2RhTjJvMCtlU0hVUUxaS0F3bmJYNDZmaUZGV0lodVlBSDVlZUo1c3N0TiIsIm1hYyI6ImUwMWYxY2ViNjk0MTNhNDRiNDI3YWU0NGI1MTA4MDk2YTEzODgyYWUzNTk3MzZmNThlZjJhYTc4MzI3ZTUzMDYiLCJ0YWciOiIifQ%3D%3D; Path=/; HttpOnly; SameSite=Lax"
+    },
+    {
+      "name": "locale",
+      "value": "tr-TR ğüşıöç İĞÜŞÖÇ",
+      "key": "current",
+      "set_cookie": "locale=eyJpdiI6IkgrOW9TckYwSmFTMW1xL2ppK0NnSnc9PSIsInZhbHVlIjoiNm5weFovU0JiSXB0cFFsYmlyTUwwc3VJa3dhYnEybnJIZGZTVm0zalUzWDY0NHl5elZZdUU0d1AzU1JHdlhtRmR6L1owU2NQRU5LQTZvZHVpNTE1MWUzWW85NlQwcUF0ZHNrSGp2RjdZUHM9IiwibWFjIjoiNWE1YzNkMWFmNzg1NTM2NjJlOWU1MzU2NTUyNWJkNWI2NTliYjU0YWY5OGNmNzhlN2M0NjIyODUyYWE0MzE3ZCIsInRhZyI6IiJ9; Path=/; HttpOnly; SameSite=Lax"
+    },
+    {
+      "name": "theme",
+      "value": "dark",
+      "key": "previous",
+      "set_cookie": "theme=eyJpdiI6IkVkcWUrdlYreStTTldDMC9HTFZ3dGc9PSIsInZhbHVlIjoidTVJdTdrVEREUUZxSFRNaUxDbmVXelNEZEpoUm13dlZMSnZtcW9BUTh3V1JVeVFmaW1OUCtvQ1Z3M1lYTzJPbCIsIm1hYyI6IjEyY2I0NTlmMWQyMDU0ODcyNjBmYjU4MDVmN2Q0Y2NkYzhiMDQxODJmMjIxYzFmYWE1M2MyNDFkZmJkMzYxZjQiLCJ0YWciOiIifQ%3D%3D; Path=/; HttpOnly; SameSite=Lax"
+    },
+    {
+      "name": "locale",
+      "value": "tr-TR ğüşıöç İĞÜŞÖÇ",
+      "key": "previous",
+      "set_cookie": "locale=eyJpdiI6ImRWeGVOZW4vVDNiZGxmTmhTemEvZGc9PSIsInZhbHVlIjoib3BSSURmaFViT1N6YXhWbGd6aW1qQTZsZHN6Qy9ibkZvZHF5Tll6MWREeFBKZU5UZU9vR3BRbkl1Q3VkOXVnR2E1b2lEQXArb2wyb2o4cDRTU0pqMS9nWWVibThFOURzWnNHSzRKeUV4QzQ9IiwibWFjIjoiNmYxMDAxMGYxNjgxNmUwZjFjMzMxZDkyZDc5MTAyMDllZmU5YTRkYjdjOWVlNzQyYjY0ODM2ZGNlOWRlNjM3MSIsInRhZyI6IiJ9; Path=/; HttpOnly; SameSite=Lax"
+    }
+  ]
+}

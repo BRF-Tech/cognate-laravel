@@ -1,0 +1,17 @@
+[package]
+name = "phgo-gen"
+description = "Phgo for Laravel: the Laravel Go target of Phrust's deterministic generators (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+phrust-gen.workspace = true
+# Phgo's own review entries and the review file it rewrites.
+serde_json.workspace = true

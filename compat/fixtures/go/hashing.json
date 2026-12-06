@@ -1,0 +1,38 @@
+{
+  "producer": {
+    "side": "go",
+    "framework": "laravel-go",
+    "version": "0.2.0",
+    "runtime": "go1.27.4"
+  },
+  "hashes": [
+    {
+      "name": "bcrypt-12",
+      "algorithm": "bcrypt",
+      "rounds": 12,
+      "password": "correct horse battery staple",
+      "hash": "$2y$12$1GscCLDSvO/cmLuL7.fAfOW9iTSDc7GgMRc0ggNswESPWYWKQyOf2"
+    },
+    {
+      "name": "bcrypt-12-unicode",
+      "algorithm": "bcrypt",
+      "rounds": 12,
+      "password": "Türkçe parola ğüşıöç",
+      "hash": "$2y$12$39GmFIuhWRBsItA55G0neuqhFItVjLbBi.cReJGsk2Ib4E6/h8vpK"
+    },
+    {
+      "name": "bcrypt-10",
+      "algorithm": "bcrypt",
+      "rounds": 10,
+      "password": "correct horse battery staple",
+      "hash": "$2y$10$Jj7gJNiPvkvTC37zryVYHe5oGTmCu8bi194h6qN2Nh5KsWzIZjxM6"
+    },
+    {
+      "name": "x-crypto-bcrypt-2a",
+      "algorithm": "bcrypt",
+      "rounds": 10,
+      "password": "correct horse battery staple",
+      "hash": "$2a$10$lUPoCKUQF2xEOW0gWfpUb.2YYmfQXpxmaATIoVuNsVh3NiMNP6lBG"
+    }
+  ]
+}
