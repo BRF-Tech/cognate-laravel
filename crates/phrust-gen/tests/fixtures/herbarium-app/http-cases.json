@@ -1,0 +1,141 @@
+{
+  "about": "What PHP (Laravel 13, stancl/tenancy 3, PostgreSQL, APP_DEBUG=false) answers and writes for php/tests/fixtures/herbarium-app's routes, from the state its feature tests set up (tests/Feature/HerbariumTest.php asserts the same, bodies byte for byte). Every request sends Accept: application/json. JSON bodies are byte-exact: a handler's response()->json() with json_encode flags 0, an exception's (abort()) with JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES (Illuminate\\Foundation\\Exceptions\\Handler::prepareJsonResponse); every answer's Content-Type is application/json. The generated Rust app must answer and write the same for `cases`; the routes under `gaps_php_answers` are not_yet gaps the golden report names (the Rust app answers 501), with PHP's answers, which the feature tests assert too.",
+  "state": {
+    "public.tenants": [
+      {
+        "id": "sample",
+        "data": "{}"
+      }
+    ],
+    "tenant_sample.specimens": [
+      {
+        "id": 1,
+        "taxon": "OSM"
+      },
+      {
+        "id": 2,
+        "taxon": "DRO"
+      }
+    ],
+    "tenant_sample.lookups": []
+  },
+  "cases": [
+    {
+      "request": "GET /api/taxa/osm",
+      "shape": "$taxon = $this->resolveTaxon($code); (a private method returning ?Taxon, a services class's static finder) if ($taxon === null) { abort(404, '..'); } then $taxon->code, ->binomial(), ->isFern()",
+      "status": 200,
+      "body": "{\"code\":\"OSM\",\"name\":\"Osmunda regalis\",\"fern\":true}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/DRO",
+      "shape": "the same, the code upper case in the path",
+      "status": 200,
+      "body": "{\"code\":\"DRO\",\"name\":\"Drosera rotundifolia\",\"fern\":false}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/xyz",
+      "shape": "the same, null: abort(404, 'No such taxon.')",
+      "status": 404,
+      "body": "{\n    \"message\": \"No such taxon.\"\n}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/lin/peek",
+      "shape": "the nullable held as it is: $taxon !== null, $taxon?->binomial()",
+      "status": 200,
+      "body": "{\"known\":true,\"name\":\"Linnaea borealis\"}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/xyz/peek",
+      "shape": "the same, null",
+      "status": 200,
+      "body": "{\"known\":false,\"name\":null}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/osm/loan/3",
+      "shape": "abort_if($taxon === null, 404), then the object passed to another private method, allowed(Taxon $taxon, int $sheets), which calls its method",
+      "status": 200,
+      "body": "{\"code\":\"OSM\",\"sheets\":2}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/lin/loan/9",
+      "shape": "the same, the limit of a taxon that isn't a fern",
+      "status": 200,
+      "body": "{\"code\":\"LIN\",\"sheets\":5}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/dro/loan/1",
+      "shape": "the same, under the limit",
+      "status": 200,
+      "body": "{\"code\":\"DRO\",\"sheets\":1}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/taxa/xyz/loan/1",
+      "shape": "the same, null: abort_if(.., 404) without a message",
+      "status": 404,
+      "body": "{\n    \"message\": \"\"\n}",
+      "database": "unchanged"
+    },
+    {
+      "request": "POST /api/herbaria/sample/shelf",
+      "shape": "$response = $this->openShelf($herbarium); Lookup::create(['page' => 'shelf']); return $response;",
+      "status": 200,
+      "body": "{\"herbarium\":\"sample\",\"specimens\":2}",
+      "database": "tenant_sample.lookups: one row inserted (page 'shelf', created_at and updated_at the request's time); the central schema has no lookups table"
+    },
+    {
+      "request": "POST /api/herbaria/missing/shelf",
+      "shape": "the same, an unknown herbarium",
+      "status": 404,
+      "body": "{\n    \"message\": \"\"\n}",
+      "database": "unchanged"
+    }
+  ],
+  "gaps_php_answers": [
+    {
+      "request": "GET /api/taxa/osm/badge",
+      "shape": "the nullable object as a condition, if ($taxon): an object is true",
+      "status": 200,
+      "body": "{\"badge\":\"listed\"}",
+      "database": "unchanged",
+      "gap": "the handler's `if ($taxon)` on the nullable object: \"condition that isn't a boolean\" (app/Http/Controllers/TaxonController.php:52); the route answers 501"
+    },
+    {
+      "request": "GET /api/taxa/xyz/badge",
+      "shape": "the same, null is false",
+      "status": 200,
+      "body": "{\"badge\":\"unlisted\"}",
+      "database": "unchanged",
+      "gap": "the handler's `if ($taxon)` on the nullable object: \"condition that isn't a boolean\" (app/Http/Controllers/TaxonController.php:52); the route answers 501"
+    },
+    {
+      "request": "GET /api/herbaria/sample/shelf",
+      "shape": "return $this->openShelf($herbarium); (a private method that finds the herbarium, calls tenancy()->initialize() and returns response()->json([..])), behind the StampHerbarium middleware, which reads tenancy()->initialized after $next",
+      "status": 200,
+      "headers": {
+        "X-Herbarium": "tenant"
+      },
+      "body": "{\"herbarium\":\"sample\",\"specimens\":2}",
+      "database": "unchanged",
+      "gap": "the route's middleware StampHerbarium is a stub that answers 501 (\"the app's own middleware: middleware bodies aren't translated yet\"; its `tenancy()->initialized` after `$next` is \"stancl/tenancy's tenant after `$next`\", app/Http/Middleware/StampHerbarium.php:21)"
+    },
+    {
+      "request": "GET /api/herbaria/missing/shelf",
+      "shape": "the same, an unknown herbarium: the method's abort_if(.. === null, 404) before initialize(); the middleware gets the rendered 404",
+      "status": 404,
+      "headers": {
+        "X-Herbarium": "central"
+      },
+      "body": "{\n    \"message\": \"\"\n}",
+      "database": "unchanged",
+      "gap": "the route's middleware StampHerbarium is a stub that answers 501 (\"the app's own middleware: middleware bodies aren't translated yet\"; its `tenancy()->initialized` after `$next` is \"stancl/tenancy's tenant after `$next`\", app/Http/Middleware/StampHerbarium.php:21)"
+    }
+  ]
+}

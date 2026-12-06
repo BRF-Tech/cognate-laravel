@@ -78,6 +78,12 @@
 //!   write after the call, to a table the central schema has too and to one only the tenant
 //!   has; two methods deep), and the calls the targets can't follow with the tenant are gaps (in
 //!   a transaction's and a central() callback, a `try`, an `if` that goes on).
+//! - `herbarium-app` (PostgreSQL): the differential-test fixture of what the app's own
+//!   methods return to a handler (`php/tests/fixtures/herbarium-app`): a nullable value
+//!   object from a services class's static finder that the handlers narrow (`if (.. === null)
+//!   abort(..)`, `abort_if()`), hold, read with `?->`, pass to another method and test as a
+//!   condition; and a response returned after the method starts a stancl/tenancy tenant,
+//!   which a middleware reads after `$next` and a caller writes in after the call.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -107,6 +113,7 @@ const FIXTURES: &[&str] = &[
     "marina-app",
     "garden-app",
     "apiary-app",
+    "herbarium-app",
 ];
 
 fn root() -> PathBuf {
@@ -141,6 +148,10 @@ fn options(fixture: &str) -> Options {
         "apiary-app" => (
             root().join("../../php/tests/fixtures/apiary-app"),
             "apiary-fixture-rust",
+        ),
+        "herbarium-app" => (
+            root().join("../../php/tests/fixtures/herbarium-app"),
+            "herbarium-fixture-rust",
         ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
