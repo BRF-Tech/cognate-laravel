@@ -14,6 +14,7 @@ pub mod models;
 pub mod php_rt;
 pub mod policies;
 pub mod clock;
+pub mod cognate;
 pub mod errors;
 pub mod php;
 pub mod php_session;

@@ -13,7 +13,7 @@ import (
 // Bare registers the routes in no middleware group.
 func Bare(route *routing.Router, _ *config.Config) {
 	// GET|HEAD storage/{path} (Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111))
-	route.Get("/storage/{path...}", php.Params(handlers.StorageServeLocal, "path")).Name("storage.local")
+	route.Get("/storage/{path...}", php.Params(handlers.StorageServeLocal, "path")).Middleware(php.RouteCheck).Name("storage.local")
 	// PUT storage/{path} (Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119))
-	route.Put("/storage/{path...}", php.Params(handlers.StorageReceiveLocal, "path")).Middleware(php.RawBody).Name("storage.local.upload")
+	route.Put("/storage/{path...}", php.Params(handlers.StorageReceiveLocal, "path")).Middleware(php.RouteCheck, php.RawBody).Name("storage.local.upload")
 }

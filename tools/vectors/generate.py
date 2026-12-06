@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The shared signing and matching test vectors, generated independently of the code under test.
 
-    python3 tools/vectors/generate.py            check: both vector files are what this writes
+    python3 tools/vectors/generate.py            check: the files are what this writes
     python3 tools/vectors/generate.py --write    write them
 
 It writes php/tests/fixtures/bridge-vectors.json and php/tests/fixtures/connector-vectors.json,
-which the PHP, Rust and Go suites read. It uses only Python's standard library (hmac, hashlib,
+which the PHP, Rust and Go suites read, and the copy of the connector vectors' signing parts in
+the generated apps' route-check tests (TEMPLATE_COPIES). It uses only Python's standard library (hmac, hashlib,
 base64, json) and shares no code with any of them: the signatures follow the formats docs/bridge.md
 and docs/connector.md describe, so a mistake in one implementation can't hide in the vectors. Every
 key, nonce and timestamp in it is a public test value. See README.md.
@@ -59,6 +60,17 @@ def canonical(value):
 def b64url(text):
     """base64url without padding."""
     return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+def route_header(route_id):
+    """A route ID as the X-Cognate-Route value: `%`, bytes below 0x20 and above 0x7e as %XX."""
+    out = []
+    for byte in route_id.encode():
+        if byte == 0x25 or byte < 0x20 or byte > 0x7E:
+            out.append("%%%02X" % byte)
+        else:
+            out.append(chr(byte))
+    return "".join(out)
 
 
 # The bridge's payloads (docs/bridge.md, "Signing").
@@ -236,13 +248,17 @@ def connector():
     signed["digest"] = digest
     signed["signature"] = signature
 
-    def directive(key, status, body):
+    def directive(key, status, body, nonce=NONCE):
         text = canonical(body)
         header = b64url(text)
-        payload = "\n".join([DIRECTIVE_CONTEXT, NONCE, str(status), hashlib.sha256(header.encode()).hexdigest()])
+        payload = "\n".join([DIRECTIVE_CONTEXT, nonce, str(status), hashlib.sha256(header.encode()).hexdigest()])
         return {"status": status, "json": text, "header": header, "signature": sign(key, payload)}
 
+    def mismatch(expected, matched):
+        return {"code": "route_mismatch", "expected": expected, "kind": "error", "matched": matched, "v": 1}
+
     rust_key = derive(APP_KEY, "phrust-bridge/v1/peer/laravel-rust")
+    go_key = derive(APP_KEY, "phrust-bridge/v1/peer/laravel-go")
     bridge_key = derive(APP_KEY, "phrust-bridge/v1")
     signing = {
         "app_key": APP_KEY,
@@ -264,7 +280,37 @@ def connector():
             "error": dict(audience="php", key=bridge_key.hex(),
                           **directive(bridge_key, 409, {"code": "route_mismatch", "expected": "GET|HEAD things/{thing}",
                                                         "kind": "error", "matched": "GET|HEAD things/create", "v": 1})),
+            # A generated app's own route check behind the connector: the route the connector
+            # chose (X-Cognate-Route, as received) against the route the app matched, each as its
+            # header value (route_header below); "" for a header the request didn't carry or a
+            # route the app has none for. Signed with the app's peer key, bound to the
+            # connector's nonce, or to "" when the request carried none.
+            "route_mismatch": [
+                dict(audience="laravel-rust", key=rust_key.hex(), nonce=NONCE,
+                     **directive(rust_key, 409, mismatch("GET|HEAD things/{thing}", "GET|HEAD things/create"))),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE,
+                     **directive(go_key, 409, mismatch("GET|HEAD things/{thing}", "GET|HEAD things/create"))),
+                dict(audience="laravel-rust", key=rust_key.hex(), nonce="",
+                     **directive(rust_key, 409, mismatch("", "GET|HEAD things/create"), nonce="")),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE,
+                     **directive(go_key, 409, mismatch("GET|HEAD caf%C3%A9/{x}", ""))),
+                dict(audience="laravel-go", key=go_key.hex(), nonce="",
+                     **directive(go_key, 409, mismatch("", "GET|HEAD things/create"), nonce="")),
+            ],
         },
+        # X-Cognate-Route: a route ID as a header value. Each byte of its UTF-8 that is `%`, below
+        # 0x20 or above 0x7e is written %XX (upper-case hex); every other byte stays as it is.
+        "route_header": [
+            {"id": id_, "header": route_header(id_)}
+            for id_ in [
+                "GET|HEAD things/{thing}",
+                "GET|HEAD //{account}.example.com/dashboard",
+                "GET|HEAD café/{x}",
+                "GET|HEAD 100%/{x}",
+                "GET|HEAD //bücher.example/{id}",
+                "POST notes\u2028{note}",
+            ]
+        ],
     }
     GH = ["GET", "HEAD"]
 
@@ -407,7 +453,49 @@ def connector():
     return json.dumps(document, ensure_ascii=False, indent=4) + "\n"
 
 
-FILES = [(BRIDGE_FILE, bridge), (CONNECTOR_FILE, connector)]
+# A generated app can't read these files, so the tests of its route check carry a copy of the
+# signing parts it implements (app_key, directive.route_mismatch, route_header), written here
+# into the templates between these markers. phrust-gen's and phgo-gen's tests check it too.
+TEMPLATE_COPIES = [
+    ("crates/phrust-gen/templates/laravel-rust-0.1/cognate.rs", 'const SHARED_VECTORS: &str = r#"', '"#;'),
+    ("crates/phgo-gen/templates/laravel-go-0.2/php/php_test.go", "const cognateSharedVectors = `", "`"),
+]
+
+
+def shared_copy():
+    signing = json.loads(connector())["signing"]
+    lists = [
+        ("route_mismatch", signing["directive"]["route_mismatch"]),
+        ("route_header", signing["route_header"]),
+    ]
+    parts = ['"app_key": ' + json.dumps(signing["app_key"])]
+    for name, items in lists:
+        rows = ",\n".join(json.dumps(item, sort_keys=True) for item in items)
+        parts.append('"' + name + '": [\n' + rows + "\n]")
+    return "{\n" + ",\n".join(parts) + "\n}"
+
+
+def template_copy(path, start, end):
+    def make():
+        with open(os.path.join(ROOT, path), encoding="utf-8", newline="") as f:
+            text = f.read()
+        head, found, rest = text.partition(start)
+        if not found:
+            raise SystemExit(path + ": no " + start)
+        _, found, tail = rest.partition(end)
+        if not found:
+            raise SystemExit(path + ": no " + end + " after " + start)
+        copy = shared_copy()
+        if end in copy:
+            raise SystemExit(path + ": the copy holds " + end)
+        return head + start + copy + end + tail
+
+    return make
+
+
+FILES = [(BRIDGE_FILE, bridge), (CONNECTOR_FILE, connector)] + [
+    (path, template_copy(path, start, end)) for path, start, end in TEMPLATE_COPIES
+]
 
 
 def main(argv):

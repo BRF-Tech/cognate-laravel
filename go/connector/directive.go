@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/brf-tech/phgo/go/bridge"
 )
@@ -30,6 +31,49 @@ const (
 	// KindError: the receiver refused the forward (code route_mismatch or table_unknown).
 	KindError = "error"
 )
+
+// RouteHeader is a route ID as the X-Cognate-Route value: each byte of its UTF-8 that is `%`,
+// below 0x20 or above 0x7e is written %XX (upper-case hex), every other byte stays. The generated
+// apps write their own route the same way and compare the two as text.
+func RouteHeader(id string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if c == '%' || c < 0x20 || c > 0x7e {
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&0x0f])
+
+			continue
+		}
+		b.WriteByte(c)
+	}
+
+	return b.String()
+}
+
+// RouteMismatch is the X-Cognate-Directive value and its signature with which a generated app
+// tells the connector it matched another route than the one named in X-Cognate-Route:
+// `{"code":"route_mismatch","expected":...,"kind":"error","matched":...,"v":1}`, both texts always
+// present ("" for a missing header or no route of the app's own), signed with the app's peer
+// key for a 409, bound to nonce ("" when the request carried none).
+func RouteMismatch(key bridge.SigningKey, nonce, expected, matched string) (string, string) {
+	text := `{"code":"route_mismatch","expected":` + jsonText(expected) + `,"kind":"error","matched":` + jsonText(matched) + `,"v":1}`
+	header := base64.RawURLEncoding.EncodeToString([]byte(text))
+
+	return header, key.Sign(DirectivePayload(nonce, http.StatusConflict, header))
+}
+
+// jsonText is s as a JSON string, as the other implementations write it: no HTML escaping.
+func jsonText(s string) string {
+	var b strings.Builder
+	encoder := json.NewEncoder(&b)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(s)
+
+	return strings.TrimSuffix(b.String(), "\n")
+}
 
 // DirectivePayload is what a directive's signature signs: the context, the forward's nonce, the
 // status and the SHA-256 of the X-Cognate-Directive header's value, one per line.

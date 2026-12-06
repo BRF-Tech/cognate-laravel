@@ -29,6 +29,17 @@ pub fn configure() -> ApplicationBuilder {
                 middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));
             }
         })
+        // The connector's route check: this app's match must be the route the connector named
+        // (X-Cognate-Route; src/cognate.rs), before sessions and everything else.
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::cognate::route_claim);
+            middleware.web(|web| {
+                web.prepend(crate::cognate::route_check);
+            });
+            middleware.api(|api| {
+                api.prepend(crate::cognate::route_check);
+            });
+        })
         // Laravel's HTML error pages (src/errors.rs).
         .with_errors(|errors, _| {
             errors.respond(crate::errors::respond);

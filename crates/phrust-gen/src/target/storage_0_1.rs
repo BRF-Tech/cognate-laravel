@@ -13,18 +13,11 @@ use crate::names::string_literal as lit;
 
 const RUNTIME: &str = include_str!("../../templates/laravel-rust-0.1/storage.rs");
 
-/// The hashing crates (already in laravel-rust's dependency tree): `hex` and `sha2` for
-/// `hash('sha256', ..)` in a translated body, and `hmac` too for the served disks' URL
-/// signatures. Each appears once in `Cargo.toml` whichever needs it.
-pub fn hash_dependencies(sha256: bool, disks: bool) -> &'static str {
-    match (sha256, disks) {
-        (_, true) => {
-            "# Served disks (src/http/handlers/storage.rs): PHP's URL signatures, HMAC-SHA256 in hex.\nhex = \"0.4\"\nhmac = \"0.13\"\nsha2 = \"0.11\"\n"
-        }
-        (true, false) => "hex = \"0.4\"\nsha2 = \"0.11\"\n",
-        (false, false) => "",
-    }
-}
+/// The hashing crates in every app's `Cargo.toml`, pinned to the versions laravel-rust's own tree
+/// locks (no second copy of any): src/cognate.rs signs the route check's answer (HMAC-SHA256,
+/// base64), and `hash('sha256', ..)` in a translated body and the served disks' URL signatures
+/// use them too.
+pub const HASH_DEPENDENCIES: &str = "# src/cognate.rs (the route check's signed answer), `hash('sha256', ..)` and the served\n# disks' URL signatures (src/http/handlers/storage.rs): the versions laravel-rust's tree locks.\nbase64 = \"=0.23.1\"\nhex = \"=0.4.3\"\nhmac = \"=0.13.0\"\nsha2 = \"=0.11.3\"\n";
 
 pub fn module(app: &App) -> String {
     let mut s = format!(

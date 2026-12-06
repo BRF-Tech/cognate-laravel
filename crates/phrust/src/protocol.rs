@@ -109,6 +109,9 @@ pub const HEADER_COGNATE_REPLAYABLE: &str = "x-cognate-replayable";
 pub const HEADER_COGNATE_DIRECTIVE: &str = "x-cognate-directive";
 /// The directive's signature ([`directive_payload`]).
 pub const HEADER_COGNATE_DIRECTIVE_SIGNATURE: &str = "x-cognate-directive-signature";
+/// The route the connector chose for the request, as [`route_header`] writes its ID. A generated
+/// app compares it with its own match and answers [`route_mismatch_directive`] when they differ.
+pub const HEADER_COGNATE_ROUTE: &str = "x-cognate-route";
 /// The status a reroute answers with, before the app's handler ran.
 pub const REROUTE_STATUS: u16 = 409;
 /// The reroute directive for a pending PHP flash, as the connector reads it (keys sorted).
@@ -333,6 +336,59 @@ pub fn flash_reroute_directive(
     Ok((header, signature))
 }
 
+/// A route ID as the `X-Cognate-Route` value: each byte of its UTF-8 that is `%`, below 0x20 or
+/// above 0x7e becomes `%XX` (upper-case hex), every other byte stays. The connector writes the
+/// route it chose this way, the generated app its own match, and the two are compared as text.
+#[must_use]
+pub fn route_header(id: &str) -> String {
+    let mut out = String::with_capacity(id.len());
+    for b in id.bytes() {
+        if b == b'%' || !(0x20..=0x7e).contains(&b) {
+            out.push_str(&format!("%{b:02X}"));
+        } else {
+            out.push(char::from(b));
+        }
+    }
+    out
+}
+
+/// The connector's nonce for a request, from its `X-Cognate-Nonce` value: 32 lowercase hex digits,
+/// or `""` when the request carried none (or something else), so an answer bound to it can't pass
+/// for an answer to a request the connector sent.
+#[must_use]
+pub fn connector_nonce(value: Option<&str>) -> &str {
+    match value {
+        Some(n) if n.len() == 32 && n.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) => n,
+        _ => "",
+    }
+}
+
+/// The `X-Cognate-Directive` value and its signature that tell the connector the app matched
+/// another route than the one it chose (`route_mismatch`, an `error` directive the connector
+/// answers with `502` and never replays): `expected` is the `X-Cognate-Route` value as received
+/// (`""` without one), `matched` the app's own route as [`route_header`] writes it (`""` for
+/// none). Signed with `key` (the app's peer key) for an answer of [`REROUTE_STATUS`], bound to
+/// `nonce` ([`connector_nonce`]).
+#[must_use]
+pub fn route_mismatch_directive(
+    key: &SigningKey,
+    nonce: &str,
+    expected: &str,
+    matched: &str,
+) -> (String, String) {
+    let json = serde_json::json!({
+        "code": "route_mismatch",
+        "expected": expected,
+        "kind": "error",
+        "matched": matched,
+        "v": 1,
+    });
+    // serde_json's map is sorted (no preserve_order): the keys are in the connector's order.
+    let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json.to_string());
+    let signature = key.sign(&directive_payload(nonce, REROUTE_STATUS, &header));
+    (header, signature)
+}
+
 /// Encodes a forward envelope for the `X-Phrust-Forward` header.
 #[must_use]
 pub fn encode_envelope(envelope: &serde_json::Value) -> String {
@@ -532,6 +588,63 @@ mod tests {
             flash_reroute_directive(&bridge_key, &nonce).unwrap().1,
             signature
         );
+    }
+
+    #[test]
+    fn route_mismatches_and_route_headers_match_the_shared_vectors() {
+        let vectors = connector_vectors();
+        let app_key = text(&vectors, "/signing/app_key");
+        let list = vectors
+            .pointer("/signing/directive/route_mismatch")
+            .and_then(serde_json::Value::as_array)
+            .expect("the connector's vectors have route_mismatch directives");
+        let mut rust = 0;
+        for d in list {
+            let s = |k: &str| d[k].as_str().unwrap().to_owned();
+            if s("audience") != AUDIENCE_RUST {
+                continue;
+            }
+            rust += 1;
+            let key = SigningKey::peer(&app_key, AUDIENCE_RUST).unwrap();
+            let json: serde_json::Value = serde_json::from_str(&s("json")).unwrap();
+            let (header, signature) = route_mismatch_directive(
+                &key,
+                &s("nonce"),
+                json["expected"].as_str().unwrap(),
+                json["matched"].as_str().unwrap(),
+            );
+            assert_eq!(header, s("header"));
+            assert_eq!(signature, s("signature"));
+            assert_eq!(d["status"].as_u64(), Some(u64::from(REROUTE_STATUS)));
+        }
+        assert!(rust >= 2, "{rust} laravel-rust route_mismatch vectors");
+
+        let headers = vectors
+            .pointer("/signing/route_header")
+            .and_then(serde_json::Value::as_array)
+            .expect("the connector's vectors have route headers");
+        assert!(headers.len() >= 5);
+        for r in headers {
+            assert_eq!(
+                route_header(r["id"].as_str().unwrap()),
+                r["header"].as_str().unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_connector_nonce_binds_an_answer() {
+        let nonce = "00112233445566778899aabbccddeeff";
+        assert_eq!(connector_nonce(Some(nonce)), nonce);
+        for other in [
+            None,
+            Some(""),
+            Some("0011223344556677889AABBCCDDEEFF"),
+            Some("00112233445566778899aabbccddeef"),
+            Some("forged"),
+        ] {
+            assert_eq!(connector_nonce(other), "", "{other:?}");
+        }
     }
 
     #[test]

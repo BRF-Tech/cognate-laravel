@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/brf-tech/phgo/go/bridge"
 )
 
 // appHealth is what the connector knows of an app's health.
@@ -77,9 +79,19 @@ func (c *Connector) probe(ctx context.Context, name string) error {
 		return err
 	}
 	request.Header["User-Agent"] = []string{"cognate-connector health"}
+	if up.healthRoute != "" {
+		request.Header.Set(HeaderRoute, RouteHeader(up.healthRoute))
+		request.Header.Set(HeaderNonce, bridge.NewNonce())
+		request.Header.Set(HeaderReplayable, "0")
+	}
 	response, err := up.transport.RoundTrip(request)
 	if err != nil {
 		return err
+	}
+	// Any HTTP answer is alive; a 409 is the app's route check refusing the probe, which the
+	// operator should know of (once).
+	if response.StatusCode == http.StatusConflict && !up.healthRefused.Swap(true) {
+		c.log.Warn("the health probe was answered 409: the app refuses the route the probe names (or none); it still counts as alive", "app", name, "health", up.app.Health, "route", up.healthRoute)
 	}
 
 	return response.Body.Close()

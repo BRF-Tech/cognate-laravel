@@ -325,6 +325,15 @@ report names the rule: an optional parameter before a required segment, a wildca
 that isn't the last segment, or a `where()` regex Rust's `regex` crate rejects (look-around,
 possessive quantifiers).
 
+**The connector's route check.** Every generated app has `src/cognate.rs`: the PHP route each of
+its routes answers (the dispatchers' choices through generated selection functions) and a check,
+first in the `web` and `api` groups and on every other route, that its match is the route the
+connector named in `X-Cognate-Route`; otherwise an empty `409` with a signed `route_mismatch`
+([connector.md](connector.md#the-generated-apps-route-check)). With `TRUSTED_PROXIES` set the
+app refuses every request without the header with `409`, before routing, whatever it would match
+(the connector's health probe names its route). The answer is signed with the `hmac`, `sha2`, `hex` and `base64` crates, already in
+laravel-rust's dependency tree, which every generated `Cargo.toml` now lists.
+
 **Behind the connector** ([connector.md](connector.md)) the generated app is a plain upstream:
 `src/app.rs` trusts the proxies `TRUSTED_PROXIES` names (comma-separated addresses or CIDRs,
 the connector's), so only the connector names the client in `X-Forwarded-For`, `-Proto` and

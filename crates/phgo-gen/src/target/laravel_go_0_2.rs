@@ -135,6 +135,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go-0.2/php/middleware.go"),
     ),
     (
+        "php/cognate.go",
+        include_str!("../../templates/laravel-go-0.2/php/cognate.go"),
+    ),
+    (
         "php/callbacks.go",
         include_str!("../../templates/laravel-go-0.2/php/callbacks.go"),
     ),
@@ -691,6 +695,7 @@ impl Target for LaravelGo02 {
                 &[],
             ),
         );
+        add("routes/cognate.go", cognate_routes(app));
 
         add(
             "bootstrap/app.go",
@@ -911,6 +916,85 @@ fn route_params(uri: &str) -> Vec<String> {
 }
 
 /// A Phrust (matchit) URI as Laravel Go's pattern: `{*path}` is `{path...}`.
+/// Laravel Go's `routing.join`: a group prefix and a route URI, one leading slash, none trailing.
+fn join_go(prefix: &str, uri: &str) -> String {
+    let joined = format!("{}/{}", prefix.trim_matches('/'), uri.trim_matches('/'));
+    format!("/{}", joined.trim_matches('/'))
+}
+
+/// routes/cognate.go: every route this app registers, under the pattern Laravel Go reports for
+/// it (the API prefix included), with the PHP route it answers (the connector's route ID, from
+/// the same route_id the table compiler writes). A route the Laravel Go target answers no PHP
+/// route on yet (a dispatcher's, which answers 501) has none, so a request named for one of its
+/// PHP routes is a mismatch.
+fn cognate_routes(app: &App) -> String {
+    let api_prefix = app
+        .routes
+        .api_prefix
+        .clone()
+        .unwrap_or_else(|| "/api".to_owned());
+    let mut s = format!(
+        "{HEADER}\npackage routes\n\nimport \"app/php\"\n\n// Cognate is this app's routes for the connector's route check (php/cognate.go).\n"
+    );
+    let mut rows = String::new();
+    let groups: [(&[Route], Option<&str>); 3] = [
+        (&app.routes.web, None),
+        (&app.routes.api, Some(api_prefix.as_str())),
+        (&app.routes.plain, None),
+    ];
+    for (routes, prefix) in groups {
+        for r in routes {
+            let uri = go_uri(&r.uri);
+            let uri = match prefix {
+                Some(p) => join_go(p, &uri),
+                None => uri,
+            };
+            let php = match &r.target {
+                RouteTarget::Handler { .. } => {
+                    phrust_gen::connector::route_id(&r.methods, r.domain.as_deref(), &r.php_uri)
+                }
+                RouteTarget::Dispatch { .. } => String::new(),
+            };
+            let _ = writeln!(
+                rows,
+                "\t{{Methods: []string{{{}}}, URI: {}, Domain: {}, PHP: {}}},",
+                r.methods
+                    .iter()
+                    .map(|m| quote(m))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                quote(&uri),
+                quote(r.domain.as_deref().unwrap_or("")),
+                quote(&php)
+            );
+        }
+    }
+    if let Some(path) = &app.routes.health
+        && app.health.is_some()
+    {
+        let methods = vec!["GET".to_owned(), "HEAD".to_owned()];
+        let _ = writeln!(
+            rows,
+            "\t{{Methods: []string{{\"GET\", \"HEAD\"}}, URI: {}, Domain: \"\", PHP: {}}},",
+            quote(&go_uri(path)),
+            quote(&phrust_gen::connector::route_id(
+                &methods,
+                None,
+                path.trim_start_matches('/')
+            ))
+        );
+    }
+    // gofmt writes an empty list on one line.
+    if rows.is_empty() {
+        s.push_str("var Cognate = []php.CognateRoute{}\n");
+    } else {
+        s.push_str("var Cognate = []php.CognateRoute{\n");
+        s.push_str(&rows);
+        s.push_str("}\n");
+    }
+    s
+}
+
 fn go_uri(uri: &str) -> String {
     let mut out = String::new();
     let mut rest = uri;
@@ -1132,6 +1216,10 @@ fn route_file(
         if receives {
             mw.insert(0, "php.RawBody".to_owned());
         }
+        if func == "Bare" {
+            // No stack runs the connector's route check here: the route does, first.
+            mw.insert(0, "php.RouteCheck".to_owned());
+        }
         if !mw.is_empty() {
             let _ = write!(line, ".Middleware({})", mw.join(", "));
         }
@@ -1174,7 +1262,7 @@ fn route_file(
         let _ = writeln!(body, "\t// Laravel's health page, as PHP renders it.");
         let _ = writeln!(
             body,
-            "\troute.Get({}, php.Params(handlers.{}))",
+            "\troute.Get({}, php.Params(handlers.{})).Middleware(php.RouteCheck)",
             quote(path),
             handlers::function_name("health", h)
         );
@@ -1378,6 +1466,7 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>) -> String {
     );
     s.push_str(&golang::imports(&imports));
     s.push_str("\n// Options is the application's configuration (laravel.Run(bootstrap.Options())).\nfunc Options() laravel.Options {\n");
+    s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if views {
         s.push_str("\tphp.Views = resources.Views\n");
     }
@@ -1456,6 +1545,9 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>) -> String {
         s,
         "// configure reads the settings Laravel Go has no variable for the way PHP reads them:\n// DATABASE_URL from PHP's DB_* names (Laravel Go reads only DATABASE_URL and takes\n// DB_CONNECTION as a named connection, config/database.go:97-113), timestamps written to the\n// second as Eloquent writes them (DB_TIME_PRECISION defaults to microseconds), and the app's\n// time zone (config('app.timezone'); Laravel Go has none).\nfunc configure(cfg *config.Config, env *config.Env) {{\n\tif cfg.Database.URL == \"\" {{\n\t\tcfg.Database.URL = databaseURL(env)\n\t}}\n\tcfg.Database.Default = \"\"\n\tcfg.Database.TimePrecision = time.Second\n"
     );
+    // The connector's route check (php/cognate.go): TRUSTED_PROXIES and the key that signs its
+    // answers.
+    s.push_str("\tphp.SetConnector(env.String(\"TRUSTED_PROXIES\", \"\"), env.String(\"APP_KEY\", \"\"))\n");
     if uses_bridge(app) {
         s.push_str("\tbridgeapp.Setup(env)\n");
     }
@@ -1536,6 +1628,7 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>) -> String {
     } else {
         "middleware.ValidateCSRFToken{Except: []string{\"*\"}}"
     };
+    s.push_str("\t// The connector's route check, first in both stacks (php/cognate.go), and behind the\n\t// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.\n\tm.Global.Prepend(php.RouteClaim)\n\tm.Web.Prepend(php.RouteCheck)\n\tm.API.Prepend(php.RouteCheck)\n\tif proxies := php.TrustedProxies(); len(proxies) > 0 {\n\t\tm.Proxies = proxies\n\t}\n");
     let _ = write!(
         s,
         "\tif php.IsReplayCopy() {{\n\t\t// CSRF verification is off in replay mode (the token cookie is still sent), and a\n\t\t// loopback proxy's forwarding headers reach the shim, which refuses them.\n\t\tm.Replace({csrf})\n\t\tm.Proxies = []string{{\"127.0.0.1\", \"::1\"}}\n\t}}\n}}\n"

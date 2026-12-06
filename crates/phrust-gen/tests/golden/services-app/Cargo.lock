@@ -2998,9 +2998,13 @@ dependencies = [
 name = "services-fixture-rust"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "hex",
+ "hmac",
  "laravel-rust",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

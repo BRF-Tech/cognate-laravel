@@ -252,6 +252,49 @@ In step A a generated Rust app isn't a signed receiver yet: it is a plain upstre
 loopback only and trusts only the connector's address as a proxy (`TRUSTED_PROXIES`), so it
 reads the client from `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`.
 
+### The generated app's route check
+
+PHP checks the route the connector names against its own router. A generated app does the same
+with `X-Cognate-Route`, which the connector sets on every request it sends one (a WebSocket upgrade
+too): the route ID it chose, written as text the apps compare byte for byte (each byte of the ID's
+UTF-8 that is `%`, below 0x20 or above 0x7e becomes `%XX`; `tools/vectors` has examples).
+
+- **Where.** First in the `web` and `api` groups, before sessions, CSRF and PHP's session touch, and
+  as the first middleware of every route outside them. The app finds its own route for the request
+  in a generated table (the PHP route's ID, from the same `route_id` the table compiler writes).
+  On a pattern that serves several PHP routes, the generated dispatcher's selection function
+  decides which one, before any middleware runs; the dispatcher calls the same function to pick
+  its candidate.
+- **The answer.** When the app's route isn't the named one, an empty `409` with a signed
+  `error` directive, `{"code":"route_mismatch","expected":...,"kind":"error","matched":...,"v":1}`
+  (both texts as header values, `""` for none), signed with the app's peer key and bound to the
+  request's `X-Cognate-Nonce`, or to `""` when it carried none. The connector answers `502` and
+  never replays a mismatch to PHP; only a `reroute` is replayed, and the two are told apart by
+  their kind.
+- **Behind the connector.** The app is behind the connector when `TRUSTED_PROXIES` is set: the
+  same switch that makes it trust the connector's forwarding headers. Behind the connector
+  (`TRUSTED_PROXIES` set), a generated app refuses every request that doesn't carry
+  `X-Cognate-Route` with `409`, whatever it matches: the global half of the check does it before
+  routing, so an unmatched path gets the same `409` instead of a `404`. `matched` is empty when
+  the request carries no header (`"expected": ""`, `"matched": ""`): no route is known before
+  routing. Such a request reached the app another way, or the connector lost the header. The
+  connector's own health probe names the table's route for the health path (Laravel's `/up` is a
+  PHP route, so it is in the table). When the table has no route there, the probe goes without
+  the header, the connector logs a warning at start, and the app's `409` still counts as alive
+  (the first one is logged). Outside that mode, no header means no check, as before. A
+  PHP-to-app bridge callback (`phrust::callback_routes`, which no generated app registers) carries
+  no header, so behind the connector it is refused too.
+- **A route the app doesn't check.** A request that names a route but meets no route check (no
+  route of the app matches its path, only another method's does, or the route is one the app
+  registers for itself, such as the bridge's callbacks) is refused too, with `"matched": ""`.
+- **Why the header isn't signed.** The generated app listens on loopback and trusts only the
+  connector; the connector strips every `X-Cognate-*` header a client sends, so a client's copy
+  never reaches an app; a forged header from someone who reaches the app another way only earns
+  that sender a `409`; and behind the connector a missing header is refused, not skipped.
+- **The Laravel Go target** runs the same check (`php/cognate.go`, with `TRUSTED_PROXIES` as its
+  switch and its trusted proxies). Its dispatchers aren't generated yet (they answer `501`), so a
+  request named for one of their PHP routes is a mismatch.
+
 Answers stream back with every `Set-Cookie`. The connector strips signatures and directives
 before the browser sees an answer. Bodies stream; the connector buffers a body only when it may
 have to replay it (a session route owned by a generated app, under `COGNATE_CONNECTOR_REPLAY_MAX_BODY`)
@@ -306,7 +349,9 @@ carries the flash bit at no extra cost.
 - **Package calls** go directly from the calling app to the host app; the table's `apps` are the
   registry.
 - **Health.** The connector probes each app: PHP through the bridge's signed `GET health`, a plain
-  upstream with an HTTP request. After `COGNATE_CONNECTOR_DOWN_AFTER` failed probes an app is down and
+  upstream with a `GET` of its `health` path (naming the table's route for that path in
+  `X-Cognate-Route`, like every request; any HTTP answer is alive) or, without one, a connection
+  to its address. After `COGNATE_CONNECTOR_DOWN_AFTER` failed probes an app is down and
   its routes answer `502` at once, with no failover; a request that can't reach its app is `502`
   too. The connector serves `/_cognate/health` (its table and each app's state) for the web
   server and monitoring.
@@ -441,8 +486,9 @@ upstream. Every app's shim applies them. In replay mode only, the connector adds
   a target with `#`, a path under `index.php` or starting with `//`, and a `POST` whose method
   override can't be read exactly go to PHP; a request target Go's HTTP server can't parse (an
   invalid `%` escape) is Go's own `400`.
-- **WebSockets** go to a generated app's upstream as a tunnel; an `Upgrade` to a PHP-owned route
-  goes as a plain request, as `http_forward` sends it.
+- **WebSockets** go to a generated app's upstream as a tunnel, with the route, a nonce and
+  `X-Cognate-Replayable: 0`; a directive in answer to the upgrade is a `502`. An `Upgrade` to a
+  PHP-owned route goes as a plain request, as `http_forward` sends it.
 - **The flash reroute.** A generated app's session middleware peeks only for a request the
   connector sent and holds whole (`X-Cognate-Nonce`, `X-Cognate-Replayable: 1`) on a route that may
   show the flash; the session touch then reports `flash_pending` without ageing the flash

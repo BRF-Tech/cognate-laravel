@@ -84,6 +84,7 @@ impl Target for LaravelRust01 {
         );
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
+        add("src/cognate.rs", cognate_rs(app));
         if app.request_context {
             add(
                 "src/request_context.rs",
@@ -380,12 +381,7 @@ fn cargo_toml(app: &App) -> String {
          \n\
          [dev-dependencies]\n\
          tokio = {{ version = \"1\", default-features = false, features = [\"rt-multi-thread\", \"macros\"] }}\n",
-        sha2 = super::storage_0_1::hash_dependencies(
-            // `hash('sha256', ..)` in a translated body (src/http/middleware/mod.rs).
-            app.middleware.iter().any(|m| m.uses.sha256),
-            // The served disks' URL signatures (src/http/handlers/storage.rs).
-            !app.disks.is_empty(),
-        ),
+        sha2 = super::storage_0_1::HASH_DEPENDENCIES,
         php = app.php_app,
         lr = LARAVEL_RUST,
         name = lit(&app.package),
@@ -477,7 +473,7 @@ fn lib_rs(app: &App) -> String {
     if !app.app_fns.is_empty() {
         s.push_str("pub mod app_code;\n");
     }
-    s.push_str("pub mod clock;\npub mod errors;\npub mod php;\n");
+    s.push_str("pub mod clock;\npub mod cognate;\npub mod errors;\npub mod php;\n");
     if super::bridge_0_1::php_session_used(app) {
         s.push_str("pub mod php_session;\n");
     }
@@ -1005,6 +1001,11 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // Behind the connector, only its address may name the client (X-Forwarded-For,\n        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy\n        // is trusted; an entry that isn't an address stops the app at boot.\n        .with_middleware(|middleware, _| {\n            if let Ok(proxies) = std::env::var(\"TRUSTED_PROXIES\") {\n                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));\n            }\n        })",
     );
+    // The connector's route check (src/cognate.rs): first in both groups, before sessions; the
+    // routes outside them run it as their first route middleware (src/routes/plain.rs).
+    s.push_str(
+        "\n        // The connector's route check: this app's match must be the route the connector named\n        // (X-Cognate-Route; src/cognate.rs), before sessions and everything else.\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::cognate::route_claim);\n            middleware.web(|web| {\n                web.prepend(crate::cognate::route_check);\n            });\n            middleware.api(|api| {\n                api.prepend(crate::cognate::route_check);\n            });\n        })",
+    );
     if app.php_cache.is_some() {
         // Each request's own `array` cache store, as PHP boots an application per request
         // (src/php_cache.rs).
@@ -1479,7 +1480,7 @@ fn middleware_expr(m: &MiddlewareRef) -> String {
     }
 }
 
-fn route_line(r: &Route, indent: &str) -> String {
+fn route_line(r: &Route, indent: &str, checked: bool) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
@@ -1520,6 +1521,13 @@ fn route_line(r: &Route, indent: &str) -> String {
         }
     };
     let mut line = format!("{indent}{call}");
+    if checked {
+        // No group runs the connector's route check here: the route does, first.
+        let _ = write!(
+            line,
+            "\n{indent}    .middleware(crate::cognate::route_check)"
+        );
+    }
     for m in &r.middleware {
         let _ = write!(line, "\n{indent}    .middleware({})", middleware_expr(m));
     }
@@ -1563,13 +1571,13 @@ fn route_file(
             Some(d) => {
                 let _ = writeln!(s, "    route.domain({}).group(|route| {{", lit(d));
                 for r in list {
-                    s.push_str(&route_line(r, "        "));
+                    s.push_str(&route_line(r, "        ", file == "plain"));
                 }
                 s.push_str("    });\n");
             }
             None => {
                 for r in list {
-                    s.push_str(&route_line(r, "    "));
+                    s.push_str(&route_line(r, "    ", file == "plain"));
                 }
             }
         }
@@ -2572,6 +2580,177 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
     s
 }
 
+/// laravel-rust's `routing::router::join`: a group prefix and a route URI.
+fn join_uri(prefix: &str, uri: &str) -> String {
+    let joined = format!(
+        "{}/{}",
+        prefix.trim_end_matches('/'),
+        uri.trim_start_matches('/')
+    );
+    let joined = joined.trim_end_matches('/');
+    if joined.is_empty() {
+        "/".to_owned()
+    } else {
+        format!("/{}", joined.trim_start_matches('/'))
+    }
+}
+
+/// A dispatcher candidate's PHP route ID (the connector's, `crate::connector::route_id`): its
+/// label with the registering route's domain.
+fn candidate_id(php_route: &str, domain: Option<&str>) -> String {
+    let (methods, uri) = php_route.split_once(' ').unwrap_or((php_route, ""));
+    let methods: Vec<String> = methods.split('|').map(str::to_owned).collect();
+    crate::connector::route_id(&methods, domain, uri)
+}
+
+/// The domain of the route a dispatcher is registered on.
+fn dispatcher_domain<'a>(app: &'a App, function: &str) -> Option<&'a str> {
+    app.routes
+        .web
+        .iter()
+        .chain(&app.routes.api)
+        .chain(&app.routes.plain)
+        .find(|r| matches!(&r.target, RouteTarget::Dispatch { function: f } if f == function))
+        .and_then(|r| r.domain.as_deref())
+}
+
+/// src/cognate.rs: the route check, and every route this app registers with the PHP route (or
+/// the dispatcher) it answers, under the URI laravel-rust reports for it (the API prefix
+/// included).
+fn cognate_rs(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-rust-0.1/cognate.rs")
+    );
+    s.push_str("\n/// This app's routes: (methods, URI, domain, what answers).\npub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[\n");
+    let api_prefix = app.routes.api_prefix.as_deref().unwrap_or("/api");
+    let groups: [(&[Route], Option<&str>); 3] = [
+        (&app.routes.web, None),
+        (&app.routes.api, Some(api_prefix)),
+        (&app.routes.plain, None),
+    ];
+    for (routes, prefix) in groups {
+        for r in routes {
+            let uri = match prefix {
+                Some(p) => join_uri(p, &r.uri),
+                None => r.uri.clone(),
+            };
+            let owner = match &r.target {
+                RouteTarget::Dispatch { function } => {
+                    format!("Owner::Dispatched(crate::http::handlers::dispatch::select_{function})")
+                }
+                RouteTarget::Handler { .. } => format!(
+                    "Owner::Route({})",
+                    lit(&crate::connector::route_id(
+                        &r.methods,
+                        r.domain.as_deref(),
+                        &r.php_uri
+                    ))
+                ),
+            };
+            let _ = writeln!(
+                s,
+                "    (&[{}], {}, {}, {owner}),",
+                r.methods
+                    .iter()
+                    .map(|m| lit(m))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                lit(&uri),
+                r.domain
+                    .as_deref()
+                    .map_or("None".to_owned(), |d| format!("Some({})", lit(d)))
+            );
+        }
+    }
+    s.push_str("];\n");
+    s
+}
+
+/// A dispatcher's selection function: the PHP route it answers a request with, by the same tests
+/// in the same order as the dispatcher, or none. The route check calls it before the request's
+/// middleware run; the dispatcher calls it to pick its candidate.
+fn select_fn(d: &crate::ir::Dispatcher, domain: Option<&str>) -> String {
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "\n/// The PHP route `{}` answers a request with ({}), or none.\npub fn select_{}(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {{",
+        d.function,
+        d.candidates
+            .iter()
+            .map(|c| format!("`{}`", c.php_route))
+            .collect::<Vec<_>>()
+            .join(", then "),
+        d.function
+    );
+    if !d.check_method {
+        s.push_str("    let _ = method;\n");
+    }
+    if d.candidates.iter().all(|c| c.checks.is_empty()) {
+        s.push_str("    let _ = segment;\n");
+    }
+    for (k, c) in d.candidates.iter().enumerate() {
+        for (param, regex) in &c.checks {
+            let _ = writeln!(
+                s,
+                "    static S{}_{}: LazyLock<Regex> =\n        LazyLock::new(|| Regex::new({}).expect(\"phrust compiled this regex\"));",
+                k + 1,
+                names::ident(param).to_ascii_uppercase(),
+                raw_string_literal(regex)
+            );
+        }
+    }
+    let mut unconditional = false;
+    for (k, c) in d.candidates.iter().enumerate() {
+        let mut conds = Vec::new();
+        if d.check_method {
+            let mut set: BTreeSet<&str> = c.methods.iter().map(String::as_str).collect();
+            if set.contains("GET") {
+                set.insert("HEAD");
+            }
+            conds.push(format!(
+                "matches!(method, {})",
+                set.iter().map(|m| lit(m)).collect::<Vec<_>>().join(" | ")
+            ));
+        }
+        for (param, _) in &c.checks {
+            conds.push(format!(
+                "S{}_{}.is_match(&segment({}))",
+                k + 1,
+                names::ident(param).to_ascii_uppercase(),
+                lit(param)
+            ));
+        }
+        let id = lit(&candidate_id(&c.php_route, domain));
+        if conds.is_empty() {
+            let _ = writeln!(s, "    Some({id})\n}}");
+            unconditional = true;
+            break;
+        }
+        let _ = writeln!(
+            s,
+            "    if {} {{\n        return Some({id});\n    }}",
+            conds.join("\n        && ")
+        );
+    }
+    if !unconditional {
+        s.push_str("    None\n}\n");
+    }
+    if d.bare_uri.is_some()
+        && let Some(c) = d.candidates.first()
+    {
+        let _ = writeln!(
+            s,
+            "\n/// `{}_bare`: `{}` without its optional parameter.\npub fn select_{}_bare(_method: &str, _segment: &dyn Fn(&str) -> String) -> Option<&'static str> {{\n    Some({})\n}}",
+            d.function,
+            c.php_route,
+            d.function,
+            lit(&candidate_id(&c.php_route, domain))
+        );
+    }
+    s
+}
+
 /// The dispatchers: each stands for the PHP routes on one Laravel Rust pattern and tries them
 /// in PHP's order, with the regex PHP compiles for them.
 fn dispatch_module(app: &App) -> String {
@@ -2579,6 +2758,8 @@ fn dispatch_module(app: &App) -> String {
         "{HEADER}\n//! Route dispatchers. Laravel Rust 0.1.4 matches a parameter as a whole segment and has no\n//! `where()`; PHP compiles each route to a regex (Symfony's RouteCompiler) and the first route\n//! that matches answers. A dispatcher is registered on the Laravel Rust pattern and checks the\n//! PHP routes' regexes in PHP's order; when none matches it answers the router's 404.\n\n#![allow(unused_imports)]\n\nuse std::collections::HashMap;\nuse std::sync::LazyLock;\n\nuse laravel::prelude::*;\nuse laravel::validation::regex::Regex;\n\n/// A route parameter's value.\n#[allow(dead_code)]\nfn segment<'a>(segments: &'a HashMap<String, String>, name: &str) -> &'a str {{\n    segments.get(name).map_or(\"\", String::as_str)\n}}\n"
     );
     for d in &app.dispatchers {
+        let domain = dispatcher_domain(app, &d.function);
+        s.push_str(&select_fn(d, domain));
         s.push('\n');
         let _ = writeln!(
             s,
@@ -2607,6 +2788,22 @@ fn dispatch_module(app: &App) -> String {
             "pub async fn {}({}) -> laravel::Result<Response> {{",
             d.function,
             args.join(", ")
+        );
+        // The candidate the selection function picks (the route check asked it already).
+        let _ = writeln!(
+            s,
+            "    let chosen = select_{}({}, &|name: &str| {});",
+            d.function,
+            if d.check_method {
+                "method.as_str()"
+            } else {
+                "\"\""
+            },
+            if has_params {
+                "segment(&segments, name).to_owned()"
+            } else {
+                "{ let _ = name; String::new() }"
+            }
         );
         for (k, c) in d.candidates.iter().enumerate() {
             for (param, regex) in &c.checks {
@@ -2649,7 +2846,11 @@ fn dispatch_module(app: &App) -> String {
             // The handler's arguments.
             let call = candidate_call(app, c, n, false);
             let mut line = String::from("    if ");
-            let mut parts: Vec<String> = conds;
+            let mut parts: Vec<String> = vec![format!(
+                "chosen == Some({})",
+                lit(&candidate_id(&c.php_route, domain))
+            )];
+            let _ = conds;
             for (var, e) in &lets {
                 if call.contains(&format!("{var}.")) {
                     parts.push(format!("let Some({var}) = {e}"));
@@ -4755,4 +4956,109 @@ fn default(d: &str, head: &str) -> Option<String> {
         return Some(format!(".default({})", lit(&inner)));
     }
     Some(format!(".default(db::raw!({}))", lit(d)))
+}
+
+#[cfg(test)]
+mod cognate_tests {
+    use super::*;
+
+    fn candidate(php_route: &str, methods: &[&str], checks: &[(&str, &str)]) -> DispatchCandidate {
+        DispatchCandidate {
+            php_route: php_route.to_owned(),
+            methods: methods.iter().map(|m| (*m).to_owned()).collect(),
+            checks: checks
+                .iter()
+                .map(|(p, r)| ((*p).to_owned(), (*r).to_owned()))
+                .collect(),
+            params: Vec::new(),
+            module: "closures".to_owned(),
+            function: "x".to_owned(),
+        }
+    }
+
+    /// A dispatcher serving three PHP routes: its selection function tests each in PHP's order
+    /// and names each one's ID (with the registering route's domain); the route check compares
+    /// that name with the connector's, so a wrong ID for any candidate is a mismatch.
+    #[test]
+    fn a_dispatchers_selection_names_every_candidate_in_php_s_order() {
+        let d = Dispatcher {
+            function: "assets_component".to_owned(),
+            uri: "/assets/{component}".to_owned(),
+            candidates: vec![
+                candidate(
+                    "GET|HEAD assets/{component}.global.css",
+                    &["GET", "HEAD"],
+                    &[("component", r"(?s)^(?P<p_component>[^/\.]+)\.global\.css$")],
+                ),
+                candidate(
+                    "GET|HEAD assets/{component}.css",
+                    &["GET", "HEAD"],
+                    &[("component", r"(?s)^(?P<p_component>[^/\.]+)\.css$")],
+                ),
+                candidate("POST assets/{component}", &["POST"], &[]),
+            ],
+            check_method: true,
+            bare_uri: None,
+        };
+        let s = select_fn(&d, Some("{shop}.example.test"));
+        let first = s
+            .find("GET|HEAD //{shop}.example.test/assets/{component}.global.css")
+            .unwrap();
+        let second = s
+            .find("GET|HEAD //{shop}.example.test/assets/{component}.css")
+            .unwrap();
+        let third = s
+            .find("POST //{shop}.example.test/assets/{component}")
+            .unwrap();
+        assert!(first < second && second < third, "{s}");
+        assert!(s.contains("pub fn select_assets_component(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str>"), "{s}");
+        assert!(
+            s.contains("matches!(method, \"POST\")")
+                && s.contains("S1_COMPONENT.is_match(&segment(\"component\"))"),
+            "{s}"
+        );
+        // The last candidate tests only the method, so the function ends in `None`.
+        assert!(s.contains("    None\n}"), "{s}");
+        assert_eq!(
+            candidate_id("GET|HEAD things/{thing}", None),
+            "GET|HEAD things/{thing}"
+        );
+    }
+
+    #[test]
+    fn api_uris_are_joined_as_laravel_rust_joins_them() {
+        assert_eq!(join_uri("/api", "/"), "/api");
+        assert_eq!(join_uri("/api", "/notes/{note}"), "/api/notes/{note}");
+        assert_eq!(join_uri("/v2/", "notes"), "/v2/notes");
+        assert_eq!(join_uri("", "/"), "/");
+    }
+
+    /// src/cognate.rs's own test carries a copy of the shared connector vectors' signing parts
+    /// (an app can't read Phrust's fixtures): it must equal php/tests/fixtures/connector-vectors.json.
+    #[test]
+    fn the_route_checks_copy_of_the_shared_vectors_is_current() {
+        let template = include_str!("../../templates/laravel-rust-0.1/cognate.rs");
+        let copy = template
+            .split_once("const SHARED_VECTORS: &str = r#\"")
+            .and_then(|(_, rest)| rest.split_once("\"#;"))
+            .map(|(copy, _)| copy)
+            .expect("the template's SHARED_VECTORS");
+        let copy: serde_json::Value = serde_json::from_str(copy).unwrap();
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../php/tests/fixtures/connector-vectors.json"
+        );
+        let shared: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let signing = &shared["signing"];
+        assert_eq!(
+            copy,
+            serde_json::json!({
+                "app_key": signing["app_key"],
+                "route_mismatch": signing["directive"]["route_mismatch"],
+                "route_header": signing["route_header"],
+            }),
+            "python3 tools/vectors/generate.py --write"
+        );
+    }
 }

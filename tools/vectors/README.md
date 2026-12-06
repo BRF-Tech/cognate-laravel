@@ -34,9 +34,12 @@ the nonce `00112233445566778899aabbccddeeff`, the timestamp `1764669600`.
 `connector-vectors.json`:
 
 - `signing`: a routing table (`cognate.routes/1`) as canonical JSON, its digest, its signature
-  under the current and the previous key, the signed table, and two directives (a flash reroute
-  signed with the `laravel-rust` peer key, a route mismatch signed with the bridge key), each with
-  its JSON, its `X-Cognate-Directive` value and its signature;
+  under the current and the previous key, the signed table, and directives (a flash reroute signed
+  with the `laravel-rust` peer key, PHP's route mismatch signed with the bridge key, and a
+  generated app's route mismatches signed with its peer key, bound to the connector's nonce or to
+  `""` when the request carried none), each with its JSON, its `X-Cognate-Directive` value and its
+  signature; and `route_header`, route IDs as `X-Cognate-Route` values (`%`, bytes below 0x20 and
+  above 0x7e written `%XX`);
 - `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks
   last) and requests. The routes and requests, and the route each request matches, are written by
   hand from Laravel 13's router rules, not computed: the PHP suite checks every `route` against
@@ -46,10 +49,18 @@ the nonce `00112233445566778899aabbccddeeff`, the timestamp `1764669600`.
 ## Regenerating
 
 ```
-python3 tools/vectors/generate.py            # check: both files are what it writes (exit 1 if not)
-python3 tools/vectors/generate.py --write    # write both files
+python3 tools/vectors/generate.py            # check: the files are what it writes (exit 1 if not)
+python3 tools/vectors/generate.py --write    # write them
 ```
 
+It also writes the copy of the connector vectors' signing parts (`app_key`,
+`directive.route_mismatch`, `route_header`) into the tests of the generated apps' route check
+(`crates/phrust-gen/templates/laravel-rust-0.1/cognate.rs`,
+`crates/phgo-gen/templates/laravel-go-0.2/php/php_test.go`): a generated app can't read Phrust's
+fixtures, so it signs with its own code, which these copies pin to the same vectors.
+
 A vector changes only when this script changes; read the diff of the JSON before committing it.
-`cargo test` runs the check (`crates/phrust/tests/vectors_generated.rs`), so a vector file that
-differs from what the script writes fails the workspace tests.
+`cargo test` runs the check (`crates/phrust/tests/vectors_generated.rs`), so a file that
+differs from what the script writes fails the workspace tests. The test runs the first of
+`python3` and `python` that is Python 3.8 or later (always with `-I`), and fails when there is
+none.

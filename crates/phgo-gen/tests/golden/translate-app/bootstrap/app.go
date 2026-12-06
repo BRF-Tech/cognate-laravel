@@ -27,6 +27,7 @@ import (
 
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
+	php.CognateRoutes = routes.Cognate
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
@@ -59,6 +60,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	cfg.Database.Default = ""
 	cfg.Database.TimePrecision = time.Second
+	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	bridgeapp.Setup(env)
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
@@ -110,6 +112,14 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 	m.Web.Remove(middleware.ValidateCSRFToken{})
 	m.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})
 	m.Web = php.InsertAfter(m.Web, bridgeapp.PhpSession{}, bridgeapp.PreventRequestForgery{})
+	// The connector's route check, first in both stacks (php/cognate.go), and behind the
+	// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.
+	m.Global.Prepend(php.RouteClaim)
+	m.Web.Prepend(php.RouteCheck)
+	m.API.Prepend(php.RouteCheck)
+	if proxies := php.TrustedProxies(); len(proxies) > 0 {
+		m.Proxies = proxies
+	}
 	if php.IsReplayCopy() {
 		// CSRF verification is off in replay mode (the token cookie is still sent), and a
 		// loopback proxy's forwarding headers reach the shim, which refuses them.

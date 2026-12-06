@@ -9,6 +9,7 @@ pub mod models;
 pub mod php_rt;
 pub mod app_code;
 pub mod clock;
+pub mod cognate;
 pub mod errors;
 pub mod php;
 pub mod replay;

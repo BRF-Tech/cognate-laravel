@@ -319,10 +319,14 @@ dependencies = [
 name = "bridge-fixture-rust"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "hex",
+ "hmac",
  "laravel-rust",
  "phrust",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

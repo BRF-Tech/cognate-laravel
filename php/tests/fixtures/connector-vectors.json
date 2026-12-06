@@ -101,8 +101,81 @@
                 "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}",
                 "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ",
                 "signature": "76858c86ac2564bf6f50f8450523e4298865cc1e8ab255f2e0d713d9f9698e68"
+            },
+            "route_mismatch": [
+                {
+                    "audience": "laravel-rust",
+                    "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11",
+                    "nonce": "00112233445566778899aabbccddeeff",
+                    "status": 409,
+                    "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}",
+                    "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ",
+                    "signature": "722adf54f03010084519c32712c8e9b571fd2706d4754eb5dac64bfcee43f3dd"
+                },
+                {
+                    "audience": "laravel-go",
+                    "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e",
+                    "nonce": "00112233445566778899aabbccddeeff",
+                    "status": 409,
+                    "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}",
+                    "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ",
+                    "signature": "adc655184ab3c47b8dc3a54eab842017c07764485d3012e7de72b9f9a5913bcc"
+                },
+                {
+                    "audience": "laravel-rust",
+                    "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11",
+                    "nonce": "",
+                    "status": 409,
+                    "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}",
+                    "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0",
+                    "signature": "c8cf3322c04e62ac24bd332a456f44a7d2dfda5f2eb533ddf1c58a5962dcd04a"
+                },
+                {
+                    "audience": "laravel-go",
+                    "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e",
+                    "nonce": "00112233445566778899aabbccddeeff",
+                    "status": 409,
+                    "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD caf%C3%A9/{x}\",\"kind\":\"error\",\"matched\":\"\",\"v\":1}",
+                    "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIGNhZiVDMyVBOS97eH0iLCJraW5kIjoiZXJyb3IiLCJtYXRjaGVkIjoiIiwidiI6MX0",
+                    "signature": "d7571d42e5be81bde43d44a71ea37ae1542fcfad4535351ecb225e9a2b8eca0e"
+                },
+                {
+                    "audience": "laravel-go",
+                    "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e",
+                    "nonce": "",
+                    "status": 409,
+                    "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}",
+                    "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0",
+                    "signature": "7cbc5d011a812f214e00ac0accc9f8fcb216ee8d09bf14de38aa7f9dc842c507"
+                }
+            ]
+        },
+        "route_header": [
+            {
+                "id": "GET|HEAD things/{thing}",
+                "header": "GET|HEAD things/{thing}"
+            },
+            {
+                "id": "GET|HEAD //{account}.example.com/dashboard",
+                "header": "GET|HEAD //{account}.example.com/dashboard"
+            },
+            {
+                "id": "GET|HEAD café/{x}",
+                "header": "GET|HEAD caf%C3%A9/{x}"
+            },
+            {
+                "id": "GET|HEAD 100%/{x}",
+                "header": "GET|HEAD 100%25/{x}"
+            },
+            {
+                "id": "GET|HEAD //bücher.example/{id}",
+                "header": "GET|HEAD //b%C3%BCcher.example/{id}"
+            },
+            {
+                "id": "POST notes {note}",
+                "header": "POST notes%E2%80%A8{note}"
             }
-        }
+        ]
     },
     "matching": {
         "routes": [

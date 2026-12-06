@@ -34,8 +34,11 @@ const (
 	HeaderDirectiveSignature = "X-Cognate-Directive-Signature"
 	HeaderNonce              = "X-Cognate-Nonce"
 	HeaderReplayable         = "X-Cognate-Replayable"
-	HeaderServedBy           = "X-Cognate-Served-By"
-	headerPrefixLowercase    = "x-cognate-"
+	// HeaderRoute names the route the connector chose for a request it sends a generated app
+	// ([RouteHeader]); the app answers a signed route_mismatch when its own match differs.
+	HeaderRoute           = "X-Cognate-Route"
+	HeaderServedBy        = "X-Cognate-Served-By"
+	headerPrefixLowercase = "x-cognate-"
 )
 
 // PHP is the owner of everything no generated app owns: the universal fallback.

@@ -22,6 +22,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/brf-tech/phgo/go/bridge"
@@ -171,6 +172,11 @@ type upstream struct {
 	urlHost   string
 	transport *http.Transport
 	keys      []bridge.SigningKey
+	// healthRoute is the table's route for the health path, which the probe names in
+	// X-Cognate-Route as every request to the app does; "" when the table has none.
+	healthRoute string
+	// healthRefused: a probe was answered 409 (logged once).
+	healthRefused atomic.Bool
 }
 
 // New loads and checks the table and builds the connector. Anything it can't use refuses the
@@ -233,6 +239,16 @@ func New(cfg Config) (*Connector, error) {
 		}
 		c.upstreams[name] = up
 		c.health[name] = &appHealth{up: true}
+		if app.Health != "" {
+			// The probe names the route the table has for the health path, as every request the
+			// app gets from the connector names its route: a generated app behind the connector
+			// refuses a request that names none.
+			decision := matcher.Decide(Request{Method: http.MethodGet, Target: app.Health, Host: up.urlHost, Header: http.Header{}, Body: newBody(nil, 0)})
+			up.healthRoute = decision.Route
+			if up.healthRoute == "" {
+				cfg.Logger.Warn("the health path names no route of the table: the probes go without X-Cognate-Route, and an app behind the connector answers them 409, which still counts as alive", "app", name, "health", app.Health)
+			}
+		}
 	}
 
 	if cfg.Replay {
@@ -491,7 +507,7 @@ func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision 
 	}
 	replayable := decision.Session && b.whole(c.cfg.ReplayMaxBody)
 	nonce := bridge.NewNonce()
-	response, err := up.send(r, client, b, nonce, replayable, replay, c.replay != nil)
+	response, err := up.send(r, client, b, decision.Route, nonce, replayable, replay, c.replay != nil)
 	if err != nil {
 		c.fail(w, http.StatusBadGateway, fmt.Errorf("%s: %w", decision.Owner, err))
 
@@ -535,7 +551,7 @@ func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision 
 // client in X-Forwarded-For, -Proto and -Host (none in replay mode, where the client is the
 // local harness and the upstream's shim refuses forwarding headers), the forward's nonce and
 // whether the body is held.
-func (up *upstream) send(r *http.Request, client bridge.ClientInfo, b *body, nonce string, replayable bool, replay *bridge.ForwardReplay, replayMode bool) (*http.Response, error) {
+func (up *upstream) send(r *http.Request, client bridge.ClientInfo, b *body, route, nonce string, replayable bool, replay *bridge.ForwardReplay, replayMode bool) (*http.Response, error) {
 	rawPath, query, hasQuery := strings.Cut(r.RequestURI, "?")
 	header := bridge.RequestHeaders(r.Header)
 	if _, sent := header["User-Agent"]; !sent {
@@ -556,6 +572,7 @@ func (up *upstream) send(r *http.Request, client bridge.ClientInfo, b *body, non
 	}
 	header.Set(HeaderNonce, nonce)
 	header.Set(HeaderReplayable, map[bool]string{true: "1", false: "0"}[replayable])
+	header.Set(HeaderRoute, RouteHeader(route))
 	length := b.contentLength()
 	out := &http.Request{
 		Method:        r.Method,
@@ -584,6 +601,7 @@ func (c *Connector) tunnel(w http.ResponseWriter, r *http.Request, decision Deci
 		return
 	}
 	replayMode := c.replay != nil
+	nonce := bridge.NewNonce()
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = "http"
@@ -592,6 +610,11 @@ func (c *Connector) tunnel(w http.ResponseWriter, r *http.Request, decision Deci
 			for _, name := range forwardingHeaders {
 				pr.Out.Header.Del(name)
 			}
+			// The upgrade can't be replayed to PHP: the app sees the route, a nonce and
+			// Replayable 0.
+			pr.Out.Header.Set(HeaderNonce, nonce)
+			pr.Out.Header.Set(HeaderReplayable, "0")
+			pr.Out.Header.Set(HeaderRoute, RouteHeader(decision.Route))
 			if !replayMode {
 				proto := "http"
 				if client.Secure {
@@ -608,6 +631,15 @@ func (c *Connector) tunnel(w http.ResponseWriter, r *http.Request, decision Deci
 			c.fail(w, http.StatusBadGateway, fmt.Errorf("%s (tunnel): %w", decision.Owner, err))
 		},
 		ModifyResponse: func(response *http.Response) error {
+			// A directive answers an upgrade (a route mismatch): nothing to tunnel, a 502.
+			if response.Header.Get(HeaderDirective) != "" || response.Header.Get(HeaderDirectiveSignature) != "" {
+				directive, err := directiveOf(response.Header, up.keys, nonce, response.StatusCode)
+				if err != nil {
+					return err
+				}
+
+				return errDirective("the upgrade was answered with a directive (" + directive.Kind + " " + directive.Code + ")")
+			}
 			for name := range response.Header {
 				if strings.HasPrefix(strings.ToLower(name), headerPrefixLowercase) {
 					delete(response.Header, name)

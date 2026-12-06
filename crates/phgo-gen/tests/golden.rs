@@ -181,3 +181,30 @@ fn the_report_names_the_laravel_go_target() {
         }
     }
 }
+
+/// The generated route check's test (php/php_test.go) carries a copy of the shared connector
+/// vectors' signing parts (an app can't read Phrust's fixtures): it must equal
+/// php/tests/fixtures/connector-vectors.json.
+#[test]
+fn the_route_checks_copy_of_the_shared_vectors_is_current() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let copy = template
+        .split_once("const cognateSharedVectors = `")
+        .and_then(|(_, rest)| rest.split_once('`'))
+        .map(|(copy, _)| copy)
+        .expect("the template's cognateSharedVectors");
+    let copy: serde_json::Value = serde_json::from_str(copy).unwrap();
+    let path = phrust_dir().join("php/tests/fixtures/connector-vectors.json");
+    let shared: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let signing = &shared["signing"];
+    assert_eq!(
+        copy,
+        serde_json::json!({
+            "app_key": signing["app_key"],
+            "route_mismatch": signing["directive"]["route_mismatch"],
+            "route_header": signing["route_header"],
+        }),
+        "python3 tools/vectors/generate.py --write"
+    );
+}

@@ -13,7 +13,9 @@ use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
     // GET|HEAD storage/{path} (name: storage.local)
-    route.get("/storage/{*path}", handlers::storage::serve_local);
+    route.get("/storage/{*path}", handlers::storage::serve_local)
+        .middleware(crate::cognate::route_check);
     // PUT storage/{path} (name: storage.local.upload)
-    route.put("/storage/{*path}", handlers::storage::receive_local);
+    route.put("/storage/{*path}", handlers::storage::receive_local)
+        .middleware(crate::cognate::route_check);
 }

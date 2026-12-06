@@ -13,13 +13,18 @@ use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
     // GET|HEAD up
-    route.get("/up", handlers::health::up);
+    route.get("/up", handlers::health::up)
+        .middleware(crate::cognate::route_check);
     // GET|HEAD exports/{path} (name: storage.exports)
-    route.get("/exports/{*path}", handlers::storage::serve_exports);
+    route.get("/exports/{*path}", handlers::storage::serve_exports)
+        .middleware(crate::cognate::route_check);
     // PUT exports/{path} (name: storage.exports.upload)
-    route.put("/exports/{*path}", handlers::storage::receive_exports);
+    route.put("/exports/{*path}", handlers::storage::receive_exports)
+        .middleware(crate::cognate::route_check);
     // GET|HEAD storage/{path} (name: storage.local)
-    route.get("/storage/{*path}", handlers::storage::serve_local);
+    route.get("/storage/{*path}", handlers::storage::serve_local)
+        .middleware(crate::cognate::route_check);
     // PUT storage/{path} (name: storage.local.upload)
-    route.put("/storage/{*path}", handlers::storage::receive_local);
+    route.put("/storage/{*path}", handlers::storage::receive_local)
+        .middleware(crate::cognate::route_check);
 }

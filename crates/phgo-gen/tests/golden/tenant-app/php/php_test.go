@@ -5,6 +5,7 @@ package php
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -905,5 +906,142 @@ func TestExceptionMessageLikePHP(t *testing.T) {
 	}
 	if _, err := ExceptionMessage(Caught(context.Canceled)); err == nil {
 		t.Error("getMessage() of a Go error: no error, it should fail closed")
+	}
+}
+
+// cognateSharedVectors is the app_key, directive.route_mismatch and route_header parts of
+// Phrust's shared connector vectors (php/tests/fixtures/connector-vectors.json), which phgo-gen's
+// tests keep equal to that file. The keys are public test values.
+const cognateSharedVectors = `{
+"app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+"route_mismatch": [
+{"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11", "nonce": "00112233445566778899aabbccddeeff", "signature": "722adf54f03010084519c32712c8e9b571fd2706d4754eb5dac64bfcee43f3dd", "status": 409},
+{"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIHRoaW5ncy97dGhpbmd9Iiwia2luZCI6ImVycm9yIiwibWF0Y2hlZCI6IkdFVHxIRUFEIHRoaW5ncy9jcmVhdGUiLCJ2IjoxfQ", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD things/{thing}\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e", "nonce": "00112233445566778899aabbccddeeff", "signature": "adc655184ab3c47b8dc3a54eab842017c07764485d3012e7de72b9f9a5913bcc", "status": 409},
+{"audience": "laravel-rust", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11", "nonce": "", "signature": "c8cf3322c04e62ac24bd332a456f44a7d2dfda5f2eb533ddf1c58a5962dcd04a", "status": 409},
+{"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IkdFVHxIRUFEIGNhZiVDMyVBOS97eH0iLCJraW5kIjoiZXJyb3IiLCJtYXRjaGVkIjoiIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"GET|HEAD caf%C3%A9/{x}\",\"kind\":\"error\",\"matched\":\"\",\"v\":1}", "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e", "nonce": "00112233445566778899aabbccddeeff", "signature": "d7571d42e5be81bde43d44a71ea37ae1542fcfad4535351ecb225e9a2b8eca0e", "status": 409},
+{"audience": "laravel-go", "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0", "json": "{\"code\":\"route_mismatch\",\"expected\":\"\",\"kind\":\"error\",\"matched\":\"GET|HEAD things/create\",\"v\":1}", "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e", "nonce": "", "signature": "7cbc5d011a812f214e00ac0accc9f8fcb216ee8d09bf14de38aa7f9dc842c507", "status": 409}
+],
+"route_header": [
+{"header": "GET|HEAD things/{thing}", "id": "GET|HEAD things/{thing}"},
+{"header": "GET|HEAD //{account}.example.com/dashboard", "id": "GET|HEAD //{account}.example.com/dashboard"},
+{"header": "GET|HEAD caf%C3%A9/{x}", "id": "GET|HEAD caf\u00e9/{x}"},
+{"header": "GET|HEAD 100%25/{x}", "id": "GET|HEAD 100%/{x}"},
+{"header": "GET|HEAD //b%C3%BCcher.example/{id}", "id": "GET|HEAD //b\u00fccher.example/{id}"},
+{"header": "POST notes%E2%80%A8{note}", "id": "POST notes\u2028{note}"}
+]
+}`
+
+func TestTheRouteCheckSignsAndEncodesAsTheSharedVectors(t *testing.T) {
+	var vectors struct {
+		AppKey        string `json:"app_key"`
+		RouteMismatch []struct {
+			Audience, Nonce, JSON, Header, Signature string
+			Status                                   int
+		} `json:"route_mismatch"`
+		RouteHeader []struct{ ID, Header string } `json:"route_header"`
+	}
+	if err := json.Unmarshal([]byte(cognateSharedVectors), &vectors); err != nil {
+		t.Fatal(err)
+	}
+	own := 0
+	for _, d := range vectors.RouteMismatch {
+		var text struct{ Expected, Matched string }
+		if err := json.Unmarshal([]byte(d.JSON), &text); err != nil {
+			t.Fatal(err)
+		}
+		header, signature, ok := cognateMismatch(vectors.AppKey, d.Audience, d.Nonce, text.Expected, text.Matched)
+		if !ok || d.Status != http.StatusConflict || header != d.Header || signature != d.Signature {
+			t.Errorf("%+v: got %s %s", d, header, signature)
+		}
+		if d.Audience != "laravel-go" {
+			continue
+		}
+		own++
+		if h, s, _ := RouteMismatch(vectors.AppKey, d.Nonce, text.Expected, text.Matched); h != d.Header || s != d.Signature {
+			t.Errorf("RouteMismatch: %+v", d)
+		}
+	}
+	if own < 2 {
+		t.Errorf("%d laravel-go vectors", own)
+	}
+	for _, r := range vectors.RouteHeader {
+		if got := RouteHeader(r.ID); got != r.Header {
+			t.Errorf("RouteHeader(%q) = %q, want %q", r.ID, got, r.Header)
+		}
+	}
+	if _, _, ok := RouteMismatch("", "", "a", "b"); ok {
+		t.Error("an empty APP_KEY signed")
+	}
+}
+
+// TestTheRouteClaimRefusesBeforeRouting: behind the connector a request without X-Cognate-Route
+// is refused before routing (next, standing for the router, never runs), whatever it would
+// match; outside the connector's mode it reaches the router (here a 404).
+func TestTheRouteClaimRefusesBeforeRouting(t *testing.T) {
+	t.Cleanup(func() { SetConnector("", "") })
+	key := "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+	routed := 0
+	notFound := func(*web.Request) *web.Response {
+		routed++
+		response := web.NoContent()
+		response.Status = http.StatusNotFound
+
+		return response
+	}
+	request := func(header map[string]string) *web.Request {
+		hr := httptest.NewRequest("GET", "/nowhere", nil)
+		for k, v := range header {
+			hr.Header.Set(k, v)
+		}
+
+		return web.NewRequest(hr)
+	}
+
+	SetConnector("127.0.0.1", key)
+	got := RouteClaim(request(nil), notFound)
+	header, signature, _ := RouteMismatch(key, "", "", "")
+	if got.Status != http.StatusConflict || routed != 0 || got.Header.Get(cognateDirective) != header || got.Header.Get(cognateSignature) != signature {
+		t.Errorf("behind, no header: %d, routed %d, %v", got.Status, routed, got.Header)
+	}
+	nonce := "00112233445566778899aabbccddeeff"
+	got = RouteClaim(request(map[string]string{cognateNonce: nonce}), notFound)
+	_, signature, _ = RouteMismatch(key, nonce, "", "")
+	if got.Status != http.StatusConflict || got.Header.Get(cognateSignature) != signature {
+		t.Errorf("behind, no header, the connector's nonce: %d %v", got.Status, got.Header)
+	}
+	// A header is checked after routing: here no route check ran, so it is refused too.
+	got = RouteClaim(request(map[string]string{cognateRoute: "GET|HEAD things/{thing}"}), notFound)
+	if got.Status != http.StatusConflict || routed != 1 {
+		t.Errorf("behind, a header no route check met: %d, routed %d", got.Status, routed)
+	}
+
+	SetConnector("", key)
+	if got := RouteClaim(request(nil), notFound); got.Status != http.StatusNotFound || routed != 2 {
+		t.Errorf("outside, no header: %d, routed %d", got.Status, routed)
+	}
+}
+
+func TestTheRouteCheckRefusesByMode(t *testing.T) {
+	id := "GET|HEAD things/{thing}"
+	cases := []struct {
+		claim   string
+		claimed bool
+		matched string
+		behind  bool
+		refused bool
+	}{
+		{"", false, id, false, false},
+		{id, true, id, false, false},
+		{"GET|HEAD things/create", true, id, false, true},
+		{"", false, id, true, true},
+		{"", false, "GET|HEAD up", true, true},
+		{"GET|HEAD up", true, "GET|HEAD up", true, false},
+		{id, true, "", true, true},
+		{"%00", true, id, true, true},
+	}
+	for _, c := range cases {
+		if got := cognateRefuses(c.claim, c.claimed, c.matched, c.behind); got != c.refused {
+			t.Errorf("%+v: refused = %v", c, got)
+		}
 	}
 }

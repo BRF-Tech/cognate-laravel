@@ -691,6 +691,7 @@ checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
 name = "diff-fixture-rust"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "hex",
  "hmac",
  "laravel-rust",

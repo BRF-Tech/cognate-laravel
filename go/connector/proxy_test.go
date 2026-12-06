@@ -3,6 +3,7 @@ package connector
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -187,9 +188,19 @@ type harness struct {
 
 func newHarness(t *testing.T, configure func(*Config)) *harness {
 	t.Helper()
+
+	return newHarnessWithApps(t, configure, nil)
+}
+
+func newHarnessWithApps(t *testing.T, configure func(*Config), apps func(map[string]App)) *harness {
+	t.Helper()
 	h := &harness{t: t, php: newPHPStandIn(t), rust: newRustStandIn(t), logs: &bytes.Buffer{}}
 	compiled := compiledTable(t, testRoutes(), []Prefix{{Prefix: "/admin", Owner: PHP}})
-	signed, err := Sign(compiled, SignOptions{Version: 9, IssuedAt: "2026-12-06T12:00:00Z", Apps: testApps(h.php.server.URL, h.rust.server.URL)}, tableKey(t))
+	listed := testApps(h.php.server.URL, h.rust.server.URL)
+	if apps != nil {
+		apps(listed)
+	}
+	signed, err := Sign(compiled, SignOptions{Version: 9, IssuedAt: "2026-12-06T12:00:00Z", Apps: listed}, tableKey(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,6 +364,121 @@ func TestBrokenDirectivesAndRefusalsAre502(t *testing.T) {
 				t.Fatalf("%d, want 502", response.StatusCode)
 			}
 		})
+	}
+}
+
+// mismatch answers a signed route_mismatch, as a generated app does when its own match isn't the
+// route the connector named.
+func (u *rustStandIn) mismatch(w http.ResponseWriter, r *http.Request) {
+	header, signature, err := SignDirective(u.key, r.Header.Get(HeaderNonce), http.StatusConflict, Directive{Kind: KindError, Code: "route_mismatch", Expected: r.Header.Get(HeaderRoute), Matched: "GET|HEAD things/other", V: 1})
+	if err != nil {
+		panic(err)
+	}
+	w.Header().Set(HeaderDirective, header)
+	w.Header().Set(HeaderDirectiveSignature, signature)
+	w.WriteHeader(http.StatusConflict)
+}
+
+func TestTheUpstreamIsToldTheRouteAndAClientCantForgeIt(t *testing.T) {
+	h := newHarness(t, nil)
+	forged := http.Header{HeaderRoute: {"GET|HEAD socket"}}
+	// A route the generated app owns: the connector's own route ID, never the client's.
+	response, _ := h.do("GET", "/things/7", nil, forged)
+	seen, _ := h.rust.seen()
+	if response.StatusCode != 200 || seen.Header.Values(HeaderRoute)[0] != "GET|HEAD things/{thing}" || len(seen.Header.Values(HeaderRoute)) != 1 {
+		t.Fatalf("%d, the upstream saw %v", response.StatusCode, seen.Header.Values(HeaderRoute))
+	}
+	// A route PHP owns: the client's header doesn't reach PHP, which reads the route from the
+	// signed envelope.
+	response, _ = h.do("POST", "/things", nil, forged)
+	f := h.php.forwards()[0]
+	if response.StatusCode != 200 || f.Header.Get(HeaderRoute) != "" || f.Envelope["route"] != "POST things" {
+		t.Fatalf("%d, PHP saw %v %v", response.StatusCode, f.Header, f.Envelope)
+	}
+	// A fallback to PHP: no route header either.
+	h.do("GET", "/nowhere", nil, forged)
+	if f := h.php.forwards()[1]; f.Header.Get(HeaderRoute) != "" {
+		t.Fatalf("PHP saw %v", f.Header)
+	}
+}
+
+func TestARouteMismatchIs502AndNeverReplayedToPHP(t *testing.T) {
+	h := newHarness(t, nil)
+	h.rust.answer = h.rust.mismatch
+	// A body the connector holds: a reroute would replay it, a mismatch must not.
+	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"text/plain"}})
+	if response.StatusCode != http.StatusBadGateway || strings.Contains(text, "php answered") {
+		t.Fatalf("%d %q", response.StatusCode, text)
+	}
+	if n := len(h.php.forwards()); n != 0 {
+		t.Fatalf("a mismatch reached PHP %d times", n)
+	}
+	if response.Header.Get(HeaderDirective) != "" {
+		t.Fatal("the directive reached the client")
+	}
+	if !strings.Contains(h.logs.String(), "route_mismatch") {
+		t.Fatalf("the log doesn't name the mismatch: %s", h.logs.String())
+	}
+	// The same 409 signed for another nonce, or by PHP's key, is a forgery: 502 too.
+	h.rust.answer = func(w http.ResponseWriter, r *http.Request) {
+		header, signature, _ := SignDirective(h.rust.key, "", http.StatusConflict, Directive{Kind: KindError, Code: "route_mismatch", V: 1})
+		w.Header().Set(HeaderDirective, header)
+		w.Header().Set(HeaderDirectiveSignature, signature)
+		w.WriteHeader(http.StatusConflict)
+	}
+	if response, _ := h.do("GET", "/things/7", nil, nil); response.StatusCode != http.StatusBadGateway || len(h.php.forwards()) != 0 {
+		t.Fatalf("an answer bound to no nonce: %d", response.StatusCode)
+	}
+}
+
+func TestARerouteAndAMismatchAreToldApartByTheirKind(t *testing.T) {
+	h := newHarness(t, nil)
+	h.rust.answer = h.rust.reroute
+	if response, text := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != 200 || text != "php answered /things/7" {
+		t.Fatalf("a reroute: %d %q", response.StatusCode, text)
+	}
+	h.rust.answer = h.rust.mismatch
+	if response, _ := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != http.StatusBadGateway {
+		t.Fatalf("a mismatch: %d", response.StatusCode)
+	}
+	if n := len(h.php.forwards()); n != 1 {
+		t.Fatalf("PHP got %d requests, want the reroute's one", n)
+	}
+}
+
+func TestTheHealthProbeNamesTheTablesRouteForTheHealthPath(t *testing.T) {
+	withHealth := func(path string) func(map[string]App) {
+		return func(apps map[string]App) {
+			app := apps["rust"]
+			app.Health = path
+			apps["rust"] = app
+		}
+	}
+	h := newHarnessWithApps(t, nil, withHealth("/socket"))
+	h.connector.probeAll(context.Background())
+	seen, _ := h.rust.seen()
+	if seen == nil || seen.Header.Get(HeaderRoute) != "GET|HEAD socket" || seen.Header.Get(HeaderNonce) == "" {
+		t.Fatalf("the probe sent %v", seen)
+	}
+	if !h.connector.up("rust") {
+		t.Fatal("the app isn't up")
+	}
+
+	// A health path no route of the table matches: no header, a warning, and a 409 from the
+	// app's route check still counts as alive (logged once).
+	h = newHarnessWithApps(t, nil, withHealth("/healthz"))
+	if !strings.Contains(h.logs.String(), "the health path names no route of the table") {
+		t.Fatalf("no warning: %s", h.logs.String())
+	}
+	h.rust.answer = h.rust.mismatch
+	h.connector.probeAll(context.Background())
+	h.connector.probeAll(context.Background())
+	seen, _ = h.rust.seen()
+	if seen.Header.Get(HeaderRoute) != "" || !h.connector.up("rust") {
+		t.Fatalf("the probe sent %v; up %v", seen.Header, h.connector.up("rust"))
+	}
+	if n := strings.Count(h.logs.String(), "the health probe was answered 409"); n != 1 {
+		t.Fatalf("logged %d times", n)
 	}
 }
 

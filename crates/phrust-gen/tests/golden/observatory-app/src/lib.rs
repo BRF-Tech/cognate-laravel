@@ -8,6 +8,7 @@ pub mod bridge;
 pub mod http;
 pub mod models;
 pub mod clock;
+pub mod cognate;
 pub mod errors;
 pub mod php;
 pub mod php_session;

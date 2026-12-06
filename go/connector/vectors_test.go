@@ -81,6 +81,21 @@ type vectors struct {
 // loadVectors reads the shared vectors from this checkout (go/ is inside it).
 func loadVectors(t *testing.T) vectors {
 	t.Helper()
+	raw, err := os.ReadFile(vectorsPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v vectors
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+
+	return v
+}
+
+// vectorsPath finds the shared vectors file above the working directory.
+func vectorsPath(t *testing.T) string {
+	t.Helper()
 	dir, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -95,16 +110,8 @@ func loadVectors(t *testing.T) vectors {
 		}
 		dir = parent
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, vectorsFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var v vectors
-	if err := json.Unmarshal(raw, &v); err != nil {
-		t.Fatal(err)
-	}
 
-	return v
+	return filepath.Join(dir, vectorsFile)
 }
 
 func TestTheTableSignatureMatchesTheVectors(t *testing.T) {
@@ -158,7 +165,7 @@ func TestTheTableSignatureMatchesTheVectors(t *testing.T) {
 func TestTheDirectiveSignaturesMatchTheVectors(t *testing.T) {
 	v := loadVectors(t).Signing
 	for name, raw := range v.Directive {
-		if name == "context" {
+		if name == "context" || name == "route_mismatch" {
 			continue
 		}
 		var d vectorDirective
@@ -299,6 +306,91 @@ func TestTheCompiledRegexesCompileInGo(t *testing.T) {
 	for _, r := range loadVectors(t).Matching.Routes {
 		if _, err := NewMatcher(vectorTable(t, []vectorRoute{r}, nil), MatcherOptions{}); err != nil {
 			t.Errorf("%s: %v", r.ID, err)
+		}
+	}
+}
+
+type vectorMismatch struct {
+	vectorDirective
+	Nonce string `json:"nonce"`
+}
+
+// A generated app's route_mismatch, bound to the connector's nonce or to "" when the request
+// carried none: what the connector accepts and what it doesn't.
+func TestTheRouteMismatchDirectivesMatchTheVectors(t *testing.T) {
+	v := loadVectors(t).Signing
+	var list []vectorMismatch
+	if err := json.Unmarshal(v.Directive["route_mismatch"], &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list) < 4 {
+		t.Fatalf("%d route_mismatch vectors", len(list))
+	}
+	for i, d := range list {
+		key, err := bridge.PeerKey(v.AppKey, d.Audience)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if key.Hex() != d.Key {
+			t.Fatalf("%d: key %s, vectors %s", i, key.Hex(), d.Key)
+		}
+		var directive Directive
+		if err := json.Unmarshal([]byte(d.JSON), &directive); err != nil {
+			t.Fatal(err)
+		}
+		if directive.Kind != KindError || directive.Code != "route_mismatch" || d.Status != http.StatusConflict {
+			t.Fatalf("%d: %+v", i, directive)
+		}
+		// Both texts are always in the JSON, empty or not.
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(d.JSON), &fields); err != nil || len(fields) != 5 {
+			t.Fatalf("%d: %v (%v)", i, fields, err)
+		}
+		header, signature := RouteMismatch(key, d.Nonce, directive.Expected, directive.Matched)
+		if header != d.Header || signature != d.Signature {
+			t.Fatalf("%d: %s %s, vectors %s %s", i, header, signature, d.Header, d.Signature)
+		}
+		answer := http.Header{}
+		answer.Set(HeaderDirective, d.Header)
+		answer.Set(HeaderDirectiveSignature, d.Signature)
+		if got, err := directiveOf(answer, []bridge.SigningKey{key}, d.Nonce, d.Status); err != nil || got == nil || *got != directive {
+			t.Fatalf("%d: read back %+v (%v)", i, got, err)
+		}
+		// Bound to the nonce: an answer for "" never passes for a fresh request's nonce.
+		other := v.Nonce
+		if d.Nonce == v.Nonce {
+			other = ""
+		}
+		if _, err := directiveOf(answer, []bridge.SigningKey{key}, other, d.Status); err == nil {
+			t.Fatalf("%d: accepted for nonce %q", i, other)
+		}
+	}
+}
+
+type vectorRouteHeader struct {
+	ID     string `json:"id"`
+	Header string `json:"header"`
+}
+
+func TestRouteHeadersMatchTheVectors(t *testing.T) {
+	raw, err := os.ReadFile(vectorsPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Signing struct {
+			RouteHeader []vectorRouteHeader `json:"route_header"`
+		} `json:"signing"`
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Signing.RouteHeader) < 5 {
+		t.Fatalf("%d route_header vectors", len(v.Signing.RouteHeader))
+	}
+	for _, r := range v.Signing.RouteHeader {
+		if got := RouteHeader(r.ID); got != r.Header {
+			t.Fatalf("%q: %q, vectors %q", r.ID, got, r.Header)
 		}
 	}
 }

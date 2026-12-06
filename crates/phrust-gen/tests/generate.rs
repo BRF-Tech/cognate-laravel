@@ -1077,7 +1077,7 @@ fn served_disks_are_generated_on_their_php_uris() {
     let out = outputs("translate-app");
     let plain = &out["src/routes/plain.rs"];
     assert!(
-        plain.contains("route.get(\"/storage/{*path}\", handlers::storage::serve_local);"),
+        plain.contains("route.get(\"/storage/{*path}\", handlers::storage::serve_local)\n        .middleware(crate::cognate::route_check);"),
         "{plain}"
     );
     assert!(

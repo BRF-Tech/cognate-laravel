@@ -8,6 +8,7 @@ pub mod http;
 pub mod http_client;
 pub mod models;
 pub mod clock;
+pub mod cognate;
 pub mod errors;
 pub mod php;
 pub mod replay;
