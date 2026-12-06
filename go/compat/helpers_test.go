@@ -3,7 +3,6 @@ package compat
 import (
 	"context"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -12,16 +11,13 @@ import (
 )
 
 // phpFixtures returns the directory of the fixtures Laravel PHP wrote (Phrust's
-// compat/fixtures/php) and Phrust's test-only keys. Without PHGO_PHRUST_DIR the test is skipped;
-// the kit's runner sets it and fails on any skip.
+// compat/fixtures/php) and Phrust's test-only keys, from this repository (or the checkout
+// PHGO_PHRUST_DIR names). Without either the test is skipped; the kit's runner fails on any skip.
 func phpFixtures(t *testing.T) (string, Keys) {
 	t.Helper()
-	if _, err := PhrustDir(); err != nil {
-		t.Skipf("no Phrust checkout: %v", err)
-	}
 	phrust, err := PhrustDir()
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("no Phrust checkout: %v", err)
 	}
 	keys, err := LoadKeys(phrust)
 	if err != nil {
