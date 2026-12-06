@@ -29,6 +29,7 @@ use Phrust\Bridge\Schema\MethodDefinition;
 use Phrust\Bridge\Schema\SchemaException;
 use Phrust\Bridge\Schema\SchemaWriter;
 use Phrust\Bridge\ServiceRegistry;
+use Phrust\Bridge\SessionToucher;
 use Phrust\Bridge\SessionWriter;
 use Phrust\Bridge\Values;
 use Phrust\Phrust;
@@ -43,6 +44,7 @@ use Throwable;
  * - `GET  schema`     the schema document
  * - `POST call`       `{"service", "method", "args"}` → `{"ok": true, "result"}`
  * - `POST auth/user`  `{"cookies", "guard"?}` → `{"ok": true, "result": {"user": ...|null}}`
+ * - `POST session/touch` `{"cookies", "previous"?}` → `{"ok": true, "result": {"id", "token", "started", "config", "xsrf"}}`
  * - `POST context/resolve` `{"context", "by", "value"}` → `{"ok": true, "result": {"context": ...|null}}`
  * - `POST queue/dispatch` a call → `{"ok": true, "result": {"job", "connection", "queue", "expires_at"}}`
  *
@@ -358,6 +360,20 @@ final class BridgeController
             $written = $this->app->make(SessionWriter::class)->write($input);
 
             return Responder::ok($request, $written);
+        });
+    }
+
+    /**
+     * `POST session/touch`: what `StartSession` does to the PHP session the browser's cookies
+     * name on every `web` request, for a request the Rust app answers (SessionToucher).
+     */
+    public function sessionTouch(Request $request): Response
+    {
+        return $this->guarded($request, function () use ($request) {
+            $input = $this->decodeBody((string) $request->getContent());
+            $touched = $this->app->make(SessionToucher::class)->touch($input);
+
+            return Responder::ok($request, $touched);
         });
     }
 

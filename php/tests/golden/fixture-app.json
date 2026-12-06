@@ -1338,6 +1338,7 @@
                 "path": "routes/web.php:6",
                 "wheres": {},
                 "order": 1,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
@@ -1360,6 +1361,7 @@
                 "path": "routes/api.php:6",
                 "wheres": {},
                 "order": 0,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
@@ -1380,6 +1382,7 @@
                     "id": "[0-9]+"
                 },
                 "order": 5,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
@@ -1402,6 +1405,7 @@
                 "path": null,
                 "wheres": {},
                 "order": 2,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
@@ -1425,6 +1429,7 @@
                 "path": null,
                 "wheres": {},
                 "order": 4,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
@@ -1448,6 +1453,7 @@
                 "path": null,
                 "wheres": {},
                 "order": 3,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
@@ -1470,6 +1476,7 @@
                     "path": ".*"
                 },
                 "order": 6,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": []
             },
@@ -1485,6 +1492,7 @@
                     "path": ".*"
                 },
                 "order": 7,
+                "excluded_middleware": [],
                 "scheme": null,
                 "middleware_expanded": []
             }

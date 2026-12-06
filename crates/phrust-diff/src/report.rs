@@ -96,6 +96,9 @@ pub struct Summary {
     pub ignored: usize,
     /// Distinct noisy field patterns the secondary showed, over all routes.
     pub noise_fields: usize,
+    /// `Set-Cookie` headers each named cookie rule changed (`normalize::COOKIE_RULES`), over
+    /// every target.
+    pub normalised: BTreeMap<&'static str, usize>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -297,6 +300,9 @@ pub fn summary(r: &Report) -> String {
             "fidelity: the primary reproduced {}/{} recorded statuses",
             r.fidelity.status_matches, r.fidelity.compared
         );
+    }
+    for (rule, n) in &s.normalised {
+        let _ = writeln!(out, "normalised: {rule}, {n} headers");
     }
     match s.outcome {
         "baseline" => {

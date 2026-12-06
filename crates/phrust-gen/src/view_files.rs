@@ -23,6 +23,9 @@ pub struct ViewEntry {
     pub calls: Vec<(usize, ViewCall, Vec<String>)>,
     /// The view or a view it uses calls `@vite` (generators v0.12).
     pub uses_vite: bool,
+    /// Where the view or a view it uses reads PHP's flash (F11, `flash.rs`):
+    /// `resources/views/sky.blade.php:12: old('target')`.
+    pub flash: Vec<String>,
 }
 
 pub struct Views<'f> {
@@ -189,6 +192,7 @@ impl<'f> Views<'f> {
         let mut uses_locale = false;
         let mut calls = Vec::new();
         let mut uses_vite = false;
+        let mut flash = Vec::new();
         // Each view with the variables the views around it set (a call on one of them isn't on
         // the handler's value) and the Blade files around it.
         let mut todo = vec![(name.to_owned(), BTreeSet::new(), Vec::new())];
@@ -210,6 +214,9 @@ impl<'f> Views<'f> {
                     }
                     reads.extend(c.reads.iter().cloned());
                     uses_locale |= c.uses_locale;
+                    for (line, what) in &c.flash {
+                        flash.push(format!("{rel}:{line}: {what}"));
+                    }
                     if c.uses_vite {
                         uses_vite = true;
                         if let Some(why) = &self.vite_gap {
@@ -265,6 +272,7 @@ impl<'f> Views<'f> {
             uses_locale,
             calls,
             uses_vite,
+            flash,
         })
     }
 

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::bridge::{
-    BatchCall, BridgeFuture, CallOptions, Health, PhpBridge, PhpContext, PhpUserData, ReplayActAs,
-    SessionWritten, Upload,
+    BatchCall, BridgeFuture, CallOptions, Health, PhpBridge, PhpContext, PhpUserData, PreviousUrl,
+    ReplayActAs, SessionTouched, SessionWritten, Upload,
 };
 use crate::config::{BridgeConfig, Endpoint};
 use crate::download::Download;
@@ -859,6 +859,33 @@ impl PhpBridge for HttpBridge {
             }
 
             Ok(written)
+        })
+    }
+
+    fn session_touch<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        Box::pin(async move {
+            let session_cookie = self.session_cookie().await?;
+            let cookies = forwarded_cookies(cookie_header, &session_cookie);
+            let body = json!({ "cookies": cookies, "previous": previous });
+            let outgoing = Outgoing {
+                method: Method::POST,
+                endpoint: "session/touch",
+                body: Bytes::from(body.to_string()),
+                headers: Vec::new(),
+                uploads: Vec::new(),
+            };
+            // A touch saves the session: it isn't repeated on a timeout.
+            let result = self.exchange(&outgoing, self.config.timeout, false).await?;
+            let touched: SessionTouched = serde_json::from_value(result).map_err(|error| {
+                BridgeError::invalid(format!("the session touch's answer isn't valid: {error}"))
+            })?;
+            touched.check(&session_cookie)?;
+
+            Ok(touched)
         })
     }
 

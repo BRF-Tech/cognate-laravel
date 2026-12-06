@@ -760,6 +760,126 @@ outside it; only an error page or render callback that reads the database would 
 The tenant's other bootstrappers (cache prefix, filesystem root) aren't applied to the Rust
 app's own cache and disk calls; translated bodies don't make such calls yet.
 
+## PHP's session and CSRF check on the web routes (F11)
+
+The Rust app's sessions are its own, but the browser's session is PHP's: PHP's pages logged the
+user in and hand out its CSRF token. Laravel's `StartSession` sends the session cookie back with
+every response of the `web` group (its expiry slides with every request) and its CSRF middleware
+sends `XSRF-TOKEN`; a route the Rust app answers must too, or the PHP session's cookie expires a
+lifetime after the last PHP page while the user is still busy on Rust's pages, and a token PHP
+handed out fails Rust's check. In a bridge app with `web` routes the target writes
+`src/php_session.rs` and puts two middleware at the end of the `web` group (`src/app.rs`), in
+place of laravel-rust's `PreventRequestForgery`, which checks the Rust session's token:
+
+- **`php_session`**: PHP does to the session what `StartSession` does
+  ([bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch-f11)): start it, run the
+  garbage collection lottery, keep the previous URL and route name when `storeCurrentUrl` would
+  (the full URL with the query Symfony normalizes, the route's PHP name from a table the target
+  writes), save it. The request then names that session (its `Cookie` header), so the handler's
+  session writes and guards reach the same one, a new one included. The Rust session's `_token`
+  becomes PHP's, so `csrf_token()`, `csrf_field()` and `@csrf` in the converted views print PHP's
+  token, as PHP's do (without it, a form the Rust app rendered would fail the check). Every
+  response gets PHP's session cookie, an error page included (`next.run` gives the rendered
+  error). A session write that gave the session another ID (`regenerate()`, `migrate()`) is
+  touched once more for the new token, and its cookie is the one sent.
+- **`php_csrf`**: Laravel 13.45's `PreventRequestForgery::handle` (`:95-112`): a reading method
+  (`GET`, `HEAD`, `OPTIONS`), an excluded path (`Str::is` against the decoded path and the full
+  URL), `Sec-Fetch-Site: same-origin` (or `same-site` with `allowSameSite`), or a token that
+  matches the session's: `_token` from the input (the body, then the query string, after
+  TrimStrings and ConvertEmptyStringsToNull), else `X-CSRF-TOKEN`, else `X-XSRF-TOKEN` decrypted
+  with its first 41 characters cut unchecked (`CookieValuePrefix::remove`), PHP's truthiness at
+  each step, compared in constant time. Otherwise `419 CSRF token mismatch.` (`403 Origin
+  mismatch.` with `originOnly`), raised as PHP's exception handler renders them. A response that
+  passed gets `XSRF-TOKEN` (not with `originOnly`, nor when the app's class turns
+  `$addHttpCookie` off); a `419` has only the session cookie, as in PHP. A route that leaves the
+  middleware out (`->withoutMiddleware(..)`) gets neither the check nor `XSRF-TOKEN`.
+- **The cookies** are Symfony's: `expires` from the app's clock (`crate::clock`, the recorded
+  time in a replay, as PHP's frozen Carbon) plus `session.lifetime`, `Max-Age` against the real
+  time, the path, domain, `samesite` and `partitioned` from `config('session')`, `secure` from
+  `session.secure` or, when it is null, whether the request is HTTPS (Symfony's
+  `Response::prepare` sets the default after the middleware ran), `httponly` for the session
+  cookie only; `expire_on_close` makes the session cookie (not XSRF-TOKEN) a browser-session
+  cookie. The `web` group's `EncryptCookies` encrypts both on the way out, as PHP's does.
+- **In a replay copy** the check lets every request through, as the PHP app's replay shim does
+  (`VerifyCsrfToken::except(['*'])`, [diff.md](diff.md)): the recorded requests come from tests,
+  where Laravel never checks the token. `XSRF-TOKEN` is still sent.
+
+**The CSRF configuration** is read from the app's code into the IR (`ir::CsrfConfig`, `csrf.rs`),
+with `file:line` evidence, so every target checks with the same facts: `bootstrap/app.php`'s
+`withMiddleware` closures statement by statement (`preventRequestForgery(except:, originOnly:,
+allowSameSite:)` with literal values, `validateCsrfTokens(except:)`, which sets both flags back to
+false, the class's static `except()`, `allowSameSite()`, `useOriginOnly()`, and a group change
+that takes the middleware out of the `web` group or puts an app class that extends it in its
+place), that class's `$except` and `$addHttpCookie`, and the routes that leave it out (php-facts
+records each route's `excluded_middleware`: exactly those routes skip the check). A value the
+code computes, a call inside a condition, a static call in a service provider or a route file, or
+an app class that overrides a method is never guessed: a `csrf` review entry (`csrf:web`) lists
+what was found, and the generated check answers `501` on the `web` group until the code owner
+writes the configuration literally.
+
+**php-facts from before F11** don't record the excluded middleware. A `withoutMiddleware()` in
+the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check
+runs on every `web` route, as laravel-rust's own check did before F11: nothing answers `501`, and a
+route PHP leaves out answers `419` to a request without a token where PHP may pass (it fails
+safe). The entry names each site with `file:line` and the routes the route file lets the generator
+name (a `Route::<verb>` chain with a literal URI, or every route of a group whose chain leaves the
+middleware out, under the groups' literal prefixes), as php-facts names them; a site it can't map
+(a computed URI, `Route::resource`, a call outside a route chain) is the site only, and the entry
+says so. Generate the facts again with this release to make it exact.
+
+**A replay doesn't judge the CSRF check.** PHP's replay shim lets every request through and so
+does the generated check in a replay copy (the recorded requests come from tests, which carry no
+token), so `cargo phrust diff` never sees a `419` from it. `generate --diff` marks each route the
+`csrf` review names (`details.diff.csrf`: "CSRF not judged: the replay runs with the check off;
+answers 419 where PHP may pass (review csrf:web, `<site>`)", counted in
+`diff_coverage.csrf_not_judged`). The check itself is measured against the PHP app served outside
+a replay copy (below).
+
+**The app's own session cookie** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
+framework session, kept apart from PHP's by design; PHP never sends it. The generated
+`phrust/phrust-diff.toml` leaves it out of the differential test with an `[[ignore]]` of
+`cookie/app_rust_session`, and `phrust/report.json` names it under `known_differences` ("an extra
+Set-Cookie app_rust_session that PHP doesn't send"), which `cargo phrust generate` prints. PHP's
+session cookie and `XSRF-TOKEN` are compared, through the three named cookie rules only
+([diff.md](diff.md)). The report names one more known difference: laravel-rust's
+`EncryptCookies` writes every `Set-Cookie` again through the `cookie` crate, so the attribute
+names and SameSite's value come out in another case (`SameSite=Lax` for PHP's `samesite=lax`) and
+the attributes in another order. Browsers read both the same, and `cargo phrust diff` compares
+them under the rules `cookie-attr-case` and `cookie-attr-order`, which it counts in every run's
+summary.
+
+**What stays in the Rust app's own session.** Its `_token` (set to PHP's on every request,
+above), laravel-rust's own previous URL, the flash laravel-rust writes for its own validation
+redirect (the errors and old input a converted view reads back), and its guard's login. What the
+PHP app reads is read and written in PHP's session through the bridge (`session/write`, the
+guards). Two things are gaps that fail closed with `501`: `redirect()->with(..)` (a flash into
+PHP's session) and `session()` in a view.
+
+**PHP's flash: fail closed.** When PHP redirects with a flash (a failed validation's errors and
+old input, `->with('status', ..)`), the next request of the `web` group consumes it: PHP's
+StartSession ages the flash when it saves the session (`Store::save`, `Session/Store.php:181-185`),
+and so does the touch (`flash_consumed` in its answer). A PHP page there shows the flash; the Rust
+page can't, since no session value leaves PHP, and `old()` in a converted view reads
+laravel-rust's own flash. So a route that may show it answers `500 Server Error`, PHP's rendering
+of an exception it can't handle (the error page, or `{"message": "Server Error"}` for a JSON
+request), when the touch says PHP's flash was there; never a page without it. Every other route
+drops the flash, as PHP does on a page that doesn't show it. The routes that may show it are
+`src/php_session.rs`'s `FLASH_READERS`, each with why: a route is one unless the generator proves
+its page doesn't read the flash. A handler or an app function it calls that isn't translated in
+full, a middleware stand-in, a view that uses `old()`, a view with a gap (`session()`, `$errors`,
+`@error`, a component, an include it can't resolve) or a computed view name that may be one, and a
+view composer, creator or shared data the app or a package registers (other than for a package's
+own namespaced views) each make it one. A `web` route with no view and a translated handler is
+never one.
+
+**Cost.** One bridge call per request of the `web` group, and the touch is a request to the PHP
+app, which boots Laravel for it. Measured on the observatory fixture on the shared build VM (1,000
+`GET /charts` after 50, one browser, the PHP app under PHP 8.4's `php artisan serve` with one
+worker and database sessions): p50 33.6 ms and p99 48.8 ms with F11, against 1.7 ms and 2.5 ms
+before it; an `api` route has no session and stayed at 1.8 ms and 2.5 ms in the same run. A second
+run of the same code measured 22.9 ms and 40.6 ms, so read the numbers as an order of magnitude.
+Under PHP-FPM with OPcache a touch costs what one small PHP request costs there.
+
 ## Exceptions: `abort()`, app exception classes and `withExceptions`
 
 `src/errors.rs` is PHP's view of an error. Translated code raises PHP's exceptions as
@@ -1158,7 +1278,9 @@ that writes the PHP app's session (`$request->session()->..`, `session()->..`, `
   new session that a `put` started), the answer carries PHP's session cookie, which the response
   sets; the `web` group's `EncryptCookies` encrypts it as PHP's does (the same `APP_KEY`,
   [compat.md](compat.md#cookies)). An outcome that is an error can't carry it: the session is
-  written and the browser keeps its old cookie.
+  written and the browser keeps its old cookie. With PHP's session on the web routes ([F11](#phps-session-and-csrf-check-on-the-web-routes-f11))
+  the request already names the session `php_session` touched, so a `put` never starts a second
+  one, and `php_session` sends the new ID's cookie with the new token's `XSRF-TOKEN`.
 - **Which session.** The one the browser's PHP session cookie names, never an ID the Rust app
   picks. Without one, a write that only forgets changes nothing.
 - Only in route handlers: in one of the app's functions, a job or a command the statement stays a
@@ -2948,11 +3070,13 @@ bridge            { by_strategy { strategy: n }, by_package { strategy: { constr
                     wired { strategy: n }, unwired { strategy: n } }
 deferred[]        { kind, count, note }                  what isn't generated at all yet
 warnings[]
+known_differences[] { what, path, diff, why }   differences from PHP by design (F11): `diff` is
+                    `ignored` (an [[ignore]] in phrust/phrust-diff.toml) or `normalised: <rules>`
 diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_tests,
                     verified_by_smoke_only, verified_error_path_only, fail, not_judged,
                     no_recorded_request }, not_complete { ... }, requests { replayed, smoke,
                     success, error_path, reject_only, both_5xx, fail, not_judged, unmatched },
-                    unmatched_routes[]? }                 with --diff (above)
+                    unmatched_routes[]?, csrf_not_judged? } with --diff (above)
 ```
 
 - `kind` is `model`, `migration`, `config`, `route`, `middleware`, `handler`, `input`, `job`,

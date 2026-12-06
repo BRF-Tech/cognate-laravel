@@ -23,6 +23,7 @@ class BridgeSecurityTest extends TestCase
             'schema' => ['GET', 'schema'],
             'call' => ['POST', 'call'],
             'auth/user' => ['POST', 'auth/user'],
+            'session/touch' => ['POST', 'session/touch'],
         ];
     }
 

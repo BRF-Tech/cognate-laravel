@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="csrf-token" content="{{ (csrf_token())|php }}">
+    <title>Night log</title>
+</head>
+<body>
+    <p>Observations: {{ (count)|php }}</p>
+    <form method="POST" action="/observations">
+        {{ csrf_field() }}        <label>Target <input name="target"></label>
+        <button type="submit">Log</button>
+    </form>
+</body>
+</html>{{ "\n" }}

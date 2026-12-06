@@ -111,6 +111,21 @@ pub trait PhpBridge: Send + Sync {
         Box::pin(async { Err(BridgeError::Unsupported("session_write")) })
     }
 
+    /// What Laravel's `StartSession` does to the PHP session on every `web` request, for a
+    /// request the Rust app answers (`POST /_phrust/session/touch`, F11): PHP starts the session
+    /// the browser's PHP session cookie names (or a new one), keeps `previous` as the previous
+    /// URL and route when given (`storeCurrentUrl`), and saves it again. The answer has its ID,
+    /// its CSRF token, whether it is new, the session cookie's settings, and whether PHP adds
+    /// `XSRF-TOKEN`; nothing else of the session.
+    fn session_touch<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        let _ = (cookie_header, previous);
+        Box::pin(async { Err(BridgeError::Unsupported("session_touch")) })
+    }
+
     /// The PHP side's protocol, schema digest and limits. The service provider checks them when
     /// the app boots.
     fn health(&self) -> BridgeFuture<'_, Health> {
@@ -385,6 +400,15 @@ impl PhpBridge for InContext<'_> {
         ops: Value,
     ) -> BridgeFuture<'a, SessionWritten> {
         self.bridge.session_write(cookie_header, ops)
+    }
+
+    // Like a session write, a touch names no context.
+    fn session_touch<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        self.bridge.session_touch(cookie_header, previous)
     }
 
     fn health(&self) -> BridgeFuture<'_, Health> {
@@ -706,6 +730,72 @@ impl ReplayActAs {
 pub struct SessionWritten {
     #[serde(default)]
     pub cookie: Option<SessionCookie>,
+}
+
+/// The previous URL and route name a `web` request leaves in the PHP session when Laravel's
+/// `StartSession::storeCurrentUrl` would keep them (a `GET` on a route, not AJAX, not a prefetch,
+/// not precognitive): sent with `session/touch`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct PreviousUrl {
+    pub url: String,
+    pub route: Option<String>,
+}
+
+/// What `POST /_phrust/session/touch` answered (F11). `id`, `token` and `config` are `None` when
+/// the PHP app has no session driver: then PHP sets no session cookie.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct SessionTouched {
+    /// The session's ID (40 ASCII letters and digits).
+    pub id: Option<String>,
+    /// Its CSRF token (`_token`).
+    pub token: Option<String>,
+    /// The browser's cookie named no valid session: this one is new.
+    #[serde(default)]
+    pub started: bool,
+    pub config: Option<SessionSettings>,
+    /// The `web` group's CSRF middleware adds the `XSRF-TOKEN` cookie
+    /// (`shouldAddXsrfTokenCookie()`).
+    #[serde(default)]
+    pub xsrf: bool,
+    /// The session held a flash for this request (`_flash.old` not empty), which the touch aged
+    /// as PHP's own save does: a page that may show it can't, and fails closed.
+    #[serde(default)]
+    pub flash_consumed: bool,
+}
+
+/// The PHP app's `config('session')` as the session cookie uses it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SessionSettings {
+    /// `session.cookie`.
+    pub cookie: String,
+    /// `session.lifetime`, in minutes.
+    pub lifetime: i64,
+    pub expire_on_close: bool,
+    pub path: Option<String>,
+    pub domain: Option<String>,
+    pub secure: Option<bool>,
+    pub http_only: bool,
+    pub same_site: Option<String>,
+    pub partitioned: bool,
+}
+
+impl SessionTouched {
+    /// Checks the answer: an ID and a token are 40 ASCII letters and digits, and the cookie is
+    /// the PHP session cookie `session_cookie` names.
+    pub fn check(&self, session_cookie: &str) -> Result<(), BridgeError> {
+        let id_like = |v: &str| v.len() == 40 && v.bytes().all(|b| b.is_ascii_alphanumeric());
+        match (&self.id, &self.token, &self.config) {
+            (None, None, None) => Ok(()),
+            (Some(id), Some(token), Some(config))
+                if id_like(id) && id_like(token) && config.cookie == session_cookie =>
+            {
+                Ok(())
+            }
+            _ => Err(BridgeError::invalid(
+                "the session touch's answer isn't a session ID, a token and the PHP session cookie's settings",
+            )),
+        }
+    }
 }
 
 /// PHP's session cookie, as its `StartSession` would set it (Symfony's `Cookie`, with the plain

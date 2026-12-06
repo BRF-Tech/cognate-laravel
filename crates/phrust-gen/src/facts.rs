@@ -28,6 +28,9 @@ pub struct PhpRoute {
     /// The route's position in the router, which is the order PHP tries routes in. `None` with
     /// php-facts files from before the router stage.
     pub order: Option<usize>,
+    /// The middleware the route leaves out (`->withoutMiddleware(..)`, `Route::excludedMiddleware`),
+    /// as the router has it. `None` with php-facts files from before F11, which don't record it.
+    pub excluded_middleware: Option<Vec<String>>,
     /// The scheme the route is restricted to (`http` or `https`, from the route's action), or
     /// `None`. php-facts files from before the field have none for every route.
     pub scheme: Option<String>,
@@ -210,6 +213,9 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
                         })
                         .unwrap_or_default(),
                     order: r["order"].as_u64().map(|o| o as usize),
+                    excluded_middleware: r["excluded_middleware"]
+                        .as_array()
+                        .map(|m| m.iter().filter_map(string).collect()),
                     scheme: string(&r["scheme"]),
                     middleware_expanded: r["middleware_expanded"]
                         .as_array()

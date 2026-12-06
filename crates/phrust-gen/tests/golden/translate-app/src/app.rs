@@ -22,6 +22,15 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })
+        // PHP's session on the `web` routes this app answers, and PHP's CSRF check in place of
+        // laravel-rust's, which checks this app's own session (src/php_session.rs).
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.remove::<laravel::http::middleware::PreventRequestForgery>();
+                web.append(crate::php_session::php_session);
+                web.append(crate::php_session::php_csrf);
+            });
+        })
         // Behind the connector, only its address may name the client (X-Forwarded-For,
         // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy
         // is trusted; an entry that isn't an address stops the app at boot.

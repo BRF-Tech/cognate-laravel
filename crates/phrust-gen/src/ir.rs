@@ -71,6 +71,61 @@ pub struct App {
     pub progress_newline_by_step: bool,
     /// The major version of the app's Guzzle, whose default `User-Agent` is `GuzzleHttp/<major>`.
     pub guzzle_major: u32,
+    /// The `web` group's CSRF middleware as the app configures it (F11, `csrf.rs`).
+    pub csrf: CsrfConfig,
+    /// The `web` routes that may show PHP's flash (F11, fail closed: `flash.rs`).
+    pub flash_readers: Vec<FlashReader>,
+}
+
+/// The `web` group's CSRF middleware as the PHP app configures it (F11), read from its code with
+/// `file:line` evidence (`csrf.rs`). A target that answers the `web` group's requests itself checks
+/// each one the way Laravel 13's `PreventRequestForgery::handle` does with it
+/// (`Foundation/Http/Middleware/PreventRequestForgery.php:95-112`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CsrfConfig {
+    /// The middleware the `web` group runs: Laravel's `PreventRequestForgery` (the default), an
+    /// app class that extends it, or `None` when the app took it out of the group.
+    pub class: Option<String>,
+    /// `getExcludedPaths()` (`:295-298`): the app class's own `$except`, then the paths
+    /// `except()` registered (`preventRequestForgery(except: ..)`, `validateCsrfTokens(except: ..)`).
+    pub except: Vec<String>,
+    /// `preventRequestForgery(originOnly: true)`: only `Sec-Fetch-Site` decides, a mismatch is
+    /// `403 Origin mismatch.`, and no `XSRF-TOKEN` cookie is sent.
+    pub origin_only: bool,
+    /// `preventRequestForgery(allowSameSite: true)`: `Sec-Fetch-Site: same-site` passes too.
+    pub allow_same_site: bool,
+    /// `$addHttpCookie`: false in an app class that sends no `XSRF-TOKEN` cookie.
+    pub add_http_cookie: bool,
+    /// The `web` routes that leave the middleware out (`->withoutMiddleware(..)`).
+    pub excluded_routes: Vec<CsrfExcludedRoute>,
+    /// Where each fact was read: `file:line: what`.
+    pub evidence: Vec<String>,
+    /// What the generator couldn't read literally, `file:line: what` (one review entry, kind
+    /// `csrf`). Not empty: the generated check refuses the `web` group's requests (501) until the
+    /// code owner writes it literally.
+    pub unread: Vec<String>,
+    /// What the generator couldn't prove but checks through, `file:line: what` (the same review
+    /// entry): with php-facts from before F11, which don't record the routes that leave the
+    /// middleware out, a `withoutMiddleware()` that may name it. The check then runs on every
+    /// `web` route, as laravel-rust's own check did before F11: a route PHP leaves out answers 419
+    /// to a request without a token where PHP passes it (fails safe; the differential test shows it).
+    pub checked_anyway: Vec<String>,
+    /// The routes `checked_anyway` names, as php-facts names them (`POST feeds/telescope`), each
+    /// with its `withoutMiddleware()` site (`routes/web.php:19`): the differential test's
+    /// coverage marks them, since a replay runs with the check off.
+    pub checked_routes: Vec<(String, String)>,
+}
+
+/// A `web` route that leaves the CSRF middleware out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CsrfExcludedRoute {
+    /// The request methods of the PHP route (`POST`).
+    pub methods: Vec<String>,
+    pub domain: Option<String>,
+    /// The route's URI as Laravel Rust registers it (`/hooks/{source}`).
+    pub uri: String,
+    /// The PHP route, for comments (`POST hooks/{source}`).
+    pub php: String,
 }
 
 /// `config/queue.php` as PHP reads it when a job is dispatched: the default connection and each
@@ -634,6 +689,18 @@ pub struct Routes {
     pub health: Option<String>,
     /// Routes Laravel Rust can't register, with the reason (written as comments).
     pub unregistered: Vec<(Route, String)>,
+}
+
+/// A `web` route the Rust app answers that may show what PHP flashed for the request (F11,
+/// fail closed: `flash.rs`): when the touch says PHP's flash was there (`flash_consumed`), it
+/// answers `500` instead of a page without it. `why`: what keeps the generator from proving it
+/// doesn't read the flash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlashReader {
+    pub methods: Vec<String>,
+    pub uri: String,
+    pub domain: Option<String>,
+    pub why: Vec<String>,
 }
 
 #[derive(Debug, Clone)]

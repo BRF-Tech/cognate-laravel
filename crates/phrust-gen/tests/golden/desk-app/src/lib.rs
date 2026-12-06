@@ -10,6 +10,7 @@ pub mod models;
 pub mod clock;
 pub mod errors;
 pub mod php;
+pub mod php_session;
 pub mod replay;
 pub mod routes;
 pub mod testing;

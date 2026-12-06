@@ -1,0 +1,764 @@
+{
+    "schema": "phrust.php-facts/1",
+    "generated_at": "2026-12-06T01:16:11Z",
+    "generator": {
+        "package": "brf-tech/phrust",
+        "version": "0.0.1",
+        "php": "8.4.28",
+        "phpstan": "2.4.0",
+        "larastan": "3.16.0",
+        "laravel": "13.45.0"
+    },
+    "app_root": "php/tests/fixtures/observatory-app",
+    "types": {
+        "summary": {
+            "functions": 12,
+            "params": 7,
+            "params_mixed": 0,
+            "returns": 12,
+            "returns_mixed": 12,
+            "properties": 1,
+            "properties_mixed": 0,
+            "methods": 12,
+            "free_functions": 0,
+            "files": 2,
+            "models": 1,
+            "model_properties": 1,
+            "model_properties_mixed": 0,
+            "model_properties_unknown": 0
+        },
+        "files": [
+            {
+                "path": "app/Http/Controllers/SkyController.php",
+                "functions": 12,
+                "params": 7,
+                "params_mixed": 0,
+                "returns": 12,
+                "returns_mixed": 12,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Observation.php",
+                "functions": 0,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            }
+        ],
+        "symbols": [
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "index",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 16,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "store",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 22,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "chart",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 32,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "remember",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 38,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "observer",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "leave",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 46,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "whoami",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 55,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "beacon",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 64,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "flash",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 70,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "text",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "feed",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 76,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "relay",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 82,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "mirror",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 88,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\SkyController",
+                "name": "hook",
+                "file": "app/Http/Controllers/SkyController.php",
+                "line": 94,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "source",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "mixed",
+                "return_native": false,
+                "return_phpdoc": false,
+                "return_mixed": true,
+                "return_mixed_kind": "implicit",
+                "return_native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Observation",
+                "name": "fillable",
+                "file": "app/Models/Observation.php",
+                "line": 9,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            }
+        ],
+        "model_properties": [
+            {
+                "class": "App\\Models\\Observation",
+                "name": "target",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/SkyController.php",
+                    "line": 28
+                }
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Observation",
+                "file": "app/Models/Observation.php",
+                "line": 7,
+                "abstract": false
+            }
+        ]
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "/",
+                "name": "sky",
+                "action": "App\\Http\\Controllers\\SkyController@index",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 1,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/observations",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "api"
+                ],
+                "path": "routes/api.php:7",
+                "wheres": {},
+                "order": 0,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "beacon",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@beacon",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 7,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "charts",
+                "name": "charts",
+                "action": "App\\Http\\Controllers\\SkyController@chart",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 3,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "feeds/telescope",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@feed",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 10,
+                "excluded_middleware": [
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"
+                ]
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "hooks/{source}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@hook",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 9,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "mirror",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@mirror",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 12,
+                "excluded_middleware": [
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "notes/{text}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@flash",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 8,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "observations",
+                "name": "observations.store",
+                "action": "App\\Http\\Controllers\\SkyController@store",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 2,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "observers/leave",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@leave",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 4,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "observers/{observer}",
+                "name": "observers.remember",
+                "action": "App\\Http\\Controllers\\SkyController@remember",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 5,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "relays/north",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@relay",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 11,
+                "excluded_middleware": [
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "storage/{path}",
+                "name": "storage.local",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 13,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "PUT",
+                "uri": "storage/{path}",
+                "name": "storage.local.upload",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 14,
+                "excluded_middleware": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "whoami",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SkyController@whoami",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 6,
+                "excluded_middleware": []
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Observation",
+                "raw": {
+                    "class": "App\\Models\\Observation",
+                    "database": "sqlite",
+                    "table": "observations",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "target",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ],
+        "providers": [],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": [],
+    "stages": {
+        "setup": {
+            "status": "ok",
+            "mode": "isolated",
+            "work_dir": "/tmp/phrust-facts/observatory-app-fb068831dc",
+            "copied_files": 17,
+            "unchanged_files": 0,
+            "excluded_entries": 7,
+            "symlinks": 0,
+            "skipped_symlinks": [],
+            "env_from_example": true,
+            "env_keys": 31,
+            "env_values_blanked": 0,
+            "vendor": "installed",
+            "composer_require": [
+                "brf-tech/phrust:0.0.1",
+                "larastan/larastan:^3.0"
+            ],
+            "with_all_dependencies": [],
+            "dropped_repositories": [],
+            "seconds": 8.94
+        },
+        "phpstan": {
+            "status": "ok",
+            "level": null,
+            "paths": [
+                "app"
+            ],
+            "migration_paths": [],
+            "facts_from": "rule",
+            "app_errors": 0,
+            "app_errors_by_identifier": {},
+            "internal_errors": 0,
+            "general_errors": 0,
+            "symbols": 13,
+            "exit": 0,
+            "seconds": 3.16
+        },
+        "migrate": {
+            "status": "ok",
+            "seconds": 0.65
+        },
+        "route:list": {
+            "status": "ok",
+            "routes": 15,
+            "router": 15,
+            "providers": 0,
+            "events": 0,
+            "seconds": 0.71
+        },
+        "model:show": {
+            "status": "ok",
+            "model_source": "phpstan",
+            "models": 1,
+            "ok": 1,
+            "database_override": 0,
+            "failed": 0,
+            "seconds": 0.2
+        },
+        "lazy_loading": {
+            "status": "skipped"
+        }
+    }
+}

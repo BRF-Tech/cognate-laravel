@@ -8,15 +8,17 @@ declare(strict_types=1);
  * constraints. `route:list --json` sorts the routes by URI and doesn't print the constraints;
  * the generator needs both (a constraint decides which route answers, and the first match wins).
  *
- * Output: [{order, domain, methods[], uri, wheres{param: regex}, fallback, scheme,
- * middleware_expanded[]}]. `order` is the position PHP tries the route at: registration order,
- * with fallback routes last (the RouteCollection matches them after every other route). `scheme`
- * is `http` or `https` when the route's action restricts it to one (Laravel's SchemeValidator),
- * null otherwise. `middleware_expanded` is the route's middleware with every group and alias
- * resolved, as the router runs it (RouteMiddleware): a throttle inside a group (`throttleApi()`)
- * is visible there, and not in route:list's names. A route whose middleware can't be resolved
- * has no `middleware_expanded`; when the HTTP kernel can't be built, no route has it, and the
- * reason goes to stderr after RouteMiddleware::WARNING.
+ * Output: [{order, domain, methods[], uri, wheres{param: regex}, fallback, excluded_middleware[],
+ * scheme, middleware_expanded[]}]. `order` is the position PHP tries the route at: registration
+ * order, with fallback routes last (the RouteCollection matches them after every other route).
+ * `excluded_middleware` is what the route leaves out (`->withoutMiddleware(..)`), which
+ * `route:list` doesn't print either: the generator needs it for the CSRF middleware (F11).
+ * `scheme` is `http` or `https` when the route's action restricts it to one (Laravel's
+ * SchemeValidator), null otherwise. `middleware_expanded` is the route's middleware with every
+ * group and alias resolved, as the router runs it (RouteMiddleware): a throttle inside a group
+ * (`throttleApi()`) is visible there, and not in route:list's names. A route whose middleware
+ * can't be resolved has no `middleware_expanded`; when the HTTP kernel can't be built, no route
+ * has it, and the reason goes to stderr after RouteMiddleware::WARNING.
  */
 
 define('LARAVEL_START', microtime(true));
@@ -64,6 +66,7 @@ foreach ([...$routes, ...$fallbacks] as $route) {
         'uri' => $route->uri(),
         'wheres' => (object) $wheres,
         'fallback' => (bool) $route->isFallback,
+        'excluded_middleware' => array_values(array_filter($route->excludedMiddleware(), 'is_string')),
         'scheme' => $route->httpOnly() ? 'http' : ($route->secure() ? 'https' : null),
     ];
     $expanded = $unavailable === null ? Phrust\Audit\Facts\RouteMiddleware::expand($router, $route) : null;

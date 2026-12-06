@@ -89,6 +89,7 @@ final class BridgeServiceProvider extends ServiceProvider
                     Route::post('call', [BridgeController::class, 'call'])->name('call');
                     Route::post('auth/user', [BridgeController::class, 'authUser'])->name('auth.user');
                     Route::post('session/write', [BridgeController::class, 'sessionWrite'])->name('session.write');
+                    Route::post('session/touch', [BridgeController::class, 'sessionTouch'])->name('session.touch');
                     Route::post('context/resolve', [BridgeController::class, 'resolveContext'])->name('context.resolve');
                     Route::post('queue/dispatch', [BridgeController::class, 'dispatch'])->name('queue.dispatch');
                     Route::post('batch', [BridgeController::class, 'batch'])->name('batch');

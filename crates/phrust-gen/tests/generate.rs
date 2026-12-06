@@ -89,6 +89,11 @@
 //!   as PHP binds it: a null as `NULL` (a `not in` list that holds one matches no row), a bool as
 //!   1 or 0, a whole float as its string, a list in the list an error; read with `count()` and
 //!   written with `update()`.
+//! - `observatory-app` (F11, PostgreSQL): the differential-test fixture of PHP's session on the
+//!   web pages the Rust app answers (`php/tests/fixtures/observatory-app`): the session cookie
+//!   and XSRF-TOKEN on every response of the `web` group, none on the `api` group's, PHP's CSRF
+//!   check with the app's configuration (an excluded path, same-site requests, a route without
+//!   the middleware), a session write and a `regenerate()` through the bridge, a form with `@csrf`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -120,6 +125,7 @@ const FIXTURES: &[&str] = &[
     "apiary-app",
     "herbarium-app",
     "kiln-app",
+    "observatory-app",
 ];
 
 fn root() -> PathBuf {
@@ -162,6 +168,10 @@ fn options(fixture: &str) -> Options {
         "kiln-app" => (
             root().join("../../php/tests/fixtures/kiln-app"),
             "kiln-fixture-rust",
+        ),
+        "observatory-app" => (
+            root().join("../../php/tests/fixtures/observatory-app"),
+            "observatory-fixture-rust",
         ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
@@ -372,6 +382,10 @@ fn another_target_renders_the_same_analysis() {
         let mut expected = serde_json::to_value(&theirs.report).unwrap();
         report["target"] = serde_json::Value::Null;
         expected["target"] = serde_json::Value::Null;
+        // The target names the differences of its own responses (F11): the one part of the report
+        // that is the target's.
+        report["known_differences"] = serde_json::Value::Null;
+        expected["known_differences"] = serde_json::Value::Null;
         assert_eq!(
             report, expected,
             "{fixture}: the report depends on the target"
@@ -1842,4 +1856,529 @@ fn a_session_forget_behind_a_second_guard_is_translated() {
     );
     let php = file_of(&generated, "phrust/php/phrust-bridge.php").unwrap();
     assert!(php.contains("'acting_for', // app/Http/Controllers/OrderController.php:34"));
+}
+
+/// F11: the observatory's CSRF configuration, read from its code (bootstrap/app.php's
+/// `preventRequestForgery(except: ['hooks/*'], allowSameSite: true)` and the route that leaves the
+/// middleware out), drives the generated check.
+#[test]
+fn the_csrf_configuration_is_read_from_the_apps_code() {
+    let options = options("observatory-app");
+    let (facts, db) = phrust_gen::load(&options).expect("load");
+    let analysis = phrust_gen::analyze(&options, facts, db).expect("analyze");
+    let csrf = &analysis.app.csrf;
+    assert_eq!(
+        csrf.class.as_deref(),
+        Some(r"Illuminate\Foundation\Http\Middleware\PreventRequestForgery")
+    );
+    assert_eq!(csrf.except, vec!["hooks/*".to_owned()]);
+    assert!(csrf.allow_same_site && !csrf.origin_only && csrf.add_http_cookie);
+    assert!(csrf.unread.is_empty(), "{:?}", csrf.unread);
+    assert!(
+        csrf.evidence.iter().any(|e| e.starts_with("bootstrap/app.php:")
+            && e.contains("preventRequestForgery(except: ['hooks/*'], originOnly: false, allowSameSite: true)")),
+        "{:?}",
+        csrf.evidence
+    );
+    // php-facts record each route's excluded middleware: exactly the three that leave it out.
+    let excluded: Vec<(&str, &[String])> = csrf
+        .excluded_routes
+        .iter()
+        .map(|x| (x.uri.as_str(), x.methods.as_slice()))
+        .collect();
+    let post = vec!["POST".to_owned()];
+    assert_eq!(
+        excluded,
+        vec![
+            ("/feeds/telescope", post.as_slice()),
+            ("/mirror", post.as_slice()),
+            ("/relays/north", post.as_slice()),
+        ],
+        "{:?}",
+        csrf.excluded_routes
+    );
+    let generated = phrust_gen::render(analysis, &phrust_gen::target::default_target());
+    let module = file_of(&generated, "src/php_session.rs").expect("src/php_session.rs");
+    assert!(module.contains("    except: &[\"hooks/*\"],"), "{module}");
+    assert!(module.contains("    allow_same_site: true,"), "{module}");
+    assert!(module.contains("    unread: None,"), "{module}");
+    assert!(
+        module.contains("(&[\"POST\"], None, \"/feeds/telescope\"),"),
+        "{module}"
+    );
+    assert!(
+        module.contains("(\"/charts\", None, \"charts\"),"),
+        "the previous route's PHP name: {module}"
+    );
+    let app = file_of(&generated, "src/app.rs").unwrap();
+    assert!(app.contains("web.remove::<laravel::http::middleware::PreventRequestForgery>();"));
+    assert!(app.contains("web.append(crate::php_session::php_session);"));
+    assert!(generated.report.review.iter().all(|r| r.kind != "csrf"));
+}
+
+/// F11: the same app with other CSRF configurations in bootstrap/app.php: each literal one is
+/// read as PHP applies it, and one the code computes is a review entry, never a default.
+#[test]
+fn other_csrf_configurations_are_read_or_reviewed() {
+    let line =
+        "        $middleware->preventRequestForgery(except: ['hooks/*'], allowSameSite: true);\n";
+    let fqn = r"\Illuminate\Foundation\Http\Middleware\PreventRequestForgery";
+    let cases: Vec<(&str, String)> = vec![
+        (
+            "originOnly",
+            "        $middleware->preventRequestForgery(except: ['hooks/*'], originOnly: true);\n".to_owned(),
+        ),
+        (
+            "validateCsrfTokens after",
+            format!("{line}        $middleware->validateCsrfTokens(except: ['late/*']);\n"),
+        ),
+        (
+            "computed",
+            "        $middleware->preventRequestForgery(except: config('observatory.open_paths'));\n".to_owned(),
+        ),
+        (
+            "removed",
+            format!("{line}        $middleware->web(remove: [{fqn}::class]);\n"),
+        ),
+        (
+            "conditional",
+            format!("        if (true) {{\n    {line}        }}\n"),
+        ),
+    ];
+    for (name, replacement) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app");
+        copy_tree(
+            &root().join("../../php/tests/fixtures/observatory-app"),
+            &app,
+        );
+        let file = app.join("bootstrap/app.php");
+        let text = std::fs::read_to_string(&file)
+            .unwrap()
+            .replace("\r\n", "\n");
+        let changed = text.replace(line, &replacement);
+        assert_ne!(text, changed, "{name}");
+        std::fs::write(&file, changed).unwrap();
+        let mut opts = options("observatory-app");
+        opts.app_dir = app;
+        let (facts, db) = phrust_gen::load(&opts).expect("load");
+        let analysis = phrust_gen::analyze(&opts, facts, db).expect("analyze");
+        let csrf = analysis.app.csrf.clone();
+        let generated = phrust_gen::render(analysis, &phrust_gen::target::default_target());
+        let review = generated.report.review.iter().find(|r| r.kind == "csrf");
+        match name {
+            "originOnly" => {
+                assert!(
+                    csrf.origin_only && !csrf.allow_same_site,
+                    "{name}: {csrf:?}"
+                );
+                assert!(
+                    csrf.unread.is_empty() && review.is_none(),
+                    "{name}: {csrf:?}"
+                );
+            }
+            "validateCsrfTokens after" => {
+                // validateCsrfTokens() is preventRequestForgery($except): it sets both flags again.
+                assert_eq!(csrf.except, vec!["hooks/*".to_owned(), "late/*".to_owned()]);
+                assert!(!csrf.allow_same_site, "{name}: {csrf:?}");
+                assert!(
+                    csrf.unread.is_empty() && review.is_none(),
+                    "{name}: {csrf:?}"
+                );
+            }
+            "removed" => {
+                assert_eq!(csrf.class, None, "{name}: {csrf:?}");
+                assert!(csrf.excluded_routes.is_empty(), "{name}: {csrf:?}");
+                let module = file_of(&generated, "src/php_session.rs").unwrap();
+                assert!(module.contains("    class: None,"), "{module}");
+            }
+            _ => {
+                assert!(!csrf.unread.is_empty(), "{name}: {csrf:?}");
+                let review = review.unwrap_or_else(|| panic!("{name}: no review entry"));
+                assert_eq!(review.unit, "csrf:web");
+                assert!(
+                    review
+                        .found
+                        .iter()
+                        .any(|f| f.starts_with("bootstrap/app.php:")),
+                    "{name}: {review:?}"
+                );
+                let module = file_of(&generated, "src/php_session.rs").unwrap();
+                assert!(
+                    module.contains("    unread: Some(\"bootstrap/app.php:"),
+                    "{module}"
+                );
+                assert!(
+                    file_of(&generated, "phrust/review.json")
+                        .unwrap()
+                        .contains("\"kind\": \"csrf\""),
+                    "{name}"
+                );
+            }
+        }
+    }
+}
+
+/// F11: the report names the app's own session cookie as a known difference exactly when the
+/// generated phrust-diff.toml tells the differential test to leave it out, and the name is the
+/// one the generated `.env.example` gives laravel-rust's session.
+#[test]
+fn the_report_names_the_apps_own_session_cookie_exactly_when_the_diff_ignores_it() {
+    let mut with = 0;
+    for fixture in FIXTURES {
+        let generated = phrust_gen::generate(&options(fixture)).expect("generate");
+        let toml = file_of(&generated, "phrust/phrust-diff.toml").unwrap();
+        let env = file_of(&generated, ".env.example").unwrap();
+        let cookie = env
+            .lines()
+            .find_map(|l| l.strip_prefix("SESSION_COOKIE="))
+            .expect("SESSION_COOKIE in .env.example");
+        let ignored = toml.contains(&format!("paths = [\"cookie/{cookie}\"]"));
+        let named: Vec<&phrust_gen::report::KnownDifference> = generated
+            .report
+            .known_differences
+            .iter()
+            .filter(|d| d.path == format!("cookie/{cookie}"))
+            .collect();
+        assert_eq!(ignored, named.len() == 1, "{fixture}: {toml}");
+        assert!(named.iter().all(|d| d.diff == "ignored"), "{fixture}");
+        // The cookie crate's case and order (laravel-rust's EncryptCookies): named, not ignored,
+        // exactly when the app sends PHP's cookies.
+        let spelled: Vec<&phrust_gen::report::KnownDifference> = generated
+            .report
+            .known_differences
+            .iter()
+            .filter(|d| {
+                d.path == "cookie/*"
+                    && d.diff == "normalised: cookie-attr-case, cookie-attr-order"
+                    && d.why.contains("src/cookie/mod.rs:115-151")
+                    && d.why.contains("src/lib.rs:1198-1236")
+            })
+            .collect();
+        assert_eq!(ignored, spelled.len() == 1, "{fixture}");
+        assert_eq!(
+            generated.report.known_differences.len(),
+            named.len() + spelled.len(),
+            "{fixture}: the app's own session cookie and the cookie crate's spelling are the only known differences"
+        );
+        assert!(
+            !toml.contains("cookie/*"),
+            "{fixture}: the spelling is compared under named rules, never ignored"
+        );
+        assert_eq!(
+            ignored,
+            file_of(&generated, "src/php_session.rs").is_some(),
+            "{fixture}"
+        );
+        let summary = phrust_gen::summary(&generated.report);
+        assert_eq!(
+            ignored,
+            summary.contains(&format!("known difference: an extra Set-Cookie {cookie}")),
+            "{fixture}: {summary}"
+        );
+        assert_eq!(
+            ignored,
+            summary.contains("compared after the named rules cookie-attr-case, cookie-attr-order"),
+            "{fixture}: {summary}"
+        );
+        if ignored {
+            with += 1;
+        }
+    }
+    assert!(
+        with >= 2,
+        "observatory-app and desk-app send PHP's session cookie"
+    );
+}
+
+/// F11, fail closed (B''): a `web` route the Rust app answers may show PHP's flash unless the
+/// generator proves it doesn't; unknown is a reader. The observatory's log page (`GET /`) as
+/// committed is proven flash-free; each change below makes it a reader, except a composer of a
+/// package's own views.
+#[test]
+fn flash_readers_fail_closed() {
+    let input = "<label>Target <input name=\"target\"></label>";
+    let body_start = "<body>";
+    // (case, files written over the copy, expected: None = not a reader, Some(part of a reason))
+    type Case<'a> = (&'a str, Vec<(&'a str, String)>, Option<&'a str>);
+    let cases: Vec<Case<'_>> = vec![
+        ("proven flash-free", Vec::new(), None),
+        (
+            "old()",
+            vec![(
+                "resources/views/sky.blade.php",
+                "<input name=\"target\" value=\"{{ old('target') }}\">".to_owned(),
+            )],
+            Some("old("),
+        ),
+        (
+            "layout-level session('status')",
+            vec![
+                (
+                    "resources/views/layouts/base.blade.php",
+                    "<p>{{ session('status') }}</p>\n@yield('page')\n".to_owned(),
+                ),
+                (
+                    "resources/views/sky.blade.php",
+                    "@extends('layouts.base')\n@section('page')\n<label>Target <input name=\"target\"></label>\n@endsection\n".to_owned(),
+                ),
+            ],
+            Some(""),
+        ),
+        (
+            "an unresolved partial",
+            vec![(
+                "resources/views/sky.blade.php",
+                "<body>\n    @include('partials.missing')".to_owned(),
+            )],
+            Some(""),
+        ),
+        (
+            "a dynamic session key",
+            vec![(
+                "resources/views/sky.blade.php",
+                "<body>\n    <p>{{ session($key) }}</p>".to_owned(),
+            )],
+            Some(""),
+        ),
+        (
+            "a view composer of the app",
+            vec![(
+                "app/Providers/ComposerServiceProvider.php",
+                "<?php\n\nnamespace App\\Providers;\n\nuse Illuminate\\Support\\Facades\\View;\nuse Illuminate\\Support\\ServiceProvider;\n\nclass ComposerServiceProvider extends ServiceProvider\n{\n    public function boot(): void\n    {\n        View::composer('*', fn ($view) => $view->with('status', session('status')));\n    }\n}\n".to_owned(),
+            )],
+            Some("view composer"),
+        ),
+        (
+            "a composer of a package's own views",
+            vec![(
+                "app/Providers/ComposerServiceProvider.php",
+                "<?php\n\nnamespace App\\Providers;\n\nuse Illuminate\\Support\\Facades\\View;\nuse Illuminate\\Support\\ServiceProvider;\n\nclass ComposerServiceProvider extends ServiceProvider\n{\n    public function boot(): void\n    {\n        View::composer('pkg::page', fn ($view) => $view->with('x', 1));\n    }\n}\n".to_owned(),
+            )],
+            None,
+        ),
+    ];
+    for (name, files, expected) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app");
+        copy_tree(
+            &root().join("../../php/tests/fixtures/observatory-app"),
+            &app,
+        );
+        for (rel, content) in &files {
+            let file = app.join(rel);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            if *rel == "resources/views/sky.blade.php" && !content.starts_with("@extends") {
+                // A change inside the committed page: the input line, or the start of the body.
+                let text = std::fs::read_to_string(&file)
+                    .unwrap()
+                    .replace("\r\n", "\n");
+                let changed = if content.starts_with("<body>") {
+                    text.replacen(body_start, content, 1)
+                } else {
+                    text.replacen(input, &format!("<label>Target {content}</label>"), 1)
+                };
+                assert_ne!(text, changed, "{name}");
+                std::fs::write(&file, changed).unwrap();
+            } else {
+                std::fs::write(&file, content).unwrap();
+            }
+        }
+        let mut opts = options("observatory-app");
+        opts.app_dir = app;
+        let (facts, db) = phrust_gen::load(&opts).expect("load");
+        let analysis = phrust_gen::analyze(&opts, facts, db).expect("analyze");
+        let readers = analysis.app.flash_readers.clone();
+        let page = readers
+            .iter()
+            .find(|r| r.uri == "/" && r.methods.iter().any(|m| m == "GET"));
+        match expected {
+            None => assert!(page.is_none(), "{name}: GET / is a reader: {readers:#?}"),
+            Some(part) => {
+                let page =
+                    page.unwrap_or_else(|| panic!("{name}: GET / isn't a reader: {readers:#?}"));
+                assert!(
+                    page.why.iter().any(|w| w.contains(part)),
+                    "{name}: {:#?}",
+                    page.why
+                );
+            }
+        }
+        // The JSON routes that render no view stay non-readers in every case.
+        assert!(
+            !readers.iter().any(|r| r.uri == "/charts"),
+            "{name}: /charts is a reader: {readers:#?}"
+        );
+        // The generated table holds exactly the readers.
+        let generated = phrust_gen::render(analysis, &phrust_gen::target::default_target());
+        let module = file_of(&generated, "src/php_session.rs").expect("php_session.rs");
+        let table = module
+            .split("const FLASH_READERS")
+            .nth(1)
+            .and_then(|t| t.split_once("= &[").map(|(_, entries)| entries))
+            .expect("FLASH_READERS");
+        assert_eq!(
+            table.matches("(&[").count(),
+            readers.len(),
+            "{name}: {table}"
+        );
+        assert_eq!(
+            table.contains("\"/\", None)"),
+            expected.is_some(),
+            "{name}: {table}"
+        );
+    }
+}
+
+/// F11, fail closed: the readers of the observatory as committed, each with why. Its log page is
+/// proven flash-free (`GET /`: a translated handler, a converted view without `old()`).
+#[test]
+fn the_observatory_s_flash_readers_are_the_unproven_routes() {
+    let generated = phrust_gen::generate(&options("observatory-app")).expect("generate");
+    let module = file_of(&generated, "src/php_session.rs").expect("php_session.rs");
+    let table = module
+        .split("const FLASH_READERS")
+        .nth(1)
+        .expect("FLASH_READERS");
+    assert!(!table.contains("\"/\", None)"), "{table}");
+    assert!(!table.contains("\"/charts\""), "{table}");
+    // The flash route redirects with `->with()`, untranslated: unknown is a reader.
+    assert!(table.contains("\"/notes/{text}\""), "{table}");
+}
+
+/// F11: with php-facts from before F11 (no `excluded_middleware` on any route), the observatory's
+/// `->withoutMiddleware(PreventRequestForgery::class)` can't be tied to its route: a review entry,
+/// and the check runs on every web route (no route skips it, nothing answers 501). With the
+/// facts php-facts writes now, only the listed route skips it, and there is no review entry.
+#[test]
+fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
+    let generated = phrust_gen::generate(&options("observatory-app")).expect("generate");
+    assert!(generated.report.review.iter().all(|r| r.kind != "csrf"));
+    let module = file_of(&generated, "src/php_session.rs").unwrap();
+    assert!(
+        module.contains("(&[\"POST\"], None, \"/feeds/telescope\"),"),
+        "{module}"
+    );
+    // The listed routes skip the check, an unlisted one (with the same method) doesn't.
+    assert!(
+        module.contains("(&[\"POST\"], None, \"/relays/north\"),"),
+        "{module}"
+    );
+    assert!(
+        module.contains("(&[\"POST\"], None, \"/mirror\"),"),
+        "{module}"
+    );
+    assert!(!module.contains("\"/observations\"),"), "{module}");
+    assert!(!module.contains("\"/hooks/{source}\"),"), "{module}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut facts: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("tests/fixtures/observatory-app/php-facts.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    for route in facts["laravel"]["routes"].as_array_mut().unwrap() {
+        route.as_object_mut().unwrap().remove("excluded_middleware");
+    }
+    let path = dir.path().join("php-facts.json");
+    std::fs::write(&path, facts.to_string()).unwrap();
+    let mut opts = options("observatory-app");
+    opts.php_facts = path;
+    let (facts, db) = phrust_gen::load(&opts).expect("load");
+    let analysis = phrust_gen::analyze(&opts, facts, db).expect("analyze");
+    let csrf = analysis.app.csrf.clone();
+    assert!(csrf.unread.is_empty(), "{csrf:?}");
+    assert!(csrf.excluded_routes.is_empty(), "{csrf:?}");
+    // Each site with the routes the route file lets the generator name: a chain, a group's chain,
+    // and a URI the code computes (the site only).
+    assert_eq!(
+        csrf.checked_anyway,
+        vec![
+            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope; php-facts from before F11 don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
+            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north; php-facts from before F11 don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
+            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from php-facts before F11 (the site only); the generated app checks the token on them: they answer 419 where PHP may pass".to_owned(),
+        ],
+        "{csrf:?}"
+    );
+    assert_eq!(
+        csrf.checked_routes,
+        vec![
+            (
+                "POST feeds/telescope".to_owned(),
+                "routes/web.php:19".to_owned()
+            ),
+            (
+                "POST relays/north".to_owned(),
+                "routes/web.php:22".to_owned()
+            ),
+        ]
+    );
+    let generated = phrust_gen::render(analysis, &phrust_gen::target::default_target());
+    let review = generated
+        .report
+        .review
+        .iter()
+        .find(|r| r.kind == "csrf")
+        .expect("a csrf review entry");
+    assert!(
+        review.why.contains("checks the token on every `web` route"),
+        "{review:?}"
+    );
+    assert!(review.why.contains("Nothing answers 501"), "{review:?}");
+    assert!(
+        review
+            .found
+            .iter()
+            .any(|f| f.contains("routes/web.php:19") && f.contains("POST feeds/telescope")),
+        "{review:?}"
+    );
+    let module = file_of(&generated, "src/php_session.rs").unwrap();
+    assert!(module.contains("    excluded: &[],"), "{module}");
+    assert!(module.contains("    unread: None,"), "{module}");
+    assert!(
+        module.contains("/// - checked anyway: routes/web.php:"),
+        "{module}"
+    );
+
+    // (A) A replay that passed the route proves nothing about its CSRF check: diff coverage says so.
+    let diff = serde_json::json!({
+        "schema": "phrust.diff/1",
+        "targets": [{"name": "primary"}, {"name": "candidate"}],
+        "settings": {},
+        "summary": {"requests": 2, "replayed": 2},
+        "requests": [
+            {"route": "POST feeds/telescope", "method": "POST", "outcome": "pass", "recorded_status": 200,
+             "targets": {"primary": {"status": 200}, "candidate": {"status": 200}}},
+            {"route": "POST hooks/{source}", "method": "POST", "outcome": "pass", "recorded_status": 200,
+             "targets": {"primary": {"status": 200}, "candidate": {"status": 200}}}
+        ]
+    });
+    let path = dir.path().join("diff.json");
+    std::fs::write(&path, diff.to_string()).unwrap();
+    opts.diff = Some(path);
+    let generated = phrust_gen::generate(&opts).expect("generate");
+    let unit = |id: &str| {
+        generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+            .details["diff"]
+            .clone()
+    };
+    let feed = unit("route:POST feeds/telescope");
+    assert_eq!(feed["class"], "verified", "{feed}");
+    let note = feed["csrf"].as_str().expect("csrf on the checked route");
+    assert!(note.starts_with("CSRF not judged: the replay runs with the check off; answers 419 where PHP may pass (review csrf:web, routes/web.php:19)"), "{note}");
+    assert!(unit("route:POST hooks/{source}").get("csrf").is_none());
+    assert_eq!(
+        generated
+            .report
+            .diff_coverage
+            .as_ref()
+            .unwrap()
+            .csrf_not_judged,
+        2
+    );
 }

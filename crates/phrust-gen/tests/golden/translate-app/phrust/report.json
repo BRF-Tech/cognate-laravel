@@ -883,6 +883,20 @@
       "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
     }
   ],
+  "known_differences": [
+    {
+      "what": "an extra Set-Cookie app_rust_session that PHP doesn't send",
+      "path": "cookie/app_rust_session",
+      "diff": "ignored",
+      "why": "the target's own framework session (laravel-rust's StartSession), kept apart from PHP's session by design; PHP's session cookie and XSRF-TOKEN are sent (src/php_session.rs) and compared, through the named cookie rules only"
+    },
+    {
+      "what": "every Set-Cookie spells its attribute names and SameSite's value in another case, and orders its attributes another way: `SameSite=Lax; Path=/; Max-Age=7200; Expires=...` where PHP writes `expires=...; Max-Age=7200; path=/; samesite=lax`",
+      "path": "cookie/*",
+      "diff": "normalised: cookie-attr-case, cookie-attr-order",
+      "why": "laravel-rust's EncryptCookies parses each Set-Cookie and writes it again through the cookie crate (laravel-rust-http 0.1.5 src/cookie/mod.rs:115-151: parse_set_cookie at :124, set_value at :141, to_header at :143; laravel-rust-core 0.1.5 src/cookie/mod.rs:49-51; the order is cookie 0.18.3 src/lib.rs:1198-1236). Browsers read both the same (RFC 6265bis 5.6, 5.6.7); `cargo phrust diff` compares them under the named rules cookie-attr-case and cookie-attr-order and prints how many headers each changed"
+    }
+  ],
   "warnings": [
     "vendor/laravel/framework/src/Illuminate/Translation/lang isn't there (no vendor/): Laravel's own language lines (auth, pagination, passwords, validation) aren't in the generated tables",
     "no audit.json given: package routes and config files are recognised by namespace and name only"

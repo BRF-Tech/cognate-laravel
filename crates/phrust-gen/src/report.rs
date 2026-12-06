@@ -237,6 +237,31 @@ pub struct Derived {
     pub evidence: Vec<crate::derive::Evidence>,
 }
 
+/// A difference of the generated app's responses from PHP's that is there by design (F11), and
+/// how the differential test treats it: the target writes an `[[ignore]]` of `path` into
+/// `phrust/phrust-diff.toml`, or `cargo phrust diff` compares it after named rules
+/// (`phrust_diff::normalize::COOKIE_RULES`) that it counts in every run's summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct KnownDifference {
+    /// What differs, as a reader would see it in a response.
+    pub what: String,
+    /// The differential test's facts it covers (`cookie/<name>`, `cookie/*`).
+    pub path: String,
+    /// `ignored` (the `[[ignore]]`) or `normalised: <rule>, ...`.
+    pub diff: String,
+    pub why: String,
+}
+
+impl KnownDifference {
+    /// How the differential test treats it, in words.
+    pub fn treatment(&self) -> String {
+        match self.diff.strip_prefix("normalised: ") {
+            Some(rules) => format!("compared after the named rules {rules}"),
+            None => "left out of the differential test".to_owned(),
+        }
+    }
+}
+
 /// A question for a human or the code owner (`review.rs`).
 #[derive(Debug, Clone, Serialize)]
 pub struct Review {
@@ -339,6 +364,11 @@ pub struct Report {
     pub bridge: BridgeSummary,
     /// What isn't generated at all yet.
     pub deferred: Vec<Deferred>,
+    /// Differences of the generated app's responses from PHP's that are there by design; the
+    /// target names them (`Target::known_differences`) and tells the differential test to leave
+    /// them out (`phrust/phrust-diff.toml`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub known_differences: Vec<KnownDifference>,
     pub warnings: Vec<String>,
     /// With `--diff`: which routes a differential test judged, and how (`diff_coverage.rs`).
     #[serde(skip_serializing_if = "Option::is_none")]

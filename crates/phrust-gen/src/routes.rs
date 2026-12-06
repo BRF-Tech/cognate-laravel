@@ -18,6 +18,8 @@ use crate::uri::{PhpUri, RustUri};
 
 pub struct Output {
     pub routes: ir::Routes,
+    /// The `web` routes that may show PHP's flash (F11, `flash.rs`).
+    pub flash_readers: Vec<ir::FlashReader>,
     pub dispatchers: Vec<ir::Dispatcher>,
     pub health: Option<ir::Health>,
     /// Converted views: (crate path, template).
@@ -759,14 +761,31 @@ pub fn analyze(
 
     forward.extend(exact_forward);
     forward.sort_by(|a, b| a.prefix.cmp(&b.prefix));
+    let middleware: Vec<ir::MiddlewareStub> = b.stubs.into_values().collect();
+    let handlers: Vec<ir::HandlerModule> = b.handlers.into_values().collect();
+    // F11 (fail closed): the `web` routes that may show PHP's flash.
+    let own_namespaces: BTreeSet<String> = views.namespace_names().into_iter().collect();
+    let composers = crate::flash::view_composers(facts, &own_namespaces);
+    let flash_readers = crate::flash::readers(
+        &crate::flash::Inputs {
+            routes: &routes,
+            dispatchers: &dispatchers,
+            handlers: &handlers,
+            middleware: &middleware,
+            app_fns: &app_fns,
+            composers: &composers,
+        },
+        &views,
+    );
     let view_files = views.files();
     Output {
         routes,
         dispatchers,
         health,
         views: view_files,
-        middleware: b.stubs.into_values().collect(),
-        handlers: b.handlers.into_values().collect(),
+        middleware,
+        handlers,
+        flash_readers,
         inputs: b
             .inputs
             .into_values()

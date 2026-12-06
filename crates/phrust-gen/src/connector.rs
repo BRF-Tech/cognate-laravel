@@ -1215,6 +1215,7 @@ mod tests {
                 .map(|(k, w)| (k.clone(), w.as_str().unwrap().to_owned()))
                 .collect(),
             order: v["order"].as_u64().map(|o| o as usize),
+            excluded_middleware: None,
             scheme: v["scheme"].as_str().map(str::to_owned),
             middleware_expanded: Some(Vec::new()),
         }
@@ -1314,6 +1315,7 @@ mod tests {
             path: None,
             wheres: BTreeMap::new(),
             order: Some(order),
+            excluded_middleware: None,
             scheme: None,
             middleware_expanded: Some(middleware.iter().map(|m| (*m).to_owned()).collect()),
         }

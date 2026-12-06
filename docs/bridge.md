@@ -1,8 +1,9 @@
 # The PHP bridge (v0.3 preview)
 
 > **Status: preview.** The protocol (`phrust.bridge/1`), the PHP package's `Phrust\Bridge`
-> namespace and the `phrust` crate's API can still change before 1.0. Nothing is published to
-> crates.io or Packagist yet.
+> namespace and the `phrust` crate's API can still change before 1.0. Nothing is released yet: on
+> crates.io, `phrust` and `cargo-phrust` hold only 0.0.1 name reservations, and nothing is on
+> Packagist.
 
 The bridge lets a Laravel Rust app use native PHP Composer packages, such as
 [spatie/laravel-medialibrary](https://github.com/spatie/laravel-medialibrary), Filament, Livewire
@@ -45,6 +46,7 @@ worker is the app itself, with the package's routes added.
 - [What can cross the bridge](#what-can-cross-the-bridge)
 - [The logged-in PHP user: `PhpUser`](#the-logged-in-php-user-phpuser)
 - [Writing the PHP session: `session_write`](#writing-the-php-session-session_write)
+- [PHP's session on the web routes: `session/touch` (F11)](#phps-session-on-the-web-routes-sessiontouch-f11)
 - [Guardrails: timeouts, concurrency, retries, idempotency](#guardrails)
 - [Security model](#security-model)
 - [Protocol `phrust.bridge/1`](#protocol-phrustbridge1)
@@ -963,6 +965,64 @@ allows calling every exposed method as any user ([Security model](#security-mode
 endpoint adds only the keys the app's own routes write. Keep the allow list to what the
 generated `phrust-bridge.php` lists.
 
+## PHP's session on the web routes: `session/touch` (F11)
+
+On every request of the `web` group, Laravel's `StartSession` starts the PHP session the
+browser's cookie names (or a new one), saves it again after the action and sends its cookie back
+with the response, whatever the response is; the CSRF middleware sends `XSRF-TOKEN` with it. A
+route the Rust app answers does the same through the bridge, so the PHP session the browser uses
+stays alive (its cookie's expiry slides, its `last_activity` moves) and the CSRF token PHP's
+pages hand out is the one the Rust app checks (the generators wire it,
+[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11)):
+
+```rust
+let touched = bridge.session_touch(&cookie_header, previous_url).await?;
+// touched.id, touched.token: the session's ID and CSRF token (None without a session driver)
+// touched.started: the browser's cookie named no valid session, this one is new
+// touched.config: the session cookie's settings (name, lifetime, expire_on_close, path,
+//                 domain, secure, http_only, same_site, partitioned)
+// touched.xsrf: the web group's CSRF middleware adds XSRF-TOKEN (shouldAddXsrfTokenCookie())
+// touched.flash_consumed: the session held a flash for this request, which the touch aged
+```
+
+`POST /_phrust/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
+"route"}}`. The answer is `{"id", "token", "started", "config": null | {"cookie", "lifetime",
+"expire_on_close", "path", "domain", "secure", "http_only", "same_site", "partitioned"},
+"xsrf", "flash_consumed"}`, and nothing else of the session.
+
+- **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
+  `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
+  new session with a new CSRF token (`StartSession::getSession`, `Store::setId`, `Store::start`).
+- **What PHP does to it**, as `StartSession` does for its own requests: the garbage collection
+  lottery (`collectGarbage`), the previous URL and route name when the Rust app sends them (it
+  does when `storeCurrentUrl` would keep them: a `GET` on a route, not AJAX, not a prefetch), then
+  `Store::save()`: the database handler's `last_activity`, the file handler's file.
+- **What comes back.** The ID and the token (40 ASCII letters and digits, checked by the client),
+  whether the session is new, the session cookie's settings from `config('session')`, and whether
+  the `web` group's CSRF middleware sends `XSRF-TOKEN`. The CSRF middleware's own configuration
+  (excluded paths, `originOnly`, `allowSameSite`) stays in PHP: the generator reads it from the
+  app's code. No session attribute leaves PHP (a test asserts the exact key set, and that a
+  stored value, the login key and `_previous` aren't in the answer).
+- **The flash.** `flash_consumed` says the session held a flash for this request (`_flash.old`
+  wasn't empty). The save ages it as PHP's own save does (`Store::save`, Laravel 13.45
+  `Session/Store.php:181-185`): this request consumed it, as the request that follows a redirect
+  with a flash does in PHP. Its values never leave PHP; a Rust page that may show them answers
+  `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11),
+  fail closed).
+- **No session driver** (`session.driver` null): `{"id": null, "token": null, "started": false,
+  "config": null, "xsrf": false, "flash_consumed": false}`, and no cookie, as `StartSession` sets
+  none. The `cookie` driver
+  keeps the data in the cookie, which the bridge doesn't write: `500 session_driver_unsupported`.
+- **Never repeated.** A touch saves the session, so the client doesn't retry it on a timeout.
+
+**Threat model.** The endpoint is one of the bridge's, behind the same defenses
+([Security model](#security-model)): the bridge's transport only, signed over the method, the
+endpoint, a timestamp and a nonce. What a caller holding the bridge key can do with it: learn the
+ID and the CSRF token of a session whose cookie it already holds (or start a new session), and
+keep that session alive. It can't name a session by ID, can't read or write the session's data,
+and learns nothing of the CSRF middleware's configuration. A stolen bridge key already allows
+every exposed call as any user; this adds the token of a session the caller has the cookie of.
+
 ## Guardrails
 
 - **Timeouts.** `PHRUST_BRIDGE_TIMEOUT` covers a call end to end, and must be shorter than PHP's
@@ -1051,7 +1111,11 @@ bridge's defenses, each covered by a test in
 15. **Session writes** (`session/write`) take only the keys `phrust-bridge.session.keys` lists,
     one by one, and plain values, and write the session the browser's cookie names, never one
     the body picks ([Writing the PHP session](#writing-the-php-session-session_write)).
-16. **A replay's act-as** in `auth/user` is answered only in a differential-test replay copy,
+16. **A session touch** (`session/touch`) answers only the ID and CSRF token of the session the
+    browser's cookie names (or a new one), and the session cookie's settings: never the session's
+    data, never a session the body names
+    ([PHP's session on the web routes](#phps-session-on-the-web-routes-sessiontouch-f11)).
+17. **A replay's act-as** in `auth/user` is answered only in a differential-test replay copy,
     with its own token ([`PhpUser`](#the-logged-in-php-user-phpuser)).
 
 What the bridge doesn't do:
@@ -1079,6 +1143,7 @@ All endpoints are under `/{prefix}` (default `/_phrust`). Requests and responses
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
 | `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?}, ...]}` | `{"cookie": {name, header} \| null}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed"}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `phrust-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |
@@ -1107,7 +1172,8 @@ signature  = lowercase hex HMAC-SHA256(key, request or response)
 ```
 
 `ENDPOINT` is the path after the prefix (`health`, `schema`, `call`, `auth/user`, `session/write`,
-`context/resolve`, `queue/dispatch`, `batch`), so a signature for one endpoint is useless on another.
+`session/touch`, `context/resolve`, `queue/dispatch`, `batch`), so a signature for one endpoint is
+useless on another.
 
 The v0.3 additions, each under its own context:
 

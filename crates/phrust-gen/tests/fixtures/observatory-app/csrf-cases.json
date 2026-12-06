@@ -1,0 +1,2798 @@
+{
+ "format": "phrust.csrf-cases/1",
+ "about": "F11: PHP's CSRF check (Laravel 13.45 PreventRequestForgery::handle) and its cookies, as a browser meets them. Each case starts with no cookies; `to` is `app` (the stack under test: the PHP app alone, or the generated Rust app) or `php` (that stack's PHP app). {page_token} is the hidden `_token` of the last HTML page, {xsrf} the XSRF-TOKEN cookie's value URL-decoded (as a script sends it), {token_other_prefix} / {token_no_prefix} the page token encrypted with another cookie's key prefix / without one. The `php` answers are filled in from the served run named in `produced` (never from PHPUnit: Laravel skips the check in tests). Variant `default` runs against the fixture as committed; `origin_only` against a copy whose bootstrap/app.php says originOnly: true; the Rust app of the `oldfacts` run is generated from php-facts without excluded_middleware (as php-facts wrote them before F11), so its excluded routes are checked (the csrf review entry). Variant `flash` runs against a copy whose log page re-renders `old('target')` and which adds two routes only PHP answers in both stacks (`POST /probe/form`, a form PHP validates with `target` at least 3 characters, and `GET /probe/flash`, which reads what PHP flashed); the Rust app is generated from that copy. A case with `known_difference` is F11's fail-closed flash: at that step PHP renders the page with the flash and the Rust app answers the explicit error recorded in `rust` (`src/php_session.rs` FLASH_READERS). The `php` answers are PHP's, one per step, as the comparison reads them (`status`, the cookies set with PHP's session cookie as `<session>`, their attributes after the three named cookie rules of `cargo phrust diff` (cookie-attr-case, cookie-attr-order, cookie-clock; values never kept), the JSON body, `location` without the host, the marker strings of an HTML page, whether the session ID changed). They were produced as `produced` says: the fixture's PHP app served by PHP 8.4.28's `php artisan serve` (APP_ENV=local, SESSION_DRIVER=database on PostgreSQL 16.16, SESSION_LIFETIME=120, outside a replay copy, so the check runs), and the browser of the run's f11cases.py (cookies kept by name, Max-Age honoured, the real clock).",
+ "session_cookie": "observatory_fixture_session",
+ "cases": [
+  {
+   "name": "get_page",
+   "why": "isReading: GET passes; both cookies",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head_beacon",
+   "why": "isReading: HEAD",
+   "steps": [
+    {
+     "method": "HEAD",
+     "path": "/beacon"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": ""
+    }
+   ]
+  },
+  {
+   "name": "options_beacon",
+   "why": "isReading: OPTIONS",
+   "steps": [
+    {
+     "method": "OPTIONS",
+     "path": "/beacon"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "beacon": "on"
+     }
+    }
+   ]
+  },
+  {
+   "name": "post_no_token",
+   "why": "419; the session cookie, no XSRF-TOKEN",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_wrong_field",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json"
+     },
+     "form": "_token=wrong&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_right_field",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json"
+     },
+     "form": "_token={page_token}&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_right_header",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-CSRF-TOKEN": "{page_token}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_wrong_header",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-CSRF-TOKEN": "wrong"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_xsrf_cookie",
+   "why": "a script sends the XSRF-TOKEN cookie back as X-XSRF-TOKEN",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_xsrf_garbage",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "garbage"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_xsrf_other_prefix",
+   "why": "CookieValuePrefix::remove cuts 41 characters without checking them",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "{token_other_prefix}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "post_xsrf_no_prefix",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "{token_no_prefix}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "field_beats_header",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-CSRF-TOKEN": "{page_token}"
+     },
+     "form": "_token=wrong&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "falsy_field_falls_back",
+   "why": "`_token=0` is falsy: X-CSRF-TOKEN decides",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-CSRF-TOKEN": "{page_token}"
+     },
+     "form": "_token=0&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "empty_field_falls_back",
+   "why": "an empty `_token` is null (ConvertEmptyStringsToNull): X-XSRF-TOKEN decides",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "form": "_token=&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "json_number_token",
+   "why": "a JSON `_token` that isn't text is truthy and never matches",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-CSRF-TOKEN": "{page_token}"
+     },
+     "json": {
+      "_token": 123,
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "query_token",
+   "why": "input() reads the query string too",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations?_token={page_token}",
+     "headers": {
+      "Accept": "application/json"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "same_origin",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "Sec-Fetch-Site": "same-origin"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "same_site",
+   "why": "allowSameSite: true",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "Sec-Fetch-Site": "same-site"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "cross_site",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "Sec-Fetch-Site": "cross-site"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "html_post_no_token",
+   "why": "419 as a page",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "form": "target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Page Expired"
+     ],
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "except_hook",
+   "why": "an excluded path: no check, XSRF-TOKEN sent",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/hooks/north",
+     "headers": {
+      "Accept": "application/json"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "received": "north"
+     }
+    }
+   ]
+  },
+  {
+   "name": "excluded_route",
+   "why": "withoutMiddleware: no check, no XSRF-TOKEN",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/feeds/telescope",
+     "headers": {
+      "Accept": "application/json"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "feed": "telescope"
+     }
+    }
+   ]
+  },
+  {
+   "name": "excluded_group_route",
+   "why": "a group whose chain leaves the middleware out",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/relays/north",
+     "headers": {
+      "Accept": "application/json"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "relay": "north"
+     }
+    }
+   ]
+  },
+  {
+   "name": "excluded_computed_route",
+   "why": "a computed URI without the middleware",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/mirror",
+     "headers": {
+      "Accept": "application/json"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "mirror": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "api_route",
+   "why": "the api group: no cookies",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/api/observations"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [],
+     "attributes": {},
+     "json": {
+      "count": 9
+     }
+    }
+   ]
+  },
+  {
+   "name": "post_beacon_no_token",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/beacon",
+     "headers": {
+      "Accept": "application/json"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 419,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "CSRF token mismatch."
+     }
+    }
+   ]
+  },
+  {
+   "name": "php_cookie_then_script",
+   "why": "PHP set the cookies; a script posts to the stack with X-XSRF-TOKEN",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/whoami",
+     "to": "php"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "observer": null,
+      "previous": null
+     }
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "php_form_then_post",
+   "why": "a form PHP rendered, posted to the stack",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/",
+     "to": "php"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json"
+     },
+     "form": "_token={page_token}&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "app_form_then_post",
+   "why": "a form the stack rendered (@csrf), posted to it",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json"
+     },
+     "form": "_token={page_token}&target=Vega"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "remember_then_read",
+   "why": "a session write through the bridge, read by PHP",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/observers/ada"
+    },
+    {
+     "method": "GET",
+     "path": "/whoami",
+     "to": "php"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "observer": "ada"
+     }
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "observer": "ada",
+      "previous": "/observers/ada"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "leave_regenerates",
+   "why": "regenerate(): a new session ID and token in both cookies",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/observers/ada"
+    },
+    {
+     "method": "GET",
+     "path": "/observers/leave"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/whoami",
+     "to": "php"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "observer": "ada"
+     }
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "left": true
+     },
+     "session_id_changed": true
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "observer": null,
+      "previous": "/observers/leave"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "previous_url",
+   "why": "storeCurrentUrl: the full URL with Symfony's normalized query",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/charts?b=2&a=1&c=x+y"
+    },
+    {
+     "method": "GET",
+     "path": "/whoami",
+     "to": "php"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "chart": "north"
+     }
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "observer": null,
+      "previous": "/charts?a=1&b=2&c=x%20y"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "flash_then_page",
+   "why": "a note flashed by a redirect: the generator doesn't translate redirect()->with(), so the Rust app answers 501 (a gap, failing closed); the next page is the log page",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/notes/clear-skies"
+    },
+    {
+     "method": "GET",
+     "path": "/"
+    }
+   ],
+   "php": [
+    {
+     "status": 302,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "location": "",
+     "html_has": []
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ],
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "oo_get_page",
+   "variant": "origin_only",
+   "why": "originOnly: no XSRF-TOKEN",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "oo_post_no_header",
+   "variant": "origin_only",
+   "why": "originOnly: 403 Origin mismatch.",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "X-CSRF-TOKEN": "{page_token}"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 403,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "Origin mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "oo_post_same_origin",
+   "variant": "origin_only",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "Sec-Fetch-Site": "same-origin"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 201,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "logged": "Vega"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "oo_post_same_site",
+   "variant": "origin_only",
+   "why": "allowSameSite is false in this variant",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/observations",
+     "headers": {
+      "Accept": "application/json",
+      "Sec-Fetch-Site": "same-site"
+     },
+     "json": {
+      "target": "Vega"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 403,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "message": "Origin mismatch."
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "oo_except_hook",
+   "variant": "origin_only",
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/hooks/north",
+     "headers": {
+      "Accept": "application/json"
+     }
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "received": "north"
+     }
+    }
+   ]
+  },
+  {
+   "name": "flash_reaches_a_php_page",
+   "variant": "flash",
+   "why": "PHP validates a form and redirects back; the next request is PHP's: it sees the errors and the old input (the baseline)",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/charts"
+    },
+    {
+     "method": "POST",
+     "path": "/probe/form",
+     "to": "php",
+     "headers": {
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "form": "target=Ve"
+    },
+    {
+     "method": "GET",
+     "path": "/probe/flash",
+     "to": "php"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "chart": "north"
+     }
+    },
+    {
+     "status": 302,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "location": "/charts",
+     "html_has": [],
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "errors": {
+       "target": [
+        "The target field must be at least 3 characters."
+       ]
+      },
+      "old": "Ve"
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "flash_through_a_stack_page",
+   "variant": "flash",
+   "why": "a page of the stack answers the redirect: it takes the flash (StartSession ages it, the touch as PHP's own save does), and PHP's next page sees none",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/charts"
+    },
+    {
+     "method": "POST",
+     "path": "/probe/form",
+     "to": "php",
+     "headers": {
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "form": "target=Ve"
+    },
+    {
+     "method": "GET",
+     "path": "/charts"
+    },
+    {
+     "method": "GET",
+     "path": "/probe/flash",
+     "to": "php"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "chart": "north"
+     }
+    },
+    {
+     "status": 302,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "location": "/charts",
+     "html_has": [],
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "chart": "north"
+     },
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "errors": [],
+      "old": null
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "flash_old_input_on_the_stack_form",
+   "variant": "flash",
+   "why": "the defect: PHP's failed validation redirects to the form page; PHP re-renders the old input there (value=\"Ve\"), the Rust page renders laravel-rust's own old() (empty) and its touch ages PHP's flash away",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/probe/form",
+     "to": "php",
+     "headers": {
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "form": "target=Ve"
+    },
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "GET",
+     "path": "/probe/flash",
+     "to": "php"
+    }
+   ],
+   "known_difference": {
+    "step": 3,
+    "rust": {
+     "status": 500,
+     "cookies": []
+    },
+    "why": "F11 fail closed: PHP's failed validation redirected here with a flash; PHP renders the old input, the Rust page can't read PHP's flash (old() is laravel-rust's own) and the touch consumed it, so it answers 500 Server Error instead of a page without it",
+    "rust_answer": {
+     "status": 500,
+     "cookies": [],
+     "attributes": {},
+     "html_has": [],
+     "session_id_changed": false
+    }
+   },
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 302,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "location": "",
+     "html_has": [],
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:",
+      "value=\"Ve\""
+     ],
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "json": {
+      "errors": [],
+      "old": null
+     },
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "flash_old_input_as_json",
+   "variant": "flash",
+   "why": "the same, asked as JSON (an XHR): PHP renders its page, the Rust app answers the explicit error as JSON",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "POST",
+     "path": "/probe/form",
+     "to": "php",
+     "headers": {
+      "X-XSRF-TOKEN": "{xsrf}"
+     },
+     "form": "target=Ve"
+    },
+    {
+     "method": "GET",
+     "path": "/",
+     "headers": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ],
+   "known_difference": {
+    "step": 3,
+    "rust": {
+     "status": 500,
+     "json": {
+      "message": "Server Error"
+     },
+     "cookies": []
+    },
+    "why": "F11 fail closed: PHP's failed validation redirected here with a flash; PHP renders the old input, the Rust page can't read PHP's flash (old() is laravel-rust's own) and the touch consumed it, so it answers 500 Server Error instead of a page without it",
+    "rust_answer": {
+     "status": 500,
+     "cookies": [],
+     "attributes": {},
+     "json": {
+      "message": "Server Error"
+     },
+     "session_id_changed": false
+    }
+   },
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 302,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "location": "",
+     "html_has": [],
+     "session_id_changed": true
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:",
+      "value=\"Ve\""
+     ],
+     "session_id_changed": true
+    }
+   ]
+  },
+  {
+   "name": "flash_reader_without_flash",
+   "variant": "flash",
+   "why": "a reader page with no flash pending renders as PHP's does",
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/"
+    },
+    {
+     "method": "GET",
+     "path": "/"
+    }
+   ],
+   "php": [
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ]
+    },
+    {
+     "status": 200,
+     "cookies": [
+      "XSRF-TOKEN",
+      "<session>"
+     ],
+     "attributes": {
+      "<session>": [
+       "httponly",
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ],
+      "XSRF-TOKEN": [
+       "max-age=<lifetime>",
+       "path=/",
+       "samesite=lax"
+      ]
+     },
+     "html_has": [
+      "Observations:"
+     ],
+     "session_id_changed": true
+    }
+   ]
+  }
+ ],
+ "produced": {
+  "default": "chain f11e2e-after8 (Phrust c61fac7, the fixture as committed), matrix phase, the PHP app on :8100",
+  "origin_only": "chain f11e2e-oo7 (the same, on a copy whose bootstrap/app.php says originOnly: true)",
+  "flash": "chain f11e2e-flash2 (the same, on the flash copy: old('target') on the log page, the two probe routes)"
+ }
+}

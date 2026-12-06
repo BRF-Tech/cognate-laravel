@@ -24,6 +24,12 @@ pub trait Target {
     /// The exact release the templates were checked against.
     fn laravel_rust(&self) -> &'static str;
     fn render(&self, app: &App) -> Vec<OutFile>;
+    /// The differences of its responses from PHP's that are there by design (F11: the target's
+    /// own framework session cookie), each also an `[[ignore]]` in `phrust/phrust-diff.toml`.
+    fn known_differences(&self, app: &App) -> Vec<crate::report::KnownDifference> {
+        let _ = app;
+        Vec::new()
+    }
 }
 
 /// The target this version of Phrust generates for.

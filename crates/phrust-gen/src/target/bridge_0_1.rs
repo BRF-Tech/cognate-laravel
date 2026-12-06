@@ -6,8 +6,163 @@ use std::fmt::Write as _;
 
 use crate::ir::{App, PhrustDep};
 use crate::names::string_literal as lit;
+use crate::report::KnownDifference;
 
 use super::laravel_rust_0_1::HEADER;
+
+/// The cookie of laravel-rust's own session in the generated app (`SESSION_COOKIE` in
+/// `.env.example`): a session of the target's framework, apart from PHP's by design.
+pub const RUST_SESSION_COOKIE: &str = "app_rust_session";
+
+/// Whether the app answers its `web` routes with PHP's session and CSRF check (F11,
+/// `src/php_session.rs`): it uses the bridge and has `web` routes.
+pub fn php_session_used(app: &App) -> bool {
+    app.bridge.is_used() && !app.routes.web.is_empty()
+}
+
+/// `src/php_session.rs`: the template, then the app's CSRF configuration and its `web` routes'
+/// PHP names.
+pub fn php_session_module(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-rust-0.1/php_session.rs")
+    );
+    let c = &app.csrf;
+    s.push_str("\n/// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):\n");
+    if c.evidence.is_empty() && c.unread.is_empty() {
+        s.push_str("/// Laravel's defaults (the app's code changes nothing).\n");
+    }
+    for e in &c.evidence {
+        let _ = writeln!(s, "/// - {e}");
+    }
+    for u in &c.unread {
+        let _ = writeln!(s, "/// - not read: {u}");
+    }
+    for u in &c.checked_anyway {
+        let _ = writeln!(s, "/// - checked anyway: {u}");
+    }
+    let strings = |list: &[String]| list.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
+    let option =
+        |v: Option<&str>| v.map_or_else(|| "None".to_owned(), |v| format!("Some({})", lit(v)));
+    s.push_str("pub const CSRF: PhpCsrf = PhpCsrf {\n");
+    let _ = writeln!(s, "    class: {},", option(c.class.as_deref()));
+    let _ = writeln!(s, "    except: &[{}],", strings(&c.except));
+    let _ = writeln!(s, "    origin_only: {},", c.origin_only);
+    let _ = writeln!(s, "    allow_same_site: {},", c.allow_same_site);
+    let _ = writeln!(s, "    add_http_cookie: {},", c.add_http_cookie);
+    s.push_str("    excluded: &[");
+    for x in &c.excluded_routes {
+        let _ = write!(
+            s,
+            "\n        // {}\n        (&[{}], {}, {}),",
+            x.php,
+            strings(&x.methods),
+            option(x.domain.as_deref()),
+            lit(&x.uri)
+        );
+    }
+    if !c.excluded_routes.is_empty() {
+        s.push_str("\n    ");
+    }
+    s.push_str("],\n");
+    let unread = (!c.unread.is_empty()).then(|| {
+        if c.unread.len() == 1 {
+            c.unread[0].clone()
+        } else {
+            format!("{}; and {} more", c.unread[0], c.unread.len() - 1)
+        }
+    });
+    let _ = writeln!(s, "    unread: {},", option(unread.as_deref()));
+    s.push_str("};\n");
+    // The previous route `storeCurrentUrl` keeps: a GET route's PHP name, by its Laravel Rust URI
+    // and domain. A URI whose GET routes have different names (or none) has no entry.
+    let mut names: Vec<(&str, Option<&str>, Option<&str>)> = Vec::new();
+    let mut ambiguous: Vec<(&str, Option<&str>)> = Vec::new();
+    for r in app
+        .routes
+        .web
+        .iter()
+        .filter(|r| r.methods.iter().any(|m| m == "GET"))
+    {
+        let key = (r.uri.as_str(), r.domain.as_deref());
+        match names.iter().find(|(u, d, _)| (*u, *d) == key) {
+            Some((_, _, name)) if *name != r.name.as_deref() => ambiguous.push(key),
+            Some(_) => {}
+            None => names.push((key.0, key.1, r.name.as_deref())),
+        }
+    }
+    let entries: Vec<String> = names
+        .into_iter()
+        .filter(|(uri, domain, _)| !ambiguous.contains(&(*uri, *domain)))
+        .filter_map(|(uri, domain, name)| {
+            Some(format!(
+                "    ({}, {}, {}),\n",
+                lit(uri),
+                option(domain),
+                lit(name?)
+            ))
+        })
+        .collect();
+    s.push_str("\n/// The PHP names of the `web` group's GET routes, by Laravel Rust URI and domain: the previous\n/// route `storeCurrentUrl` keeps (StartSession.php:205-211).\nconst ROUTE_NAMES: &[(&str, Option<&str>, &str)] = &[");
+    if !entries.is_empty() {
+        s.push('\n');
+        s.push_str(&entries.concat());
+    }
+    s.push_str("];\n");
+    // F11, fail closed: the routes that may show PHP's flash, each with why the generator can't
+    // prove it doesn't (phrust-gen `flash.rs`).
+    s.push_str("\n/// The `web` routes that may show what PHP flashed for the request: when the touch says PHP's\n/// flash was there, they answer `500` instead of a page without it. Unknown is a reader: each\n/// says why the generator can't prove it doesn't read the flash.\nconst FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[");
+    for r in &app.flash_readers {
+        s.push('\n');
+        for w in &r.why {
+            let _ = writeln!(s, "    // {}", w.replace('\n', " "));
+        }
+        let _ = write!(
+            s,
+            "    (&[{}], {}, {}),",
+            strings(&r.methods),
+            lit(&r.uri),
+            option(r.domain.as_deref())
+        );
+    }
+    if !app.flash_readers.is_empty() {
+        s.push('\n');
+    }
+    s.push_str("];\n");
+    s
+}
+
+/// `phrust/phrust-diff.toml`'s `[[ignore]]` of the app's own session cookie, when the app sends
+/// PHP's session cookie too (F11).
+pub fn diff_ignore(app: &App) -> String {
+    if !php_session_used(app) {
+        return String::new();
+    }
+    format!(
+        "\n# The generated app's own framework session (laravel-rust's StartSession, SESSION_COOKIE in\n# .env.example) is kept apart from PHP's by design, and PHP never sends its cookie. PHP's\n# session cookie and XSRF-TOKEN, which src/php_session.rs sends on every web response, are\n# compared, through the three named cookie rules only (cookie-attr-case, cookie-attr-order,\n# cookie-clock: docs/diff.md). If you change SESSION_COOKIE, change the path below with it.\n[[ignore]]\npaths = [\"cookie/{RUST_SESSION_COOKIE}\"]\nreason = \"the generated app's own framework session, kept apart from PHP's by design (phrust/report.json known_differences)\"\n"
+    )
+}
+
+/// The report's known differences: the app's own session cookie, when it is ignored.
+pub fn known_differences(app: &App) -> Vec<KnownDifference> {
+    if !php_session_used(app) {
+        return Vec::new();
+    }
+    vec![
+        KnownDifference {
+            what: format!("an extra Set-Cookie {RUST_SESSION_COOKIE} that PHP doesn't send"),
+            path: format!("cookie/{RUST_SESSION_COOKIE}"),
+            diff: "ignored".to_owned(),
+            why: "the target's own framework session (laravel-rust's StartSession), kept apart from PHP's session by design; PHP's session cookie and XSRF-TOKEN are sent (src/php_session.rs) and compared, through the named cookie rules only".to_owned(),
+        },
+        KnownDifference {
+            what: "every Set-Cookie spells its attribute names and SameSite's value in another case, and orders its attributes another way: `SameSite=Lax; Path=/; Max-Age=7200; Expires=...` where PHP writes `expires=...; Max-Age=7200; path=/; samesite=lax`".to_owned(),
+            path: "cookie/*".to_owned(),
+            diff: "normalised: cookie-attr-case, cookie-attr-order".to_owned(),
+            why: "laravel-rust's EncryptCookies parses each Set-Cookie and writes it again through the cookie crate (laravel-rust-http 0.1.5 src/cookie/mod.rs:115-151: parse_set_cookie at :124, set_value at :141, to_header at :143; laravel-rust-core 0.1.5 src/cookie/mod.rs:49-51; the order is cookie 0.18.3 src/lib.rs:1198-1236). Browsers read both the same (RFC 6265bis 5.6, 5.6.7); `cargo phrust diff` compares them under the named rules cookie-attr-case and cookie-attr-order and prints how many headers each changed".to_owned(),
+        },
+    ]
+}
 
 /// The `phrust` dependency line, when the app reaches PHP through the bridge.
 pub fn dependency(app: &App) -> String {

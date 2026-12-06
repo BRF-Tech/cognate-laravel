@@ -1,0 +1,348 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Phrust\Bridge\Signer;
+use Symfony\Component\HttpFoundation\Cookie;
+use Tests\TestCase;
+
+/**
+ * POST /_phrust/session/touch (F11): what StartSession does to the PHP session on every `web`
+ * request, for a request the Rust app answers: the session the browser's cookies name (or a new
+ * one), saved again, and only its ID, its CSRF token, whether it is new, the cookie's settings and
+ * whether the CSRF middleware adds XSRF-TOKEN back.
+ */
+class BridgeSessionTouchTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PASSWORD = 'example-password';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $directory = sys_get_temp_dir().'/phrust-example-sessions-'.bin2hex(random_bytes(4));
+        mkdir($directory, 0777, true);
+        config([
+            'session.driver' => 'file',
+            'session.files' => $directory,
+            'session.cookie' => 'example_php_session',
+            'session.lifetime' => 120,
+            'session.lottery' => [0, 100],
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        PreventRequestForgery::flushState();
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    public function test_without_a_session_cookie_a_new_session_starts_with_a_token(): void
+    {
+        $result = $this->touch(new \stdClass);
+
+        $this->assertTrue($result['started']);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{40}$/', $result['id']);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{40}$/', $result['token']);
+        $this->assertSame($result['token'], $this->sessionData($result['id'])['_token']);
+    }
+
+    public function test_the_browsers_session_is_resumed_with_its_own_token(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $token = $this->sessionData($id)['_token'];
+
+        $result = $this->touch($cookies);
+
+        $this->assertFalse($result['started']);
+        $this->assertSame($id, $result['id']);
+        $this->assertSame($token, $result['token']);
+        // The login is still there: the touch only saved the session again.
+        $this->assertArrayHasKey(auth()->guard('web')->getName(), $this->sessionData($id));
+
+        // A cookie that Laravel Rust's EncryptCookies already decrypted names the same session.
+        $this->assertSame($id, $this->touch(['example_php_session' => $id])['id']);
+    }
+
+    public function test_a_cookie_that_names_no_valid_session_gives_a_new_one(): void
+    {
+        $result = $this->touch(['example_php_session' => 'not-an-id']);
+
+        $this->assertTrue($result['started']);
+        $this->assertNotSame('not-an-id', $result['id']);
+        $this->assertFileExists(config('session.files').'/'.$result['id']);
+    }
+
+    public function test_every_touch_saves_the_session_file_again(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $path = config('session.files').'/'.$id;
+        touch($path, time() - 3600);
+        clearstatcache();
+
+        $this->touch($cookies);
+        clearstatcache();
+
+        $this->assertGreaterThanOrEqual(time() - 60, filemtime($path));
+    }
+
+    public function test_every_touch_saves_the_database_sessions_last_activity(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions']);
+        Carbon::setTestNow('2026-02-01 08:00:00');
+        $result = $this->touch(new \stdClass);
+        $this->assertSame(Carbon::now()->getTimestamp(), (int) DB::table('sessions')->where('id', $result['id'])->value('last_activity'));
+
+        Carbon::setTestNow('2026-02-01 09:00:00');
+        $again = $this->touch(['example_php_session' => $result['id']]);
+
+        $this->assertSame($result['id'], $again['id']);
+        $this->assertFalse($again['started']);
+        $this->assertSame(Carbon::now()->getTimestamp(), (int) DB::table('sessions')->where('id', $result['id'])->value('last_activity'));
+    }
+
+    public function test_the_previous_url_is_kept_when_the_rust_app_sends_it(): void
+    {
+        $result = $this->touch(new \stdClass, ['url' => 'http://localhost/posts?page=2', 'route' => 'posts.index']);
+
+        $data = $this->sessionData($result['id']);
+        $this->assertSame('http://localhost/posts?page=2', $data['_previous']['url']);
+        $this->assertSame('posts.index', $data['_previous']['route']);
+
+        $this->touchRaw(['cookies' => new \stdClass, 'previous' => ['url' => 7]])->assertStatus(400);
+    }
+
+    public function test_the_answer_holds_the_listed_fields_and_no_other_session_attribute(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        config(['phrust-bridge.session.keys' => ['shift_note']]);
+        $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'ops' => [
+            ['op' => 'put', 'key' => 'shift_note', 'value' => 'swordfish-note'],
+        ]])->assertOk();
+        $this->assertSame('swordfish-note', $this->sessionData($id)['shift_note']);
+
+        $response = $this->touchRaw(['cookies' => $cookies])->assertOk();
+
+        $this->assertSame(['ok', 'result'], array_keys($response->json()));
+        $this->assertSame(['id', 'token', 'started', 'config', 'xsrf', 'flash_consumed'], array_keys($response->json('result')));
+        $this->assertSame(
+            ['cookie', 'lifetime', 'expire_on_close', 'path', 'domain', 'secure', 'http_only', 'same_site', 'partitioned'],
+            array_keys($response->json('result.config')),
+        );
+        $content = (string) $response->getContent();
+        $this->assertStringNotContainsString('swordfish-note', $content);
+        $this->assertStringNotContainsString('shift_note', $content);
+        $this->assertStringNotContainsString(auth()->guard('web')->getName(), $content);
+        $this->assertStringNotContainsString('_previous', $content);
+    }
+
+    /**
+     * F11, fail closed: a flash for this request (`_flash.old`) is aged by the touch as PHP's own
+     * request would age it (Store::save, Store.php:181-185), and the answer says so, without the
+     * flash's values. PHP's next request finds it consumed, as it would after a page of its own.
+     */
+    public function test_a_flash_for_this_request_is_consumed_as_php_consumes_it_and_reported(): void
+    {
+        $this->flashProbeRoute();
+
+        // PHP alone: the request after the flash sees it, the one after that doesn't.
+        $cookies = $this->login();
+        $this->flashStatus($cookies, 'Saved.');
+        $this->assertSame('Saved.', $this->call('GET', '/flash-probe', [], $cookies)->assertOk()->json('status'));
+        $this->assertNull($this->call('GET', '/flash-probe', [], $cookies)->json('status'));
+
+        // A touch in its place: it consumes the flash and says so, and PHP's next request finds
+        // it gone, as after a page of its own.
+        $this->flashStatus($cookies, 'Saved again.');
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $this->assertSame(['status'], $this->sessionData($id)['_flash']['old']);
+        $result = $this->touch($cookies);
+        $this->assertTrue($result['flash_consumed']);
+        $this->assertArrayNotHasKey('status', $this->sessionData($id));
+        $this->assertSame([], $this->sessionData($id)['_flash']['old']);
+        $this->assertNull($this->call('GET', '/flash-probe', [], $cookies)->json('status'));
+
+        // No flash: false, and nothing changes in what PHP's requests see.
+        $this->assertFalse($this->touch($cookies)['flash_consumed']);
+        $this->flashStatus($cookies, 'Third.');
+        $this->assertSame('Third.', $this->call('GET', '/flash-probe', [], $cookies)->json('status'));
+    }
+
+    public function test_the_answer_says_no_flash_for_a_new_session(): void
+    {
+        $this->assertFalse($this->touch(new \stdClass)['flash_consumed']);
+    }
+
+    public function test_the_cookie_settings_are_the_apps_and_the_csrf_configuration_stays_in_php(): void
+    {
+        PreventRequestForgery::except(['webhooks/*']);
+        config(['session.same_site' => 'strict', 'session.secure' => true, 'session.domain' => '.example.test', 'session.expire_on_close' => true]);
+
+        $response = $this->touchRaw(['cookies' => new \stdClass])->assertOk();
+        $result = $response->json('result');
+
+        $this->assertSame([
+            'cookie' => 'example_php_session',
+            'lifetime' => 120,
+            'expire_on_close' => true,
+            'path' => '/',
+            'domain' => '.example.test',
+            'secure' => true,
+            'http_only' => true,
+            'same_site' => 'strict',
+            'partitioned' => false,
+        ], $result['config']);
+        $this->assertTrue($result['xsrf']);
+        // The generated check reads the CSRF configuration from the app's code (the IR), never
+        // from this answer.
+        $this->assertStringNotContainsString('webhooks', (string) $response->getContent());
+
+        // `originOnly` sends no XSRF-TOKEN (shouldAddXsrfTokenCookie).
+        PreventRequestForgery::useOriginOnly(true);
+        $this->assertFalse($this->touch(new \stdClass)['xsrf']);
+    }
+
+    public function test_without_a_session_driver_there_is_no_session_and_no_cookie(): void
+    {
+        config(['session.driver' => null]);
+        $files = glob(config('session.files').'/*') ?: [];
+
+        $this->touchRaw(['cookies' => new \stdClass])->assertOk()->assertExactJson(['ok' => true, 'result' => [
+            'id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false,
+        ]]);
+        $this->assertSame($files, glob(config('session.files').'/*') ?: []);
+    }
+
+    public function test_the_cookie_session_driver_is_refused(): void
+    {
+        config(['session.driver' => 'cookie']);
+
+        $this->touchRaw(['cookies' => new \stdClass])->assertStatus(500)->assertJsonPath('error.code', 'session_driver_unsupported');
+    }
+
+    public function test_a_forged_a_stale_an_unsigned_and_a_replayed_call_is_refused(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $path = config('session.files').'/'.$id;
+        touch($path, time() - 3600);
+        clearstatcache();
+        $before = filemtime($path);
+        $body = ['cookies' => $cookies];
+
+        // Signed with another key.
+        $this->bridge('POST', 'session/touch', $body, key: 'base64:'.base64_encode(random_bytes(32)))->assertStatus(401);
+        // Two minutes old (the window is 30 s).
+        $this->bridge('POST', 'session/touch', $body, timestamp: time() - 120)->assertStatus(401);
+        // Signed for another endpoint.
+        $this->bridge('POST', 'session/touch', $body, signedEndpoint: 'session/write')->assertStatus(401);
+        // Not signed at all: the same 404 as a path the app doesn't have (VerifyBridgeRequest).
+        $this->unsigned('POST', 'session/touch', json_encode($body, JSON_THROW_ON_ERROR))
+            ->assertStatus(404)
+            ->assertJsonPath('error.code', 'not_found');
+        clearstatcache();
+        $this->assertSame($before, filemtime($path));
+
+        // The same signed request twice: the nonce is accepted once.
+        $content = json_encode($body, JSON_THROW_ON_ERROR);
+        $timestamp = (string) time();
+        $nonce = bin2hex(random_bytes(16));
+        $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', 'session/touch', $timestamp, $nonce, $content));
+        $headers = ['X-Phrust-Timestamp' => $timestamp, 'X-Phrust-Nonce' => $nonce, 'X-Phrust-Signature' => $signature];
+        $this->unsigned('POST', 'session/touch', $content, $headers)->assertOk();
+        $this->unsigned('POST', 'session/touch', $content, $headers)->assertStatus(401);
+    }
+
+    /**
+     * @param  array<string, string>|\stdClass  $cookies
+     * @param  array{url: string, route: string|null}|null  $previous
+     * @return array{id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool}
+     */
+    private function touch(array|\stdClass $cookies, ?array $previous = null): array
+    {
+        return $this->touchRaw(['cookies' => $cookies, 'previous' => $previous])->assertOk()->json('result');
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function touchRaw(array $body): \Illuminate\Testing\TestResponse
+    {
+        return $this->bridge('POST', 'session/touch', $body);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sessionData(string $id): array
+    {
+        $path = config('session.files').'/'.$id;
+        $this->assertFileExists($path);
+
+        return unserialize(file_get_contents($path));
+    }
+
+    /**
+     * Logs in through the app's real login route and returns the cookies the browser would keep,
+     * encrypted as they are on the wire.
+     *
+     * @return array<string, string>
+     */
+    private function login(): array
+    {
+        User::query()->create(['name' => 'Ada Example', 'email' => 'ada@example.com', 'password' => self::PASSWORD]);
+        $response = $this->call('POST', '/login', ['email' => 'ada@example.com', 'password' => self::PASSWORD, 'remember' => '0'], [], [], ['HTTP_ACCEPT' => 'application/json']);
+        $response->assertOk();
+
+        $cookies = [];
+        foreach ($response->headers->getCookies() as $cookie) {
+            /** @var Cookie $cookie */
+            if ($cookie->getName() === 'XSRF-TOKEN' || $cookie->getValue() === null || $cookie->getValue() === '') {
+                continue;
+            }
+            $cookies[$cookie->getName()] = $cookie->getValue();
+        }
+        $this->assertArrayHasKey('example_php_session', $cookies);
+
+        return $cookies;
+    }
+
+    /** A `web` route that reads the flash, as a page of the app would. */
+    private function flashProbeRoute(): void
+    {
+        Route::middleware('web')->get('/flash-probe', fn () => response()->json(['status' => session('status')]));
+    }
+
+    /** Flashes `status` into the browser's session, as a redirect with `->with()` does. */
+    private function flashStatus(array $cookies, string $value): void
+    {
+        $store = clone app('session')->driver();
+        $store->setId($this->decryptCookie($cookies['example_php_session']));
+        $store->start();
+        $store->flash('status', $value);
+        $store->save();
+    }
+
+    private function decryptCookie(string $value): string
+    {
+        /** @var Encrypter $encrypter */
+        $encrypter = app('encrypter');
+        $plain = $encrypter->decrypt($value, false);
+
+        return substr($plain, strpos($plain, '|') + 1);
+    }
+}

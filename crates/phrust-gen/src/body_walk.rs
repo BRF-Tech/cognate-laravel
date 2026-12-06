@@ -1,7 +1,9 @@
 //! A typed walk over the body tree (F7): every call of one of the app's functions
 //! (`AppE::Call`) a statement or an expression holds, at any depth: arguments, arrays and
 //! objects, closures' bodies, `match` and `?:` arms, chains, blocks, `try` and its catches,
-//! loops, callbacks, queries, writes and the console, HTTP and worker nodes.
+//! loops, callbacks, queries, writes and the console, HTTP and worker nodes. It reports the views
+//! the body renders too (`E::View`, `E::ViewComputed`), for the routes that may show PHP's flash
+//! (F11, `flash.rs`).
 //!
 //! Every `match` names each variant and every pattern names each field, without `_` arms or
 //! `..`: a new variant or field doesn't compile until someone decides whether it holds a body
@@ -19,19 +21,63 @@ use super::views::ViewCallE;
 use super::worker::{WorkerE, WorkerS};
 use super::{E, IslandBind, QueryEnd, S, ServiceArg};
 
-/// A visitor of calls: the function's name, and whether it may leave a tenant initialized for
-/// its caller (`AppE::Call::tenant`).
-pub type OnCall<'f> = dyn FnMut(&str, bool) + 'f;
+/// What the walk meets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visit<'a> {
+    /// A call of one of the app's functions, and whether it may leave a tenant initialized for
+    /// its caller (`AppE::Call::tenant`).
+    Call { function: &'a str, tenant: bool },
+    /// A view rendered by name (`E::View`).
+    View(&'a str),
+    /// A view whose name is computed at run time (`E::ViewComputed`): the converted views the
+    /// name may be, and those of its candidates that didn't convert.
+    ViewComputed {
+        views: &'a [String],
+        untranslated: &'a [String],
+    },
+}
+
+/// A visitor of what the walk meets.
+pub type OnCall<'f> = dyn FnMut(Visit<'_>) + 'f;
 
 /// How many calls of functions that may start a tenant `stmts` hold, at any depth.
 pub fn tenant_calls(stmts: &[S]) -> usize {
     let mut n = 0;
-    each_call_in_stmts(stmts, &mut |_, tenant| {
-        if tenant {
+    each_call_in_stmts(stmts, &mut |v| {
+        if let Visit::Call { tenant: true, .. } = v {
             n += 1;
         }
     });
     n
+}
+
+/// The views `stmts` render (by name, and the candidates of computed names), the candidates
+/// that didn't convert, and the app's functions they call: at any depth.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Renders {
+    pub views: std::collections::BTreeSet<String>,
+    pub untranslated: std::collections::BTreeSet<String>,
+    pub calls: std::collections::BTreeSet<String>,
+}
+
+pub fn renders(stmts: &[S]) -> Renders {
+    let mut r = Renders::default();
+    each_call_in_stmts(stmts, &mut |v| match v {
+        Visit::Call { function, .. } => {
+            r.calls.insert(function.to_owned());
+        }
+        Visit::View(name) => {
+            r.views.insert(name.to_owned());
+        }
+        Visit::ViewComputed {
+            views,
+            untranslated,
+        } => {
+            r.views.extend(views.iter().cloned());
+            r.untranslated.extend(untranslated.iter().cloned());
+        }
+    });
+    r
 }
 
 /// Every `AppE::Call` in `stmts`, at any depth, in the order they appear.
@@ -211,23 +257,28 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::NoContent => {}
         E::Some(x) => each_call(x, f),
         E::View {
-            name: _,
+            name,
             data,
             calls,
             vite: _,
         } => {
             each_call_in_pairs(data, f);
             each_call_in_view_calls(calls, f);
+            f(Visit::View(name));
         }
         E::ViewComputed {
             name,
-            views: _,
-            untranslated: _,
+            views,
+            untranslated,
             namespaces: _,
             data,
             calls,
             why: _,
         } => {
+            f(Visit::ViewComputed {
+                views,
+                untranslated,
+            });
             each_call(name, f);
             each_call_in_pairs(data, f);
             for (_, list) in calls {
@@ -400,7 +451,10 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             tenant,
         } => {
             each_call_in_list(args, f);
-            f(function, *tenant);
+            f(Visit::Call {
+                function,
+                tenant: *tenant,
+            });
         }
         AppE::Attribute { name: _, ty: _ } => {}
         AppE::HasAttribute(_) => {}

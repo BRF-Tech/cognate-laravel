@@ -666,6 +666,7 @@ pub fn run(o: &Options) -> Result<Report> {
         .flatten()
         .collect::<BTreeSet<_>>()
         .len();
+    summary.normalised = normalizer.cookie_rule_counts();
     summary.outcome = if !has_candidate {
         "baseline"
     } else if summary.failed > 0 || summary.errors > 0 {
@@ -726,6 +727,9 @@ pub fn run(o: &Options) -> Result<Report> {
             normalizers: vec![
                 "timestamps",
                 "csrf-and-session",
+                "cookie-attr-case",
+                "cookie-attr-order",
+                "cookie-clock",
                 "encrypted-payloads",
                 "json-key-order",
                 "morph-aliases",

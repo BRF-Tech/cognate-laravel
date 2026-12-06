@@ -19,6 +19,7 @@ pub mod cache_store;
 pub mod classes;
 pub mod config;
 pub mod connector;
+pub mod csrf;
 pub mod decisions;
 pub mod derive;
 pub mod diff_coverage;
@@ -28,6 +29,7 @@ pub mod error_ir;
 pub mod error_pages;
 pub mod exceptions;
 pub mod facts;
+pub mod flash;
 pub mod forwarded;
 pub mod health;
 pub mod inputs;
@@ -175,6 +177,7 @@ pub fn render(analysis: Analysis, target: &dyn Target) -> Generated {
     } = analysis;
     let mut files = target.render(&app);
     files.extend(review);
+    report.known_differences = target.known_differences(&app);
     report.target = report::Target {
         id: target.id(),
         laravel_rust: target.laravel_rust(),
@@ -397,6 +400,10 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
     };
     let request_context = r.request_context;
     let records = r.records.clone();
+    // The `web` group's CSRF middleware, as the app configures it (F11). It matters where the
+    // generated app answers the group's requests with PHP's session: a bridge app.
+    let csrf_settings = csrf_config(&facts, &r.routes);
+    let php_session = bridge.is_used() && !r.routes.web.is_empty();
     bridge_package_config(&mut units, &bridge);
     let mut coverage = r.coverage;
     for f in &r.app_fns {
@@ -576,8 +583,14 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         php_cache: r.php_cache.clone(),
         progress_newline_by_step: progress_newline_by_step(&facts),
         guzzle_major: guzzle_major(&facts),
+        csrf: csrf_settings,
+        flash_readers: r.flash_readers.clone(),
     };
     let mut review_items = r.review;
+    if php_session && let Some(item) = csrf::review(&app.csrf) {
+        review_items.push(item);
+        review_items.sort_by(|a, c| a.unit.cmp(&c.unit));
+    }
     let mut review_file = None;
     if !review_items.is_empty() {
         // Dated like the facts it was read from, so the same inputs give the same bytes.
@@ -637,13 +650,14 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         gaps: Vec::new(),
         bridge: report::BridgeSummary::default(),
         deferred,
+        known_differences: Vec::new(),
         warnings,
         diff_coverage: None,
     };
     report.finish();
     if let Some(path) = &options.diff {
         let results = diff_coverage::load(path)?;
-        diff_coverage::apply(&mut report, &results);
+        diff_coverage::apply(&mut report, &results, &app.csrf.checked_routes);
     }
     Ok(Analysis {
         app,
@@ -651,6 +665,49 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         review: review_file,
         schema: db,
     })
+}
+
+/// The `web` group's CSRF configuration (`csrf.rs`), with the routes that leave the middleware
+/// out mapped to the Laravel Rust routes that answer them. A Laravel Rust route that stands for
+/// PHP routes with and without the middleware can't be checked as PHP checks each: unread.
+fn csrf_config(facts: &facts::Facts, routes: &ir::Routes) -> ir::CsrfConfig {
+    let read = csrf::analyze(facts);
+    let mut config = read.config;
+    let same = |w: &ir::Route, x: &csrf::ExcludedRoute| {
+        w.php_uri.trim_start_matches('/') == x.uri.trim_start_matches('/')
+            && w.domain == x.domain
+            && w.methods.iter().any(|m| x.methods.contains(m))
+    };
+    for x in &read.excluded {
+        for w in routes.web.iter().filter(|w| same(w, x)) {
+            let entry = ir::CsrfExcludedRoute {
+                methods: x.methods.clone(),
+                domain: x.domain.clone(),
+                uri: w.uri.clone(),
+                php: format!("{} {}", x.methods.join("|"), x.uri),
+            };
+            if !config.excluded_routes.contains(&entry) {
+                config.excluded_routes.push(entry);
+            }
+        }
+    }
+    let excluded_php = |w: &ir::Route| read.excluded.iter().any(|x| same(w, x));
+    for w in routes.web.iter().filter(|w| !excluded_php(w)) {
+        if config.excluded_routes.iter().any(|e| {
+            e.uri == w.uri
+                && e.domain == w.domain
+                && w.methods.iter().any(|m| {
+                    e.methods.contains(m) && !matches!(m.as_str(), "GET" | "HEAD" | "OPTIONS")
+                })
+        }) {
+            config.unread.push(format!(
+                "route {} {}: one Laravel Rust route stands for PHP routes with and without the CSRF middleware",
+                w.methods.join("|"),
+                w.php_uri
+            ));
+        }
+    }
+    config
 }
 
 /// A package's own config file stays with the package in PHP. When the Rust app reaches the
@@ -927,6 +984,23 @@ pub fn summary(report: &Report) -> String {
             s,
             "needs_decision: {} (the code denies until decided)",
             report.needs_decision.len()
+        );
+    }
+    if !report.review.is_empty() {
+        let _ = writeln!(
+            s,
+            "review: {} (phrust/review.json; the generated code refuses until answered)",
+            report.review.len()
+        );
+    }
+    for d in &report.known_differences {
+        let _ = writeln!(
+            s,
+            "known difference: {} (`{}`, {}): {}",
+            d.what,
+            d.path,
+            d.treatment(),
+            d.why
         );
     }
     for w in &report.warnings {

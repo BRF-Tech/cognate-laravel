@@ -18,6 +18,12 @@
 //! - `setup_gap`: requests, all of them setup gaps: not judged, and the reason is the copy;
 //! - `not_judged`: requests, none of them judged;
 //! - `no_recorded_request`: no recorded request ran it.
+//!
+//! A replay never judges the CSRF check: PHP's replay shim lets every request through
+//! (`VerifyCsrfToken::except(['*'])`) and so does the generated check in a replay copy, since the
+//! recorded requests come from tests, which carry no token. A route the `csrf` review names (F11:
+//! php-facts from before F11 can't say that the route leaves the middleware out, so the generated
+//! app checks it) gets `csrf`: "CSRF not judged", whatever its class.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -145,6 +151,9 @@ pub struct RouteCoverage {
     #[serde(skip_serializing_if = "is_zero")]
     pub setup_gap: usize,
     pub not_judged: usize,
+    /// A route the `csrf` review names: what the replay can't judge, with the review's site.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csrf: Option<String>,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -213,6 +222,9 @@ pub struct DiffCoverage {
     pub requests: RequestCounts,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unmatched_routes: Vec<String>,
+    /// Routes the `csrf` review names, whose CSRF check no replay judges (`details.diff.csrf`).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub csrf_not_judged: usize,
 }
 
 /// A route key with Livewire's endpoint prefix (`livewire-` and 8 hex digits, computed from the
@@ -248,8 +260,9 @@ fn route_keys(id: &str) -> Vec<String> {
 }
 
 /// Adds the diff's coverage to the report: `details.diff` on every route unit with requests or
-/// complete, and the `diff_coverage` summary.
-pub fn apply(report: &mut Report, results: &DiffResults) {
+/// complete, and the `diff_coverage` summary. `csrf_checked` are the routes the `csrf` review
+/// names, with their `withoutMiddleware()` site (`ir::CsrfConfig::checked_routes`).
+pub fn apply(report: &mut Report, results: &DiffResults, csrf_checked: &[(String, String)]) {
     let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
     for (i, u) in report.units.iter().enumerate() {
         if u.kind == Kind::Route {
@@ -355,6 +368,15 @@ pub fn apply(report: &mut Report, results: &DiffResults) {
             rc.by = None;
             "not_judged"
         };
+        if let Some((_, site)) = csrf_checked
+            .iter()
+            .find(|(route, _)| u.id == format!("route:{route}"))
+        {
+            rc.csrf = Some(format!(
+                "CSRF not judged: the replay runs with the check off; answers 419 where PHP may pass (review csrf:web, {site})"
+            ));
+            summary.csrf_not_judged += 1;
+        }
         let complete = u.status == Status::Generated;
         if complete {
             summary.complete.add(&rc);

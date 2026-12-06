@@ -43,6 +43,10 @@ pub struct Converted {
     /// It calls `@vite` (generators v0.12): the page renders through `crate::views::render`, which
     /// raises Laravel's Vite exceptions as PHP does.
     pub uses_vite: bool,
+    /// Where it reads what PHP flashed for this request (F11): `old()` becomes laravel-rust's own
+    /// `old()`, which can't see PHP's flash, so a page that shows it fails closed when PHP's flash
+    /// was there (`flash.rs`). (line, what)
+    pub flash: Vec<(u32, String)>,
 }
 
 /// A model method a view calls on one of the handler's values (`{{ $note->summary('x') }}`):
@@ -1255,8 +1259,16 @@ impl Conv<'_> {
             ("count", [x]) => format!("({x})|length"),
             ("json_encode", [x]) => format!("({x})|php_json_plain"),
             ("e", [x]) => format!("({x})|php"),
-            ("old", [k]) => format!("old({k})"),
-            ("old", [k, d]) => format!("old({k}, {d})"),
+            ("old", [k]) => {
+                let line = self.line();
+                self.result.flash.push((line, format!("old({k})")));
+                format!("old({k})")
+            }
+            ("old", [k, d]) => {
+                let line = self.line();
+                self.result.flash.push((line, format!("old({k}, {d})")));
+                format!("old({k}, {d})")
+            }
             _ => {
                 self.gap(
                     GapClass::NotYet,

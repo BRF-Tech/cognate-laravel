@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Phrust\Bridge;
+
+use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\CookieSessionHandler;
+use Illuminate\Session\SessionManager;
+use Throwable;
+
+/**
+ * `POST /_phrust/session/touch`: what Laravel's `StartSession` does to the PHP session on every
+ * request of the `web` group, for a request the Rust app answers (F11, docs/bridge.md).
+ *
+ * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}}`. The answer:
+ * `{"id", "token", "started", "config", "xsrf", "flash_consumed"}`, and nothing else of the session.
+ *
+ * - **Which session.** The one the browser's session cookie names (decrypted with the app's own
+ *   EncryptCookies when it arrives encrypted), never an ID from the body; without a valid one, a
+ *   new session, as `StartSession::getSession()` and `Store::setId()` give
+ *   (Laravel 13.45 `Session/Middleware/StartSession.php:156-161`, `Session/Store.php:98-107`: the
+ *   CSRF token is made when the session has none).
+ * - **Touched**, as `StartSession` does after the action: the garbage collection lottery
+ *   (`StartSession.php:169-190`), the previous URL and route name when the Rust app says PHP
+ *   would store them (`storeCurrentUrl`, `:199-213`), then `Store::save()` (`saveSession`,
+ *   `:245-251`), which writes the session again: the database handler's `last_activity`, the file
+ *   handler's file, so the session lives on as long as the browser keeps using it.
+ * - **The answer** has the session's ID and CSRF token (the Rust app sets the session cookie and
+ *   `XSRF-TOKEN` from them, `StartSession.php:221-236` and
+ *   `Foundation/Http/Middleware/PreventRequestForgery.php:239-252`, and checks the request's
+ *   token like `PreventRequestForgery::handle`, `:95-112`, with the CSRF configuration the
+ *   generator read from the app's code), whether the session is new, the session cookie's
+ *   settings and whether the `web` group's CSRF middleware adds the `XSRF-TOKEN` cookie
+ *   (`shouldAddXsrfTokenCookie`, `:203-210`), and whether the session held a flash for this
+ *   request (`flash_consumed`: `_flash.old` wasn't empty), which the save ages as PHP's does, so
+ *   a Rust page that may show it fails closed (F11). No other session attribute leaves PHP, and
+ *   nothing else of the CSRF middleware's configuration.
+ * - **No session driver** (`session.driver` null): `StartSession` does nothing and sets no cookie
+ *   (`:52-54`, `:292-297`), so the answer is `{"id": null, "token": null, "started": false,
+ *   "config": null, "xsrf": false, "flash_consumed": false}`.
+ *
+ * The cookie session driver keeps the data in the cookie itself, which this endpoint doesn't
+ * write: `500 session_driver_unsupported`, as `session/write` answers.
+ */
+final class SessionToucher
+{
+    public function __construct(
+        private readonly Container $app,
+        private readonly Config $config,
+    ) {
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool}
+     */
+    public function touch(array $input): array
+    {
+        $cookies = BrowserCookies::fromInput($input);
+        $previous = self::previous($input['previous'] ?? null);
+
+        $session = (array) $this->config->get('session', []);
+        if (($session['driver'] ?? null) === null) {
+            return ['id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false];
+        }
+
+        /** @var SessionManager $manager */
+        $manager = $this->app->make('session');
+        $store = clone $manager->driver();
+        if ($store->getHandler() instanceof CookieSessionHandler) {
+            throw new BridgeException(500, 'session_driver_unsupported', 'The cookie session driver keeps the session in the cookie, which the bridge does not write.');
+        }
+
+        $name = $store->getName();
+        $decrypted = isset($cookies[$name]) ? BrowserCookies::decrypt($this->app, [$name => $cookies[$name]]) : [];
+        $id = $decrypted[$name] ?? null;
+        $id = is_string($id) && $store->isValidId($id) ? $id : null;
+
+        $store->flush();
+        $store->setId($id);
+        $store->start();
+        // What the previous request flashed for this one (`_flash.old`): the save below ages it
+        // as PHP's StartSession does (Store::save, Store.php:181-185), so this request consumes
+        // it. The Rust page can't show it (no session value leaves PHP): `flash_consumed` tells
+        // it, and a page that may show it answers an explicit error instead (F11, fail closed).
+        $flash = $store->get('_flash.old', []);
+        $consumed = is_array($flash) && $flash !== [];
+
+        $lottery = $session['lottery'] ?? [2, 100];
+        if (is_array($lottery) && count($lottery) === 2 && random_int(1, max(1, (int) $lottery[1])) <= (int) $lottery[0]) {
+            $store->getHandler()->gc(((int) ($session['lifetime'] ?? 0)) * 60);
+        }
+        if ($previous !== null) {
+            $store->setPreviousUrl($previous['url']);
+            $store->setPreviousRoute($previous['route']);
+        }
+        $store->save();
+
+        return [
+            'id' => $store->getId(),
+            'token' => is_string($store->token()) ? $store->token() : null,
+            'started' => $store->getId() !== $id,
+            'config' => [
+                'cookie' => $name,
+                'lifetime' => (int) ($session['lifetime'] ?? 0),
+                'expire_on_close' => (bool) ($session['expire_on_close'] ?? false),
+                'path' => is_string($session['path'] ?? null) ? $session['path'] : null,
+                'domain' => is_string($session['domain'] ?? null) ? $session['domain'] : null,
+                'secure' => is_bool($session['secure'] ?? null) ? $session['secure'] : null,
+                'http_only' => (bool) ($session['http_only'] ?? true),
+                'same_site' => is_string($session['same_site'] ?? null) ? $session['same_site'] : null,
+                'partitioned' => (bool) ($session['partitioned'] ?? false),
+            ],
+            'xsrf' => $this->addsXsrfCookie(),
+            'flash_consumed' => $consumed,
+        ];
+    }
+
+    /**
+     * The URL and route name `storeCurrentUrl` would keep, when the Rust app sends them.
+     *
+     * @return array{url: string, route: string|null}|null
+     */
+    private static function previous(mixed $previous): ?array
+    {
+        if ($previous === null) {
+            return null;
+        }
+        if (! is_array($previous) || ! is_string($previous['url'] ?? null) || ! (is_string($previous['route'] ?? null) || ($previous['route'] ?? null) === null)) {
+            throw BridgeException::badRequest('`previous` must be null or hold `url` (text) and `route` (text or null).');
+        }
+        if (strlen($previous['url']) > 8192) {
+            throw BridgeException::badRequest('`previous.url` is longer than 8192 bytes.');
+        }
+
+        return ['url' => $previous['url'], 'route' => $previous['route'] ?? null];
+    }
+
+    /**
+     * Whether the `web` group's CSRF middleware (`PreventRequestForgery`, or the app's subclass of
+     * it, such as `VerifyCsrfToken`) adds the `XSRF-TOKEN` cookie to a response that passed it
+     * (`shouldAddXsrfTokenCookie()`, `:203-210`: not with `originOnly`, not when the app's subclass
+     * sets `$addHttpCookie` to false). False when the group has none.
+     */
+    private function addsXsrfCookie(): bool
+    {
+        try {
+            $groups = $this->app->make('router')->getMiddlewareGroups();
+        } catch (Throwable) {
+            return false;
+        }
+        foreach ((array) ($groups['web'] ?? []) as $entry) {
+            $class = is_string($entry) ? explode(':', $entry, 2)[0] : null;
+            if ($class === null || ! class_exists($class) || ! is_a($class, PreventRequestForgery::class, true)) {
+                continue;
+            }
+            /** @var PreventRequestForgery $middleware */
+            $middleware = $this->app->make($class);
+
+            return (bool) $middleware->shouldAddXsrfTokenCookie();
+        }
+
+        return false;
+    }
+}
