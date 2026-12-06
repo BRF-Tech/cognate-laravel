@@ -37,9 +37,27 @@ final class Signer
     public const CALLBACK_RESPONSE_CONTEXT = 'phrust-bridge/v1/callback-response';
 
     /**
-     * The signing key for an APP_KEY value: `base64:...` or the raw key.
+     * The key context of a peer audience (an app that hosts packages for the others, such as a
+     * Laravel Go or Laravel Rust app): calls and forwards to it are signed with
+     * HMAC-SHA256(APP_KEY bytes, this prefix and the audience), so a key of one audience signs
+     * nothing for another, nor for PHP. See docs/bridge-peers.md.
      */
-    public static function deriveKey(string $appKey): string
+    public const PEER_CONTEXT_PREFIX = 'phrust-bridge/v1/peer/';
+
+    /** The audience of a Laravel Go app. */
+    public const AUDIENCE_GO = 'laravel-go';
+
+    /** The audience of a Laravel Rust app. */
+    public const AUDIENCE_RUST = 'laravel-rust';
+
+    /** An audience: lowercase words of letters and digits joined by `-`, at most 64 bytes. */
+    private const AUDIENCE = '/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/';
+
+    /**
+     * The signing key for an APP_KEY value (`base64:...` or the raw key) under a key context: the
+     * bridge's own (phrust-bridge/v1) unless another is given.
+     */
+    public static function deriveKey(string $appKey, string $context = self::CONTEXT): string
     {
         $raw = str_starts_with($appKey, 'base64:')
             ? base64_decode(substr($appKey, 7), true)
@@ -49,21 +67,43 @@ final class Signer
             throw new InvalidArgumentException('The bridge needs APP_KEY to sign requests.');
         }
 
-        return hash_hmac('sha256', self::CONTEXT, $raw, true);
+        return hash_hmac('sha256', $context, $raw, true);
     }
 
     /**
-     * The signing keys for the current APP_KEY and every APP_PREVIOUS_KEYS entry, current first.
+     * The key context of a peer audience. Audiences are data (a later target adds its own), but
+     * each must be a plain name, so no audience's context is a prefix of another's.
+     */
+    public static function peerContext(string $audience): string
+    {
+        if (strlen($audience) > 64 || preg_match(self::AUDIENCE, $audience) !== 1) {
+            throw new InvalidArgumentException("`{$audience}` isn't a peer audience: lowercase words joined by `-`, such as laravel-go.");
+        }
+
+        return self::PEER_CONTEXT_PREFIX.$audience;
+    }
+
+    /**
+     * The key that signs calls and forwards to a peer of this audience.
+     */
+    public static function peerKey(string $appKey, string $audience): string
+    {
+        return self::deriveKey($appKey, self::peerContext($audience));
+    }
+
+    /**
+     * The signing keys for the current APP_KEY and every APP_PREVIOUS_KEYS entry, current first,
+     * under a key context (the bridge's own unless another is given).
      *
      * @param  list<string>  $previousKeys
      * @return list<string>
      */
-    public static function keys(string $appKey, array $previousKeys = []): array
+    public static function keys(string $appKey, array $previousKeys = [], string $context = self::CONTEXT): array
     {
-        $keys = [self::deriveKey($appKey)];
+        $keys = [self::deriveKey($appKey, $context)];
         foreach ($previousKeys as $previous) {
             if (is_string($previous) && $previous !== '') {
-                $keys[] = self::deriveKey($previous);
+                $keys[] = self::deriveKey($previous, $context);
             }
         }
 

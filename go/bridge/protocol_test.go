@@ -182,6 +182,68 @@ func TestDownloadAndCallbackSignaturesMatchTheSharedVectors(t *testing.T) {
 	}
 }
 
+func TestPeerKeysAndSignaturesMatchTheSharedVectors(t *testing.T) {
+	v := vectors(t)
+	appKey, nonce, timestamp := text(t, v, "app_key"), text(t, v, "nonce"), text(t, v, "timestamp")
+	contexts, ok := lookup(t, v, "peer/contexts").(map[string]any)
+	if !ok || len(contexts) != 2 || contexts[AudienceGo] == nil || contexts[AudienceRust] == nil {
+		t.Fatalf("the shared vectors' peer contexts: %v", contexts)
+	}
+
+	keys := map[string]bool{}
+	for audience := range contexts {
+		context := text(t, v, "peer/contexts/"+audience)
+		if got, err := PeerContext(audience); err != nil || got != context {
+			t.Errorf("%s: context %q, %v", audience, got, err)
+		}
+		key, err := PeerKey(appKey, audience)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := key.Hex(); got != text(t, v, "peer/"+audience+"/key") {
+			t.Errorf("%s: key %s", audience, got)
+		}
+		if derived, _ := DeriveKeyFor(appKey, context); derived.Hex() != key.Hex() {
+			t.Errorf("%s: DeriveKeyFor differs from PeerKey", audience)
+		}
+		if key.Hex() == text(t, v, "derived_key") {
+			t.Errorf("%s: the peer key is PHP's", audience)
+		}
+		keys[key.Hex()] = true
+
+		signed := map[string]string{
+			"request":          RequestPayload(text(t, v, "request/method"), text(t, v, "request/endpoint"), timestamp, nonce, []byte(text(t, v, "request/body"))),
+			"response":         ResponsePayload(nonce, status(t, v, "response/status"), []byte(text(t, v, "response/body"))),
+			"forward":          ForwardPayload(text(t, v, "forward/method"), text(t, v, "forward/target"), timestamp, nonce, text(t, v, "forward/envelope")),
+			"forward_response": ForwardResponsePayload(nonce, status(t, v, "forward_response/status")),
+			"call":             RequestPayload(text(t, v, "peer/call/method"), text(t, v, "peer/call/endpoint"), timestamp, nonce, []byte(text(t, v, "peer/call/body"))),
+			"download":         DownloadPayload(nonce, status(t, v, "download/status"), text(t, v, "download/meta"), SHA256Hex([]byte(text(t, v, "download/bytes")))),
+		}
+		for name, payload := range signed {
+			if got := key.Sign(payload); got != text(t, v, "peer/"+audience+"/"+name) {
+				t.Errorf("%s %s: signature %s", audience, name, got)
+			}
+		}
+	}
+	if len(keys) != 2 {
+		t.Error("the two audiences share a key")
+	}
+}
+
+func TestAnAudienceIsAPlainName(t *testing.T) {
+	if got, err := PeerContext("laravel-zig"); err != nil || got != "phrust-bridge/v1/peer/laravel-zig" {
+		t.Errorf("laravel-zig: %q, %v", got, err)
+	}
+	for _, audience := range []string{"", "Laravel-Go", "laravel-go/x", "laravel go", "-go", "go-", "a--b", "9go", strings.Repeat("a", 65)} {
+		if _, err := PeerContext(audience); err == nil {
+			t.Errorf("%q was accepted as an audience", audience)
+		}
+		if _, err := PeerKey("secret", audience); err == nil {
+			t.Errorf("%q has a peer key", audience)
+		}
+	}
+}
+
 func TestVerificationRejectsAnythingElse(t *testing.T) {
 	key, _ := DeriveKey(testAppKey)
 	other, _ := DeriveKey(otherAppKey)

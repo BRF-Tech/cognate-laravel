@@ -12,9 +12,9 @@ import (
 // as invalid_arguments or not_exposed) or whose method threw (application_error). Its fields
 // are PHP's error envelope (Phrust docs/bridge.md, "Responses") and the answer's status.
 //
-// Like every error of this package, it renders as 502 Bad Gateway when a Laravel Go handler
-// returns it with web.Fail, without PHP's message: map it to another status where the app
-// wants PHP's.
+// When a Laravel Go handler returns it with web.Fail, it renders without PHP's message: as 500
+// when the PHP method threw (application_error), as the other errors of this package do as 502
+// Bad Gateway. Map it to another status where the app wants PHP's.
 type PhpError struct {
 	// Status is the HTTP status of PHP's answer.
 	Status int `json:"-"`
@@ -26,6 +26,9 @@ type PhpError struct {
 	Message string `json:"message"`
 	// Exception is the exception class, for application_error.
 	Exception string `json:"exception"`
+	// ExceptionChain is the exception class, its parents and its interfaces, when the host
+	// sends them (a Go or Rust package host does), so a caller's catch can match as PHP's would.
+	ExceptionChain []string `json:"exception_chain"`
 	// TraceID is the ID under which PHP logged the exception (phrust_trace_id).
 	TraceID string `json:"trace_id"`
 	// Details holds more, such as the validation errors of validation_failed.
@@ -47,8 +50,16 @@ func (e *PhpError) Error() string {
 	return text
 }
 
-// StatusCode is the status a Laravel Go app answers with when a handler fails with e.
-func (e *PhpError) StatusCode() int { return http.StatusBadGateway }
+// StatusCode is the status a Laravel Go app answers with when a handler fails with e: 500 when
+// the PHP method threw (application_error, as if it had thrown in the Go app; Phrust
+// docs/bridge-peers.md, decision 3), and 502 for every other answer.
+func (e *PhpError) StatusCode() int {
+	if e.Code == "application_error" {
+		return http.StatusInternalServerError
+	}
+
+	return http.StatusBadGateway
+}
 
 // A TransportError means the PHP app couldn't be reached, or the connection failed during
 // the request.

@@ -42,6 +42,41 @@ pub const CALLBACK_CONTEXT: &str = "phrust-bridge/v1/callback";
 /// The context string of the Rust app's answer to a callback.
 pub const CALLBACK_RESPONSE_CONTEXT: &str = "phrust-bridge/v1/callback-response";
 
+/// The key context of a peer audience, before the audience: calls and forwards to an app that
+/// hosts packages for the others (a Laravel Go or Laravel Rust app) are signed with
+/// `HMAC-SHA256(APP_KEY bytes, "phrust-bridge/v1/peer/<audience>")`, so a key of one audience
+/// signs nothing for another, nor for PHP (`docs/bridge-peers.md`).
+pub const PEER_CONTEXT_PREFIX: &str = "phrust-bridge/v1/peer/";
+
+/// The audience of a Laravel Go app.
+pub const AUDIENCE_GO: &str = "laravel-go";
+
+/// The audience of a Laravel Rust app.
+pub const AUDIENCE_RUST: &str = "laravel-rust";
+
+/// The key context of a peer audience. Audiences are data (a later target adds its own), but each
+/// must be a plain name: lowercase words of letters and digits joined by `-`, at most 64 bytes.
+///
+/// # Errors
+///
+/// Fails when `audience` isn't such a name.
+pub fn peer_context(audience: &str) -> Result<String, BridgeError> {
+    let plain = audience.len() <= 64
+        && audience.starts_with(|c: char| c.is_ascii_lowercase())
+        && audience.split('-').all(|word| {
+            !word.is_empty()
+                && word
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        });
+    if !plain {
+        return Err(BridgeError::config(format!(
+            "`{audience}` isn't a peer audience: lowercase words joined by `-`, such as laravel-go"
+        )));
+    }
+    Ok(format!("{PEER_CONTEXT_PREFIX}{audience}"))
+}
+
 /// Unix time of the request, in seconds.
 pub const HEADER_TIMESTAMP: &str = "x-phrust-timestamp";
 /// A random value used once (16 to 128 characters from `A-Z a-z 0-9 _ -`).
@@ -72,6 +107,17 @@ impl SigningKey {
     ///
     /// Fails when the key is empty or its `base64:` part isn't valid base64.
     pub fn from_app_key(app_key: &str) -> Result<Self, BridgeError> {
+        Self::derive(app_key, CONTEXT)
+    }
+
+    /// Derives a signing key from an `APP_KEY` value under a key context: HMAC-SHA256 of
+    /// `context` under the decoded key bytes. [`from_app_key`](Self::from_app_key) is the
+    /// bridge's own context; [`peer`](Self::peer) a peer audience's.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the key is empty or its `base64:` part isn't valid base64.
+    pub fn derive(app_key: &str, context: &str) -> Result<Self, BridgeError> {
         let raw = match app_key.strip_prefix("base64:") {
             Some(encoded) => BASE64.decode(encoded).map_err(|_| {
                 BridgeError::config("APP_KEY has a `base64:` prefix but isn't valid base64")
@@ -84,7 +130,23 @@ impl SigningKey {
             ));
         }
 
-        Ok(Self(mac(&raw, [CONTEXT.as_bytes()])))
+        Ok(Self(mac(&raw, [context.as_bytes()])))
+    }
+
+    /// The key that signs calls and forwards to a peer of this audience, such as
+    /// [`AUDIENCE_GO`].
+    ///
+    /// # Errors
+    ///
+    /// Fails when the key is empty or invalid, or the audience isn't a plain name.
+    pub fn peer(app_key: &str, audience: &str) -> Result<Self, BridgeError> {
+        Self::derive(app_key, &peer_context(audience)?)
+    }
+
+    /// The key as lowercase hex, for the shared test vectors only.
+    #[cfg(test)]
+    pub(crate) fn hex(&self) -> String {
+        hex::encode(self.0)
     }
 
     /// The HMAC-SHA256 of `payload`, as lowercase hex.
@@ -365,6 +427,120 @@ mod tests {
             )),
             text(&vectors, "/callback_response/signature")
         );
+    }
+
+    #[test]
+    fn peer_keys_and_signatures_match_the_shared_vectors() {
+        let vectors = vectors();
+        let app_key = text(&vectors, "/app_key");
+        let nonce = text(&vectors, "/nonce");
+        let timestamp = text(&vectors, "/timestamp");
+        let contexts = vectors
+            .pointer("/peer/contexts")
+            .and_then(serde_json::Value::as_object)
+            .expect("the shared vectors have peer contexts");
+        let audiences: Vec<&str> = contexts.keys().map(String::as_str).collect();
+        assert_eq!(audiences.len(), 2);
+        assert!(audiences.contains(&AUDIENCE_GO) && audiences.contains(&AUDIENCE_RUST));
+
+        let mut keys = Vec::new();
+        for audience in audiences {
+            let context = text(&vectors, &format!("/peer/contexts/{audience}"));
+            assert_eq!(peer_context(audience).unwrap(), context);
+            let key = SigningKey::peer(&app_key, audience).unwrap();
+            assert_eq!(key.hex(), text(&vectors, &format!("/peer/{audience}/key")));
+            assert_eq!(
+                SigningKey::derive(&app_key, &context).unwrap().hex(),
+                key.hex()
+            );
+            assert_ne!(key.hex(), text(&vectors, "/derived_key"));
+            keys.push(key.hex());
+
+            let meta = text(&vectors, "/download/meta");
+            let signed = [
+                (
+                    "request",
+                    request_payload(
+                        &text(&vectors, "/request/method"),
+                        &text(&vectors, "/request/endpoint"),
+                        &timestamp,
+                        &nonce,
+                        text(&vectors, "/request/body").as_bytes(),
+                    ),
+                ),
+                (
+                    "response",
+                    response_payload(
+                        &nonce,
+                        status(&vectors, "/response/status"),
+                        text(&vectors, "/response/body").as_bytes(),
+                    ),
+                ),
+                (
+                    "forward",
+                    forward_payload(
+                        &text(&vectors, "/forward/method"),
+                        &text(&vectors, "/forward/target"),
+                        &timestamp,
+                        &nonce,
+                        &text(&vectors, "/forward/envelope"),
+                    ),
+                ),
+                (
+                    "forward_response",
+                    forward_response_payload(&nonce, status(&vectors, "/forward_response/status")),
+                ),
+                (
+                    "call",
+                    request_payload(
+                        &text(&vectors, "/peer/call/method"),
+                        &text(&vectors, "/peer/call/endpoint"),
+                        &timestamp,
+                        &nonce,
+                        text(&vectors, "/peer/call/body").as_bytes(),
+                    ),
+                ),
+                (
+                    "download",
+                    download_payload(
+                        &nonce,
+                        status(&vectors, "/download/status"),
+                        &meta,
+                        &sha256_hex(text(&vectors, "/download/bytes").as_bytes()),
+                    ),
+                ),
+            ];
+            for (name, payload) in signed {
+                assert_eq!(
+                    key.sign(&payload),
+                    text(&vectors, &format!("/peer/{audience}/{name}")),
+                    "{audience} {name}"
+                );
+            }
+        }
+        assert_ne!(keys[0], keys[1]);
+    }
+
+    #[test]
+    fn an_audience_is_a_plain_name() {
+        assert_eq!(
+            peer_context("laravel-zig").unwrap(),
+            "phrust-bridge/v1/peer/laravel-zig"
+        );
+        for audience in [
+            "",
+            "Laravel-Go",
+            "laravel-go/x",
+            "laravel go",
+            "-go",
+            "go-",
+            "a--b",
+            "9go",
+            &"a".repeat(65),
+        ] {
+            assert!(peer_context(audience).is_err(), "{audience}");
+            assert!(SigningKey::peer("secret", audience).is_err(), "{audience}");
+        }
     }
 
     #[test]

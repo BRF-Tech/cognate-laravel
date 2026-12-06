@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -71,6 +72,35 @@ type callBody struct {
 	Args     json.RawMessage   `json:"args"`
 	Context  map[string]string `json:"context,omitempty"`
 	ActingAs *ActingAs         `json:"acting_as,omitempty"`
+	Scope    *wireScope        `json:"scope,omitempty"`
+}
+
+// wireScope is a call's signed scope (Phrust docs/bridge-peers.md, "Call chains"): its absolute
+// deadline in Unix milliseconds, and the apps already waiting on it, outermost first.
+type wireScope struct {
+	Deadline int64    `json:"deadline,omitempty"`
+	Chain    []string `json:"chain"`
+}
+
+// phpName is the PHP app's name in call chains.
+const phpName = "php"
+
+// scopeFor is the scope a call made inside a host call carries on (nil outside one), or a
+// *LoopError when the PHP app is already waiting on that call.
+func scopeFor(ctx context.Context) (*wireScope, error) {
+	chain := ChainFrom(ctx)
+	if chain == nil {
+		return nil, nil
+	}
+	if slices.Contains(chain, phpName) {
+		return nil, &LoopError{Target: phpName, Chain: chain}
+	}
+	scope := &wireScope{Chain: chain}
+	if deadline, ok := ctx.Deadline(); ok {
+		scope.Deadline = deadline.UnixMilli()
+	}
+
+	return scope, nil
 }
 
 // Call calls an exposed PHP method (POST call) and returns its JSON result. args is the
@@ -122,9 +152,13 @@ func (c *Client) call(ctx context.Context, service, method string, args any, opt
 		encoded = raw
 	}
 
+	scope, err := scopeFor(ctx)
+	if err != nil {
+		return answer{}, err
+	}
 	contexts := ContextsOf(ctx)
 	maps.Copy(contexts, options.Context)
-	body, err := marshal(callBody{Service: service, Method: method, Args: encoded, Context: contexts, ActingAs: options.ActingAs})
+	body, err := marshal(callBody{Service: service, Method: method, Args: encoded, Context: contexts, ActingAs: options.ActingAs, Scope: scope})
 	if err != nil {
 		return answer{}, &ConfigError{Reason: "couldn't encode the call: " + err.Error()}
 	}

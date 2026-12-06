@@ -158,3 +158,25 @@ fn the_grammar_refuses_what_it_does_not_have() {
         json!({ "format": "phrust.bridge-adapters/1", "namespace": "App\\class", "adapters": [] });
     assert!(generate_adapters(&bad_namespace).is_err());
 }
+
+#[test]
+fn a_v2_manifest_writes_only_its_php_hosted_adapters() {
+    let php = json!({ "service": "clock", "class": "ClockAdapter", "host": "php", "methods": [{ "name": "now", "call": { "on": { "function": "now" } }, "returns": { "kind": "value", "type": "string" } }] });
+    let go = json!({
+        "service": "textkit",
+        "host": "go",
+        "package": { "module": "example.com/textkit", "version": "v1.0.0" },
+        "imports": { "textkit": "example.com/textkit" },
+        "methods": [{ "name": "shout", "params": [{ "name": "text", "type": "string" }], "call": { "function": "textkit.Shout", "args": [{ "param": "text" }] }, "returns": { "kind": "value", "type": "string" } }],
+    });
+    let manifest = json!({ "format": "phrust.bridge-adapters/2", "namespace": "App\\Phrust\\Adapters", "adapters": [php, go] });
+    let files = generate_adapters(&manifest).unwrap();
+    let names: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();
+    assert_eq!(names, ["ClockAdapter.php", "services.php"]);
+    assert!(files[0].content.contains("(phrust.bridge-adapters/2)"));
+    assert!(!files[1].content.contains("Textkit"));
+
+    let go_only = json!({ "format": "phrust.bridge-adapters/2", "adapters": [manifest["adapters"][1].clone()] });
+    let error = generate_adapters(&go_only).unwrap_err().to_string();
+    assert!(error.contains("no PHP-hosted adapters"), "{error}");
+}

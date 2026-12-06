@@ -13,8 +13,10 @@
 //! [`phrust::PhpBridge`]: https://docs.rs/phrust
 
 pub mod adapters;
+pub mod manifest;
 
 pub use adapters::{ADAPTERS_FORMAT, PhpFile, generate_adapters};
+pub use manifest::{ADAPTERS_FORMAT_V2, Host, Manifest, parse as parse_manifest};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};

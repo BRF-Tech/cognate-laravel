@@ -1103,6 +1103,18 @@ answer     = "phrust-bridge/v1/callback-response\n" NONCE "\n" STATUS "\n" hex(S
 A multipart call signs its `call` part with the request context above. The shared test vectors
 cover the download and callback signatures.
 
+Calls and forwards to a Laravel Rust or Laravel Go app that hosts packages for the others (a
+*peer*, [bridge-peers.md](bridge-peers.md)) are signed with the same payloads under a key of the
+peer's own audience, so a key of one audience signs nothing for another, nor for PHP:
+
+```
+peer key   = HMAC-SHA256(key = APP_KEY bytes, message = "phrust-bridge/v1/peer/" AUDIENCE)
+             (AUDIENCE: laravel-go or laravel-rust)
+```
+
+The shared vectors' `peer` section has both keys and, per audience, the payloads above signed
+with it.
+
 Forwarded requests sign their envelope instead of their body, which is streamed:
 
 ```
@@ -1159,6 +1171,11 @@ failure.
 | 422 | `invalid_arguments`, `validation_failed` (the method threw a `ValidationException`; `details` holds its errors), `idempotency_key_reused`, `invalid_context`, `context_key_unknown`, `invalid_acting_as`, `idempotency_unsupported` (a Download or a batch with an `Idempotency-Key`), `not_queueable`, `not_batchable`, `invalid_job` |
 | 500 | `application_error` (the method threw), `reentry_refused` (it sent a callback to the Rust app while the Rust app waits for it), `result_not_serializable`, `schema_invalid`, `bridge_misconfigured` (also: queued calls on `sync`), `internal_error` |
 | 503 | `unavailable` (maintenance mode) |
+| 504 | `deadline_exceeded` (a package host: the call's `scope.deadline` passed, or the call didn't finish in time) |
+| 508 | `peer_loop` (a package host already waiting on the call, [bridge-peers.md](bridge-peers.md#call-chains)) |
+
+A package host's error answers also carry `exception_chain`: the PHP class callers see, its
+parents and its interfaces ([bridge-peers.md](bridge-peers.md#errors-and-exceptions-across-languages)).
 
 ### Schema
 

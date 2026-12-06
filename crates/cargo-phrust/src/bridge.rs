@@ -19,10 +19,10 @@ the environment, to sign the request (PHRUST_BRIDGE_PREFIX if the routes aren't 
 
 The command writes <DIR>/mod.rs; add `mod php;` (or the directory's name) to the Rust app.
 
-`adapters` reads a phrust.bridge-adapters/1 manifest (third-party package calls, such as the one
-cargo phrust generate writes to phrust/bridge-adapters.json) and writes one PHP class with
-#[Expose] methods per adapter into <DIR> (for example app/Phrust/Adapters), plus services.php
-for phrust-bridge.services. Then generate the schema and the Rust clients as usual.
+`adapters` reads a phrust.bridge-adapters/1 or /2 manifest (third-party package calls, such as
+the one cargo phrust generate writes to phrust/bridge-adapters.json) and writes one PHP class with
+#[Expose] methods per PHP-hosted adapter into <DIR> (for example app/Phrust/Adapters), plus
+services.php for phrust-bridge.services. Then generate the schema and the Rust clients as usual.
 
 OPTIONS:
     --schema <FILE|URL>    Where to read the schema

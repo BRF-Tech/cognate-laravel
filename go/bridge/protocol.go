@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -54,10 +55,54 @@ type SigningKey struct {
 	key [32]byte
 }
 
+// The peer audiences (Phrust docs/bridge-peers.md, "Signing and transport"): calls and forwards
+// to an app that hosts packages for the others are signed with HMAC-SHA256 of
+// ContextPeerPrefix and the audience under the APP_KEY bytes, so a key of one audience signs
+// nothing for another, nor for PHP. Audiences are data: these two are the known ones.
+const (
+	ContextPeerPrefix = "phrust-bridge/v1/peer/"
+	AudienceGo        = "laravel-go"
+	AudienceRust      = "laravel-rust"
+)
+
+// PeerContext returns the key context of a peer audience. An audience must be a plain name:
+// lowercase words of letters and digits joined by "-", at most 64 bytes.
+func PeerContext(audience string) (string, error) {
+	plain := len(audience) <= 64 && audience != "" && audience[0] >= 'a' && audience[0] <= 'z'
+	for word := range strings.SplitSeq(audience, "-") {
+		if word == "" || strings.Trim(word, "abcdefghijklmnopqrstuvwxyz0123456789") != "" {
+			plain = false
+		}
+	}
+	if !plain {
+		return "", &ConfigError{Reason: fmt.Sprintf("%q isn't a peer audience: lowercase words joined by \"-\", such as laravel-go", audience)}
+	}
+
+	return ContextPeerPrefix + audience, nil
+}
+
+// PeerKey derives the key that signs calls and forwards to a peer of this audience, such as
+// [AudienceGo].
+func PeerKey(appKey, audience string) (SigningKey, error) {
+	context, err := PeerContext(audience)
+	if err != nil {
+		return SigningKey{}, err
+	}
+
+	return DeriveKeyFor(appKey, context)
+}
+
 // DeriveKey derives the bridge's signing key from an APP_KEY value: HMAC-SHA256 of
 // "phrust-bridge/v1" under the key's bytes, which are the base64 decoding after a "base64:"
 // prefix and the raw string otherwise.
 func DeriveKey(appKey string) (SigningKey, error) {
+	return DeriveKeyFor(appKey, ContextRequest)
+}
+
+// DeriveKeyFor derives a signing key from an APP_KEY value under a key context: HMAC-SHA256 of
+// context under the key's bytes. [DeriveKey] is the bridge's own context, [PeerKey] a peer
+// audience's.
+func DeriveKeyFor(appKey, context string) (SigningKey, error) {
 	raw := []byte(appKey)
 	if encoded, ok := strings.CutPrefix(appKey, "base64:"); ok {
 		decoded, err := base64.StdEncoding.DecodeString(encoded)
@@ -71,7 +116,7 @@ func DeriveKey(appKey string) (SigningKey, error) {
 	}
 
 	var key SigningKey
-	copy(key.key[:], mac(raw, []byte(ContextRequest)))
+	copy(key.key[:], mac(raw, []byte(context)))
 
 	return key, nil
 }

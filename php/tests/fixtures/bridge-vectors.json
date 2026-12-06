@@ -1,5 +1,5 @@
 {
-  "description": "The bridge's signing test vectors (protocol phrust.bridge/1, docs/bridge.md \"Signing\"). Every implementation of the protocol must produce exactly these values: the PHP suite (examples/medialibrary/php/tests/Feature/SignerVectorTest.php) and the Rust suite (crates/phrust/src/protocol.rs) read this file. app_key is a public test value (bytes 0x00..0x1f), never a real key.",
+  "description": "The bridge's signing test vectors (protocol phrust.bridge/1, docs/bridge.md \"Signing\"). Every implementation of the protocol must produce exactly these values: the PHP suite (examples/medialibrary/php/tests/Feature/SignerVectorTest.php), the Rust suite (crates/phrust/src/protocol.rs) and the Go suite (go/bridge/protocol_test.go) read this file. app_key is a public test value (bytes 0x00..0x1f), never a real key.",
   "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
   "derived_key": "fba44472db01f3aa52b5dfa1dc2df0035d8ea8fd0e77f56aef57c20e34ad59f9",
   "nonce": "00112233445566778899aabbccddeeff",
@@ -42,5 +42,35 @@
     "status": 200,
     "body": "{\"ok\":true,\"result\":null}",
     "signature": "551ee52654d64c6a34431f8b225c5ec9898b616b15043372eb4b8488757e0d61"
+  },
+  "peer": {
+    "description": "Peer keys (docs/bridge-peers.md, \"Signing and transport\"): a call or a forward to a Rust or Go app is signed with its audience's key, HMAC-SHA256 of the context below under the APP_KEY bytes. The payloads are the ones of the sections above, unchanged: each audience signs the top-level request, response, forward, forward_response and download, and `call` (a call body with scope, as a Rust or Go host receives it). A key of one audience signs nothing for another, nor for PHP's derived_key.",
+    "contexts": {
+      "laravel-go": "phrust-bridge/v1/peer/laravel-go",
+      "laravel-rust": "phrust-bridge/v1/peer/laravel-rust"
+    },
+    "call": {
+      "method": "post",
+      "endpoint": "call",
+      "body": "{\"service\":\"textkit\",\"method\":\"shout\",\"args\":{\"text\":\"hi\"},\"acting_as\":{\"guard\":\"web\",\"id\":7,\"attributes\":{\"name\":\"Ada\"}},\"tenant\":{\"id\":\"acme\"},\"scope\":{\"deadline\":1764669602500,\"chain\":[\"php\"]}}"
+    },
+    "laravel-go": {
+      "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e",
+      "request": "5c59b25d3af99b7ec3cc56fecc79bdf3eea34a1363376add1529504a4bb2e13d",
+      "response": "536c39f6e1b8c1e0d0155eb74a465c9e8bbbc7128124b155eb55cbe03825f628",
+      "forward": "4b24104ca3f4623f5f0b2a88a8b6b3f0197c6970edb00ed22e53278d44cc1665",
+      "forward_response": "516427d277d62146408d28f306aad38353063d75393bd5e26eb350e07a78d40f",
+      "call": "ab0d9cd90ce438664f6adb492ba75166c994c6c64f47ceaff17e442d4cd9ce4c",
+      "download": "56aa812456489032cda86dd273f8c7816a066358ce226cd2eef5590fd7321c38"
+    },
+    "laravel-rust": {
+      "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11",
+      "request": "074ee86a2e645b3906562eae10dd0da917ec11334586d799f6d20136e049f3b8",
+      "response": "1110ec60177f6828031da324c030d63e124cd5277b3441e7fc962890e74052a7",
+      "forward": "bcd88d6577dfd625236db0d4cf9a2eee2c4ae13c8fce4aa50ce9a74ef38344f5",
+      "forward_response": "aa54cad695717f7d8e44c2c6fbdd5d9fa1864171fb1e9e973e62d5c2077c5d8b",
+      "call": "92bf0da84723ff4ad2071379b98280dbe4eb3391e07b146c3ded7f0e594eb275",
+      "download": "baa8ca104a8ff1409f028d29b507e6e31b8d407c85af244eada39bd31581083b"
+    }
   }
 }

@@ -124,17 +124,19 @@ func TestPhpErrorsAreTypedErrors(t *testing.T) {
 	if err.Error() != "bridge: the PHP app answered 500 `application_error`: The method threw an exception. (RuntimeException) [trace t-1]" {
 		t.Errorf("message %q", err.Error())
 	}
-	if Code(err) != "application_error" || Status(err) != 500 || IsTransient(err) || php.StatusCode() != http.StatusBadGateway {
+	// The PHP method threw: 500 in the Go app, as if it had thrown there (decision 3 of
+	// docs/bridge-peers.md; it was 502).
+	if Code(err) != "application_error" || Status(err) != 500 || IsTransient(err) || php.StatusCode() != http.StatusInternalServerError {
 		t.Error("helpers")
 	}
 
 	_, err = client.Call(ctx, "test", "invalid", nil, nil)
-	if php, ok := errors.AsType[*PhpError](err); !ok || php.Status != 422 || string(php.Details) != `{"title":["The title field is required."]}` {
+	if php, ok := errors.AsType[*PhpError](err); !ok || php.Status != 422 || string(php.Details) != `{"title":["The title field is required."]}` || php.StatusCode() != http.StatusBadGateway {
 		t.Errorf("validation_failed: %v", err)
 	}
 
 	_, err = client.Call(ctx, "test", "missing", nil, nil)
-	if Code(err) != "not_exposed" || Status(err) != 404 {
+	if Code(err) != "not_exposed" || Status(err) != 404 || err.(*PhpError).StatusCode() != http.StatusBadGateway {
 		t.Errorf("not_exposed: %v", err)
 	}
 }
