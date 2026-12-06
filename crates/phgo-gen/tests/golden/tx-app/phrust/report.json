@@ -515,9 +515,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
           "location": "app/Services/Checkout.php:30",
-          "evidence": "AppS::LetCreated"
+          "evidence": "checkout_bump"
         }
       ],
       "source": "app/Services/Checkout.php:30",
@@ -576,13 +576,13 @@
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: an app-level statement (body_app)",
-      "count": 7,
+      "count": 6,
       "first": "app/Http/Controllers/OrderController.php:24"
     },
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-      "count": 4,
+      "count": 5,
       "first": "app/Http/Controllers/OrderController.php:58"
     },
     {

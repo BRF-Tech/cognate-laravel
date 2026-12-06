@@ -6,7 +6,9 @@ package php
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -357,6 +359,54 @@ func MarkLoadedOne[T any](m *T, relations ...string) {
 	if loaded, ok := any(m).(Loaded); ok {
 		loaded.PHPLoaded(relations...)
 	}
+}
+
+// FirstOrCreate is Eloquent's firstOrCreate($attributes, $values) (Laravel 13.45
+// Illuminate/Database/Eloquent/Builder.php:753-776, firstOrCreate and createOrFirst): the first row
+// where each of find's columns equals its value (null as IS NULL, where()'s shortcut), else a
+// new row of find and values together (values win), whose insert runs in a savepoint when a
+// transaction is open (withSavepointIfNeeded, :2054); a unique violation reads the row another
+// request inserted, or is the error. The stored row is read back (php.Create's way), its
+// times in the app's zone. created says whether this call inserted it (wasRecentlyCreated).
+func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Values) (m T, created bool, err error) {
+	query := func() *model.Builder[T] {
+		q := model.Query[T]()
+		for _, column := range slices.Sorted(maps.Keys(find)) {
+			q = q.Where(column, "=", find[column])
+		}
+
+		return q
+	}
+	found, err := First(ctx, query())
+	if err != nil {
+		return m, false, err
+	}
+	if found != nil {
+		return *found, false, nil
+	}
+	row := db.Values{}
+	maps.Copy(row, find)
+	maps.Copy(row, values)
+	insert := func(ctx context.Context) error {
+		m, err = db.Table(table).InsertReturning[T](ctx, row)
+
+		return err
+	}
+	if db.From(ctx).InTransaction() {
+		err = db.Transaction(ctx, insert)
+	} else {
+		err = insert(ctx)
+	}
+	if db.IsUniqueViolation(err) {
+		if again, findErr := First(ctx, query()); findErr == nil && again != nil {
+			return *again, false, nil
+		}
+	}
+	if err != nil {
+		return m, false, err
+	}
+
+	return FromDB(m), true, nil
 }
 
 // QueryFind is a query's find($key): the model, or nil.

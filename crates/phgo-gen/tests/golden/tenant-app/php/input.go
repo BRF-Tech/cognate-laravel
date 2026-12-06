@@ -50,6 +50,24 @@ func Input(r *web.Request) Object {
 	return cleanInput(out, "").(Object)
 }
 
+// ValidatedJSON is the array $request->validate([...]) returns, once its rules passed:
+// Validator::validated() (Laravel 13.45 Illuminate/Validation/Validator.php:672-704) takes each
+// rule's key the data has, in the rules' order, from $request->all() (the validate macro,
+// Foundation/Providers/FoundationServiceProvider.php:150-151), which is the input after the
+// global TrimStrings and ConvertEmptyStringsToNull (Input). A key whose value is null is there.
+// The keys are top-level ones (no dots).
+func ValidatedJSON(r *web.Request, keys []string) Object {
+	input := Input(r)
+	out := Object{}
+	for _, key := range keys {
+		if v, ok := input.Get(key); ok {
+			out = append(out, Pair{Key: key, Value: v})
+		}
+	}
+
+	return out
+}
+
 // InputValue is data_get($request->input(), $key): dots go into nested arrays.
 func InputValue(r *web.Request, key string) (any, bool) {
 	var current any = Input(r)

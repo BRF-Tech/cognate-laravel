@@ -742,3 +742,26 @@ func TestXSRFHeaderTokenOfPHPMadeValues(t *testing.T) {
 		}
 	}
 }
+
+// $request->validate([...])'s array as PHP returned it (PHP-made: the scratch app's V cases,
+// rules name, handle, note): the rules' keys the request has, in the rules' order, after the
+// global TrimStrings and ConvertEmptyStringsToNull; a form or a query string as well as JSON.
+func TestValidatedJSONLikePHP(t *testing.T) {
+	keys := []string{"name", "handle", "note"}
+	for _, c := range []struct {
+		method, target, contentType, body string
+		want                              string
+	}{
+		{"POST", "/api/validated", "application/json", `{"handle":"ada","name":"  Ada  ","extra":1}`, `{"name":"Ada","handle":"ada"}`},
+		{"POST", "/api/validated", "application/json", `{"name":"Ada","handle":"ada","note":""}`, `{"name":"Ada","handle":"ada","note":null}`},
+		{"POST", "/api/validated", "application/json", `{"name":"Ada","handle":"ada","note":null}`, `{"name":"Ada","handle":"ada","note":null}`},
+		{"POST", "/api/validated", "application/x-www-form-urlencoded", "name=Ada&handle=ada&note=n", `{"name":"Ada","handle":"ada","note":"n"}`},
+		{"GET", "/api/validated?handle=ada&name=Ada&other=x", "", "", `{"name":"Ada","handle":"ada"}`},
+		{"POST", "/api/validated?note=q", "application/json", `{"name":"Ada","handle":"ada"}`, `{"name":"Ada","handle":"ada","note":"q"}`},
+	} {
+		r := csrfRequest(c.method, c.target, c.contentType, c.body, nil)
+		if got := JSONEncode(ValidatedJSON(r, keys), 0); got != c.want {
+			t.Errorf("%s %s %s: %s, PHP returns %s", c.method, c.target, c.body, got, c.want)
+		}
+	}
+}

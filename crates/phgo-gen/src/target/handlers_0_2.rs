@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use phrust_gen::body::app::{AppE, AppQuery, AppS, ColTy, QEnd};
+use phrust_gen::body::upsert::{Cmp, Upsert};
 use phrust_gen::body::walk;
 use phrust_gen::body::{Body, E, HParam, QueryEnd, S, Ty};
 use phrust_gen::ir::{App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind};
@@ -974,6 +975,192 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
     }
 
+    /// `firstOrCreate()` / `updateOrCreate()` (Phrust's `body_upsert.rs`): php.FirstOrCreate
+    /// finds the row by the find's columns or inserts the find's and the values' columns with
+    /// the timestamps the IR gives; for `updateOrCreate()`, a found row whose values differ
+    /// (Eloquent's `originalIsEquivalent`, here the typed `===` Phrust's `Cmp::Eq` stands for) is
+    /// updated with every value and `updated_at` (`touch`) through a keyed query, and the model
+    /// takes them (Phrust's `upsert_0_1.rs`). The model and whether this call created it.
+    /// Observers, a named connection other than the app's default or the central one, an array
+    /// value and a change check of another kind fail closed.
+    fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
+        if let Some(c) = &u.connection {
+            let central_key = c == "config:tenancy.database.central_connection";
+            if c != self.default_connection() && !central_key {
+                return unsupported(
+                    "an upsert on a connection other than the app's default",
+                    format!("{} ({c})", u.model),
+                );
+            }
+            if central_key {
+                if u.with_created {
+                    return unsupported(
+                        "wasRecentlyCreated of an upsert on the central connection",
+                        u.model.clone(),
+                    );
+                }
+                let mut central = u.clone();
+                central.connection = None;
+                let (m, _) = self.central(&E::App(Box::new(AppE::Upsert(Box::new(central)))))?;
+                return Ok((m, "false".to_owned()));
+            }
+        }
+        if !u.before.is_empty()
+            || !u.on_created.is_empty()
+            || !u.on_updated.is_empty()
+            || !u.on_saved.is_empty()
+        {
+            return unsupported("an upsert whose model has observers", u.model.clone());
+        }
+        if u.created_raw.is_some() || u.changes.is_some() {
+            return unsupported(
+                "an upsert whose observers read the attributes or the changes",
+                u.model.clone(),
+            );
+        }
+        let m = self.model(&u.model)?;
+        let table = m.table.clone();
+        let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
+            return unsupported("an upsert on a model without a key", u.model.clone());
+        };
+        let key_field = model_field(m, &key.name.clone());
+        let key_column = model_column(m, &key.name.clone());
+        let columns: Vec<(String, String, bool)> = m
+            .fields
+            .iter()
+            .map(|f| (f.name.clone(), model_column(m, &f.name), f.nullable))
+            .collect();
+        let field_of = |name: &str| columns.iter().find(|(f, _, _)| f == name).cloned();
+        let mut find = Vec::new();
+        for (f, v) in &u.find {
+            let Some((_, col, _)) = field_of(f) else {
+                return unsupported("a model field the IR doesn't list", f.clone());
+            };
+            let (code, ty) = self.expr(v)?;
+            if writes_array(&ty) {
+                return unsupported("an upsert of an array value", format!("{f}: {ty:?}"));
+            }
+            // A column value (`AppE::Column`), in the column's form already.
+            let held = self.hold(bare(code));
+            find.push(format!("{}: {held}", quote(&col)));
+        }
+        let mut values = Vec::new();
+        let mut written = Vec::new();
+        for (f, v) in &u.values {
+            let Some((_, col, nullable)) = field_of(f) else {
+                return unsupported("a model field the IR doesn't list", f.clone());
+            };
+            let (code, ty) = self.expr(v)?;
+            if writes_array(&ty) {
+                return unsupported(
+                    "an upsert of an array value (PHP's insert flattens it, its update encodes it)",
+                    format!("{f}: {ty:?}"),
+                );
+            }
+            let held = self.hold(bare(code));
+            values.push(format!("{}: {held}", quote(&col)));
+            written.push((f.clone(), col, nullable, held, ty));
+        }
+        let mut stamps = Vec::new();
+        for (f, e) in &u.stamps {
+            let Some((_, col, _)) = field_of(f) else {
+                return unsupported("a model field the IR doesn't list", f.clone());
+            };
+            let (code, ty) = self.expr(e)?;
+            if !is_time(&ty) {
+                return unsupported("a timestamp that isn't a time", format!("{f}: {ty:?}"));
+            }
+            stamps.push(format!("{}: {}", quote(&col), bare(code)));
+        }
+        let model = u.model.clone();
+        self.uses("app/php");
+        self.uses("app/models");
+        self.uses("go.laravel.com/db");
+        let mv = self.temp();
+        let cv = self.temp();
+        let all: Vec<String> = values.iter().chain(&stamps).cloned().collect();
+        self.line(&format!(
+            "{mv}, {cv}, err := php.FirstOrCreate[models.{model}](r, {}, db.Values{{{}}}, db.Values{{{}}})",
+            quote(&table),
+            find.join(", "),
+            all.join(", ")
+        ));
+        self.line("if err != nil {");
+        self.depth += 1;
+        self.fail_line("err");
+        self.depth -= 1;
+        self.line("}");
+        self.line(&format!("_ = {cv}"));
+        if u.update && !written.is_empty() {
+            if u.compare.len() != written.len() {
+                return unsupported(
+                    "an updateOrCreate() without a change check per value",
+                    model,
+                );
+            }
+            let mut dirty = Vec::new();
+            for ((f, _, nullable, held, ty), cmp) in written.iter().zip(&u.compare) {
+                let go_field = format!("{mv}.{}", model_field(self.model(&model)?, f));
+                let plain = matches!(ty, Ty::Str | Ty::Int | Ty::Float | Ty::Bool);
+                let opt = matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
+                match cmp {
+                    Cmp::Eq if plain && !nullable => dirty.push(format!("{held} != {go_field}")),
+                    Cmp::Eq if opt && *nullable => {
+                        dirty.push(format!("!php.SameOpt({held}, {go_field})"))
+                    }
+                    _ => {
+                        return unsupported(
+                            "an updateOrCreate() value whose change check isn't generated",
+                            format!("{f}: {ty:?} ({cmp:?})"),
+                        );
+                    }
+                }
+            }
+            self.line(&format!("if !{cv} && ({}) {{", dirty.join(" || ")));
+            self.depth += 1;
+            let mut sets: Vec<String> = written
+                .iter()
+                .map(|(_, col, _, held, _)| format!("{}: {held}", quote(col)))
+                .collect();
+            let mut touched = None;
+            if let Some(t) = &u.touch {
+                let (code, ty) = self.expr(t)?;
+                if !is_time(&ty) {
+                    return unsupported("an updated_at that isn't a time", format!("{ty:?}"));
+                }
+                let Some((_, col, _)) = field_of("updated_at") else {
+                    return unsupported("a model field the IR doesn't list", "updated_at");
+                };
+                let now = self.hold(bare(code));
+                sets.push(format!("{}: {now}", quote(&col)));
+                touched = Some(now);
+            }
+            self.uses("go.laravel.com/model");
+            self.line(&format!(
+                "if _, err := model.Query[models.{model}]().Where({}, \"=\", {mv}.{key_field}).Update(r, db.Values{{{}}}); err != nil {{",
+                quote(&key_column),
+                sets.join(", ")
+            ));
+            self.depth += 1;
+            self.fail_line("err");
+            self.depth -= 1;
+            self.line("}");
+            for (f, _, _, held, _) in &written {
+                let go_field = model_field(self.model(&model)?, f);
+                self.line(&format!("{mv}.{go_field} = {held}"));
+            }
+            // The model holds the time Eloquent reads back from what it wrote (the value is
+            // the column's wall clock already: php.FromDB).
+            if let Some(now) = touched {
+                let go_field = model_field(self.model(&model)?, "updated_at");
+                self.line(&format!("{mv}.{go_field} = php.FromDB({now})"));
+            }
+            self.depth -= 1;
+            self.line("}");
+        }
+        Ok((mv, cv))
+    }
+
     /// `$model->forceFill([...])->save()` on a model with an `id` key: the columns written
     /// through a keyed query (updated_at as the values give it, Phrust's `keyed_update`), then
     /// the same values on the model.
@@ -1733,6 +1920,48 @@ impl<'a, 'c> Gen<'a, 'c> {
                         self.scoped(t, bind.as_deref(), *assign, ret, body, *falls_through)?
                     }
                 },
+                // `$x = Model::create(..)` / `firstOrCreate(..)` / a query, where the body reads
+                // `$x->wasRecentlyCreated` (Phrust's `phrust_created_<x>`): true after a create,
+                // the upsert's own flag, none for a query (the IR reads it as false).
+                AppS::LetCreated { name, value, .. } => {
+                    if self.lookup(name).is_some() {
+                        return unsupported(
+                            "wasRecentlyCreated of a variable bound twice",
+                            name.clone(),
+                        );
+                    }
+                    let flag = format!("phrust_created_{}", phrust_gen::names::ident(name));
+                    let (code, ty, created) = match value {
+                        E::App(a) => match &**a {
+                            AppE::Upsert(u) => {
+                                let (m, c) = self.upsert(u)?;
+                                (m, Ty::Model(u.model.clone()), Some(c))
+                            }
+                            AppE::Create { .. } => {
+                                let (code, ty) = self.expr(value)?;
+                                (code, ty, Some("true".to_owned()))
+                            }
+                            _ => {
+                                let (code, ty) = self.expr(value)?;
+                                (code, ty, None)
+                            }
+                        },
+                        _ => {
+                            let (code, ty) = self.expr(value)?;
+                            (code, ty, None)
+                        }
+                    };
+                    let v = local(name);
+                    self.line(&format!("{v} := {}", bare(code)));
+                    self.line(&format!("_ = {v}"));
+                    self.declare(name, ty);
+                    if let Some(c) = created {
+                        let f = local(&flag);
+                        self.line(&format!("{f} := {c}"));
+                        self.line(&format!("_ = {f}"));
+                        self.declare(&flag, Ty::Bool);
+                    }
+                }
                 AppS::Declare { name, ty, .. } => {
                     let go = self.typ(ty)?;
                     let v = local(name);
@@ -2459,6 +2688,32 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let t = self.fallible(format!("inputs.Validate{name}(r)"));
                     (t, Ty::Input(name.to_owned()))
                 }
+                // `$request->validate([...])` as the array PHP returns: the input struct
+                // validates (its 422 as for a validated input), then the keys of its rules the
+                // request has (php.ValidatedJSON).
+                AppE::ValidatedJson { path, keys } => {
+                    let name = path.rsplit("::").next().unwrap_or(path);
+                    if !self.cx.inputs.contains(name) {
+                        return unsupported(
+                            "a validated input the target didn't render",
+                            name.to_owned(),
+                        );
+                    }
+                    self.uses("app/inputs");
+                    self.line(&format!(
+                        "if _, err := inputs.Validate{name}(r); err != nil {{"
+                    ));
+                    self.depth += 1;
+                    self.fail_line("err");
+                    self.depth -= 1;
+                    self.line("}");
+                    let t = self.validated_array(keys)?;
+                    (t, Ty::Json)
+                }
+                AppE::Upsert(u) => {
+                    let (m, _) = self.upsert(u)?;
+                    (m, Ty::Model(u.model.clone()))
+                }
                 AppE::Create { model, fields } => self.create(model, fields)?,
                 // Auth::guard('x')->check() / guest() / id() on a guard only the PHP app logs
                 // users in to: PHP finds the user from the browser's cookies (bridge auth/user).
@@ -3052,10 +3307,47 @@ impl<'a, 'c> Gen<'a, 'c> {
                 format!("php.CarbonJSON({code})")
             }
             Ty::Model(_) => format!("{code}.PHPArray()"),
+            Ty::Input(name) => self.input_array(name)?,
             other => {
                 return unsupported("a value of this type in an array", format!("{other:?}"));
             }
         })
+    }
+
+    /// A validated input (`Ty::Input`, after its Validate call) used as an array: the array
+    /// $request->validate() returned, its rules' keys (Phrust's `input_keys`: each field's
+    /// request key) as php.ValidatedJSON reads them. A nested key fails closed, as Phrust's
+    /// `ValidatedJson` does.
+    fn input_array(&mut self, name: &str) -> R<String> {
+        let Some(input) = self
+            .cx
+            .app
+            .inputs
+            .iter()
+            .flat_map(|m| &m.inputs)
+            .find(|i| i.name == name)
+        else {
+            return unsupported("a validated input the IR doesn't list", name.to_owned());
+        };
+        let keys: Vec<String> = input
+            .fields
+            .iter()
+            .map(|f| f.key.clone().unwrap_or_else(|| f.name.clone()))
+            .collect();
+        self.validated_array(&keys)
+    }
+
+    /// php.ValidatedJSON of the request with these rule keys (top-level ones only).
+    fn validated_array(&mut self, keys: &[String]) -> R<String> {
+        if let Some(k) = keys.iter().find(|k| k.contains('.') || k.contains('*')) {
+            return unsupported("a validated input with nested keys as an array", k.clone());
+        }
+        self.uses("app/php");
+        let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
+        Ok(self.hold(format!(
+            "php.ValidatedJSON(r, []string{{{}}})",
+            keys.join(", ")
+        )))
     }
 
     /// Laravel's collection methods (`AppE::ModelColl`, Phrust's body_coll.rs) on array values
@@ -3271,7 +3563,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             if !m.fields.iter().any(|x| &x.name == f) {
                 return unsupported("a model field the IR doesn't list", f.clone());
             }
-            let (code, _) = self.expr(v)?;
+            let (code, ty) = self.expr(v)?;
+            if writes_array(&ty) {
+                return unsupported(
+                    "a create() of an array value (PHP's insert flattens it)",
+                    format!("{f}: {ty:?}"),
+                );
+            }
             let held = self.hold(bare(code));
             values.push(format!("{}: {held}", quote(&model_column(m, f))));
         }
@@ -3608,6 +3906,9 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// encoder takes models, collections, dates and pointers as they are).
     fn json_value(&mut self, e: &E) -> R<String> {
         let (code, ty) = self.expr(e)?;
+        if let Ty::Input(name) = &ty {
+            return self.input_array(name);
+        }
         if truthy_is_not_nil(&ty) || matches!(ty, Ty::Obj(..)) {
             // json_encode() of an object reads its public properties (or JsonSerializable):
             // not what the encoder does with a Go struct.
@@ -4431,6 +4732,26 @@ fn typed_literal_needed(ty: &Ty) -> bool {
     // An array value is `any`: a literal (`[]any{..}`, `php.Object{..}`) or a constant would
     // give the variable a narrower Go type than a later assignment (an island's result).
     matches!(ty, Ty::Json)
+}
+
+/// A value PHP writes as an array: Eloquent's insert flattens it (Query\Builder::insert,
+/// Arr::flatten) and PostgreSQL's update grammar json_encodes it (Laravel 13.45
+/// Query/Grammars/PostgresGrammar.php:690-696); neither is generated.
+fn writes_array(ty: &Ty) -> bool {
+    match ty {
+        Ty::Json => true,
+        Ty::Opt(inner) => writes_array(inner),
+        _ => false,
+    }
+}
+
+/// A time, or one that may be null (a nullable timestamp column's value).
+fn is_time(ty: &Ty) -> bool {
+    match ty {
+        Ty::Time => true,
+        Ty::Opt(inner) => **inner == Ty::Time,
+        _ => false,
+    }
 }
 
 /// The body type a column's value has (`None`: a column the target doesn't read or write).
