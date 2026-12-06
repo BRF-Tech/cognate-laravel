@@ -95,6 +95,25 @@ pub const HEADER_DOWNLOAD: &str = "x-phrust-download";
 /// A callback's ID, the same each time PHP sends the same callback again.
 pub const HEADER_CALLBACK_ID: &str = "x-phrust-callback-id";
 
+/// The connector's directive context (`docs/connector.md`): an answer that tells the connector
+/// where a request belongs is signed under it, with the answering app's peer key
+/// ([`SigningKey::peer`]).
+pub const DIRECTIVE_CONTEXT: &str = "cognate-connector/v1/directive";
+/// The connector's nonce for one request it sends to a generated app (32 lowercase hex digits).
+/// The connector strips any copy a client sends.
+pub const HEADER_COGNATE_NONCE: &str = "x-cognate-nonce";
+/// `1` when the connector holds the request's whole body and can send it to PHP instead, `0`
+/// when it can't.
+pub const HEADER_COGNATE_REPLAYABLE: &str = "x-cognate-replayable";
+/// A directive: base64url (no padding) of its JSON.
+pub const HEADER_COGNATE_DIRECTIVE: &str = "x-cognate-directive";
+/// The directive's signature ([`directive_payload`]).
+pub const HEADER_COGNATE_DIRECTIVE_SIGNATURE: &str = "x-cognate-directive-signature";
+/// The status a reroute answers with, before the app's handler ran.
+pub const REROUTE_STATUS: u16 = 409;
+/// The reroute directive for a pending PHP flash, as the connector reads it (keys sorted).
+const FLASH_REROUTE: &str = r#"{"kind":"reroute","reason":"flash_pending","to":"php","v":1}"#;
+
 /// A 32-byte signing key.
 #[derive(Clone)]
 pub struct SigningKey([u8; 32]);
@@ -278,6 +297,42 @@ pub fn callback_response_payload(nonce: &str, status: u16, body: &[u8]) -> Strin
     )
 }
 
+/// What a directive's signature signs: the context, the connector's nonce for the request, the
+/// answer's status and the SHA-256 of the `X-Cognate-Directive` value, one per line.
+#[must_use]
+pub fn directive_payload(nonce: &str, status: u16, header: &str) -> String {
+    format!(
+        "{DIRECTIVE_CONTEXT}\n{nonce}\n{status}\n{}",
+        sha256_hex(header.as_bytes())
+    )
+}
+
+/// The `X-Cognate-Directive` value and its signature that send a request to PHP because PHP's
+/// session holds a flash for it (`flash_pending`), for an answer of [`REROUTE_STATUS`] to the
+/// connector's request `nonce`, signed with `key` (the app's peer key).
+///
+/// # Errors
+///
+/// Fails when `nonce` isn't 32 lowercase hex digits: the request didn't come from the connector.
+pub fn flash_reroute_directive(
+    key: &SigningKey,
+    nonce: &str,
+) -> Result<(String, String), BridgeError> {
+    if nonce.len() != 32
+        || !nonce
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err(BridgeError::invalid(
+            "X-Cognate-Nonce isn't 32 lowercase hex digits",
+        ));
+    }
+    let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(FLASH_REROUTE);
+    let signature = key.sign(&directive_payload(nonce, REROUTE_STATUS, &header));
+
+    Ok((header, signature))
+}
+
 /// Encodes a forward envelope for the `X-Phrust-Forward` header.
 #[must_use]
 pub fn encode_envelope(envelope: &serde_json::Value) -> String {
@@ -427,6 +482,74 @@ mod tests {
             )),
             text(&vectors, "/callback_response/signature")
         );
+    }
+
+    /// The connector's shared vectors (`php/tests/fixtures/connector-vectors.json`), read by the
+    /// Go connector's and the PHP suite's tests too.
+    fn connector_vectors() -> serde_json::Value {
+        serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../php/tests/fixtures/connector-vectors.json"
+        )))
+        .expect("the connector's vectors are JSON")
+    }
+
+    #[test]
+    fn the_flash_reroute_directive_matches_the_shared_vectors() {
+        let vectors = connector_vectors();
+        let app_key = text(&vectors, "/signing/app_key");
+        let nonce = text(&vectors, "/signing/nonce");
+        assert_eq!(
+            text(&vectors, "/signing/directive/context"),
+            DIRECTIVE_CONTEXT
+        );
+        let audience = text(&vectors, "/signing/directive/reroute/audience");
+        assert_eq!(audience, AUDIENCE_RUST);
+        let key = SigningKey::peer(&app_key, &audience).unwrap();
+        assert_eq!(key.hex(), text(&vectors, "/signing/directive/reroute/key"));
+        assert_eq!(
+            status(&vectors, "/signing/directive/reroute/status"),
+            REROUTE_STATUS
+        );
+        assert_eq!(
+            FLASH_REROUTE,
+            text(&vectors, "/signing/directive/reroute/json")
+        );
+
+        let (header, signature) = flash_reroute_directive(&key, &nonce).unwrap();
+        assert_eq!(header, text(&vectors, "/signing/directive/reroute/header"));
+        assert_eq!(
+            signature,
+            text(&vectors, "/signing/directive/reroute/signature")
+        );
+
+        // Bound to the nonce and to the key: another nonce or the bridge's own key signs
+        // something else.
+        let other = "0123456789abcdef0123456789abcdef";
+        assert_ne!(flash_reroute_directive(&key, other).unwrap().1, signature);
+        let bridge_key = SigningKey::from_app_key(&app_key).unwrap();
+        assert_ne!(
+            flash_reroute_directive(&bridge_key, &nonce).unwrap().1,
+            signature
+        );
+    }
+
+    #[test]
+    fn a_reroute_needs_the_connectors_nonce() {
+        let key = SigningKey::peer(
+            "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            AUDIENCE_RUST,
+        )
+        .unwrap();
+        for nonce in [
+            "",
+            "0123456789ABCDEF0123456789abcdef",
+            "0123456789abcdef0123456789abcde",
+            "0123456789abcdef0123456789abcdef0",
+            "0123456789abcdef\n123456789abcdef",
+        ] {
+            assert!(flash_reroute_directive(&key, nonce).is_err(), "{nonce:?}");
+        }
     }
 
     #[test]

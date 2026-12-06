@@ -863,7 +863,13 @@ page can't, since no session value leaves PHP, and `old()` in a converted view r
 laravel-rust's own flash. So a route that may show it answers `500 Server Error`, PHP's rendering
 of an exception it can't handle (the error page, or `{"message": "Server Error"}` for a JSON
 request), when the touch says PHP's flash was there; never a page without it. Every other route
-drops the flash, as PHP does on a page that doesn't show it. The routes that may show it are
+drops the flash, as PHP does on a page that doesn't show it. Behind the connector
+([connector.md](connector.md)) PHP shows it instead: for a request the connector holds whole
+(`X-Cognate-Replayable: 1`) on a route that may show the flash, `php_session` asks the touch only
+to peek; a pending flash stays in the session, and the answer is an empty `409` with a reroute
+directive signed with the app's `laravel-rust` peer key and bound to the connector's nonce
+(`phrust::protocol::flash_reroute_directive`). The connector sends the same request to PHP, which
+renders the page with its flash, byte for byte as PHP alone does. The routes that may show it are
 `src/php_session.rs`'s `FLASH_READERS`, each with why: a route is one unless the generator proves
 its page doesn't read the flash. A handler or an app function it calls that isn't translated in
 full, a middleware stand-in, a view that uses `old()`, a view with a gap (`session()`, `$errors`,

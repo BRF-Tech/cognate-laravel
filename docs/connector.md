@@ -430,8 +430,13 @@ upstream. Every app's shim applies them. In replay mode only, the connector adds
   invalid `%` escape) is Go's own `400`.
 - **WebSockets** go to a generated app's upstream as a tunnel; an `Upgrade` to a PHP-owned route
   goes as a plain request, as `http_forward` sends it.
-- **The flash reroute** is in the connector and tested against stand-in apps (a signed `reroute`
-  replays the held request to PHP; a bad signature, a reroute PHP sends, which would loop, or one
-  for a body the connector didn't hold is a `502`). The other half lands next in step A: the session touch reports `flash_pending` without
-  ageing the flash, and the generated app's session middleware answers it with the signed reroute.
-  Until then a generated app behind the connector doesn't see a pending flash.
+- **The flash reroute.** A generated app's session middleware peeks only for a request the
+  connector sent and holds whole (`X-Cognate-Nonce`, `X-Cognate-Replayable: 1`) on a route that may
+  show the flash; the session touch then reports `flash_pending` without ageing the flash
+  ([bridge.md](bridge.md)), and the app answers an empty `409` with the signed reroute. The
+  connector logs it (`rerouted`) and replays the held request to PHP, which renders the page with
+  its flash: a failed form on a generated page comes back byte for byte as PHP alone renders it.
+  A bad signature, a reroute PHP sends, which would loop, or one for a body the connector didn't
+  hold is a `502`; a request the connector doesn't hold, or one that didn't come through it, keeps
+  the generated app's `500` on such a page (never the page without the flash). A route that
+  doesn't show the flash is answered by the generated app as before.

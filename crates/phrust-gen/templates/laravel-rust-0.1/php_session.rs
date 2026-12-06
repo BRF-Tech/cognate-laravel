@@ -33,14 +33,26 @@
 //! On a route that may show it ([`FLASH_READERS`]) the request answers `500 Server Error` when the
 //! touch says PHP's flash was there, never a page without it; every other route drops the flash
 //! as PHP does on a page that doesn't show it.
+//!
+//! Behind the connector (docs/connector.md) PHP shows it: for a request the connector holds whole
+//! (`X-Cognate-Replayable: 1`) on a route that may show the flash, the touch only peeks. When a
+//! flash is pending, the session is left as it was and the answer is an empty `409` with a signed
+//! reroute directive ([`reroute`]); the connector sends the same request to PHP, which shows the
+//! flash and ages it as it does on its own. Without the connector, or for a body it doesn't hold,
+//! the `500` above stays.
 
 #![allow(dead_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use laravel::axum::http::HeaderName;
 use laravel::axum::http::header::{COOKIE, SET_COOKIE};
 use laravel::http::{HeaderValue, Method, Next, Request, Response, middleware};
+use phrust::protocol::{
+    AUDIENCE_RUST, HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_DIRECTIVE_SIGNATURE,
+    HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE, SigningKey, flash_reroute_directive,
+};
 
 /// The `web` group's CSRF middleware as the PHP app configures it (`ir::CsrfConfig`).
 pub struct PhpCsrf {
@@ -76,19 +88,30 @@ struct XsrfDue;
 #[middleware]
 pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Response> {
     let bridge = laravel::container::resolve::<dyn phrust::PhpBridge>().await?;
+    let reader = reads_flash(&request);
+    let nonce = connector_nonce(&request);
+    let peek = peeks(nonce.as_deref(), replayable(&request), reader);
     let touched = bridge
-        .session_touch(&cookie_header(&request), previous_url(&request))
+        .session_touch(&cookie_header(&request), previous_url(&request), peek)
         .await?;
-    // PHP's flash was there and this page may show it: an explicit 500, as PHP answers when its
-    // session can't be read (the exception handler's `Server Error`, a JSON body for a JSON
-    // request), with no session cookie.
-    if touched.flash_consumed && reads_flash(&request) {
-        eprintln!(
-            "phrust F11: {} {} may show PHP's flash, which this app can't read: answering 500 rather than the page without it (src/php_session.rs FLASH_READERS)",
-            request.method(),
-            request.uri().path()
-        );
-        return Err(crate::errors::Exception::http(500, "Server Error"));
+    match after_touch(&touched, peek, reader) {
+        Flash::Shown => {}
+        // Behind the connector: PHP answers this request, with its flash.
+        Flash::Reroute => {
+            let app_key = laravel::config().app.key.clone().unwrap_or_default();
+            return reroute(&app_key, nonce.as_deref().unwrap_or_default());
+        }
+        // PHP's flash was there and this page may show it: an explicit 500, as PHP answers when
+        // its session can't be read (the exception handler's `Server Error`, a JSON body for a
+        // JSON request), with no session cookie.
+        Flash::Fail => {
+            eprintln!(
+                "phrust F11: {} {} may show PHP's flash, which this app can't read: answering 500 rather than the page without it (src/php_session.rs FLASH_READERS)",
+                request.method(),
+                request.uri().path()
+            );
+            return Err(crate::errors::Exception::http(500, "Server Error"));
+        }
     }
     let Some(settings) = touched.config.clone() else {
         // No session driver: PHP's StartSession does nothing and sends no cookie
@@ -119,7 +142,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let (id, token) = match take_cookie(&mut response, &settings.cookie) {
         Some(new_id) if new_id != id => {
             let again = bridge
-                .session_touch(&format!("{}={new_id}", settings.cookie), None)
+                .session_touch(&format!("{}={new_id}", settings.cookie), None, false)
                 .await?;
             (
                 again.id.unwrap_or(new_id),
@@ -582,6 +605,68 @@ fn previous_url(request: &Request) -> Option<phrust::PreviousUrl> {
     })
 }
 
+/// What the touch's answer means for a request: go on (no flash this page may show), have the
+/// connector send it to PHP, or fail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Flash {
+    /// No flash this page may show: the page renders.
+    Shown,
+    /// A pending flash, left in the session by a peek: PHP answers the request.
+    Reroute,
+    /// A flash this page may show and can't: `500`, never the page without it.
+    Fail,
+}
+
+/// Whether the touch only peeks: a request the connector sent (its nonce) and holds whole, on a
+/// route that may show the flash. Every other request is touched as PHP's StartSession does.
+fn peeks(nonce: Option<&str>, replayable: bool, reader: bool) -> bool {
+    nonce.is_some() && replayable && reader
+}
+
+fn after_touch(touched: &phrust::SessionTouched, peek: bool, reader: bool) -> Flash {
+    if touched.flash_pending {
+        // A pending flash without a peek can't be: fail closed rather than render.
+        return if peek { Flash::Reroute } else { Flash::Fail };
+    }
+    if touched.flash_consumed && reader {
+        return Flash::Fail;
+    }
+    Flash::Shown
+}
+
+/// The connector's nonce for this request (`X-Cognate-Nonce`, one value), when it sent it.
+fn connector_nonce(request: &Request) -> Option<String> {
+    let mut values = request.headers().get_all(HEADER_COGNATE_NONCE).iter();
+    let value = values.next()?.to_str().ok()?.to_owned();
+    values.next().is_none().then_some(value)
+}
+
+/// The connector holds the request's whole body and can send it to PHP instead.
+fn replayable(request: &Request) -> bool {
+    let mut values = request.headers().get_all(HEADER_COGNATE_REPLAYABLE).iter();
+    matches!((values.next(), values.next()), (Some(value), None) if value.as_bytes() == b"1")
+}
+
+/// The empty `409` whose signed directive tells the connector to send the request to PHP
+/// (`flash_pending`; docs/connector.md, signed with this app's peer key `laravel-rust`, bound to
+/// the connector's nonce). A key or a nonce that can't sign it is a `500`.
+fn reroute(app_key: &str, nonce: &str) -> laravel::Result<Response> {
+    let key = SigningKey::peer(app_key, AUDIENCE_RUST)
+        .map_err(|_| laravel::abort_with(500, "APP_KEY can't sign the connector's reroute"))?;
+    let (directive, signature) = flash_reroute_directive(&key, nonce)
+        .map_err(|_| laravel::abort_with(500, "X-Cognate-Nonce isn't the connector's nonce"))?;
+    let mut response = Response::new(String::new()).with_status(laravel::http::StatusCode::CONFLICT);
+    for (name, value) in [
+        (HEADER_COGNATE_DIRECTIVE, directive),
+        (HEADER_COGNATE_DIRECTIVE_SIGNATURE, signature),
+    ] {
+        let value = HeaderValue::from_str(&value)
+            .map_err(|_| laravel::abort_with(500, "the reroute directive isn't a valid header"))?;
+        response.headers_mut().insert(HeaderName::from_static(name), value);
+    }
+    Ok(response)
+}
+
 /// The request's route may show PHP's flash ([`FLASH_READERS`]). A request without a matched
 /// route is one too: unknown is a reader.
 fn reads_flash(request: &Request) -> bool {
@@ -743,6 +828,60 @@ fn gmdate(at: i64) -> String {
 #[cfg(test)]
 mod php_session_tests {
     use super::*;
+
+    fn touched(consumed: bool, pending: bool) -> phrust::SessionTouched {
+        phrust::SessionTouched {
+            flash_consumed: consumed,
+            flash_pending: pending,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn only_a_held_request_on_a_flash_reader_behind_the_connector_peeks() {
+        let nonce = Some("0123456789abcdef0123456789abcdef");
+        assert!(peeks(nonce, true, true));
+        assert!(!peeks(nonce, false, true));
+        assert!(!peeks(nonce, true, false));
+        assert!(!peeks(None, true, true));
+    }
+
+    /// A route that doesn't show the flash renders as before, on either path; a pending or
+    /// consumed flash on a route that may show it never renders without it: PHP answers it
+    /// (behind the connector, the body held) or the page fails.
+    #[test]
+    fn a_flash_never_renders_silently() {
+        for peek in [false, true] {
+            assert_eq!(after_touch(&touched(false, false), peek, true), Flash::Shown);
+            assert_eq!(after_touch(&touched(true, false), peek, false), Flash::Shown);
+            assert_eq!(after_touch(&touched(false, false), peek, false), Flash::Shown);
+            assert_eq!(after_touch(&touched(true, false), peek, true), Flash::Fail);
+        }
+        assert_eq!(after_touch(&touched(false, true), true, true), Flash::Reroute);
+        assert_eq!(after_touch(&touched(false, true), false, true), Flash::Fail);
+        assert_eq!(after_touch(&touched(false, true), false, false), Flash::Fail);
+    }
+
+    #[test]
+    fn a_reroute_is_an_empty_409_signed_for_the_connectors_nonce() {
+        let app_key = "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+        let nonce = "00112233445566778899aabbccddeeff";
+        let response = reroute(app_key, nonce).unwrap();
+        assert_eq!(response.status(), laravel::http::StatusCode::CONFLICT);
+        let directive = response.headers()[HEADER_COGNATE_DIRECTIVE].to_str().unwrap();
+        let signature = response.headers()[HEADER_COGNATE_DIRECTIVE_SIGNATURE].to_str().unwrap();
+        let key = SigningKey::peer(app_key, AUDIENCE_RUST).unwrap();
+        assert!(key.verify(
+            &phrust::protocol::directive_payload(nonce, 409, directive),
+            signature
+        ));
+        assert!(!SigningKey::from_app_key(app_key).unwrap().verify(
+            &phrust::protocol::directive_payload(nonce, 409, directive),
+            signature
+        ));
+        assert!(reroute(app_key, "not-the-connectors").is_err());
+        assert!(reroute("", nonce).is_err());
+    }
 
     #[test]
     fn a_flash_reader_is_its_method_uri_and_domain() {

@@ -15,8 +15,9 @@ use Throwable;
  * `POST /_phrust/session/touch`: what Laravel's `StartSession` does to the PHP session on every
  * request of the `web` group, for a request the Rust app answers (F11, docs/bridge.md).
  *
- * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}}`. The answer:
- * `{"id", "token", "started", "config", "xsrf", "flash_consumed"}`, and nothing else of the session.
+ * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}, "peek_flash"?: bool}`.
+ * The answer: `{"id", "token", "started", "config", "xsrf", "flash_consumed", "flash_pending"}`,
+ * and nothing else of the session.
  *
  * - **Which session.** The one the browser's session cookie names (decrypted with the app's own
  *   EncryptCookies when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -38,9 +39,15 @@ use Throwable;
  *   request (`flash_consumed`: `_flash.old` wasn't empty), which the save ages as PHP's does, so
  *   a Rust page that may show it fails closed (F11). No other session attribute leaves PHP, and
  *   nothing else of the CSRF middleware's configuration.
+ * - **Peeking** (`peek_flash: true`, sent only for a request the connector holds and can replay
+ *   to PHP, on a route that may show the flash; docs/connector.md): when the session holds a flash
+ *   for this request, the touch stops before it changes anything (no garbage collection, no
+ *   previous URL, no save, so the flash isn't aged) and answers `flash_pending: true`. The Rust
+ *   app then asks the connector to send the request to PHP, which shows the flash and ages it as
+ *   it always does. Without a flash, a peek touches the session as usual.
  * - **No session driver** (`session.driver` null): `StartSession` does nothing and sets no cookie
  *   (`:52-54`, `:292-297`), so the answer is `{"id": null, "token": null, "started": false,
- *   "config": null, "xsrf": false, "flash_consumed": false}`.
+ *   "config": null, "xsrf": false, "flash_consumed": false, "flash_pending": false}`.
  *
  * The cookie session driver keeps the data in the cookie itself, which this endpoint doesn't
  * write: `500 session_driver_unsupported`, as `session/write` answers.
@@ -55,16 +62,20 @@ final class SessionToucher
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool}
+     * @return array{id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
      */
     public function touch(array $input): array
     {
         $cookies = BrowserCookies::fromInput($input);
         $previous = self::previous($input['previous'] ?? null);
+        $peek = array_key_exists('peek_flash', $input) ? $input['peek_flash'] : false;
+        if (! is_bool($peek)) {
+            throw BridgeException::badRequest('`peek_flash` must be true or false.');
+        }
 
         $session = (array) $this->config->get('session', []);
         if (($session['driver'] ?? null) === null) {
-            return ['id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false];
+            return ['id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false, 'flash_pending' => false];
         }
 
         /** @var SessionManager $manager */
@@ -88,6 +99,19 @@ final class SessionToucher
         // it, and a page that may show it answers an explicit error instead (F11, fail closed).
         $flash = $store->get('_flash.old', []);
         $consumed = is_array($flash) && $flash !== [];
+        // Peeking: a flash is pending, so nothing is changed and PHP answers the request instead
+        // (the connector replays it there). The session isn't new: the browser's cookie named it.
+        if ($peek && $consumed) {
+            return [
+                'id' => null,
+                'token' => null,
+                'started' => false,
+                'config' => null,
+                'xsrf' => false,
+                'flash_consumed' => false,
+                'flash_pending' => true,
+            ];
+        }
 
         $lottery = $session['lottery'] ?? [2, 100];
         if (is_array($lottery) && count($lottery) === 2 && random_int(1, max(1, (int) $lottery[1])) <= (int) $lottery[0]) {
@@ -116,6 +140,7 @@ final class SessionToucher
             ],
             'xsrf' => $this->addsXsrfCookie(),
             'flash_consumed' => $consumed,
+            'flash_pending' => false,
         ];
     }
 

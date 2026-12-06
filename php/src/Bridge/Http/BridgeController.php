@@ -44,7 +44,7 @@ use Throwable;
  * - `GET  schema`     the schema document
  * - `POST call`       `{"service", "method", "args"}` → `{"ok": true, "result"}`
  * - `POST auth/user`  `{"cookies", "guard"?}` → `{"ok": true, "result": {"user": ...|null}}`
- * - `POST session/touch` `{"cookies", "previous"?}` → `{"ok": true, "result": {"id", "token", "started", "config", "xsrf"}}`
+ * - `POST session/touch` `{"cookies", "previous"?, "peek_flash"?}` → `{"ok": true, "result": {"id", "token", "started", "config", "xsrf", "flash_consumed", "flash_pending"}}`
  * - `POST context/resolve` `{"context", "by", "value"}` → `{"ok": true, "result": {"context": ...|null}}`
  * - `POST queue/dispatch` a call → `{"ok": true, "result": {"job", "connection", "queue", "expires_at"}}`
  *

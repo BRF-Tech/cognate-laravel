@@ -986,9 +986,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 ```
 
 `POST /_phrust/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
-"route"}}`. The answer is `{"id", "token", "started", "config": null | {"cookie", "lifetime",
-"expire_on_close", "path", "domain", "secure", "http_only", "same_site", "partitioned"},
-"xsrf", "flash_consumed"}`, and nothing else of the session.
+"route"}, "peek_flash"?: bool}`. The answer is `{"id", "token", "started", "config": null |
+{"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
+"partitioned"}, "xsrf", "flash_consumed", "flash_pending"}`, and nothing else of the session.
 
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -1009,8 +1009,17 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   with a flash does in PHP. Its values never leave PHP; a Rust page that may show them answers
   `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11),
   fail closed).
+- **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
+  ([connector.md](connector.md)), for a request it holds whole on a route that may show the
+  flash, the Rust app only peeks: when the session holds a flash for this request, the touch
+  changes nothing (no garbage collection, no previous URL, no save, so the flash isn't aged) and
+  answers `{"id": null, "token": null, "started": false, "config": null, "xsrf": false,
+  "flash_consumed": false, "flash_pending": true}`. The Rust app then answers the connector with a
+  signed reroute, and PHP answers the request with its flash. Without a flash, a peek is a plain
+  touch (`flash_pending: false`). The client refuses a pending flash that comes with a session.
 - **No session driver** (`session.driver` null): `{"id": null, "token": null, "started": false,
-  "config": null, "xsrf": false, "flash_consumed": false}`, and no cookie, as `StartSession` sets
+  "config": null, "xsrf": false, "flash_consumed": false, "flash_pending": false}`, and no cookie,
+  as `StartSession` sets
   none. The `cookie` driver
   keeps the data in the cookie, which the bridge doesn't write: `500 session_driver_unsupported`.
 - **Never repeated.** A touch saves the session, so the client doesn't retry it on a timeout.
@@ -1143,7 +1152,7 @@ All endpoints are under `/{prefix}` (default `/_phrust`). Requests and responses
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
 | `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?}, ...]}` | `{"cookie": {name, header} \| null}` |
-| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed"}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending"}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `phrust-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |

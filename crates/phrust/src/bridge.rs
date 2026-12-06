@@ -116,13 +116,16 @@ pub trait PhpBridge: Send + Sync {
     /// the browser's PHP session cookie names (or a new one), keeps `previous` as the previous
     /// URL and route when given (`storeCurrentUrl`), and saves it again. The answer has its ID,
     /// its CSRF token, whether it is new, the session cookie's settings, and whether PHP adds
-    /// `XSRF-TOKEN`; nothing else of the session.
+    /// `XSRF-TOKEN`; nothing else of the session. With `peek_flash` (a request behind the
+    /// connector that it can send to PHP instead, docs/connector.md), a session holding a flash
+    /// for this request is left as it is and the answer says `flash_pending`.
     fn session_touch<'a>(
         &'a self,
         cookie_header: &'a str,
         previous: Option<PreviousUrl>,
+        peek_flash: bool,
     ) -> BridgeFuture<'a, SessionTouched> {
-        let _ = (cookie_header, previous);
+        let _ = (cookie_header, previous, peek_flash);
         Box::pin(async { Err(BridgeError::Unsupported("session_touch")) })
     }
 
@@ -407,8 +410,10 @@ impl PhpBridge for InContext<'_> {
         &'a self,
         cookie_header: &'a str,
         previous: Option<PreviousUrl>,
+        peek_flash: bool,
     ) -> BridgeFuture<'a, SessionTouched> {
-        self.bridge.session_touch(cookie_header, previous)
+        self.bridge
+            .session_touch(cookie_header, previous, peek_flash)
     }
 
     fn health(&self) -> BridgeFuture<'_, Health> {
@@ -761,6 +766,10 @@ pub struct SessionTouched {
     /// as PHP's own save does: a page that may show it can't, and fails closed.
     #[serde(default)]
     pub flash_consumed: bool,
+    /// A peek (`peek_flash`) found a flash for this request and left the session as it was:
+    /// PHP must answer the request. `id`, `token` and `config` are `None`.
+    #[serde(default)]
+    pub flash_pending: bool,
 }
 
 /// The PHP app's `config('session')` as the session cookie uses it.
@@ -781,9 +790,17 @@ pub struct SessionSettings {
 
 impl SessionTouched {
     /// Checks the answer: an ID and a token are 40 ASCII letters and digits, and the cookie is
-    /// the PHP session cookie `session_cookie` names.
+    /// the PHP session cookie `session_cookie` names. A pending flash comes with nothing else.
     pub fn check(&self, session_cookie: &str) -> Result<(), BridgeError> {
         let id_like = |v: &str| v.len() == 40 && v.bytes().all(|b| b.is_ascii_alphanumeric());
+        if self.flash_pending {
+            return match (&self.id, &self.token, &self.config) {
+                (None, None, None) if !self.started && !self.xsrf && !self.flash_consumed => Ok(()),
+                _ => Err(BridgeError::invalid(
+                    "the session touch's answer has a pending flash and a session",
+                )),
+            };
+        }
         match (&self.id, &self.token, &self.config) {
             (None, None, None) => Ok(()),
             (Some(id), Some(token), Some(config))
@@ -1009,6 +1026,35 @@ mod tests {
                 header: header.clone(),
             };
             assert!(cookie.header_value().is_err(), "{header}");
+        }
+    }
+
+    #[test]
+    fn a_pending_flash_comes_alone() {
+        let pending: SessionTouched = serde_json::from_value(json!({
+            "id": null, "token": null, "started": false, "config": null, "xsrf": false,
+            "flash_consumed": false, "flash_pending": true
+        }))
+        .unwrap();
+        assert!(pending.flash_pending);
+        assert!(pending.check("app_php_session").is_ok());
+
+        // An answer from before the field: no pending flash.
+        let older: SessionTouched = serde_json::from_value(json!({
+            "id": null, "token": null, "started": false, "config": null, "xsrf": false,
+            "flash_consumed": false
+        }))
+        .unwrap();
+        assert!(!older.flash_pending);
+
+        let id = "a".repeat(40);
+        for answer in [
+            json!({"id": id, "token": id, "config": null, "flash_pending": true}),
+            json!({"id": null, "token": null, "config": null, "started": true, "flash_pending": true}),
+            json!({"id": null, "token": null, "config": null, "flash_consumed": true, "flash_pending": true}),
+        ] {
+            let touched: SessionTouched = serde_json::from_value(answer.clone()).unwrap();
+            assert!(touched.check("app_php_session").is_err(), "{answer}");
         }
     }
 

@@ -516,6 +516,7 @@ func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision 
 
 			return
 		}
+		c.log.Info("rerouted", "from", decision.Owner, "route", decision.Route, "reason", directive.Reason)
 		c.toPHP(w, r, Decision{Owner: PHP, Fallback: FallbackReroute}, client, b, replay)
 
 		return

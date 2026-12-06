@@ -138,7 +138,7 @@ class BridgeSessionTouchTest extends TestCase
         $response = $this->touchRaw(['cookies' => $cookies])->assertOk();
 
         $this->assertSame(['ok', 'result'], array_keys($response->json()));
-        $this->assertSame(['id', 'token', 'started', 'config', 'xsrf', 'flash_consumed'], array_keys($response->json('result')));
+        $this->assertSame(['id', 'token', 'started', 'config', 'xsrf', 'flash_consumed', 'flash_pending'], array_keys($response->json('result')));
         $this->assertSame(
             ['cookie', 'lifetime', 'expire_on_close', 'path', 'domain', 'secure', 'http_only', 'same_site', 'partitioned'],
             array_keys($response->json('result.config')),
@@ -187,6 +187,59 @@ class BridgeSessionTouchTest extends TestCase
         $this->assertFalse($this->touch(new \stdClass)['flash_consumed']);
     }
 
+    /**
+     * Behind the connector (docs/connector.md): a peek with a flash pending changes nothing in the
+     * session (no save, so the flash isn't aged) and answers flash_pending; the request then goes
+     * to PHP, which shows the flash as if the Rust app had never seen the request.
+     */
+    public function test_a_peek_with_a_pending_flash_changes_nothing_and_php_still_shows_it(): void
+    {
+        $this->flashProbeRoute();
+        $cookies = $this->login();
+        $this->flashStatus($cookies, 'Saved.');
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $path = config('session.files').'/'.$id;
+        touch($path, time() - 3600);
+        clearstatcache();
+        $before = [file_get_contents($path), filemtime($path)];
+
+        $response = $this->touchRaw(['cookies' => $cookies, 'previous' => ['url' => 'http://localhost/elsewhere', 'route' => null], 'peek_flash' => true])->assertOk();
+
+        $response->assertExactJson(['ok' => true, 'result' => [
+            'id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false, 'flash_pending' => true,
+        ]]);
+        $this->assertStringNotContainsString('Saved.', (string) $response->getContent());
+        clearstatcache();
+        $this->assertSame($before, [file_get_contents($path), filemtime($path)]);
+        $this->assertSame('Saved.', $this->call('GET', '/flash-probe', [], $cookies)->assertOk()->json('status'));
+        $this->assertNull($this->call('GET', '/flash-probe', [], $cookies)->json('status'));
+    }
+
+    public function test_a_peek_without_a_flash_touches_the_session_as_usual(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $path = config('session.files').'/'.$id;
+        touch($path, time() - 3600);
+        clearstatcache();
+
+        $result = $this->touchRaw(['cookies' => $cookies, 'previous' => null, 'peek_flash' => true])->assertOk()->json('result');
+
+        $this->assertSame($id, $result['id']);
+        $this->assertFalse($result['flash_pending']);
+        $this->assertFalse($result['flash_consumed']);
+        clearstatcache();
+        $this->assertGreaterThanOrEqual(time() - 60, filemtime($path));
+        $this->assertFalse($this->touchRaw(['cookies' => new \stdClass, 'peek_flash' => true])->assertOk()->json('result.flash_pending'));
+    }
+
+    public function test_peek_flash_must_be_a_boolean(): void
+    {
+        foreach (['yes', 1, null, []] as $value) {
+            $this->touchRaw(['cookies' => new \stdClass, 'peek_flash' => $value])->assertStatus(400);
+        }
+    }
+
     public function test_the_cookie_settings_are_the_apps_and_the_csrf_configuration_stays_in_php(): void
     {
         PreventRequestForgery::except(['webhooks/*']);
@@ -222,7 +275,7 @@ class BridgeSessionTouchTest extends TestCase
         $files = glob(config('session.files').'/*') ?: [];
 
         $this->touchRaw(['cookies' => new \stdClass])->assertOk()->assertExactJson(['ok' => true, 'result' => [
-            'id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false,
+            'id' => null, 'token' => null, 'started' => false, 'config' => null, 'xsrf' => false, 'flash_consumed' => false, 'flash_pending' => false,
         ]]);
         $this->assertSame($files, glob(config('session.files').'/*') ?: []);
     }

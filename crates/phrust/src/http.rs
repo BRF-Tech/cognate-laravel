@@ -866,11 +866,17 @@ impl PhpBridge for HttpBridge {
         &'a self,
         cookie_header: &'a str,
         previous: Option<PreviousUrl>,
+        peek_flash: bool,
     ) -> BridgeFuture<'a, SessionTouched> {
         Box::pin(async move {
             let session_cookie = self.session_cookie().await?;
             let cookies = forwarded_cookies(cookie_header, &session_cookie);
-            let body = json!({ "cookies": cookies, "previous": previous });
+            // `peek_flash` only when asked: the body of a plain touch stays as it was.
+            let body = if peek_flash {
+                json!({ "cookies": cookies, "previous": previous, "peek_flash": true })
+            } else {
+                json!({ "cookies": cookies, "previous": previous })
+            };
             let outgoing = Outgoing {
                 method: Method::POST,
                 endpoint: "session/touch",
