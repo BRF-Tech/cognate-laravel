@@ -99,6 +99,18 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 	if proxies := php.TrustedProxies(); len(proxies) > 0 {
 		m.Proxies = proxies
 	}
+	// A route a cover stands for runs its middleware group once php.Match matched it, as PHP
+	// runs a route's middleware only after routing (php/routing.go).
+	php.GroupMiddleware = func(group string) []web.Middleware {
+		switch group {
+		case "web":
+			return m.Web
+		case "api":
+			return m.API
+		}
+
+		return nil
+	}
 	if php.IsReplayCopy() {
 		// CSRF verification is off in replay mode (the token cookie is still sent), and a
 		// loopback proxy's forwarding headers reach the shim, which refuses them.

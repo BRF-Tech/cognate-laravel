@@ -395,6 +395,7 @@ pub fn analyze(
                             function: page.function.clone(),
                         },
                         php_action: format!("Closure ({})", r.path.clone().unwrap_or_default()),
+                        order: r.order,
                     });
                     b.units.push(
                         Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
@@ -629,6 +630,7 @@ pub fn analyze(
             middleware,
             target: target.clone(),
             php_action: action_label.clone(),
+            order: r.order,
         };
 
         // Can Laravel Rust register it?
@@ -1078,6 +1080,7 @@ fn dispatch(pending: Vec<Pending>) -> (Registered, Vec<ir::Dispatcher>, Vec<(Str
                             function: format!("{function}_bare"),
                         },
                         php_action: "dispatcher (without the optional parameter)".to_owned(),
+                        order: first.order,
                     },
                 ));
             }
@@ -1094,6 +1097,7 @@ fn dispatch(pending: Vec<Pending>) -> (Registered, Vec<ir::Dispatcher>, Vec<(Str
                         function: function.clone(),
                     },
                     php_action: "dispatcher".to_owned(),
+                    order: first.order,
                 },
             ));
             dispatchers.push(ir::Dispatcher {

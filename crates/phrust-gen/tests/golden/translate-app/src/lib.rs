@@ -25,5 +25,7 @@ pub mod testing;
 pub mod views;
 
 mod app;
+#[cfg(test)]
+mod boot;
 
 pub use app::configure;

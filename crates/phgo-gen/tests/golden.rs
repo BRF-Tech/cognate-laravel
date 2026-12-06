@@ -3,7 +3,9 @@
 //! inputs are Phrust's own, read from this checkout (`crates/phrust-gen/tests/fixtures`,
 //! `php/tests/fixtures`), never copied; `PHGO_PHRUST_DIR` can name another checkout. `PHGO_BLESS=1` rewrites the golden files (and says
 //! which stale ones it removes). On the build machine every golden app must also pass
-//! `gofmt -l` (empty), `go vet ./...` and `go build ./...` with the provided go.sum.
+//! `gofmt -l` (empty), `go vet ./...` and `go build ./...` with the provided go.sum, and
+//! `go test -run TestTheAppStarts .` (main_test.go: the app built as main builds it serves one
+//! request, so a route table Go's ServeMux refuses or any other startup problem fails).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -14,6 +16,7 @@ use phrust_gen::{Options, SchemaSource};
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
 /// Phrust F7 (a tenant one of the app's functions starts), of what the app's own functions
 /// return to a handler, and of Phrust F13 (values PHP binds in its own way).
+/// `granary-app` is the differential-test app of try/catch in a handler.
 const FIXTURES: &[&str] = &[
     "diff-app",
     "translate-app",
@@ -27,11 +30,18 @@ const FIXTURES: &[&str] = &[
     "apiary-app",
     "herbarium-app",
     "kiln-app",
+    "granary-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Phrust's `php/tests/fixtures/<name>`
 /// (the differential test's), not `crates/phrust-gen/tests/fixtures/<name>/app`.
-const PHP_APPS: &[&str] = &["diff-app", "apiary-app", "herbarium-app", "kiln-app"];
+const PHP_APPS: &[&str] = &[
+    "diff-app",
+    "apiary-app",
+    "herbarium-app",
+    "kiln-app",
+    "granary-app",
+];
 
 /// The checkout Phrust's fixtures are read from: this repository (two levels above this crate),
 /// unless `PHGO_PHRUST_DIR` names another one.

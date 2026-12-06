@@ -4,11 +4,33 @@
 package routes
 
 import (
+	"app/handlers"
+	"app/php"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 )
 
 // Bare registers the routes in no middleware group.
 func Bare(route *routing.Router, _ *config.Config) {
-	_ = route
+	// Laravel Go's router can't register these PHP routes side by side (Go's ServeMux refuses
+	// two patterns that overlap with neither more specific, and picks the most specific where
+	// PHP picks the first in its order): one bare route, for every method, stands for them and
+	// tries them in PHP's order (php.Match), with the matched route's middleware group.
+	{
+		match := php.Match(
+			// POST api/orders/{number}/{total} (App\Http\Controllers\OrderController@store)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{number}/{total}"}, Group: "api", PHP: "POST api/orders/{number}/{total}", Handler: php.Params(handlers.OrderControllerStore, "number", "total")},
+			// POST api/orders/{order}/confirm (App\Http\Controllers\OrderController@confirm)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{order}/confirm"}, Group: "api", PHP: "POST api/orders/{order}/confirm", Handler: php.Params(handlers.OrderControllerConfirm, "order")},
+			// POST api/orders/{order}/bill (App\Http\Controllers\OrderController@bill)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{order}/bill"}, Group: "api", PHP: "POST api/orders/{order}/bill", Handler: php.Params(handlers.OrderControllerBill, "order")},
+			// POST api/orders/{order}/revise (App\Http\Controllers\OrderController@revise)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{order}/revise"}, Group: "api", PHP: "POST api/orders/{order}/revise", Handler: php.Params(handlers.OrderControllerRevise, "order")},
+			// POST api/orders/{number}/reopen (App\Http\Controllers\OrderController@reopen)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{number}/reopen"}, Group: "api", PHP: "POST api/orders/{number}/reopen", Handler: php.Params(handlers.OrderControllerReopen, "number")},
+			// POST api/orders/{order}/ship (App\Http\Controllers\OrderController@ship)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{order}/ship"}, Group: "api", PHP: "POST api/orders/{order}/ship", Handler: php.Params(handlers.OrderControllerShip, "order")},
+		)
+		route.Any("/api/orders/{phgo_2}/{phgo_3}", php.Unrouted).Middleware(match)
+	}
 }

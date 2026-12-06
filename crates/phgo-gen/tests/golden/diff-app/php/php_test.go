@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/cookie"
 	"go.laravel.com/crypt"
+	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
 
@@ -1043,5 +1044,263 @@ func TestTheRouteCheckRefusesByMode(t *testing.T) {
 		if got := cognateRefuses(c.claim, c.claimed, c.matched, c.behind); got != c.refused {
 			t.Errorf("%+v: refused = %v", c, got)
 		}
+	}
+}
+
+// TestMatchLikePHPRouter: the routes behind one Match answer in PHP's router order
+// (RouteCollection::matchAgainstRoutes), with their parameters and name; a path they match
+// only with other methods is the router's 405 (OPTIONS: 200), one none matches its 404.
+func TestMatchLikePHPRouter(t *testing.T) {
+	var seen string
+	answer := func(name string) web.Handler {
+		return func(r *web.Request) *web.Response {
+			seen = name + ":" + r.PathValue("id") + r.PathValue("status") + ":" + r.Route().Name
+
+			return web.NoContent()
+		}
+	}
+	var ran []string
+	GroupMiddleware = func(group string) []web.Middleware {
+		return []web.Middleware{web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			ran = append(ran, group)
+
+			return next(r)
+		})}
+	}
+	defer func() { GroupMiddleware = nil }()
+	match := Match(
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/members-out/{status}"}, Group: "api", Name: "out", Handler: answer("out")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/{id}/nested"}, Handler: answer("nested")},
+		Candidate{Methods: []string{"POST"}, Paths: []string{"/api/packets/{id}/lend"}, Handler: answer("lend")},
+		Candidate{Paths: []string{"/api/shelves/{id}", "/api/shelves"}, Handler: answer("shelves")},
+	)
+	for _, c := range []struct {
+		method, target, seen string
+		status               int
+		allow                string
+	}{
+		{"GET", "/api/packets/members-out/nested", "out:nested:out", http.StatusNoContent, ""},
+		{"GET", "/api/packets/7/nested", "nested:7:", http.StatusNoContent, ""},
+		{"HEAD", "/api/packets/7/nested", "nested:7:", http.StatusNoContent, ""},
+		{"GET", "/api/packets/a%2Fb/nested", "nested:a/b:", http.StatusNoContent, ""},
+		{"POST", "/api/packets/7/lend", "lend:7:", http.StatusNoContent, ""},
+		{"POST", "/api/packets/7/nested", "", http.StatusMethodNotAllowed, "GET, HEAD"},
+		{"OPTIONS", "/api/packets/7/nested", "", http.StatusOK, "GET,HEAD"},
+		{"DELETE", "/api/packets/7/other", "", http.StatusNotFound, ""},
+		{"DELETE", "/api/packets/members-out/", "", http.StatusNotFound, ""},
+		{"PUT", "/api/shelves", "shelves::", http.StatusNoContent, ""},
+		{"PUT", "/api/shelves/3", "shelves:3:", http.StatusNoContent, ""},
+		{"POST", "/api/packets/members-out/x", "", http.StatusMethodNotAllowed, "GET, HEAD"},
+	} {
+		seen, ran = "", nil
+		res := match.Handle(csrfRequest(c.method, c.target, "", "", nil), nil)
+		status, allow := res.Status, res.Header.Get("Allow")
+		if e, ok := res.Cause().(*web.Error); ok {
+			status, allow = e.Status, e.Header.Get("Allow")
+		}
+		if seen != c.seen || status != c.status || allow != c.allow {
+			t.Errorf("%s %s: ran %q, %d, Allow %q; want %q, %d, %q", c.method, c.target, seen, status, allow, c.seen, c.status, c.allow)
+		}
+		// The api group's middleware ran for the matched api route only: never for a 405 or 404.
+		if want := strings.HasPrefix(c.seen, "out:"); (len(ran) == 1) != want {
+			t.Errorf("%s %s: the group's middleware ran %v", c.method, c.target, ran)
+		}
+	}
+	for _, c := range []struct {
+		pattern, path string
+		ok            bool
+	}{
+		{"/{$}", "/", true},
+		{"/{$}", "/a", false},
+		{"/a/{rest...}", "/a/", true},
+		{"/a/{rest...}", "/a", false},
+		{"/a/{rest...}", "/a/b%20c/d", true},
+		{"/a/{id}", "/a/", false},
+		{"/a/{id}", "/a/b/c", false},
+		{"/a/b", "/a/b", true},
+		{"/a/b", "/a/%62", true},
+	} {
+		if _, _, ok := matchPath(c.pattern, c.path); ok != c.ok {
+			t.Errorf("matchPath(%q, %q) = %v", c.pattern, c.path, ok)
+		}
+	}
+}
+
+// TestPathsServeMuxReadsFirstAgainstPHP pins what Go answers where Go's ServeMux reads the path
+// before any route does, next to what PHP answers with the same routes (Laravel 13.45): PHP's
+// UriValidator matches rawurldecode(rtrim(path, '/')), ServeMux matches the escaped path segment
+// by segment, exactly, after cleaning it. PHP's answers were recorded from feature tests, except
+// the trailing slash, which Laravel's test client trims before sending: there PHP's 200 is
+// UriValidator's rtrim, and Laravel Go's Kernel trims it too (web/kernel.go:328-346). An encoded
+// slash, where Go would give the route "a/b" with a 2xx and PHP answers 404, fails closed (501).
+func TestPathsServeMuxReadsFirstAgainstPHP(t *testing.T) {
+	echo := func(r *web.Request, params []string) *web.Response {
+		return web.NoContent()
+	}
+	router := routing.New()
+	router.Get("/api/labels/{label}", Params(echo, "label"))
+	router.Any("/api/packets/{phgo_2}/{phgo_3}", Unrouted).Middleware(Match(
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/{id}/nested"}, Handler: Params(echo, "id")},
+	))
+	handler, err := router.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		target string
+		php    int
+		goes   int
+	}{
+		{"/api/labels/new/", 200, http.StatusNoContent},
+		{"/api/packets/3/nested/", 200, http.StatusNoContent},
+		{"/api/labels/a%2Fb", 404, http.StatusNotImplemented},
+		{"/api/labels/./new", 404, http.StatusNotFound},
+		{"/api//labels/new", 404, http.StatusNotFound},
+		{"/api/labels/x/../new", 404, http.StatusNotFound},
+		{"/api/labels/new", 200, http.StatusNoContent},
+	} {
+		req := csrfRequest("GET", c.target, "", "", nil)
+		res := handler(req)
+		status := res.Status
+		if cause := res.Cause(); cause != nil {
+			status = Of(req, cause).Status
+			if Of(req, cause).InstanceOf(NotTranslatedClass) {
+				status = http.StatusNotImplemented
+			}
+		}
+		if status != c.goes {
+			t.Errorf("GET %s: Go answers %d, want %d (PHP: %d)", c.target, status, c.goes, c.php)
+		}
+	}
+}
+
+// TestMatchRunsTheRouteCheckOnTheRouteItMatched: behind a cover, the connector's route check
+// compares the route the connector named with the candidate php.Match matched (in PHP's order),
+// where it runs for a registered route: first in the group's stack, first on a bare route. A
+// claim when none matches is a 409 (matched ""), a dispatcher's candidate matches no PHP route,
+// and nothing a request carries names the matched route.
+func TestMatchRunsTheRouteCheckOnTheRouteItMatched(t *testing.T) {
+	key := "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+	var ran []string
+	GroupMiddleware = func(group string) []web.Middleware {
+		return []web.Middleware{RouteCheck, web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			ran = append(ran, group)
+
+			return next(r)
+		})}
+	}
+	t.Cleanup(func() {
+		SetConnector("", "")
+		GroupMiddleware = nil
+	})
+	var seen string
+	answer := func(name string) web.Handler {
+		return func(*web.Request) *web.Response {
+			seen = name
+
+			return web.NoContent()
+		}
+	}
+	out := "GET|HEAD api/packets/members-out/{status}"
+	nested := "GET|HEAD api/packets/{id}/nested"
+	dispatched := "POST api/packets/{id}/{action}"
+	match := Match(
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/members-out/{status}"}, Group: "api", PHP: out, Handler: answer("out")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/{id}/nested"}, PHP: nested, Handler: answer("nested")},
+		Candidate{Methods: []string{"POST"}, Paths: []string{"/api/packets/{id}/{action}"}, Handler: answer("dispatched")},
+	)
+	// The cover as the generated app runs it: behind the global RouteClaim.
+	serve := func(method, target string, header map[string]string) *web.Response {
+		hr := httptest.NewRequest(method, target, nil)
+		for k, v := range header {
+			hr.Header.Set(k, v)
+		}
+
+		return RouteClaim(web.NewRequest(hr), func(r *web.Request) *web.Response { return match.Handle(r, nil) })
+	}
+	status := func(res *web.Response) int {
+		if e, ok := res.Cause().(*web.Error); ok {
+			return e.Status
+		}
+
+		return res.Status
+	}
+	claim := func(id string) map[string]string { return map[string]string{cognateRoute: id} }
+	for _, behind := range []bool{false, true} {
+		proxies := ""
+		if behind {
+			proxies = "127.0.0.1"
+		}
+		SetConnector(proxies, key)
+		for _, c := range []struct {
+			method, target string
+			header         map[string]string
+			status         int
+			seen           string
+			matched        string
+		}{
+			// The route PHP matches first answers when the connector named it.
+			{"GET", "/api/packets/members-out/nested", claim(out), http.StatusNoContent, "out", ""},
+			{"GET", "/api/packets/7/nested", claim(nested), http.StatusNoContent, "nested", ""},
+			// Another candidate's ID, the one ServeMux would have given the path included: refused.
+			{"GET", "/api/packets/members-out/nested", claim(nested), http.StatusConflict, "", out},
+			{"GET", "/api/packets/7/nested", claim(out), http.StatusConflict, "", nested},
+			// A dispatcher's candidate answers no PHP route: a claim of its route is refused.
+			{"POST", "/api/packets/7/lend", claim(dispatched), http.StatusConflict, "", ""},
+			// No candidate matches (404), only other methods do (405, OPTIONS): a claim is refused.
+			{"DELETE", "/api/packets/7/8/9", claim(nested), http.StatusConflict, "", ""},
+			{"PUT", "/api/packets/7/nested", claim(nested), http.StatusConflict, "", ""},
+			{"OPTIONS", "/api/packets/7/nested", claim(nested), http.StatusConflict, "", ""},
+			// A header named like the matched route's key names nothing: the match decides.
+			{"GET", "/api/packets/7/nested", map[string]string{cognateRoute: out, "CognateMatchedKey": out, "X-Cognate-Matched": out}, http.StatusConflict, "", nested},
+		} {
+			seen, ran = "", nil
+			res := serve(c.method, c.target, c.header)
+			if status(res) != c.status || seen != c.seen {
+				t.Errorf("behind %v, %s %s %v: %d, ran %q; want %d, %q", behind, c.method, c.target, c.header, status(res), seen, c.status, c.seen)
+			}
+			if c.status == http.StatusConflict {
+				header, signature, _ := RouteMismatch(key, "", c.header[cognateRoute], c.matched)
+				if res.Header.Get(cognateDirective) != header || res.Header.Get(cognateSignature) != signature {
+					t.Errorf("behind %v, %s %s: the directive isn't route_mismatch(%q, %q)", behind, c.method, c.target, c.header[cognateRoute], c.matched)
+				}
+				if len(ran) != 0 {
+					t.Errorf("behind %v, %s %s: the group's middleware ran on a 409: %v", behind, c.method, c.target, ran)
+				}
+			}
+		}
+		// Without a header: outside the connector the routes answer as without the check;
+		// behind it RouteClaim refuses before any route runs.
+		for _, c := range []struct {
+			method, target string
+			status         int
+			seen           string
+		}{
+			{"GET", "/api/packets/members-out/nested", http.StatusNoContent, "out"},
+			{"GET", "/api/packets/7/nested", http.StatusNoContent, "nested"},
+			{"POST", "/api/packets/7/lend", http.StatusNoContent, "dispatched"},
+			{"DELETE", "/api/packets/7/8/9", http.StatusNotFound, ""},
+			{"PUT", "/api/packets/7/nested", http.StatusMethodNotAllowed, ""},
+			{"OPTIONS", "/api/packets/7/nested", http.StatusOK, ""},
+		} {
+			want, wantSeen := c.status, c.seen
+			if behind {
+				want, wantSeen = http.StatusConflict, ""
+			}
+			seen = ""
+			res := serve(c.method, c.target, nil)
+			if status(res) != want || seen != wantSeen {
+				t.Errorf("behind %v, %s %s without a header: %d, ran %q; want %d, %q", behind, c.method, c.target, status(res), seen, want, wantSeen)
+			}
+		}
+	}
+	// A route check outside any Match reads the router's route only, whatever the request says.
+	SetConnector("", key)
+	hr := httptest.NewRequest("GET", "/api/packets/7/nested", nil)
+	hr.Header.Set(cognateRoute, nested)
+	hr.Header.Set("CognateMatchedKey", nested)
+	res := RouteCheck(web.NewRequest(hr), func(*web.Request) *web.Response { return web.NoContent() })
+	if res.Status != http.StatusConflict {
+		t.Errorf("a route check no route set up: %d, want 409", res.Status)
 	}
 }

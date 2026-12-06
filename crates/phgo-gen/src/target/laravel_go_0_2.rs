@@ -19,6 +19,7 @@ use crate::golang::{self, quote};
 use crate::notes::{Notes, Recorder};
 
 use super::handlers_0_2::{self as handlers, Ctx};
+use super::routes_0_2::{self, Cover, Plan, group_routes};
 use super::{
     inputs_0_2 as inputs, models_0_2 as models, services_0_2 as services, views_0_2 as views,
 };
@@ -137,6 +138,10 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/cognate.go",
         include_str!("../../templates/laravel-go-0.2/php/cognate.go"),
+    ),
+    (
+        "php/routing.go",
+        include_str!("../../templates/laravel-go-0.2/php/routing.go"),
     ),
     (
         "php/callbacks.go",
@@ -655,12 +660,15 @@ impl Target for LaravelGo02 {
             add("handlers/middleware.go", s);
         }
 
-        // Routes.
+        // Routes. PHP routes Laravel Go's router can't register side by side go through covers.
+        let plan = routes_0_2::plan(app);
         add(
             "routes/web.go",
             route_file(
                 self,
                 app,
+                0,
+                &plan,
                 "Web",
                 "PHP's `web` group (sessions, encrypted cookies, CSRF)",
                 &app.routes.web,
@@ -674,6 +682,8 @@ impl Target for LaravelGo02 {
             route_file(
                 self,
                 app,
+                1,
+                &plan,
                 "API",
                 "PHP's `api` group (stateless, under the API prefix)",
                 &app.routes.api,
@@ -687,6 +697,8 @@ impl Target for LaravelGo02 {
             route_file(
                 self,
                 app,
+                2,
+                &plan,
                 "Bare",
                 "no middleware group",
                 &app.routes.plain,
@@ -697,9 +709,18 @@ impl Target for LaravelGo02 {
         );
         add("routes/cognate.go", cognate_routes(app));
 
+        add("main_test.go", boot_test_go());
         add(
             "bootstrap/app.go",
-            bootstrap(app, has_views || has_errors, &converted),
+            bootstrap(
+                app,
+                has_views || has_errors,
+                &converted,
+                plan.covers
+                    .iter()
+                    .flat_map(|c| &c.members)
+                    .any(|m| m.key.0 < 2),
+            ),
         );
 
         out.sort_by(|a, b| a.path.cmp(&b.path));
@@ -922,6 +943,18 @@ fn join_go(prefix: &str, uri: &str) -> String {
     format!("/{}", joined.trim_matches('/'))
 }
 
+/// The PHP route a route answers, as the connector names it (its route ID): `""` for a
+/// dispatcher's, which the Laravel Go target answers no PHP route on yet (501). routes/cognate.go
+/// lists it for a registered route, a cover's candidate carries it (php.Match).
+fn route_php_id(r: &Route) -> String {
+    match &r.target {
+        RouteTarget::Handler { .. } => {
+            phrust_gen::connector::route_id(&r.methods, r.domain.as_deref(), &r.php_uri)
+        }
+        RouteTarget::Dispatch { .. } => String::new(),
+    }
+}
+
 /// routes/cognate.go: every route this app registers, under the pattern Laravel Go reports for
 /// it (the API prefix included), with the PHP route it answers (the connector's route ID, from
 /// the same route_id the table compiler writes). A route the Laravel Go target answers no PHP
@@ -949,12 +982,7 @@ fn cognate_routes(app: &App) -> String {
                 Some(p) => join_go(p, &uri),
                 None => uri,
             };
-            let php = match &r.target {
-                RouteTarget::Handler { .. } => {
-                    phrust_gen::connector::route_id(&r.methods, r.domain.as_deref(), &r.php_uri)
-                }
-                RouteTarget::Dispatch { .. } => String::new(),
-            };
+            let php = route_php_id(r);
             let _ = writeln!(
                 rows,
                 "\t{{Methods: []string{{{}}}, URI: {}, Domain: {}, PHP: {}}},",
@@ -995,7 +1023,7 @@ fn cognate_routes(app: &App) -> String {
     s
 }
 
-fn go_uri(uri: &str) -> String {
+pub(crate) fn go_uri(uri: &str) -> String {
     let mut out = String::new();
     let mut rest = uri;
     while let Some(open) = rest.find("{*") {
@@ -1164,10 +1192,163 @@ fn route_method(methods: &[String]) -> Result<&'static str, Vec<String>> {
     }
 }
 
+/// A route's handler as Laravel Go registers it: `php.Params(handlers.X, "param")`.
+fn route_handler(r: &Route, functions: &BTreeMap<(String, String), (String, Vec<Gap>)>) -> String {
+    let handler = match &r.target {
+        RouteTarget::Handler { module, function } => functions
+            .get(&(module.clone(), function.clone()))
+            .map(|(f, _)| f.clone())
+            .unwrap_or_else(|| handlers::function_name(module, function)),
+        RouteTarget::Dispatch { function } => handlers::function_name("dispatch", function),
+    };
+    let params: Vec<String> = route_params(&go_uri(&r.uri))
+        .into_iter()
+        .map(|p| format!(", {}", quote(&p)))
+        .collect();
+    format!("php.Params(handlers.{handler}{})", params.join(""))
+}
+
+/// A route's own middleware, outermost first (`php.RawBody` before a disk's upload).
+fn route_middleware(n: &Recorder, app: &App, mw: &BTreeMap<String, Mw>, r: &Route) -> Vec<String> {
+    let unit = route_unit(r);
+    let mut out: Vec<String> = r
+        .middleware
+        .iter()
+        .map(|m| middleware_expr(n, app, mw, &unit, m))
+        .collect();
+    let receives = matches!(
+        &r.target,
+        RouteTarget::Handler { module, function }
+            if module == "storage" && function.starts_with("receive_")
+    );
+    if receives {
+        out.insert(0, "php.RawBody".to_owned());
+    }
+    out
+}
+
+/// `route.Get(` for a route's methods, or `route.Match([]string{..}, `.
+fn route_call(methods: &[String], uri: &str) -> String {
+    match route_method(methods) {
+        Ok(m) => format!("route.{m}({}, ", quote(uri)),
+        Err(list) => format!(
+            "route.Match([]string{{{}}}, {}, ",
+            list.iter().map(|m| quote(m)).collect::<Vec<_>>().join(", "),
+            quote(uri)
+        ),
+    }
+}
+
+/// One cover (`routes_0_2`): the PHP routes it stands for, as `php.Match`'s candidates in PHP's
+/// order, and the route registered for each of its paths.
+fn cover_block(
+    n: &Recorder,
+    app: &App,
+    cover: &Cover,
+    functions: &BTreeMap<(String, String), (String, Vec<Gap>)>,
+    mw: &BTreeMap<String, Mw>,
+) -> String {
+    let mut s = String::new();
+    s.push_str("\t// Laravel Go's router can't register these PHP routes side by side (Go's ServeMux refuses\n\t// two patterns that overlap with neither more specific, and picks the most specific where\n\t// PHP picks the first in its order): one bare route, for every method, stands for them and\n\t// tries them in PHP's order (php.Match), with the matched route's middleware group.\n\t{\n\t\tmatch := php.Match(\n");
+    for m in &cover.members {
+        let r = &group_routes(app, m.key.0)[m.key.1];
+        let _ = writeln!(
+            s,
+            "\t\t\t// {} {} ({})",
+            r.methods.join("|"),
+            r.php_uri,
+            r.php_action
+        );
+        let mut fields: Vec<String> = Vec::new();
+        let list = route_methods_list(&r.methods);
+        if !list.is_empty() {
+            fields.push(format!(
+                "Methods: []string{{{}}}",
+                list.iter().map(|m| quote(m)).collect::<Vec<_>>().join(", ")
+            ));
+        }
+        fields.push(format!(
+            "Paths: []string{{{}}}",
+            m.paths
+                .iter()
+                .map(|p| quote(p))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        match m.key.0 {
+            0 => fields.push("Group: \"web\"".to_owned()),
+            1 => fields.push("Group: \"api\"".to_owned()),
+            _ => {}
+        }
+        if let Some(name) = &r.name {
+            fields.push(format!("Name: {}", quote(name)));
+        }
+        // The connector's route check compares its claim with this (php/cognate.go).
+        fields.push(format!("PHP: {}", quote(&route_php_id(r))));
+        match &m.fail {
+            Some(why) => {
+                let _ = writeln!(s, "\t\t\t// phgo: fails closed: {why}.");
+                n.gap(
+                    &route_unit(r),
+                    not_yet(
+                        "a route Laravel Go's router can't register side by side with another",
+                        &format!("{why}; it answers 501"),
+                    ),
+                );
+                fields.push("Handler: php.Unrendered".to_owned());
+            }
+            None => {
+                let mws = route_middleware(n, app, mw, r);
+                if !mws.is_empty() {
+                    fields.push(format!(
+                        "Middleware: []web.Middleware{{{}}}",
+                        mws.join(", ")
+                    ));
+                }
+                if m.key.0 == 0 && php_sessions(app) && csrf_excluded(app, r) {
+                    fields.push(
+                        "Without: []web.Middleware{bridgeapp.PreventRequestForgery{}}".to_owned(),
+                    );
+                }
+                fields.push(format!("Handler: {}", route_handler(r, functions)));
+            }
+        }
+        let _ = writeln!(s, "\t\t\tphp.Candidate{{{}}},", fields.join(", "));
+    }
+    s.push_str("\t\t)\n");
+    let router = match &cover.domain {
+        Some(d) => format!("route.Domain({}).", quote(d)),
+        None => String::new(),
+    };
+    for uri in &cover.uris {
+        let call = format!("route.Any({}, ", quote(uri));
+        let call = if router.is_empty() {
+            call
+        } else {
+            call.replacen("route.", &router, 1)
+        };
+        let _ = writeln!(s, "\t\t{call}php.Unrouted).Middleware(match)");
+    }
+    s.push_str("\t}\n");
+    s
+}
+
+/// The methods Laravel Go registers a route for, as `route.Match` takes them (nil: every
+/// method).
+fn route_methods_list(methods: &[String]) -> Vec<String> {
+    match route_method(methods) {
+        Ok("Any") => Vec::new(),
+        Ok(m) => vec![m.to_ascii_uppercase()],
+        Err(list) => list,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn route_file(
     target: &LaravelGo02,
     app: &App,
+    group: u8,
+    plan: &Plan,
     func: &str,
     what: &str,
     routes: &[Route],
@@ -1179,43 +1360,14 @@ fn route_file(
     let mut body = String::new();
     let mut names: BTreeSet<String> = BTreeSet::new();
     let mut uses_php = false;
-    for r in routes {
-        let unit = route_unit(r);
-        let handler = match &r.target {
-            RouteTarget::Handler { module, function } => functions
-                .get(&(module.clone(), function.clone()))
-                .map(|(f, _)| f.clone())
-                .unwrap_or_else(|| handlers::function_name(module, function)),
-            RouteTarget::Dispatch { function } => handlers::function_name("dispatch", function),
-        };
-        let uri = go_uri(&r.uri);
-        let params: Vec<String> = route_params(&uri)
-            .into_iter()
-            .map(|p| format!(", {}", quote(&p)))
-            .collect();
-        let call = match route_method(&r.methods) {
-            Ok(m) => format!("route.{m}({}, ", quote(&uri)),
-            Err(list) => format!(
-                "route.Match([]string{{{}}}, {}, ",
-                list.iter().map(|m| quote(m)).collect::<Vec<_>>().join(", "),
-                quote(&uri)
-            ),
-        };
-        uses_php = true;
-        let mut line = format!("{call}php.Params(handlers.{handler}{}))", params.join(""));
-        let mut mw: Vec<String> = r
-            .middleware
-            .iter()
-            .map(|m| middleware_expr(n, app, mw, &unit, m))
-            .collect();
-        let receives = matches!(
-            &r.target,
-            RouteTarget::Handler { module, function }
-                if module == "storage" && function.starts_with("receive_")
-        );
-        if receives {
-            mw.insert(0, "php.RawBody".to_owned());
+    for (i, r) in routes.iter().enumerate() {
+        if plan.covered.contains(&(group, i)) {
+            continue;
         }
+        let call = route_call(&r.methods, &go_uri(&r.uri));
+        uses_php = true;
+        let mut line = format!("{call}{})", route_handler(r, functions));
+        let mut mw = route_middleware(n, app, mw, r);
         if func == "Bare" {
             // No stack runs the connector's route check here: the route does, first.
             mw.insert(0, "php.RouteCheck".to_owned());
@@ -1248,6 +1400,12 @@ fn route_file(
             r.php_action
         );
         let _ = writeln!(body, "\t{line}");
+    }
+    if group == 2 {
+        for cover in &plan.covers {
+            uses_php = true;
+            body.push_str(&cover_block(n, app, cover, functions, mw));
+        }
     }
     if func == "Bare"
         && let Some(path) = &app.routes.health
@@ -1285,6 +1443,9 @@ fn route_file(
     if uses_php {
         imports.insert("app/php".to_owned());
     }
+    if body.contains("[]web.Middleware") {
+        imports.insert("go.laravel.com/web".to_owned());
+    }
     if forward || body.contains("bridgeapp.") {
         imports.insert("app/bridgeapp".to_owned());
     }
@@ -1310,6 +1471,16 @@ fn route_file(
     }
     s.push_str("}\n");
     s
+}
+
+/// `main_test.go`: the app built as main builds it (`laravel.New(bootstrap.Options())`: its
+/// router, middleware and services) and one request served in-process, to a path no route
+/// answers. A route table Go's ServeMux refuses (laravel.go:446-448), or any other startup
+/// problem, fails this test, not the app's start.
+fn boot_test_go() -> String {
+    format!(
+        "{HEADER}\npackage main\n\nimport (\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"testing\"\n\n\tlaravel \"go.laravel.com\"\n\n\t\"app/bootstrap\"\n)\n\n// TestTheAppStarts builds the app as main does and serves one request to a path no route\n// answers: PHP's 404.\nfunc TestTheAppStarts(t *testing.T) {{\n\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t// An app with the bridge needs its address to start; no request here reaches it.\n\tt.Setenv(\"PHRUST_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\tapp, err := laravel.New(bootstrap.Options())\n\tif err != nil {{\n\t\tt.Fatal(err)\n\t}}\n\tdefer app.Close()\n\tres := httptest.NewRecorder()\n\tapp.ServeHTTP(res, httptest.NewRequest(http.MethodGet, \"/phgo-boot-check\", nil))\n\tif res.Code != http.StatusNotFound {{\n\t\tt.Fatalf(\"GET /phgo-boot-check: %d, want 404\\n%s\", res.Code, res.Body)\n\t}}\n}}\n"
+    )
 }
 
 /// `handlers/storage.go`: ServeFile and ReceiveFile for each served disk, over php/storage.go.
@@ -1428,7 +1599,7 @@ fn bridge_env(app: &App) -> String {
 }
 
 /// `bootstrap/app.go`: the application's options.
-fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>) -> String {
+fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool) -> String {
     let user = app.models.iter().find(|m| m.authenticatable);
     let mut imports: BTreeSet<String> = [
         "time",
@@ -1629,6 +1800,9 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>) -> String {
         "middleware.ValidateCSRFToken{Except: []string{\"*\"}}"
     };
     s.push_str("\t// The connector's route check, first in both stacks (php/cognate.go), and behind the\n\t// connector (TRUSTED_PROXIES) its address the only proxy whose forwarding headers count.\n\tm.Global.Prepend(php.RouteClaim)\n\tm.Web.Prepend(php.RouteCheck)\n\tm.API.Prepend(php.RouteCheck)\n\tif proxies := php.TrustedProxies(); len(proxies) > 0 {\n\t\tm.Proxies = proxies\n\t}\n");
+    if groups {
+        s.push_str("\t// A route a cover stands for runs its middleware group once php.Match matched it, as PHP\n\t// runs a route's middleware only after routing (php/routing.go).\n\tphp.GroupMiddleware = func(group string) []web.Middleware {\n\t\tswitch group {\n\t\tcase \"web\":\n\t\t\treturn m.Web\n\t\tcase \"api\":\n\t\t\treturn m.API\n\t\t}\n\n\t\treturn nil\n\t}\n");
+    }
     let _ = write!(
         s,
         "\tif php.IsReplayCopy() {{\n\t\t// CSRF verification is off in replay mode (the token cookie is still sent), and a\n\t\t// loopback proxy's forwarding headers reach the shim, which refuses them.\n\t\tm.Replace({csrf})\n\t\tm.Proxies = []string{{\"127.0.0.1\", \"::1\"}}\n\t}}\n}}\n"
@@ -1641,4 +1815,87 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>) -> String {
         );
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn route(methods: &[&str], uri: &str, order: usize, target: RouteTarget) -> Route {
+        Route {
+            methods: methods.iter().map(|m| (*m).to_owned()).collect(),
+            uri: uri.to_owned(),
+            php_uri: format!("api{uri}"),
+            domain: None,
+            name: None,
+            middleware: Vec::new(),
+            target,
+            php_action: "Closure".to_owned(),
+            order: Some(order),
+        }
+    }
+
+    fn handler(function: &str) -> RouteTarget {
+        RouteTarget::Handler {
+            module: "packets".to_owned(),
+            function: function.to_owned(),
+        }
+    }
+
+    /// A cover's candidates carry the PHP route each answers, in PHP's order, as routes/cognate.go
+    /// names a registered route's: the route check behind a cover compares the connector's claim
+    /// with the candidate Match matched. A dispatcher's candidate carries "".
+    #[test]
+    fn a_covers_candidates_name_their_php_routes_in_php_s_order() {
+        let mut app = App::default();
+        app.routes.api = vec![
+            route(
+                &["GET", "HEAD"],
+                "/packets/members-out/{status}",
+                0,
+                handler("out"),
+            ),
+            route(
+                &["GET", "HEAD"],
+                "/packets/{id}/nested",
+                1,
+                handler("nested"),
+            ),
+            route(
+                &["POST"],
+                "/packets/{id}/{action}",
+                2,
+                RouteTarget::Dispatch {
+                    function: "packets_action".to_owned(),
+                },
+            ),
+        ];
+        let plan = routes_0_2::plan(&app);
+        assert_eq!(plan.covers.len(), 1, "{:?}", plan.covers.len());
+        let s = cover_block(
+            &Recorder::default(),
+            &app,
+            &plan.covers[0],
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        let out = s
+            .find("PHP: \"GET|HEAD api/packets/members-out/{status}\"")
+            .expect(&s);
+        let nested = s
+            .find("PHP: \"GET|HEAD api/packets/{id}/nested\"")
+            .expect(&s);
+        let dispatched = s.find("PHP: \"\"").expect(&s);
+        assert!(out < nested && nested < dispatched, "{s}");
+        assert_eq!(s.matches("php.Candidate{").count(), 3, "{s}");
+        assert_eq!(s.matches(", PHP: ").count(), 3, "{s}");
+        assert_eq!(
+            route_php_id(&app.routes.api[1]),
+            phrust_gen::connector::route_id(
+                &app.routes.api[1].methods,
+                None,
+                &app.routes.api[1].php_uri
+            )
+        );
+    }
 }

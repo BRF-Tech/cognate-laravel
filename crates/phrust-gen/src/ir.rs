@@ -716,6 +716,10 @@ pub struct Route {
     pub target: RouteTarget,
     /// What PHP runs, for comments: `App\Http\Controllers\X@show`, `Closure (routes/web.php:6)`.
     pub php_action: String,
+    /// The route's position in PHP's router (php-facts' `order`), the order PHP tries routes in;
+    /// a dispatcher has its first candidate's. `None` with php-facts files from before the
+    /// router stage.
+    pub order: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

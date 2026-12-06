@@ -8,5 +8,6 @@ mod handlers_0_2;
 mod inputs_0_2;
 pub mod laravel_go_0_2;
 mod models_0_2;
+mod routes_0_2;
 mod services_0_2;
 mod views_0_2;

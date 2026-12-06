@@ -1,0 +1,189 @@
+{
+  "about": "try/catch in a handler: what PHP (Laravel 13, PostgreSQL, APP_DEBUG=false) answers for php/tests/fixtures/granary-app's routes, from the state its feature tests set up (tests/Feature/TryTest.php asserts the same). Every request but one sends Accept: application/json. JSON bodies are PHP's exact bytes: a handler's response()->json() with json_encode flags 0, the exception handler's with JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES (Illuminate\\Foundation\\Exceptions\\Handler::prepareJsonResponse). A ModelNotFoundException's message is 'No query results for model [App\\Models\\Packet] 9' (Eloquent\\Builder::findOrFail); uncaught, Laravel renders it as a NotFoundHttpException with the same message. Nothing is written. The generated apps must answer the same; today each target renders some of these catches and leaves the others a not_yet gap (the golden reports name them).",
+  "state": {
+    "public.members": [
+      {
+        "id": 1,
+        "name": "Ada",
+        "handle": "ada",
+        "joined_at": "2024-03-20 09:00:00"
+      }
+    ],
+    "public.packets": [
+      {
+        "id": 1,
+        "member_id": 1,
+        "variety": "Seed",
+        "code": "TOM-1",
+        "status": "out",
+        "lent_at": "2024-03-20 09:00:00",
+        "due_at": "2024-03-20 09:00:00"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "request": "GET /api/try/exact/1",
+      "test": "test_exact",
+      "catch": "catch (ModelNotFoundException $e): the exact class; a variable the block declares is read after it",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/exact/9",
+      "test": "test_exact",
+      "catch": "catch (ModelNotFoundException $e): the exact class; a variable the block declares is read after it",
+      "status": 404,
+      "body": "{\"missing\":9}"
+    },
+    {
+      "request": "GET /api/try/parent/1",
+      "test": "test_parent",
+      "catch": "catch (RuntimeException $e): a parent class of ModelNotFoundException, and $e->getMessage()",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/parent/9",
+      "test": "test_parent",
+      "catch": "catch (RuntimeException $e): a parent class of ModelNotFoundException, and $e->getMessage()",
+      "status": 409,
+      "body": "{\"caught\":\"runtime\",\"message\":\"No query results for model [App\\\\Models\\\\Packet] 9\"}"
+    },
+    {
+      "request": "GET /api/try/order/1",
+      "test": "test_order",
+      "catch": "catch InvalidArgumentException, then RuntimeException, then Throwable: the first that matches runs",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/order/9",
+      "test": "test_order",
+      "catch": "catch InvalidArgumentException, then RuntimeException, then Throwable: the first that matches runs",
+      "status": 409,
+      "body": "{\"caught\":\"runtime\"}"
+    },
+    {
+      "request": "GET /api/try/multi/1",
+      "test": "test_multi",
+      "catch": "catch (InvalidArgumentException|ModelNotFoundException $e): one catch for two classes, and $e->getMessage()",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/multi/9",
+      "test": "test_multi",
+      "catch": "catch (InvalidArgumentException|ModelNotFoundException $e): one catch for two classes, and $e->getMessage()",
+      "status": 404,
+      "body": "{\"caught\":\"either\",\"message\":\"No query results for model [App\\\\Models\\\\Packet] 9\"}"
+    },
+    {
+      "request": "GET /api/try/uncaught/1",
+      "test": "test_uncaught",
+      "catch": "catch (InvalidArgumentException $e) only: no catch takes the ModelNotFoundException, Laravel renders it as without the try",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/uncaught/9",
+      "test": "test_uncaught",
+      "catch": "catch (InvalidArgumentException $e) only: no catch takes the ModelNotFoundException, Laravel renders it as without the try",
+      "status": 404,
+      "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Packet] 9\"\n}"
+    },
+    {
+      "request": "GET /api/try/uncaught/9",
+      "test": "test_uncaught",
+      "catch": "catch (InvalidArgumentException $e) only: no catch takes the ModelNotFoundException, Laravel renders it as without the try",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "status": 404,
+      "content_type": "text/html; charset=utf-8",
+      "body": "Laravel's HTML error page for 404 (6586 bytes)"
+    },
+    {
+      "request": "GET /api/try/rethrow/1",
+      "test": "test_rethrow",
+      "catch": "catch (ModelNotFoundException $e) { throw $e; }: the caught exception thrown again",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/rethrow/9",
+      "test": "test_rethrow",
+      "catch": "catch (ModelNotFoundException $e) { throw $e; }: the caught exception thrown again",
+      "status": 404,
+      "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Packet] 9\"\n}"
+    },
+    {
+      "request": "GET /api/try/replace/1",
+      "test": "test_replace",
+      "catch": "catch (ModelNotFoundException $e) { throw new RuntimeException('The packet is gone.'); }: a 500",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/replace/9",
+      "test": "test_replace",
+      "catch": "catch (ModelNotFoundException $e) { throw new RuntimeException('The packet is gone.'); }: a 500",
+      "status": 500,
+      "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+      "request": "GET /api/try/aborted/1",
+      "test": "test_aborted",
+      "catch": "abort(403, 'Too far.') in the block caught as an HttpException; ModelNotFoundException by the next catch",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/aborted/9",
+      "test": "test_aborted",
+      "catch": "abort(403, 'Too far.') in the block caught as an HttpException; ModelNotFoundException by the next catch",
+      "status": 404,
+      "body": "{\"caught\":\"model\"}"
+    },
+    {
+      "request": "GET /api/try/aborted/101",
+      "test": "test_aborted",
+      "catch": "abort(403, 'Too far.') in the block caught as an HttpException; ModelNotFoundException by the next catch",
+      "status": 418,
+      "body": "{\"caught\":\"http\",\"message\":\"Too far.\"}"
+    },
+    {
+      "request": "GET /api/try/database?id=1",
+      "test": "test_database",
+      "catch": "catch (QueryException $e): where('id', <the query's id>)->first() on a bigint column",
+      "status": 200,
+      "body": "{\"found\":true}"
+    },
+    {
+      "request": "GET /api/try/database?id=9",
+      "test": "test_database",
+      "catch": "catch (QueryException $e): where('id', <the query's id>)->first() on a bigint column",
+      "status": 200,
+      "body": "{\"found\":false}"
+    },
+    {
+      "request": "GET /api/try/database?id=abc",
+      "test": "test_database",
+      "catch": "catch (QueryException $e): where('id', <the query's id>)->first() on a bigint column",
+      "status": 400,
+      "body": "{\"caught\":\"query\"}"
+    },
+    {
+      "request": "GET /api/try/anything/1",
+      "test": "test_anything",
+      "catch": "catch (Throwable $e): any throwable, and $e->getMessage()",
+      "status": 200,
+      "body": "{\"code\":\"TOM-1\"}"
+    },
+    {
+      "request": "GET /api/try/anything/9",
+      "test": "test_anything",
+      "catch": "catch (Throwable $e): any throwable, and $e->getMessage()",
+      "status": 404,
+      "body": "{\"caught\":\"throwable\",\"message\":\"No query results for model [App\\\\Models\\\\Packet] 9\"}"
+    }
+  ]
+}

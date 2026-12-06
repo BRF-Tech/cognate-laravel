@@ -82,6 +82,12 @@ impl Target for LaravelRust01 {
             "src/testing.rs",
             include_str!("../../templates/laravel-rust-0.1/testing.rs").to_owned(),
         );
+        // The boot test: the app built as main builds it serves one request (a router laravel-rust
+        // refuses fails it, not the app's start).
+        add(
+            "src/boot.rs",
+            include_str!("../../templates/laravel-rust-0.1/boot.rs").to_owned(),
+        );
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
         add("src/cognate.rs", cognate_rs(app));
@@ -489,7 +495,7 @@ fn lib_rs(app: &App) -> String {
     if !app.views.is_empty() {
         s.push_str("pub mod views;\n");
     }
-    s.push_str("\nmod app;\n\npub use app::configure;\n");
+    s.push_str("\nmod app;\n#[cfg(test)]\nmod boot;\n\npub use app::configure;\n");
     s
 }
 

@@ -94,6 +94,11 @@
 //!   and XSRF-TOKEN on every response of the `web` group, none on the `api` group's, PHP's CSRF
 //!   check with the app's configuration (an excluded path, same-site requests, a route without
 //!   the middleware), a session write and a `regenerate()` through the bridge, a form with `@csrf`.
+//! - `granary-app` (PostgreSQL): the differential-test fixture of try/catch in a handler
+//!   (`php/tests/fixtures/granary-app`): the exact class, a parent class and the exception's
+//!   message, catches tried in order, one catch for two classes, an exception no catch takes, the
+//!   caught exception thrown again, another thrown from the catch, `abort()` caught as an
+//!   HttpException, the database's error and any Throwable.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -126,6 +131,7 @@ const FIXTURES: &[&str] = &[
     "herbarium-app",
     "kiln-app",
     "observatory-app",
+    "granary-app",
 ];
 
 fn root() -> PathBuf {
@@ -172,6 +178,10 @@ fn options(fixture: &str) -> Options {
         "observatory-app" => (
             root().join("../../php/tests/fixtures/observatory-app"),
             "observatory-fixture-rust",
+        ),
+        "granary-app" => (
+            root().join("../../php/tests/fixtures/granary-app"),
+            "granary-fixture-rust",
         ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };

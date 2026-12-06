@@ -19,8 +19,15 @@ type Handler func(r *web.Request, params []string) *web.Response
 
 // Params adapts a generated handler to a route whose parameters have these names in Laravel
 // Go's pattern (`{note}`, `{path...}`).
+//
+// A path with an encoded slash (%2F) fails closed: PHP decodes the path before it matches a
+// route (rawurldecode, so `a%2Fb` is two segments and a one-segment parameter doesn't match),
+// where Go's ServeMux keeps `a%2Fb` one segment and gives the route "a/b".
 func Params(h Handler, names ...string) web.Handler {
 	return func(r *web.Request) *web.Response {
+		if EncodedSlash(r) {
+			return web.Fail(NotTranslatedHere("a path with an encoded slash (%2F), which PHP decodes before it matches a route"))
+		}
 		values := make([]string, len(names))
 		for i, name := range names {
 			values[i] = r.PathValue(name)
@@ -28,6 +35,12 @@ func Params(h Handler, names ...string) web.Handler {
 
 		return h(r, values)
 	}
+}
+
+// EncodedSlash reports whether the request path has an encoded slash (%2F), which PHP's router
+// reads as a slash and Go's ServeMux as part of a segment.
+func EncodedSlash(r *web.Request) bool {
+	return strings.Contains(strings.ToUpper(r.URL.EscapedPath()), "%2F")
 }
 
 // LoggedIn reports whether the request has a logged-in user: the session guard's, or the one

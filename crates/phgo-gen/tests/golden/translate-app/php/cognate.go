@@ -131,6 +131,23 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	return next(r)
 })
 
+// cognateUnmatched is a Match's answer when none of its routes matched and the request names
+// one: the 409 a route check gives a route it didn't match (nil without a claim: the 404, 405
+// or OPTIONS answer stands). Behind the connector a request without a claim never gets here
+// (RouteClaim).
+func cognateUnmatched(r *web.Request) *web.Response {
+	claim, claimed := cognateClaim(r.Request)
+	if !claimed {
+		return nil
+	}
+	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
+		h.done = true
+	}
+	log.Printf("phgo: %s %s answered 409 route_mismatch: the connector named %q, this app matched no route (php/routing.go)", r.Method, r.URL.Path, claim)
+
+	return cognateAnswer(r.Request, claim, "")
+}
+
 // RouteClaim is the global half: behind the connector, a request that names no route, before
 // routing (no route is known yet, so the answer's matched is ""); then a request that names a
 // route but met no route check.
@@ -167,8 +184,15 @@ func cognateClaim(r *http.Request) (string, bool) {
 	}
 }
 
+// cognateMatchedKey holds the PHP route a Match matched (its Candidate.PHP): a route behind a
+// cover, whose pattern is no PHP route. Only Match sets it (php/routing.go).
+type cognateMatchedKey struct{}
+
 // cognateOwn is the PHP route this app answers the request with ("" for none).
 func cognateOwn(r *web.Request) string {
+	if php, ok := r.Context().Value(cognateMatchedKey{}).(string); ok {
+		return php
+	}
 	route := r.Route()
 	if route.URI == "" {
 		return ""
