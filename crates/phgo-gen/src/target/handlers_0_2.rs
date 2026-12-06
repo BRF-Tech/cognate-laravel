@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use phrust_gen::body::app::{AppE, AppQuery, AppS, ColTy, QEnd};
+use phrust_gen::body::walk;
 use phrust_gen::body::{Body, E, HParam, QueryEnd, S, Ty};
 use phrust_gen::ir::{App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind};
 use phrust_gen::php::BinOp;
@@ -51,6 +52,10 @@ pub(super) struct Ctx<'a> {
 pub(super) struct FnSig {
     pub go: String,
     pub ret: Ty,
+    /// It may start a tenant (`tenancy()->initialize()`, its own or a function's it calls),
+    /// which PHP keeps for the rest of the request: it returns the request its caller goes on
+    /// with first, `(*web.Request, T, error)`. Phrust's `AppFn::tenant` (F7) decides.
+    pub tenant: bool,
 }
 
 /// What a body is rendered into: a handler (errors become responses), a translated middleware
@@ -204,6 +209,9 @@ pub(super) fn app_function(cx: &Ctx, f: &phrust_gen::body::AppFn) -> Result<Rend
         return unsupported("an app function Phrust doesn't translate", f.key.clone());
     };
     let mut g = Gen::new(cx);
+    g.fn_top = true;
+    g.fn_response = sig.ret == Ty::Response;
+    g.ret_req = sig.tenant;
     let mut params = vec!["r *web.Request".to_owned()];
     for p in f.params.iter().filter(|p| !p.request) {
         if p.by_ref {
@@ -216,32 +224,50 @@ pub(super) fn app_function(cx: &Ctx, f: &phrust_gen::body::AppFn) -> Result<Rend
         params.push(format!("{} {go}", local(&p.name)));
         g.declare(&p.name, p.ty.clone());
     }
-    let (ret, zero) = if sig.ret == Ty::Null {
-        ("error".to_owned(), None)
-    } else {
-        let go = g.typ(&sig.ret)?;
-        (format!("({go}, error)"), Some(zero_of(&go)))
+    let (ret, zero) = match (sig.ret == Ty::Null, sig.tenant) {
+        (true, false) => ("error".to_owned(), None),
+        (true, true) => ("(*web.Request, error)".to_owned(), None),
+        (false, tenant) => {
+            let go = g.typ(&sig.ret)?;
+            let zero = zero_for(&sig.ret, &go);
+            if tenant {
+                (format!("(*web.Request, {go}, error)"), Some(zero))
+            } else {
+                (format!("({go}, error)"), Some(zero))
+            }
+        }
     };
     g.mode = Mode::Function { zero: zero.clone() };
     g.stmts(stmts)?;
+    // Phrust's `AppFn::tenant` decides whether the function returns the request; the body
+    // rendered here must agree (it started a tenant, or called a function that may).
+    if g.tenant != sig.tenant {
+        return unsupported(
+            "an app function whose tenant the Go target and Phrust's AppFn::tenant see differently",
+            f.key.clone(),
+        );
+    }
     if !terminates(stmts) {
-        match &zero {
-            None => g.line("return nil"),
-            Some(z) => {
-                let z = z.clone();
-                g.line(&format!("return {z}, nil"));
-            }
-        }
+        let line = match &zero {
+            None => g.ret("nil"),
+            Some(z) => g.ret(&format!("{z}, nil")),
+        };
+        g.line(&line);
     }
     let mut imports = std::mem::take(&mut g.imports);
     imports.insert("go.laravel.com/web".to_owned());
     if zero.as_deref() == Some("time.Time{}") {
         imports.insert("time".to_owned());
     }
-    let doc = format!(
+    let mut doc = format!(
         "{} is PHP's `{}` ({}), one of the app's own methods its handlers call.\n",
         sig.go, f.key, f.source
     );
+    if sig.tenant {
+        doc.push_str(
+            "\nIt may start a tenant (`tenancy()->initialize()`), which PHP keeps for the rest of the\nrequest: it returns the request its caller goes on with.\n",
+        );
+    }
     let code = format!(
         "{}func {}({}) {ret} {{\n{}}}\n",
         golang::comment(&doc, ""),
@@ -382,6 +408,9 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
         Ty::Model(m) => format!("models.{m}"),
         Ty::OptModel(m) => format!("*models.{m}"),
         Ty::Models(m) => format!("[]models.{m}"),
+        // A nullable object of the services is the object's own pointer or interface, nil for
+        // null, as the services hold it (`services_0_2::go_ty_in`).
+        Ty::Opt(inner) if is_handle(inner) => go_type(inner)?,
         Ty::Opt(inner) => format!("*{}", go_type(inner)?),
         Ty::Time => "time.Time".to_owned(),
         Ty::Input(i) => format!("inputs.{i}"),
@@ -398,6 +427,58 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
         }
         other => return unsupported("a value of this type", format!("{other:?}")),
     })
+}
+
+/// The gap of a call of a function that may start a tenant where the code after it can't go on
+/// in the tenant (Phrust F7's construct, for the same shapes).
+const TENANT_CALL: &str =
+    "a call of a method that starts a tenant, where the code after it can't go on in the tenant";
+
+/// Whether a body value of type `t` is an object of the services held by a pointer or an
+/// interface (a class's or an interface's object, not an enum's case): its nullable form is the
+/// same Go value, nil for null.
+fn is_handle(t: &Ty) -> bool {
+    use phrust_gen::php_ir::ClassKind;
+    match t {
+        Ty::Obj(_, phrust_gen::body::ObjTy::Service(c)) => {
+            matches!(c.kind, ClassKind::Class | ClassKind::Interface)
+        }
+        _ => false,
+    }
+}
+
+/// Whether PHP's truthiness of a value of type `t` is "it isn't null": an object of the services
+/// (PHP's objects are always true) held by a pointer or an interface, or a nullable object.
+fn truthy_is_not_nil(t: &Ty) -> bool {
+    match t {
+        Ty::Opt(inner) => matches!(**inner, Ty::Obj(_, phrust_gen::body::ObjTy::Service(_))),
+        other => is_handle(other),
+    }
+}
+
+/// The value the Go variable `ptr` of a nullable holds once it isn't null: `*ptr`, or the
+/// variable itself for an object of the services (its own handle).
+fn deref(ptr: &str, inner: &Ty) -> String {
+    if is_handle(inner) {
+        ptr.to_owned()
+    } else {
+        format!("*{ptr}")
+    }
+}
+
+/// The zero value of the Go type `go` of a body type, for a function's early returns: an
+/// interface's object is nil, an enum's case its type's zero.
+fn zero_for(ty: &Ty, go: &str) -> String {
+    use phrust_gen::php_ir::ClassKind;
+    match ty {
+        Ty::Obj(_, phrust_gen::body::ObjTy::Service(c)) if c.kind == ClassKind::Interface => {
+            "nil".to_owned()
+        }
+        Ty::Obj(_, phrust_gen::body::ObjTy::Service(c)) if c.kind == ClassKind::Enum => {
+            format!("{go}(0)")
+        }
+        _ => zero_of(go),
+    }
 }
 
 /// The Go field of a model's field (the key is always `ID`, Laravel Go's rule).
@@ -433,6 +514,17 @@ struct Gen<'a, 'c> {
     aliases: Vec<BTreeMap<String, String>>,
     imports: BTreeSet<String>,
     mode: Mode,
+    /// An app function's own body, or a tenant's `run()` callback (not another closure):
+    /// `tenancy()->initialize()` goes on in it.
+    fn_top: bool,
+    /// The app function returns a response: `return <response>` in it is its value.
+    fn_response: bool,
+    /// The app function returns the request first (`FnSig::tenant`).
+    ret_req: bool,
+    /// The body started a tenant or called a function that may (`FnSig::tenant`).
+    tenant: bool,
+    /// Rendering the rest of the body's own `tenancy()->initialize()`.
+    after_init: bool,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -446,6 +538,56 @@ impl<'a, 'c> Gen<'a, 'c> {
             aliases: vec![BTreeMap::new()],
             imports: BTreeSet::new(),
             mode: Mode::Handler,
+            fn_top: false,
+            fn_response: false,
+            ret_req: false,
+            tenant: false,
+            after_init: false,
+        }
+    }
+
+    /// Why a call of a function that may start a tenant isn't rendered here (Phrust F7's rule,
+    /// so both targets fail closed in the same places): only a statement of a handler's or a
+    /// function's own block (not a nested block, a closure, a `try`, the rest of the body's own
+    /// `tenancy()->initialize()` or a middleware) carries the tenant to the code after it.
+    fn tenant_call_refused(&self) -> Option<&'static str> {
+        if matches!(self.mode, Mode::Middleware) {
+            return Some("in a middleware");
+        }
+        if self.depth != 1 {
+            return Some("inside a block, a closure, a `try` or a larger expression");
+        }
+        if self.after_init {
+            return Some("after the body's own `tenancy()->initialize()`");
+        }
+        None
+    }
+
+    /// Whether `s` has a call of a function that may start a tenant (`AppE::Call::tenant`) as
+    /// its whole value (`$x = $this->m(..);`, `$this->m(..);`, `return $this->m(..);`), as
+    /// Phrust's `body::tenant_call_shape`.
+    fn tenant_call_stmt(s: &S) -> bool {
+        let call =
+            |e: &E| matches!(e, E::App(a) if matches!(&**a, AppE::Call { tenant: true, .. }));
+        match s {
+            S::Let { value, .. } | S::Assign { value, .. } | S::Expr(value) | S::Return(value) => {
+                call(value)
+            }
+            S::App(a) => match &**a {
+                AppS::Effect(e) | AppS::Return(e) | AppS::ReturnResponse(e) => call(e),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// `return` of an app function's values: one that may start a tenant returns the request
+    /// first (its caller goes on with it); a closure's are its own.
+    fn ret(&self, values: &str) -> String {
+        if self.ret_req {
+            format!("return r, {values}")
+        } else {
+            format!("return {values}")
         }
     }
 
@@ -453,8 +595,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn fail_line(&mut self, err: &str) {
         let line = match &self.mode {
             Mode::Handler | Mode::Middleware => format!("return web.Fail({err})"),
-            Mode::Function { zero: None } => format!("return {err}"),
-            Mode::Function { zero: Some(z) } => format!("return {z}, {err}"),
+            Mode::Function { zero: None } => self.ret(err),
+            Mode::Function { zero: Some(z) } => self.ret(&format!("{z}, {err}")),
         };
         self.line(&line);
     }
@@ -493,7 +635,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         let (_, ty) = probe.expr(inner)?;
         let go = self.typ(&ty)?;
         let mut sub = self.sub(Mode::Function {
-            zero: Some(zero_of(&go)),
+            zero: Some(zero_for(&ty, &go)),
         });
         let (code, _) = sub.expr(inner)?;
         sub.line(&format!("return {}, nil", bare(code)));
@@ -545,7 +687,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             (None, None)
         } else {
             let go = self.typ(ret)?;
-            let zero = zero_of(&go);
+            let zero = zero_for(ret, &go);
             (Some(go), Some(zero))
         };
         let mut sub = self.sub(Mode::Function { zero: zero.clone() });
@@ -558,6 +700,14 @@ impl<'a, 'c> Gen<'a, 'c> {
                 Some(z) => sub.line(&format!("return {z}, nil")),
                 None => sub.line("return nil"),
             }
+        }
+        if sub.tenant {
+            // The closure goes on with a request of its own (`r := r.WithContext(ctx)`): a
+            // tenant started in it would end with it, where PHP keeps it.
+            return unsupported(
+                "a call that may start a tenant inside DB::transaction()",
+                "",
+            );
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
@@ -664,15 +814,31 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("struct{}".to_owned(), "struct{}{}".to_owned())
         } else {
             let go = self.typ(ret)?;
-            let zero = zero_of(&go);
+            let zero = zero_for(ret, &go);
             (go, zero)
         };
         let mut sub = self.sub(Mode::Function {
             zero: Some(zero.clone()),
         });
+        if !open.starts_with("php.OnCentral") {
+            // A tenant's run() callback: a tenancy()->initialize() in it runs the rest of the
+            // callback in that tenant, which ends with it (bridgeapp.RunIn), as stancl's run()
+            // gives the one before it back.
+            sub.fn_top = true;
+            sub.fn_response = *ret == Ty::Response;
+        }
         sub.stmts(body)?;
         if falls_through || !terminates(body) {
             sub.line(&format!("return {zero}, nil"));
+        }
+        // A tenant started in the callback ends with it, as the callback's own request does:
+        // run() gives the one before it back (or ends tenancy). central() only gives back one
+        // that was there before, so a tenant it starts outside any would stay in PHP.
+        if sub.tenant && open.starts_with("php.OnCentral") {
+            return unsupported(
+                "a call that may start a tenant inside tenancy()->central()",
+                "",
+            );
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
@@ -722,6 +888,11 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.stmts(&t.body)?;
         if !terminates(&t.body) {
             sub.line("return nil");
+        }
+        if sub.tenant {
+            // Phrust's rules (F7) leave a tenant started in a `try` block a gap for every target
+            // (the Rust target can't carry it out of the block), so the Go one doesn't either.
+            return unsupported("a call that may start a tenant inside a `try` block", "");
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
@@ -1075,6 +1246,16 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn stmts(&mut self, stmts: &[S]) -> R<()> {
         for s in stmts {
             self.stmt(s)?;
+            // Phrust F7: a call that may start a tenant, anywhere in a statement other than as its
+            // whole value, can't carry the tenant to the code after it. Phrust's typed walk counts
+            // such calls at any depth of the statement (`body::walk::tenant_calls`).
+            let calls = walk::tenant_calls(std::slice::from_ref(s));
+            if calls != 0 && (calls != 1 || !Self::tenant_call_stmt(s)) {
+                return unsupported(
+                    TENANT_CALL,
+                    "the call isn't the whole value of its statement",
+                );
+            }
             // The rest of the request ran in the tenant (Phrust's `return in_tenant(..)`):
             // what follows never runs.
             let tenant_body = match s {
@@ -1172,11 +1353,18 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line("}");
             }
             S::Return(e) => {
-                if !self.responds() {
+                if self.responds() {
+                    let code = self.response(e)?;
+                    self.line(&format!("return {code}"));
+                } else if self.fn_response {
+                    // An app function that returns a response (the rest of its body in a tenant
+                    // ends with one).
+                    let code = self.response(e)?;
+                    let line = self.ret(&format!("{code}, nil"));
+                    self.line(&line);
+                } else {
                     return unsupported("a response returned from an app function", describe_e(e));
                 }
-                let code = self.response(e)?;
-                self.line(&format!("return {code}"));
             }
             S::Abort(code) => {
                 self.uses("app/php");
@@ -1236,16 +1424,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.block(otherwise)?;
                 self.line("}");
                 let v = self.go_name(name);
+                let value = deref(&t, &inner);
                 if self.lookup(name) == Some(&inner) {
-                    self.line(&format!("{v} = *{t}"));
+                    if value != v {
+                        self.line(&format!("{v} = {value}"));
+                    }
                 } else if self.lookup(name).is_some() {
                     // `let Some(x) = x`: the narrowed value under a name of its own.
                     let alias = self.temp();
-                    self.line(&format!("{alias} := *{t}"));
+                    self.line(&format!("{alias} := {value}"));
                     self.line(&format!("_ = {alias}"));
                     self.narrow(name, inner, alias);
                 } else {
-                    self.line(&format!("{v} := *{t}"));
+                    self.line(&format!("{v} := {value}"));
                     self.line(&format!("_ = {v}"));
                     self.declare(name, inner);
                 }
@@ -1344,8 +1535,14 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line(&format!("r = php.SetAttribute(r, {}, {code})", quote(name)));
             }
             S::InTenant { tenant, body } => {
-                if !self.responds() {
-                    return unsupported("`tenancy()->initialize()` in an app function", "");
+                if !self.responds() && !self.fn_top {
+                    // In a closure other than a tenant's `run()` callback (a transaction's,
+                    // central()'s, a collection's, a `try` block): stancl keeps the tenant after
+                    // it, where the closure's request stays inside (Phrust F7 makes it a gap too).
+                    return unsupported(
+                        "`tenancy()->initialize()` in a callback or a `try` block",
+                        "",
+                    );
                 }
                 if self.cx.app.driver != phrust_gen::ir::Driver::Postgres {
                     return unsupported(
@@ -1384,7 +1581,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 // tenant_context); the rest of the request runs on its schema.
                 let t = self.fallible(format!("bridgeapp.InTenant(r, {key})"));
                 self.line(&format!("r = {t}"));
+                // An app function returns this request to its caller (FnSig::tenant).
+                self.tenant = true;
+                let outer = std::mem::replace(&mut self.after_init, true);
                 self.stmts(body)?;
+                self.after_init = outer;
             }
             S::Update {
                 var, fields, model, ..
@@ -1402,7 +1603,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     match &self.mode {
                         Mode::Handler | Mode::Middleware => self.line(&format!("return {code}")),
                         Mode::Function { zero: Some(_) } => {
-                            self.line(&format!("return {code}, nil"))
+                            let line = self.ret(&format!("{code}, nil"));
+                            self.line(&line)
                         }
                         Mode::Function { zero: None } => {
                             return unsupported(
@@ -1420,14 +1622,17 @@ impl<'a, 'c> Gen<'a, 'c> {
                         );
                     };
                     let (code, _) = self.expr(e)?;
-                    let code = bare(code);
-                    self.line(&format!("return {code}, nil"));
+                    let line = self.ret(&format!("{}, nil", bare(code)));
+                    self.line(&line);
                 }
                 AppS::ReturnVoid => match &self.mode {
-                    Mode::Function { zero: None } => self.line("return nil"),
+                    Mode::Function { zero: None } => {
+                        let line = self.ret("nil");
+                        self.line(&line);
+                    }
                     Mode::Function { zero: Some(z) } => {
-                        let z = z.clone();
-                        self.line(&format!("return {z}, nil"));
+                        let line = self.ret(&format!("{z}, nil"));
+                        self.line(&line);
                     }
                     Mode::Handler => {
                         self.uses("app/php");
@@ -1548,6 +1753,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(match ty {
             Ty::Bool => bare(code),
             Ty::OptModel(_) => format!("{code} != nil"),
+            t if truthy_is_not_nil(&t) => format!("{code} != nil"),
             _ => {
                 self.uses("app/php");
                 format!("php.Truthy({code})")
@@ -1738,6 +1944,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             E::Func(name, args) => self.func(name, args)?,
             E::Some(x) => {
                 let (code, ty) = self.expr(x)?;
+                if is_handle(&ty) {
+                    // An object of the services is nullable as it is.
+                    return Ok((code, Ty::Opt(Box::new(ty))));
+                }
                 self.uses("app/php");
                 (format!("php.Ptr({})", bare(code)), Ty::Opt(Box::new(ty)))
             }
@@ -1866,6 +2076,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     function,
                     args,
                     locale,
+                    tenant,
                     ..
                 } => {
                     let _ = locale;
@@ -1875,6 +2086,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                             function.clone(),
                         );
                     };
+                    // Phrust marks the call (`AppE::Call::tenant`) as it marks the function.
+                    if *tenant != sig.tenant {
+                        return unsupported(
+                            "a call whose tenant mark differs from its function's",
+                            function.clone(),
+                        );
+                    }
                     let mut a = vec!["r".to_owned()];
                     for x in args {
                         if matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })) {
@@ -1887,7 +2105,33 @@ impl<'a, 'c> Gen<'a, 'c> {
                         a.push(bare(code));
                     }
                     let call = format!("{}({})", sig.go, a.join(", "));
-                    if sig.ret == Ty::Null {
+                    if sig.tenant {
+                        if let Some(why) = self.tenant_call_refused() {
+                            return unsupported(TENANT_CALL, format!("{function}: {why}"));
+                        }
+                        // It may start a tenant, which PHP keeps for the rest of the request:
+                        // the caller goes on with the request it returns.
+                        self.tenant = true;
+                        let rq = self.temp();
+                        let value = if sig.ret == Ty::Null {
+                            self.line(&format!("{rq}, err := {call}"));
+                            None
+                        } else {
+                            let t = self.temp();
+                            self.line(&format!("{rq}, {t}, err := {call}"));
+                            Some(t)
+                        };
+                        self.line("if err != nil {");
+                        self.depth += 1;
+                        self.fail_line("err");
+                        self.depth -= 1;
+                        self.line("}");
+                        self.line(&format!("r = {rq}"));
+                        match value {
+                            None => ("nil".to_owned(), Ty::Null),
+                            Some(t) => (t, sig.ret.clone()),
+                        }
+                    } else if sig.ret == Ty::Null {
                         self.line(&format!("if err := {call}; err != nil {{"));
                         self.depth += 1;
                         self.fail_line("err");
@@ -2986,6 +3230,20 @@ impl<'a, 'c> Gen<'a, 'c> {
             (IslandBack::Copy, PTy::Obj(c)) => {
                 Ty::Obj(c.fqn.clone(), phrust_gen::body::ObjTy::Service(c.clone()))
             }
+            // A nullable object (`?Shelf`): the services' pointer, interface or enum pointer, nil
+            // for null (`go_type` gives the body the same Go type).
+            (IslandBack::Copy, PTy::Opt(inner)) => match &**inner {
+                PTy::Obj(c) => Ty::Opt(Box::new(Ty::Obj(
+                    c.fqn.clone(),
+                    phrust_gen::body::ObjTy::Service(c.clone()),
+                ))),
+                _ => {
+                    return unsupported(
+                        "an island's result of this type",
+                        format!("{:?}", value.ty),
+                    );
+                }
+            },
             (_, other) => {
                 return unsupported("an island's result of this type", format!("{other:?}"));
             }
@@ -3075,7 +3333,12 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// A value inside a JSON array or object: anything PHP's json_encode reads (the runtime's
     /// encoder takes models, collections, dates and pointers as they are).
     fn json_value(&mut self, e: &E) -> R<String> {
-        let (code, _) = self.expr(e)?;
+        let (code, ty) = self.expr(e)?;
+        if truthy_is_not_nil(&ty) || matches!(ty, Ty::Obj(..)) {
+            // json_encode() of an object reads its public properties (or JsonSerializable):
+            // not what the encoder does with a Go struct.
+            return unsupported("an object as a JSON value", format!("{ty:?}"));
+        }
         Ok(bare(code))
     }
 
@@ -3194,6 +3457,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         match ty {
             Ty::Bool => code,
             Ty::OptModel(_) => format!("({code} != nil)"),
+            t if truthy_is_not_nil(t) => format!("({code} != nil)"),
             _ => {
                 self.uses("app/php");
                 format!("php.Truthy({})", bare(code))
@@ -3224,7 +3488,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.push_scope(BTreeMap::new());
         if let Some((name, inner, ptr)) = narrow {
             let alias = self.temp();
-            self.line(&format!("{alias} := *{ptr}"));
+            self.line(&format!("{alias} := {}", deref(&ptr, &inner)));
             self.line(&format!("_ = {alias}"));
             self.narrow(&name, inner, alias);
         }
@@ -3277,6 +3541,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn converted(&mut self, code: String, from: &Ty, to: &Ty) -> String {
         match (from, to) {
             (Ty::Null, _) => "nil".to_owned(),
+            // An object of the services is nullable as it is.
+            (x, Ty::Opt(_)) if is_handle(x) => bare(code),
             (Ty::Model(_), Ty::OptModel(_)) => {
                 self.uses("app/php");
                 format!("php.Ptr({})", bare(code))
@@ -3317,7 +3583,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.line(&format!("var {t} {go}"));
         self.line(&format!("if {vc} != nil {{"));
         self.depth += 1;
-        self.line(&format!("{t} = *{vc}"));
+        self.line(&format!("{t} = {}", deref(&vc, &inner)));
         self.depth -= 1;
         self.line("} else {");
         self.depth += 1;

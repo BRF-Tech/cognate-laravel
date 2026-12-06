@@ -43,19 +43,11 @@ type kept struct {
 // tenant by its key (phrust-bridge.contexts.tenant, POST context/resolve) and says where its
 // data is; the rest of the request runs on the default connection with search_path
 // "<schema>", public, and its bridge calls in the tenant's context (Phrust's
-// src/bridge.rs tenant, in_tenant and phrust::context_connection).
+// src/bridge.rs tenant, in_tenant and phrust::context_connection). The rest of the request is
+// the request it returns: a handler goes on with it, and an app function returns it to its
+// caller, so the tenant stays as PHP's tenancy() keeps it.
 func InTenant(r *web.Request, key string) (*web.Request, error) {
-	if Client == nil {
-		return r, php.HTTP(500, "the bridge isn't set up: PHRUST_BRIDGE_URL")
-	}
-	tenant, err := Client.ResolveContext(r, "tenant", "id", key)
-	if err != nil {
-		return r, err
-	}
-	if tenant == nil {
-		return r, php.HTTP(500, "the PHP app doesn't know the tenant `"+key+"`")
-	}
-	conn, err := schemaConnection(tenant)
+	tenant, conn, err := resolveTenant(r, key)
 	if err != nil {
 		return r, err
 	}
@@ -64,6 +56,26 @@ func InTenant(r *web.Request, key string) (*web.Request, error) {
 	}
 
 	return inTenant(r, tenant, conn), nil
+}
+
+// resolveTenant asks the PHP app for the tenant key and opens its schema's pool.
+func resolveTenant(r *web.Request, key string) (*bridge.PhpContext, *db.DB, error) {
+	if Client == nil {
+		return nil, nil, php.HTTP(500, "the bridge isn't set up: PHRUST_BRIDGE_URL")
+	}
+	tenant, err := Client.ResolveContext(r, "tenant", "id", key)
+	if err != nil {
+		return nil, nil, err
+	}
+	if tenant == nil {
+		return nil, nil, php.HTTP(500, "the PHP app doesn't know the tenant `"+key+"`")
+	}
+	conn, err := schemaConnection(tenant)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return tenant, conn, nil
 }
 
 func inTenant(r *web.Request, tenant *bridge.PhpContext, conn *db.DB) *web.Request {
@@ -79,15 +91,18 @@ func inTenant(r *web.Request, tenant *bridge.PhpContext, conn *db.DB) *web.Reque
 
 // RunIn is $tenant->run(fn) (stancl/tenancy's TenantRun::run): fn runs in the tenant key, its
 // queries on the tenant's schema and its bridge calls in the tenant's context; afterwards the
-// request is as it was (the tenant before it, or none).
+// request is as it was (the tenant before it, or none). run() gives the tenant back when it
+// ends, so a middleware around $next doesn't see it (KeepTenant), nor a tenant fn initializes
+// itself: fn keeps its tenant in a place of its own (as Phrust's run_in, in its own keep scope).
 func RunIn[T any](r *web.Request, key string, fn func(r *web.Request) (T, error)) (T, error) {
-	in, err := InTenant(r.WithContext(r.Context()), key)
+	tenant, conn, err := resolveTenant(r, key)
 	if err != nil {
 		var zero T
 		return zero, err
 	}
+	in := inTenant(r, tenant, conn)
 
-	return fn(in)
+	return fn(in.WithContext(context.WithValue(in.Context(), keptKey{}, &kept{})))
 }
 
 // KeepTenant returns r with room for the tenant the rest of the request initializes: stancl

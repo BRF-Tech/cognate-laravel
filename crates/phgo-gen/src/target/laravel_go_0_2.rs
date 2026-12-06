@@ -304,7 +304,9 @@ impl Target for LaravelGo02 {
         }
 
         // The app's own methods the handlers call: rendered until no function calls one that
-        // doesn't render (a fixed point), then the handlers against that set.
+        // doesn't render (a fixed point), then the handlers against that set. A function that
+        // may start a tenant (its own `tenancy()->initialize()` or a call of one that may)
+        // returns the request: Phrust's `AppFn::tenant` (F7) says which.
         let mut sigs: BTreeMap<String, handlers::FnSig> = app
             .app_fns
             .iter()
@@ -314,6 +316,7 @@ impl Target for LaravelGo02 {
                     handlers::FnSig {
                         go: format!("App{}", golang::pascal(&f.rust)),
                         ret: f.ret.clone(),
+                        tenant: f.tenant,
                     },
                 )
             })

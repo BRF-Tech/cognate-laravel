@@ -641,7 +641,7 @@ dependencies = [
 [[package]]
 name = "phrust-gen"
 version = "0.0.1"
-source = "git+https://github.com/BRF-Tech/phrust?rev=0bffa9c521615ff58086e282cfffd9618bb19541#0bffa9c521615ff58086e282cfffd9618bb19541"
+source = "git+https://github.com/BRF-Tech/phrust?rev=51f264b042c9f95c1c7e7718db6a119893b8c107#51f264b042c9f95c1c7e7718db6a119893b8c107"
 dependencies = [
  "mago-allocator",
  "mago-database",

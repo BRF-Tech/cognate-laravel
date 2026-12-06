@@ -1,0 +1,843 @@
+{
+  "schema": "phrust.generate/1",
+  "generator": {
+    "name": "phrust-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-go-0.2",
+    "laravel_rust": "go.laravel.com v0.2.0"
+  },
+  "inputs": {
+    "app": "apiary-app",
+    "php_facts": {
+      "schema": "phrust.php-facts/1",
+      "generated_at": "2026-12-05T22:08:47Z"
+    },
+    "database": {
+      "driver": "pgsql",
+      "schemas": [
+        "public",
+        "tenant_north"
+      ],
+      "tables": 5,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 41,
+    "by_status": {
+      "generated": 19,
+      "partial": 22
+    },
+    "by_kind": {
+      "config": {
+        "partial": 2
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "function": {
+        "generated": 3,
+        "partial": 2
+      },
+      "handler": {
+        "generated": 6,
+        "partial": 7
+      },
+      "migration": {
+        "partial": 1
+      },
+      "model": {
+        "generated": 4
+      },
+      "route": {
+        "generated": 5,
+        "partial": 9
+      }
+    }
+  },
+  "routes": {
+    "total": 14,
+    "registered": 14,
+    "complete": 7,
+    "body_only": 0,
+    "stub_categories": {
+      "not translated yet: call of `ApiaryController::openFromCentral()`, not translated": 1,
+      "not translated yet: call of `ApiaryController::openInTransaction()`, not translated": 1,
+      "not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant": 5
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 16,
+    "methods_translated": 7,
+    "expressions_total": 183,
+    "expressions_translated": 89
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Apiary",
+      "status": "generated",
+      "reasons": [
+        "Uses tenancy traits (Stancl\\Tenancy\\Database\\Concerns\\HasDatabase): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant."
+      ],
+      "file": "models/apiary.go",
+      "source": "app/Models/Apiary.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Hive",
+      "status": "generated",
+      "file": "models/hive.go",
+      "source": "app/Models/Hive.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Inspection",
+      "status": "generated",
+      "file": "models/inspection.go",
+      "source": "app/Models/Inspection.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Note",
+      "status": "generated",
+      "file": "models/note.go",
+      "source": "app/Models/Note.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "partial",
+      "reasons": [
+        "`tenant_north.hives` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_north.inspections` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_north.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+      ],
+      "file": "database/migrations/migrations.go",
+      "details": {
+        "tables": 2,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:phrust-bridge",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/phrust-bridge.php",
+      "details": {
+        "constants": 1,
+        "settings": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:tenancy",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/tenancy.php",
+      "details": {
+        "constants": 9,
+        "settings": 1
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/apiaries/{apiary}/hives",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/apiaries/{apiary}/hives",
+        "php": "App\\Http\\Controllers\\ApiaryController@hives"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/apiaries/{apiary}/twice",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/apiaries/{apiary}/twice",
+        "php": "App\\Http\\Controllers\\ApiaryController@twice"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD storage/{path}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a `storage` handler",
+          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD tenancy/assets/{path?}",
+      "status": "generated",
+      "reasons": [
+        "`Stancl\\Tenancy\\Controllers\\TenantAssetsController` belongs to `stancl/tenancy`; its controller is package code (the bridge can call exposed PHP methods, not package controllers): the request goes to PHP whole"
+      ],
+      "bridged": [
+        {
+          "strategy": "http_forward",
+          "construct": "stancl/tenancy",
+          "how": "forwarded to the PHP app under `/tenancy` (phrust::forward_routes)"
+        }
+      ],
+      "details": {
+        "body": "forwarded",
+        "diff_key": "GET tenancy/assets/{path?}",
+        "php": "Stancl\\Tenancy\\Controllers\\TenantAssetsController@asset"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/batch",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/apiaries/{apiary}/batch",
+        "php": "App\\Http\\Controllers\\ApiaryController@batch"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/central",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/apiaries/{apiary}/central",
+        "php": "App\\Http\\Controllers\\ApiaryController@central"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/guarded",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/apiaries/{apiary}/guarded",
+        "php": "App\\Http\\Controllers\\ApiaryController@guarded"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/inspections",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/apiaries/{apiary}/inspections",
+        "php": "App\\Http\\Controllers\\ApiaryController@inspect"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/ledger",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/apiaries/{apiary}/ledger",
+        "php": "App\\Http\\Controllers\\ApiaryController@ledger"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/maybe",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/apiaries/{apiary}/maybe",
+        "php": "App\\Http\\Controllers\\ApiaryController@maybe"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/notes",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/apiaries/{apiary}/notes",
+        "php": "App\\Http\\Controllers\\ApiaryController@note"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/rounds",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/apiaries/{apiary}/rounds",
+        "php": "App\\Http\\Controllers\\ApiaryController@round"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/apiaries/{apiary}/visit",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/apiaries/{apiary}/visit",
+        "php": "App\\Http\\Controllers\\ApiaryController@visit"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT storage/{path}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a `storage` handler",
+          "evidence": "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119)"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@batch",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of a method that starts a tenant, where the code after it can't go on in the tenant",
+          "location": "app/Http/Controllers/ApiaryController.php:58",
+          "evidence": "`App\\Http\\Controllers\\ApiaryController::openApiary`: inside a callback (`DB::transaction()`, `$tenant->run()`, `tenancy()->central()`)"
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:56",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@central",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of a method that starts a tenant, where the code after it can't go on in the tenant",
+          "location": "app/Http/Controllers/ApiaryController.php:87",
+          "evidence": "`App\\Http\\Controllers\\ApiaryController::openApiary`: inside a callback (`DB::transaction()`, `$tenant->run()`, `tenancy()->central()`)"
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:85",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@guarded",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of a method that starts a tenant, where the code after it can't go on in the tenant",
+          "location": "app/Http/Controllers/ApiaryController.php:65",
+          "evidence": "`App\\Http\\Controllers\\ApiaryController::openApiary`: inside a block (an `if`, a loop, a `try`, a callback)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ApiaryController.php:70",
+          "evidence": "`$response`"
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:62",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@hives",
+      "status": "generated",
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:20",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@inspect",
+      "status": "generated",
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:29",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@ledger",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of `ApiaryController::openInTransaction()`, not translated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of `ApiaryController::openInTransaction()`, not translated",
+          "location": "app/Http/Controllers/ApiaryController.php:96",
+          "evidence": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry at app/Http/Controllers/ApiaryController.php:126: stancl keeps it after `DB::transaction()`, after `tenancy()->central()` when no tenant was initialized before it, and after a collection's callback; the generated code's ends with the callback"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ApiaryController.php:99",
+          "evidence": "`$response`"
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:94",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@maybe",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of a method that starts a tenant, where the code after it can't go on in the tenant",
+          "location": "app/Http/Controllers/ApiaryController.php:77",
+          "evidence": "`App\\Http\\Controllers\\ApiaryController::openApiary`: inside a block (an `if`, a loop, a `try`, a callback)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "$this->openApiary()",
+          "location": "app/Http/Controllers/ApiaryController.php:77",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:74",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@note",
+      "status": "generated",
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:38",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@round",
+      "status": "generated",
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:47",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@twice",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of a method that starts a tenant, where the code after it can't go on in the tenant",
+          "location": "app/Http/Controllers/ApiaryController.php:117",
+          "evidence": "the call isn't the whole value of its statement (`$x = $this->m(..);`, `$this->m(..);`, `return $this->m(..);`)"
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:115",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ApiaryController@visit",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: call of `ApiaryController::openFromCentral()`, not translated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of `ApiaryController::openFromCentral()`, not translated",
+          "location": "app/Http/Controllers/ApiaryController.php:108",
+          "evidence": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry at app/Http/Controllers/ApiaryController.php:141: stancl keeps it after `DB::transaction()`, after `tenancy()->central()` when no tenant was initialized before it, and after a collection's callback; the generated code's ends with the callback"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ApiaryController.php:111",
+          "evidence": "`$response`"
+        }
+      ],
+      "file": "handlers/apiary_controller.go",
+      "source": "app/Http/Controllers/ApiaryController.php:106",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ReceiveFile (storage.local.upload)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "handlers/storage.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "disk": "local",
+        "function": "receive_local"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ServeFile (storage.local)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "handlers/storage.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "disk": "local",
+        "function": "serve_local"
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "php/errors.go",
+      "source": "bootstrap/app.php:14",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\ApiaryController::openApiary",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Http/Controllers/ApiaryController.php:166",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 21,
+        "rust": "apiary_controller_open_apiary"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\ApiaryController::openFromCentral",
+      "status": "partial",
+      "reasons": [
+        "not translated: the calls of it are gaps"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry",
+          "location": "app/Http/Controllers/ApiaryController.php:141",
+          "evidence": "stancl keeps it after `DB::transaction()`, after `tenancy()->central()` when no tenant was initialized before it, and after a collection's callback; the generated code's ends with the callback"
+        }
+      ],
+      "source": "app/Http/Controllers/ApiaryController.php:135",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 0,
+        "rust": "apiary_controller_open_from_central"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\ApiaryController::openInTransaction",
+      "status": "partial",
+      "reasons": [
+        "not translated: the calls of it are gaps"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry",
+          "location": "app/Http/Controllers/ApiaryController.php:126",
+          "evidence": "stancl keeps it after `DB::transaction()`, after `tenancy()->central()` when no tenant was initialized before it, and after a collection's callback; the generated code's ends with the callback"
+        }
+      ],
+      "source": "app/Http/Controllers/ApiaryController.php:120",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 9,
+        "rust": "apiary_controller_open_in_transaction"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\ApiaryController::pick",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Http/Controllers/ApiaryController.php:151",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "rust": "apiary_controller_pick"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\ApiaryController::startRound",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Http/Controllers/ApiaryController.php:158",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "rust": "apiary_controller_start_round"
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "php/errors.go",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "call of a method that starts a tenant, where the code after it can't go on in the tenant",
+      "count": 5,
+      "first": "app/Http/Controllers/ApiaryController.php:58"
+    },
+    {
+      "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 3,
+      "first": "app/Http/Controllers/ApiaryController.php:70"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a `storage` handler",
+      "count": 2,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: config sections",
+      "count": 2,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry",
+      "count": 2,
+      "first": "app/Http/Controllers/ApiaryController.php:141"
+    },
+    {
+      "class": "not_yet",
+      "construct": "$this->openApiary()",
+      "count": 1,
+      "first": "app/Http/Controllers/ApiaryController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "call of `ApiaryController::openFromCentral()`, not translated",
+      "count": 1,
+      "first": "app/Http/Controllers/ApiaryController.php:108"
+    },
+    {
+      "class": "not_yet",
+      "construct": "call of `ApiaryController::openInTransaction()`, not translated",
+      "count": 1,
+      "first": "app/Http/Controllers/ApiaryController.php:96"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {
+      "http_forward": 1
+    },
+    "by_package": {
+      "http_forward": {
+        "stancl/tenancy": 1
+      }
+    },
+    "wired": {
+      "http_forward": 1
+    },
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

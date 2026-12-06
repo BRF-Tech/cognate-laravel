@@ -19,5 +19,5 @@ categories = ["development-tools", "web-programming"]
 # analysis (`load`, `analyze`, `render`). Cargo.lock records the commit. On the build machine
 # the URL is rewritten to a local mirror (docs/go.md, "How Phgo uses Phrust").
 [workspace.dependencies]
-phrust-gen = { git = "https://github.com/BRF-Tech/phrust", rev = "0bffa9c521615ff58086e282cfffd9618bb19541" }
+phrust-gen = { git = "https://github.com/BRF-Tech/phrust", rev = "51f264b042c9f95c1c7e7718db6a119893b8c107" }
 serde_json = "1"
