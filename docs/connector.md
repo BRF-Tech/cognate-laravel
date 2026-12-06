@@ -157,6 +157,19 @@ an alias may hide a throttle (`throttleApi()` puts one in the `api` group), so i
 target's. Two routes php-facts lists with the same label but different domains stay PHP's as well:
 the report can't tell them apart.
 
+**Routes the target's router orders differently stay PHP's.** PHP tries routes in the order they
+were registered; laravel-rust's router (matchit) tries a literal segment before a parameter and a
+parameter before a wildcard, whatever the order. When a route registered earlier has a parameter
+(or a wildcard, or an optional parameter) where a later route has a more specific segment, and
+the rest of the two can still match one path, the connector would send that path to the earlier
+route's owner while the generated app may answer it with the later route's handler. Both routes
+of such a pair are PHP's (`rust-route-order` in the table), and a placement can't move them. The
+check fails closed: a parameter is taken to match any literal, a constraint the regex engine can't
+read covers the rest of the path, methods aren't compared (the generated app looks the path up
+first and answers `405` for a method its route lacks), and a route without a domain overlaps every
+domain. The table compiler writes tables for a generated Rust app only; a generated Go app's
+ordering comes with its own routing in step B.
+
 Each route's regex is built the way Symfony's `RouteCompiler` builds it (Laravel compiles every
 route with it): a parameter's regex is its `where()` constraint, or by default "anything but `/`
 and the separator that follows the parameter"; trailing optional parameters are optional groups.

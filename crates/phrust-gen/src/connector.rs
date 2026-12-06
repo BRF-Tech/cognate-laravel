@@ -826,6 +826,28 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
         }
     }
 
+    // Pairs the target's router would order differently from PHP's (F26, #38): both stay PHP's.
+    let mut order_pinned: BTreeMap<String, String> = BTreeMap::new();
+    let shapes: Vec<Shape> = ordered.iter().map(|r| Shape::of(r)).collect();
+    for (i, a) in ordered.iter().enumerate() {
+        for (j, b) in ordered.iter().enumerate().skip(i + 1) {
+            if !order_disagrees(&shapes[i], &shapes[j]) {
+                continue;
+            }
+            let why = format!(
+                "rust-route-order (F26, #38): PHP tries `{}` before `{}`, but the {} app's router prefers the later route's more specific segment, so a path both match could reach the other handler there",
+                a.label(),
+                b.label(),
+                inputs.target
+            );
+            for r in [a, b] {
+                order_pinned
+                    .entry(route_id(&r.methods, r.domain.as_deref(), &r.uri))
+                    .or_insert_with(|| why.clone());
+            }
+        }
+    }
+
     let mut routes = Vec::new();
     let mut registered: BTreeMap<String, bool> = BTreeMap::new();
     let mut throttled: BTreeMap<String, String> = BTreeMap::new();
@@ -888,6 +910,8 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
                     "throttle unknown: these php-facts don't resolve the middleware group or alias `{name}` (no middleware_expanded), which may hold a throttle; run php-facts again"
                 )),
             )
+        } else if let Some(why) = order_pinned.get(&id) {
+            (PHP.to_owned(), Some(why.clone()))
         } else if labels.get(&label).copied().unwrap_or(0) > 1 {
             (
                 PHP.to_owned(),
@@ -946,6 +970,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             inputs.target,
             &registered,
             &throttled,
+            &order_pinned,
         )?;
     }
 
@@ -1039,6 +1064,160 @@ fn is_owner_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// One URI segment as the target's router ranks it. laravel-rust routes with matchit, which tries
+/// a literal segment before a parameter and a parameter before a wildcard, whatever the order the
+/// routes were registered in; PHP tries the routes in registration order (F26, #38).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Seg {
+    /// Text only.
+    Literal(String),
+    /// A parameter, alone or with text. laravel-rust keeps the text before the first parameter
+    /// in its pattern (`draft-{id}`), which matchit's radix tree tries before a shorter one; the
+    /// rest of the segment and every constraint is checked by the generated dispatcher, which
+    /// keeps PHP's order among the routes on one pattern.
+    Param { prefix: String },
+    /// An optional parameter, or one whose constraint may span segments (or can't be read): it may
+    /// cover every segment from here on.
+    Rest,
+}
+
+/// A route's URI and domain, as segments for [`order_disagrees`].
+#[derive(Debug, Clone)]
+struct Shape {
+    /// The domain when it is explicit and has no parameter.
+    domain: Option<String>,
+    /// A domain with a parameter overlaps any.
+    any_domain: bool,
+    segments: Vec<Seg>,
+}
+
+impl Shape {
+    fn of(r: &PhpRoute) -> Shape {
+        let uri = crate::uri::PhpUri::parse(&r.uri);
+        let mut segments = Vec::new();
+        for (i, seg) in uri.segments.iter().enumerate() {
+            if seg.iter().all(|p| matches!(p, crate::uri::Part::Text(_))) {
+                let mut text = String::new();
+                for p in seg {
+                    if let crate::uri::Part::Text(t) = p {
+                        text.push_str(t);
+                    }
+                }
+                segments.push(Seg::Literal(text));
+                continue;
+            }
+            let mut prefix = String::new();
+            let mut seen_param = false;
+            let mut rest = false;
+            for (j, p) in seg.iter().enumerate() {
+                match p {
+                    crate::uri::Part::Text(t) => {
+                        if !seen_param {
+                            prefix.push_str(t);
+                        }
+                    }
+                    crate::uri::Part::Param { optional, .. } => {
+                        seen_param = true;
+                        let req = uri.requirement(i, j, &r.wheres);
+                        let readable = regex::Regex::new(&format!("(?s)^(?:{req})$")).is_ok();
+                        if *optional || !readable || crate::uri::can_span_segments(&req) {
+                            rest = true;
+                        }
+                    }
+                }
+            }
+            if rest {
+                segments.push(Seg::Rest);
+                break;
+            }
+            segments.push(Seg::Param { prefix });
+        }
+        let domain = r.domain.as_deref().filter(|d| !d.is_empty());
+        Shape {
+            domain: domain
+                .filter(|d| !d.contains('{'))
+                .map(str::to_ascii_lowercase),
+            any_domain: domain.is_none_or(|d| d.contains('{')),
+            segments,
+        }
+    }
+}
+
+/// Whether the target's router may answer a path that both routes match with the later route `b`
+/// where PHP answers with the earlier `a`. Decided at the first segment where the two differ: two
+/// different literals never overlap; where `a`'s segment is the more specific (a literal against a
+/// parameter or a wildcard, a parameter against a wildcard, a parameter with longer static text
+/// before it) both routers take `a`'s branch first; where `b`'s may be, they disagree when the
+/// rest of the two can still match one path. Two parameters with the same text before them are
+/// one pattern position for matchit, where the generated dispatcher keeps PHP's order. Fail
+/// closed: a parameter is taken to match any literal that starts with its text, and methods
+/// aren't compared (laravel-rust looks the path up first and answers `405` for a method its route
+/// lacks).
+fn order_disagrees(a: &Shape, b: &Shape) -> bool {
+    if let (Some(da), Some(db)) = (&a.domain, &b.domain)
+        && !a.any_domain
+        && !b.any_domain
+        && da != db
+    {
+        return false;
+    }
+    let mut i = 0;
+    loop {
+        match (a.segments.get(i), b.segments.get(i)) {
+            (None, None) => return false,
+            // One route ends: only a wildcard on the other side can still match the same path.
+            // When the later route ends there, the target's router may take it first.
+            (None, Some(_)) => return false,
+            (Some(sa), None) => return matches!(sa, Seg::Rest),
+            (Some(Seg::Literal(x)), Some(Seg::Literal(y))) => {
+                if x != y {
+                    return false;
+                }
+            }
+            (Some(Seg::Rest), Some(Seg::Rest)) => return false,
+            (Some(Seg::Rest), Some(_)) => return true,
+            (Some(_), Some(Seg::Rest)) => return false,
+            (Some(Seg::Literal(_)), Some(Seg::Param { .. })) => return false,
+            (Some(Seg::Param { prefix }), Some(Seg::Literal(text))) => {
+                return text.starts_with(prefix.as_str())
+                    && rest_overlaps(&a.segments[i + 1..], &b.segments[i + 1..]);
+            }
+            (Some(Seg::Param { prefix: pa }), Some(Seg::Param { prefix: pb })) => {
+                if pa != pb {
+                    // The longer text is the more specific; texts that don't extend each other
+                    // can't match one segment.
+                    return pb.starts_with(pa.as_str())
+                        && rest_overlaps(&a.segments[i + 1..], &b.segments[i + 1..]);
+                }
+            }
+        }
+        i += 1;
+    }
+}
+
+/// Whether two routes' remaining segments can match one path: equal literals, a parameter against
+/// anything, a wildcard against everything that follows.
+fn rest_overlaps(a: &[Seg], b: &[Seg]) -> bool {
+    match (a.first(), b.first()) {
+        (None, None) => true,
+        (Some(Seg::Rest), _) | (_, Some(Seg::Rest)) => true,
+        (None, Some(_)) | (Some(_), None) => false,
+        (Some(Seg::Literal(x)), Some(Seg::Literal(y))) if x != y => false,
+        (Some(Seg::Param { prefix }), Some(Seg::Literal(text)))
+        | (Some(Seg::Literal(text)), Some(Seg::Param { prefix }))
+            if !text.starts_with(prefix.as_str()) =>
+        {
+            false
+        }
+        (Some(Seg::Param { prefix: pa }), Some(Seg::Param { prefix: pb }))
+            if !pa.starts_with(pb.as_str()) && !pb.starts_with(pa.as_str()) =>
+        {
+            false
+        }
+        _ => rest_overlaps(&a[1..], &b[1..]),
+    }
+}
+
 /// `{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "<target>"}}`.
 fn apply_placement(
     routes: &mut [Route],
@@ -1046,6 +1225,7 @@ fn apply_placement(
     target: &str,
     registered: &BTreeMap<String, bool>,
     throttled: &BTreeMap<String, String>,
+    order_pinned: &BTreeMap<String, String>,
 ) -> Result<()> {
     if placement["format"].as_str() != Some(PLACEMENT_FORMAT) {
         return Err(Error::new(format!(
@@ -1085,6 +1265,11 @@ fn apply_placement(
             if let Some(limiter) = throttled.get(id) {
                 return Err(Error::new(format!(
                     "the placement gives `{id}` to {target}, but the route is {limiter}: {target}'s limiter doesn't count in PHP's cache, so routes of that limiter in two apps would allow twice the limit; throttled routes stay PHP's"
+                )));
+            }
+            if let Some(why) = order_pinned.get(id) {
+                return Err(Error::new(format!(
+                    "the placement gives `{id}` to {target}, but {target}'s router doesn't keep PHP's order for it: {why}"
                 )));
             }
             if !registered.get(id).copied().unwrap_or(false) {
@@ -1319,6 +1504,159 @@ mod tests {
             scheme: None,
             middleware_expanded: Some(middleware.iter().map(|m| (*m).to_owned()).collect()),
         }
+    }
+
+    fn shape(label: &str, wheres_: &[(&str, &str)]) -> Shape {
+        let mut r = route(label, 0, &[]);
+        r.wheres = wheres(wheres_);
+        Shape::of(&r)
+    }
+
+    fn disagree(a: &str, b: &str) -> bool {
+        order_disagrees(&shape(a, &[]), &shape(b, &[]))
+    }
+
+    /// F26 (#38): PHP tries routes in registration order, the target's router (matchit) a literal
+    /// segment before a parameter before a wildcard.
+    #[test]
+    fn route_pairs_the_targets_router_orders_differently_are_found() {
+        // A parameter route, then a route with a literal where it has the parameter and a
+        // parameter after it: `/api/racks/spare/bottom` is the first route's in PHP.
+        assert!(disagree(
+            "GET|HEAD api/racks/{rack}/bottom",
+            "GET|HEAD api/racks/spare/{level}"
+        ));
+        // A parameter route, then a literal one: `/api/tags/fresh` is the first route's in PHP.
+        assert!(disagree(
+            "GET|HEAD api/tags/{tag}",
+            "GET|HEAD api/tags/fresh"
+        ));
+        // Methods aren't compared: the target looks the path up first, then answers 405.
+        assert!(disagree("GET|HEAD api/tags/{tag}", "POST api/tags/fresh"));
+        // A wildcard route, then a parameter route or one that ends where the wildcard starts.
+        assert!(order_disagrees(
+            &shape("GET|HEAD files/{path}", &[("path", ".*")]),
+            &shape("GET|HEAD files/{file}/meta", &[])
+        ));
+        assert!(disagree("GET|HEAD posts/{post?}", "GET|HEAD posts/new"));
+        assert!(disagree("GET|HEAD shelf/{slot?}", "GET|HEAD shelf"));
+        // A bare parameter, then one with static text before it in the same segment.
+        assert!(disagree("GET|HEAD v/{any}", "GET|HEAD v/draft-{id}"));
+        // A constraint the target's regex engine can't read is taken to cover the rest.
+        assert!(order_disagrees(
+            &shape("GET|HEAD docs/{page}", &[("page", "(?=x)[a-z]+")]),
+            &shape("GET|HEAD docs/index", &[])
+        ));
+        // No domain overlaps every domain, a domain with a parameter overlaps any.
+        let mut on_shop = route("GET|HEAD tags/fresh", 1, &[]);
+        on_shop.domain = Some("shop.test".to_owned());
+        assert!(order_disagrees(
+            &shape("GET|HEAD tags/{tag}", &[]),
+            &Shape::of(&on_shop)
+        ));
+        let mut on_any = route("GET|HEAD tags/{tag}", 0, &[]);
+        on_any.domain = Some("{account}.shop.test".to_owned());
+        assert!(order_disagrees(&Shape::of(&on_any), &Shape::of(&on_shop)));
+    }
+
+    #[test]
+    fn route_pairs_both_routers_order_alike_are_left_alone() {
+        // The literal first: both routers take it first.
+        assert!(!disagree(
+            "GET|HEAD api/tags/fresh",
+            "GET|HEAD api/tags/{tag}"
+        ));
+        // The first differing segment is a literal in the earlier route: both take its branch.
+        assert!(!disagree("GET|HEAD a/{x}", "GET|HEAD {y}/b"));
+        // Two different literals never match one path.
+        assert!(!disagree("GET|HEAD tags/{tag}/x", "GET|HEAD labels/fresh"));
+        // A parameter against a literal, but the rest can't match one path.
+        assert!(!disagree(
+            "GET|HEAD racks/{rack}/top",
+            "GET|HEAD racks/spare/bottom"
+        ));
+        // Different lengths, no wildcard.
+        assert!(!disagree(
+            "GET|HEAD tags/{tag}",
+            "GET|HEAD tags/fresh/today"
+        ));
+        // Equal shapes (the generator's dispatchers keep PHP's order there).
+        assert!(!disagree("GET|HEAD tags/{tag}", "POST tags/{label}"));
+        // A parameter before a wildcard, static text before a bare parameter.
+        assert!(!order_disagrees(
+            &shape("GET|HEAD files/{file}/meta", &[]),
+            &shape("GET|HEAD files/{path}", &[("path", ".*")])
+        ));
+        assert!(!disagree("GET|HEAD v/draft-{id}", "GET|HEAD v/{any}"));
+        // Two parameters with the same text before them: one pattern position, where the
+        // generated dispatcher keeps PHP's order, constraints and all.
+        assert!(!order_disagrees(
+            &shape("GET|HEAD people/{id}", &[("id", "[0-9]+")]),
+            &shape("GET|HEAD people/{name}", &[])
+        ));
+        assert!(!disagree(
+            "GET|HEAD files/{name}.{ext}",
+            "GET|HEAD files/{file}"
+        ));
+        // A literal the parameter's text can't start, texts that don't extend each other.
+        assert!(!disagree("GET|HEAD v/draft-{id}", "GET|HEAD v/final"));
+        assert!(!disagree("GET|HEAD v/draft-{id}", "GET|HEAD v/final-{id}"));
+        // Two different explicit domains.
+        let mut a = route("GET|HEAD tags/{tag}", 0, &[]);
+        a.domain = Some("shop.test".to_owned());
+        let mut b = route("GET|HEAD tags/fresh", 1, &[]);
+        b.domain = Some("blog.test".to_owned());
+        assert!(!order_disagrees(&Shape::of(&a), &Shape::of(&b)));
+    }
+
+    #[test]
+    fn both_routes_of_such_a_pair_stay_php_s_and_a_placement_cant_move_them() {
+        let routes = vec![
+            route("GET|HEAD api/tags/{tag}", 0, &["api"]),
+            route("GET|HEAD api/tags/fresh", 1, &["api"]),
+            route("GET|HEAD api/racks/fresh", 2, &["api"]),
+            route("GET|HEAD api/racks/{rack}", 3, &["api"]),
+        ];
+        let report = report(&[
+            ("GET|HEAD api/tags/{tag}", "generated", "translated"),
+            ("GET|HEAD api/tags/fresh", "generated", "translated"),
+            ("GET|HEAD api/racks/fresh", "generated", "translated"),
+            ("GET|HEAD api/racks/{rack}", "generated", "translated"),
+        ]);
+        let run = |placement: Option<&Value>| {
+            table(&Inputs {
+                routes: &routes,
+                report: &report,
+                target: "rust",
+                forward: &[],
+                placement,
+            })
+        };
+        let t = run(None).unwrap();
+        assert_eq!(
+            owners(&t),
+            vec![
+                ("GET|HEAD api/tags/{tag}", PHP),
+                ("GET|HEAD api/tags/fresh", PHP),
+                ("GET|HEAD api/racks/fresh", "rust"),
+                ("GET|HEAD api/racks/{rack}", "rust"),
+            ]
+        );
+        for r in &t.routes[..2] {
+            assert!(
+                r.why
+                    .iter()
+                    .any(|w| w.starts_with("rust-route-order (F26, #38)")),
+                "{:?}",
+                r.why
+            );
+        }
+        let placement = serde_json::json!({
+            "format": PLACEMENT_FORMAT,
+            "routes": {"GET|HEAD api/tags/fresh": "rust"},
+        });
+        let error = run(Some(&placement)).unwrap_err().to_string();
+        assert!(error.contains("doesn't keep PHP's order"), "{error}");
     }
 
     fn owners(t: &Table) -> Vec<(&str, &str)> {
