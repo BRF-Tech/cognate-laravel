@@ -12,8 +12,8 @@ use phrust_gen::{Options, SchemaSource};
 
 /// Phrust's fixtures the Laravel Go target is checked on: the first six since the start, then
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
-/// Phrust F7 (a tenant one of the app's functions starts) and of what the app's own functions
-/// return to a handler.
+/// Phrust F7 (a tenant one of the app's functions starts), of what the app's own functions
+/// return to a handler, and of Phrust F13 (values PHP binds in its own way).
 const FIXTURES: &[&str] = &[
     "diff-app",
     "translate-app",
@@ -26,11 +26,12 @@ const FIXTURES: &[&str] = &[
     "events-app",
     "apiary-app",
     "herbarium-app",
+    "kiln-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Phrust's `php/tests/fixtures/<name>`
 /// (the differential test's), not `crates/phrust-gen/tests/fixtures/<name>/app`.
-const PHP_APPS: &[&str] = &["diff-app", "apiary-app", "herbarium-app"];
+const PHP_APPS: &[&str] = &["diff-app", "apiary-app", "herbarium-app", "kiln-app"];
 
 /// The checkout Phrust's fixtures are read from: this repository (two levels above this crate),
 /// unless `PHGO_PHRUST_DIR` names another one.
