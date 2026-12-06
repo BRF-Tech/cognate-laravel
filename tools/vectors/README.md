@@ -1,0 +1,55 @@
+# tools/vectors
+
+`generate.py` writes the shared test vectors that the PHP, Rust and Go suites check their
+implementations against:
+
+| File | Read by |
+|---|---|
+| `php/tests/fixtures/bridge-vectors.json` | `examples/medialibrary/php/tests/Feature/SignerVectorTest.php`, `crates/phrust/src/protocol.rs`, `go/bridge/protocol_test.go` |
+| `php/tests/fixtures/connector-vectors.json` | `examples/medialibrary/php/tests/Feature/ConnectorVectorTest.php`, `crates/phrust-gen/src/connector.rs`, `crates/phrust/src/protocol.rs`, `go/connector/vectors_test.go` |
+
+## Why it is separate
+
+The generator uses only Python's standard library (`hmac`, `hashlib`, `base64`, `json`) and
+shares no code with the PHP, Rust or Go implementations. It computes every signature from the
+formats the docs describe ([docs/bridge.md](../../docs/bridge.md), "Signing";
+[docs/connector.md](../../docs/connector.md)), so an implementation that gets a format wrong can't
+also put the mistake into the values it is tested against. Every key, nonce and timestamp in it is
+a public test value: `APP_KEY` is the bytes `0x00..0x1f`, the previous key the bytes `0x20..0x3f`,
+the nonce `00112233445566778899aabbccddeeff`, the timestamp `1764669600`.
+
+## What the files hold
+
+`bridge-vectors.json` (protocol `phrust.bridge/1`):
+
+- `app_key`, `derived_key` (HMAC-SHA256 of `phrust-bridge/v1` under the key bytes), `nonce`,
+  `timestamp`;
+- `request`, `response`, `forward` (with its envelope as canonical JSON and as base64url),
+  `forward_response`, `download` (with its metadata header), `callback`, `callback_response`: each
+  message's inputs and its signature under the derived key;
+- `peer`: the keys of the `laravel-go` and `laravel-rust` audiences (HMAC-SHA256 of
+  `phrust-bridge/v1/peer/<audience>`) and, under each, the signatures of the same messages plus a
+  call body with a scope, as a Rust or Go host receives it.
+
+`connector-vectors.json`:
+
+- `signing`: a routing table (`cognate.routes/1`) as canonical JSON, its digest, its signature
+  under the current and the previous key, the signed table, and two directives (a flash reroute
+  signed with the `laravel-rust` peer key, a route mismatch signed with the bridge key), each with
+  its JSON, its `X-Cognate-Directive` value and its signature;
+- `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks
+  last) and requests. The routes and requests, and the route each request matches, are written by
+  hand from Laravel 13's router rules, not computed: the PHP suite checks every `route` against
+  Laravel's own router (also as a `route:cache` collection), the Rust suite every `compiled`
+  against the table compiler, the Go suite every `connector` against the connector's matcher.
+
+## Regenerating
+
+```
+python3 tools/vectors/generate.py            # check: both files are what it writes (exit 1 if not)
+python3 tools/vectors/generate.py --write    # write both files
+```
+
+A vector changes only when this script changes; read the diff of the JSON before committing it.
+`cargo test` runs the check (`crates/phrust/tests/vectors_generated.rs`), so a vector file that
+differs from what the script writes fails the workspace tests.
