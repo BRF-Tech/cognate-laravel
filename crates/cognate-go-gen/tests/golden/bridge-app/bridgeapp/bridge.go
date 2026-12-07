@@ -20,10 +20,15 @@ import (
 // Client is the bridge's client, nil until Setup ran.
 var Client *bridge.Client
 
+// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's
+// reroute).
+var appKey string
+
 // Setup builds the client from the environment; a configuration the client refuses stops the
 // app from starting.
 func Setup(env *config.Env) {
-	client, err := bridge.New(bridge.ConfigFrom(env), env.String("APP_KEY", ""))
+	appKey = env.String("APP_KEY", "")
+	client, err := bridge.New(bridge.ConfigFrom(env), appKey)
 	if err != nil {
 		panic("bridge: " + err.Error())
 	}

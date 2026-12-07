@@ -28,6 +28,7 @@ import (
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
+	php.FlashReaders = routes.FlashReaders
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
 	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
