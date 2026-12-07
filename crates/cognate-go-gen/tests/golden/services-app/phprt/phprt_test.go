@@ -6,6 +6,7 @@ package phprt
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -160,6 +161,68 @@ func TestComparisonsFollowPHP8(t *testing.T) {
 	for _, c := range cases {
 		if got := LooseEq(c.a, c.b); got != c.eq {
 			t.Errorf("%v == %v: %v, want %v", c.a, c.b, got, c.eq)
+		}
+	}
+}
+
+// An int parameter without strict_types takes a numeric string or a float only when its number
+// fits an int (zend_parse_arg_long_weak); anything else is PHP's TypeError. The values PHP 8.4.28
+// gives (a string with a fraction converts with a deprecation; it isn't in this table).
+func TestCoerceIntTakesOnlyWhatFitsLikePHP(t *testing.T) {
+	cases := []struct {
+		in   Value
+		want int64
+		ok   bool
+	}{
+		{"12", 12, true},
+		{" 12 ", 12, true},
+		{"\t\n 42", 42, true},
+		{"+7", 7, true},
+		{"12.", 12, true},
+		{"-12.", -12, true},
+		{"1e3", 1000, true},
+		{"1.5e3", 1500, true},
+		{"-4.9e1", -49, true},
+		{"0000000000000000000001", 1, true},
+		{"9223372036854775807", math.MaxInt64, true},
+		{"9223372036854775808", 0, false},
+		{"-9223372036854775808", math.MinInt64, true},
+		// Read as a float, which rounds to -2^63 and so fits.
+		{"-9223372036854775809", math.MinInt64, true},
+		{"1e19", 0, false},
+		{"-1e19", 0, false},
+		{"1e30", 0, false},
+		{"-1e30", 0, false},
+		{"9.2233720368547758e18", 0, false},
+		{"-9.2233720368547758e18", math.MinInt64, true},
+		{"1e1000", 0, false},
+		{"-1e1000", 0, false},
+		{"12abc", 0, false},
+		{" 1e5abc", 0, false},
+		{"99999999999999999999abc", 0, false},
+		{"0x1A", 0, false},
+		{"1_000", 0, false},
+		{"1e", 0, false},
+		{"abc", 0, false},
+		{"", 0, false},
+		{"-", 0, false},
+		{".", 0, false},
+		{3.0, 3, true},
+		{1e30, 0, false},
+		{-1e30, 0, false},
+		{9.223372036854775808e18, 0, false},
+		{-9.223372036854775808e18, math.MinInt64, true},
+		{math.Inf(1), 0, false},
+		{math.NaN(), 0, false},
+	}
+	for _, c := range cases {
+		got, err := Catch(func() int64 { return CoerceInt(c.in) })
+		var e *php.Exception
+		switch {
+		case c.ok && (err != nil || got != c.want):
+			t.Errorf("CoerceInt(%#v) = %d, %v; want %d", c.in, got, err, c.want)
+		case !c.ok && (!errors.As(err, &e) || !e.InstanceOf("TypeError")):
+			t.Errorf("CoerceInt(%#v) = %d, %v; want a TypeError", c.in, got, err)
 		}
 	}
 }

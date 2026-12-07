@@ -181,6 +181,191 @@ fn integers_follow_php() {
     assert!(matches!(hexdec(&s("zz10")), Value::Int(16)));
 }
 
+/// PHP 8.4's `(int)` of a string (`zval_get_long`): a number that doesn't fit an int saturates
+/// to the nearest end, written as an integer or as a float (`zend_dval_to_lval_cap`); an infinite
+/// one is 0. `int_casts_match_php` checks the table against PHP itself.
+const INT_CASTS: &[(&str, i64)] = &[
+    ("9223372036854775807", i64::MAX),
+    ("9223372036854775808", i64::MAX),
+    ("-9223372036854775808", i64::MIN),
+    ("-9223372036854775809", i64::MIN),
+    ("99999999999999999999abc", i64::MAX),
+    ("1e19", i64::MAX),
+    ("-1e19", i64::MIN),
+    ("1e30", i64::MAX),
+    ("-1e30", i64::MIN),
+    ("-1e19abc", i64::MIN),
+    ("9.2233720368547758e18", i64::MAX),
+    ("-9.2233720368547758e18", i64::MIN),
+    ("1e1000", 0),
+    ("-1e1000", 0),
+    (" 42 ", 42),
+    ("\t\n 42", 42),
+    ("-0.5", 0),
+    ("4.9", 4),
+    ("-4.9e1", -49),
+    ("12.", 12),
+    ("-12.", -12),
+    (".5", 0),
+    ("1e3", 1000),
+    ("1.5e3", 1500),
+    (" 1e5abc", 100_000),
+    ("12abc", 12),
+    ("0x1A", 0),
+    ("1_000", 1),
+    ("1e", 1),
+    ("abc", 0),
+    ("", 0),
+    ("+7", 7),
+    ("-", 0),
+    (".", 0),
+    ("0000000000000000000001", 1),
+];
+
+/// An `int` parameter without `strict_types`, given a string (`zend_parse_arg_long_weak`): a
+/// numeric string whose number fits an int; anything else is PHP's `TypeError` (`None`), an
+/// integer or a float that doesn't fit included. (A string with a fraction converts with a
+/// deprecation; it isn't in this table.)
+const INT_PARAMS: &[(&str, Option<i64>)] = &[
+    ("12", Some(12)),
+    (" 12 ", Some(12)),
+    ("\t\n 42", Some(42)),
+    ("+7", Some(7)),
+    ("12.", Some(12)),
+    ("-12.", Some(-12)),
+    ("1e3", Some(1000)),
+    ("1.5e3", Some(1500)),
+    ("-4.9e1", Some(-49)),
+    ("0000000000000000000001", Some(1)),
+    ("9223372036854775807", Some(i64::MAX)),
+    ("9223372036854775808", None),
+    ("-9223372036854775808", Some(i64::MIN)),
+    // Read as a float, which rounds to -2^63 and so fits.
+    ("-9223372036854775809", Some(i64::MIN)),
+    ("1e19", None),
+    ("-1e19", None),
+    ("1e30", None),
+    ("-1e30", None),
+    ("9.2233720368547758e18", None),
+    ("-9.2233720368547758e18", Some(i64::MIN)),
+    ("1e1000", None),
+    ("-1e1000", None),
+    ("12abc", None),
+    (" 1e5abc", None),
+    ("99999999999999999999abc", None),
+    ("0x1A", None),
+    ("1_000", None),
+    ("1e", None),
+    ("abc", None),
+    ("", None),
+    ("-", None),
+    (".", None),
+];
+
+#[test]
+fn int_casts_and_int_parameters_follow_php() {
+    for &(text, want) in INT_CASTS {
+        assert_eq!(php_rt::to_int(&Value::from(text)), want, "(int) {text:?}");
+    }
+    let param = |v: Value| php_rt::coerce_int(v).map_err(|e| e.class);
+    for &(text, want) in INT_PARAMS {
+        match want {
+            Some(n) => assert_eq!(param(Value::from(text)), Ok(n), "int parameter {text:?}"),
+            None => assert_eq!(
+                param(Value::from(text)),
+                Err("TypeError".to_owned()),
+                "int parameter {text:?}"
+            ),
+        }
+    }
+    // A float into an int parameter: it has to fit an int too.
+    for (f, want) in [
+        (3.0, Some(3)),
+        (1e30, None),
+        (-1e30, None),
+        (9.223_372_036_854_776e18, None),
+        (-9.223_372_036_854_776e18, Some(i64::MIN)),
+        (f64::INFINITY, None),
+        (f64::NAN, None),
+    ] {
+        let got = param(Value::Float(f));
+        match want {
+            Some(n) => assert_eq!(got, Ok(n), "int parameter {f:e}"),
+            None => assert_eq!(got, Err("TypeError".to_owned()), "int parameter {f:e}"),
+        }
+    }
+}
+
+#[test]
+fn int_casts_match_php() {
+    if !Command::new("php")
+        .arg("-v")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+    {
+        eprintln!("php isn't installed: skipped");
+        return;
+    }
+    let cases = serde_json::json!({
+        "casts": INT_CASTS.iter().map(|(text, _)| *text).collect::<Vec<_>>(),
+        "params": INT_PARAMS.iter().map(|(text, _)| *text).collect::<Vec<_>>(),
+    });
+    // No strict_types: the parameter converts in PHP's weak mode.
+    let script = r#"<?php
+$cases = json_decode(file_get_contents($argv[1]), true);
+$param = static fn (int $x): int => $x;
+foreach ($cases['casts'] as $text) {
+    echo (int) $text, "\n";
+}
+foreach ($cases['params'] as $text) {
+    try {
+        echo $param($text), "\n";
+    } catch (\TypeError) {
+        echo "TypeError\n";
+    }
+}
+"#;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ints.php");
+    let data = dir.path().join("ints.json");
+    std::fs::write(&path, script).unwrap();
+    std::fs::write(&data, cases.to_string()).unwrap();
+    let out = Command::new("php")
+        .arg("-d")
+        .arg("display_errors=stderr")
+        .arg(&path)
+        .arg(&data)
+        .output()
+        .expect("php");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let php = String::from_utf8_lossy(&out.stdout);
+    let want: Vec<String> = INT_CASTS
+        .iter()
+        .map(|(_, n)| n.to_string())
+        .chain(
+            INT_PARAMS
+                .iter()
+                .map(|(_, n)| n.map_or_else(|| "TypeError".to_owned(), |n| n.to_string())),
+        )
+        .collect();
+    let got: Vec<&str> = php.lines().collect();
+    assert_eq!(got.len(), want.len());
+    let texts = INT_CASTS.iter().map(|(t, _)| format!("(int) {t:?}")).chain(
+        INT_PARAMS
+            .iter()
+            .map(|(t, _)| format!("int parameter {t:?}")),
+    );
+    for ((text, got), want) in texts.zip(got).zip(&want) {
+        assert_eq!(got, want, "{text}: PHP and the table differ");
+    }
+}
+
 #[test]
 fn mt_rand_is_phps() {
     php_rt::mt_srand(42, php_rt::MT_RAND_MT19937);

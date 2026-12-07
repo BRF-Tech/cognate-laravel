@@ -1866,6 +1866,8 @@ mod tests {
 
     #[test]
     fn int_casts_like_php() {
+        // PHP 8.4's (int) of each string: a number that doesn't fit an int saturates to the
+        // nearest end, written as an integer or as a float; an infinite one is 0.
         for (text, want) in [
             ("42", 42),
             ("  42abc", 42),
@@ -1876,7 +1878,34 @@ mod tests {
             ("", 0),
             ("+7", 7),
             (".5", 0),
+            ("9223372036854775807", i64::MAX),
             ("9223372036854775808", i64::MAX),
+            ("-9223372036854775808", i64::MIN),
+            ("-9223372036854775809", i64::MIN),
+            ("99999999999999999999abc", i64::MAX),
+            ("1e19", i64::MAX),
+            ("-1e19", i64::MIN),
+            ("1e30", i64::MAX),
+            ("-1e30", i64::MIN),
+            ("-1e19abc", i64::MIN),
+            ("9.2233720368547758e18", i64::MAX),
+            ("-9.2233720368547758e18", i64::MIN),
+            ("1e1000", 0),
+            ("-1e1000", 0),
+            (" 42 ", 42),
+            ("\t\n 42", 42),
+            ("-0.5", 0),
+            ("12.", 12),
+            ("-12.", -12),
+            ("1.5e3", 1500),
+            (" 1e5abc", 100_000),
+            ("12abc", 12),
+            ("0x1A", 0),
+            ("1_000", 1),
+            ("1e", 1),
+            ("-", 0),
+            (".", 0),
+            ("0000000000000000000001", 1),
         ] {
             assert_eq!(json_int(Value::String(text.into())), want, "{text}");
         }
@@ -1999,6 +2028,9 @@ mod tests {
         assert_eq!(super::input_integer(Some(json!(" 12abc")), 7), 12);
         assert_eq!(super::input_integer(Some(json!("1e3")), 7), 1000);
         assert_eq!(super::input_integer(Some(json!("-4.9")), 7), -4);
+        assert_eq!(super::input_integer(Some(json!("-1e30")), 7), i64::MIN);
+        assert_eq!(super::input_integer(Some(json!("1e30")), 7), i64::MAX);
+        assert_eq!(super::input_integer(Some(json!("12.")), 7), 12);
         assert_eq!(super::input_integer(Some(json!([null])), 7), 1);
         assert_eq!(super::input_integer(Some(json!(2.7)), 7), 2);
         assert_eq!(super::input_integer(Some(json!(true)), 7), 1);
