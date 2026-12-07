@@ -16,9 +16,10 @@ import (
 // session config both apps build PHP's cookies from.
 //
 // ID is the session's ID (a new one when the request had none, or one PHP refuses: Started is
-// then true). Token is the session's CSRF token (`_token`). XSRF says the web group's
-// PreventRequestForgery adds the XSRF-TOKEN cookie (its shouldAddXsrfTokenCookie). With a
-// null session driver PHP has no session: Config is nil, ID and Token are empty (null).
+// then true). Token is the session's CSRF token (`_token`). XSRF says the web group's CSRF
+// middleware (Laravel 13's PreventRequestForgery, Laravel 12's ValidateCsrfToken or
+// VerifyCsrfToken) adds the XSRF-TOKEN cookie (its shouldAddXsrfTokenCookie). With a null
+// session driver PHP has no session: Config is nil, ID and Token are empty (null).
 //
 // FlashConsumed says the session held a flash for this request (`_flash.old` not empty), which
 // the touch aged as PHP's own save does: a page that may show it can't (no session value leaves

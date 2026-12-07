@@ -6,7 +6,6 @@ namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\CookieSessionHandler;
 use Illuminate\Session\SessionManager;
 use Throwable;
@@ -54,6 +53,18 @@ use Throwable;
  */
 final class SessionToucher
 {
+    /**
+     * The `web` group's CSRF middleware under each Laravel version's name: Laravel 13's
+     * `PreventRequestForgery` (its old names `ValidateCsrfToken` and `VerifyCsrfToken` extend it),
+     * Laravel 12's `ValidateCsrfToken` and `VerifyCsrfToken`. Named as text: a class the installed
+     * version doesn't have is never loaded.
+     */
+    private const CSRF_MIDDLEWARE = [
+        'Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery',
+        'Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken',
+        'Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken',
+    ];
+
     public function __construct(
         private readonly Container $app,
         private readonly Config $config,
@@ -165,10 +176,12 @@ final class SessionToucher
     }
 
     /**
-     * Whether the `web` group's CSRF middleware (`PreventRequestForgery`, or the app's subclass of
-     * it, such as `VerifyCsrfToken`) adds the `XSRF-TOKEN` cookie to a response that passed it
-     * (`shouldAddXsrfTokenCookie()`, `:203-210`: not with `originOnly`, not when the app's subclass
-     * sets `$addHttpCookie` to false). False when the group has none.
+     * Whether the `web` group's CSRF middleware (any of [`self::CSRF_MIDDLEWARE`], or the app's
+     * subclass of one) adds the `XSRF-TOKEN` cookie to a response that passed it: its
+     * `shouldAddXsrfTokenCookie()` (Laravel 13 `PreventRequestForgery.php:203-210`: not with
+     * `originOnly`, not when the app's subclass sets `$addHttpCookie` to false; Laravel 12
+     * `VerifyCsrfToken::shouldAddXsrfTokenCookie()`: `$addHttpCookie`). False when the group has
+     * none.
      */
     private function addsXsrfCookie(): bool
     {
@@ -179,13 +192,27 @@ final class SessionToucher
         }
         foreach ((array) ($groups['web'] ?? []) as $entry) {
             $class = is_string($entry) ? explode(':', $entry, 2)[0] : null;
-            if ($class === null || ! class_exists($class) || ! is_a($class, PreventRequestForgery::class, true)) {
+            if ($class === null || ! class_exists($class) || ! self::isCsrfMiddleware($class)) {
                 continue;
             }
-            /** @var PreventRequestForgery $middleware */
             $middleware = $this->app->make($class);
 
-            return (bool) $middleware->shouldAddXsrfTokenCookie();
+            return method_exists($middleware, 'shouldAddXsrfTokenCookie')
+                && (bool) $middleware->shouldAddXsrfTokenCookie();
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a class is one of the installed version's CSRF middleware or a subclass of one.
+     */
+    private static function isCsrfMiddleware(string $class): bool
+    {
+        foreach (self::CSRF_MIDDLEWARE as $csrf) {
+            if (class_exists($csrf) && is_a($class, $csrf, true)) {
+                return true;
+            }
         }
 
         return false;
