@@ -573,7 +573,7 @@ func TestSessionTouch(t *testing.T) {
 
 	route := "desk.remember"
 	previous := &PreviousURL{URL: "http://localhost/desk/remember/ada", Route: &route}
-	touched, err := client.SessionTouch(ctx, ParseCookies("php_session=enc; other=1"), previous)
+	touched, err := client.SessionTouch(ctx, ParseCookies("php_session=enc; other=1"), previous, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -601,7 +601,7 @@ func TestSessionTouch(t *testing.T) {
 	}
 
 	// A visitor without cookies still gets a session: PHP starts one.
-	if _, err := client.SessionTouch(ctx, nil, nil); err != nil {
+	if _, err := client.SessionTouch(ctx, nil, nil, false); err != nil {
 		t.Error(err)
 	}
 	if got := string(s.seen()[1].Body); got != `{"cookies":{},"previous":null}` {
@@ -610,7 +610,7 @@ func TestSessionTouch(t *testing.T) {
 
 	// A null driver: no session, nothing to check (the PHP side's answer, SessionToucher.php:65).
 	set(http.StatusOK, `{"id":null,"token":null,"started":false,"config":null,"xsrf":false}`)
-	if touched, err := client.SessionTouch(ctx, nil, nil); err != nil || touched.Config != nil || touched.ID != "" || touched.Token != "" {
+	if touched, err := client.SessionTouch(ctx, nil, nil, false); err != nil || touched.Config != nil || touched.ID != "" || touched.Token != "" {
 		t.Errorf("null driver %+v %v", touched, err)
 	}
 
@@ -622,7 +622,40 @@ func TestSessionTouch(t *testing.T) {
 		`[]`,
 	} {
 		set(http.StatusOK, bad)
-		if _, err := client.SessionTouch(ctx, nil, nil); !isInvalid(err, "") {
+		if _, err := client.SessionTouch(ctx, nil, nil, false); !isInvalid(err, "") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+
+	// PHP's flash: an aged one is reported; a peek sends peek_flash and a pending flash comes
+	// alone (Rust's a_pending_flash_comes_alone).
+	consumed := strings.Replace(sessionTouchAnswer, `"xsrf":true}`, `"xsrf":true,"flash_consumed":true,"flash_pending":false}`, 1)
+	set(http.StatusOK, consumed)
+	if touched, err := client.SessionTouch(ctx, nil, nil, false); err != nil || !touched.FlashConsumed || touched.FlashPending {
+		t.Errorf("an aged flash: %+v %v", touched, err)
+	}
+	if touched, err := client.SessionTouch(ctx, nil, nil, false); err != nil || touched.FlashPending {
+		t.Errorf("an answer from before the field: %+v %v", touched, err)
+	}
+	pending := `{"id":null,"token":null,"started":false,"config":null,"xsrf":false,"flash_consumed":false,"flash_pending":true}`
+	set(http.StatusOK, pending)
+	n := len(s.seen())
+	touched, err = client.SessionTouch(ctx, ParseCookies("php_session=enc"), nil, true)
+	if err != nil || !touched.FlashPending || touched.Config != nil || touched.ID != "" {
+		t.Errorf("a pending flash: %+v %v", touched, err)
+	}
+	if got := string(s.seen()[n].Body); got != `{"cookies":{"php_session":"enc"},"previous":null,"peek_flash":true}` {
+		t.Errorf("a peek's body %s", got)
+	}
+	for _, bad := range []string{
+		`{"id":"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd","token":"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCd","config":null,"flash_pending":true}`,
+		`{"id":null,"token":null,"config":null,"started":true,"flash_pending":true}`,
+		`{"id":null,"token":null,"config":null,"flash_consumed":true,"flash_pending":true}`,
+		`{"id":null,"token":null,"config":null,"xsrf":true,"flash_pending":true}`,
+		`{"id":null,"token":null,"config":{"cookie":"php_session","lifetime":120},"flash_pending":true}`,
+	} {
+		set(http.StatusOK, bad)
+		if _, err := client.SessionTouch(ctx, nil, nil, true); !isInvalid(err, "pending flash") {
 			t.Errorf("%s: %v", bad, err)
 		}
 	}
@@ -630,7 +663,7 @@ func TestSessionTouch(t *testing.T) {
 	// Never repeated, since a timeout may mean PHP saved the session.
 	set(http.StatusServiceUnavailable, "")
 	before := len(s.seen())
-	if _, err := client.SessionTouch(ctx, nil, nil); Status(err) != 503 {
+	if _, err := client.SessionTouch(ctx, nil, nil, false); Status(err) != 503 {
 		t.Errorf("%v", err)
 	}
 	if len(s.seen()) != before+1 {

@@ -7,9 +7,9 @@ import (
 )
 
 // The session/touch call (php/src/Bridge/SessionToucher.php): everything about its
-// JSON is in this file. Input `{"cookies": {..}, "previous": null | {"url", "route"}}`;
-// answer `{"id", "token", "started", "config", "xsrf"}`, config null without a session
-// driver.
+// JSON is in this file. Input `{"cookies": {..}, "previous": null | {"url", "route"},
+// "peek_flash"?: true}`; answer `{"id", "token", "started", "config", "xsrf", "flash_consumed",
+// "flash_pending"}`, config null without a session driver and with a pending flash.
 
 // SessionTouched is session/touch's answer: the PHP session the browser's cookies name, as
 // Laravel's StartSession leaves it after starting and saving it for one request, and the
@@ -19,12 +19,20 @@ import (
 // then true). Token is the session's CSRF token (`_token`). XSRF says the web group's
 // PreventRequestForgery adds the XSRF-TOKEN cookie (its shouldAddXsrfTokenCookie). With a
 // null session driver PHP has no session: Config is nil, ID and Token are empty (null).
+//
+// FlashConsumed says the session held a flash for this request (`_flash.old` not empty), which
+// the touch aged as PHP's own save does: a page that may show it can't (no session value leaves
+// PHP), and fails closed. FlashPending says a peek found a flash for this request and left the
+// session as it was: PHP must answer the request; it comes alone (no ID, token, config, nothing
+// started, no XSRF, nothing consumed).
 type SessionTouched struct {
-	ID      string         `json:"id"`
-	Token   string         `json:"token"`
-	Started bool           `json:"started"`
-	Config  *SessionConfig `json:"config"`
-	XSRF    bool           `json:"xsrf"`
+	ID            string         `json:"id"`
+	Token         string         `json:"token"`
+	Started       bool           `json:"started"`
+	Config        *SessionConfig `json:"config"`
+	XSRF          bool           `json:"xsrf"`
+	FlashConsumed bool           `json:"flash_consumed"`
+	FlashPending  bool           `json:"flash_pending"`
 }
 
 // SessionConfig is the PHP app's config('session') as its cookies read it. A null in PHP is
@@ -50,8 +58,9 @@ type PreviousURL struct {
 }
 
 type sessionTouchBody struct {
-	Cookies  map[string]string `json:"cookies"`
-	Previous *PreviousURL      `json:"previous"`
+	Cookies   map[string]string `json:"cookies"`
+	Previous  *PreviousURL      `json:"previous"`
+	PeekFlash bool              `json:"peek_flash,omitempty"`
 }
 
 // SessionTouch starts and saves the PHP session the browser's cookies name (POST
@@ -59,13 +68,16 @@ type sessionTouchBody struct {
 // kept, a missing or refused one replaced by a new session. The cookies are picked as for
 // [Client.AuthUser]; inside Laravel Go's web group they may be the values its EncryptCookies
 // decrypted. previous is the URL PHP would store as the session's previous one (nil: none).
-// A touch is never repeated, since a timeout may mean PHP saved the session.
-func (c *Client) SessionTouch(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL) (*SessionTouched, error) {
+// With peek (a request the connector holds whole, on a route that may show PHP's flash) a flash
+// pending for this request is left in the session untouched and the answer says FlashPending;
+// without a flash a peek is a plain touch. A touch is never repeated, since a timeout may mean
+// PHP saved the session.
+func (c *Client) SessionTouch(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL, peek bool) (*SessionTouched, error) {
 	session, err := c.SessionCookieName(ctx)
 	if err != nil {
 		return nil, err
 	}
-	body, err := marshal(sessionTouchBody{Cookies: PhpCookies(cookies, session), Previous: previous})
+	body, err := marshal(sessionTouchBody{Cookies: PhpCookies(cookies, session), Previous: previous, PeekFlash: peek})
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session touch: " + err.Error()}
 	}
@@ -77,6 +89,14 @@ func (c *Client) SessionTouch(ctx context.Context, cookies []*http.Cookie, previ
 	var touched SessionTouched
 	if err := json.Unmarshal(result.result, &touched); err != nil {
 		return nil, &InvalidResponseError{Reason: "the session touch's answer isn't valid: " + err.Error()}
+	}
+	if touched.FlashPending {
+		// A pending flash comes alone: PHP left the session as it was.
+		if touched.Config != nil || touched.ID != "" || touched.Token != "" || touched.Started || touched.XSRF || touched.FlashConsumed {
+			return nil, &InvalidResponseError{Reason: "the session touch's answer has a pending flash and a session"}
+		}
+
+		return &touched, nil
 	}
 	if touched.Config == nil {
 		// PHP has no session (a null driver): no ID, no token, no cookies.
