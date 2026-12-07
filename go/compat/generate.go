@@ -19,14 +19,14 @@ import (
 
 // GenerateOptions are the inputs of [Generate].
 type GenerateOptions struct {
-	// Keys are the test-only keys (Phrust's compat/keys.json).
+	// Keys are the test-only keys (Cognate's compat/keys.json).
 	Keys Keys
 	// Logger receives the kit app's warnings; nil discards them.
 	Logger *slog.Logger
 }
 
 // Generate writes the Laravel Go fixtures into out (normally compat/fixtures/go), in the layout
-// of Phrust's compat/fixtures/rust: encryption.json, cookies.json, hashing.json, sessions.json
+// of Cognate's compat/fixtures/rust: encryption.json, cookies.json, hashing.json, sessions.json
 // and the session files under sessions/. Every value comes from Laravel Go's own API: crypt.New
 // and the application-level crypt functions, hash.Make, and requests through the web middleware
 // group of the kit's app (EncryptCookies, StartSession with the file driver, auth.Session), whose
@@ -76,7 +76,7 @@ type generator struct {
 
 // app builds the kit's app in a fresh base directory, which the caller removes.
 func (g generator) app(c AppConfig) (*laravel.App, string, error) {
-	base, err := os.MkdirTemp("", "phgo-compat-")
+	base, err := os.MkdirTemp("", "cognate-go-compat-")
 	if err != nil {
 		return nil, "", err
 	}

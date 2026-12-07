@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 use stdClass;
 
 /**
- * Writes the schema document (`GET /_phrust/schema`, `php artisan phrust:schema`): JSON Schema
+ * Writes the schema document (`GET /_cognate-bridge/schema`, `php artisan cognate:schema`): JSON Schema
  * (draft 2020-12) for every exposed method's arguments and result, the shared definitions under
- * `$defs`, and the digest. `x-phrust-*` keys carry what JSON Schema can't say: parameter and
+ * `$defs`, and the digest. `x-cognate-*` keys carry what JSON Schema can't say: parameter and
  * property order, model aliases, enum names and case names.
  */
 final class SchemaWriter
 {
-    public const PROTOCOL = 'phrust.bridge/1';
+    public const PROTOCOL = 'cognate.bridge/1';
 
     /**
      * @param  array<string, array<string, MethodDefinition>>  $services
@@ -88,7 +88,7 @@ final class SchemaWriter
             'properties' => $schemas === [] ? new stdClass : $schemas,
             'required' => $required,
             'additionalProperties' => false,
-            'x-phrust-order' => array_keys($properties),
+            'x-cognate-order' => array_keys($properties),
         ];
     }
 
@@ -105,8 +105,8 @@ final class SchemaWriter
             'null' => ['type' => 'null'],
             'datetime' => ['type' => 'string', 'format' => 'date-time'],
             // A file sent with the call (multipart), and a binary result: neither is JSON.
-            'upload' => ['type' => 'string', 'contentEncoding' => 'binary', 'x-phrust-upload' => true],
-            'download' => ['type' => 'string', 'contentEncoding' => 'binary', 'x-phrust-download' => true],
+            'upload' => ['type' => 'string', 'contentEncoding' => 'binary', 'x-cognate-upload' => true],
+            'download' => ['type' => 'string', 'contentEncoding' => 'binary', 'x-cognate-bridge-download' => true],
             'list' => ['type' => 'array', 'items' => self::type($node->item ?? new TypeNode('null'))],
             'map' => ['type' => 'object', 'additionalProperties' => self::type($node->item ?? new TypeNode('null'))],
             default => ['$ref' => '#/$defs/'.$node->defName],
@@ -128,8 +128,8 @@ final class SchemaWriter
             'enum' => [
                 'type' => $node->backing === 'int' ? 'integer' : 'string',
                 'enum' => $node->cases,
-                'x-phrust-enum' => $node->defName,
-                'x-phrust-cases' => $node->caseNames,
+                'x-cognate-enum' => $node->defName,
+                'x-cognate-cases' => $node->caseNames,
             ],
             'model' => [
                 'type' => 'object',
@@ -139,8 +139,8 @@ final class SchemaWriter
                 ],
                 'required' => ['type', 'id'],
                 'additionalProperties' => false,
-                'x-phrust-model' => $node->alias,
-                'x-phrust-order' => ['type', 'id'],
+                'x-cognate-model' => $node->alias,
+                'x-cognate-order' => ['type', 'id'],
             ],
             default => self::object($node->properties, array_values(array_diff(array_keys($node->properties), $node->optional))),
         };

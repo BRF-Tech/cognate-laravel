@@ -1,0 +1,554 @@
+{
+  "schema": "cognate.db-schema/1",
+  "driver": "sqlite",
+  "tables": [
+    {
+      "name": "branch_formats",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "branch_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "format_key",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "branches",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "branches_name_unique",
+          "columns": [
+            "name"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "chapters",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "edition_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "part_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "pages",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "curators",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "password",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "curators_email_unique",
+          "columns": [
+            "email"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "editions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "formats",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "key",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "meta",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "formats_key_unique",
+          "columns": [
+            "key"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "librarians",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "parts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "edition_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "patrons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "librarian_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "shelves",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "shelves_name_unique",
+          "columns": [
+            "name"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "visits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "patron_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "librarian_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "pages",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "volumes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "shelf_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "isbn",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "extra",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "listed",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "volumes_isbn_unique",
+          "columns": [
+            "isbn"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

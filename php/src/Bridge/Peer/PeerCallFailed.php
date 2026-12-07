@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Peer;
+namespace Cognate\Bridge\Peer;
 
 use RuntimeException;
 

@@ -7,8 +7,8 @@ declare(strict_types=1);
  *
  *  1. Unit checks of the parts that need no Laravel: the .env builder, the lazy-loading
  *     log summary, and the work-copy rules (what is copied, what never is).
- *  2. The golden test: `phrust-facts` on php/tests/fixtures/app (copy, composer install,
- *     composer require of brf-tech/phrust from this checkout, PHPStan + Larastan,
+ *  2. The golden test: `cognate-facts` on php/tests/fixtures/app (copy, composer install,
+ *     composer require of brf-tech/cognate-laravel from this checkout, PHPStan + Larastan,
  *     migrate, route:list, model:show, the fixture's test suite with lazy-loading
  *     recording), compared with php/tests/golden/fixture-app.json after removing what
  *     changes between runs (time, paths, durations, the PHP patch version).
@@ -16,18 +16,18 @@ declare(strict_types=1);
  *     the same type facts: inference doesn't depend on the level.
  *
  * Needs network for Composer on the first run. Environment:
- *   PHRUST_UPDATE_GOLDEN=1   rewrite the golden file instead of comparing
- *   PHRUST_TEST_WORK_DIR     work directory (default: <tmp>/phrust-facts-test-<php version>)
+ *   COGNATE_UPDATE_GOLDEN=1   rewrite the golden file instead of comparing
+ *   COGNATE_TEST_WORK_DIR     work directory (default: <tmp>/cognate-facts-test-<php version>)
  */
 
-use Phrust\Audit\Facts\EnvFile;
-use Phrust\Audit\Facts\RouteMiddleware;
-use Phrust\Audit\Facts\Workspace;
-use Phrust\Audit\LazyLoadingRecorder;
+use Cognate\Audit\Facts\EnvFile;
+use Cognate\Audit\Facts\RouteMiddleware;
+use Cognate\Audit\Facts\Workspace;
+use Cognate\Audit\LazyLoadingRecorder;
 
 spl_autoload_register(static function (string $class): void {
-    if (str_starts_with($class, 'Phrust\\')) {
-        $file = __DIR__.'/../src/'.str_replace('\\', '/', substr($class, strlen('Phrust\\'))).'.php';
+    if (str_starts_with($class, 'Cognate\\')) {
+        $file = __DIR__.'/../src/'.str_replace('\\', '/', substr($class, strlen('Cognate\\'))).'.php';
         if (is_file($file)) {
             require $file;
         }
@@ -44,7 +44,7 @@ $check = static function (bool $ok, string $what) use (&$failures): void {
     }
 };
 
-$tmp = rtrim(sys_get_temp_dir(), '/').'/phrust-facts-unit-'.getmypid().'-'.bin2hex(random_bytes(3));
+$tmp = rtrim(sys_get_temp_dir(), '/').'/cognate-facts-unit-'.getmypid().'-'.bin2hex(random_bytes(3));
 mkdir($tmp, 0777, true);
 
 // 1a. EnvFile
@@ -56,13 +56,13 @@ $env = EnvFile::build(implode("\n", [
     'MAIL_FROM_ADDRESS=hello@example.test',
     '# a comment',
     'VITE_APP_NAME="${APP_NAME}"',
-]), '/work/app/database/phrust-facts.sqlite');
+]), '/work/app/database/cognate-facts.sqlite');
 $check(! str_contains($env['contents'], 'example-db-password') && ! str_contains($env['contents'], 'sk_example_value'), 'env: values of secret-looking keys are not carried over');
 $check($env['blanked'] === 2, 'env: two values blanked');
 $check(str_contains($env['contents'], "\nAPP_NAME=Demo\n") && str_contains($env['contents'], "\nMAIL_FROM_ADDRESS=hello@example.test\n"), 'env: other example values are kept');
 $check(str_contains($env['contents'], 'VITE_APP_NAME="${APP_NAME}"'), 'env: interpolation is left to dotenv');
 $check(preg_match('#^APP_KEY=base64:[A-Za-z0-9+/]{43}=$#m', $env['contents']) === 1 && ! str_contains($env['contents'], 'not-the-real-one'), 'env: APP_KEY is a fresh random key');
-$check(str_contains($env['contents'], "\nDB_CONNECTION=sqlite\n") && str_contains($env['contents'], "\nDB_DATABASE=/work/app/database/phrust-facts.sqlite\n"), 'env: database is the work copy\'s SQLite file');
+$check(str_contains($env['contents'], "\nDB_CONNECTION=sqlite\n") && str_contains($env['contents'], "\nDB_DATABASE=/work/app/database/cognate-facts.sqlite\n"), 'env: database is the work copy\'s SQLite file');
 $check(str_contains($env['contents'], "\nQUEUE_CONNECTION=sync\n") && str_contains($env['contents'], "\nMAIL_MAILER=array\n"), 'env: queue and mail stay local');
 
 // 1b. LazyLoadingRecorder::summarize
@@ -170,9 +170,9 @@ try {
 }
 
 // 2. Golden test on the fixture app
-$work = getenv('PHRUST_TEST_WORK_DIR') ?: rtrim(sys_get_temp_dir(), '/').'/phrust-facts-test-'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION;
+$work = getenv('COGNATE_TEST_WORK_DIR') ?: rtrim(sys_get_temp_dir(), '/').'/cognate-facts-test-'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION;
 $out = $work.'-out/php-facts.json';
-$bin = $root.'/php/bin/phrust-facts';
+$bin = $root.'/php/bin/cognate-facts';
 
 $run = static function (array $args): int {
     $process = proc_open([PHP_BINARY, ...$args], [0 => ['file', '/dev/null', 'r'], 1 => STDOUT, 2 => STDERR], $pipes);
@@ -183,14 +183,14 @@ $run = static function (array $args): int {
     return proc_close($process);
 };
 
-fwrite(STDOUT, "-- phrust-facts on the fixture app (work dir {$work})\n");
+fwrite(STDOUT, "-- cognate-facts on the fixture app (work dir {$work})\n");
 $exit = $run([$bin, $root.'/php/tests/fixtures/app', '--work-dir', $work, '--out', $out, '--run-tests', '--strict']);
-$check($exit === 0, 'golden: phrust-facts exits 0 with --strict (exit '.$exit.')');
+$check($exit === 0, 'golden: cognate-facts exits 0 with --strict (exit '.$exit.')');
 $facts = is_file($out) ? json_decode((string) file_get_contents($out), true) : null;
 $check(is_array($facts), 'golden: the facts file is valid JSON');
 
 if (is_array($facts)) {
-    $check($facts['schema'] === 'phrust.php-facts/1', 'golden: schema id');
+    $check($facts['schema'] === 'cognate.php-facts/1', 'golden: schema id');
     $check($facts['errors'] === [], 'golden: no errors');
     $summary = $facts['types']['summary'];
     $sums = ['params' => 0, 'params_mixed' => 0, 'returns' => 0, 'returns_mixed' => 0, 'properties' => 0, 'properties_mixed' => 0, 'functions' => 0];
@@ -233,7 +233,7 @@ if (is_array($facts)) {
     $normalized = normalize(json_decode((string) file_get_contents($out)));
     $golden = $root.'/php/tests/golden/fixture-app.json';
     $json = json_encode($normalized, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
-    if (getenv('PHRUST_UPDATE_GOLDEN') === '1') {
+    if (getenv('COGNATE_UPDATE_GOLDEN') === '1') {
         @mkdir(dirname($golden), 0777, true);
         file_put_contents($golden, $json);
         fwrite(STDOUT, "wrote {$golden}\n");
@@ -252,7 +252,7 @@ if (is_array($facts)) {
     fwrite(STDOUT, "-- the same analysis at PHPStan level max (--in-place on the work copy)\n");
     $exit = $run([$bin, $work.'/app', '--in-place', '--work-dir', $work.'-level-max', '--out', $levelOut, '--level', 'max', '--skip', 'route:list,model:show,lazy_loading', '--quiet']);
     $level = is_file($levelOut) ? json_decode((string) file_get_contents($levelOut), true) : null;
-    $check($exit === 0 && is_array($level), 'level max: phrust-facts --in-place --level max runs');
+    $check($exit === 0 && is_array($level), 'level max: cognate-facts --in-place --level max runs');
     if (is_array($level)) {
         $check($level['types'] === $facts['types'], 'level max: the type facts are identical to the run without built-in rules');
         $check(is_int($level['stages']['phpstan']['app_errors'] ?? null), 'level max: the app\'s PHPStan errors are counted ('.($level['stages']['phpstan']['app_errors'] ?? '?').')');
@@ -286,5 +286,5 @@ function printDiff(string $expected, string $actual): void
             $shown++;
         }
     }
-    fwrite(STDOUT, "  (PHRUST_UPDATE_GOLDEN=1 php php/tests/run.php rewrites the golden file)\n");
+    fwrite(STDOUT, "  (COGNATE_UPDATE_GOLDEN=1 php php/tests/run.php rewrites the golden file)\n");
 }

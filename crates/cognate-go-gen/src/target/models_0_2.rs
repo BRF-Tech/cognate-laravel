@@ -1,0 +1,366 @@
+//! Models (`ir::Model`) as Laravel Go model structs, and the base migration (`ir::Migration`)
+//! as the live schema's DDL.
+//!
+//! A model is a struct with an `ID` field and `db:"column"` tags (Laravel Go `model/model.go:
+//! 240-285`, `db/scan.go:22-80`), `TableName()`, relations as `model:"..."` fields
+//! (`model/model.go:26-92`) and `PHPArray()`, Eloquent's toArray(): the attributes in column
+//! order without `$hidden`, dates as Carbon prints them, then the relations it loaded, in the
+//! order it loaded them.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use cognate_gen::ir::{App, Driver, FieldType, Model, Relation, RelationKind};
+use cognate_gen::schema::{Column, Table};
+
+use crate::golang::{self, quote};
+
+use super::handlers_0_2::model_field;
+
+/// Whether the Go target loads a relation (`php.Load`): belongs-to, has-one and has-many
+/// with the keys PHP joins on, unordered. Morphs and many-to-many aren't rendered yet.
+pub(super) fn loadable(r: &Relation) -> bool {
+    matches!(
+        r.kind,
+        RelationKind::BelongsTo | RelationKind::HasOne | RelationKind::HasMany
+    ) && r.keys.is_some()
+        && r.order.is_empty()
+}
+
+/// The Go type of a column, pointer when nullable.
+fn field_type(t: &FieldType, nullable: bool) -> (String, bool) {
+    let (base, time) = match t {
+        FieldType::I16 | FieldType::I32 | FieldType::I64 => ("int64", false),
+        FieldType::F32 | FieldType::F64 => ("float64", false),
+        FieldType::Bool => ("bool", false),
+        FieldType::Bytes => ("[]byte", false),
+        FieldType::Timestamp | FieldType::DateTime | FieldType::Date => ("time.Time", true),
+        // Text and what PHP holds as text: decimals, UUIDs, JSON (decoded for toArray),
+        // times of day, addresses, hashes, enums' and morphs' stored values.
+        _ => ("string", false),
+    };
+    if nullable && base != "[]byte" {
+        (format!("*{base}"), time)
+    } else {
+        (base.to_owned(), time)
+    }
+}
+
+/// One model's file.
+pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
+    let mut imports = BTreeSet::new();
+    imports.insert("app/php".to_owned());
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for f in &m.fields {
+        let (ty, time) = field_type(&f.ty, f.nullable);
+        if time {
+            imports.insert("time".to_owned());
+        }
+        let column = f.column.clone().unwrap_or_else(|| f.name.clone());
+        let options = if f.has_default && !(f.name == "id" || f.key) {
+            ",default"
+        } else {
+            ""
+        };
+        rows.push(vec![
+            model_field(m, &f.name),
+            ty,
+            format!("`db:\"{column}{options}\"`"),
+        ]);
+    }
+    for r in &m.relations {
+        if !loadable(r) {
+            continue;
+        }
+        let Some((a, b)) = &r.keys else { continue };
+        let (kind, ty, keys) = match r.kind {
+            RelationKind::BelongsTo => (
+                "belongs_to",
+                format!("*{}", r.target),
+                format!("foreign_key={a},owner_key={b}"),
+            ),
+            RelationKind::HasOne => (
+                "has_one",
+                format!("*{}", r.target),
+                format!("foreign_key={a},local_key={b}"),
+            ),
+            _ => (
+                "has_many",
+                format!("[]{}", r.target),
+                format!("foreign_key={a},local_key={b}"),
+            ),
+        };
+        rows.push(vec![
+            golang::pascal(&r.field),
+            ty,
+            format!("`model:\"{kind},{keys}\"`"),
+        ]);
+    }
+    rows.push(vec!["cognate_goLoaded".to_owned(), "[]string".to_owned()]);
+    imports.insert("slices".to_owned());
+
+    let mut s = format!("{header}\npackage models\n\n");
+    s.push_str(&golang::imports(&imports));
+    s.push('\n');
+    let mut doc = format!("{} is `{}` (table `{}`).", m.name, m.class, m.table);
+    for n in &m.notes {
+        let _ = write!(doc, "\n\n{n}");
+    }
+    for r in &m.relations {
+        if !loadable(r) {
+            let _ = write!(
+                doc,
+                "\n\ncognate-go: PHP's `{}()` ({:?}) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.",
+                r.php_name, r.kind
+            );
+        }
+    }
+    s.push_str(&golang::comment(&doc, ""));
+    let _ = writeln!(s, "type {} struct {{", m.name);
+    s.push_str(&golang::align(&rows, "\t"));
+    s.push_str("}\n\n");
+    let _ = writeln!(
+        s,
+        "// TableName is the model's table.\nfunc ({}) TableName() string {{\n\treturn {}\n}}\n",
+        m.name,
+        quote(&m.table)
+    );
+    let _ = writeln!(
+        s,
+        "// PHPLoaded records relations as loaded, in the order PHP loads them.\nfunc (m *{}) PHPLoaded(relations ...string) {{\n\tfor _, name := range relations {{\n\t\tif !slices.Contains(m.cognate_goLoaded, name) {{\n\t\t\tm.cognate_goLoaded = append(m.cognate_goLoaded, name)\n\t\t}}\n\t}}\n}}\n",
+        m.name
+    );
+    let _ = writeln!(
+        s,
+        "// PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded\n// relations.\nfunc (m {}) PHPArray() php.Object {{\n\tout := php.Object{{}}",
+        m.name
+    );
+    for f in &m.fields {
+        if f.hidden {
+            continue;
+        }
+        let column = f.column.clone().unwrap_or_else(|| f.name.clone());
+        let value = format!("m.{}", model_field(m, &f.name));
+        let value = match (&f.ty, f.nullable) {
+            (FieldType::Json, false) => format!("php.JSONColumn({value})"),
+            (FieldType::Json, true) => format!("php.JSONColumnPtr({value})"),
+            _ => value,
+        };
+        let _ = writeln!(
+            s,
+            "\tout = append(out, php.Pair{{Key: {}, Value: {value}}})",
+            quote(&column)
+        );
+    }
+    let loaded: Vec<&Relation> = m.relations.iter().filter(|r| loadable(r)).collect();
+    if !loaded.is_empty() {
+        s.push_str("\tfor _, name := range m.cognate_goLoaded {\n\t\tswitch name {\n");
+        for r in &loaded {
+            let key = snake(&r.php_name);
+            let field = golang::pascal(&r.field);
+            let value = if r.kind == RelationKind::HasMany {
+                format!("php.List(m.{field})")
+            } else {
+                format!("m.{field}")
+            };
+            let _ = writeln!(
+                s,
+                "\t\tcase {}:\n\t\t\tout = append(out, php.Pair{{Key: {}, Value: {value}}})",
+                quote(&r.field),
+                quote(&key)
+            );
+        }
+        s.push_str("\t\t}\n\t}\n");
+    }
+    s.push_str("\n\treturn out\n}\n");
+    let _ = app;
+    s
+}
+
+/// Eloquent's snake_case of a relation's name, the key toArray() gives it.
+fn snake(name: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `models/models.go`: the package doc and the list Laravel Go needs for polymorphic
+/// relations (none yet).
+pub(super) fn package_doc(header: &str, app: &App) -> String {
+    let mut s = format!(
+        "{header}\n// Package models holds the PHP app's models, one file each, as Laravel Go models.\npackage models\n"
+    );
+    let _ = app;
+    s.push('\n');
+    s.push_str("// Morphs lists the models a polymorphic relation may point at (laravel.Options.Morphs).\nvar Morphs = []any{}\n");
+    s
+}
+
+// ---------------------------------------------------------------------------------------------
+// The base migration
+// ---------------------------------------------------------------------------------------------
+
+fn ident(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+/// A column's DDL from the live schema's type text.
+fn column_ddl(driver: Driver, t: &Table, c: &Column) -> String {
+    let single_pk = t.primary_key.len() == 1 && t.primary_key[0] == c.name;
+    let mut ty = c.ty.clone();
+    if c.auto_increment && driver == Driver::Postgres {
+        ty = match c.ty.to_ascii_lowercase().as_str() {
+            "smallint" | "int2" => "smallserial".to_owned(),
+            "integer" | "int" | "int4" => "serial".to_owned(),
+            _ => "bigserial".to_owned(),
+        };
+    }
+    let mut s = format!("{} {}", ident(&c.name), ty);
+    if single_pk {
+        s.push_str(" primary key");
+        if c.auto_increment && driver == Driver::Sqlite {
+            s.push_str(" autoincrement");
+        }
+    }
+    if !c.nullable {
+        s.push_str(" not null");
+    }
+    if let Some(d) = &c.default
+        && !(c.auto_increment && driver == Driver::Postgres)
+    {
+        let _ = write!(s, " default {d}");
+    }
+    s
+}
+
+/// The statements that create the default schema's tables, indexes and foreign keys, in the
+/// live schema's own types (Laravel Go's schema builder writes `timestamp(6)` where PHP's
+/// writes `timestamp(0)`, `db/schema_grammar.go:690-693`).
+fn ddl(app: &App) -> Vec<String> {
+    let driver = app.driver;
+    let mut out = Vec::new();
+    let mut after = Vec::new();
+    for t in &app.migration.tables {
+        let mut parts: Vec<String> = t
+            .columns
+            .iter()
+            .filter(|c| !c.generated)
+            .map(|c| column_ddl(driver, t, c))
+            .collect();
+        if t.primary_key.len() > 1 {
+            parts.push(format!(
+                "primary key ({})",
+                t.primary_key
+                    .iter()
+                    .map(|c| ident(c))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        for fk in &t.foreign_keys {
+            let clause = format!(
+                "foreign key ({}) references {} ({}) on delete {} on update {}",
+                fk.columns
+                    .iter()
+                    .map(|c| ident(c))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                ident(&fk.foreign_table),
+                fk.foreign_columns
+                    .iter()
+                    .map(|c| ident(c))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                fk.on_delete,
+                fk.on_update
+            );
+            match driver {
+                Driver::Sqlite => parts.push(clause),
+                Driver::Postgres => after.push(format!(
+                    "alter table {} add constraint {} {clause}",
+                    ident(&t.name),
+                    ident(&fk.name)
+                )),
+            }
+        }
+        out.push(format!(
+            "create table {} ({})",
+            ident(&t.name),
+            parts.join(", ")
+        ));
+        for i in &t.indexes {
+            if i.primary || i.partial || i.expression {
+                continue;
+            }
+            out.push(format!(
+                "create {}index {} on {} ({})",
+                if i.unique { "unique " } else { "" },
+                ident(&i.name),
+                ident(&t.name),
+                i.columns
+                    .iter()
+                    .map(|c| ident(c))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+    out.extend(after);
+    out
+}
+
+/// `database/migrations/migrations.go`: the base migration, and `All` for the bootstrap.
+pub(super) fn migration(header: &str, app: &App) -> String {
+    let mut s = format!(
+        "{header}\n// Package migrations holds the base migration: every table, index and foreign key of the\n// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it\n// on a fresh database; on the database the PHP app already uses, record it as run instead.\npackage migrations\n\n"
+    );
+    s.push_str("import (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n)\n\n");
+    s.push_str("// All lists the app's migrations (laravel.Options.Migrations).\nvar All = []db.Migration{\n\t{Name: \"0001_01_01_000000_cognate_go_base_schema\", Run: baseSchema},\n}\n\n");
+    for (t, why) in &app.migration.skipped {
+        let _ = writeln!(s, "// cognate-go: `{t}` left out: {why}");
+    }
+    for t in &app.migration.tables {
+        for c in t.columns.iter().filter(|c| c.generated) {
+            let _ = writeln!(
+                s,
+                "// cognate-go: `{}.{}` is a generated column: left out",
+                t.name, c.name
+            );
+        }
+        for i in t.indexes.iter().filter(|i| i.partial || i.expression) {
+            let _ = writeln!(
+                s,
+                "// cognate-go: index `{}` (partial or on an expression): left out",
+                i.name
+            );
+        }
+    }
+    for v in &app.migration.views {
+        let _ = writeln!(s, "// cognate-go: view `{}`: left out", v.name);
+    }
+    let statements = ddl(app);
+    if statements.is_empty() {
+        s.push_str(
+            "func baseSchema(ctx context.Context) error {\n\tfor _, statement := range []string{",
+        );
+    } else {
+        s.push_str(
+            "func baseSchema(ctx context.Context) error {\n\tfor _, statement := range []string{\n",
+        );
+    }
+    for stmt in statements {
+        let _ = writeln!(s, "\t\t{},", quote(&stmt));
+    }
+    s.push_str(if s.ends_with('{') { "} {\n" } else { "\t} {\n" });
+    s.push_str("\t\tif _, err := db.Exec(ctx, statement); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n");
+    s
+}

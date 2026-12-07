@@ -1,0 +1,1036 @@
+{
+  "schema": "cognate.audit/1",
+  "generator": {
+    "name": "cognate-audit",
+    "version": "0.0.1",
+    "parser": "mago-syntax 1.59.0"
+  },
+  "generated_at": "2026-12-02T00:00:00Z",
+  "app": {
+    "name": "laravel-app",
+    "laravel_version": "v12.40.0",
+    "php_constraint": "^8.4",
+    "modules": true
+  },
+  "inventory": {
+    "totals": {
+      "files": 29,
+      "lines": 485,
+      "php_files": 27,
+      "blade_files": 2,
+      "test_files": 1,
+      "test_lines": 14,
+      "files_with_parse_errors": 0
+    },
+    "layers": [
+      {
+        "layer": "filament_resource",
+        "files": 1,
+        "lines": 17
+      },
+      {
+        "layer": "filament_page",
+        "files": 1,
+        "lines": 11
+      },
+      {
+        "layer": "filament_widget",
+        "files": 1,
+        "lines": 16
+      },
+      {
+        "layer": "livewire",
+        "files": 1,
+        "lines": 16
+      },
+      {
+        "layer": "controller",
+        "files": 4,
+        "lines": 95
+      },
+      {
+        "layer": "form_request",
+        "files": 1,
+        "lines": 18
+      },
+      {
+        "layer": "model",
+        "files": 6,
+        "lines": 116
+      },
+      {
+        "layer": "migration",
+        "files": 1,
+        "lines": 25
+      },
+      {
+        "layer": "job",
+        "files": 1,
+        "lines": 20
+      },
+      {
+        "layer": "event_listener",
+        "files": 2,
+        "lines": 30
+      },
+      {
+        "layer": "command",
+        "files": 1,
+        "lines": 18
+      },
+      {
+        "layer": "provider",
+        "files": 1,
+        "lines": 20
+      },
+      {
+        "layer": "service",
+        "files": 1,
+        "lines": 33
+      },
+      {
+        "layer": "route",
+        "files": 1,
+        "lines": 12
+      },
+      {
+        "layer": "config",
+        "files": 1,
+        "lines": 6
+      },
+      {
+        "layer": "lang",
+        "files": 1,
+        "lines": 5
+      },
+      {
+        "layer": "view",
+        "files": 1,
+        "lines": 3
+      },
+      {
+        "layer": "view_filament_livewire",
+        "files": 1,
+        "lines": 3
+      },
+      {
+        "layer": "other",
+        "files": 1,
+        "lines": 7
+      },
+      {
+        "layer": "test",
+        "files": 1,
+        "lines": 14
+      }
+    ],
+    "modules": [
+      {
+        "name": "Blog",
+        "files": 2,
+        "lines": 27,
+        "layers": [
+          {
+            "layer": "controller",
+            "files": 1,
+            "lines": 14
+          },
+          {
+            "layer": "model",
+            "files": 1,
+            "lines": 13
+          }
+        ]
+      }
+    ],
+    "units": [
+      {
+        "file": "Modules/Blog/app/Http/Controllers/ArticleController.php",
+        "layer": "controller",
+        "module": "Blog",
+        "class": "Modules\\Blog\\Http\\Controllers\\ArticleController",
+        "lines": 14,
+        "bucket": "llm",
+        "reasons": [
+          "raw SQL: 1"
+        ]
+      },
+      {
+        "file": "Modules/Blog/app/Models/Article.php",
+        "layer": "model",
+        "module": "Blog",
+        "class": "Modules\\Blog\\Models\\Article",
+        "lines": 13,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Console/Commands/PruneDrafts.php",
+        "layer": "command",
+        "class": "App\\Console\\Commands\\PruneDrafts",
+        "lines": 18,
+        "bucket": "llm",
+        "reasons": [
+          "raw SQL: 1"
+        ]
+      },
+      {
+        "file": "app/Events/PostPublished.php",
+        "layer": "event_listener",
+        "class": "App\\Events\\PostPublished",
+        "lines": 15,
+        "bucket": "partial",
+        "reasons": [
+          "layer: event_listener"
+        ]
+      },
+      {
+        "file": "app/Filament/Resources/PostResource.php",
+        "layer": "filament_resource",
+        "class": "App\\Filament\\Resources\\PostResource",
+        "lines": 17,
+        "bucket": "no-target",
+        "reasons": [
+          "layer: filament_resource"
+        ]
+      },
+      {
+        "file": "app/Filament/Resources/PostResource/Pages/ListPosts.php",
+        "layer": "filament_page",
+        "class": "App\\Filament\\Resources\\PostResource\\Pages\\ListPosts",
+        "lines": 11,
+        "bucket": "no-target",
+        "reasons": [
+          "layer: filament_page"
+        ]
+      },
+      {
+        "file": "app/Filament/Widgets/PostStats.php",
+        "layer": "filament_widget",
+        "class": "App\\Filament\\Widgets\\PostStats",
+        "lines": 16,
+        "bucket": "no-target",
+        "reasons": [
+          "layer: filament_widget"
+        ]
+      },
+      {
+        "file": "app/Http/Controllers/Controller.php",
+        "layer": "controller",
+        "class": "App\\Http\\Controllers\\Controller",
+        "lines": 7,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Http/Controllers/PostController.php",
+        "layer": "controller",
+        "class": "App\\Http\\Controllers\\PostController",
+        "lines": 41,
+        "bucket": "partial",
+        "reasons": [
+          "inline validation: 1 (authorization decision)",
+          "lazy loading candidates: 2"
+        ]
+      },
+      {
+        "file": "app/Http/Controllers/ReportController.php",
+        "layer": "controller",
+        "class": "App\\Http\\Controllers\\ReportController",
+        "lines": 33,
+        "bucket": "llm",
+        "reasons": [
+          "raw SQL: 3",
+          "process/shell: 5"
+        ]
+      },
+      {
+        "file": "app/Http/Requests/StorePostRequest.php",
+        "layer": "form_request",
+        "class": "App\\Http\\Requests\\StorePostRequest",
+        "lines": 18,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Jobs/ProcessPodcast.php",
+        "layer": "job",
+        "class": "App\\Jobs\\ProcessPodcast",
+        "lines": 20,
+        "bucket": "partial",
+        "reasons": [
+          "layer: job"
+        ]
+      },
+      {
+        "file": "app/Listeners/NotifyFollowers.php",
+        "layer": "event_listener",
+        "class": "App\\Listeners\\NotifyFollowers",
+        "lines": 15,
+        "bucket": "partial",
+        "reasons": [
+          "lazy loading candidates: 2"
+        ]
+      },
+      {
+        "file": "app/Livewire/Counter.php",
+        "layer": "livewire",
+        "class": "App\\Livewire\\Counter",
+        "lines": 16,
+        "bucket": "no-target",
+        "reasons": [
+          "layer: livewire"
+        ]
+      },
+      {
+        "file": "app/Models/Comment.php",
+        "layer": "model",
+        "class": "App\\Models\\Comment",
+        "lines": 13,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Models/Post.php",
+        "layer": "model",
+        "class": "App\\Models\\Post",
+        "lines": 50,
+        "bucket": "llm",
+        "reasons": [
+          "raw SQL: 1",
+          "magic methods: 1"
+        ]
+      },
+      {
+        "file": "app/Models/Scopes/TenantScope.php",
+        "layer": "model",
+        "class": "App\\Models\\Scopes\\TenantScope",
+        "lines": 15,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Models/Tag.php",
+        "layer": "model",
+        "class": "App\\Models\\Tag",
+        "lines": 9,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Models/User.php",
+        "layer": "model",
+        "class": "App\\Models\\User",
+        "lines": 16,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "app/Providers/AppServiceProvider.php",
+        "layer": "provider",
+        "class": "App\\Providers\\AppServiceProvider",
+        "lines": 20,
+        "bucket": "partial",
+        "reasons": [
+          "layer: provider"
+        ]
+      },
+      {
+        "file": "app/Services/DynamicService.php",
+        "layer": "service",
+        "class": "App\\Services\\DynamicService",
+        "lines": 33,
+        "bucket": "llm",
+        "reasons": [
+          "dynamic code: 7",
+          "magic methods: 2"
+        ]
+      },
+      {
+        "file": "bootstrap/app.php",
+        "layer": "other",
+        "lines": 7,
+        "bucket": "partial",
+        "reasons": [
+          "layer: other"
+        ]
+      },
+      {
+        "file": "config/app.php",
+        "layer": "config",
+        "lines": 6,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "database/migrations/2026_01_01_000000_create_posts_table.php",
+        "layer": "migration",
+        "lines": 25,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "lang/en/messages.php",
+        "layer": "lang",
+        "lines": 5,
+        "bucket": "no-target",
+        "reasons": [
+          "layer: lang"
+        ]
+      },
+      {
+        "file": "resources/views/filament/post-stats.blade.php",
+        "layer": "view_filament_livewire",
+        "lines": 3,
+        "bucket": "no-target",
+        "reasons": [
+          "layer: view_filament_livewire"
+        ]
+      },
+      {
+        "file": "resources/views/welcome.blade.php",
+        "layer": "view",
+        "lines": 3,
+        "bucket": "partial",
+        "reasons": [
+          "layer: view"
+        ]
+      },
+      {
+        "file": "routes/web.php",
+        "layer": "route",
+        "lines": 12,
+        "bucket": "deterministic"
+      },
+      {
+        "file": "tests/Feature/PostTest.php",
+        "layer": "test",
+        "class": "Tests\\Feature\\PostTest",
+        "lines": 14,
+        "bucket": null
+      }
+    ]
+  },
+  "constructs": {
+    "raw_sql": {
+      "count": 7,
+      "by_kind": {
+        "->orderByRaw()": 1,
+        "->selectRaw()": 1,
+        "->whereRaw()": 1,
+        "DB::raw()": 1,
+        "DB::select()": 2,
+        "DB::statement()": 1
+      },
+      "locations": [
+        {
+          "file": "Modules/Blog/app/Http/Controllers/ArticleController.php",
+          "line": 12,
+          "kind": "->orderByRaw()"
+        },
+        {
+          "file": "app/Console/Commands/PruneDrafts.php",
+          "line": 14,
+          "kind": "DB::statement()"
+        },
+        {
+          "file": "app/Filament/Widgets/PostStats.php",
+          "line": 14,
+          "kind": "DB::select()"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 13,
+          "kind": "DB::select()"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 14,
+          "kind": "->selectRaw()"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 15,
+          "kind": "DB::raw()"
+        },
+        {
+          "file": "app/Models/Post.php",
+          "line": 38,
+          "kind": "->whereRaw()"
+        }
+      ]
+    },
+    "process": {
+      "count": 5,
+      "by_kind": {
+        "Process::run()": 1,
+        "`backticks`": 1,
+        "exec()": 1,
+        "new Symfony Process()": 1,
+        "shell_exec()": 1
+      },
+      "locations": [
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 17,
+          "kind": "exec()"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 18,
+          "kind": "shell_exec()"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 19,
+          "kind": "`backticks`"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 20,
+          "kind": "Process::run()"
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "line": 21,
+          "kind": "new Symfony Process()"
+        }
+      ]
+    },
+    "dynamic": {
+      "count": 7,
+      "by_kind": {
+        "$$variable": 1,
+        "->$method()": 2,
+        "->$property": 1,
+        "call_user_func()": 1,
+        "eval()": 1,
+        "new $class": 1
+      },
+      "locations": [
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 11,
+          "kind": "->$method()"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 16,
+          "kind": "->$method()"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 21,
+          "kind": "eval()"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 23,
+          "kind": "$$variable"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 24,
+          "kind": "->$property"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 25,
+          "kind": "new $class"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 26,
+          "kind": "call_user_func()"
+        }
+      ]
+    },
+    "magic_methods": {
+      "count": 3,
+      "by_kind": {
+        "__call": 1,
+        "__callStatic": 1,
+        "__get": 1
+      },
+      "locations": [
+        {
+          "file": "app/Models/Post.php",
+          "line": 46,
+          "kind": "__get"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 9,
+          "kind": "__call"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 14,
+          "kind": "__callStatic"
+        }
+      ]
+    },
+    "inline_validation": {
+      "count": 3,
+      "by_kind": {
+        "$request->validate()": 1,
+        "$this->validate()": 1,
+        "Validator::make()": 1
+      },
+      "locations": [
+        {
+          "file": "app/Http/Controllers/PostController.php",
+          "line": 31,
+          "kind": "$request->validate()"
+        },
+        {
+          "file": "app/Livewire/Counter.php",
+          "line": 13,
+          "kind": "$this->validate()"
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "line": 28,
+          "kind": "Validator::make()"
+        }
+      ]
+    },
+    "form_requests": {
+      "count": 1,
+      "authorize_true": 1,
+      "authorize_missing": 0,
+      "authorize_logic": 0,
+      "classes": [
+        {
+          "class": "App\\Http\\Requests\\StorePostRequest",
+          "file": "app/Http/Requests/StorePostRequest.php",
+          "line": 7,
+          "authorize": "returns-true"
+        }
+      ]
+    },
+    "lazy_loading": {
+      "estimate": true,
+      "count": 5,
+      "in_loops": 3,
+      "relations_found": 6,
+      "locations": [
+        {
+          "file": "app/Http/Controllers/PostController.php",
+          "line": 15,
+          "relation": "author",
+          "in_loop": true
+        },
+        {
+          "file": "app/Http/Controllers/PostController.php",
+          "line": 34,
+          "relation": "comments",
+          "in_loop": false
+        },
+        {
+          "file": "app/Listeners/NotifyFollowers.php",
+          "line": 11,
+          "relation": "author",
+          "in_loop": true
+        },
+        {
+          "file": "app/Listeners/NotifyFollowers.php",
+          "line": 11,
+          "relation": "posts",
+          "in_loop": true
+        },
+        {
+          "file": "app/Models/Post.php",
+          "line": 43,
+          "relation": "author",
+          "in_loop": false
+        }
+      ]
+    },
+    "global_scopes": {
+      "count": 2,
+      "by_kind": {
+        "addGlobalScope()": 1,
+        "implements Scope": 1
+      },
+      "locations": [
+        {
+          "file": "app/Models/Post.php",
+          "line": 18,
+          "kind": "addGlobalScope()"
+        },
+        {
+          "file": "app/Models/Scopes/TenantScope.php",
+          "line": 9,
+          "kind": "implements Scope"
+        }
+      ]
+    },
+    "soft_deletes": {
+      "count": 2,
+      "by_kind": {
+        "->softDeletes() column": 1,
+        "use SoftDeletes": 1
+      },
+      "locations": [
+        {
+          "file": "app/Models/Post.php",
+          "line": 12,
+          "kind": "use SoftDeletes"
+        },
+        {
+          "file": "database/migrations/2026_01_01_000000_create_posts_table.php",
+          "line": 15,
+          "kind": "->softDeletes() column"
+        }
+      ]
+    },
+    "morph": {
+      "count": 5,
+      "by_kind": {
+        "->morphs() column": 1,
+        "Relation::enforceMorphMap()": 1,
+        "morphMany()": 2,
+        "morphTo()": 1
+      },
+      "locations": [
+        {
+          "file": "Modules/Blog/app/Models/Article.php",
+          "line": 11,
+          "kind": "morphMany()"
+        },
+        {
+          "file": "app/Models/Comment.php",
+          "line": 11,
+          "kind": "morphTo()"
+        },
+        {
+          "file": "app/Models/Post.php",
+          "line": 33,
+          "kind": "morphMany()"
+        },
+        {
+          "file": "app/Providers/AppServiceProvider.php",
+          "line": 18,
+          "kind": "Relation::enforceMorphMap()"
+        },
+        {
+          "file": "database/migrations/2026_01_01_000000_create_posts_table.php",
+          "line": 21,
+          "kind": "->morphs() column"
+        }
+      ]
+    },
+    "facades": {
+      "count": 14,
+      "by_name": {
+        "DB": 5,
+        "Process": 1,
+        "Route": 5,
+        "Schema": 2,
+        "Validator": 1
+      },
+      "top_files": [
+        {
+          "file": "routes/web.php",
+          "count": 5
+        },
+        {
+          "file": "app/Http/Controllers/ReportController.php",
+          "count": 4
+        },
+        {
+          "file": "database/migrations/2026_01_01_000000_create_posts_table.php",
+          "count": 2
+        },
+        {
+          "file": "app/Console/Commands/PruneDrafts.php",
+          "count": 1
+        },
+        {
+          "file": "app/Filament/Widgets/PostStats.php",
+          "count": 1
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "count": 1
+        }
+      ]
+    },
+    "container": {
+      "count": 3,
+      "by_name": {
+        "app()": 2,
+        "app->singleton()": 1
+      },
+      "top_files": [
+        {
+          "file": "app/Models/Scopes/TenantScope.php",
+          "count": 1
+        },
+        {
+          "file": "app/Providers/AppServiceProvider.php",
+          "count": 1
+        },
+        {
+          "file": "app/Services/DynamicService.php",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "packages": {
+    "lock_found": true,
+    "summary": {
+      "bridge": 4,
+      "builtin": 2,
+      "crate": 0,
+      "dev-tooling": 3,
+      "gap": 1
+    },
+    "direct": [
+      {
+        "name": "acme/dev-helper",
+        "version": "1.2.0",
+        "dev": true,
+        "category": "dev-tooling",
+        "source": "default",
+        "note": "In require-dev: development tooling doesn't move to Rust.",
+        "lookup": "skipped"
+      },
+      {
+        "name": "acme/x\"><script>alert(1)</script>",
+        "version": "1.0.0",
+        "dev": false,
+        "category": "bridge",
+        "source": "default",
+        "note": "Not looked up: --offline and no cached crates.io result.",
+        "lookup": "offline-miss",
+        "query": "script"
+      },
+      {
+        "name": "barryvdh/laravel-dompdf",
+        "version": "v3.1.1",
+        "dev": false,
+        "category": "bridge",
+        "source": "crates.io",
+        "note": "No matching crates.io results: keep it in PHP through the bridge.",
+        "lookup": "cache",
+        "query": "dompdf"
+      },
+      {
+        "name": "filament/filament",
+        "version": "v4.2.0",
+        "dev": false,
+        "category": "gap",
+        "source": "seed",
+        "note": "No target: Filament for Rust has no API yet. Panels stay in PHP behind a route split.",
+        "lookup": "seed"
+      },
+      {
+        "name": "laravel/framework",
+        "version": "v12.40.0",
+        "dev": false,
+        "category": "builtin",
+        "source": "seed",
+        "note": "The framework itself. Blade views become MiniJinja templates; Laravel Rust 0.1.4 documents no localization (lang/) API.",
+        "lookup": "seed"
+      },
+      {
+        "name": "laravel/pint",
+        "version": "v1.20.0",
+        "dev": true,
+        "category": "dev-tooling",
+        "source": "seed",
+        "lookup": "seed"
+      },
+      {
+        "name": "nwidart/laravel-modules",
+        "version": "v12.0.4",
+        "dev": false,
+        "category": "builtin",
+        "source": "seed",
+        "note": "Structural: each module becomes a crate in a Cargo workspace.",
+        "lookup": "seed"
+      },
+      {
+        "name": "phpunit/phpunit",
+        "version": "11.5.0",
+        "dev": true,
+        "category": "dev-tooling",
+        "source": "seed",
+        "lookup": "seed"
+      },
+      {
+        "name": "spatie/laravel-medialibrary",
+        "version": "11.13.0",
+        "dev": false,
+        "category": "bridge",
+        "source": "seed",
+        "note": "Cognate's bridge reference example (Phase 2).",
+        "lookup": "seed"
+      },
+      {
+        "name": "spatie/laravel-permission",
+        "version": "6.21.0",
+        "dev": false,
+        "category": "bridge",
+        "source": "crates.io",
+        "note": "Only weak crates.io results (under 10,000 downloads or no update in two years): keep it in PHP through the bridge unless one fits.",
+        "candidates": [
+          {
+            "name": "permission",
+            "version": "0.1.0",
+            "downloads": 5683,
+            "recent_downloads": 159,
+            "updated_at": "2016-08-01T16:07:00.087178Z",
+            "description": "Generic permission control crate.",
+            "url": "https://crates.io/crates/permission"
+          }
+        ],
+        "lookup": "cache",
+        "query": "permission"
+      }
+    ],
+    "transitive_count": 9,
+    "transitive": [
+      {
+        "name": "dompdf/dompdf",
+        "version": "v3.1.0",
+        "dev": false,
+        "category": "bridge",
+        "source": "inherited",
+        "lookup": "skipped",
+        "via": [
+          "barryvdh/laravel-dompdf"
+        ]
+      },
+      {
+        "name": "filament/support",
+        "version": "v4.2.0",
+        "dev": false,
+        "category": "gap",
+        "source": "seed",
+        "note": "No target: Filament for Rust has no API yet. Panels stay in PHP behind a route split.",
+        "lookup": "skipped",
+        "via": [
+          "filament/filament"
+        ]
+      },
+      {
+        "name": "league/flysystem",
+        "version": "3.30.0",
+        "dev": false,
+        "category": "builtin",
+        "source": "seed",
+        "note": "Partial: local and S3 disks only.",
+        "lookup": "skipped",
+        "via": [
+          "laravel/framework"
+        ]
+      },
+      {
+        "name": "livewire/livewire",
+        "version": "v3.6.4",
+        "dev": false,
+        "category": "gap",
+        "source": "seed",
+        "note": "No target: Livewire has no Laravel Rust counterpart. Components stay in PHP.",
+        "lookup": "skipped",
+        "via": [
+          "filament/filament"
+        ]
+      },
+      {
+        "name": "nesbot/carbon",
+        "version": "3.10.0",
+        "dev": false,
+        "category": "builtin",
+        "source": "seed",
+        "note": "Dates (`laravel::time`, Jiff).",
+        "lookup": "skipped",
+        "via": [
+          "laravel/framework"
+        ]
+      },
+      {
+        "name": "sebastian/diff",
+        "version": "6.0.2",
+        "dev": true,
+        "category": "dev-tooling",
+        "source": "inherited",
+        "lookup": "skipped",
+        "via": [
+          "phpunit/phpunit"
+        ]
+      },
+      {
+        "name": "symfony/console",
+        "version": "v7.3.0",
+        "dev": false,
+        "category": "builtin",
+        "source": "inherited",
+        "lookup": "skipped",
+        "via": [
+          "laravel/framework"
+        ]
+      },
+      {
+        "name": "symfony/mailer",
+        "version": "v7.3.0",
+        "dev": false,
+        "category": "builtin",
+        "source": "seed",
+        "note": "Partial: mail goes through Resend, Amazon SES or a custom transport. No SMTP transport is built in.",
+        "lookup": "skipped",
+        "via": [
+          "laravel/framework"
+        ]
+      },
+      {
+        "name": "symfony/string",
+        "version": "v7.3.0",
+        "dev": false,
+        "category": "builtin",
+        "source": "inherited",
+        "lookup": "skipped",
+        "via": [
+          "laravel/framework"
+        ]
+      }
+    ]
+  },
+  "estimate": {
+    "method": "rough-heuristic",
+    "rules_version": 1,
+    "units": 28,
+    "lines": 471,
+    "buckets": [
+      {
+        "bucket": "deterministic",
+        "units": 10,
+        "units_pct": 35.7,
+        "lines": 134,
+        "lines_pct": 28.5
+      },
+      {
+        "bucket": "partial",
+        "units": 7,
+        "units_pct": 25.0,
+        "lines": 121,
+        "lines_pct": 25.7
+      },
+      {
+        "bucket": "llm",
+        "units": 5,
+        "units_pct": 17.9,
+        "lines": 148,
+        "lines_pct": 31.4
+      },
+      {
+        "bucket": "no-target",
+        "units": 6,
+        "units_pct": 21.4,
+        "lines": 68,
+        "lines_pct": 14.4
+      }
+    ]
+  },
+  "php_facts": {
+    "status": "not_collected",
+    "how_to_collect": "Not collected. Types, routes and models need the booted app. With the Composer package `brf-tech/cognate-laravel` installed (dev), run `vendor/bin/cognate-facts . --out php-facts.json` (add `--run-tests` to record lazy loading), or `php <cognate checkout>/php/bin/cognate-facts <app dir> --out php-facts.json` without installing anything; the app is only read. Then run `cargo cognate audit <app dir> --php-facts php-facts.json`. See docs/php-facts.md."
+  },
+  "parse_errors": [],
+  "warnings": []
+}

@@ -1,0 +1,93 @@
+{
+  "about": "app-fn-tenant: what PHP (Laravel 13, stancl/tenancy 3, PostgreSQL, APP_DEBUG=false) answers and writes for php/tests/fixtures/apiary-app's routes, from the state its feature tests set up (tests/Feature/ApiaryTest.php asserts the same). Every request sends Accept: application/json. Bodies are PHP's exact bytes, from the recording of the feature tests: a JsonResponse's JSON with json_encode flags 0, abort()'s JSON pretty-printed by the exception handler (JSON_PRETTY_PRINT); the feature tests assert them with assertContent. The generated Rust app must answer and write the same; the routes under `gaps` and `gaps_php_answers` are not_yet gaps the report names (the latter with PHP's answers, which the feature tests assert too).",
+  "state": {
+    "public.tenants": [
+      {
+        "id": "north",
+        "data": "{}"
+      }
+    ],
+    "public.inspections": [],
+    "tenant_north.hives": [
+      {
+        "id": 1,
+        "name": "Linden"
+      },
+      {
+        "id": 2,
+        "name": "Heather"
+      }
+    ],
+    "tenant_north.inspections": [],
+    "tenant_north.notes": []
+  },
+  "cases": [
+    {
+      "request": "GET /api/apiaries/north/hives",
+      "shape": "return $this->openApiary($apiary);",
+      "status": 200,
+      "body": "{\"apiary\":\"north\",\"hives\":2}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/apiaries/south/hives",
+      "shape": "the method's abort_if(.. === null, 404) before initialize()",
+      "status": 404,
+      "body": "{\n    \"message\": \"\"\n}",
+      "database": "unchanged"
+    },
+    {
+      "request": "POST /api/apiaries/north/inspections",
+      "shape": "$response = $this->openApiary($apiary); Inspection::create(..); return $response;",
+      "status": 200,
+      "body": "{\"apiary\":\"north\",\"hives\":2}",
+      "database": "tenant_north.inspections: one row inserted (hive 1, note 'calm'); public.inspections, the central table of the same name, unchanged"
+    },
+    {
+      "request": "POST /api/apiaries/north/notes",
+      "shape": "$this->openApiary($apiary); Note::create(..); return response()->json([..]);",
+      "status": 200,
+      "body": "{\"notes\":1}",
+      "database": "tenant_north.notes: one row inserted (text 'visited'); the central schema has no notes table"
+    },
+    {
+      "request": "POST /api/apiaries/north/rounds",
+      "shape": "$response = $this->startRound($apiary) (which does $response = $this->openApiary(..); Inspection::create(..); return $response;); Note::create(..); return $response;",
+      "status": 200,
+      "body": "{\"apiary\":\"north\",\"hives\":2}",
+      "database": "tenant_north.inspections: one row inserted (hive 2, note 'round'); tenant_north.notes: one row inserted (text 'round'); public.inspections unchanged"
+    }
+  ],
+  "gaps": [
+    "POST /api/apiaries/{apiary}/batch: the call in DB::transaction()'s callback",
+    "POST /api/apiaries/{apiary}/guarded: the call in a try block",
+    "POST /api/apiaries/{apiary}/maybe: the call in an if whose block goes on to the code after it",
+    "POST /api/apiaries/{apiary}/central: the call in tenancy()->central()'s callback"
+  ],
+  "gaps_php_answers": [
+    {
+      "request": "POST /api/apiaries/north/ledger",
+      "shape": "the method's tenancy()->initialize() is inside DB::transaction()'s callback; the caller writes after the call",
+      "status": 200,
+      "body": "{\"apiary\":\"north\",\"hives\":2}",
+      "database": "tenant_north.notes: one row inserted (text 'ledger')",
+      "gap": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry (the method), and the caller's call of the untranslated method"
+    },
+    {
+      "request": "POST /api/apiaries/north/visit",
+      "shape": "the method's tenancy()->initialize() is inside tenancy()->central()'s callback, with no tenant before it; the caller writes after the call",
+      "status": 200,
+      "body": "{\"apiary\":\"north\",\"hives\":2}",
+      "database": "tenant_north.notes: one row inserted (text 'visit')",
+      "gap": "tenancy()->initialize() inside a callback whose tenant the generated code can't carry (the method), and the caller's call of the untranslated method"
+    },
+    {
+      "request": "GET /api/apiaries/north/twice",
+      "shape": "return $this->openApiary(<a ternary whose branch calls pick(), which starts the tenant>)",
+      "status": 200,
+      "body": "{\"apiary\":\"north\",\"hives\":2}",
+      "database": "unchanged",
+      "gap": "call of a method that starts a tenant, where the code after it can't go on in the tenant (the call isn't the whole value of its statement)"
+    }
+  ]
+}

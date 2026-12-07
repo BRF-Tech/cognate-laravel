@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff\PhpUnit;
+namespace Cognate\Diff\PhpUnit;
 
-use Phrust\Diff\RecordRequests;
-use Phrust\Diff\TestContext;
+use Cognate\Diff\RecordRequests;
+use Cognate\Diff\TestContext;
 use PHPUnit\Event\Code\Test;
 use PHPUnit\Event\Test\Errored;
 use PHPUnit\Event\Test\ErroredSubscriber;
@@ -30,8 +30,8 @@ use PHPUnit\TextUI\Configuration\Configuration;
  * PHPUnit (10+, so Pest too) extension that tells the recorder which test is running and
  * writes one `{"type": "test"}` line per finished test with its outcome and request count.
  *
- * `phrust-diff record` adds it to the phpunit.xml of the work copy only. It does nothing
- * unless PHRUST_DIFF_RECORD is set.
+ * `cognate-diff record` adds it to the phpunit.xml of the work copy only. It does nothing
+ * unless COGNATE_DIFF_RECORD is set.
  */
 final class RecordingExtension implements Extension
 {

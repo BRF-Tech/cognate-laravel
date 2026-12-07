@@ -1,5 +1,5 @@
 {
-    "notice": "TEST-ONLY keys for the Phrust compatibility kit. They were generated at random for these fixtures and are public. Never use them in an application.",
+    "notice": "TEST-ONLY keys for the Cognate compatibility kit. They were generated at random for these fixtures and are public. Never use them in an application.",
     "aes-256": {
         "current": "base64:fJc24QRiVhWm492QXpl81piibYLM9nZ5gI3EtEYYwVg=",
         "previous": "base64:1c3oEnFWJ0P2m4Lv/onJVxKb1fzYWXJhA9eQb3uEM7U="

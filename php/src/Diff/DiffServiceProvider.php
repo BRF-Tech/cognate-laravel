@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 use Illuminate\Support\ServiceProvider;
 
 /**
  * Auto-discovered by Laravel. Does nothing in an ordinary install:
  *
- *  - with PHRUST_DIFF_RECORD set (by `phrust-diff record`, in a work copy), RecordRequests
+ *  - with COGNATE_DIFF_RECORD set (by `cognate-diff record`, in a work copy), RecordRequests
  *    goes first in the global middleware stack;
- *  - in a replay copy (PHRUST_DIFF_REPLAY=1, not production, a valid `.phrust-diff-replay`
+ *  - in a replay copy (COGNATE_DIFF_REPLAY=1, not production, a valid `.cognate-diff-replay`
  *    marker: see ReplayGuard), ActAs goes first in the global stack, CSRF verification is
  *    turned off and outgoing HTTP calls through Laravel's client are refused.
  *
@@ -67,7 +67,7 @@ final class DiffServiceProvider extends ServiceProvider
      */
     private function forwardedRequestsFirst(): void
     {
-        $forwarded = \Phrust\Bridge\Http\ForwardedRequests::class;
+        $forwarded = \Cognate\Bridge\Http\ForwardedRequests::class;
         $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
         if (! method_exists($kernel, 'getGlobalMiddleware') || ! method_exists($kernel, 'setGlobalMiddleware')) {
             return;

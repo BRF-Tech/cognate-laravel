@@ -1,12 +1,12 @@
-// Package e2etest runs the bridge's Go client end to end against Phrust's example PHP app
+// Package e2etest runs the bridge's Go client end to end against Cognate's example PHP app
 // (examples/medialibrary/php, under php artisan serve), through a Laravel Go app that uses the
 // client: its PHP user, its calls, its forwarded routes and its session writes. Without
-// PHGO_E2E_PHP_URL the tests skip.
+// COGNATE_GO_E2E_PHP_URL the tests skip.
 //
-// The environment the run script exports: PHGO_E2E_PHP_URL (http://127.0.0.1:8000), APP_KEY
+// The environment the run script exports: COGNATE_GO_E2E_PHP_URL (http://127.0.0.1:8000), APP_KEY
 // (the example's public test key), MEDIA_EXAMPLE_INBOX (the PHP app's shared inbox),
-// optionally PHGO_E2E_EXTERNAL_URL (the PHP app on a non-loopback address) and
-// PHGO_E2E_TIMINGS (requests per timing, 0 to skip).
+// optionally COGNATE_GO_E2E_EXTERNAL_URL (the PHP app on a non-loopback address) and
+// COGNATE_GO_E2E_TIMINGS (requests per timing, 0 to skip).
 package e2etest
 
 import (
@@ -35,7 +35,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -62,9 +62,9 @@ type env struct {
 
 func setup(t *testing.T) *env {
 	t.Helper()
-	phpURL := os.Getenv("PHGO_E2E_PHP_URL")
+	phpURL := os.Getenv("COGNATE_GO_E2E_PHP_URL")
 	if phpURL == "" {
-		t.Skip("PHGO_E2E_PHP_URL isn't set: the run script starts the example PHP app")
+		t.Skip("COGNATE_GO_E2E_PHP_URL isn't set: the run script starts the example PHP app")
 	}
 	appKey := os.Getenv("APP_KEY")
 	if appKey == "" {
@@ -72,13 +72,13 @@ func setup(t *testing.T) *env {
 	}
 
 	vars := map[string]string{
-		"APP_KEY":                        appKey,
-		"APP_ENV":                        "local",
-		"SESSION_COOKIE":                 "example_go_session",
-		"PHRUST_BRIDGE_URL":              phpURL,
-		"PHRUST_BRIDGE_TIMEOUT":          "25",
-		"PHRUST_BRIDGE_FORWARD":          "/panel," + bridge.LivewirePrefix,
-		"PHRUST_BRIDGE_FORWARD_MAX_BODY": strconv.Itoa(8 << 20),
+		"APP_KEY":                         appKey,
+		"APP_ENV":                         "local",
+		"SESSION_COOKIE":                  "example_go_session",
+		"COGNATE_BRIDGE_URL":              phpURL,
+		"COGNATE_BRIDGE_TIMEOUT":          "25",
+		"COGNATE_BRIDGE_FORWARD":          "/panel," + bridge.LivewirePrefix,
+		"COGNATE_BRIDGE_FORWARD_MAX_BODY": strconv.Itoa(8 << 20),
 	}
 	cfg := bridge.ConfigFrom(config.NewEnv(vars))
 	client, err := bridge.New(cfg, appKey)
@@ -529,7 +529,7 @@ func TestForwardedRequestsReachPhpAsTheBrowserSentThem(t *testing.T) {
 
 	whoami := e.do(t, "GET", e.app.URL, "/panel/whoami?q=hi", nil, nil, nil)
 	answer := whoami.json(t)
-	if whoami.status != 200 || answer["ip"] != "127.0.0.1" || answer["query"] != "hi" || answer["secure"] != false || answer["host"] != strings.TrimPrefix(e.app.URL, "http://") || fmt.Sprint(answer["phrust_headers"]) != "[]" {
+	if whoami.status != 200 || answer["ip"] != "127.0.0.1" || answer["query"] != "hi" || answer["secure"] != false || answer["host"] != strings.TrimPrefix(e.app.URL, "http://") || fmt.Sprint(answer["cognate_headers"]) != "[]" {
 		t.Errorf("whoami %d %v", whoami.status, answer)
 	}
 	if whoami.header.Get(bridge.HeaderSignature) != "" {
@@ -572,7 +572,7 @@ func TestForwardedRequestsReachPhpAsTheBrowserSentThem(t *testing.T) {
 
 	started := time.Now()
 	download := e.do(t, "GET", e.app.URL, "/panel/download", nil, nil, nil)
-	if download.status != 200 || len(download.body) != 32<<20 || !bytes.HasPrefix(download.body, []byte("phrust-forward-phrust-forward-")) {
+	if download.status != 200 || len(download.body) != 32<<20 || !bytes.HasPrefix(download.body, []byte("cognate-forward-cognate-forward-")) {
 		t.Errorf("download %d, %d bytes", download.status, len(download.body))
 	}
 	t.Logf("E2E-TIMING download 32 MiB through the Go app: %s", time.Since(started).Round(time.Millisecond))
@@ -583,11 +583,11 @@ func TestForwardedRequestsReachPhpAsTheBrowserSentThem(t *testing.T) {
 	if large.status != 405 {
 		t.Errorf("3 MiB: %d %.200s", large.status, large.body)
 	}
-	// Over PHRUST_BRIDGE_FORWARD_MAX_BODY: refused by the Go app.
+	// Over COGNATE_BRIDGE_FORWARD_MAX_BODY: refused by the Go app.
 	if tooLarge := e.do(t, "POST", e.app.URL, "/panel/whoami", bytes.NewReader(make([]byte, 9<<20)), nil, map[string]string{"Content-Type": "application/octet-stream"}); tooLarge.status != 413 {
 		t.Errorf("9 MiB: %d", tooLarge.status)
 	}
-	dots := e.do(t, "GET", e.app.URL, "/panel/%2e%2e/_phrust/health", nil, nil, nil)
+	dots := e.do(t, "GET", e.app.URL, "/panel/%2e%2e/_cognate-bridge/health", nil, nil, nil)
 	if dots.status != 400 && dots.status != 404 {
 		t.Errorf("dot segments: %d", dots.status)
 	}
@@ -603,8 +603,8 @@ func TestForwardedRequestsReachPhpAsTheBrowserSentThem(t *testing.T) {
 		t.Errorf("a spoofed PATCH through the Go app: %d %.200s", spoofed.status, spoofed.body)
 	}
 	// The same form forwarded as the browser sent it: a POST, signed as a POST. PHP's
-	// ForwardedRequests checks the signature against the request's real method (since Phrust's
-	// F6; before, getMethod() applied the override and answered an unsigned 401), and its router
+	// ForwardedRequests checks the signature against the request's real method (since Cognate's
+	// forwarded-real-method; before, getMethod() applied the override and answered an unsigned 401), and its router
 	// still applies the override: the signed answer is the PATCH route's 405.
 	raw := httptest.NewRequest("POST", "/panel/upload", strings.NewReader("_method=PATCH&field=x"))
 	raw.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -741,11 +741,11 @@ func TestSessionWriteReachesPhpsSession(t *testing.T) {
 		t.Fatalf("whoami %d %s", whoami.status, whoami.body)
 	}
 
-	// Only the keys phrust-bridge.session.keys lists.
+	// Only the keys cognate-bridge.session.keys lists.
 	if _, err := e.client.SessionWrite(ctx, bridge.ParseCookies(cookieHeader(cookies)), bridge.Put("not_listed", 1)); bridge.Code(err) != "session_key_not_allowed" || bridge.Status(err) != 403 {
 		t.Errorf("an unlisted key: %v", err)
 	}
-	if written, err := e.client.SessionWrite(ctx, bridge.ParseCookies(cookieHeader(cookies)), bridge.Put("phgo_e2e_note", map[string]any{"desk": 7})); err != nil || written.Cookie != nil {
+	if written, err := e.client.SessionWrite(ctx, bridge.ParseCookies(cookieHeader(cookies)), bridge.Put("cognate_go_e2e_note", map[string]any{"desk": 7})); err != nil || written.Cookie != nil {
 		t.Errorf("a listed key: %v %v", written, err)
 	}
 
@@ -778,11 +778,11 @@ func TestTheRealServerRefuses(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 
-	unsigned := e.do(t, "GET", e.phpURL, "/_phrust/health", nil, nil, map[string]string{"Accept": "application/json"})
+	unsigned := e.do(t, "GET", e.phpURL, "/_cognate-bridge/health", nil, nil, map[string]string{"Accept": "application/json"})
 	if unsigned.status != 404 || !strings.Contains(string(unsigned.body), "not_found") {
 		t.Errorf("unsigned: %d %s", unsigned.status, unsigned.body)
 	}
-	if forward := e.do(t, "GET", e.phpURL, "/_phrust/forward/panel/whoami", nil, nil, nil); forward.status != 404 {
+	if forward := e.do(t, "GET", e.phpURL, "/_cognate-bridge/forward/panel/whoami", nil, nil, nil); forward.status != 404 {
 		t.Errorf("an unsigned forward: %d", forward.status)
 	}
 
@@ -795,9 +795,9 @@ func TestTheRealServerRefuses(t *testing.T) {
 		t.Errorf("another key: %v", err)
 	}
 
-	external := os.Getenv("PHGO_E2E_EXTERNAL_URL")
+	external := os.Getenv("COGNATE_GO_E2E_EXTERNAL_URL")
 	if external == "" {
-		t.Log("PHGO_E2E_EXTERNAL_URL isn't set: the non-loopback refusal isn't checked here")
+		t.Log("COGNATE_GO_E2E_EXTERNAL_URL isn't set: the non-loopback refusal isn't checked here")
 
 		return
 	}
@@ -833,12 +833,12 @@ func TestPooledConnectionsAreReused(t *testing.T) {
 }
 
 // TestTimings measures a call, a forward through the Go app, and the same GET straight to PHP,
-// like Phrust's bridge_bench: sequential requests after a warm-up, p50 and p99 in ms.
+// like Cognate's bridge_bench: sequential requests after a warm-up, p50 and p99 in ms.
 func TestTimings(t *testing.T) {
 	e := setup(t)
-	n, _ := strconv.Atoi(os.Getenv("PHGO_E2E_TIMINGS"))
+	n, _ := strconv.Atoi(os.Getenv("COGNATE_GO_E2E_TIMINGS"))
 	if n <= 0 {
-		t.Skip("PHGO_E2E_TIMINGS isn't set")
+		t.Skip("COGNATE_GO_E2E_TIMINGS isn't set")
 	}
 	ctx := context.Background()
 	keepAlive := &http.Client{Transport: &http.Transport{DisableCompression: true, MaxIdleConnsPerHost: 4}}

@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use PHPUnit\Framework\TestCase;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 
 /**
- * The shared vectors (php/tests/fixtures/bridge-vectors.json), read by crates/phrust/src/protocol.rs
+ * The shared vectors (php/tests/fixtures/bridge-vectors.json), read by crates/cognate/src/protocol.rs
  * too: PHP and Rust must sign alike. The key is a public test value (bytes 0x00..0x1f).
  */
 class SignerVectorTest extends TestCase
@@ -116,7 +116,7 @@ class SignerVectorTest extends TestCase
 
     public function test_an_audience_is_a_plain_name(): void
     {
-        $this->assertSame('phrust-bridge/v1/peer/laravel-zig', Signer::peerContext('laravel-zig'));
+        $this->assertSame('cognate-bridge/v1/peer/laravel-zig', Signer::peerContext('laravel-zig'));
         foreach (['', 'Laravel-Go', 'laravel-go/x', 'laravel go', '-go', 'go-', 'a--b', str_repeat('a', 65)] as $audience) {
             try {
                 Signer::peerContext($audience);

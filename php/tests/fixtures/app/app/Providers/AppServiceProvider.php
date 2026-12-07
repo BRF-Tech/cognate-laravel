@@ -17,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // An app with its own lazy-loading policy: phrust-facts' recorder must still see
+        // An app with its own lazy-loading policy: cognate-facts' recorder must still see
         // the violations (it registers after every provider has booted).
         Model::preventLazyLoading(! $this->app->isProduction());
         Model::handleLazyLoadingViolationUsing(static function (Model $model, string $relation): void {

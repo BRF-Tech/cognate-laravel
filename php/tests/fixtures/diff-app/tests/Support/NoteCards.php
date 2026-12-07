@@ -5,7 +5,7 @@ namespace Tests\Support;
 use App\Models\Note;
 
 /**
- * A resource in the shape `phrust-diff smoke` recognises: its pages bind `{record}` to this
+ * A resource in the shape `cognate-diff smoke` recognises: its pages bind `{record}` to this
  * model, by this record route key.
  */
 class NoteCards
@@ -22,7 +22,7 @@ class NoteCards
 
     /**
      * The route-binding query scopes notes to the logged-in user, as a resource that hides other
-     * users' records does: outside a request it finds none, and `phrust-diff smoke` takes the
+     * users' records does: outside a request it finds none, and `cognate-diff smoke` takes the
      * model's own first row instead.
      *
      * @return \Illuminate\Database\Eloquent\Builder<Note>

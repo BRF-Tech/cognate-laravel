@@ -1,5 +1,5 @@
 //! End to end against the example's running PHP app (`examples/medialibrary/e2e.sh` starts it and
-//! sets `PHRUST_E2E_PHP_URL`). Without that variable, the tests pass without doing anything.
+//! sets `COGNATE_BRIDGE_E2E_PHP_URL`). Without that variable, the tests pass without doing anything.
 
 #[path = "support/php_http.rs"]
 mod php_http;
@@ -13,7 +13,7 @@ use laravel::config::Env;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use medialibrary_example::php;
-use phrust::{BridgeConfig, BridgeError, CallOptions, HttpBridge, PhpBridge};
+use cognate::{BridgeConfig, BridgeError, CallOptions, HttpBridge, PhpBridge};
 use serde_json::{Value, json};
 
 /// The example's seeded user (database/seeders/DatabaseSeeder.php): test credentials only.
@@ -21,11 +21,11 @@ const EMAIL: &str = "ada@example.com";
 const PASSWORD: &str = "example-password";
 
 fn php_url() -> Option<String> {
-    let url = std::env::var("PHRUST_E2E_PHP_URL")
+    let url = std::env::var("COGNATE_BRIDGE_E2E_PHP_URL")
         .ok()
         .filter(|url| !url.is_empty());
     if url.is_none() {
-        eprintln!("PHRUST_E2E_PHP_URL isn't set: run examples/medialibrary/e2e.sh");
+        eprintln!("COGNATE_BRIDGE_E2E_PHP_URL isn't set: run examples/medialibrary/e2e.sh");
     }
     url
 }
@@ -46,9 +46,9 @@ fn app(url: &str) -> Application {
                 "SESSION_COOKIE".to_owned(),
                 "example_rust_session".to_owned(),
             ),
-            ("PHRUST_BRIDGE_URL".to_owned(), url.to_owned()),
-            ("PHRUST_BRIDGE_TIMEOUT".to_owned(), "25".to_owned()),
-            ("PHRUST_BRIDGE_FORWARD".to_owned(), forwarded().join(",")),
+            ("COGNATE_BRIDGE_URL".to_owned(), url.to_owned()),
+            ("COGNATE_BRIDGE_TIMEOUT".to_owned(), "25".to_owned()),
+            ("COGNATE_BRIDGE_FORWARD".to_owned(), forwarded().join(",")),
         ]))
         .create()
 }
@@ -56,7 +56,7 @@ fn app(url: &str) -> Application {
 /// What the Rust app forwards to PHP: the example's /panel routes, and Livewire 4's endpoints,
 /// whose prefix Livewire derives from APP_KEY (the PHP side's config computes the same).
 fn forwarded() -> Vec<String> {
-    let hash = phrust::protocol::sha256_hex(format!("{}livewire-endpoint", app_key()).as_bytes());
+    let hash = cognate::protocol::sha256_hex(format!("{}livewire-endpoint", app_key()).as_bytes());
     vec!["/panel".to_owned(), format!("/livewire-{}", &hash[..8])]
 }
 
@@ -146,9 +146,9 @@ async fn callback_received(app: &Application, name: &str, pick: impl Fn(&Value) 
 }
 
 fn callbacks_served() -> bool {
-    let served = std::env::var_os("PHRUST_E2E_CALLBACKS").is_some();
+    let served = std::env::var_os("COGNATE_BRIDGE_E2E_CALLBACKS").is_some();
     if !served {
-        eprintln!("PHRUST_E2E_CALLBACKS isn't set: e2e.sh serves the Rust app and a queue worker");
+        eprintln!("COGNATE_BRIDGE_E2E_CALLBACKS isn't set: e2e.sh serves the Rust app and a queue worker");
     }
     served
 }
@@ -335,7 +335,7 @@ async fn the_real_server_enforces_the_allow_list() {
 async fn the_real_server_refuses_unsigned_requests() {
     let Some(url) = php_url() else { return };
 
-    let response = php_http::send(&url, "GET", "/_phrust/health", None, &BTreeMap::new()).await;
+    let response = php_http::send(&url, "GET", "/_cognate-bridge/health", None, &BTreeMap::new()).await;
 
     assert_eq!(response.status, 404, "{}", response.body);
     assert!(response.body.contains("not_found"), "{}", response.body);
@@ -343,7 +343,7 @@ async fn the_real_server_refuses_unsigned_requests() {
     let forwarded = php_http::send(
         &url,
         "GET",
-        "/_phrust/forward/panel/whoami",
+        "/_cognate-bridge/forward/panel/whoami",
         None,
         &BTreeMap::new(),
     )
@@ -361,8 +361,8 @@ async fn forwarded_requests_reach_php_as_the_browser_sent_them() {
     let body = whoami.json();
     assert_eq!(body["ip"], "127.0.0.1", "{body}");
     assert_eq!(body["query"], "hi");
-    assert_eq!(body["phrust_headers"], json!([]), "{body}");
-    assert!(whoami.header("x-phrust-signature").is_none());
+    assert_eq!(body["cognate_headers"], json!([]), "{body}");
+    assert!(whoami.header("x-cognate-bridge-signature").is_none());
 
     // Not forwarded: neither the Rust app nor the PHP app has these routes for it.
     app.get("/whoami").await.assert_status(404);
@@ -397,9 +397,9 @@ async fn forwarded_downloads_stream_past_the_call_limit() {
     assert_eq!(
         body.len(),
         32 * 1024 * 1024,
-        "more than PHRUST_BRIDGE_MAX_RESPONSE"
+        "more than COGNATE_BRIDGE_MAX_RESPONSE"
     );
-    assert!(body.starts_with("phrust-forward-phrust-forward-"));
+    assert!(body.starts_with("cognate-forward-cognate-forward-"));
 }
 
 #[tokio::test]
@@ -468,7 +468,7 @@ async fn livewire_and_csrf_work_through_the_rust_app() {
         .assert_status(419);
 
     // A multipart upload, streamed to PHP's own parser.
-    let boundary = "phrust-e2e-boundary";
+    let boundary = "cognate-e2e-boundary";
     let multipart = format!(
         "--{boundary}\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nkept\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.txt\"\r\nContent-Type: text/plain\r\n\r\nforwarded upload\r\n--{boundary}--\r\n"
     );
@@ -489,7 +489,7 @@ async fn livewire_and_csrf_work_through_the_rust_app() {
     assert_eq!(upload.json()["field"], "kept");
     assert_eq!(
         upload.json()["sha256"],
-        phrust::protocol::sha256_hex(b"forwarded upload")
+        cognate::protocol::sha256_hex(b"forwarded upload")
     );
     app.post("/panel/upload")
         .header("cookie", &cookie)
@@ -608,11 +608,11 @@ async fn the_real_server_refuses_non_loopback_peers() {
     if php_url().is_none() {
         return;
     }
-    let Some(external) = std::env::var("PHRUST_E2E_EXTERNAL_URL")
+    let Some(external) = std::env::var("COGNATE_BRIDGE_E2E_EXTERNAL_URL")
         .ok()
         .filter(|url| !url.is_empty())
     else {
-        eprintln!("PHRUST_E2E_EXTERNAL_URL isn't set (Unix socket run): skipped");
+        eprintln!("COGNATE_BRIDGE_E2E_EXTERNAL_URL isn't set (Unix socket run): skipped");
         return;
     };
 
@@ -709,7 +709,7 @@ async fn files_go_to_php_and_come_back() {
         .assert_ok()
         .assert_json_path("name", "notes.txt")
         .assert_json_path("size", body.len())
-        .assert_json_path("sha256", phrust::protocol::sha256_hex(body.as_bytes()))
+        .assert_json_path("sha256", cognate::protocol::sha256_hex(body.as_bytes()))
         .assert_json_path("label", "from rust");
 
     let response = app.get("/exports/report.txt").await;
@@ -760,7 +760,7 @@ async fn queued_calls_run_on_a_php_worker_and_report_back() {
     response.assert_ok().assert_json_path("replayed", false);
     let job = response.json()["job"].as_str().unwrap().to_owned();
 
-    let callback = callback_received(&app, "phrust.job", |callback| {
+    let callback = callback_received(&app, "cognate.job", |callback| {
         callback["id"] == format!("job:{job}:completed").as_str()
     })
     .await;
@@ -801,9 +801,9 @@ async fn a_batch_runs_many_calls_in_one_request() {
     let outcomes = bridge(&url)
         .call_batch(
             vec![
-                phrust::BatchCall::new("diagnostics", "increment", json!({ "name": counter })),
-                phrust::BatchCall::new("media", "purge", json!({})),
-                phrust::BatchCall::new("diagnostics", "increment", json!({ "name": counter })),
+                cognate::BatchCall::new("diagnostics", "increment", json!({ "name": counter })),
+                cognate::BatchCall::new("media", "purge", json!({})),
+                cognate::BatchCall::new("diagnostics", "increment", json!({ "name": counter })),
             ],
             CallOptions::new(),
         )

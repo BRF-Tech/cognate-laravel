@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 /**
  * Fallback model list when PHPStan didn't run: classes declared in `app/Models`,

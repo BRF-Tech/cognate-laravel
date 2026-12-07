@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Http;
+namespace Cognate\Bridge\Http;
 
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Callback\Reentry;
-use Phrust\Bridge\Connector\ConnectorRefusal;
-use Phrust\Bridge\Connector\RoutingTable;
-use Phrust\Bridge\Context\Contexts;
-use Phrust\Bridge\Responder;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Callback\Reentry;
+use Cognate\Bridge\Connector\ConnectorRefusal;
+use Cognate\Bridge\Connector\RoutingTable;
+use Cognate\Bridge\Context\Contexts;
+use Cognate\Bridge\Responder;
+use Cognate\Bridge\Signer;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -25,45 +25,45 @@ use Throwable;
  * middleware, so it runs before everything else, including routing.
  *
  * The Rust app sends the request to `/{prefix}/forward{target}` with an envelope
- * (X-Phrust-Forward: the client's address, scheme, host, body length and contexts) and a
+ * (X-Cognate-Bridge-Forward: the client's address, scheme, host, body length and contexts) and a
  * signature over the method, the target, the timestamp, the nonce and the envelope. This
  * middleware checks it like any bridge request (unsigned: 404; transport; signature; nonce),
- * checks the target against `phrust-bridge.forward.prefixes`, and rebuilds the request as the
+ * checks the target against `cognate-bridge.forward.prefixes`, and rebuilds the request as the
  * browser sent it: path, query, client address, scheme and host come from the signed envelope
  * only. The rest of the global middleware and the route's middleware (sessions, auth, CSRF) then
  * run as for any request. The body is never read here: uploads stream through to PHP's own
  * parsing.
  *
- * The response gets X-Phrust-Signature over the request's nonce and the status; its body isn't
+ * The response gets X-Cognate-Bridge-Signature over the request's nonce and the status; its body isn't
  * signed, because it is sent as it is produced.
  *
  * A forward from the connector (docs/connector.md) names the signed routing table it was matched
  * with (`table`: version and digest), and either the PHP route it matched (`route`) or why PHP
  * gets it without one (`fallback`: unmatched, approx, prefix, reroute:flash_pending). Such a
  * forward is accepted by the table, not by the prefix list: the table must be one of
- * `phrust-bridge.connector.table` / `previous_table`, the route must be PHP's in it, and PHP's own
+ * `cognate-bridge.connector.table` / `previous_table`, the route must be PHP's in it, and PHP's own
  * router must match the rebuilt request to that same route before any of its middleware or its
  * handler runs. Otherwise the answer is a signed `409` whose X-Cognate-Directive says why
  * (`table_unknown`, `route_not_php`, `route_mismatch`); the connector answers the client `502`.
  */
 final class ForwardedRequests
 {
-    public const FORWARDED_ATTRIBUTE = 'phrust.bridge.forwarded';
+    public const FORWARDED_ATTRIBUTE = 'cognate.bridge.forwarded';
 
-    private const ENTERED_ATTRIBUTE = 'phrust.bridge.forward.contexts';
+    private const ENTERED_ATTRIBUTE = 'cognate.bridge.forward.contexts';
 
     /** The route the connector matched, which PHP's router must match too (RouteMatched). */
-    public const EXPECTED_ROUTE_ATTRIBUTE = 'phrust.bridge.connector.expected';
+    public const EXPECTED_ROUTE_ATTRIBUTE = 'cognate.bridge.connector.expected';
 
     /** The route PHP's router matched for a forward that names one. */
-    public const MATCHED_ROUTE_ATTRIBUTE = 'phrust.bridge.connector.matched';
+    public const MATCHED_ROUTE_ATTRIBUTE = 'cognate.bridge.connector.matched';
 
     /** The fallbacks a forward from the connector may name. */
     public const FALLBACKS = ['unmatched', 'approx', 'prefix', 'reroute:flash_pending'];
 
     /**
      * The longest `replay.http_fakes` / `replay.config` text an envelope may carry (bytes). They
-     * exist only for differential replays (X-Phrust-Http-Fakes, X-Phrust-Config).
+     * exist only for differential replays (X-Cognate-Replay-Http-Fakes, X-Cognate-Replay-Config).
      */
     public const MAX_REPLAY_TEXT = 262144;
 
@@ -76,7 +76,7 @@ final class ForwardedRequests
 
     public function handle(Request $request, Closure $next): Response
     {
-        $base = '/'.trim((string) $this->config->get('phrust-bridge.prefix', '_phrust'), '/').'/forward';
+        $base = '/'.trim((string) $this->config->get('cognate-bridge.prefix', '_cognate-bridge'), '/').'/forward';
         $path = $request->getPathInfo();
         if ($path !== $base && ! str_starts_with($path, $base.'/')) {
             return $next($request);
@@ -88,8 +88,8 @@ final class ForwardedRequests
             $this->guard->requireSigned($request);
             $this->guard->checkTransport($request);
             $target = self::target($request, $base);
-            $header = (string) $request->headers->get('X-Phrust-Forward', '');
-            // The method the client sent and signed (crates/phrust/src/forward.rs signs the
+            $header = (string) $request->headers->get('X-Cognate-Bridge-Forward', '');
+            // The method the client sent and signed (crates/cognate/src/forward.rs signs the
             // request's own method), not the one a form's `_method` field or an
             // X-HTTP-Method-Override header asks for: getMethod() would apply that override and
             // refuse every forwarded form that uses it. The override still decides the route,
@@ -175,7 +175,7 @@ final class ForwardedRequests
     }
 
     /**
-     * The routing tables this app accepts: `phrust-bridge.connector.table`, and the previous one
+     * The routing tables this app accepts: `cognate-bridge.connector.table`, and the previous one
      * while a deploy rolls. A configured table that can't be read is logged and accepts nothing.
      *
      * @return list<RoutingTable>
@@ -189,14 +189,14 @@ final class ForwardedRequests
         $keys = Signer::keys($appKey, array_values((array) $this->config->get('app.previous_keys', [])), Signer::TABLE_CONTEXT);
         $tables = [];
         foreach (['table', 'previous_table'] as $setting) {
-            $path = $this->config->get('phrust-bridge.connector.'.$setting);
+            $path = $this->config->get('cognate-bridge.connector.'.$setting);
             if (! is_string($path) || $path === '') {
                 continue;
             }
             try {
                 $tables[] = RoutingTable::load($path, $keys);
             } catch (BridgeException $e) {
-                self::warn('phrust-bridge: phrust-bridge.connector.'.$setting.': '.$e->getMessage());
+                self::warn('cognate-bridge: cognate-bridge.connector.'.$setting.': '.$e->getMessage());
             }
         }
 
@@ -258,13 +258,13 @@ final class ForwardedRequests
     }
 
     /**
-     * Whether this process is a differential-test replay copy: `Phrust\Diff\DiffServiceProvider`
-     * binds the replay shim only then (PHRUST_DIFF_REPLAY=1, not production, a valid marker).
+     * Whether this process is a differential-test replay copy: `Cognate\Diff\DiffServiceProvider`
+     * binds the replay shim only then (COGNATE_DIFF_REPLAY=1, not production, a valid marker).
      */
     private static function replayShimActive(): bool
     {
-        return class_exists(\Phrust\Diff\ActAs::class)
-            && \Illuminate\Container\Container::getInstance()->bound(\Phrust\Diff\ActAs::class);
+        return class_exists(\Cognate\Diff\ActAs::class)
+            && \Illuminate\Container\Container::getInstance()->bound(\Cognate\Diff\ActAs::class);
     }
 
     private static function warn(string $message): void
@@ -278,7 +278,7 @@ final class ForwardedRequests
     private static function sign(Response $response, ?string $nonce, ?string $key): Response
     {
         if ($nonce !== null && $key !== null) {
-            $response->headers->set('X-Phrust-Signature', Signer::sign($key, Signer::forwardResponsePayload($nonce, $response->getStatusCode())));
+            $response->headers->set('X-Cognate-Bridge-Signature', Signer::sign($key, Signer::forwardResponsePayload($nonce, $response->getStatusCode())));
         }
 
         return $response;
@@ -309,7 +309,7 @@ final class ForwardedRequests
             $envelope = null;
         }
         if (! is_array($envelope)) {
-            throw BridgeException::badRequest('X-Phrust-Forward is not a valid envelope.');
+            throw BridgeException::badRequest('X-Cognate-Bridge-Forward is not a valid envelope.');
         }
 
         $for = $envelope['for'] ?? null;
@@ -385,7 +385,7 @@ final class ForwardedRequests
     }
 
     /**
-     * Only paths under `phrust-bridge.forward.prefixes` (for a forward without a routing table),
+     * Only paths under `cognate-bridge.forward.prefixes` (for a forward without a routing table),
      * compared after percent-decoding (as the router matches them), without `.` or `..`
      * segments, and never the bridge's own endpoints.
      */
@@ -398,7 +398,7 @@ final class ForwardedRequests
                 throw new BridgeException(400, 'bad_request', 'The forwarded path has a `.` or `..` segment.');
             }
         }
-        $bridge = '/'.trim((string) $this->config->get('phrust-bridge.prefix', '_phrust'), '/');
+        $bridge = '/'.trim((string) $this->config->get('cognate-bridge.prefix', '_cognate-bridge'), '/');
         if (self::under($path, $bridge)) {
             throw new BridgeException(404, 'not_forwarded', 'The bridge\'s own endpoints are never forwarded.');
         }
@@ -406,7 +406,7 @@ final class ForwardedRequests
             return;
         }
 
-        foreach ((array) $this->config->get('phrust-bridge.forward.prefixes', []) as $prefix) {
+        foreach ((array) $this->config->get('cognate-bridge.forward.prefixes', []) as $prefix) {
             if ($prefix === '{livewire}') {
                 $prefix = self::livewirePrefix((string) $this->config->get('app.key', ''));
             }
@@ -415,7 +415,7 @@ final class ForwardedRequests
             }
         }
 
-        throw new BridgeException(404, 'not_forwarded', 'The path is not under phrust-bridge.forward.prefixes.');
+        throw new BridgeException(404, 'not_forwarded', 'The path is not under cognate-bridge.forward.prefixes.');
     }
 
     /**
@@ -449,7 +449,7 @@ final class ForwardedRequests
     {
         $declared = $request->headers->get('Content-Length');
         $declared = $declared === null || $declared === '' ? null : (int) $declared;
-        $max = (int) $this->config->get('phrust-bridge.forward.max_body', 64 * 1024 * 1024);
+        $max = (int) $this->config->get('cognate-bridge.forward.max_body', 64 * 1024 * 1024);
         if (($declared ?? 0) > $max) {
             throw new BridgeException(413, 'body_too_large', 'The request body is too large.');
         }
@@ -467,7 +467,7 @@ final class ForwardedRequests
     {
         $server = $request->server->all();
         foreach (array_keys($server) as $name) {
-            if (str_starts_with((string) $name, 'HTTP_X_PHRUST_')) {
+            if (str_starts_with((string) $name, 'HTTP_X_COGNATE_')) {
                 unset($server[$name]);
             }
         }
@@ -496,29 +496,29 @@ final class ForwardedRequests
             $server['PHP_SELF'] = $server['SCRIPT_NAME'] ?? '/index.php';
         }
         // A differential-test replay the Rust app checked and signed into the envelope: the
-        // replay headers go back on the request for the replay shim (Phrust\Diff\ActAs), which
+        // replay headers go back on the request for the replay shim (Cognate\Diff\ActAs), which
         // only a replay copy registers and which checks them again. Anywhere else they are
         // unknown headers.
         if (is_array($envelope['replay'] ?? null)) {
-            $server['HTTP_X_PHRUST_REPLAY_TOKEN'] = $envelope['replay']['token'];
+            $server['HTTP_X_COGNATE_REPLAY_TOKEN'] = $envelope['replay']['token'];
             if (is_string($envelope['replay']['act_as'])) {
-                $server['HTTP_X_PHRUST_ACT_AS'] = $envelope['replay']['act_as'];
+                $server['HTTP_X_COGNATE_REPLAY_ACT_AS'] = $envelope['replay']['act_as'];
             }
             if (is_string($envelope['replay']['now'])) {
-                $server['HTTP_X_PHRUST_NOW'] = $envelope['replay']['now'];
+                $server['HTTP_X_COGNATE_REPLAY_NOW'] = $envelope['replay']['now'];
             }
             // The recorded answers of the request's HTTP client calls and its test's config:
             // only a replay copy's shim reads them (ActAs, which parses and bounds them as it
             // does the direct headers). Anywhere else they are dropped and logged, so a
             // production app never installs fakes or changes its config from an envelope.
-            foreach (['http_fakes' => 'HTTP_X_PHRUST_HTTP_FAKES', 'config' => 'HTTP_X_PHRUST_CONFIG'] as $field => $variable) {
+            foreach (['http_fakes' => 'HTTP_X_COGNATE_REPLAY_HTTP_FAKES', 'config' => 'HTTP_X_COGNATE_REPLAY_CONFIG'] as $field => $variable) {
                 if (! is_string($envelope['replay'][$field] ?? null)) {
                     continue;
                 }
                 if (self::replayShimActive()) {
                     $server[$variable] = $envelope['replay'][$field];
                 } else {
-                    self::warn('phrust-bridge: a forwarded request carried replay.'.$field.' outside a replay copy; ignored');
+                    self::warn('cognate-bridge: a forwarded request carried replay.'.$field.' outside a replay copy; ignored');
                 }
             }
         }

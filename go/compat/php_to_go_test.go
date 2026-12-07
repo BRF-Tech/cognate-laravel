@@ -1,7 +1,7 @@
 package compat
 
-// Laravel PHP produces, Laravel Go consumes: Phrust's compat/fixtures/php (Laravel PHP 13 on
-// PHP 8.4, written by Phrust's harness) opened with Laravel Go v0.2.0's own API. Every result is
+// Laravel PHP produces, Laravel Go consumes: Cognate's compat/fixtures/php (Laravel PHP 13 on
+// PHP 8.4, written by Cognate's harness) opened with Laravel Go v0.2.0's own API. Every result is
 // pinned, compatible or not.
 
 import (

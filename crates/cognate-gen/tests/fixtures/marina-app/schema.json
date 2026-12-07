@@ -1,0 +1,314 @@
+{
+  "schema": "cognate.db-schema/1",
+  "driver": "sqlite",
+  "tables": [
+    {
+      "name": "beacons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "key",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "signal",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "lit",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "beacons_key_unique",
+          "columns": [
+            "key"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "hulls",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "rig",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "specs",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "hulls_name_unique",
+          "columns": [
+            "name"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "log_lines",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "kind",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "subject",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "subject_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "changes",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "moorings",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "quay_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "depth_m",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "gear",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "quays",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "quays_name_unique",
+          "columns": [
+            "name"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "wardens",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "name",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "password",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "wardens_email_unique",
+          "columns": [
+            "email"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

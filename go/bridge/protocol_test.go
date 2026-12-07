@@ -10,16 +10,16 @@ import (
 )
 
 // vectors reads the bridge's shared signing vectors (php/tests/fixtures/bridge-vectors.json of
-// this repository, or of the checkout PHGO_PHRUST_DIR names): the file Phrust's PHP and Rust
+// this repository, or of the checkout COGNATE_FIXTURES_DIR names): the file Cognate's PHP and Rust
 // suites read, never a copy. Without either the test is skipped and says so.
 func vectors(t *testing.T) map[string]any {
 	t.Helper()
-	dir := os.Getenv("PHGO_PHRUST_DIR")
+	dir := os.Getenv("COGNATE_FIXTURES_DIR")
 	if dir == "" {
 		dir = repositoryDir(filepath.Join("php", "tests", "fixtures", "bridge-vectors.json"))
 	}
 	if dir == "" {
-		t.Skip("no Phrust checkout: the shared vectors live in php/tests/fixtures/bridge-vectors.json")
+		t.Skip("no Cognate checkout: the shared vectors live in php/tests/fixtures/bridge-vectors.json")
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "php", "tests", "fixtures", "bridge-vectors.json"))
 	if err != nil {
@@ -102,7 +102,7 @@ func TestSignaturesMatchTheSharedVectors(t *testing.T) {
 
 	body := []byte(text(t, v, "request/body"))
 	payload := RequestPayload(text(t, v, "request/method"), text(t, v, "request/endpoint"), timestamp, nonce, body)
-	if want := "phrust-bridge/v1\nPOST\ncall\n" + timestamp + "\n" + nonce + "\n" + SHA256Hex(body); payload != want {
+	if want := "cognate-bridge/v1\nPOST\ncall\n" + timestamp + "\n" + nonce + "\n" + SHA256Hex(body); payload != want {
 		t.Errorf("request payload %q, want %q", payload, want)
 	}
 	if got := key.Sign(payload); got != text(t, v, "request/signature") {
@@ -231,7 +231,7 @@ func TestPeerKeysAndSignaturesMatchTheSharedVectors(t *testing.T) {
 }
 
 func TestAnAudienceIsAPlainName(t *testing.T) {
-	if got, err := PeerContext("laravel-zig"); err != nil || got != "phrust-bridge/v1/peer/laravel-zig" {
+	if got, err := PeerContext("laravel-zig"); err != nil || got != "cognate-bridge/v1/peer/laravel-zig" {
 		t.Errorf("laravel-zig: %q, %v", got, err)
 	}
 	for _, audience := range []string{"", "Laravel-Go", "laravel-go/x", "laravel go", "-go", "go-", "a--b", "9go", strings.Repeat("a", 65)} {

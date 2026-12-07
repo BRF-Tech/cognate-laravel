@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\PhpStan;
+namespace Cognate\Audit\PhpStan;
 
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
@@ -20,9 +20,9 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final class FactsRule implements Rule
 {
-    public const IDENTIFIER = 'phrust.facts';
+    public const IDENTIFIER = 'cognate.facts';
 
-    public const METADATA_KEY = 'phrust_facts';
+    public const METADATA_KEY = 'cognate_facts';
 
     public function __construct(private readonly string $root) {}
 
@@ -39,7 +39,7 @@ final class FactsRule implements Rule
         }
 
         return [
-            RuleErrorBuilder::message('Phrust facts (consumed by the phrustFacts error formatter).')
+            RuleErrorBuilder::message('Cognate facts (consumed by the cognateFacts error formatter).')
                 ->identifier(self::IDENTIFIER)
                 ->metadata([self::METADATA_KEY => FactsAggregator::aggregate($this->root, $byCollector)])
                 ->nonIgnorable()

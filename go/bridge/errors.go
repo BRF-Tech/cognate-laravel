@@ -10,7 +10,7 @@ import (
 
 // A PhpError is an error answer from the PHP app: the call reached PHP, which refused it (such
 // as invalid_arguments or not_exposed) or whose method threw (application_error). Its fields
-// are PHP's error envelope (Phrust docs/bridge.md, "Responses") and the answer's status.
+// are PHP's error envelope (Cognate docs/bridge.md, "Responses") and the answer's status.
 //
 // When a Laravel Go handler returns it with web.Fail, it renders without PHP's message: as 500
 // when the PHP method threw (application_error), as the other errors of this package do as 502
@@ -22,14 +22,14 @@ type PhpError struct {
 	// "application_error".
 	Code string `json:"code"`
 	// Message is for developers. For application_error, it is generic unless the exception
-	// implements Phrust\Bridge\PublicException.
+	// implements Cognate\Bridge\PublicException.
 	Message string `json:"message"`
 	// Exception is the exception class, for application_error.
 	Exception string `json:"exception"`
 	// ExceptionChain is the exception class, its parents and its interfaces, when the host
 	// sends them (a Go or Rust package host does), so a caller's catch can match as PHP's would.
 	ExceptionChain []string `json:"exception_chain"`
-	// TraceID is the ID under which PHP logged the exception (phrust_trace_id).
+	// TraceID is the ID under which PHP logged the exception (cognate_trace_id).
 	TraceID string `json:"trace_id"`
 	// Details holds more, such as the validation errors of validation_failed.
 	Details json.RawMessage `json:"details"`
@@ -51,7 +51,7 @@ func (e *PhpError) Error() string {
 }
 
 // StatusCode is the status a Laravel Go app answers with when a handler fails with e: 500 when
-// the PHP method threw (application_error, as if it had thrown in the Go app; Phrust
+// the PHP method threw (application_error, as if it had thrown in the Go app; Cognate
 // docs/bridge-peers.md, decision 3), and 502 for every other answer.
 func (e *PhpError) StatusCode() int {
 	if e.Code == "application_error" {
@@ -77,7 +77,7 @@ func (e *TransportError) Unwrap() error { return e.Err }
 func (e *TransportError) StatusCode() int { return http.StatusBadGateway }
 
 // A TimeoutError means no answer arrived in time. Queued is true when the call waited for a
-// free slot (PHRUST_BRIDGE_MAX_CONCURRENCY) and never left the client.
+// free slot (COGNATE_BRIDGE_MAX_CONCURRENCY) and never left the client.
 type TimeoutError struct {
 	After  time.Duration
 	Queued bool
@@ -85,7 +85,7 @@ type TimeoutError struct {
 
 func (e *TimeoutError) Error() string {
 	if e.Queued {
-		return fmt.Sprintf("bridge: no free bridge connection within %s (raise PHRUST_BRIDGE_MAX_CONCURRENCY?)", e.After)
+		return fmt.Sprintf("bridge: no free bridge connection within %s (raise COGNATE_BRIDGE_MAX_CONCURRENCY?)", e.After)
 	}
 
 	return fmt.Sprintf("bridge: the PHP app didn't answer within %s", e.After)
@@ -108,7 +108,7 @@ func (e *InvalidResponseError) Error() string {
 func (e *InvalidResponseError) StatusCode() int { return http.StatusBadGateway }
 
 // A ConfigError means the bridge is misconfigured, such as a missing APP_KEY or an invalid
-// PHRUST_BRIDGE_URL.
+// COGNATE_BRIDGE_URL.
 type ConfigError struct {
 	Reason string
 }

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 /*
- * Checks a `phrust.diff/1` report in CI.
+ * Checks a `cognate.diff/1` report in CI.
  *
  *   php php/tests/diff/check-report.php pass <diff.json>   no differences, nothing unstable, every
  *                                                           request replayed (but the ones whose
  *                                                           test set a secret config key or a
  *                                                           path outside the app), the test's
- *                                                           config carried (X-Phrust-Config, the
+ *                                                           config carried (X-Cognate-Replay-Config, the
  *                                                           app's paths as tokens), noise was
  *                                                           filtered
  *   php php/tests/diff/check-report.php fail <diff.json>   the broken candidate was caught: the
@@ -34,7 +34,7 @@ $check = static function (bool $ok, string $what) use (&$failures): void {
 $s = $report['summary'];
 fwrite(STDOUT, json_encode($s, JSON_UNESCAPED_SLASHES)."\n");
 
-$check(($report['schema'] ?? null) === 'phrust.diff/1', 'schema is phrust.diff/1');
+$check(($report['schema'] ?? null) === 'cognate.diff/1', 'schema is cognate.diff/1');
 $check($s['requests'] >= 12, 'at least 12 requests in the report');
 // One test sets a secret config key before its request: the recording names the key, never its
 // value, and that request isn't replayed.
@@ -60,10 +60,10 @@ foreach ($report['requests'] as $request) {
 $check($secretSkips === 1, 'the request whose test set a secret config key is not replayed');
 $check($pathSkips === 1, 'the request whose test set a config key to a path outside the app is not replayed');
 $check($s['skipped'] === $secretSkips + $pathSkips && $s['errors'] === 0, 'every other request was replayed');
-$check($demo === [[404, 404], [200, 200]], 'X-Phrust-Config: the demo page answers 200 only where the test changed app.env ('.json_encode($demo).')');
+$check($demo === [[404, 404], [200, 200]], 'X-Cognate-Replay-Config: the demo page answers 200 only where the test changed app.env ('.json_encode($demo).')');
 // The test pointed the local disk into storage_path(): each target gets its own storage path
 // (`{storage_path}`), so the primary's root is in its own storage, as the test's was.
-$check($drafts === [[200, 200]], 'X-Phrust-Config: a storage path takes each target\'s own storage directory ('.json_encode($drafts).')');
+$check($drafts === [[200, 200]], 'X-Cognate-Replay-Config: a storage path takes each target\'s own storage directory ('.json_encode($drafts).')');
 $recorded = (string) @file_get_contents(($report['recording']['dir'] ?? '').'/requests.jsonl');
 $check($recorded !== '' && ! str_contains($recorded, 'fixture-value-never-recorded') && str_contains($recorded, '"secret":["services.billing.secret"]'), 'the recording names the secret config key, never its value');
 $lines = array_values(array_filter(array_map(static fn (string $l): mixed => json_decode($l, true), explode("\n", $recorded)), 'is_array'));

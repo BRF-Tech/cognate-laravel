@@ -22,15 +22,15 @@ Route::get('/demo', function () {
     return ['demo' => true];
 });
 
-// No test reaches it: `phrust-diff smoke` fills {note} with the seeded note's key.
+// No test reaches it: `cognate-diff smoke` fills {note} with the seeded note's key.
 Route::get('/notes/{note}/raw', fn (App\Models\Note $note) => ['title' => $note->title]);
 
 // No test reaches it either. The page binds {record} itself, through its resource (the shape of
-// Filament's resource pages), so `phrust-diff smoke` fills it with the seeded note's title, the
+// Filament's resource pages), so `cognate-diff smoke` fills it with the seeded note's title, the
 // resource's record route key. The classes live under tests/Support: they only shape the fixture.
 Route::get('/notes/{record}/card', Tests\Support\NoteCardPage::class);
 
-// No test reaches these either. Their parameters aren't bound to a model: `phrust-diff smoke`
+// No test reaches these either. Their parameters aren't bound to a model: `cognate-diff smoke`
 // fills {id} through the `Note::findOrFail($id)` the action runs, and {title} through the
 // `where('title', ...)` of the method the action hands it to (tests/Support/NoteLookupController).
 Route::get('/note-lookup/{id}', [Tests\Support\NoteLookupController::class, 'show']);

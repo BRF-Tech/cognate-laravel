@@ -3,7 +3,7 @@
 namespace App\Bridge;
 
 use App\Models\Post;
-use Phrust\Bridge\Expose;
+use Cognate\Bridge\Expose;
 
 /**
  * spatie/laravel-medialibrary for the Rust app.

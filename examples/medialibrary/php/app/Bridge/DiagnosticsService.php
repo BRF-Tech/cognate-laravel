@@ -3,7 +3,7 @@
 namespace App\Bridge;
 
 use Illuminate\Support\Facades\Cache;
-use Phrust\Bridge\Expose;
+use Cognate\Bridge\Expose;
 use RuntimeException;
 
 /**

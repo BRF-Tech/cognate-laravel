@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\PhpStan;
+namespace Cognate\Audit\PhpStan;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr\Variable;
@@ -14,7 +14,7 @@ use PHPStan\Type\Type;
 use PHPStan\Type\VerbosityLevel;
 
 /**
- * Turns PHPStan types into the plain values of the `phrust.php-facts/1` document.
+ * Turns PHPStan types into the plain values of the `cognate.php-facts/1` document.
  *
  * "mixed" means explicit `mixed` (declared natively or in PHPDoc) or implicit mixed
  * (nothing declared). A template type such as `T` is not mixed: it maps to a Rust generic.

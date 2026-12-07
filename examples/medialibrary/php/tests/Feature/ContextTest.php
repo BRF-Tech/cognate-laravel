@@ -5,13 +5,13 @@ namespace Tests\Feature;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Phrust\Bridge\Context\ContextResolver;
+use Cognate\Bridge\Context\ContextResolver;
 use App\Models\Tenant;
 use Tests\TestCase;
 
 /**
  * tenant_context: Rust resolves a tenant through the bridge, and calls that name it run inside
- * `tenancy()->initialize()` ... `end()` (Phrust\Bridge\Context\StanclTenancy).
+ * `tenancy()->initialize()` ... `end()` (Cognate\Bridge\Context\StanclTenancy).
  */
 class ContextTest extends TestCase
 {
@@ -76,8 +76,8 @@ class ContextTest extends TestCase
 
     public function test_an_app_resolver_handles_its_own_keys(): void
     {
-        config(['phrust-bridge.contexts.tenant' => [
-            'initializer' => \Phrust\Bridge\Context\StanclTenancy::class,
+        config(['cognate-bridge.contexts.tenant' => [
+            'initializer' => \Cognate\Bridge\Context\StanclTenancy::class,
             'resolvers' => ['api_key' => ApiKeyTenant::class],
         ]]);
         ApiKeyTenant::$tenants = ['key-1' => $this->id];

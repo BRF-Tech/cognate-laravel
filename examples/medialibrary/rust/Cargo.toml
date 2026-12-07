@@ -1,6 +1,6 @@
 [package]
 name = "medialibrary-example"
-description = "Phrust for Laravel example: a Laravel Rust app that attaches files through spatie/laravel-medialibrary in the PHP app"
+description = "Cognate for Laravel example: a Laravel Rust app that attaches files through spatie/laravel-medialibrary in the PHP app"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99"
@@ -12,7 +12,7 @@ publish = false
 
 [dependencies]
 laravel-rust = { version = "0.1.4", default-features = false, features = ["database-sqlite"] }
-phrust = { path = "../../../crates/phrust", features = ["database"] }
+cognate = { path = "../../../crates/cognate", features = ["database"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }

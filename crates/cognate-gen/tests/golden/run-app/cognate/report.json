@@ -1,0 +1,602 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-04T00:00:00Z"
+    },
+    "database": {
+      "driver": "pgsql",
+      "schemas": [
+        "public",
+        "tenant_sample"
+      ],
+      "tables": 4,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 26,
+    "by_status": {
+      "generated": 19,
+      "needs_decision": 1,
+      "partial": 6
+    },
+    "by_kind": {
+      "config": {
+        "generated": 1
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "function": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 3,
+        "partial": 2
+      },
+      "input": {
+        "needs_decision": 1
+      },
+      "migration": {
+        "partial": 1
+      },
+      "model": {
+        "generated": 4
+      },
+      "route": {
+        "generated": 3,
+        "partial": 2
+      },
+      "service": {
+        "generated": 6
+      }
+    }
+  },
+  "routes": {
+    "total": 5,
+    "registered": 5,
+    "complete": 3,
+    "body_only": 0,
+    "stub_categories": {
+      "dynamic PHP: container resolution of a class computed at run time": 1,
+      "guard prefix": 1
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 16,
+    "methods_translated": 14,
+    "expressions_total": 113,
+    "expressions_translated": 95
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Board",
+      "status": "generated",
+      "file": "src/models/board.rs",
+      "source": "app/Models/Board.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\ChangeEntry",
+      "status": "generated",
+      "file": "src/models/change_entry.rs",
+      "source": "app/Models/ChangeEntry.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Label",
+      "status": "generated",
+      "file": "src/models/label.rs",
+      "source": "app/Models/Label.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Workspace",
+      "status": "generated",
+      "file": "src/models/workspace.rs",
+      "source": "app/Models/Workspace.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "partial",
+      "reasons": [
+        "`tenant_sample.boards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+      ],
+      "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
+      "details": {
+        "tables": 3,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:exports",
+      "status": "generated",
+      "file": "src/config/exports.rs",
+      "source": "config/exports.php",
+      "details": {
+        "constants": 0,
+        "settings": 1
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/exports/driver",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ExportController.php:14",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/exports/driver",
+        "php": "App\\Http\\Controllers\\ExportController@driver"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/exports/{name}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ExportController.php:22",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/exports/{name}",
+        "php": "App\\Http\\Controllers\\ExportController@render"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/flags",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BoardController.php:41",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/flags",
+        "php": "App\\Http\\Controllers\\BoardController@flags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/workspaces/{workspace}/boards",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BoardController.php:14",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/workspaces/{workspace}/boards",
+        "php": "App\\Http\\Controllers\\BoardController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/labels",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/BoardController.php:32",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/labels",
+        "php": "App\\Http\\Controllers\\BoardController@store"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@flags",
+      "status": "generated",
+      "file": "src/http/handlers/board_controller.rs",
+      "source": "app/Http/Controllers/BoardController.php:41",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@index",
+      "status": "generated",
+      "file": "src/http/handlers/board_controller.rs",
+      "source": "app/Http/Controllers/BoardController.php:14",
+      "details": {
+        "expressions": 35,
+        "expressions_translated": 35
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@store",
+      "status": "generated",
+      "file": "src/http/handlers/board_controller.rs",
+      "source": "app/Http/Controllers/BoardController.php:32",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ExportController@driver",
+      "status": "partial",
+      "reasons": [
+        "501 stub: dynamic PHP: container resolution of a class computed at run time"
+      ],
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "container resolution of a class computed at run time",
+          "location": "app/Http/Controllers/ExportController.php:16",
+          "evidence": "`app(config('exports.driver'))`: the class is `config('exports.driver')`, not a method's answer the generator can follow"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ExportController.php:18",
+          "evidence": "`$driver`"
+        }
+      ],
+      "file": "src/http/handlers/export_controller.rs",
+      "source": "app/Http/Controllers/ExportController.php:14",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ExportController@render",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ExportController.php:26 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "container resolution of one of several classes",
+          "location": "app/Http/Controllers/ExportController.php:26",
+          "evidence": "`app($format->renderer())`: the classes don't have one app interface in common (none)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ExportController.php:28",
+          "evidence": "`$renderer`"
+        }
+      ],
+      "file": "src/http/handlers/export_controller.rs",
+      "source": "app/Http/Controllers/ExportController.php:22",
+      "details": {
+        "cut": "app/Http/Controllers/ExportController.php:26",
+        "cut_reason": "gap",
+        "expressions": 20,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BoardStoreInput",
+      "status": "needs_decision",
+      "reasons": [
+        "authorization not derivable: no authentication middleware on the route; the method may check access itself"
+      ],
+      "file": "src/http/inputs/board_controller_inputs.rs",
+      "source": "app/Http/Controllers/BoardController.php:34",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\CsvFormat",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/CsvFormat.php:5",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\CsvRenderer",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/CsvRenderer.php:5",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\Format",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/Format.php:5",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\FormatRegistry",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/FormatRegistry.php:5",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\JsonFormat",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/JsonFormat.php:5",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\JsonRenderer",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/JsonRenderer.php:5",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "src/errors.rs",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\ChangeLog::created<Label>",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/ChangeLog.php:11",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "rust": "change_log_created_label"
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [
+    {
+      "unit": "input:BoardStoreInput",
+      "question": "Who may submit `BoardStoreInput` (App\\Http\\Controllers\\BoardController@store)? Reached by POST api/labels.",
+      "options": [
+        "anyone",
+        "authenticated",
+        "authorize (a policy or a custom check)"
+      ],
+      "emitted": "`authorize` returns false: every request is refused with 403 until a human decides",
+      "hint": "no authentication middleware on the route; the method may check access itself",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/BoardController.php",
+          "sha256": "f20b31bbfd26047bc7bb40ce5ae89044489a7240a7c0796d1edc7560d2046f34"
+        }
+      }
+    },
+    {
+      "unit": "resolve:app/Http/Controllers/ExportController.php:16",
+      "question": "Which classes can `app(config('exports.driver'))` at app/Http/Controllers/ExportController.php:16 resolve?",
+      "options": [
+        "classes"
+      ],
+      "emitted": "a `dynamic` gap: the body isn't translated from this statement on (501)",
+      "hint": "the class is `config('exports.driver')`, not a method's answer the generator can follow",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ExportController.php",
+          "sha256": "47e9cb0174ac11650307f37bcebfa160a55ae2656f437acda4a3f68f51f8fc59"
+        }
+      }
+    }
+  ],
+  "review": [
+    {
+      "unit": "input:BoardStoreInput",
+      "kind": "authorization",
+      "question": "Who may submit `BoardStoreInput`? Reached by POST api/labels.",
+      "found": [
+        "`POST api/labels` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:BoardStoreInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/BoardController.php",
+            "sha256": "f20b31bbfd26047bc7bb40ce5ae89044489a7240a7c0796d1edc7560d2046f34"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/labels`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    },
+    {
+      "unit": "resolve:app/Http/Controllers/ExportController.php:16",
+      "kind": "resolution",
+      "question": "Which classes can `app(config('exports.driver'))` at app/Http/Controllers/ExportController.php:16 resolve?",
+      "found": [
+        "app/Http/Controllers/ExportController.php:16: `app(config('exports.driver'))`"
+      ],
+      "why": "the class is `config('exports.driver')`, not a method's answer the generator can follow",
+      "proposed": {
+        "id": "R-2",
+        "unit": "resolve:app/Http/Controllers/ExportController.php:16",
+        "answer": "classes",
+        "classes": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/ExportController.php",
+            "sha256": "47e9cb0174ac11650307f37bcebfa160a55ae2656f437acda4a3f68f51f8fc59"
+          }
+        },
+        "note": "the generator found no class it may name: list them, or name the class in the PHP"
+      },
+      "owner_fix": [
+        "Name the class at app/Http/Controllers/ExportController.php:16: `app(X::class)`.",
+        "Or let the value come from a method whose every implementation answers one `return X::class;`, called on a value whose type the code declares (a typed property, parameter or return type)."
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 2,
+      "first": "app/Http/Controllers/ExportController.php:18"
+    },
+    {
+      "class": "dynamic",
+      "construct": "container resolution of a class computed at run time",
+      "count": 1,
+      "first": "app/Http/Controllers/ExportController.php:16"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "container resolution of one of several classes",
+      "count": 1,
+      "first": "app/Http/Controllers/ExportController.php:26"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

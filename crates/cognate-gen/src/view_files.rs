@@ -1,0 +1,387 @@
+//! The app's Blade views, converted on demand (when a translated handler renders one) and
+//! written to `resources/views/` of the generated crate.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::blade::{self, Converted, ViewCall};
+use crate::facts::Facts;
+use crate::report::{Gap, GapClass};
+
+#[derive(Debug, Clone)]
+pub struct ViewEntry {
+    /// `resources/views/notes/show.blade.php`
+    pub source: String,
+    /// The view and every view it includes or extends, converted.
+    pub gaps: Vec<Gap>,
+    pub reads: BTreeSet<(String, String)>,
+    /// The view (or a view it uses) translates or reads the locale.
+    pub uses_locale: bool,
+    /// The model method calls the view and the views it uses make (generators v0.12): the
+    /// call's number, the call, and the Blade files around it (the one that makes it first, up
+    /// to the view itself), for the error PHP's `CompilerEngine` raises.
+    pub calls: Vec<(usize, ViewCall, Vec<String>)>,
+    /// The view or a view it uses calls `@vite` (generators v0.12).
+    pub uses_vite: bool,
+    /// Where the view or a view it uses reads PHP's flash (php-session-csrf, `flash.rs`):
+    /// `resources/views/sky.blade.php:12: old('target')`.
+    pub flash: Vec<String>,
+}
+
+pub struct Views<'f> {
+    facts: &'f Facts,
+    converted: RefCell<BTreeMap<String, Option<(String, Converted)>>>,
+    /// The app's named routes (name -> URI), for `route('name')` in a view.
+    route_names: BTreeMap<String, String>,
+    /// The app's own view namespaces (`loadViewsFrom`, v0.11): namespace -> directories.
+    namespaces: BTreeMap<String, Vec<String>>,
+    /// The model method calls the converted views make (generators v0.12), by number.
+    calls: RefCell<Vec<ViewCall>>,
+    /// Why the app's `@vite` can't be reproduced, if it can't (`vite_gap`).
+    vite_gap: Option<String>,
+    /// Livewire's SupportNavigate adds `data-navigate-track="reload"` to Vite's tags
+    /// (`livewire_navigate`).
+    vite_navigate: bool,
+}
+
+/// Where the generated crate keeps the views of the app's namespace `ns` (v0.11): its own
+/// directory, registered with `views.namespace(ns, dir)` in `src/app.rs`.
+pub fn namespace_dir(ns: &str) -> String {
+    format!("resources/views-ns/{ns}")
+}
+
+impl<'f> Views<'f> {
+    pub fn new(facts: &'f Facts) -> Self {
+        Self {
+            facts,
+            converted: RefCell::new(BTreeMap::new()),
+            route_names: facts
+                .routes
+                .iter()
+                .filter_map(|r| Some((r.name.clone()?, r.uri.clone())))
+                .collect(),
+            namespaces: crate::view_ns::namespaces(facts),
+            calls: RefCell::new(Vec::new()),
+            vite_gap: vite_gap(facts),
+            vite_navigate: livewire_navigate(&facts.app_dir),
+        }
+    }
+
+    /// The app's own view namespaces (v0.11).
+    pub fn namespace_names(&self) -> Vec<String> {
+        self.namespaces.keys().cloned().collect()
+    }
+
+    /// Every view the app has, by name (`notes.show`, `shop::cart`), sorted: the candidates of a
+    /// view name computed at run time (v0.11).
+    pub fn names(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut walk = |dir: &str, prefix: &str, skip_vendor: bool| {
+            let mut stack = vec![(self.facts.app_dir.join(dir), String::new())];
+            while let Some((path, rel)) = stack.pop() {
+                let Ok(entries) = std::fs::read_dir(&path) else {
+                    continue;
+                };
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let p = entry.path();
+                    if p.is_dir() {
+                        if skip_vendor && rel.is_empty() && name == "vendor" {
+                            continue;
+                        }
+                        let next = if rel.is_empty() {
+                            name
+                        } else {
+                            format!("{rel}.{name}")
+                        };
+                        stack.push((p, next));
+                    } else if let Some(stem) = name.strip_suffix(".blade.php") {
+                        let view = if rel.is_empty() {
+                            stem.to_owned()
+                        } else {
+                            format!("{rel}.{stem}")
+                        };
+                        out.push(format!("{prefix}{view}"));
+                    }
+                }
+            }
+        };
+        walk("resources/views", "", true);
+        for (ns, dirs) in &self.namespaces {
+            for d in dirs {
+                walk(d, &format!("{ns}::"), false);
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// The Blade file of a view name (`notes.show`), if the app has it.
+    fn path(&self, name: &str) -> Option<String> {
+        // One of the app's own namespaces (v0.11): its directories in Laravel's order.
+        if let Some((ns, rest)) = name.split_once("::") {
+            let dirs = self.namespaces.get(ns)?;
+            let file = format!("{}.blade.php", rest.replace('.', "/"));
+            return dirs
+                .iter()
+                .map(|d| format!("{d}/{file}"))
+                .find(|rel| self.facts.app_dir.join(rel).is_file());
+        }
+        let rel = format!("resources/views/{}.blade.php", name.replace('.', "/"));
+        self.facts.app_dir.join(&rel).is_file().then_some(rel)
+    }
+
+    fn convert(&self, name: &str) -> Option<(String, Converted)> {
+        if let Some(c) = self.converted.borrow().get(name) {
+            return c.clone();
+        }
+        let out = self.path(name).and_then(|rel| {
+            let text = std::fs::read_to_string(self.facts.app_dir.join(&rel)).ok()?;
+            let mut calls = self.calls.borrow_mut();
+            let mut c = blade::convert_with_calls(&text, &self.route_names, &mut calls);
+            if self.vite_navigate {
+                c.template = c.template.replace("{{ php_vite(", "{{ php_vite_navigate(");
+            }
+            // PHP prints the file's last newline (only a directive's `?>` eats one, and the
+            // converter already dropped those); MiniJinja drops a template's last newline
+            // (`keep_trailing_newline` is off in laravel-rust's environment, laravel-rust-http
+            // 0.1.5 `src/view/jinja.rs`). Printed as an expression, it stays (generators v0.12).
+            // A layout an error view extends then ends without `\n`, and `error_pages.rs`
+            // `frame` adds none after it.
+            if c.template.ends_with('\n') {
+                c.template.pop();
+                c.template.push_str("{{ \"\\n\" }}");
+            }
+            Some((rel, c))
+        });
+        self.converted
+            .borrow_mut()
+            .insert(name.to_owned(), out.clone());
+        out
+    }
+
+    /// A view and the views it uses, with every gap.
+    pub fn load(&self, name: &str) -> Result<ViewEntry, Gap> {
+        let Some((source, _)) = self.convert(name) else {
+            let (class, evidence) = match name.split_once("::") {
+                Some((ns, _)) => (
+                    GapClass::ThirdParty,
+                    format!(
+                        "`{name}` is a package view (namespace `{ns}`), rendered by the package's Blade"
+                    ),
+                ),
+                None => (
+                    GapClass::NotYet,
+                    format!(
+                        "resources/views/{}.blade.php isn't in the app (a view from another location)",
+                        name.replace('.', "/")
+                    ),
+                ),
+            };
+            return Err(Gap {
+                class,
+                construct: "view outside the app's resources/views".to_owned(),
+                location: None,
+                evidence,
+                bridge: None,
+            });
+        };
+        let mut gaps = Vec::new();
+        let mut reads = BTreeSet::new();
+        let mut uses_locale = false;
+        let mut calls = Vec::new();
+        let mut uses_vite = false;
+        let mut flash = Vec::new();
+        // Each view with the variables the views around it set (a call on one of them isn't on
+        // the handler's value) and the Blade files around it.
+        let mut todo = vec![(name.to_owned(), BTreeSet::new(), Vec::new())];
+        let mut seen = BTreeSet::new();
+        while let Some((n, set, around)) = todo.pop() {
+            if !seen.insert(n.clone()) {
+                continue;
+            }
+            match self.convert(&n) {
+                Some((rel, c)) => {
+                    for g in &c.gaps {
+                        gaps.push(Gap {
+                            class: g.class,
+                            construct: g.construct.clone(),
+                            location: Some(format!("{rel}:{}", g.line)),
+                            evidence: g.evidence.clone(),
+                            bridge: None,
+                        });
+                    }
+                    reads.extend(c.reads.iter().cloned());
+                    uses_locale |= c.uses_locale;
+                    for (line, what) in &c.flash {
+                        flash.push(format!("{rel}:{line}: {what}"));
+                    }
+                    if c.uses_vite {
+                        uses_vite = true;
+                        if let Some(why) = &self.vite_gap {
+                            gaps.push(Gap {
+                                class: GapClass::NotYet,
+                                construct: "@vite the generated app doesn't reproduce".to_owned(),
+                                location: Some(rel.clone()),
+                                evidence: why.clone(),
+                                bridge: None,
+                            });
+                        }
+                    }
+                    let mut files = vec![rel.clone()];
+                    files.extend(around.iter().cloned());
+                    for k in &c.calls {
+                        let Some(call) = self.calls.borrow().get(*k).cloned() else {
+                            continue;
+                        };
+                        if set.contains(&call.var) {
+                            gaps.push(Gap {
+                                class: GapClass::NotYet,
+                                construct: "model method call in a view on a variable the view around it sets".to_owned(),
+                                location: Some(rel.clone()),
+                                evidence: format!(
+                                    "`${}->{}()`: `${}` is set by `@php`, `@foreach` or `@include` data in a view that includes this one",
+                                    call.var, call.method, call.var
+                                ),
+                                bridge: None,
+                            });
+                            continue;
+                        }
+                        calls.push((*k, call, files.clone()));
+                    }
+                    let mut inner = set.clone();
+                    inner.extend(c.sets.iter().cloned());
+                    for v in &c.views {
+                        todo.push((v.clone(), inner.clone(), files.clone()));
+                    }
+                }
+                None => gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "included view not found".to_owned(),
+                    location: Some(source.clone()),
+                    evidence: format!("`{n}`"),
+                    bridge: None,
+                }),
+            }
+        }
+        Ok(ViewEntry {
+            source,
+            gaps,
+            reads,
+            uses_locale,
+            calls,
+            uses_vite,
+            flash,
+        })
+    }
+
+    /// The converted template of one of the app's views (`layouts.app`), if the app has it.
+    pub fn template(&self, name: &str) -> Option<String> {
+        self.convert(name).map(|(_, c)| c.template)
+    }
+
+    /// The converted views without gaps: (crate path, template).
+    pub fn files(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        for (name, c) in self.converted.borrow().iter() {
+            if let Some((_, c)) = c
+                && c.gaps.is_empty()
+            {
+                let path = match name.split_once("::") {
+                    Some((ns, rest)) => format!("{}/{}", namespace_dir(ns), blade::view_file(rest)),
+                    None => format!("resources/views/{}", blade::view_file(name)),
+                };
+                out.push((path, c.template.clone()));
+            }
+        }
+        out
+    }
+}
+
+/// Why the app's `@vite` output can't be reproduced by `crate::views::php_vite` (Laravel 13
+/// `Illuminate/Foundation/Vite.php`, its defaults), if it can't: a `public/hot` file (the dev
+/// server's tags), or app code that customizes Laravel's Vite (`Vite::useCspNonce()`,
+/// `useScriptTagAttributes()`, `useStyleTagAttributes()`, `usePreloadTagAttributes()`,
+/// `useIntegrityKey()`, `useBuildDirectory()`, `useManifestFilename()`, `useHotFile()`,
+/// `withEntryPoints()`, `createAssetPathsUsing()`, the prefetch strategies), read in the app's
+/// `app/`, `bootstrap/`, `config/`, `routes/` and `Modules/`.
+fn vite_gap(facts: &Facts) -> Option<String> {
+    const CUSTOMIZE: &[&str] = &[
+        "useCspNonce",
+        "useScriptTagAttributes",
+        "useStyleTagAttributes",
+        "usePreloadTagAttributes",
+        "useIntegrityKey",
+        "useBuildDirectory",
+        "useManifestFilename",
+        "useHotFile",
+        "withEntryPoints",
+        "createAssetPathsUsing",
+        "prefetch",
+        "usePrefetchStrategy",
+        "useAggressivePrefetching",
+        "useWaterfallPrefetching",
+    ];
+    if facts.app_dir.join("public/hot").is_file() {
+        return Some("public/hot: the app ships a Vite dev server's hot file".to_owned());
+    }
+    let mut stack: Vec<std::path::PathBuf> = ["app", "bootstrap", "config", "routes", "Modules"]
+        .iter()
+        .map(|d| facts.app_dir.join(d))
+        .collect();
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if path.is_dir() {
+                if name != "vendor" && name != "node_modules" {
+                    stack.push(path);
+                }
+                continue;
+            }
+            if !name.ends_with(".php") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            if !text.contains("Vite") {
+                continue;
+            }
+            for m in CUSTOMIZE {
+                if text.contains(&format!("::{m}(")) || text.contains(&format!("->{m}(")) {
+                    let rel = path
+                        .strip_prefix(&facts.app_dir)
+                        .unwrap_or(&path)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    return Some(format!("`{m}()` in {rel}: an app-level Vite customization"));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Livewire's SupportNavigate registers `data-navigate-track="reload"` for Vite's script and
+/// style tags (`Vite::useScriptTagAttributes()` / `useStyleTagAttributes()` in
+/// `vendor/livewire/livewire/src/Features/SupportNavigate/SupportNavigate.php`, a feature
+/// `LivewireServiceProvider::bootFeatures` boots): proved from the app's installed sources, never
+/// assumed.
+fn livewire_navigate(app_dir: &std::path::Path) -> bool {
+    let read = |rel: &str| std::fs::read_to_string(app_dir.join(rel)).unwrap_or_default();
+    let compact = |s: String| s.split_whitespace().collect::<String>();
+    let feature = compact(read(
+        "vendor/livewire/livewire/src/Features/SupportNavigate/SupportNavigate.php",
+    ));
+    let provider = compact(read(
+        "vendor/livewire/livewire/src/LivewireServiceProvider.php",
+    ));
+    provider.contains("Features\\SupportNavigate\\SupportNavigate::class")
+        && feature.contains("Vite::useScriptTagAttributes(['data-navigate-track'=>'reload',]);")
+        && feature.contains("Vite::useStyleTagAttributes(['data-navigate-track'=>'reload',]);")
+}

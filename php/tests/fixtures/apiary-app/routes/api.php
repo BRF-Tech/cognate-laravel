@@ -3,7 +3,7 @@
 use App\Http\Controllers\ApiaryController;
 use Illuminate\Support\Facades\Route;
 
-// F7: a method of the controller starts the tenant; what the caller does after the call runs in it.
+// app-fn-tenant: a method of the controller starts the tenant; what the caller does after the call runs in it.
 Route::get('apiaries/{apiary}/hives', [ApiaryController::class, 'hives']);
 Route::post('apiaries/{apiary}/inspections', [ApiaryController::class, 'inspect']);
 Route::post('apiaries/{apiary}/notes', [ApiaryController::class, 'note']);

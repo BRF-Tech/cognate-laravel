@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 /**
  * Whether PHP is handling a request from the Rust app right now: a bridge call (VerifyBridgeRequest)

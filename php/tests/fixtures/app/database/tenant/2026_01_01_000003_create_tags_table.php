@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Kept outside database/migrations, as tenancy packages do: phrust-facts must point Larastan here.
+// Kept outside database/migrations, as tenancy packages do: cognate-facts must point Larastan here.
 return new class extends Migration
 {
     public function up(): void

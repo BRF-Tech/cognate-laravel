@@ -12,9 +12,9 @@ on:
     branches: [main]
   pull_request:
     paths:
-      - 'crates/phrust/**'
-      - 'crates/phrust-bridge-gen/**'
-      - 'crates/cargo-phrust/**'
+      - 'crates/cognate/**'
+      - 'crates/cognate-bridge-gen/**'
+      - 'crates/cargo-cognate/**'
       - 'php/src/**'
       - 'examples/medialibrary/**'
       - 'examples/packages/**'
@@ -85,19 +85,19 @@ jobs:
       - name: The schema fixture is up to date
         working-directory: examples/medialibrary/php
         run: |
-          php artisan phrust:schema --output "$RUNNER_TEMP/schema.json"
-          diff -u ../../../crates/phrust-bridge-gen/tests/fixtures/medialibrary.schema.json "$RUNNER_TEMP/schema.json"
+          php artisan cognate:schema --output "$RUNNER_TEMP/schema.json"
+          diff -u ../../../crates/cognate-bridge-gen/tests/fixtures/medialibrary.schema.json "$RUNNER_TEMP/schema.json"
 
       - name: The example's generated clients are up to date
-        run: cargo run -q -p cargo-phrust -- phrust bridge generate --schema "$RUNNER_TEMP/schema.json" --out examples/medialibrary/rust/src/php --check
+        run: cargo run -q -p cargo-cognate -- cognate bridge generate --schema "$RUNNER_TEMP/schema.json" --out examples/medialibrary/rust/src/php --check
 
       - name: The example's generated adapters are up to date (adapter_call)
-        run: cargo run -q -p cargo-phrust -- phrust bridge adapters --manifest examples/medialibrary/phrust/bridge-adapters.json --out examples/medialibrary/php/app/Phrust/Adapters --check
+        run: cargo run -q -p cargo-cognate -- cognate bridge adapters --manifest examples/medialibrary/cognate/bridge-adapters.json --out examples/medialibrary/php/app/Cognate/Adapters --check
 
-      - name: The phrust crate with every feature (the PostgreSQL context connection)
+      - name: The cognate crate with every feature (the PostgreSQL context connection)
         run: |
-          cargo clippy -p phrust --all-features --all-targets -- -D warnings
-          cargo test -p phrust --all-features
+          cargo clippy -p cognate --all-features --all-targets -- -D warnings
+          cargo test -p cognate --all-features
 
       - name: The example's Rust app
         run: |
@@ -139,9 +139,9 @@ jobs:
 
       - name: The generated adapters and clients are up to date
         run: |
-          cargo run -q -p cargo-phrust -- phrust bridge adapters --manifest examples/packages/phrust/bridge-adapters.json --out examples/packages/php/app/Phrust/Adapters --check
-          (cd examples/packages/php && php artisan phrust:schema --output "$RUNNER_TEMP/packages-schema.json")
-          cargo run -q -p cargo-phrust -- phrust bridge generate --schema "$RUNNER_TEMP/packages-schema.json" --out examples/packages/rust/src/php --check
+          cargo run -q -p cargo-cognate -- cognate bridge adapters --manifest examples/packages/cognate/bridge-adapters.json --out examples/packages/php/app/Cognate/Adapters --check
+          (cd examples/packages/php && php artisan cognate:schema --output "$RUNNER_TEMP/packages-schema.json")
+          cargo run -q -p cargo-cognate -- cognate bridge generate --schema "$RUNNER_TEMP/packages-schema.json" --out examples/packages/rust/src/php --check
 
       - name: The package matrix's Rust app
         run: |

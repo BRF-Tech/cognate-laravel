@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 use Illuminate\Contracts\Config\Repository as Config;
-use Phrust\Bridge\Responder;
-use Phrust\Bridge\Signer;
-use Phrust\Bridge\Transport\Destination;
-use Phrust\Bridge\Transport\InvalidDestination;
+use Cognate\Bridge\Responder;
+use Cognate\Bridge\Signer;
+use Cognate\Bridge\Transport\Destination;
+use Cognate\Bridge\Transport\InvalidDestination;
 use stdClass;
 
 /**
@@ -62,18 +62,18 @@ final class CallbackClient
         $answer = $this->transport->post($url, $socket, [
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => $signature,
-            'X-Phrust-Callback-Id' => $id,
-        ], $body, max(1.0, (float) $this->config->get('phrust-bridge.callback.timeout', 10)));
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => $signature,
+            'X-Cognate-Bridge-Callback-Id' => $id,
+        ], $body, max(1.0, (float) $this->config->get('cognate-bridge.callback.timeout', 10)));
 
         $status = $answer['status'];
         $signed = is_string($answer['signature'])
             && Signer::verify($keys, Signer::callbackResponsePayload($nonce, $status, $answer['body']), strtolower($answer['signature'])) !== null;
         if ($status >= 200 && $status < 300) {
             if (! $signed) {
-                throw new CallbackFailed("The answer to the callback `{$name}` isn't signed: is phrust-bridge.callback.url the Rust app, with the same APP_KEY?", false, $status);
+                throw new CallbackFailed("The answer to the callback `{$name}` isn't signed: is cognate-bridge.callback.url the Rust app, with the same APP_KEY?", false, $status);
             }
             $decoded = json_decode($answer['body'], true);
 
@@ -96,14 +96,14 @@ final class CallbackClient
      */
     private function target(string $name): array
     {
-        $base = trim((string) $this->config->get('phrust-bridge.callback.url', ''));
+        $base = trim((string) $this->config->get('cognate-bridge.callback.url', ''));
         if ($base === '') {
-            throw new CallbackFailed('phrust-bridge.callback.url (PHRUST_BRIDGE_CALLBACK_URL) is not set.', false);
+            throw new CallbackFailed('cognate-bridge.callback.url (COGNATE_BRIDGE_CALLBACK_URL) is not set.', false);
         }
-        $prefix = trim((string) $this->config->get('phrust-bridge.callback.prefix', '_phrust'), '/');
+        $prefix = trim((string) $this->config->get('cognate-bridge.callback.prefix', '_cognate-bridge'), '/');
 
         try {
-            return Destination::resolve($base, '/'.$prefix.'/callback/'.$name, 'phrust-bridge.callback.url');
+            return Destination::resolve($base, '/'.$prefix.'/callback/'.$name, 'cognate-bridge.callback.url');
         } catch (InvalidDestination $e) {
             throw new CallbackFailed($e->getMessage(), false);
         }

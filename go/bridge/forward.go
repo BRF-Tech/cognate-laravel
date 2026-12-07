@@ -27,21 +27,21 @@ type ClientInfo struct {
 	Host string
 }
 
-// ForwardReplay is a differential-test replay (cargo phrust diff) that the app checked and
+// ForwardReplay is a differential-test replay (cargo cognate diff) that the app checked and
 // passes on to PHP in the signed envelope, never as a header. Set it with [WithReplay] only
 // after the checks PHP's own replay shim makes; a production request never carries one.
 type ForwardReplay struct {
-	// ActAs is X-Phrust-Act-As: "<guard>:<id>".
+	// ActAs is X-Cognate-Replay-Act-As: "<guard>:<id>".
 	ActAs *string `json:"act_as"`
-	// Config is X-Phrust-Config, as text.
+	// Config is X-Cognate-Replay-Config, as text.
 	Config *string `json:"config,omitempty"`
-	// HTTPFakes is X-Phrust-Http-Fakes, as text.
+	// HTTPFakes is X-Cognate-Replay-Http-Fakes, as text.
 	HTTPFakes *string `json:"http_fakes,omitempty"`
-	// Now is X-Phrust-Now: an ISO 8601 time.
+	// Now is X-Cognate-Replay-Now: an ISO 8601 time.
 	Now *string `json:"now"`
-	// Reconnect is X-Phrust-Reconnect: the harness rebuilt the database since the last request.
+	// Reconnect is X-Cognate-Replay-Reconnect: the harness rebuilt the database since the last request.
 	Reconnect bool `json:"reconnect,omitempty"`
-	// Token is X-Phrust-Replay-Token.
+	// Token is X-Cognate-Replay-Token.
 	Token string `json:"token"`
 }
 
@@ -52,7 +52,7 @@ func WithReplay(ctx context.Context, replay *ForwardReplay) context.Context {
 	return context.WithValue(ctx, replayKey{}, replay)
 }
 
-// forwardEnvelope is the X-Phrust-Forward envelope, its keys in sorted order. The routing
+// forwardEnvelope is the X-Cognate-Bridge-Forward envelope, its keys in sorted order. The routing
 // fields are left out when empty, so a forward without them keeps today's bytes.
 type forwardEnvelope struct {
 	Context    map[string]string `json:"context"`
@@ -73,7 +73,7 @@ type TableRef struct {
 	Version int64  `json:"version"`
 }
 
-// Routing is how the connector (Phrust docs/connector.md) routed a forwarded request: it goes
+// Routing is how the connector (Cognate docs/connector.md) routed a forwarded request: it goes
 // in the signed envelope, and the PHP side checks it against its own copy of the table instead
 // of its prefix list.
 type Routing struct {
@@ -130,8 +130,18 @@ func connectionListed(header http.Header) map[string]bool {
 	return listed
 }
 
+// isBridgeHeader reports an X-Cognate-* header, which a forward to PHP never carries.
 func isBridgeHeader(name string) bool {
 	return strings.HasPrefix(strings.ToLower(name), headerPrefixLowercase)
+}
+
+// isBridgeAnswerHeader reports the bridge's own and the replay's headers on PHP's answer (its
+// signature, X-Cognate-Replay-Diff-Error), which never reach the browser. The connector's
+// directives (X-Cognate-Directive, ...) stay: the connector reads them.
+func isBridgeAnswerHeader(name string) bool {
+	lower := strings.ToLower(name)
+
+	return strings.HasPrefix(lower, "x-cognate-bridge-") || strings.HasPrefix(lower, "x-cognate-replay-")
 }
 
 // droppedOnRequest reports whether a browser header stays behind: hop-by-hop headers, client
@@ -192,7 +202,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path isn't valid percent-encoding"}
 	}
 	if routing == nil && !c.cfg.Forwards(path) {
-		return nil, &RefusedError{Status: http.StatusNotFound, Reason: path + " isn't under a forwarded prefix (PHRUST_BRIDGE_FORWARD)"}
+		return nil, &RefusedError{Status: http.StatusNotFound, Reason: path + " isn't under a forwarded prefix (COGNATE_BRIDGE_FORWARD)"}
 	}
 	if hasDotSegment(rawPath) || hasDotSegment(path) {
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path has a . or .. segment"}
@@ -296,9 +306,9 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 		response.Body.Close()
 		done()
 
-		allowed := path + " under phrust-bridge.forward.prefixes"
+		allowed := path + " under cognate-bridge.forward.prefixes"
 		if routing != nil {
-			allowed = "the connector's table loaded (phrust-bridge.connector.table)"
+			allowed = "the connector's table loaded (cognate-bridge.connector.table)"
 		}
 
 		return nil, &InvalidResponseError{Reason: "the forwarded request's " + strconv.Itoa(response.StatusCode) + " answer isn't signed by the PHP app: is the bridge enabled there, with the same APP_KEY, and " + allowed + "?"}
@@ -366,7 +376,7 @@ func targetOf(request *http.Request) (string, error) {
 // length, a chunked body read up to the limit, and no body (length null) otherwise.
 func (c *Client) forwardBody(request *http.Request) (io.ReadCloser, *int64, error) {
 	limit := c.cfg.ForwardMaxBody
-	tooLarge := &RefusedError{Status: http.StatusRequestEntityTooLarge, Reason: "the request body is larger than " + strconv.FormatInt(limit, 10) + " bytes (PHRUST_BRIDGE_FORWARD_MAX_BODY)"}
+	tooLarge := &RefusedError{Status: http.StatusRequestEntityTooLarge, Reason: "the request body is larger than " + strconv.FormatInt(limit, 10) + " bytes (COGNATE_BRIDGE_FORWARD_MAX_BODY)"}
 	chunked := len(request.TransferEncoding) > 0 || request.ContentLength < 0
 	declared := !chunked && (request.ContentLength > 0 || request.Header.Get("Content-Length") != "")
 
@@ -400,7 +410,8 @@ func (c *Client) forwardBody(request *http.Request) (io.ReadCloser, *int64, erro
 
 // RequestHeaders returns a copy of a browser request's headers without those that stay behind on
 // a forward: hop-by-hop headers and those Connection lists, client claims (Forwarded,
-// X-Forwarded-*, X-Real-Ip, ...), the bridge's own X-Phrust-* headers, Host, Content-Length and
+// X-Forwarded-*, X-Real-Ip, ...), every X-Cognate-* header (the bridge's, the replay's and the
+// connector's), Host, Content-Length and
 // Expect.
 func RequestHeaders(header http.Header) http.Header {
 	out := http.Header{}
@@ -415,12 +426,13 @@ func RequestHeaders(header http.Header) http.Header {
 }
 
 // ResponseHeaders returns a copy of an answer's headers without hop-by-hop headers, those
-// Connection lists, and the bridge's own X-Phrust-* headers.
+// Connection lists, and the bridge's and the replay's headers (X-Cognate-Bridge-*,
+// X-Cognate-Replay-*).
 func ResponseHeaders(header http.Header) http.Header {
 	out := http.Header{}
 	listed := connectionListed(header)
 	for name, values := range header {
-		if !hopByHop[name] && !isBridgeHeader(name) && !listed[name] {
+		if !hopByHop[name] && !isBridgeAnswerHeader(name) && !listed[name] {
 			out[name] = append([]string(nil), values...)
 		}
 	}
@@ -541,7 +553,7 @@ var unreachable = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) 
 	http.Error(w, "the bridge's Forwarder middleware didn't run", http.StatusInternalServerError)
 })
 
-// ForwardRoutes registers the forwarded prefixes (Config.Forward, PHRUST_BRIDGE_FORWARD) on
+// ForwardRoutes registers the forwarded prefixes (Config.Forward, COGNATE_BRIDGE_FORWARD) on
 // route as standard routes for every method: each prefix itself and every path below it
 // ({path...}), a prefix ending in "$" only its exact path, and "/" every path no other route
 // has. Register them on the bare router (laravel.Routes.Bare), outside the web group: its

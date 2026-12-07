@@ -1,9 +1,8 @@
 # The connector (design)
 
-> **Status: design decided, step A in progress.** The product is named Cognate for Laravel; the
-> connector's new identifiers carry that name (`cognate.routes/1`, `X-Cognate-*`,
-> `COGNATE_CONNECTOR_*`). The existing names (the `phrust.bridge/1` protocol, `X-Phrust-*`, the
-> `Phrust\` namespace, the crates) stay until one coordinated rename. The table's format, the
+> **Status: design decided, step A in progress.** Every identifier carries the product's name,
+> Cognate for Laravel (`cognate.routes/1`, `X-Cognate-*`, `COGNATE_CONNECTOR_*`, the
+> `cognate.bridge/1` protocol, the `Cognate\` namespace, the crates). The table's format, the
 > signing contexts and the headers below can still change before the first release.
 
 The connector is one routing layer for a Laravel app that runs in several languages: the PHP
@@ -48,9 +47,9 @@ has run, and each app keeps its own allow list of what may be forwarded:
 
 | Stack | Decides | Allow list | Where it runs |
 |---|---|---|---|
-| Rust front door | its router; package prefixes go to `phrust::forward_to_php` ([bridge.md](bridge.md#http_forward-routes-a-package-owns)) | `PHRUST_BRIDGE_FORWARD` | after Laravel Rust's global middleware, outside the `web` group |
+| Rust front door | its router; package prefixes go to `cognate::forward_to_php` ([bridge.md](bridge.md#http_forward-routes-a-package-owns)) | `COGNATE_BRIDGE_FORWARD` | after Laravel Rust's global middleware, outside the `web` group |
 | Go front door | `bridge.Client.ForwardRoutes` on bare routes, the forward in route middleware ([go.md](go.md#forwarded-routes-in-laravel-go-v020)) | `Config.Forward` | after Laravel Go's global middleware |
-| PHP receiver | `ForwardedRequests`, prepended to the kernel's global middleware | `phrust-bridge.forward.prefixes` | before PHP's routing, then PHP's full kernel |
+| PHP receiver | `ForwardedRequests`, prepended to the kernel's global middleware | `cognate-bridge.forward.prefixes` | before PHP's routing, then PHP's full kernel |
 
 That breaks down as soon as a decision depends on the session. PHP's flash data (a failed form's
 errors and old input) must be shown by the next request that starts the session. When that
@@ -93,7 +92,7 @@ Decided on 2026-12-06:
   "version": 1765022400,
   "issued_at": "2026-12-06T12:00:00Z",
   "apps": {
-    "php":  {"via": "forward",  "url": "unix:///run/php/app.sock", "prefix": "_phrust"},
+    "php":  {"via": "forward",  "url": "unix:///run/php/app.sock", "prefix": "_cognate-bridge"},
     "rust": {"via": "upstream", "url": "http://127.0.0.1:8081", "health": "/up", "audience": "laravel-rust"}
   },
   "prefixes": [
@@ -132,9 +131,9 @@ Decided on 2026-12-06:
 
 ### Compilation
 
-`cargo phrust connector-table` compiles the table from the generator's inputs and output: PHP's
+`cargo cognate connector-table` compiles the table from the generator's inputs and output: PHP's
 route list in router order (`php-facts`: domains, methods, URIs, `where()` constraints,
-fallbacks), the package prefixes, the generated app's `phrust/report.json` (which routes the
+fallbacks), the package prefixes, the generated app's `cognate/report.json` (which routes the
 target generated) and an optional `placement.json`. It writes `cognate/routes.json` without
 `version`, `issued_at`, `apps`, `digest` and `signature`: deterministic, so it is checked in tests
 like any generated file. `cognate-connector table sign` completes and signs it at deploy time,
@@ -181,7 +180,7 @@ anything, and a request it matches goes to PHP.
 
 ### Matching
 
-1. Strip every client-supplied `X-Phrust-*` and `X-Cognate-*` header (in a differential-test
+1. Strip every client-supplied `X-Cognate-*` header (in a differential-test
    run, after the replay intake has checked and taken the replay's own). Take the client's
    address, scheme and host from the trusted web server only.
 2. A path with a `.` or `..` segment, plain or percent-encoded, is refused with `400`, as PHP's
@@ -210,8 +209,8 @@ key        = HMAC-SHA256(key = APP_KEY bytes, message = "cognate-connector/v1/ta
 signature  = lowercase hex HMAC-SHA256(key, "cognate-connector/v1/table\n" digest)
 ```
 
-Canonical JSON is the bridge's (`Phrust\Bridge\Schema\Canonical`,
-`phrust_bridge_gen::canonical_json`): object keys sorted bytewise, no whitespace, `/` and
+Canonical JSON is the bridge's (`Cognate\Bridge\Schema\Canonical`,
+`cognate_bridge_gen::canonical_json`): object keys sorted bytewise, no whitespace, `/` and
 non-ASCII characters unescaped. `APP_PREVIOUS_KEYS` verify during a key rotation. Every
 forwarded request names the table's `version` and `digest`. A deploy rolls by loading the new
 table in the apps first, then switching the connector.
@@ -228,7 +227,7 @@ A forward is accepted only when all of these hold:
    signed `409 route_mismatch`; the connector logs it and answers `502`. A misroute never reaches
    a handler silently.
 
-This replaces the three allow lists (`phrust-bridge.forward.prefixes`, `PHRUST_BRIDGE_FORWARD`,
+This replaces the three allow lists (`cognate-bridge.forward.prefixes`, `COGNATE_BRIDGE_FORWARD`,
 `Config.Forward`). During the transition PHP still accepts a forward without a table under its
 prefix list.
 
@@ -282,7 +281,7 @@ UTF-8 that is `%`, below 0x20 or above 0x7e becomes `%XX`; `tools/vectors` has e
   PHP route, so it is in the table). When the table has no route there, the probe goes without
   the header, the connector logs a warning at start, and the app's `409` still counts as alive
   (the first one is logged). Outside that mode, no header means no check, as before. A
-  PHP-to-app bridge callback (`phrust::callback_routes`, which no generated app registers) carries
+  PHP-to-app bridge callback (`cognate::callback_routes`, which no generated app registers) carries
   no header, so behind the connector it is refused too.
 - **A route the app doesn't check.** A request that names a route but meets no route check (no
   route of the app matches its path, only another method's does, or the route is one the app
@@ -314,7 +313,7 @@ X-Cognate-Directive-Signature: hex HMAC-SHA256(the answering app's key,
 - **Bound to the forward's nonce** (`X-Cognate-Nonce`, set by the connector on every forward to
   an upstream; PHP's forward has its own), so it can't be moved onto another request, and signed
   with the answering app's own key (a generated app's bridge audience key, such as
-  `phrust-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
+  `cognate-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
   connector strips any copy a client sends.
 - **Kinds.** `reroute` (to `php`, reason `flash_pending`), answered with an empty `409` before
   the app's handler ran. Unknown kinds are ignored and logged: no routing change is the safe
@@ -423,7 +422,7 @@ Environment variables (`APP_KEY` and `APP_PREVIOUS_KEYS` as for the apps):
 | `COGNATE_CONNECTOR_PHP_CONCURRENCY` | `64` | forwards to PHP in flight at once |
 | `COGNATE_CONNECTOR_PHP_MAX_INPUT_VARS` | `1000` | PHP's `max_input_vars`: a form with as many fields is doubtful |
 | `COGNATE_CONNECTOR_REPLAY` | off | `1`: the differential test's replay intake, refused when `APP_ENV` is empty or `production` |
-| `COGNATE_CONNECTOR_REPLAY_MARKER` | none | the replay copy's `.phrust-diff-replay` (its token; its workspace holds `.phrust-diff-workdir`) |
+| `COGNATE_CONNECTOR_REPLAY_MARKER` | none | the replay copy's `.cognate-diff-replay` (its token; its workspace holds `.cognate-diff-workdir`) |
 | `COGNATE_CONNECTOR_LOG_LEVEL` | `info` | `debug` logs every routing decision |
 
 A value that doesn't parse stops the connector at start; it never falls back to a default.
@@ -432,11 +431,11 @@ A value that doesn't parse stops the connector at start; it never falls back to 
 cognate-connector serve
 cognate-connector table sign  --in cognate/routes.json --out routes.signed.json \
                               --app php=unix:///run/php/app.sock --app rust=http://127.0.0.1:8081 \
-                              [--prefix php=_phrust] [--health rust=/up] [--audience rust=laravel-rust] [--version n]
+                              [--prefix php=_cognate-bridge] [--health rust=/up] [--audience rust=laravel-rust] [--version n]
 cognate-connector table check --table routes.signed.json
 ```
 
-The PHP app loads the same signed table: `COGNATE_CONNECTOR_TABLE` (`phrust-bridge.connector.table`),
+The PHP app loads the same signed table: `COGNATE_CONNECTOR_TABLE` (`cognate-bridge.connector.table`),
 and `COGNATE_CONNECTOR_PREVIOUS_TABLE` while a deploy rolls. A generated Rust app behind the
 connector listens on loopback only and sets `TRUSTED_PROXIES` to the connector's address.
 
@@ -447,7 +446,7 @@ To receive routes:
 1. **The protocol core:** key derivation with a context, the payload builders, and every section
    of the shared vectors ([`php/tests/fixtures/bridge-vectors.json`](../php/tests/fixtures/bridge-vectors.json)).
 2. **A forward receiver,** the outermost layer of its app: the checks above, the client from the
-   envelope, `X-Phrust-*` stripped, forwarding headers refused, signed answers and directives.
+   envelope, `X-Cognate-*` stripped, forwarding headers refused, signed answers and directives.
 3. **`GET health`.**
 4. **A session client of PHP:** `auth/user`, `session/touch` (with `flash_pending` answered as a
    `reroute`), `session/write`, `context/resolve`, and the session and CSRF middleware.
@@ -474,13 +473,13 @@ upstream. Every app's shim applies them. In replay mode only, the connector adds
 |---|---|---|
 | **A. The connector in front of PHP + Rust** | The connector: matching, envelope signing, streaming, WebSocket tunnel, health, `502`, the replay intake. The table compiled from the generator's analysis: Rust owns the routes it generated, everything else is PHP's. PHP checks the table (its prefix list still accepted). Rust a plain upstream on loopback trusting only the connector. The session touch answers `flash_pending` without ageing; Rust answers it with a signed `reroute` behind the connector | A PHP form failure renders on a Rust-owned page byte-equal to the all-PHP app; package prefixes work as today; differential replays through the connector show no regression; the failure tests pass |
 | **B. Signed receivers, Go routes** | Rust and Go receivers; the Go target's session middleware; Go-owned routes; placement presets compiled into the table; flash writes from a generated app's own forms | The split web-flow end-to-end tests with each step's app recorded; the mixed differential test with no regression |
-| **C. Retire the old paths** | Remove `forward.prefixes`, `PHRUST_BRIDGE_FORWARD`, `Config.Forward` and the generated front doors' forward routes; package prefixes live on as PHP-owned table entries | No allow list left in any stack |
+| **C. Retire the old paths** | Remove `forward.prefixes`, `COGNATE_BRIDGE_FORWARD`, `Config.Forward` and the generated front doors' forward routes; package prefixes live on as PHP-owned table entries | No allow list left in any stack |
 | **D. Options** | Pins in a signed cookie, the embedded Go packaging, a Caddy module, touch throttling, reading flash from a generated app: each only with a measurement or a stated need | Per option |
 
 ### Step A as built
 
 - **What PHP does without a table:** a forward that names no table goes through
-  `phrust-bridge.forward.prefixes` as before; the old Rust and Go front doors keep working.
+  `cognate-bridge.forward.prefixes` as before; the old Rust and Go front doors keep working.
 - **Where the connector's answer differs from a front door's:** a path with a `.` or `..` segment
   is `400` (PHP's `ForwardedRequests` refuses it on every forward); a method that isn't uppercase,
   a target with `#`, a path under `index.php` or starting with `//`, and a `POST` whose method

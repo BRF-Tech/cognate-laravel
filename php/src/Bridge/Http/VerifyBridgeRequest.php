@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Http;
+namespace Cognate\Bridge\Http;
 
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Callback\Reentry;
-use Phrust\Bridge\Responder;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Callback\Reentry;
+use Cognate\Bridge\Responder;
+use Cognate\Bridge\Signer;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,10 +23,10 @@ use Symfony\Component\HttpFoundation\Response;
  *    REMOTE_ADDR (never from X-Forwarded-For, which a trusted-proxy setup would let a client
  *    choose). A request carrying forwarding headers came through a proxy and is refused, so a
  *    reverse proxy on loopback can't carry public traffic in. Private networks can be allowed
- *    with CIDRs in `phrust-bridge.allow`. Refused: 403.
- * 3. Size: bodies over `phrust-bridge.max_body` bytes get 413.
- * 4. Signature: X-Phrust-Timestamp within `max_skew` seconds, X-Phrust-Nonce, and
- *    X-Phrust-Signature = HMAC-SHA256 over method, endpoint, timestamp, nonce and the body's
+ *    with CIDRs in `cognate-bridge.allow`. Refused: 403.
+ * 3. Size: bodies over `cognate-bridge.max_body` bytes get 413.
+ * 4. Signature: X-Cognate-Bridge-Timestamp within `max_skew` seconds, X-Cognate-Bridge-Nonce, and
+ *    X-Cognate-Bridge-Signature = HMAC-SHA256 over method, endpoint, timestamp, nonce and the body's
  *    SHA-256 (see Signer). Missing, expired or wrong: 401.
  * 5. Replay: each nonce is accepted once (kept for twice the skew window in the cache store).
  *    A volatile store (`array`, `null`) would make that check useless, so the bridge refuses
@@ -45,7 +45,7 @@ final class VerifyBridgeRequest
         try {
             $this->guard->requireSigned($request);
             $this->guard->checkTransport($request);
-            $endpoint = self::endpoint($request, (string) $this->config->get('phrust-bridge.prefix', '_phrust'));
+            $endpoint = self::endpoint($request, (string) $this->config->get('cognate-bridge.prefix', '_cognate-bridge'));
             $body = $this->checkSize($request, $endpoint);
             $method = $request->getMethod();
             [$nonce, $key] = $this->guard->verify(
@@ -79,18 +79,18 @@ final class VerifyBridgeRequest
 
     /**
      * The signed body, within its limit. A call with files (multipart, `call` only) signs its
-     * `call` part; the files count against `phrust-bridge.max_upload` and are checked against the
+     * `call` part; the files count against `cognate-bridge.max_upload` and are checked against the
      * sizes and SHA-256 the signed part gives (Values).
      */
     private function checkSize(Request $request, string $endpoint): string
     {
-        $max = (int) $this->config->get('phrust-bridge.max_body', 1048576);
+        $max = (int) $this->config->get('cognate-bridge.max_body', 1048576);
         $declared = $request->headers->get('Content-Length');
         if (BridgeController::isMultipart($request)) {
             if ($endpoint !== 'call') {
                 throw BridgeException::badRequest('Only calls carry files.');
             }
-            $maxUpload = (int) $this->config->get('phrust-bridge.max_upload', 64 * 1024 * 1024);
+            $maxUpload = (int) $this->config->get('cognate-bridge.max_upload', 64 * 1024 * 1024);
             if ($declared !== null && (int) $declared > $max + $maxUpload) {
                 throw new BridgeException(413, 'body_too_large', 'The request body is too large.');
             }

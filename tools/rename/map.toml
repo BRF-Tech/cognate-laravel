@@ -1,0 +1,590 @@
+# The rename sweep's map: Phrust and Phgo become Cognate for Laravel.
+#
+# tools/rename/cognate.py applies the rows in order to the text of every file of the checkout and
+# to every file path, then runs the post-steps. A row:
+#   id      its name in the report;
+#   kind    "literal" (exact, case-sensitive) or "regex" (Python re, replaced with re.sub);
+#   from    what it matches; to: what it writes;
+#   status  "decided" rows are applied; "proposed" ones only with --proposed (a decision pending);
+#   files   optional: only files whose path matches one of these fnmatch patterns;
+#   paths   optional, default true: whether it renames file paths too.
+# A later row sees what the earlier rows wrote, so the specific rows come first. cognate.py
+# refuses a map that changes a file it has already changed: applying it twice changes nothing.
+# Bare prose ("Phrust", "Phgo" in a sentence) is left to the manual pass of the sweep PR.
+
+version = 1
+
+# What the sweep never touches: this tool. (Outside a git checkout it also skips the directories
+# of build output and dependencies: target/, vendor/, node_modules/ and .git/.)
+exclude = ["tools/rename/*"]
+
+# The Go module and the repository.
+[[row]]
+id = "go-module"
+kind = "literal"
+from = "github.com/brf-tech/phgo/go"
+to = "github.com/brf-tech/cognate-laravel/go"
+status = "decided"
+
+[[row]]
+id = "repository"
+kind = "regex"
+from = '\bBRF-Tech/phrust\b'
+to = "BRF-Tech/cognate-laravel"
+status = "decided"
+
+# Signing contexts (HMAC key derivation): the shared vectors are regenerated (post-step).
+[[row]]
+id = "key-context"
+kind = "regex"
+from = '\bphrust-bridge/v1\b'
+to = "cognate-bridge/v1"
+status = "decided"
+
+# Protocol and schema identifiers: phrust.bridge/1, phrust.php-facts/1, phrust.diff/1, ... The
+# docs' planned multi-target placement format becomes the next version of the connector's own.
+[[row]]
+id = "placement-format"
+kind = "literal"
+from = "phrust.placement/1"
+to = "cognate.placement/2"
+status = "decided"
+
+[[row]]
+id = "protocol-id"
+kind = "regex"
+from = '\bphrust\.(?=[a-z][a-z-]*/[0-9])'
+to = "cognate."
+status = "decided"
+
+# HTTP headers. The bridge's signing and transport headers become X-Cognate-Bridge-* (the
+# connector's X-Cognate-Nonce and the like stay its own), the replay and diff headers
+# X-Cognate-Replay-*, any other one plain X-Cognate-*. As written, lowercased, and as PHP's
+# $_SERVER names them.
+[[row]]
+id = "header-bridge"
+kind = "regex"
+from = '\bX-Phrust-(Signature|Nonce|Timestamp|Forward|Download|Schema|Callback-Id)\b'
+to = 'X-Cognate-Bridge-\1'
+status = "decided"
+
+[[row]]
+id = "header-bridge-lower"
+kind = "regex"
+from = '\bx-phrust-(signature|nonce|timestamp|forward|download|schema|callback-id)\b'
+to = 'x-cognate-bridge-\1'
+status = "decided"
+
+[[row]]
+id = "header-bridge-server"
+kind = "regex"
+from = '\bHTTP_X_PHRUST_(SIGNATURE|NONCE|TIMESTAMP|FORWARD|DOWNLOAD|SCHEMA|CALLBACK_ID)\b'
+to = 'HTTP_X_COGNATE_BRIDGE_\1'
+status = "decided"
+
+# The replay and diff headers become X-Cognate-Replay-* (Replay-Token keeps one "Replay"): a
+# replay guard then matches exactly them and the bridge's, never the connector's own headers.
+[[row]]
+id = "header-replay"
+kind = "regex"
+from = '\bX-Phrust-(Config|Now|Http-Fakes|Act-As|Acting-As|Reconnect|Diff-Error|Debug)\b'
+to = 'X-Cognate-Replay-\1'
+status = "decided"
+
+[[row]]
+id = "header-replay-token"
+kind = "literal"
+from = "X-Phrust-Replay-Token"
+to = "X-Cognate-Replay-Token"
+status = "decided"
+
+[[row]]
+id = "header-replay-lower"
+kind = "regex"
+from = '\bx-phrust-(config|now|http-fakes|act-as|acting-as|reconnect|diff-error|debug)\b'
+to = 'x-cognate-replay-\1'
+status = "decided"
+
+[[row]]
+id = "header-replay-token-lower"
+kind = "literal"
+from = "x-phrust-replay-token"
+to = "x-cognate-replay-token"
+status = "decided"
+
+[[row]]
+id = "header-replay-server"
+kind = "regex"
+from = '\bHTTP_X_PHRUST_(CONFIG|NOW|HTTP_FAKES|ACT_AS|ACTING_AS|RECONNECT|DIFF_ERROR|DEBUG)\b'
+to = 'HTTP_X_COGNATE_REPLAY_\1'
+status = "decided"
+
+[[row]]
+id = "header-replay-token-server"
+kind = "literal"
+from = "HTTP_X_PHRUST_REPLAY_TOKEN"
+to = "HTTP_X_COGNATE_REPLAY_TOKEN"
+status = "decided"
+
+[[row]]
+id = "header"
+kind = "regex"
+from = '\bX-Phrust-'
+to = "X-Cognate-"
+status = "decided"
+
+[[row]]
+id = "header-lower"
+kind = "regex"
+from = '\bx-phrust-'
+to = "x-cognate-"
+status = "decided"
+
+[[row]]
+id = "header-server"
+kind = "regex"
+from = '\bHTTP_X_PHRUST_'
+to = "HTTP_X_COGNATE_"
+status = "decided"
+
+# Environment variables: the bridge's end-to-end family first, then every other one.
+[[row]]
+id = "env-bridge-e2e"
+kind = "regex"
+from = '\bPHRUST_E2E_'
+to = "COGNATE_BRIDGE_E2E_"
+status = "decided"
+
+[[row]]
+id = "env-go-checkout"
+kind = "literal"
+from = "PHGO_PHRUST_DIR"
+to = "COGNATE_FIXTURES_DIR"
+status = "decided"
+
+[[row]]
+id = "env"
+kind = "regex"
+from = '\bPHRUST_'
+to = "COGNATE_"
+status = "decided"
+
+[[row]]
+id = "env-go"
+kind = "regex"
+from = '\bPHGO_'
+to = "COGNATE_GO_"
+status = "decided"
+
+# The Composer package and the PHP namespace.
+[[row]]
+id = "composer"
+kind = "regex"
+from = 'brf-tech/phrust(?![\w-])'
+to = "brf-tech/cognate-laravel"
+status = "decided"
+
+[[row]]
+id = "php-namespace"
+kind = "regex"
+from = '\bPhrust(?=\\)'
+to = "Cognate"
+status = "decided"
+
+# The CLIs, as crate names and as cargo subcommands. cargo-cognate-go is temporary: the single
+# CLI is designed separately and will take its place.
+[[row]]
+id = "cargo-phrust"
+kind = "regex"
+from = '\bcargo([-_ ])phrust\b'
+to = 'cargo\1cognate'
+status = "decided"
+
+[[row]]
+id = "cargo-phgo"
+kind = "regex"
+from = '\bcargo([-_])phgo\b'
+to = 'cargo\1cognate\1go'
+status = "decided"
+
+[[row]]
+id = "cargo-phgo-command"
+kind = "regex"
+from = '\bcargo phgo\b'
+to = "cargo cognate-go"
+status = "decided"
+
+# The crates, as names and paths (with -) and as Rust identifiers (with _).
+[[row]]
+id = "crate-bridge-gen"
+kind = "regex"
+from = '\bphrust([-_])bridge\1gen\b'
+to = 'cognate\1bridge\1gen'
+status = "decided"
+
+[[row]]
+id = "crate-gen"
+kind = "regex"
+from = '\bphrust([-_])gen\b'
+to = 'cognate\1gen'
+status = "decided"
+
+[[row]]
+id = "crate-diff"
+kind = "regex"
+from = '\bphrust([-_])diff\b(?![.-])'
+to = 'cognate\1diff'
+status = "decided"
+
+[[row]]
+id = "crate-audit"
+kind = "regex"
+from = '\bphrust([-_])audit\b'
+to = 'cognate\1audit'
+status = "decided"
+
+[[row]]
+id = "crate-compat"
+kind = "regex"
+from = '\bphrust([-_])compat\b'
+to = 'cognate\1compat'
+status = "decided"
+
+[[row]]
+id = "crate-go-gen"
+kind = "regex"
+from = '\bphgo([-_])gen\b'
+to = 'cognate\1go\1gen'
+status = "decided"
+
+# The bridge crate `phrust`: its directory, every standalone `phrust` in a Cargo manifest or
+# lock file (the package name, a dependency key, a path segment), and Rust paths.
+[[row]]
+id = "crate-dir"
+kind = "regex"
+from = 'crates/phrust(?![\w-])'
+to = "crates/cognate"
+status = "decided"
+
+[[row]]
+id = "crate-manifest"
+kind = "regex"
+from = '(?<![\w-])phrust(?![\w-])'
+to = "cognate"
+status = "decided"
+files = ["Cargo.toml", "*/Cargo.toml", "Cargo.lock", "*/Cargo.lock"]
+paths = false
+
+[[row]]
+id = "crate-path"
+kind = "regex"
+from = '\bphrust(?=::)'
+to = "cognate"
+status = "decided"
+paths = false
+
+# The bridge's Laravel config file and its keys.
+[[row]]
+id = "config-bridge"
+kind = "regex"
+from = '\bphrust-bridge\b(?![-/])'
+to = "cognate-bridge"
+status = "decided"
+
+# The product's name: one product; Rust and Go are its targets.
+[[row]]
+id = "product"
+kind = "literal"
+from = "Phrust for Laravel"
+to = "Cognate for Laravel"
+status = "decided"
+
+[[row]]
+id = "product-go"
+kind = "literal"
+from = "Phgo for Laravel"
+to = "Cognate for Laravel (Go target)"
+status = "decided"
+
+# The diff tool's files, named after it: the config, the marker and work directory a replay copy
+# keeps, its database (existing recordings and the differential-test harness read these names).
+[[row]]
+id = "diff-files"
+kind = "regex"
+from = '\bphrust-diff(?=[.-])'
+to = "cognate-diff"
+status = "decided"
+
+# The names of generated code and of the generated app's files, by family, at word boundaries:
+# phrust_x -> cognate_x, x_phrust -> x_cognate, phrustX -> cognateX, PhrustX -> CognateX,
+# phgoX/phgo_x -> cognate_goX/cognate_go_x, PhgoX -> CognateGoX, phrust/ -> cognate/.
+# The bridge's route prefix (/_phrust/health, "prefix": "_phrust"): the connector already serves
+# /_cognate/health, so the bridge's routes get a prefix of their own.
+[[row]]
+id = "bridge-prefix"
+kind = "regex"
+from = '(?<![A-Za-z0-9_])_phrust(?![A-Za-z0-9_])'
+to = "_cognate-bridge"
+status = "decided"
+
+[[row]]
+id = "family-snake"
+kind = "regex"
+from = '\bphrust_'
+to = "cognate_"
+status = "decided"
+
+[[row]]
+id = "family-snake-suffix"
+kind = "regex"
+from = '_phrust(?![A-Za-z0-9])'
+to = "_cognate"
+status = "decided"
+
+[[row]]
+id = "family-go-snake-suffix"
+kind = "regex"
+from = '_phgo(?![A-Za-z0-9])'
+to = "_cognate_go"
+status = "decided"
+
+[[row]]
+id = "family-pascal-suffix"
+kind = "regex"
+from = '_Phrust(?=[A-Z])'
+to = "_Cognate"
+status = "decided"
+
+[[row]]
+id = "family-camel"
+kind = "regex"
+from = '\bphrust(?=[A-Z])'
+to = "cognate"
+status = "decided"
+
+[[row]]
+id = "family-pascal"
+kind = "regex"
+from = '\bPhrust(?=[A-Z])'
+to = "Cognate"
+status = "decided"
+
+[[row]]
+id = "family-go"
+kind = "regex"
+from = '\bphgo(?=[A-Za-z0-9_])'
+to = "cognate_go"
+status = "decided"
+
+[[row]]
+id = "family-go-pascal"
+kind = "regex"
+from = '\bPhgo(?=[A-Za-z0-9])'
+to = "CognateGo"
+status = "decided"
+
+[[row]]
+id = "family-dir"
+kind = "regex"
+from = '\bphrust/'
+to = "cognate/"
+status = "decided"
+
+# The one-off names: tools, fixtures and test values named after the project.
+[[row]]
+id = "one-off-hyphen"
+kind = "regex"
+from = '\bphrust-(?=[a-z])'
+to = "cognate-"
+status = "decided"
+
+[[row]]
+id = "one-off-go-hyphen"
+kind = "regex"
+from = '\bphgo-(?=[a-z])'
+to = "cognate-go-"
+status = "decided"
+
+[[row]]
+id = "one-off-dot"
+kind = "regex"
+from = '\bphrust\.(?=[a-z])'
+to = "cognate."
+status = "decided"
+
+[[row]]
+id = "one-off-lower-run"
+kind = "regex"
+from = '\bphrust(?=[a-z0-9])'
+to = "cognate"
+status = "decided"
+
+[[row]]
+id = "one-off-upper-hyphen"
+kind = "regex"
+from = '\bPHRUST-'
+to = "COGNATE-"
+status = "decided"
+
+[[row]]
+id = "one-off-header-prefix"
+kind = "regex"
+from = '\bx-phrust\b'
+to = "x-cognate"
+status = "decided"
+
+[[row]]
+id = "one-off-docs-rs"
+kind = "regex"
+from = '\bdocs\.rs/phrust\b'
+to = "docs.rs/cognate"
+status = "decided"
+
+# The PHP package's facade class Phrust\Phrust (php/src/Phrust.php) and the app directory
+# app/Phrust/ the bridge's adapters live in.
+[[row]]
+id = "php-class"
+kind = "regex"
+from = '(?<=\\)Phrust\b|(?<=\bclass )Phrust\b|(?<=\bnamespace )Phrust\b|\bPhrust(?=::|\.php\b|/)'
+to = "Cognate"
+status = "decided"
+
+# The generated Rust app's route-check module was named cognate, which is now the bridge crate's
+# name: a bridge app would see both (E0659). The module becomes route_check.
+[[row]]
+id = "module-route-check-file"
+kind = "regex"
+from = '\bsrc/cognate\.rs\b'
+to = "src/route_check.rs"
+status = "decided"
+
+[[row]]
+id = "module-route-check-template"
+kind = "regex"
+from = '\blaravel-rust-0\.1/cognate\.rs\b'
+to = "laravel-rust-0.1/route_check.rs"
+status = "decided"
+
+[[row]]
+id = "module-route-check-mod"
+kind = "literal"
+from = "pub mod cognate;"
+to = "pub mod route_check;"
+status = "decided"
+paths = false
+
+[[row]]
+id = "module-route-check-path"
+kind = "regex"
+from = '\bcrate::cognate::'
+to = "crate::route_check::"
+status = "decided"
+paths = false
+
+# Names the generators build at run time ("phgo{}" -> phgo1, "Phgo{}" -> PhgoClone): the same
+# families as the names they produce.
+[[row]]
+id = "format-go"
+kind = "regex"
+from = '\bphgo(?=\{)'
+to = "cognate_go"
+status = "decided"
+
+[[row]]
+id = "format-go-pascal"
+kind = "regex"
+from = '\bPhgo(?=\{)'
+to = "CognateGo"
+status = "decided"
+
+[[row]]
+id = "format-pascal"
+kind = "regex"
+from = '\bPhrust(?=\{)'
+to = "Cognate"
+status = "decided"
+
+# A generator's check of its own temporaries by prefix (code.starts_with("phgo")): the family.
+[[row]]
+id = "prefix-check-go"
+kind = "regex"
+from = '(?<=starts_with\(")phgo(?=")'
+to = "cognate_go"
+status = "decided"
+paths = false
+
+# The CLI's documentation link (the docs now live in this repository).
+[[row]]
+id = "go-docs-link"
+kind = "literal"
+from = "https://github.com/brf-tech/phgo/blob/main/docs/go.md"
+to = "https://github.com/brf-tech/cognate-laravel/blob/main/docs/go.md"
+status = "decided"
+
+# Every other standalone lowercase or uppercase name: the crate, CLI arguments, struct fields,
+# variables, message and comment prefixes ("phrust: ...", "phgo: ..."). The capitalized prose
+# name (Phrust, Phgo) is the manual pass.
+[[row]]
+id = "bare-lower"
+kind = "regex"
+from = '\bphrust\b'
+to = "cognate"
+status = "decided"
+
+[[row]]
+id = "bare-upper"
+kind = "regex"
+from = '\bPHRUST\b'
+to = "COGNATE"
+status = "decided"
+
+[[row]]
+id = "bare-go-lower"
+kind = "regex"
+from = '\bphgo\b'
+to = "cognate-go"
+status = "decided"
+
+[[row]]
+id = "bare-go-upper"
+kind = "regex"
+from = '\bPHGO\b'
+to = "COGNATE_GO"
+status = "decided"
+
+# Internal tracker references: a defect label F<n>, alone or with a pull request or task number,
+# in parentheses ("(F<n>)", "(F<n>, #<n>)", "(F<n>-F<m>, #<n>)") is dropped; the sentence or the
+# reason string around it already names the defect. The references outside parentheses (a label
+# inside a sentence, "Phrust #<n>", "task #<n>") are rewritten by hand from the manual list.
+[[row]]
+id = "tracker-citation"
+kind = "regex"
+from = ' ?\(F[0-9]+(?:-F[0-9]+)?(?:, ?#[0-9]+)?\)'
+to = ""
+status = "decided"
+paths = false
+
+# Collisions reviewed and accepted: the name a row writes is already used, for the same thing.
+[[accept]]
+token = "phrust-connector"
+why = "a test's temporary directory prefix; cognate-connector is the connector it tests"
+
+[[accept]]
+token = "x-phrust"
+why = "the prefix a header filter matches: after the sweep the project's headers are all x-cognate-*, the connector's and the bridge's (the prefix checks in forward.rs, go/bridge and the replay guard are reviewed in the sweep PR)"
+
+[[accept]]
+token = "phrust"
+why = "the bridge crate's name, cognate: the generated module that had it is renamed route_check"
+
+# After the rows: the shared vectors (and their copies in the route-check templates) written
+# again from the renamed generator, since the signing contexts changed.
+[[post]]
+id = "vectors"
+run = ["python3", "-I", "tools/vectors/generate.py", "--write"]
+
+# Then the bridge schemas' digests, which their renamed content changes, written again wherever
+# a schema's old digest is named (the generated modules and clients that pin it).
+[[post]]
+id = "schema-digests"
+run = ["python3", "-I", "tools/rename/schema_digests.py"]

@@ -1,4 +1,4 @@
-// Package connector is Cognate's connector (Phrust docs/connector.md): one routing layer behind
+// Package connector is Cognate's connector (Cognate docs/connector.md): one routing layer behind
 // the web server and in front of the PHP app and the generated apps. It matches every request
 // once, before any app's middleware, against a signed routing table compiled from the PHP app's
 // routes (cognate.routes/1), the way Laravel's router matches it, and passes the raw request to
@@ -25,7 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // HealthPath is the connector's own health endpoint, answered only to a direct local peer.
@@ -347,7 +347,7 @@ func (c *Connector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for name := range r.Header {
 		lower := strings.ToLower(name)
-		if strings.HasPrefix(lower, "x-phrust-") || strings.HasPrefix(lower, headerPrefixLowercase) {
+		if strings.HasPrefix(lower, headerPrefixLowercase) {
 			delete(r.Header, name)
 		}
 	}

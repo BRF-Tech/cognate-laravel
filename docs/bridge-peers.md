@@ -6,7 +6,7 @@
 > [Phased plan](#phased-plan)) is built: [the Go package host](#the-go-package-host), and
 > [PHP and Rust calling it](#calling-a-package-host), proven end to end by the medialibrary
 > example. Everything else here is still a plan. The protocol it extends is
-> [`phrust.bridge/1`](bridge.md#protocol-phrustbridge1).
+> [`cognate.bridge/1`](bridge.md#protocol-cognatebridge1).
 
 ## Contents
 
@@ -36,7 +36,7 @@ Function-level calls between pieces of *converted app code* stay deferred; packa
   call goes to the package's **host**, the app written in the package's language, through
   `POST call`. Every other app is a **caller** of that package.
 - **Package adapters are declared once**, in a language-neutral manifest
-  (`phrust.bridge-adapters/2`, a superset of [`/1`](bridge.md#the-adapter-manifest-phrustbridge-adapters1)).
+  (`cognate.bridge-adapters/2`, a superset of [`/1`](bridge.md#the-adapter-manifest-cognatebridge-adapters1)).
   The generator writes the host-side adapter, the host's schema (today's JSON Schema format, with
   the same digest), and a typed client for each calling language. Every adapter declares what it
   touches (the user, the tenant, the database), its timeout, whether it is idempotent, and its
@@ -99,13 +99,13 @@ each target ──▶ PHP: auth/user, session/touch, session/write, context/reso
 
 ## Placement: the user's choice
 
-`cargo phrust place` writes `phrust/placement.json` from a preset and the evidence; the user edits
-it; `cargo phrust generate --targets rust,go --placement phrust/placement.json` renders both apps
+`cargo cognate place` writes `cognate/placement.json` from a preset and the evidence; the user edits
+it; `cargo cognate generate --targets rust,go --placement cognate/placement.json` renders both apps
 from one analysis, checks the placement and embeds its digest in both apps.
 
 ```json
 {
-  "format": "phrust.placement/1",
+  "format": "cognate.placement/2",
   "front_door": "rust",
   "preset": "best",
   "prefer": ["rust", "go"],
@@ -147,21 +147,21 @@ forward allow list on the PHP side) and `501` in a measurement build.
 |---|---|---|
 | Rust → PHP | `PhpBridge::call_with` and typed clients | PHP `POST call` |
 | Go → PHP | `bridge.Client.Call` / `CallAs[T]` | PHP `POST call` |
-| PHP → Go | `Phrust\Bridge\Peer\PeerClient` and typed PHP stubs (**step 1**) | the Go host's `POST call` (**step 1**) |
+| PHP → Go | `Cognate\Bridge\Peer\PeerClient` and typed PHP stubs (**step 1**) | the Go host's `POST call` (**step 1**) |
 | Rust → Go | `HttpBridge` toward the peer, with the peer key, and typed Rust clients (**step 1**) | the Go host's `POST call` (**step 1**) |
 | PHP → Rust, Go → Rust | `PeerClient`; `bridge.Client` toward the peer | a Rust `call` endpoint (step 4) |
 
 The caller's code can be generated (a converted handler whose PHP called the package) or written
 by hand (the user's own code calling the typed stub).
 
-### Declaring an adapter: `phrust.bridge-adapters/2`
+### Declaring an adapter: `cognate.bridge-adapters/2`
 
 A superset of `/1`. A `/1` file is a `/2` file whose adapters all have `host: "php"` and the
 defaults below, so today's manifests keep working.
 
 ```json
 {
-  "format": "phrust.bridge-adapters/2",
+  "format": "cognate.bridge-adapters/2",
   "adapters": [
     {
       "service": "barcode",
@@ -225,8 +225,8 @@ language has a deny list next to PHP's: Go refuses `os/exec`, `syscall`, `unsafe
 | backed enum | enum | enum | `type E` with constants |
 | model | Eloquent model (loaded by PHP) | `<Model>Ref` | `bridge.ModelRef` |
 | date | `DateTimeInterface` | `String` (RFC 3339) | `string` (RFC 3339) |
-| `upload` | `UploadedFile` | `phrust::Upload` | `bridge.Upload` |
-| `download` | `Phrust\Bridge\Download` | `phrust::Download` | `bridge.Download` |
+| `upload` | `UploadedFile` | `cognate::Upload` | `bridge.Upload` |
+| `download` | `Cognate\Bridge\Download` | `cognate::Download` | `bridge.Download` |
 
 A map's key order isn't part of the contract. A model parameter reaches a Rust or Go host as its
 `{type, id}` reference.
@@ -235,17 +235,17 @@ A map's key order isn't part of the contract. A model parameter reaches a Rust o
 
 | Command | Writes |
 |---|---|
-| `cargo phrust bridge adapters --manifest M --host php --out app/Phrust/Adapters` | PHP adapter classes with `#[Expose]` (exists; `php` is the default host) |
+| `cargo cognate bridge adapters --manifest M --host php --out app/Cognate/Adapters` | PHP adapter classes with `#[Expose]` (exists; `php` is the default host) |
 | `... --host go --out <go app>/adapters` | Go functions that make exactly the manifest's calls, the registry the `call` endpoint dispatches from, and `schema.json` |
 | `... --host rust --out <rust app>/src/adapters` | the same in Rust (step 4) |
-| `cargo phrust bridge generate --schema S --lang rust --out DIR` | typed Rust clients (exists; `--lang` is new) |
-| `... --lang php` | typed PHP stubs over `Phrust\Bridge\Peer\PeerClient` |
+| `cargo cognate bridge generate --schema S --lang rust --out DIR` | typed Rust clients (exists; `--lang` is new) |
+| `... --lang php` | typed PHP stubs over `Cognate\Bridge\Peer\PeerClient` |
 | `... --lang go` | typed Go clients over `Client.CallAs[T]` |
 | every command with `--check` | no write; fails when stale |
 
 A Rust or Go host's schema is written **from the manifest**, not reflected, in PHP's format and with
 the same canonical digest ([Schema](bridge.md#schema)). The host serves it at `GET schema` and
-returns its digest in `health`; every generated call sends the digest (`X-Phrust-Schema`), so a
+returns its digest in `health`; every generated call sends the digest (`X-Cognate-Bridge-Schema`), so a
 host built from another manifest answers `409 schema_mismatch`.
 
 ### Who serves `call`
@@ -357,7 +357,7 @@ middleware runs before it.
 host, err := bridge.NewHost(bridge.HostConfig{
     Store:      dbCacheStore,      // shared by every process of the host: database or redis
     AppContext: app.Context,       // only for methods with db: read or write
-}, os.Getenv("APP_KEY"), adapters.Adapters())   // written by `cargo phrust bridge adapters --host go`
+}, os.Getenv("APP_KEY"), adapters.Adapters())   // written by `cargo cognate bridge adapters --host go`
 listener, _ := net.Listen("unix", "/run/app/go-packages.sock")
 http.Serve(listener, host)
 ```
@@ -366,7 +366,7 @@ http.Serve(listener, host)
 |---|---|---|
 | `Name` | `go` | the host's name in call chains |
 | `Audience` | `laravel-go` | the key audience callers sign for |
-| `Prefix` | `_phrust` | the routes' prefix |
+| `Prefix` | `_cognate-bridge` | the routes' prefix |
 | `Allow` | `unix`, `loopback` | who may call: a Unix socket's peer, loopback, CIDRs |
 | `MaxBody` | 1 MiB | the largest request body |
 | `MaxSkew` | 30 s | how far a request's timestamp may be from the clock |
@@ -404,7 +404,7 @@ signature headers; a wrong method is `405`.
 - `scope`: `{deadline?, chain?}`. A deadline (Unix milliseconds) already passed is
   `504 deadline_exceeded` before the package runs; a chain that names the host is
   `508 peer_loop`. Chain entries are plain lowercase names, at most 16.
-- An `X-Phrust-Schema` other than the host's digest is `409 schema_mismatch`. Files (multipart
+- An `X-Cognate-Bridge-Schema` other than the host's digest is `409 schema_mismatch`. Files (multipart
   calls) aren't carried to Go hosts yet (`422`).
 
 **Running.** Each call runs in its own goroutine with a context whose deadline is the smallest of
@@ -439,10 +439,10 @@ sending when PHP is already in the chain (`*bridge.LoopError`, `508`).
 
 ```sh
 # the Go host: adapters.go (the calls and the registry) and schema.json, in the Go package adapters
-cargo phrust bridge adapters --manifest phrust/bridge-adapters.json --host go --out go/adapters
+cargo cognate bridge adapters --manifest cognate/bridge-adapters.json --host go --out go/adapters
 # the callers: typed PHP stubs and a typed Rust module, from the host's schema
-cargo phrust bridge generate --schema go/adapters/schema.json --lang php --namespace 'App\Phrust\Peers\Go' --out app/Phrust/Peers/Go
-cargo phrust bridge generate --schema go/adapters/schema.json --out src/textkit
+cargo cognate bridge generate --schema go/adapters/schema.json --lang php --namespace 'App\Cognate\Peers\Go' --out app/Cognate/Peers/Go
+cargo cognate bridge generate --schema go/adapters/schema.json --out src/textkit
 # in CI, each with --check
 ```
 
@@ -456,19 +456,19 @@ are in `go/bridge/peertest`.
 ### From PHP: `PeerClient`
 
 ```php
-// config/phrust-bridge.php
+// config/cognate-bridge.php
 'peers' => [
     'go' => ['url' => 'unix:///run/app/go-packages.sock', 'audience' => 'laravel-go'],
 ],
 ```
 
 ```php
-$badge = app(\App\Phrust\Peers\Go\TextkitClient::class)->badge('ORDER-7');   // a Download
+$badge = app(\App\Cognate\Peers\Go\TextkitClient::class)->badge('ORDER-7');   // a Download
 $total = $textkit->with((new PeerOptions)->idempotencyKey('order-7'))->tally('orders');
 ```
 
-`Phrust\Bridge\Peer\PeerClient` follows `CallbackClient`'s transport rules (the same
-`Phrust\Bridge\Transport\Destination` and curl settings: a Unix socket, plain HTTP to loopback
+`Cognate\Bridge\Peer\PeerClient` follows `CallbackClient`'s transport rules (the same
+`Cognate\Bridge\Transport\Destination` and curl settings: a Unix socket, plain HTTP to loopback
 only, HTTPS elsewhere, no redirects).
 
 - **Signing.** Every call is signed with the host's audience key and carries `scope`: the
@@ -481,7 +481,7 @@ only, HTTPS elsewhere, no redirects).
   - a call that needs a user without one (`AuthenticationException`);
   - a call that needs a tenant outside one.
 - **The user** is the guard's current user, unless the options name one. It is sent as
-  `{guard, id, attributes}`, with only `phrust-bridge.auth.attributes` and never `$hidden`.
+  `{guard, id, attributes}`, with only `cognate-bridge.auth.attributes` and never `$hidden`.
 - **The tenant** is the options' one, or stancl/tenancy's current tenant.
 - **Answers** become PHP's own exceptions. PHP never instantiates a class a host names:
   `application_error` is a `PeerCallFailed` (500) whose `isA($class)` matches the host's
@@ -494,7 +494,7 @@ only, HTTPS elsewhere, no redirects).
 ### From Rust: `HttpBridge::peer`
 
 ```rust
-let go = HttpBridge::peer(BridgeConfig::new("unix:///run/app/go-packages.sock"), &app_key, phrust::protocol::AUDIENCE_GO)?;
+let go = HttpBridge::peer(BridgeConfig::new("unix:///run/app/go-packages.sock"), &app_key, cognate::protocol::AUDIENCE_GO)?;
 go.check_host(textkit::SCHEMA_DIGEST).await?;               // the boot check: protocol and schema
 let shouted = textkit::textkit(&go).shout("hi", Some(2)).await?;
 ```
@@ -506,7 +506,7 @@ The generated typed client takes it like any bridge.
   attributes, and `scope` (deadline, chain `["rust"]`).
 - **What it refuses before sending:**
   - a `db: read|write` call inside an open transaction (`BridgeError::TransactionOpen`). This
-    needs phrust's `database` feature; without it such a call is refused outright, because the
+    needs cognate's `database` feature; without it such a call is refused outright, because the
     client can't tell;
   - files;
   - batches and queued calls.
@@ -529,16 +529,16 @@ named bags and `intended()` across placements is the release gate for any releas
 ## Signing and transport
 
 - **Keys.** Calls and forwards to a Rust or Go app use a key of their own audience:
-  `HMAC-SHA256(APP_KEY bytes, "phrust-bridge/v1/peer/<audience>")`, with audience `laravel-rust`
-  or `laravel-go`. Calls to PHP keep `phrust-bridge/v1`. Every key derivation takes the context
+  `HMAC-SHA256(APP_KEY bytes, "cognate-bridge/v1/peer/<audience>")`, with audience `laravel-rust`
+  or `laravel-go`. Calls to PHP keep `cognate-bridge/v1`. Every key derivation takes the context
   text as a parameter; the payloads signed under a key are the ones of [Signing](bridge.md#signing).
   A key of one audience signs nothing for another.
 - **Vectors.** The shared vectors file (`php/tests/fixtures/bridge-vectors.json`) has a `peer`
   section: both derived keys and, per audience, a request, a response, a forward, a forward answer,
   a call with `scope` and a download. The PHP, Rust and Go suites all check it.
 - **Nonces.** Each server refuses to boot on a per-process store.
-- **Transport**: a Unix socket or loopback HTTP/1.1. `PHRUST_PEER_*` variables configure the
-  peer; `PHRUST_BRIDGE_*` keep meaning PHP. PHP's `PeerClient` follows `CallbackClient`'s rules: a
+- **Transport**: a Unix socket or loopback HTTP/1.1. `COGNATE_PEER_*` variables configure the
+  peer; `COGNATE_BRIDGE_*` keep meaning PHP. PHP's `PeerClient` follows `CallbackClient`'s rules: a
   Unix socket, plain HTTP to loopback only, HTTPS elsewhere, no redirects.
 
 ## Failure semantics
@@ -563,7 +563,7 @@ refused. For package calls:
 | 0. Measurement | Done; re-run after each Go-parity round | — |
 | **1. Go as a package host** | Peer keys and vectors in all three signers. In Go: `health`, `schema`, `call` on its own listener, refusing a per-process nonce store. `bridge adapters --host go` and manifest `/2`. `bridge generate --lang php`, PHP's `PeerClient` and stub; Rust's generator on a Go host's schema. Scope (`chain`, `deadline`, user, tenant), the error mapping, the transaction refusals. A synthetic Go package fixture | PHP→Go and Rust→Go calls pass: results, every error kind, timeout and deadline, idempotency, a user, a tenant, refusal inside a transaction for `db: write` and success for `db: none`, a chain loop refused |
 | 2. Session | `session/touch`'s `flash_pending`; the Go target's session support | the split-web-flow e2e green |
-| 3. Placement and forwarding | `place`, presets, refusals; the peer receivers; PHP's per-route forward allow list; `unplaced: php` | a mixed app passes `cargo phrust diff` with no regression against pure Rust |
+| 3. Placement and forwarding | `place`, presets, refusals; the peer receivers; PHP's per-route forward allow list; `unplaced: php` | a mixed app passes `cargo cognate diff` with no regression against pure Rust |
 | 4. Rust as a package host, Go as a front door | Rust `call`/`schema`, `--host rust`, `--lang go` | PHP→Rust and Go→Rust calls as in step 1 |
 | 5. Later | queued package calls, `batch` to peers, transaction checks in generated Rust adapter calls, app-code calls between targets if a later step 0 shows any | each with its own gate |
 

@@ -1,0 +1,28 @@
+[package]
+name = "cognate-compat"
+description = "Cognate for Laravel: Laravel PHP <-> Laravel Rust compatibility kit (encryption, cookies, bcrypt, sessions) (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+[dependencies]
+# Laravel Rust itself: the kit calls the framework's own functions wherever they
+# are public. No default features: Inertia, MiniJinja and SQLx aren't needed.
+laravel-rust = { version = "0.1.4", default-features = false }
+# Only for the `$2b$` fixture: what other Rust code writes with the plain bcrypt crate.
+bcrypt = "0.19"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[dev-dependencies]
+base64 = "0.22"

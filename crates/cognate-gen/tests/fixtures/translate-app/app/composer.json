@@ -1,0 +1,9 @@
+{
+    "name": "cognate/translate-fixture",
+    "description": "A tiny Laravel app's sources for the generator's translation tests. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

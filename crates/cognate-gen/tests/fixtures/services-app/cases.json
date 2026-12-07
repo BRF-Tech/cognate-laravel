@@ -1,0 +1,211 @@
+{
+    "schema": "cognate.service-cases/1",
+    "cases": [
+        {
+            "name": "twister: seeded stream, ranges",
+            "steps": [
+                {"new": "App\\Services\\Random\\TwisterStream", "args": [42], "let": "s"},
+                {"call": "s", "method": "next", "args": [], "repeat": 5},
+                {"call": "s", "method": "taken", "args": []},
+                {"call": "s", "method": "dice", "args": [6], "repeat": 3},
+                {"call": "s", "method": "dice", "args": [1000], "repeat": 2}
+            ]
+        },
+        {
+            "name": "twister: legacy MT_RAND_PHP",
+            "steps": [
+                {"new": "App\\Services\\Random\\TwisterStream", "args": [7, true], "let": "s"},
+                {"call": "s", "method": "next", "args": [], "repeat": 3},
+                {"call": "s", "method": "dice", "args": [100], "repeat": 2}
+            ]
+        },
+        {
+            "name": "twister: raw sequences, seeds truncated to 32 bits",
+            "steps": [
+                {"static": "App\\Services\\Random\\TwisterStream", "method": "raw", "args": [12345, 8]},
+                {"static": "App\\Services\\Random\\TwisterStream", "method": "raw", "args": [-1, 3]},
+                {"static": "App\\Services\\Random\\TwisterStream", "method": "raw", "args": [9223372036854775807, 3]},
+                {"static": "App\\Services\\Random\\TwisterStream", "method": "raw", "args": [0, 700]}
+            ]
+        },
+        {
+            "name": "hmac stream with its log",
+            "steps": [
+                {"new": "App\\Services\\Random\\HmacStream", "args": ["server-secret-1", "client", 7, true], "let": "h"},
+                {"call": "h", "method": "next", "args": [], "repeat": 4},
+                {"call": "h", "method": "taken", "args": []},
+                {"call": "h", "method": "log", "args": []},
+                {"static": "App\\Services\\Random\\HmacStream", "method": "fingerprint", "args": ["server-secret-1"]},
+                {"static": "App\\Services\\Random\\HmacStream", "method": "fingerprint", "args": [""]}
+            ]
+        },
+        {
+            "name": "signed ticket: issue, check, expiry, tampering",
+            "config": {"app": {"key": "synthetic-test-key-not-a-secret"}},
+            "steps": [
+                {"new": "App\\Services\\Ticket\\SignedTicket", "args": [], "let": "t"},
+                {"call": "t", "method": "issue", "args": [{"sub": "u1", "g": "slot/one", "n": 3}, 1700000000], "let": "tok"},
+                {"call": "t", "method": "check", "args": [{"$ref": "tok"}, 1700000100]},
+                {"call": "t", "method": "check", "args": [{"$ref": "tok"}, 1700000301]},
+                {"call": "t", "method": "issue", "args": [{"sub": "é/ü", "until": 5}, 1700000000, 60]},
+                {"call": "t", "method": "check", "args": ["t1.eyJzdWIiOiJ1MSJ9.AAAA", 0]},
+                {"call": "t", "method": "check", "args": ["garbage", 0]}
+            ]
+        },
+        {
+            "name": "signed ticket without configuration",
+            "steps": [
+                {"new": "App\\Services\\Ticket\\SignedTicket", "args": [], "let": "t"},
+                {"call": "t", "method": "issue", "args": [{"sub": "u1"}, 1]}
+            ]
+        },
+        {
+            "name": "ladder: weights, picks, names",
+            "steps": [
+                {"static": "App\\Services\\Odds\\Ladder", "method": "fromRows", "args": [[{"name": "a", "weight": 1}, {"name": "b", "weight": 0}, {"name": "c", "weight": 2.5}, {"name": "d", "weight": 6}]], "let": "l"},
+                {"call": "l", "method": "pick", "args": [0.0]},
+                {"call": "l", "method": "pick", "args": [0.05]},
+                {"call": "l", "method": "pick", "args": [0.4]},
+                {"call": "l", "method": "pick", "args": [0.99999]},
+                {"call": "l", "method": "pick", "args": [1.0]},
+                {"call": "l", "method": "nameAt", "args": [2]},
+                {"call": "l", "method": "find", "args": ["c"]},
+                {"call": "l", "method": "find", "args": ["zz"]},
+                {"call": "l", "method": "summary", "args": []},
+                {"call": "l", "method": "nameAt", "args": [99]}
+            ]
+        },
+        {
+            "name": "ladder: no positive weight",
+            "steps": [
+                {"static": "App\\Services\\Odds\\Ladder", "method": "fromRows", "args": [[{"name": "a", "weight": 0}]]}
+            ]
+        },
+        {
+            "name": "mosaic: hmac-driven rolls",
+            "steps": [
+                {"new": "App\\Services\\Mosaic\\Tray", "args": [{"A": 4, "B": 3, "C": 2, "W": 1}, {"A": [0.5, 2], "B": [1, 4], "C": [2, 10], "W": [3, 25]}, 1.5], "let": "g"},
+                {"new": "App\\Services\\Random\\HmacStream", "args": ["mosaic-secret", "roller", 1], "let": "h"},
+                {"call": "g", "method": "roll", "args": [{"$ref": "h"}, 10], "repeat": 6},
+                {"call": "h", "method": "taken", "args": []}
+            ]
+        },
+        {
+            "name": "mosaic: twister-driven rolls and reading methods",
+            "steps": [
+                {"new": "App\\Services\\Mosaic\\Tray", "args": [{"A": 2, "B": 2, "W": 2}, {"A": [1, 3], "B": [2, 6], "W": [5, 50]}], "let": "g"},
+                {"new": "App\\Services\\Random\\TwisterStream", "args": [2026], "let": "s"},
+                {"call": "g", "method": "roll", "args": [{"$ref": "s"}, 7], "repeat": 4},
+                {"call": "g", "method": "roll", "args": [{"$ref": "s"}, 3], "let": "o"},
+                {"call": "o", "method": "scored", "args": []},
+                {"call": "o", "method": "headline", "args": []},
+                {"call": "s", "method": "taken", "args": []}
+            ]
+        },
+        {
+            "name": "grade from ratio",
+            "steps": [
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "forRatio", "args": [0.0]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "forRatio", "args": [2.5]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "forRatio", "args": [5]}
+            ]
+        },
+        {
+            "name": "grade: tryFrom() as an optional enum, ?-> on it",
+            "steps": [
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "labelOf", "args": ["grand"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "labelOf", "args": ["huge"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "scoring", "args": ["FAIR"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "scoring", "args": ["blank"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "scoring", "args": ["zero"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "isTop", "args": ["grand"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "isTop", "args": ["fair"]},
+                {"static": "App\\Services\\Mosaic\\Grade", "method": "isTop", "args": [""]}
+            ]
+        },
+        {
+            "name": "codes: random by shape, integer rules exactly",
+            "steps": [
+                {"new": "App\\Services\\Codes\\CodeMaker", "args": [], "let": "c"},
+                {"call": "c", "method": "make", "args": ["VIP"], "redact": "hex"},
+                {"call": "c", "method": "make", "args": [null, 6], "redact": "hex"},
+                {"call": "c", "method": "pin", "args": [], "redact": "hex", "repeat": 3},
+                {"static": "App\\Services\\Codes\\CodeMaker", "method": "arithmetic", "args": [17, 5]},
+                {"static": "App\\Services\\Codes\\CodeMaker", "method": "arithmetic", "args": [-17, 5]},
+                {"static": "App\\Services\\Codes\\CodeMaker", "method": "arithmetic", "args": [9223372036854775807, 2]},
+                {"static": "App\\Services\\Codes\\CodeMaker", "method": "arithmetic", "args": [1, 0]}
+            ]
+        },
+        {
+            "name": "cleaner: reassigned parameter, ?? with a throwing default, number_format",
+            "steps": [
+                {"new": "App\\Services\\Text\\Cleaner", "args": [], "let": "c"},
+                {"call": "c", "method": "text", "args": ["  padded  "]},
+                {"call": "c", "method": "text", "args": ["   "]},
+                {"call": "c", "method": "text", "args": [42]},
+                {"call": "c", "method": "text", "args": [null]},
+                {"static": "App\\Services\\Text\\Cleaner", "method": "labels", "args": [[{"value": "a", "label": "Alpha"}, {"value": 7}, {"value": "b", "label": null}]]},
+                {"static": "App\\Services\\Text\\Cleaner", "method": "amounts", "args": [1234567, 0.0825]},
+                {"static": "App\\Services\\Text\\Cleaner", "method": "amounts", "args": [-150, 2.5]},
+                {"static": "App\\Services\\Text\\Cleaner", "method": "amounts", "args": [9007199254740993, 1.0]}
+            ]
+        },
+        {
+            "name": "cleaner: a ?? default that throws",
+            "steps": [
+                {"static": "App\\Services\\Text\\Cleaner", "method": "labels", "args": [[{"value": "x"}, {"value": [1]}]]}
+            ]
+        },
+        {
+            "name": "formatter: parent:: calls without late binding, $this-> calls with it",
+            "steps": [
+                {"new": "App\\Services\\Text\\LoudFormatter", "args": [], "let": "loud"},
+                {"call": "loud", "method": "format", "args": ["  hi "]},
+                {"call": "loud", "method": "describe", "args": []},
+                {"new": "App\\Services\\Text\\LoudFormatter", "args": ["<", ">"], "let": "angled"},
+                {"call": "angled", "method": "format", "args": ["x"]},
+                {"new": "App\\Services\\Text\\Formatter", "args": ["(", ")"], "let": "plain"},
+                {"call": "plain", "method": "format", "args": [" y "]},
+                {"call": "plain", "method": "describe", "args": []}
+            ]
+        },
+        {
+            "name": "turnstile: ?: reads its left side once",
+            "steps": [
+                {"new": "App\\Services\\Tally\\Turnstile", "args": [], "let": "t"},
+                {"call": "t", "method": "passOr", "args": [7]},
+                {"call": "t", "method": "passOr", "args": [7]},
+                {"call": "t", "method": "passed", "args": []},
+                {"call": "t", "method": "label", "args": ["none"]},
+                {"call": "t", "method": "passed", "args": []},
+                {"call": "t", "method": "step", "args": [5]}
+            ]
+        },
+        {
+            "name": "turnstile: an int return type that falls off throws",
+            "steps": [
+                {"new": "App\\Services\\Tally\\Turnstile", "args": [], "let": "t"},
+                {"call": "t", "method": "upTo", "args": [3]},
+                {"call": "t", "method": "loose", "args": [2]},
+                {"call": "t", "method": "loose", "args": [0]},
+                {"call": "t", "method": "upTo", "args": [0]}
+            ]
+        },
+        {
+            "name": "turnstile: a nullable return type that falls off throws",
+            "steps": [
+                {"new": "App\\Services\\Tally\\Turnstile", "args": [], "let": "t"},
+                {"call": "t", "method": "maybeUpTo", "args": [4]},
+                {"call": "t", "method": "maybeUpTo", "args": [0]}
+            ]
+        },
+        {
+            "name": "turnstile: an inherited method that falls off throws",
+            "steps": [
+                {"new": "App\\Services\\Tally\\Turnstile", "args": [], "let": "t"},
+                {"call": "t", "method": "below", "args": [1, 2]},
+                {"call": "t", "method": "below", "args": [5, 2]}
+            ]
+        }
+    ]
+}

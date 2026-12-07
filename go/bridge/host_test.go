@@ -27,7 +27,7 @@ import (
 )
 
 // The host tests serve a stand-in package, textkit, through hand-written adapters shaped like
-// the ones `cargo phrust bridge adapters --host go` writes, and sign requests the way the PHP
+// the ones `cargo cognate bridge adapters --host go` writes, and sign requests the way the PHP
 // and Rust callers do, with the laravel-go audience key.
 
 var (
@@ -286,7 +286,7 @@ func (ht *hostTest) send(t testing.TB, req request) hostAnswer {
 	if req.timestamp == "" {
 		req.timestamp = strconv.FormatInt(time.Now().Unix(), 10)
 	}
-	r := httptest.NewRequest(req.method, "/_phrust/"+req.endpoint, strings.NewReader(req.body))
+	r := httptest.NewRequest(req.method, "/_cognate-bridge/"+req.endpoint, strings.NewReader(req.body))
 	r.RemoteAddr = "127.0.0.1:40000"
 	if req.remote != "" {
 		r.RemoteAddr = req.remote
@@ -506,7 +506,7 @@ func TestHostRefusesWhatTheBridgeRefuses(t *testing.T) {
 		"X-Real-IP":                {request{body: shout, header: http.Header{"X-Real-Ip": {"127.0.0.1"}}}, 403, "transport_not_allowed"},
 		"a public address":         {request{body: shout, remote: "203.0.113.9:4000"}, 403, "transport_not_allowed"},
 		"a Unix peer, not allowed": {request{body: shout, remote: "@"}, 403, "transport_not_allowed"},
-		"a malformed signature":    {request{body: shout, header: http.Header{"X-Phrust-Signature": {"xyz"}}}, 401, "signature_invalid"},
+		"a malformed signature":    {request{body: shout, header: http.Header{"X-Cognate-Bridge-Signature": {"xyz"}}}, 401, "signature_invalid"},
 		"an expired signature":     {request{body: shout, timestamp: strconv.FormatInt(old, 10)}, 401, "signature_expired"},
 		"the Rust audience's key":  {request{body: shout, key: &rust}, 401, "signature_invalid"},
 		"the PHP bridge's key":     {request{body: shout, key: &php}, 401, "signature_invalid"},
@@ -517,7 +517,7 @@ func TestHostRefusesWhatTheBridgeRefuses(t *testing.T) {
 		"PHP contexts":             {request{body: call("textkit", "shout", `{"text":"hi"}`, `"context":{"tenant":"acme"}`)}, 422, "invalid_context"},
 		"an unknown method":        {request{body: call("textkit", "purge", "", "")}, 404, "not_exposed"},
 		"an unknown service":       {request{body: call("other", "shout", "", "")}, 404, "not_exposed"},
-		"another schema":           {request{body: shout, header: http.Header{"X-Phrust-Schema": {"sha256:0"}}}, 409, "schema_mismatch"},
+		"another schema":           {request{body: shout, header: http.Header{"X-Cognate-Bridge-Schema": {"sha256:0"}}}, 409, "schema_mismatch"},
 		"a multipart call":         {request{body: shout, header: http.Header{"Content-Type": {"multipart/form-data; boundary=x"}}}, 422, "invalid_arguments"},
 	} {
 		answer := ht.send(t, c.req)
@@ -552,7 +552,7 @@ func TestHostRefusesWhatTheBridgeRefuses(t *testing.T) {
 func TestHostVerifiesPreviousKeys(t *testing.T) {
 	ht := newHostTest(t, func(cfg *HostConfig) { cfg.PreviousKeys = []string{otherAppKey} })
 	previous, _ := PeerKey(otherAppKey, AudienceGo)
-	r := httptest.NewRequest(http.MethodPost, "/_phrust/call", strings.NewReader(call("textkit", "shout", `{"text":"a"}`, "")))
+	r := httptest.NewRequest(http.MethodPost, "/_cognate-bridge/call", strings.NewReader(call("textkit", "shout", `{"text":"a"}`, "")))
 	r.RemoteAddr = "127.0.0.1:1"
 	timestamp, nonce := strconv.FormatInt(time.Now().Unix(), 10), NewNonce()
 	body, _ := io.ReadAll(r.Body)
@@ -837,7 +837,7 @@ func TestHostServesOverRealListeners(t *testing.T) {
 	for name, client := range clients {
 		body := []byte(call("textkit", "shout", `{"text":"x"}`, ""))
 		timestamp, nonce := strconv.FormatInt(time.Now().Unix(), 10), NewNonce()
-		r, _ := http.NewRequest(http.MethodPost, urls[name]+"/_phrust/call", bytes.NewReader(body))
+		r, _ := http.NewRequest(http.MethodPost, urls[name]+"/_cognate-bridge/call", bytes.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set(HeaderTimestamp, timestamp)
 		r.Header.Set(HeaderNonce, nonce)
@@ -857,11 +857,11 @@ func TestHostServesOverRealListeners(t *testing.T) {
 // The digest the PHP app wrote into the example's schema is the one the Go host computes: the
 // three canonical JSON writers agree.
 func TestSchemaDigestMatchesPHPs(t *testing.T) {
-	dir := repositoryDir(filepath.Join("crates", "phrust-bridge-gen", "tests", "fixtures", "medialibrary.schema.json"))
+	dir := repositoryDir(filepath.Join("crates", "cognate-bridge-gen", "tests", "fixtures", "medialibrary.schema.json"))
 	if dir == "" {
 		t.Skip("no repository checkout")
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "crates", "phrust-bridge-gen", "tests", "fixtures", "medialibrary.schema.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, "crates", "cognate-bridge-gen", "tests", "fixtures", "medialibrary.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

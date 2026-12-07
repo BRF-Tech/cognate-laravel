@@ -1,0 +1,191 @@
+{
+  "about": "php-bound-values: what PHP (Laravel 13, PostgreSQL, APP_DEBUG=false) answers and writes for php/tests/fixtures/kiln-app's routes, from the state its feature tests set up (tests/Feature/KilnTest.php asserts the same). Every request sends Accept: application/json. Each route's {case} picks the array value the controller binds (`value` below), as a decoded request or a JSON column gives it. Bodies are PHP's exact bytes: a JsonResponse's JSON with json_encode flags 0, the exception handler's 500 pretty-printed (JSON_PRETTY_PRINT). PHP binds each value after Connection::prepareBindings() (Laravel 13.45 Connection.php:778-794, bindValues :757-770), in a whereIn()/whereNotIn() list (Query/Builder.php:1479-1513), in where() (:988-990 null as whereNull(), :1025-1027) and in a write: a null as SQL's NULL (so `not in (.., NULL)` matches no row), a bool as the integer 1 or 0, a float as its string, text as it is (an integer column's database error when it isn't one). The generated Rust app must answer and write the same.",
+  "state": {
+    "public.glazes": [
+      {
+        "id": 1,
+        "code": "CELADON",
+        "batch": "1",
+        "cone": 6,
+        "retired": false
+      },
+      {
+        "id": 2,
+        "code": "TENMOKU",
+        "batch": "0",
+        "cone": 10,
+        "retired": false
+      },
+      {
+        "id": 3,
+        "code": "SHINO",
+        "batch": "2",
+        "cone": 6,
+        "retired": false
+      },
+      {
+        "id": 4,
+        "code": "ASH",
+        "batch": null,
+        "cone": 1,
+        "retired": false
+      }
+    ]
+  },
+  "cases": [
+    {
+      "request": "GET /api/glazes/mixed",
+      "sql": "code in ('CELADON', 7); code not in ('CELADON', NULL)",
+      "status": 200,
+      "body": "{\"in\":1,\"not_in_with_null\":0}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/codes/with-null",
+      "value": [
+        "CELADON",
+        null
+      ],
+      "sql": "code in ('CELADON', NULL); code not in ('CELADON', NULL)",
+      "status": 200,
+      "body": "{\"in\":1,\"not_in\":0}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/codes/only-null",
+      "value": [
+        null
+      ],
+      "sql": "code in (NULL); code not in (NULL): no row either way (not an empty list)",
+      "status": 200,
+      "body": "{\"in\":0,\"not_in\":0}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/batches/true",
+      "value": [
+        true
+      ],
+      "sql": "batch in (1); batch not in (1)",
+      "status": 200,
+      "body": "{\"in\":1,\"not_in\":2}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/batches/false-and-float",
+      "value": [
+        false,
+        2.0
+      ],
+      "sql": "batch in (0, '2'); batch not in (0, '2')",
+      "status": 200,
+      "body": "{\"in\":2,\"not_in\":1}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/batches/nested",
+      "value": [
+        [
+          "1",
+          "2"
+        ]
+      ],
+      "sql": "none: InvalidArgumentException, Nested arrays may not be passed to whereIn method.",
+      "status": 500,
+      "body": "{\n    \"message\": \"Server Error\"\n}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/cones/with-null",
+      "value": [
+        6,
+        null
+      ],
+      "sql": "cone in (6, NULL); cone not in (6, NULL)",
+      "status": 200,
+      "body": "{\"in\":2,\"not_in\":0}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/cones/bools-and-float",
+      "value": [
+        true,
+        false,
+        10.0
+      ],
+      "sql": "cone in (1, 0, '10'); cone not in (1, 0, '10')",
+      "status": 200,
+      "body": "{\"in\":2,\"not_in\":2}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/by-batch/true",
+      "value": true,
+      "sql": "batch = 1",
+      "status": 200,
+      "body": "{\"codes\":[\"CELADON\"]}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/by-batch/float",
+      "value": 2.0,
+      "sql": "batch = '2'",
+      "status": 200,
+      "body": "{\"codes\":[\"SHINO\"]}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/by-cone/true",
+      "value": true,
+      "sql": "cone = 1",
+      "status": 200,
+      "body": "{\"codes\":[\"ASH\"]}",
+      "database": "unchanged"
+    },
+    {
+      "request": "GET /api/glazes/by-cone/text",
+      "value": "x",
+      "sql": "cone = 'x': SQLSTATE[22P02] invalid input syntax for type integer (QueryException)",
+      "status": 500,
+      "body": "{\n    \"message\": \"Server Error\"\n}",
+      "database": "unchanged"
+    },
+    {
+      "request": "POST /api/glazes/ASH/refire",
+      "value": false,
+      "sql": "update glazes set cone = 0, updated_at = .. where id = 4 (the model's update()); select count(*) .. where cone = 0",
+      "status": 200,
+      "body": "{\"zero\":1}",
+      "database": "ASH's cone 0"
+    },
+    {
+      "request": "POST /api/glazes/ASH/rebatch",
+      "value": false,
+      "sql": "update glazes set batch = 0, updated_at = .. where id = 4 (the model's update()); select count(*) .. where batch = '0'",
+      "status": 200,
+      "body": "{\"zero\":2}",
+      "database": "ASH's batch '0'"
+    },
+    {
+      "request": "POST /api/glazes/retire/with-null",
+      "value": [
+        "CELADON",
+        null
+      ],
+      "sql": "update glazes set retired = 1, updated_at = .. where code not in ('CELADON', NULL)",
+      "status": 200,
+      "body": "{\"retired\":0}",
+      "database": "unchanged: no glaze retired"
+    },
+    {
+      "request": "POST /api/glazes/retire/one",
+      "value": [
+        "CELADON"
+      ],
+      "sql": "update glazes set retired = 1, updated_at = .. where code not in ('CELADON')",
+      "status": 200,
+      "body": "{\"retired\":3}",
+      "database": "TENMOKU, SHINO and ASH retired (updated_at the request's time)"
+    }
+  ]
+}

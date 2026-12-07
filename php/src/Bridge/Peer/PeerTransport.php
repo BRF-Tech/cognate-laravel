@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Peer;
+namespace Cognate\Bridge\Peer;
 
 /**
  * How PeerClient talks HTTP. CurlPeerTransport is the default; tests bind their own.

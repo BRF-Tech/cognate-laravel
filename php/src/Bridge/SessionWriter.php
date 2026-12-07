@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
 
 /**
- * `POST /_phrust/session/write`: writes the PHP app's session for the cookies a browser sent to
+ * `POST /_cognate-bridge/session/write`: writes the PHP app's session for the cookies a browser sent to
  * the Rust app, the way the PHP route the Rust handler replaces would have (`session_write`,
  * docs/bridge.md).
  *
@@ -25,11 +25,11 @@ use Throwable;
  * the PHP code makes them. The answer: `{"cookie": null | {"name", "header"}}`.
  *
  * - **Allow list.** Every key a `put` or `forget` names must be listed, exactly, in
- *   `phrust-bridge.session.keys` (the keys the generator proved from the PHP code). One that
+ *   `cognate-bridge.session.keys` (the keys the generator proved from the PHP code). One that
  *   isn't refuses the whole write, `403 session_key_not_allowed`, before anything is written, and
  *   is logged. There is no pattern and no wildcard.
  * - **Values.** Only null, booleans, numbers, text and lists and maps of those (what
- *   `json_decode(.., true)` gives), at most `phrust-bridge.session.max_value` bytes each as JSON.
+ *   `json_decode(.., true)` gives), at most `cognate-bridge.session.max_value` bytes each as JSON.
  *   The body was decoded after the signature was checked (VerifyBridgeRequest).
  * - **Which session.** The one the browser's session cookie names (decrypted with the app's own
  *   EncryptCookies when it arrives encrypted), never an ID from the body. Without one, a write
@@ -110,8 +110,8 @@ final class SessionWriter
         if (count($ops) > 100) {
             throw BridgeException::badRequest('`ops` holds more than 100 writes.');
         }
-        $allowed = array_values(array_filter((array) $this->config->get('phrust-bridge.session.keys', []), 'is_string'));
-        $max = (int) $this->config->get('phrust-bridge.session.max_value', 16384);
+        $allowed = array_values(array_filter((array) $this->config->get('cognate-bridge.session.keys', []), 'is_string'));
+        $max = (int) $this->config->get('cognate-bridge.session.max_value', 16384);
         $out = [];
         foreach ($ops as $i => $op) {
             if (! is_array($op) || ! is_string($op['op'] ?? null)) {
@@ -127,7 +127,7 @@ final class SessionWriter
                         throw BridgeException::badRequest("`ops[{$i}].value` must be null, a boolean, a number, text, or a list or map of those.");
                     }
                     if (strlen((string) json_encode($op['value'])) > $max) {
-                        throw new BridgeException(413, 'session_value_too_large', "`ops[{$i}].value` is larger than phrust-bridge.session.max_value.");
+                        throw new BridgeException(413, 'session_value_too_large', "`ops[{$i}].value` is larger than cognate-bridge.session.max_value.");
                     }
                     $out[] = ['op' => 'put', 'key' => $op['key'], 'value' => $op['value']];
                     break;
@@ -165,11 +165,11 @@ final class SessionWriter
             return;
         }
         try {
-            $this->app->make('log')->warning('phrust bridge: session/write refused a key that phrust-bridge.session.keys does not list', ['key' => mb_strimwidth($key, 0, 120, '...')]);
+            $this->app->make('log')->warning('cognate bridge: session/write refused a key that cognate-bridge.session.keys does not list', ['key' => mb_strimwidth($key, 0, 120, '...')]);
         } catch (Throwable) {
         }
 
-        throw BridgeException::forbidden('session_key_not_allowed', 'A session key is not listed in phrust-bridge.session.keys.');
+        throw BridgeException::forbidden('session_key_not_allowed', 'A session key is not listed in cognate-bridge.session.keys.');
     }
 
     private static function plain(mixed $value, int $depth): bool

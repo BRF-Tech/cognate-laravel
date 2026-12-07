@@ -6,9 +6,9 @@ use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Phrust\Bridge\Callback\CallbackFailed;
-use Phrust\Bridge\Callback\CallbackTransport;
-use Phrust\Bridge\Callback\RustCallback;
+use Cognate\Bridge\Callback\CallbackFailed;
+use Cognate\Bridge\Callback\CallbackTransport;
+use Cognate\Bridge\Callback\RustCallback;
 use Tests\FakeRustApp;
 use Tests\TestCase;
 
@@ -25,7 +25,7 @@ class CallbackTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['queue.default' => 'database', 'phrust-bridge.callback.url' => 'http://127.0.0.1:8095']);
+        config(['queue.default' => 'database', 'cognate-bridge.callback.url' => 'http://127.0.0.1:8095']);
         $this->rust = new FakeRustApp((string) config('app.key'));
         $this->app->instance(CallbackTransport::class, $this->rust);
     }
@@ -37,22 +37,22 @@ class CallbackTest extends TestCase
         $this->assertSame(['seen' => true], $result);
         [$request] = $this->rust->received;
         $this->assertTrue($request['signed']);
-        $this->assertSame('http://127.0.0.1:8095/_phrust/callback/invoice.paid', $request['url']);
+        $this->assertSame('http://127.0.0.1:8095/_cognate-bridge/callback/invoice.paid', $request['url']);
         $this->assertSame(['data' => ['invoice' => 7], 'id' => 'cb-1', 'name' => 'invoice.paid'], array_diff_key($request['body'], ['sent_at' => 1]));
-        $this->assertSame('cb-1', $request['headers']['X-Phrust-Callback-Id']);
+        $this->assertSame('cb-1', $request['headers']['X-Cognate-Bridge-Callback-Id']);
     }
 
     public function test_where_a_callback_may_go(): void
     {
-        foreach (['http://localhost:9000' => 'http://localhost:9000/_phrust/callback/a.b', 'https://rust.internal' => 'https://rust.internal/_phrust/callback/a.b', 'unix:///run/rust.sock' => 'http://localhost/_phrust/callback/a.b'] as $base => $url) {
-            config(['phrust-bridge.callback.url' => $base]);
+        foreach (['http://localhost:9000' => 'http://localhost:9000/_cognate-bridge/callback/a.b', 'https://rust.internal' => 'https://rust.internal/_cognate-bridge/callback/a.b', 'unix:///run/rust.sock' => 'http://localhost/_cognate-bridge/callback/a.b'] as $base => $url) {
+            config(['cognate-bridge.callback.url' => $base]);
             RustCallback::send('a.b');
             $this->assertSame($url, end($this->rust->received)['url']);
         }
         $this->assertSame('/run/rust.sock', end($this->rust->received)['socket']);
 
         foreach (['http://10.0.0.5:8080', 'http://rust.internal', 'ftp://127.0.0.1', ''] as $base) {
-            config(['phrust-bridge.callback.url' => $base]);
+            config(['cognate-bridge.callback.url' => $base]);
             try {
                 RustCallback::send('a.b');
                 $this->fail("{$base} was accepted");
@@ -95,7 +95,7 @@ class CallbackTest extends TestCase
         $this->bridge('POST', 'call', ['service' => 'files', 'method' => 'callBack', 'args' => new \stdClass])
             ->assertStatus(500)
             ->assertJsonPath('error.code', 'reentry_refused')
-            ->assertJsonPath('error.exception', 'Phrust\\Bridge\\Callback\\ReentryRefused');
+            ->assertJsonPath('error.exception', 'Cognate\\Bridge\\Callback\\ReentryRefused');
 
         $this->assertSame([], $this->rust->received, 'nothing reached the Rust app');
         // Outside the call, the same callback goes out.
@@ -105,7 +105,7 @@ class CallbackTest extends TestCase
 
     public function test_a_callback_from_inside_a_forwarded_request_is_refused(): void
     {
-        config(['phrust-bridge.forward.prefixes' => ['/panel']]);
+        config(['cognate-bridge.forward.prefixes' => ['/panel']]);
 
         $this->forward('GET', '/panel/callback-now')->assertStatus(409)->assertJsonPath('refused', true);
         $this->assertSame([], $this->rust->received);
@@ -116,7 +116,7 @@ class CallbackTest extends TestCase
         if (! function_exists('imagecreatetruecolor')) {
             $this->markTestSkipped('needs GD');
         }
-        config(['phrust-bridge.forward.prefixes' => ['/panel']]);
+        config(['cognate-bridge.forward.prefixes' => ['/panel']]);
         $post = Post::query()->create(['title' => 'With an image']);
 
         $response = $this->forward('GET', '/panel/posts/'.$post->id.'/image');

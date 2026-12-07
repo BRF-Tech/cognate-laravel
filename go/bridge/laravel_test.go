@@ -130,7 +130,7 @@ func TestForwardedRoutesReachPhpWithTheBrowsersBytes(t *testing.T) {
 	if _, typed := response.Header["Content-Type"]; typed {
 		t.Errorf("a Content-Type PHP didn't send: %q", response.Header.Get("Content-Type"))
 	}
-	if response.Header.Get(HeaderSignature) != "" || response.Header.Get("X-Phrust-Debug") != "" {
+	if response.Header.Get(HeaderSignature) != "" || response.Header.Get("X-Cognate-Replay-Debug") != "" {
 		t.Error("the bridge's headers reached the browser")
 	}
 	// Laravel Go's global SecurityHeaders adds what PHP didn't send (middleware/security.go).
@@ -189,7 +189,7 @@ func TestLaravelGoForwardRefusalsAndFailures(t *testing.T) {
 	})
 	app := goApp(t, client)
 
-	dots, _ := send(t, "GET", app.URL+"/admin/%2e%2e/_phrust/health", nil, nil)
+	dots, _ := send(t, "GET", app.URL+"/admin/%2e%2e/_cognate-bridge/health", nil, nil)
 	outside, _ := send(t, "GET", app.URL+"/administrator", nil, nil)
 	large, _ := send(t, "POST", app.URL+"/admin/upload", bytes.NewReader(make([]byte, 2048)), map[string]string{"Content-Type": "application/octet-stream"})
 	t.Logf("dot segments %d, outside %d, over the limit %d", dots.StatusCode, outside.StatusCode, large.StatusCode)

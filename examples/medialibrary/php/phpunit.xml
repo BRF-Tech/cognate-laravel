@@ -24,8 +24,8 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_COOKIE" value="example_php_session"/>
         <env name="MEDIA_DISK" value="local"/>
-        <env name="PHRUST_BRIDGE_ENABLED" value="true"/>
-        <env name="PHRUST_BRIDGE_CACHE_STORE" value="file"/>
+        <env name="COGNATE_BRIDGE_ENABLED" value="true"/>
+        <env name="COGNATE_BRIDGE_CACHE_STORE" value="file"/>
         <env name="LOG_CHANNEL" value="null"/>
     </php>
 </phpunit>

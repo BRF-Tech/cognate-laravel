@@ -1,12 +1,12 @@
 //! The package matrix's Laravel Rust app: every package call goes through the PHP adapters
-//! `cargo phrust bridge adapters` generated from `phrust/bridge-adapters.json`, with the typed
-//! clients `cargo phrust bridge generate` wrote in `php`; `/auth` (laravel/socialite's redirect)
+//! `cargo cognate bridge adapters` generated from `cognate/bridge-adapters.json`, with the typed
+//! clients `cargo cognate bridge generate` wrote in `php`; `/auth` (laravel/socialite's redirect)
 //! is forwarded to PHP whole.
 
 use laravel::foundation::ApplicationBuilder;
-use phrust::{BridgeConfig, PhpBridgeServiceProvider};
+use cognate::{BridgeConfig, PhpBridgeServiceProvider};
 
-/// The generated clients: `cargo phrust bridge generate --schema ... --out src/php`.
+/// The generated clients: `cargo cognate bridge generate --schema ... --out src/php`.
 #[rustfmt::skip]
 pub mod php;
 
@@ -18,6 +18,6 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_routing(|routing, config| {
             let forwarded = config.section::<BridgeConfig>().forward.clone();
-            routing.routes(move |route| phrust::forward_routes(route, &forwarded));
+            routing.routes(move |route| cognate::forward_routes(route, &forwarded));
         })
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,8 +32,8 @@ final class SendRustCallback implements ShouldQueue
         public readonly mixed $data,
         public readonly string $id,
     ) {
-        $this->tries = max(1, (int) config('phrust-bridge.callback.tries', 8));
-        $this->backoff = array_values(array_map('intval', (array) config('phrust-bridge.callback.backoff', [1, 5, 15, 60, 300])));
+        $this->tries = max(1, (int) config('cognate-bridge.callback.tries', 8));
+        $this->backoff = array_values(array_map('intval', (array) config('cognate-bridge.callback.backoff', [1, 5, 15, 60, 300])));
     }
 
     public function handle(CallbackClient $client): void

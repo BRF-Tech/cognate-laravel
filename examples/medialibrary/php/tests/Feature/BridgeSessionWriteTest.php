@@ -5,13 +5,13 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
 /**
- * POST /_phrust/session/write: the Rust app writes the PHP session the browser's cookies name,
- * only under the keys phrust-bridge.session.keys lists, saved once, with PHP's session cookie
+ * POST /_cognate-bridge/session/write: the Rust app writes the PHP session the browser's cookies name,
+ * only under the keys cognate-bridge.session.keys lists, saved once, with PHP's session cookie
  * back when the session's ID changed.
  */
 class BridgeSessionWriteTest extends TestCase
@@ -24,13 +24,13 @@ class BridgeSessionWriteTest extends TestCase
     {
         parent::setUp();
 
-        $directory = sys_get_temp_dir().'/phrust-example-sessions-'.bin2hex(random_bytes(4));
+        $directory = sys_get_temp_dir().'/cognate-example-sessions-'.bin2hex(random_bytes(4));
         mkdir($directory, 0777, true);
         config([
             'session.driver' => 'file',
             'session.files' => $directory,
             'session.cookie' => 'example_php_session',
-            'phrust-bridge.session.keys' => ['shift_desk', 'shift_note'],
+            'cognate-bridge.session.keys' => ['shift_desk', 'shift_note'],
         ]);
     }
 
@@ -82,7 +82,7 @@ class BridgeSessionWriteTest extends TestCase
     public function test_values_are_plain_and_capped(): void
     {
         $cookies = $this->login();
-        config(['phrust-bridge.session.max_value' => 32]);
+        config(['cognate-bridge.session.max_value' => 32]);
 
         $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'ops' => [
             ['op' => 'put', 'key' => 'shift_note', 'value' => str_repeat('x', 64)],
@@ -173,7 +173,7 @@ class BridgeSessionWriteTest extends TestCase
         $timestamp = (string) time();
         $nonce = bin2hex(random_bytes(16));
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', 'session/write', $timestamp, $nonce, $content));
-        $headers = ['X-Phrust-Timestamp' => $timestamp, 'X-Phrust-Nonce' => $nonce, 'X-Phrust-Signature' => $signature];
+        $headers = ['X-Cognate-Bridge-Timestamp' => $timestamp, 'X-Cognate-Bridge-Nonce' => $nonce, 'X-Cognate-Bridge-Signature' => $signature];
         $this->unsigned('POST', 'session/write', $content, $headers)->assertOk();
         $this->unsigned('POST', 'session/write', $content, $headers)->assertStatus(401);
     }
@@ -197,8 +197,8 @@ class BridgeSessionWriteTest extends TestCase
     {
         $user = User::query()->create(['name' => 'Ada Example', 'email' => 'ada@example.com', 'password' => self::PASSWORD]);
         $token = str_repeat('b', 64);
-        // What DiffServiceProvider binds in a replay copy (`.phrust-diff-replay`'s token).
-        $this->app->bind(\Phrust\Diff\ActAs::class, static fn () => new \Phrust\Diff\ActAs($token));
+        // What DiffServiceProvider binds in a replay copy (`.cognate-diff-replay`'s token).
+        $this->app->bind(\Cognate\Diff\ActAs::class, static fn () => new \Cognate\Diff\ActAs($token));
 
         $this->bridge('POST', 'auth/user', ['cookies' => new \stdClass, 'replay' => ['act_as' => 'web:'.$user->id, 'token' => $token]])
             ->assertOk()->assertJsonPath('result.user.id', $user->id)->assertJsonPath('result.user.via', 'replay');

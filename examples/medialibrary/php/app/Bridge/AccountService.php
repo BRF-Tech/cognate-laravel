@@ -5,7 +5,7 @@ namespace App\Bridge;
 use App\Models\Post;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Phrust\Bridge\Expose;
+use Cognate\Bridge\Expose;
 
 /**
  * `acting_as`: methods that depend on who calls them. The Rust app passes the PhpUser of the

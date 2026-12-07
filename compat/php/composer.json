@@ -1,6 +1,6 @@
 {
-    "name": "brf-tech/phrust-compat-harness",
-    "description": "Phrust for Laravel: the Laravel PHP side of the compatibility kit (generates and verifies fixtures). Not published.",
+    "name": "brf-tech/cognate-compat-harness",
+    "description": "Cognate for Laravel: the Laravel PHP side of the compatibility kit (generates and verifies fixtures). Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

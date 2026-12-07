@@ -8,9 +8,9 @@
 //!   `GET /api/me` (no middleware: the cookie stays encrypted) answer who is logged in to the PHP
 //!   app, through `PhpUser`.
 //! - `adapter_call`: `POST /posts/{post}/photos` attaches an upload through the adapter generated
-//!   from `phrust/bridge-adapters.json` (`medialibrary.addMedia`).
-//! - `http_forward`: every path under `PHRUST_BRIDGE_FORWARD` (`/panel`, Livewire's endpoints)
-//!   goes to the PHP app whole, with `phrust::forward_routes`.
+//!   from `cognate/bridge-adapters.json` (`medialibrary.addMedia`).
+//! - `http_forward`: every path under `COGNATE_BRIDGE_FORWARD` (`/panel`, Livewire's endpoints)
+//!   goes to the PHP app whole, with `cognate::forward_routes`.
 //! - `tenant_context`: `/tenants/{domain}/notes` resolves a stancl/tenancy tenant by domain and
 //!   reads and writes its notes in it; `/tenants/{domain}/panel/tenant` forwards in it.
 //! - `acting_as`: `POST /posts/{post}/title` renames a post as the user logged in to PHP, and
@@ -18,8 +18,8 @@
 //! - Files: `POST /files/{name}/inspect` sends the body to PHP as an uploaded file;
 //!   `GET /exports/{name}` downloads a file PHP makes.
 //! - Queued calls: `POST /jobs/increment/{counter}` puts `diagnostics.increment` on PHP's queue.
-//! - Callbacks: `POST /_phrust/callback/{name}` takes the PHP app's signed callbacks
-//!   (`media.converted`, the `phrust.job` outcomes, `example.ping`) and records each in the
+//! - Callbacks: `POST /_cognate-bridge/callback/{name}` takes the PHP app's signed callbacks
+//!   (`media.converted`, the `cognate.job` outcomes, `example.ping`) and records each in the
 //!   shared database's `rust_callbacks` table; `GET /callbacks/{name}` lists them.
 
 use std::path::PathBuf;
@@ -30,18 +30,18 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::http::Json;
 use laravel::routing::{Params, Router};
 use laravel::validation::Valid;
-use phrust::{
+use cognate::{
     BridgeConfig, Callback, Callbacks, DispatchOptions, ForwardContexts, PhpBridge,
     PhpBridgeServiceProvider, PhpUser,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-/// The generated clients: `cargo phrust bridge generate --schema ... --out src/php`.
+/// The generated clients: `cargo cognate bridge generate --schema ... --out src/php`.
 #[rustfmt::skip]
 pub mod php;
 /// The textkit Go package, served by a Go package host (go/bridge/peertest): the typed client
-/// `cargo phrust bridge generate` wrote from the host's schema.
+/// `cargo cognate bridge generate` wrote from the host's schema.
 #[rustfmt::skip]
 pub mod textkit;
 
@@ -58,9 +58,9 @@ pub fn configure() -> ApplicationBuilder {
             routing.routes(routes);
             // Outside the `web` group, so the browser's cookies reach PHP as they are.
             let forwarded = config.section::<BridgeConfig>().forward.clone();
-            routing.routes(move |route| phrust::forward_routes(route, &forwarded));
+            routing.routes(move |route| cognate::forward_routes(route, &forwarded));
             // Outside the `web` group too: PHP sends no session and no CSRF token.
-            routing.routes(phrust::callback_routes(config, callbacks()));
+            routing.routes(cognate::callback_routes(config, callbacks()));
         })
 }
 
@@ -105,9 +105,9 @@ fn routes(route: &mut Router) {
 }
 
 /// The bridge to the Go package host that serves textkit (`go/bridge/peertest`), signed for its
-/// audience: `HttpBridge::peer(config, app_key, phrust::protocol::AUDIENCE_GO)`. The app
+/// audience: `HttpBridge::peer(config, app_key, cognate::protocol::AUDIENCE_GO)`. The app
 /// registers it (`app.instance(TextkitHost(bridge))`) when it uses the package.
-pub struct TextkitHost(pub phrust::HttpBridge);
+pub struct TextkitHost(pub cognate::HttpBridge);
 
 /// Calls textkit's `record`, a package call that writes the host's database (`db: write`),
 /// outside a database transaction (`mode` `outside`) or inside one (`inside`), where the client
@@ -189,7 +189,7 @@ async fn inspect(
     Params(name): Params<String>,
     body: laravel::axum::body::Bytes,
 ) -> laravel::Result<Json<php::FileInfo>> {
-    let file = phrust::Upload::new(name, "text/plain", body);
+    let file = cognate::Upload::new(name, "text/plain", body);
     let info = php::files(&*bridge)
         .inspect(file, Some("from rust".to_owned()))
         .await?;
@@ -326,7 +326,7 @@ struct Note {
 }
 
 /// The tenant a domain belongs to, resolved by the PHP app (stancl/tenancy), or 404.
-async fn tenant(bridge: &dyn PhpBridge, domain: &str) -> laravel::Result<phrust::PhpContext> {
+async fn tenant(bridge: &dyn PhpBridge, domain: &str) -> laravel::Result<cognate::PhpContext> {
     bridge
         .resolve_context("tenant", "domain", domain)
         .await?
@@ -368,7 +368,7 @@ async fn forward_in_tenant(
     request: laravel::axum::extract::Request,
 ) -> laravel::Result<laravel::axum::response::Response> {
     let tenant = tenant(&*bridge, &domain).await?;
-    let mut request = phrust::forward::from_laravel(request);
+    let mut request = cognate::forward::from_laravel(request);
     *request.uri_mut() = laravel::axum::http::Uri::from_static("/panel/tenant");
     request
         .extensions_mut()

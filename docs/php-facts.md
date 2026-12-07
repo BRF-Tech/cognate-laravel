@@ -1,8 +1,8 @@
 # php-facts: the auditor's PHP side
 
-`cargo phrust audit` reads Rust-side facts from the app's source tree. The facts that only
-PHP can produce come from `vendor/bin/phrust-facts`, a command in the Composer package
-`brf-tech/phrust`:
+`cargo cognate audit` reads Rust-side facts from the app's source tree. The facts that only
+PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer package
+`brf-tech/cognate-laravel`:
 
 - **types** from PHPStan + Larastan: every function, method and property, its resolved type,
   whether the type is native or from PHPDoc, and whether it is `mixed` (written or implied);
@@ -25,21 +25,21 @@ PHP can produce come from `vendor/bin/phrust-facts`, a command in the Composer p
 - **models** from `php artisan model:show --json`, one call per model;
 - **lazy loading** (optional) recorded while the app's test suite runs.
 
-It writes one JSON file, schema `phrust.php-facts/1`, which the auditor takes with
-`cargo phrust audit <dir> --php-facts php-facts.json`.
+It writes one JSON file, schema `cognate.php-facts/1`, which the auditor takes with
+`cargo cognate audit <dir> --php-facts php-facts.json`.
 
 ## Quick start
 
-brf-tech/phrust is pre-alpha and not on Packagist yet; run the command from a checkout of this
+brf-tech/cognate-laravel is pre-alpha and not on Packagist yet; run the command from a checkout of this
 repository. Nothing is installed into the app itself:
 
 ```sh
-php /path/to/phrust/php/bin/phrust-facts /path/to/app --out php-facts.json
-php /path/to/phrust/php/bin/phrust-facts /path/to/app --out php-facts.json --run-tests   # also record lazy loading
+php /path/to/cognate/php/bin/cognate-facts /path/to/app --out php-facts.json
+php /path/to/cognate/php/bin/cognate-facts /path/to/app --out php-facts.json --run-tests   # also record lazy loading
 ```
 
-Once the package is published, `composer require --dev brf-tech/phrust` makes it
-`vendor/bin/phrust-facts`.
+Once the package is published, `composer require --dev brf-tech/cognate-laravel` makes it
+`vendor/bin/cognate-facts`.
 
 The app directory is **only read**. The command copies the app to a work directory and does
 everything there (see [What it runs](#what-it-runs)). PHP 8.3 or newer and Composer are needed;
@@ -54,8 +54,8 @@ the PHP binary that runs it for every child process; `--php` picks another.
 
 | Stage | What | On failure |
 |---|---|---|
-| `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/phrust and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
-| `phpstan` | PHPStan with Larastan and the Phrust collectors over the app's own autoloaded code | `types` stays empty |
+| `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/cognate-laravel and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
+| `phpstan` | PHPStan with Larastan and the Cognate collectors over the app's own autoloaded code | `types` stays empty |
 | `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns | warning; `model:show` sees the tables that did get created |
 | `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php` and `events.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers` or `laravel.events` is left out) |
 | `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`) | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
@@ -92,7 +92,7 @@ to 18.
 
 ### The work copy
 
-By default the work directory is `<system temp dir>/phrust-facts/<app name>-<hash of the path>`;
+By default the work directory is `<system temp dir>/cognate-facts/<app name>-<hash of the path>`;
 `--work-dir` sets it. The app ends up in `<work dir>/app`. Rules:
 
 - **Never copied:** `.git`, `node_modules`, every `.env*` file at any depth (`.env.example` is
@@ -101,7 +101,7 @@ By default the work directory is `<system temp dir>/phrust-facts/<app name>-<has
   `*.db` files, `public/hot` (the Vite dev server's marker; production has none),
   `public/storage`, `.idea`, `.vscode`, `.claude`, `.phpunit.cache`, and every `--exclude`
   pattern. The built assets (`public/build`, Vite's manifest included) are copied when the app
-  has them, as production serves them (`phrust-diff` uses the same copy step).
+  has them, as production serves them (`cognate-diff` uses the same copy step).
 - **Symlinks** are kept only when they are relative and point inside the tree being copied;
   others are skipped and listed in `stages.setup.skipped_symlinks`.
 - **`.env`** is generated from `.env.example`. The app's real `.env` files are never opened.
@@ -114,11 +114,11 @@ By default the work directory is `<system temp dir>/phrust-facts/<app name>-<has
   changed. Nothing is ever deleted: a file removed from the app stays in the copy until the work
   directory is removed by hand.
 - **Guards:** the work directory must be outside the app, must not be `/`, and if it is not
-  empty it must carry the marker file `.phrust-facts-workdir` that the command writes. Anything
+  empty it must carry the marker file `.cognate-facts-workdir` that the command writes. Anything
   else is refused before a single file is written.
 
 `--in-place` skips all of this and analyses the app directory itself. The app must then already
-require `larastan/larastan` (^3) and `brf-tech/phrust`; nothing is installed and migrations only
+require `larastan/larastan` (^3) and `brf-tech/cognate-laravel`; nothing is installed and migrations only
 run with `--migrate`. The work directory still holds the generated PHPStan config, PHPStan's
 cache and the lazy-loading log.
 
@@ -133,7 +133,7 @@ same app installed from the same `composer.lock`.
 A private Composer repository that needs credentials makes `composer install` fail; the command
 doesn't look for credentials. Use `--vendor copy` or `--vendor-from` with a vendor directory
 that was installed where the credentials are. With a copied vendor directory, adding
-brf-tech/phrust and Larastan still makes Composer read every repository's metadata; when a
+brf-tech/cognate-laravel and Larastan still makes Composer read every repository's metadata; when a
 repository answers "authentication required", it is left out of the **copy's**
 `composer.json` (listed in `stages.setup.dropped_repositories`, with a warning) and the require
 is retried. Every locked package from it is already in the copied `vendor/`, and a partial
@@ -151,9 +151,9 @@ fixture app (Laravel 13.45, Larastan 3.15.0, PHPStan 2.3.7):
 
 | | How | Result on the fixture |
 |---|---|---|
-| **(a)** chosen | Copy the app, `composer require --dev larastan/larastan:^3.0 brf-tech/phrust` in the copy; brf-tech/phrust comes from a Composer path repository pointing at this package | identical facts (it produces the golden file) |
+| **(a)** chosen | Copy the app, `composer require --dev larastan/larastan:^3.0 brf-tech/cognate-laravel` in the copy; brf-tech/cognate-laravel comes from a Composer path repository pointing at this package | identical facts (it produces the golden file) |
 | (b) | A separate tool directory with its own `vendor/` (Larastan pulled in `illuminate/*` 12.75), PHPStan run with `--autoload-file <app>/vendor/autoload.php` | identical facts; the app's Illuminate classes come first because Composer prepends the autoloader registered last |
-| (c) | A tool directory that `replace`s `illuminate/*`, so only Larastan, PHPStan and brf-tech/phrust are installed, plus `--autoload-file` | identical facts |
+| (c) | A tool directory that `replace`s `illuminate/*`, so only Larastan, PHPStan and brf-tech/cognate-laravel are installed, plus `--autoload-file` | identical facts |
 
 All three give the same answer on a small app, so the choice rests on what happens on real ones:
 
@@ -170,7 +170,7 @@ All three give the same answer on a small app, so the choice rests on what happe
   loaded before the app's autoloader; it worked on the fixture, and nothing guarantees it on an
   app whose packages need a different minor of a shared dependency.
 - **The lazy-loading recorder has to be inside the app.** It is a service provider found by
-  Laravel's package discovery, so brf-tech/phrust must be in the app's own
+  Laravel's package discovery, so brf-tech/cognate-laravel must be in the app's own
   `vendor/composer/installed.json`. (b) and (c) can't provide that without changing the app's
   dependencies anyway.
 - **Cost.** (a) needs Composer and network (or a warm Composer cache) and resolves once per app;
@@ -178,14 +178,14 @@ All three give the same answer on a small app, so the choice rests on what happe
   command retries with `--with-all-dependencies` and says so (`stages.setup.with_all_dependencies`
   lists the packages that needed it). Only the copy's `composer.json` and `composer.lock` change.
 
-brf-tech/phrust is required at `Phrust::VERSION` from a path repository
+brf-tech/cognate-laravel is required at `Cognate::VERSION` from a path repository
 (`options.versions` pins the version, `symlink: true`), so neither Packagist nor a published
 release is involved, and the copy uses the very code that runs the command.
 
 ## PHPStan level
 
 No level. The generated config sets `customRulesetUsed: true`, so PHPStan loads none of its own
-rules; only the Phrust collectors and the one rule that gathers their data run. Type inference
+rules; only the Cognate collectors and the one rule that gathers their data run. Type inference
 (including Larastan's) doesn't depend on the level, only the set of rules does. The tests check
 this: the fixture analysed with `--level max` gives identical `types`. Without rules the
 analysis is faster and the app's own PHPStan errors can't fail the run.
@@ -194,7 +194,7 @@ analysis is faster and the app's own PHPStan errors can't fail the run.
 `stages.phpstan.app_errors` and `app_errors_by_identifier`, plus an `info` entry in `errors[]`.
 They are never part of the facts and never fail the stage.
 
-The facts come out through a custom error formatter (`--error-format=phrustFacts`) that writes
+The facts come out through a custom error formatter (`--error-format=cognateFacts`) that writes
 the facts file and nothing else, and always exits 0. When PHPStan hits internal errors it skips
 rules on collected data; the formatter then aggregates the collected data itself
 (`stages.phpstan.facts_from` is `collected-data` instead of `rule`, and the stage is `partial`).
@@ -204,13 +204,13 @@ yields no symbols at all is `failed`, never an empty success.
 
 ## Lazy loading
 
-`Phrust\Audit\LazyLoadingRecorder` uses Laravel's own hooks: `Model::preventLazyLoading()` and
+`Cognate\Audit\LazyLoadingRecorder` uses Laravel's own hooks: `Model::preventLazyLoading()` and
 `Model::handleLazyLoadingViolationUsing()`. The handler appends one JSON line per violation
 (`model`, `relation`, `file`, `line`; the call site is the first stack frame outside `vendor/`)
 and returns, so the relation still loads and the app behaves as before.
 
-It is off unless the environment variable `PHRUST_LAZY_LOADING_LOG` names a file. Then
-`Phrust\Audit\LazyLoadingServiceProvider` (auto-discovered through `extra.laravel.providers`)
+It is off unless the environment variable `COGNATE_LAZY_LOADING_LOG` names a file. Then
+`Cognate\Audit\LazyLoadingServiceProvider` (auto-discovered through `extra.laravel.providers`)
 registers it once the app has booted, after the app's own providers, so an app that sets its own
 lazy-loading policy in `AppServiceProvider` doesn't replace it. The fixture app does exactly that.
 
@@ -226,19 +226,19 @@ Two ways to use it:
 - `--run-tests[=<command>]`: runs the app's test suite in the work copy with the variable set.
   Default command: `vendor/bin/pest`, `vendor/bin/phpunit` or `php artisan test`, whichever
   exists. A failing suite is an `info` entry; the violations of the tests that ran are kept.
-- Record elsewhere (staging, a manual session) with `PHRUST_LAZY_LOADING_LOG=/path/log.jsonl`,
+- Record elsewhere (staging, a manual session) with `COGNATE_LAZY_LOADING_LOG=/path/log.jsonl`,
   then fold the log in with `--lazy-loading-log /path/log.jsonl`.
 
 ## Output
 
 Paths are relative to the app root and use `/`. A section that wasn't collected is empty
 (`[]`, zero counts, `recorded: false`), never guessed; `errors[]` says why. Unknown fields must be
-ignored by readers: fields may be added within `phrust.php-facts/1`, none are renamed or removed.
+ignored by readers: fields may be added within `cognate.php-facts/1`, none are renamed or removed.
 
 ### The contract
 
 ```text
-schema          "phrust.php-facts/1"
+schema          "cognate.php-facts/1"
 generated_at    UTC, ISO 8601
 generator       {package, version, php, phpstan, larastan, laravel}   versions from the copy's vendor
 app_root        the app directory as given (absolute)
@@ -280,7 +280,7 @@ Counting rules:
 
 ### Additions
 
-All of these are within `phrust.php-facts/1`:
+All of these are within `cognate.php-facts/1`:
 
 - `types.summary`: `methods`, `free_functions`, `files`, `models`, `model_properties`,
   `model_properties_mixed`, `model_properties_unknown`.
@@ -321,14 +321,14 @@ All of these are within `phrust.php-facts/1`:
 
 ## Options and exit codes
 
-`phrust-facts --help` lists every option. Exit codes: `0` the file was written (stage failures
+`cognate-facts --help` lists every option. Exit codes: `0` the file was written (stage failures
 are in `errors[]`), `1` bad arguments or nothing could be written, `3` with `--strict` when a stage
 failed (an `error` entry).
 
 ## Limitations
 
 - Laravel 10 and older: Larastan 3 doesn't support them, so no type facts (the artisan stages
-  still run). Larastan 2 runs on PHPStan 1, which the Phrust collectors don't target.
+  still run). Larastan 2 runs on PHPStan 1, which the Cognate collectors don't target.
 - An app whose migrations use database-specific SQL (PostgreSQL `ALTER TABLE ... ALTER COLUMN`,
   MySQL-only syntax) migrates only partly on SQLite; `model:show` then lacks the columns of the
   tables that weren't created. The `migrate` warning says where it stopped.
@@ -342,7 +342,7 @@ failed (an `error` entry).
 `php php/tests/run.php`:
 
 1. unit checks of the `.env` builder, the lazy-loading log summary and the work-copy rules;
-2. `phrust-facts --run-tests --strict` on `php/tests/fixtures/app` (a small hand-written
+2. `cognate-facts --run-tests --strict` on `php/tests/fixtures/app` (a small hand-written
    Laravel 13 app: models with relations, casts and accessors, a trait, typed and untyped code,
    PHPDoc-only types, explicit `mixed`, controllers, routes, migrations (one in
    `database/tenant`), its own lazy-loading policy and a test that lazy-loads), compared with
@@ -350,6 +350,6 @@ failed (an `error` entry).
    between runs (time, paths, durations, the PHP version);
 3. the same analysis at `--level max` must give identical `types`.
 
-`PHRUST_UPDATE_GOLDEN=1 php php/tests/run.php` rewrites the golden file. The fixture's
+`COGNATE_UPDATE_GOLDEN=1 php php/tests/run.php` rewrites the golden file. The fixture's
 `composer.lock` is resolved for PHP 8.3 (`config.platform.php`), so the same lock and the same
 golden file hold on PHP 8.3 and 8.4. CI: `.github/workflows/php-facts.yml`.

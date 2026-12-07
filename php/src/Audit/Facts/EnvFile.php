@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 /**
  * Builds the throwaway `.env` of the work copy from the app's `.env.example`.
@@ -58,7 +58,7 @@ final class EnvFile
     public static function build(?string $example, string $databaseFile, array $extra = []): array
     {
         $overrides = array_merge(self::overrides($databaseFile), $extra);
-        $lines = ['# Written by Phrust for an isolated copy of the app. Not the app\'s real .env.'];
+        $lines = ['# Written by Cognate for an isolated copy of the app. Not the app\'s real .env.'];
         $keys = [];
         $blanked = 0;
 
@@ -75,7 +75,7 @@ final class EnvFile
         }
 
         $lines[] = '';
-        $lines[] = '# Phrust overrides';
+        $lines[] = '# Cognate overrides';
         foreach ($overrides as $key => $value) {
             $lines[] = $key.'='.self::quote($value);
             $keys[] = $key;

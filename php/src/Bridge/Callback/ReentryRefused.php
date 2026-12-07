@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
-use Phrust\Bridge\PublicException;
+use Cognate\Bridge\PublicException;
 use RuntimeException;
 
 /**

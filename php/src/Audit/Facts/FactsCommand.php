@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 use InvalidArgumentException;
-use Phrust\Audit\LazyLoadingRecorder;
-use Phrust\Phrust;
+use Cognate\Audit\LazyLoadingRecorder;
+use Cognate\Cognate;
 use RuntimeException;
 use stdClass;
 use Throwable;
 
 /**
- * `phrust-facts <app-dir>`: runs every stage and writes one `phrust.php-facts/1` file.
+ * `cognate-facts <app-dir>`: runs every stage and writes one `cognate.php-facts/1` file.
  * A stage that fails is recorded in `errors` and the next stage still runs.
  */
 final class FactsCommand
 {
-    public const SCHEMA = 'phrust.php-facts/1';
+    public const SCHEMA = 'cognate.php-facts/1';
 
     /** The work copy's database connection (EnvFile sets DB_CONNECTION to it). */
     private const WORK_CONNECTION = 'sqlite';
@@ -31,7 +31,7 @@ final class FactsCommand
 
     private string $workDir = '';
 
-    /** Vendor install, composer require, artisan and the children's environment (shared with phrust-diff). */
+    /** Vendor install, composer require, artisan and the children's environment (shared with cognate-diff). */
     private CopySetup $copy;
 
     /** @var list<array<string, mixed>> */
@@ -66,7 +66,7 @@ final class FactsCommand
         try {
             $options = Options::parse($argv);
         } catch (InvalidArgumentException $e) {
-            fwrite(STDERR, 'phrust-facts: '.$e->getMessage()."\n\n".Options::USAGE."\n");
+            fwrite(STDERR, 'cognate-facts: '.$e->getMessage()."\n\n".Options::USAGE."\n");
 
             return 1;
         }
@@ -76,7 +76,7 @@ final class FactsCommand
             return 0;
         }
         if ($options->version) {
-            fwrite(STDOUT, 'phrust-facts '.Phrust::VERSION."\n");
+            fwrite(STDOUT, 'cognate-facts '.Cognate::VERSION."\n");
 
             return 0;
         }
@@ -84,7 +84,7 @@ final class FactsCommand
         try {
             return (new self())->run($options);
         } catch (Throwable $e) {
-            fwrite(STDERR, 'phrust-facts: '.$e->getMessage()."\n");
+            fwrite(STDERR, 'cognate-facts: '.$e->getMessage()."\n");
 
             return 1;
         }
@@ -166,13 +166,13 @@ final class FactsCommand
             return;
         }
 
-        // brf-tech/phrust first: it has no dependencies, and the lazy-loading recorder
+        // brf-tech/cognate-laravel first: it has no dependencies, and the lazy-loading recorder
         // needs it even when Larastan can't be installed (e.g. Laravel 10).
         $info['composer_require'] = [];
         $info['with_all_dependencies'] = [];
         foreach ($this->auditPackages() as $package) {
             try {
-                $withAll = $this->copy->requirePackage($package, Phrust::VERSION);
+                $withAll = $this->copy->requirePackage($package, Cognate::VERSION);
                 $info['composer_require'][] = $package;
                 if ($withAll) {
                     $info['with_all_dependencies'][] = $package;
@@ -190,7 +190,7 @@ final class FactsCommand
     }
 
     /**
-     * The packages the copy still needs, brf-tech/phrust first.
+     * The packages the copy still needs, brf-tech/cognate-laravel first.
      *
      * @return list<string>
      */
@@ -200,8 +200,8 @@ final class FactsCommand
         // package directory left from then is not installed as far as the autoloader knows.
         $installed = $this->installedVersions();
         $packages = [];
-        if (! isset($installed['brf-tech/phrust']) || ! is_file($this->appDir.'/vendor/brf-tech/phrust/php/src/Audit/PhpStan/extension.neon')) {
-            $packages[] = 'brf-tech/phrust:'.Phrust::VERSION;
+        if (! isset($installed['brf-tech/cognate-laravel']) || ! is_file($this->appDir.'/vendor/brf-tech/cognate-laravel/php/src/Audit/PhpStan/extension.neon')) {
+            $packages[] = 'brf-tech/cognate-laravel:'.Cognate::VERSION;
         }
         if (! isset($installed['larastan/larastan']) || ! is_file($this->appDir.'/vendor/larastan/larastan/extension.neon')) {
             $packages[] = 'larastan/larastan:'.$this->options->larastan;
@@ -216,9 +216,9 @@ final class FactsCommand
         if (! is_file($this->appDir.'/'.$phpstan)) {
             throw new RuntimeException('PHPStan is not installed in '.$this->appDir.' (require larastan/larastan ^3).');
         }
-        $extension = $this->appDir.'/vendor/brf-tech/phrust/php/src/Audit/PhpStan/extension.neon';
+        $extension = $this->appDir.'/vendor/brf-tech/cognate-laravel/php/src/Audit/PhpStan/extension.neon';
         if (! is_file($extension)) {
-            throw new RuntimeException('brf-tech/phrust is not installed in '.$this->appDir.'.');
+            throw new RuntimeException('brf-tech/cognate-laravel is not installed in '.$this->appDir.'.');
         }
 
         $paths = $this->analysisPaths();
@@ -230,7 +230,7 @@ final class FactsCommand
         $config = $this->workDir.'/phpstan.neon';
         file_put_contents($config, $this->phpstanConfig($paths, $extension, $output));
 
-        $command = [$this->options->php, '-d', 'memory_limit='.$this->options->memoryLimit, $phpstan, 'analyse', '-c', $config, '--error-format=phrustFacts', '--no-progress', '--no-interaction', '--memory-limit='.$this->options->memoryLimit];
+        $command = [$this->options->php, '-d', 'memory_limit='.$this->options->memoryLimit, $phpstan, 'analyse', '-c', $config, '--error-format=cognateFacts', '--no-progress', '--no-interaction', '--memory-limit='.$this->options->memoryLimit];
         if ($this->options->level !== null) {
             $command[] = '--level='.$this->options->level;
         }
@@ -363,7 +363,7 @@ final class FactsCommand
         }
         $includes[] = $extension;
 
-        $lines = ['# Generated by phrust-facts. Not the app\'s own PHPStan config.', 'includes:'];
+        $lines = ['# Generated by cognate-facts. Not the app\'s own PHPStan config.', 'includes:'];
         foreach ($includes as $include) {
             $lines[] = '    - '.$neon($include);
         }
@@ -379,7 +379,7 @@ final class FactsCommand
         $lines[] = '    tmpDir: '.$neon($this->workDir.'/phpstan-tmp');
         $lines[] = '    reportUnmatchedIgnoredErrors: false';
         if ($this->options->level === null) {
-            // Only the phrust collectors and rule run; inference itself doesn't depend on the level.
+            // Only the cognate collectors and rule run; inference itself doesn't depend on the level.
             $lines[] = '    customRulesetUsed: true';
         }
         $migrations = $this->migrationDirectories();
@@ -390,7 +390,7 @@ final class FactsCommand
                 $lines[] = '        - '.$neon($directory);
             }
         }
-        $lines[] = '    phrustFacts:';
+        $lines[] = '    cognateFacts:';
         $lines[] = '        root: '.$neon($this->appDir);
         $lines[] = '        output: '.$neon($output);
 
@@ -639,8 +639,8 @@ final class FactsCommand
             return ['status' => 'ok', 'source' => 'log', 'records' => $summary['lines'], 'invalid_records' => $summary['invalid_lines']];
         }
 
-        if (! is_file($this->appDir.'/vendor/brf-tech/phrust/php/src/Audit/LazyLoadingRecorder.php')) {
-            throw new RuntimeException('brf-tech/phrust is not installed in the app, so its tests can\'t record lazy loading.');
+        if (! is_file($this->appDir.'/vendor/brf-tech/cognate-laravel/php/src/Audit/LazyLoadingRecorder.php')) {
+            throw new RuntimeException('brf-tech/cognate-laravel is not installed in the app, so its tests can\'t record lazy loading.');
         }
 
         $log = $this->workDir.'/lazy-loading.jsonl';
@@ -651,7 +651,7 @@ final class FactsCommand
         $summary = LazyLoadingRecorder::summarize($log);
 
         if ($summary['recording_processes'] === 0) {
-            throw new RuntimeException('The test run never started the lazy-loading recorder (is Phrust\Audit\LazyLoadingServiceProvider discovered?). Test exit '.$result['exit'].': '.Shell::tail($result['stdout']."\n".$result['stderr'], 8));
+            throw new RuntimeException('The test run never started the lazy-loading recorder (is Cognate\Audit\LazyLoadingServiceProvider discovered?). Test exit '.$result['exit'].': '.Shell::tail($result['stdout']."\n".$result['stderr'], 8));
         }
         if ($result['exit'] !== 0) {
             $this->error('lazy_loading', 'The test suite exited with '.$result['exit'].'; violations from the tests that ran are included.', 'info');
@@ -700,8 +700,8 @@ final class FactsCommand
             'schema' => self::SCHEMA,
             'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
             'generator' => [
-                'package' => 'brf-tech/phrust',
-                'version' => Phrust::VERSION,
+                'package' => 'brf-tech/cognate-laravel',
+                'version' => Cognate::VERSION,
                 'php' => $this->phpVersion(),
                 'phpstan' => $versions['phpstan/phpstan'] ?? null,
                 'larastan' => $versions['larastan/larastan'] ?? null,
@@ -862,7 +862,7 @@ final class FactsCommand
     private function log(string $message): void
     {
         if (! $this->options->quiet) {
-            fwrite(STDERR, '[phrust-facts] '.$message."\n");
+            fwrite(STDERR, '[cognate-facts] '.$message."\n");
         }
     }
 }

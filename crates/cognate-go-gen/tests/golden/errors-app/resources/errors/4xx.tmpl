@@ -1,0 +1,3 @@
+{{/*cognate-go:extends errors/minimal.tmpl*/}}
+
+{{define "title"}}{{out (php (trans "Error"))}}{{end}}{{define "code"}}{{out (php (get (get $ "exception") "status"))}}{{end}}{{define "message"}}{{out (php (trans (cond (phpTruthy (get (get $ "exception") "message")) (get (get $ "exception") "message") "Something went wrong")))}}{{end}}

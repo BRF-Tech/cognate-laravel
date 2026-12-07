@@ -3,7 +3,7 @@
 namespace App\Bridge;
 
 use Illuminate\Support\Facades\DB;
-use Phrust\Bridge\Expose;
+use Cognate\Bridge\Expose;
 
 /**
  * A tenant's notes, for the `tenant_context` example: the `notes` table exists only in tenant

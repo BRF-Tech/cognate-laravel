@@ -1,6 +1,6 @@
 name: diff
 
-# cargo phrust diff, end to end on the fixture app: record its feature tests, check the ActAs
+# cargo cognate diff, end to end on the fixture app: record its feature tests, check the ActAs
 # replay shim's guarantees, replay on primary + secondary + an unmodified candidate copy (zero
 # differences), then on a candidate changed on purpose (the harness must catch it).
 # See docs/diff.md.
@@ -9,11 +9,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'crates/phrust-diff/**'
-      - 'crates/cargo-phrust/**'
+      - 'crates/cognate-diff/**'
+      - 'crates/cargo-cognate/**'
       - 'php/src/Diff/**'
       - 'php/src/Audit/Facts/**'
-      - 'php/bin/phrust-diff'
+      - 'php/bin/cognate-diff'
       - 'php/tests/diff/**'
       - 'php/tests/fixtures/diff-app/**'
       - 'composer.json'
@@ -23,11 +23,11 @@ on:
       - '.github/workflows/diff.yml'
   pull_request:
     paths:
-      - 'crates/phrust-diff/**'
-      - 'crates/cargo-phrust/**'
+      - 'crates/cognate-diff/**'
+      - 'crates/cargo-cognate/**'
       - 'php/src/Diff/**'
       - 'php/src/Audit/Facts/**'
-      - 'php/bin/phrust-diff'
+      - 'php/bin/cognate-diff'
       - 'php/tests/diff/**'
       - 'php/tests/fixtures/diff-app/**'
       - 'composer.json'
@@ -70,14 +70,14 @@ jobs:
       - run: composer validate --strict --no-check-publish --working-dir=php/tests/fixtures/diff-app
       - name: Lint
         run: |
-          php -l php/bin/phrust-diff
+          php -l php/bin/cognate-diff
           find php/src/Diff php/tests/diff -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: PHP unit checks
         run: php php/tests/diff/run.php
-      - name: Build cargo-phrust
-        run: cargo build -p cargo-phrust
+      - name: Build cargo-cognate
+        run: cargo build -p cargo-cognate
       - name: Record the fixture's feature tests
-        run: php php/bin/phrust-diff record php/tests/fixtures/diff-app --work-dir "$RUNNER_TEMP/diff-work" --out "$RUNNER_TEMP/diff-work/recording"
+        run: php php/bin/cognate-diff record php/tests/fixtures/diff-app --work-dir "$RUNNER_TEMP/diff-work" --out "$RUNNER_TEMP/diff-work/recording"
       - name: Check the recording
         run: |
           php -r '$m = json_decode(file_get_contents($argv[1]), true); echo json_encode($m["summary"]), "\n"; exit($m["tests"]["exit"] === 0 && $m["summary"]["requests"] >= 12 && $m["summary"]["requests_with_recorder_errors"] === 0 ? 0 : 1);' "$RUNNER_TEMP/diff-work/recording/manifest.json"
@@ -85,21 +85,21 @@ jobs:
         run: php php/tests/diff/security.php "$RUNNER_TEMP/diff-work"
       - name: Smoke requests (GETs no test made) added to the recording
         run: |
-          php php/bin/phrust-diff smoke "$RUNNER_TEMP/diff-work"
+          php php/bin/cognate-diff smoke "$RUNNER_TEMP/diff-work"
           php php/tests/diff/check-smoke.php "$RUNNER_TEMP/diff-work/recording"
       - name: Make two candidate copies, one changed on purpose
         run: |
-          php php/bin/phrust-diff copy "$RUNNER_TEMP/diff-work" same
-          php php/bin/phrust-diff copy "$RUNNER_TEMP/diff-work" broken
+          php php/bin/cognate-diff copy "$RUNNER_TEMP/diff-work" same
+          php php/bin/cognate-diff copy "$RUNNER_TEMP/diff-work" broken
           php php/tests/diff/break-candidate.php "$RUNNER_TEMP/diff-work/copies/broken/app"
       - name: Replay with an unmodified candidate (zero differences)
         run: |
-          target/debug/cargo-phrust phrust diff "$RUNNER_TEMP/diff-work/recording" --candidate-app "$RUNNER_TEMP/diff-work/copies/same/app" --work "$RUNNER_TEMP/diff-out/same" --out "$RUNNER_TEMP/diff-out/same.json"
+          target/debug/cargo-cognate cognate diff "$RUNNER_TEMP/diff-work/recording" --candidate-app "$RUNNER_TEMP/diff-work/copies/same/app" --work "$RUNNER_TEMP/diff-out/same" --out "$RUNNER_TEMP/diff-out/same.json"
           php php/tests/diff/check-report.php pass "$RUNNER_TEMP/diff-out/same.json"
       - name: Replay with the broken candidate (the harness must catch it)
         run: |
           set +e
-          target/debug/cargo-phrust phrust diff "$RUNNER_TEMP/diff-work/recording" --candidate-app "$RUNNER_TEMP/diff-work/copies/broken/app" --work "$RUNNER_TEMP/diff-out/broken" --out "$RUNNER_TEMP/diff-out/broken.json"
+          target/debug/cargo-cognate cognate diff "$RUNNER_TEMP/diff-work/recording" --candidate-app "$RUNNER_TEMP/diff-work/copies/broken/app" --work "$RUNNER_TEMP/diff-out/broken" --out "$RUNNER_TEMP/diff-out/broken.json"
           code=$?
           set -e
           echo "exit code: $code"

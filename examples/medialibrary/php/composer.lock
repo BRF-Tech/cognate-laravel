@@ -4,10 +4,10 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3000cc51ca31e994be017ae4cadfe674",
+    "content-hash": "84791673443a763c779565f98ca92faa",
     "packages": [
         {
-            "name": "brf-tech/phrust",
+            "name": "brf-tech/cognate-laravel",
             "version": "dev-main",
             "dist": {
                 "type": "path",
@@ -18,25 +18,25 @@
                 "php": "^8.3"
             },
             "suggest": {
-                "larastan/larastan": "^3.0: type facts for the auditor (phrust-facts adds it to its isolated copy of the app by itself)"
+                "larastan/larastan": "^3.0: type facts for the auditor (cognate-facts adds it to its isolated copy of the app by itself)"
             },
             "bin": [
-                "php/bin/phrust-facts",
-                "php/bin/phrust-diff"
+                "php/bin/cognate-facts",
+                "php/bin/cognate-diff"
             ],
             "type": "library",
             "extra": {
                 "laravel": {
                     "providers": [
-                        "Phrust\\Audit\\LazyLoadingServiceProvider",
-                        "Phrust\\Bridge\\BridgeServiceProvider",
-                        "Phrust\\Diff\\DiffServiceProvider"
+                        "Cognate\\Audit\\LazyLoadingServiceProvider",
+                        "Cognate\\Bridge\\BridgeServiceProvider",
+                        "Cognate\\Diff\\DiffServiceProvider"
                     ]
                 }
             },
             "autoload": {
                 "psr-4": {
-                    "Phrust\\": "php/src/"
+                    "Cognate\\": "php/src/"
                 }
             },
             "license": [
@@ -48,8 +48,8 @@
                     "homepage": "https://github.com/brf-tech"
                 }
             ],
-            "description": "Phrust for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (pre-alpha)",
-            "homepage": "https://github.com/brf-tech/phrust",
+            "description": "Cognate for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (pre-alpha)",
+            "homepage": "https://github.com/brf-tech/cognate-laravel",
             "keywords": [
                 "bridge",
                 "converter",
@@ -8641,7 +8641,7 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "brf-tech/phrust": 20
+        "brf-tech/cognate-laravel": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

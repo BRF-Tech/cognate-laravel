@@ -1,12 +1,12 @@
-# `cargo phrust generate`: deterministic generators (v0.12, pre-alpha)
+# `cargo cognate generate`: deterministic generators (v0.12, pre-alpha)
 
-`cargo phrust generate` writes a Laravel Rust app from a Laravel PHP app. It works by rules,
+`cargo cognate generate` writes a Laravel Rust app from a Laravel PHP app. It works by rules,
 from facts the PHP side collected, and gives the same output for the same input. No LLM is
 involved. Next to the crate it writes a report that says, for every unit, what was generated,
 what was left as a stub and why, and which decisions are left to a human.
 
 ```sh
-cargo phrust generate path/to/app \
+cargo cognate generate path/to/app \
   --php-facts php-facts.json \
   --audit audit.json \
   --database pgsql:app_db --pg-schema public \
@@ -22,16 +22,16 @@ which routes can be judged that way.
 | Option | What it is |
 |---|---|
 | `<APP_DIR>` | The PHP app. Only read: route files, controllers, models, jobs, commands, policies, Blade views, `config/*.php`, `composer.json`. `.env*` files are never opened. |
-| `--php-facts <FILE>` | `phrust.php-facts/1` from `php/bin/phrust-facts` ([php-facts.md](php-facts.md)): `route:list` with each route's `where()` constraints and router order, `model:show` for every model. Required. |
-| `--audit <FILE>` | `phrust.audit/1` from `cargo phrust audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
+| `--php-facts <FILE>` | `cognate.php-facts/1` from `php/bin/cognate-facts` ([php-facts.md](php-facts.md)): `route:list` with each route's `where()` constraints and router order, `model:show` for every model. Required. |
+| `--audit <FILE>` | `cognate.audit/1` from `cargo cognate audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
 | `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). |
 | `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
-| `--schema <FILE>` | A `phrust.db-schema/1` file instead of a database (every run writes one, see below). |
-| `--out <DIR>` | The crate's directory. Default `./phrust-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `phrust/report.json` from an earlier run. |
+| `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
+| `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. |
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
-| `--phrust-path <DIR>` | Take the `phrust` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: the git repository. Only apps that use the bridge depend on it. |
-| `--decisions <FILE>` | A `phrust.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `phrust/review.json`, once approved, is such a file. |
-| `--diff <FILE>` | A `phrust.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
+| `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: the git repository. Only apps that use the bridge depend on it. |
+| `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
+| `--diff <FILE>` | A `cognate.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
 
 Exit codes: `0` written, `1` failed, `2` bad arguments.
 
@@ -45,7 +45,7 @@ migrated: production, staging, or a test database built by the app's own migrati
 <out>/
   Cargo.toml                laravel-rust = "=0.1.5", the driver feature from the schema
   build.rs, .env.example, .gitignore
-  database/migrations/0001_01_01_000000_phrust_base_schema.rs
+  database/migrations/0001_01_01_000000_cognate_base_schema.rs
   src/
     main.rs, lib.rs, app.rs, testing.rs
     replay.rs               the differential test's replay shim (inert outside a replay copy)
@@ -75,20 +75,20 @@ migrated: production, staging, or a test database built by the app's own migrati
     views.rs                MiniJinja filters that print like PHP (only with converted views)
     services/               the app's own classes (value objects, engines, ...), one module per
                             PHP namespace, over php_rt.rs (PHP's value semantics)
-    bin/phrust_services.rs  the services' equivalence driver (with services)
+    bin/cognate_services.rs  the services' equivalence driver (with services)
     lang/                   localization (only with language files or translation calls):
                             mod.rs: the Locale extractor, set_locale, the locale settings;
                             translator.rs: Laravel's Translator rules; lines.rs: the lines
   resources/views/          Blade views converted to MiniJinja (.html), the ones handlers render
   resources/errors/         Laravel's error views (errors::404, ...) and the app's overrides,
                             converted: the `errors` view namespace
-  phrust/
-    report.json             phrust.generate/1 (below)
+  cognate/
+    report.json             cognate.generate/1 (below)
     review.json             what the generator can't prove from the code, with the evidence, a
                             proposed decision and a fix for the code owner (when there is any)
-    schema.json             phrust.db-schema/1: the schema the run read
-    phrust-diff.toml        `cargo phrust diff --config` for this app as the candidate
-    php/phrust-bridge.php   the keys the PHP app's config/phrust-bridge.php needs (bridge apps)
+    schema.json             cognate.db-schema/1: the schema the run read
+    cognate-diff.toml        `cargo cognate diff --config` for this app as the candidate
+    php/cognate-bridge.php   the keys the PHP app's config/cognate-bridge.php needs (bridge apps)
     service-driver.php      the PHP side of the services' equivalence test (with services)
 ```
 
@@ -112,9 +112,9 @@ The generator has three layers, so that a new Laravel Rust release changes only 
    it writes was checked against the laravel-rust sources and their `docs/`. When Laravel Rust 1.0
    ships, a `laravel_rust_1` target is added; the facts, the IR and the report stay.
 
-The layers are separate in the library too: `phrust_gen::load` reads the inputs,
-`phrust_gen::analyze` runs the decisions into an `Analysis` (the `ir::App`, the report and the
-review list, none of which depends on a target), and `phrust_gen::render` writes an analysis with
+The layers are separate in the library too: `cognate_gen::load` reads the inputs,
+`cognate_gen::analyze` runs the decisions into an `Analysis` (the `ir::App`, the report and the
+review list, none of which depends on a target), and `cognate_gen::render` writes an analysis with
 any `target::Target`, the report naming that target. `generate` is `render(analyze(..))` with this
 version's target, so another target, in this crate or in another one, renders the same analysis.
 
@@ -137,7 +137,7 @@ statements (no answer, a JSON answer, `if`, an assignment, a destructuring `matc
 expressions over the values a callback handles (integers, text, booleans, arrays, null), with
 the conversions spelled out (an array element, PHP's truthiness of text). The Rust target prints
 the trees (`target/services_0_1.rs`, `target/errors_0_1.rs`); another target prints the same
-trees over its own runtime. `phrust/php/phrust-bridge.php`, which the PHP side of the bridge
+trees over its own runtime. `cognate/php/cognate-bridge.php`, which the PHP side of the bridge
 reads, comes from the analysis alone (`bridge_php::php_config`).
 
 **laravel-rust 0.1.5** (v0.6 moved the pin from 0.1.4). Read against 0.1.4 file by file: it is a
@@ -249,7 +249,7 @@ One `#[model]` struct per PHP model:
 
 ## The base migration
 
-One migration, `0001_01_01_000000_phrust_base_schema.rs`, from the live schema, not from the PHP
+One migration, `0001_01_01_000000_cognate_base_schema.rs`, from the live schema, not from the PHP
 migration history: every table of the default schema with its columns, primary keys, unique
 and plain indexes, then the foreign keys in a second pass (so the order of tables doesn't
 matter), then the views. A column the schema builder can't express is added with raw SQL in the
@@ -325,7 +325,7 @@ report names the rule: an optional parameter before a required segment, a wildca
 that isn't the last segment, or a `where()` regex Rust's `regex` crate rejects (look-around,
 possessive quantifiers).
 
-**The connector's route check.** Every generated app has `src/cognate.rs`: the PHP route each of
+**The connector's route check.** Every generated app has `src/route_check.rs`: the PHP route each of
 its routes answers (the dispatchers' choices through generated selection functions) and a check,
 first in the `web` and `api` groups and on every other route, that its match is the route the
 connector named in `X-Cognate-Route`; otherwise an empty `409` with a signed `route_mismatch`
@@ -337,7 +337,7 @@ laravel-rust's dependency tree, which every generated `Cargo.toml` now lists.
 **Behind the connector** ([connector.md](connector.md)) the generated app is a plain upstream:
 `src/app.rs` trusts the proxies `TRUSTED_PROXIES` names (comma-separated addresses or CIDRs,
 the connector's), so only the connector names the client in `X-Forwarded-For`, `-Proto` and
-`-Host`; unset, no proxy is trusted, as before. `cargo phrust connector-table --php-facts F
+`-Host`; unset, no proxy is trusted, as before. `cargo cognate connector-table --php-facts F
 --generated OUT [--placement P]` writes the connector's routing table (`OUT/cognate/routes.json`):
 the generated app owns the routes its report says it generated in full, and PHP owns the rest,
 throttled routes included.
@@ -404,7 +404,7 @@ app served under a sub-directory (`getBaseUrl()`), and an explicit `Route::bind(
 for a parameter the destination names (PHP would put the bound model's route key there). A
 redirect route that lands on a dispatcher's pattern stays a gap, as before.
 
-**Measured.** 35 `Route::redirect()` cases (`crates/phrust-gen/tests/fixtures/redirect-cases.json`:
+**Measured.** 35 `Route::redirect()` cases (`crates/cognate-gen/tests/fixtures/redirect-cases.json`:
 plain; the statuses 201, 303, 307 and 308, and an invalid 200; permanent; parameters carried and
 reordered; optional placeholders with and without a value; a value with a space, `ç`, `+`, `:`,
 `@` or braces; a destination with a query string, a fragment, a space, a quote, `<`, `%41`, `ü`, a
@@ -412,7 +412,7 @@ leading `//`, no leading `/`, an absolute URL; an empty destination; a placehold
 fills; a placeholder named twice) went through Laravel 13.45's HTTP kernel (Symfony
 http-foundation 7.4.25) and through the template's rules: status, `Location`, `Content-Type`,
 `Cache-Control` and body were equal in all 35 (`tests/redirect.rs` keeps PHP's answers;
-`PHRUST_REDIRECT_PHP=<file>` compares every field with a fresh run of `redirect-cases.php`). Then
+`COGNATE_REDIRECT_PHP=<file>` compares every field with a fresh run of `redirect-cases.php`). Then
 the diff-app fixture's six redirect routes under `php artisan serve` and the crate generated from
 it got the same 20 requests (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, another
 `Host`, encoded parameters, a query string) with the same synthetic `APP_KEY`:
@@ -428,7 +428,7 @@ access-control-request-headers` to the `api` group's (Laravel's `HandleCors` sen
 preflight only); the `web` group's cookies have the same names and attributes, except that PHP also
 sends `expires` and writes `samesite=lax` in lower case; `php -S` adds `Connection: close` and
 `X-Powered-By`, the Rust server `Content-Length`; the `500` pages are each framework's own. In
-`cargo phrust diff` of the diff-app fixture with the generated crate as the candidate, the seven
+`cargo cognate diff` of the diff-app fixture with the generated crate as the candidate, the seven
 recorded redirect requests (`GET` and `POST`) pass.
 
 ### Served disks
@@ -587,14 +587,14 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
   `route:list` as the facts' copy had it, with that copy's `APP_KEY`; since v0.8 the generated
   app writes it as `{livewire}` and both sides of the bridge compute it from the running app's
   key, as Livewire's `EndpointResolver::prefix()` does (`/livewire-` and the first 8 hex digits
-  of `sha256(APP_KEY . 'livewire-endpoint')`; `phrust::forward_prefix`, and the PHP side's
+  of `sha256(APP_KEY . 'livewire-endpoint')`; `cognate::forward_prefix`, and the PHP side's
   `forward.prefixes`). A smoke request to Livewire's assets in a copy with another key found the
   hard-coded prefix answering `404`.
 - **Generated code.** `src/bridge.rs` holds the prefixes (`FORWARD`), the bridge provider
   (`PhpBridgeServiceProvider::new().forwarding(FORWARD)`, so the routes and the allow list can't
-  drift apart) and `routes`, which registers `phrust::forward_routes` outside any middleware
-  group. `src/app.rs` adds both. `.env.example` lists the prefixes in `PHRUST_BRIDGE_FORWARD`,
-  and `phrust/php/phrust-bridge.php` the keys the PHP side needs (`forward.prefixes`).
+  drift apart) and `routes`, which registers `cognate::forward_routes` outside any middleware
+  group. `src/app.rs` adds both. `.env.example` lists the prefixes in `COGNATE_BRIDGE_FORWARD`,
+  and `cognate/php/cognate-bridge.php` the keys the PHP side needs (`forward.prefixes`).
 - **Exact paths.** A route whose body only calls package APIs that read the browser's request (in
   a Filament app, the home page that redirects by `Filament::auth()->check()` to
   `$panel->getUrl()` or `getLoginUrl()`) is forwarded on its exact path (`/$`): an adapter call runs
@@ -631,7 +631,7 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
 A handler that calls a package's method on a model (`$order->attachLabel('urgent', 3);`, the
 model's class using the package's trait) can't run that method in Rust: the package has no Rust
 counterpart. The generator writes the call into the adapter manifest instead
-(`phrust/bridge-adapters.json`, `phrust.bridge-adapters/1`, [bridge.md](bridge.md#the-adapter-manifest-phrustbridge-adapters1)),
+(`cognate/bridge-adapters.json`, `cognate.bridge-adapters/1`, [bridge.md](bridge.md#the-adapter-manifest-cognatebridge-adapters1)),
 and the handler calls the adapter through the bridge where PHP made the call:
 
 ```rust
@@ -651,9 +651,9 @@ crate::bridge::call("acme_attachments", "attachLabel", serde_json::json!({
   chain with the arguments as parameters (`arg0`, ...), `returns: void`. Arguments may be text,
   integers, floats, booleans and models; a model crosses as `{type: alias, id}`, so it needs a
   morph alias (`Relation::enforceMorphMap`; PHP's schema refuses a model without one,
-  `php/src/Bridge/Schema/TypeMapper.php:263`). `phrust/php/phrust-bridge.php` adds the generated
-  adapters to `services`. Run `cargo phrust bridge adapters --manifest phrust/bridge-adapters.json
-  --out app/Phrust/Adapters` on the PHP app to write the class.
+  `php/src/Bridge/Schema/TypeMapper.php:263`). `cognate/php/cognate-bridge.php` adds the generated
+  adapters to `services`. Run `cargo cognate bridge adapters --manifest cognate/bridge-adapters.json
+  --out app/Cognate/Adapters` on the PHP app to write the class.
 - **As whom.** The call runs as a guest. It is wired only when no route of the handler has a
   session (no `web` group, no `StartSession`): on a route with one, the package may read the
   logged-in user (`auth()->user()`), and running the call as that user (`acting_as` with the
@@ -679,14 +679,14 @@ the users') therefore log users in only in PHP. `Auth::guard('staff')->check()`,
 the one the Rust app's own session guard logs in (the first provider, `with_auth`) ask the PHP
 app through the bridge with the browser's cookies, as `PhpUser` does for the
 default guard: `crate::bridge::php_user_on(&request, "staff")`, over the bridge's
-`PhpBridge::user_on_guard` (`POST /_phrust/auth/user` with the guard). `phrust/php/phrust-bridge.php`
+`PhpBridge::user_on_guard` (`POST /_cognate-bridge/auth/user` with the guard). `cognate/php/cognate-bridge.php`
 lists the guard in `auth.guards`, which the PHP side requires. `->id()` is the PHP key as JSON.
 `->user()` and `->logout()` aren't translated: the bridge reads the PHP session and never writes
 it, and the user's model isn't mapped from the bridge's answer yet. The Rust app's own guard
 (`auth()->user()`) isn't translated yet either.
 
-In the differential test (v0.11), an `X-Phrust-Act-As` for such a guard goes on to PHP: the
-generated replay shim, after its checks, puts a `phrust::ReplayActAs` on the request, and
+In the differential test (v0.11), an `X-Cognate-Replay-Act-As` for such a guard goes on to PHP: the
+generated replay shim, after its checks, puts a `cognate::ReplayActAs` on the request, and
 `php_user_on` sends it in the bridge's signed body (`"replay": {"act_as", "token"}`), where PHP's
 `auth/user` answers with that user only in a replay copy with the same token
 ([bridge.md](bridge.md#the-logged-in-php-user-phpuser)). Before v0.11 the shim refused such a
@@ -700,9 +700,9 @@ When a translated middleware calls `tenancy()->initialize($tenant)` on a tenant 
 PHP app to resolve the same tenant and runs the rest of the request on the tenant's data:
 
 ```rust
-let (phrust_tenant, phrust_connection) = crate::bridge::tenant(&tenant.id.to_string()).await?;
-request.extensions_mut().insert(phrust_tenant.clone());
-crate::bridge::in_tenant(phrust_tenant, phrust_connection, async move {
+let (cognate_tenant, cognate_connection) = crate::bridge::tenant(&tenant.id.to_string()).await?;
+request.extensions_mut().insert(cognate_tenant.clone());
+crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
     // the rest of the middleware, then Ok(next.run(request).await)
 })
 .await
@@ -711,25 +711,25 @@ crate::bridge::in_tenant(phrust_tenant, phrust_connection, async move {
 - `crate::bridge::tenant` calls `resolve_context("tenant", "id", key)`
   ([bridge.md](bridge.md#tenant_context-php-decides-the-tenant)): the PHP app's `StanclTenancy`
   initializer finds the tenant and describes where its data is (its template connection and its
-  PostgreSQL schema), never how to log in. `phrust::context_connection` registers
+  PostgreSQL schema), never how to log in. `cognate::context_connection` registers
   `<connection>@<schema>` once, with `SET search_path TO "<schema>", public`.
 - `crate::bridge::in_tenant` runs the rest of the middleware and the request after it (the handler
   included) with that connection as the default (`laravel::db::using_connection`), so the
   tenant models' queries read the tenant's schema; a query that names a connection
-  (`Model::on('pgsql')`) still reads it. It also runs them in `phrust::with_context(tenant, ..)`:
-  `tenant()?->getTenantKey()` is `phrust::current_context("tenant")`'s `id` and
+  (`Model::on('pgsql')`) still reads it. It also runs them in `cognate::with_context(tenant, ..)`:
+  `tenant()?->getTenantKey()` is `cognate::current_context("tenant")`'s `id` and
   `tenancy()->initialized` is `is_some()` in every translated body and app function of the
   request, and the bridge's calls run in the tenant without naming it.
 - The context is in the request's extensions for later bridge calls (`bridge.in_context(..)`).
-- The generated `phrust/php/phrust-bridge.php` adds `'contexts' => ['tenant' =>
+- The generated `cognate/php/cognate-bridge.php` adds `'contexts' => ['tenant' =>
   StanclTenancy::class]`; `.env.example` names the Rust app's default connection like the PHP
-  tenancy template connection (`DB_CONNECTION=pgsql`). The crate takes `phrust` with its
+  tenancy template connection (`DB_CONNECTION=pgsql`). The crate takes `cognate` with its
   `postgres` feature.
 - The report: the middleware unit is `generated` with a `bridged` `tenant_context` entry, counted
   in `bridge.wired`. `tenant()` and `tenancy()` calls in bodies that aren't translated stay
   `third_party` gaps (`bridge.unwired`). `tenancy()->initialize($tenant)` in a handler or an app
   function that returns a response works the same way for the rest of its block.
-- **The caller goes on in the tenant (F7).** stancl's `tenancy()` is one per request: a tenant an
+- **The caller goes on in the tenant.** stancl's `tenancy()` is one per request: a tenant an
   app function initializes stays initialized after the function returns, for its caller and the
   rest of the request. Such a function is marked (`AppFn::tenant`), and so is every function that
   calls one, as each callee is translated before its caller; the call carries the mark
@@ -740,7 +740,7 @@ crate::bridge::in_tenant(phrust_tenant, phrust_connection, async move {
   `return $this->open($id);` needs nothing more. `resume_tenant` also keeps the tenant for the
   scope around it (the caller's caller, a middleware around `$next`), as `in_tenant` does, and
   `run_in` keeps a tenant its callback initializes to itself, as `run()` gives the one before it
-  back. Before F7 the caller went on outside the tenant: its writes went to the default
+  back. Before the generator did this, the caller went on outside the tenant: its writes went to the default
   connection, and to a table of the same name in the central schema when there was one. A call
   of such a function anywhere else (in a nested block, a loop, a `try`, a callback of
   `DB::transaction()`, `$tenant->run()` or `tenancy()->central()`, after the body's own
@@ -760,7 +760,7 @@ extends stancl's `Tenant` and doesn't define its own `run()`) is translated wher
 `DB::transaction()` callback's are ([below](#transactions-jobs-and-model-events)): it sees what it
 `use`s (an arrow function, every variable), its `return`s give its value. They run inside
 `crate::bridge::run_in(&tenant.id.to_string(), async { .. })`, which resolves the tenant like
-`tenant()` above and runs the block in `phrust::with_context` and on the tenant's connection;
+`tenant()` above and runs the block in `cognate::with_context` and on the tenant's connection;
 after it the tenant before it (or none) is current again, as `run()` restores it. A callback that
 takes the tenant as its parameter is a gap. One difference: PHP's `run()` doesn't restore the
 tenant when the callback throws, so PHP renders that exception inside the tenant and the Rust app
@@ -769,7 +769,7 @@ outside it; only an error page or render callback that reads the database would 
 The tenant's other bootstrappers (cache prefix, filesystem root) aren't applied to the Rust
 app's own cache and disk calls; translated bodies don't make such calls yet.
 
-## PHP's session and CSRF check on the web routes (F11)
+## PHP's session and CSRF check on the web routes
 
 The Rust app's sessions are its own, but the browser's session is PHP's: PHP's pages logged the
 user in and hand out its CSRF token. Laravel's `StartSession` sends the session cookie back with
@@ -781,7 +781,7 @@ handed out fails Rust's check. In a bridge app with `web` routes the target writ
 place of laravel-rust's `PreventRequestForgery`, which checks the Rust session's token:
 
 - **`php_session`**: PHP does to the session what `StartSession` does
-  ([bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch-f11)): start it, run the
+  ([bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch)): start it, run the
   garbage collection lottery, keep the previous URL and route name when `storeCurrentUrl` would
   (the full URL with the query Symfony normalizes, the route's PHP name from a table the target
   writes), save it. The request then names that session (its `Cookie` header), so the handler's
@@ -826,9 +826,9 @@ an app class that overrides a method is never guessed: a `csrf` review entry (`c
 what was found, and the generated check answers `501` on the `web` group until the code owner
 writes the configuration literally.
 
-**php-facts from before F11** don't record the excluded middleware. A `withoutMiddleware()` in
+**Older php-facts** don't record the excluded middleware. A `withoutMiddleware()` in
 the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check
-runs on every `web` route, as laravel-rust's own check did before F11: nothing answers `501`, and a
+runs on every `web` route, as laravel-rust's own check does: nothing answers `501`, and a
 route PHP leaves out answers `419` to a request without a token where PHP may pass (it fails
 safe). The entry names each site with `file:line` and the routes the route file lets the generator
 name (a `Route::<verb>` chain with a literal URI, or every route of a group whose chain leaves the
@@ -838,7 +838,7 @@ says so. Generate the facts again with this release to make it exact.
 
 **A replay doesn't judge the CSRF check.** PHP's replay shim lets every request through and so
 does the generated check in a replay copy (the recorded requests come from tests, which carry no
-token), so `cargo phrust diff` never sees a `419` from it. `generate --diff` marks each route the
+token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` marks each route the
 `csrf` review names (`details.diff.csrf`: "CSRF not judged: the replay runs with the check off;
 answers 419 where PHP may pass (review csrf:web, `<site>`)", counted in
 `diff_coverage.csrf_not_judged`). The check itself is measured against the PHP app served outside
@@ -846,14 +846,14 @@ a replay copy (below).
 
 **The app's own session cookie** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated
-`phrust/phrust-diff.toml` leaves it out of the differential test with an `[[ignore]]` of
-`cookie/app_rust_session`, and `phrust/report.json` names it under `known_differences` ("an extra
-Set-Cookie app_rust_session that PHP doesn't send"), which `cargo phrust generate` prints. PHP's
+`cognate/cognate-diff.toml` leaves it out of the differential test with an `[[ignore]]` of
+`cookie/app_rust_session`, and `cognate/report.json` names it under `known_differences` ("an extra
+Set-Cookie app_rust_session that PHP doesn't send"), which `cargo cognate generate` prints. PHP's
 session cookie and `XSRF-TOKEN` are compared, through the three named cookie rules only
 ([diff.md](diff.md)). The report names one more known difference: laravel-rust's
 `EncryptCookies` writes every `Set-Cookie` again through the `cookie` crate, so the attribute
 names and SameSite's value come out in another case (`SameSite=Lax` for PHP's `samesite=lax`) and
-the attributes in another order. Browsers read both the same, and `cargo phrust diff` compares
+the attributes in another order. Browsers read both the same, and `cargo cognate diff` compares
 them under the rules `cookie-attr-case` and `cookie-attr-order`, which it counts in every run's
 summary.
 
@@ -877,7 +877,7 @@ drops the flash, as PHP does on a page that doesn't show it. Behind the connecto
 (`X-Cognate-Replayable: 1`) on a route that may show the flash, `php_session` asks the touch only
 to peek; a pending flash stays in the session, and the answer is an empty `409` with a reroute
 directive signed with the app's `laravel-rust` peer key and bound to the connector's nonce
-(`phrust::protocol::flash_reroute_directive`). The connector sends the same request to PHP, which
+(`cognate::protocol::flash_reroute_directive`). The connector sends the same request to PHP, which
 renders the page with its flash, byte for byte as PHP alone does. The routes that may show it are
 `src/php_session.rs`'s `FLASH_READERS`, each with why: a route is one unless the generator proves
 its page doesn't read the flash. A handler or an app function it calls that isn't translated in
@@ -888,9 +888,9 @@ own namespaced views) each make it one. A `web` route with no view and a transla
 never one.
 
 **Cost.** One bridge call per request of the `web` group, and the touch is a request to the PHP
-app, which boots Laravel for it. Measured on the observatory fixture on the shared build VM (1,000
+app, which boots Laravel for it. Measured on the observatory fixture (1,000
 `GET /charts` after 50, one browser, the PHP app under PHP 8.4's `php artisan serve` with one
-worker and database sessions): p50 33.6 ms and p99 48.8 ms with F11, against 1.7 ms and 2.5 ms
+worker and database sessions): p50 33.6 ms and p99 48.8 ms with the session touch, against 1.7 ms and 2.5 ms
 before it; an `api` route has no session and stayed at 1.8 ms and 2.5 ms in the same run. A second
 run of the same code measured 22.9 ms and 40.6 ms, so read the numbers as an order of magnitude.
 Under PHP-FPM with OPcache a touch costs what one small PHP request costs there.
@@ -972,7 +972,7 @@ generated app answers with the same page. The rules, from Laravel 13.45's
 extend: `minimal`, `layout`, the app's own layouts) by the Blade rules above, with
 `$exception->getMessage()` and `$exception->getStatusCode()` read from the data the page passes.
 Laravel's views come from the app's `vendor/`, or without one from the copy of Laravel 13.45's in
-`crates/phrust-gen/templates/laravel/errors/` (MIT). The templates go to `resources/errors/`,
+`crates/cognate-gen/templates/laravel/errors/` (MIT). The templates go to `resources/errors/`,
 which `src/app.rs` registers as the `errors` view namespace (`views.namespace("errors",
 "resources/errors")`), away from Laravel Rust's own `errors.<status>` lookup. `src/errors.rs`
 gets `page`, which `respond` calls after the app's render callbacks:
@@ -1051,24 +1051,25 @@ Laravel Rust's `X-Frame-Options` and `X-Content-Type-Options` (see [Served disks
 
 Every generated app has `src/replay.rs`, the Rust side of the differential test's ActAs shim
 ([diff.md](diff.md#5-the-contract-a-candidate-meets)), prepended to the global middleware. It
-does nothing unless the process is a replay copy: `PHRUST_DIFF_REPLAY=1`, `APP_ENV` set and not
-`production`, and a `.phrust-diff-replay` marker in the app's directory, in the PHP marker's
-format. Then a request with any `X-Phrust-*` header must come from a loopback TCP peer, carry no
+does nothing unless the process is a replay copy: `COGNATE_DIFF_REPLAY=1`, `APP_ENV` set and not
+`production`, and a `.cognate-diff-replay` marker in the app's directory, in the PHP marker's
+format. Then a request with a replay or bridge header (`X-Cognate-Replay-*`, `X-Cognate-Bridge-*`;
+never the connector's own) must come from a loopback TCP peer, carry no
 forwarding header and carry the marker's token (compared in constant time), or it gets `403`
-with `X-Phrust-Diff-Error`; the headers are removed before the app sees the request.
+with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees the request.
 
-- `X-Phrust-Act-As: <guard>:<id>` loads the user model by its key and logs it in for that
+- `X-Cognate-Replay-Act-As: <guard>:<id>` loads the user model by its key and logs it in for that
   request only, as Laravel Rust's test client `acting_as` does (laravel-rust-http's
   `RequestUser`, which `laravel` doesn't re-export: the generated crate depends on
   `laravel-rust-http` for it). An unknown guard or user is `403`.
 - On a forwarded path the replay goes on to PHP inside the signed forward envelope, and the PHP
   app's own shim checks and applies it.
-- `X-Phrust-Now` freezes the generated code's clock for that request ([The clock](#the-clock)),
-  as PHP's shim freezes Carbon's; the generated `phrust/phrust-diff.toml` sets
+- `X-Cognate-Replay-Now` freezes the generated code's clock for that request ([The clock](#the-clock)),
+  as PHP's shim freezes Carbon's; the generated `cognate/cognate-diff.toml` sets
   `clock = "recorded"`, so every target runs at the time the test ran the request. It is applied
   only after every check above passed: a request that fails one is refused before the app runs,
-  and outside a replay copy every `X-Phrust-*` header is ignored.
-- `X-Phrust-Config` carries the config keys the recorded test changed before the request
+  and outside a replay copy every replay header is ignored.
+- `X-Cognate-Replay-Config` carries the config keys the recorded test changed before the request
   ([diff.md](diff.md#2-identity-replay-the-actas-shim)). The shim checks it after the other checks
   (a JSON object of dot keys; a secret key, by the same list as PHP's
   `ReplayGuard::SECRET_CONFIG_NAMES`, or a value that holds an absolute path refuses the request
@@ -1093,11 +1094,11 @@ with `X-Phrust-Diff-Error`; the headers are removed before the app sees the requ
   left on the default (`database`) pushes a job to laravel-rust's database queue, whose
   `available_at` is a timestamp where Laravel's `jobs` table has an integer, and the request
   fails at the commit (v0.10, the first pilot: three requests, `sync` in the copy).
-- `X-Phrust-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
+- `X-Cognate-Replay-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
   the recording holds for them, in order, and refuses any other call
   ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
   answers. A malformed value is `403`.
-- `X-Phrust-Reconnect: 1` closes every pool of the database manager before the request
+- `X-Cognate-Replay-Reconnect: 1` closes every pool of the database manager before the request
   (`DatabaseManager::disconnect` for each of `connection_names()`, the tenant connections the
   bridge added included). The harness sends it with the first request after it rebuilt the
   database: on PostgreSQL it drops and re-creates it (`DROP DATABASE .. WITH (FORCE)`), which kills
@@ -1107,11 +1108,11 @@ with `X-Phrust-Diff-Error`; the headers are removed before the app sees the requ
   `disconnect` retires the old pools and closes the parked connections too
   (`Parking::close`), so the request's queries open fresh ones. SQLx logs a warning for each dead
   connection it tests on release while retiring; no request fails. Outside a replay copy the
-  header is refused like any other `X-Phrust-*` header.
+  header is refused like any other replay header.
 
 ```sh
-cargo phrust diff recording --candidate-url http://127.0.0.1:8080 --candidate-db ... \
-  --candidate-token <the marker's token> --config phrust/phrust-diff.toml
+cargo cognate diff recording --candidate-url http://127.0.0.1:8080 --candidate-db ... \
+  --candidate-token <the marker's token> --config cognate/cognate-diff.toml
 ```
 
 ## The clock
@@ -1119,7 +1120,7 @@ cargo phrust diff recording --candidate-url http://127.0.0.1:8080 --candidate-db
 `src/clock.rs` is the clock translated code reads: `now()`, `Carbon::now()` in a service,
 `now()->format(..)`, `$date->isPast()`, and every timestamp a translated write sets
 (`created_at`, `updated_at`, `now()` values). It is the system clock, except inside a replayed
-request, where the replay shim freezes it at `X-Phrust-Now` (a Tokio task-local value scoped to
+request, where the replay shim freezes it at `X-Cognate-Replay-Now` (a Tokio task-local value scoped to
 that request's future, so two requests never see each other's time).
 
 - Timestamps are written without their fraction, as Eloquent's `Y-m-d H:i:s` writes them
@@ -1160,17 +1161,17 @@ that request's future, so two requests never see each other's time).
   ("Carbon method that changes a date another variable holds"). A count that isn't an integer
   (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
 - A date beyond the years -9999..9999 (jiff's range; PHP goes on) fails with
-  `Phrust\NotTranslated` at run time.
+  `Cognate\NotTranslated` at run time.
 
 ## Diff coverage: what the differential test judged
 
 A route the generator calls complete (`routes.complete`: registered, every middleware mapped,
 the body translated in full) is still a candidate. It is accepted only when a recorded request
-ran it and the differential test passed it. Generate once, run `cargo phrust diff` with the crate
+ran it and the differential test passed it. Generate once, run `cargo cognate diff` with the crate
 as the candidate, then generate again with the diff's report:
 
 ```sh
-cargo phrust generate path/to/app ... --out ../app-rust --diff diff.json
+cargo cognate generate path/to/app ... --out ../app-rust --diff diff.json
 ```
 
 Each replayed request counts by what its answer measured ([diff.md](diff.md#reading-a-result-what-a-pass-measured)):
@@ -1211,7 +1212,7 @@ such question:
    generates the answer and writes the proof into the report, with `file:line`.
 2. **Not proved → reviewed.** Otherwise the generated code fails closed (an input's `authorize`
    returns `false`), the question goes to `needs_decision`, and the review list
-   (`phrust/review.json`, the report's `review`) says what the generator found, why it isn't a
+   (`cognate/review.json`, the report's `review`) says what the generator found, why it isn't a
    proof, the decision it proposes, and what the code owner can change in the PHP so the next
    run proves it.
 3. **Approved or fixed.** A human approves the proposal (a decisions file, below), or the code
@@ -1240,13 +1241,13 @@ the generator only derives that a middleware authenticates.
 
 ### The review list
 
-`phrust/review.json` (`phrust.review/1`) has one entry per question the generator couldn't
+`cognate/review.json` (`cognate.review/1`) has one entry per question the generator couldn't
 answer:
 
 - `found`: what it read, route by route and middleware by middleware, with `file:line` (the
   guards it found, the records, the statement that broke the proof);
 - `why`: why that isn't a proof;
-- `proposed`: the decision it proposes, as a `phrust.decisions/1` entry: `middleware` with the
+- `proposed`: the decision it proposes, as a `cognate.decisions/1` entry: `middleware` with the
   middleware that refuse with 401/403 when every route has one, otherwise `authenticated`; never
   `anyone`. Its `by` says it is a proposal;
 - `owner_fix`: what to change in the PHP so the generator proves it (put a guard before
@@ -1263,7 +1264,7 @@ answer has `proposed: null` and lists its `options` instead; it isn't in the `de
 
 The Rust app's sessions are its own ([compat.md](compat.md#sessions)), so a handler statement
 that writes the PHP app's session (`$request->session()->..`, `session()->..`, `Session::..`,
-`session([..])`) writes it through the bridge's `POST /_phrust/session/write`
+`session([..])`) writes it through the bridge's `POST /_cognate-bridge/session/write`
 ([bridge.md](bridge.md#writing-the-php-session-session_write)), a decision of the project owner
 (2026-12-04) among the three options the v0.8 review entry listed (`body_session.rs`):
 
@@ -1271,7 +1272,7 @@ that writes the PHP app's session (`$request->session()->..`, `session()->..`, `
   a class constant of the app's whose value is one of these, or text built from them with `.`,
   interpolation, `sha1()`, `strtolower()` and `strtoupper()`, computed by the generator as PHP
   computes it (`'login_staff_'.sha1(SessionGuard::class)`, the key Laravel's session guard
-  `staff` keeps its user under, is a constant). Every proved key goes to `phrust/php/phrust-bridge.php`'s `session.keys`, the PHP
+  `staff` keeps its user under, is a constant). Every proved key goes to `cognate/php/cognate-bridge.php`'s `session.keys`, the PHP
   side's allow list, with the `file:line`s that write it, and the handler unit lists the write
   under `bridged` (`session_write`, counted in `bridge.wired`). A key the code doesn't prove (read
   from the request, a variable, `static::class`) is a gap: the handler's guard prefix answers
@@ -1293,8 +1294,9 @@ that writes the PHP app's session (`$request->session()->..`, `session()->..`, `
   new session that a `put` started), the answer carries PHP's session cookie, which the response
   sets; the `web` group's `EncryptCookies` encrypts it as PHP's does (the same `APP_KEY`,
   [compat.md](compat.md#cookies)). An outcome that is an error can't carry it: the session is
-  written and the browser keeps its old cookie. With PHP's session on the web routes ([F11](#phps-session-and-csrf-check-on-the-web-routes-f11))
-  the request already names the session `php_session` touched, so a `put` never starts a second
+  written and the browser keeps its old cookie. With PHP's session on the web routes
+  ([PHP's session and CSRF check](#phps-session-and-csrf-check-on-the-web-routes)) the request
+  already names the session `php_session` touched, so a `put` never starts a second
   one, and `php_session` sends the new ID's cookie with the new token's `XSRF-TOKEN`.
 - **Which session.** The one the browser's PHP session cookie names, never an ID the Rust app
   picks. Without one, a write that only forgets changes nothing.
@@ -1353,7 +1355,7 @@ SHA-256). An answer takes precedence over a proof.
 
 ```json
 {
-  "format": "phrust.decisions/1",
+  "format": "cognate.decisions/1",
   "decisions": [{
     "id": "D-1",
     "unit": "input:AdmitStoreInput",
@@ -1505,8 +1507,8 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   no-ops (relation reads query where they stand); `config('file.key')` reads the value PHP's
   config files give it (with translated services).
 - **The tenant.** `tenant()?->getTenantKey()` and `tenancy()->initialized` read the tenant the
-  bridge put around the request (`phrust::current_context("tenant")`: the translated tenancy
-  middleware runs the rest of the request in `phrust::with_context`).
+  bridge put around the request (`cognate::current_context("tenant")`: the translated tenancy
+  middleware runs the rest of the request in `cognate::with_context`).
 
 Since v0.7, what the body rules leave as a gap on PHP values is translated by the services
 rules instead (`src/body_island.rs`, an **island**):
@@ -1522,7 +1524,7 @@ rules instead (`src/body_island.rs`, an **island**):
   tried first; an island only translates what they leave.
 - **Only what is translated in full.** An island never calls a method of the app's classes that
   the services rules translated only in part, or one that reaches such a method through its own
-  calls (it would answer `Phrust\NotTranslated` when it runs): that call is translated by the
+  calls (it would answer `Cognate\NotTranslated` when it runs): that call is translated by the
   handler rules (one of the app's functions, `Settings::resolve($key)` querying a model, say) or
   stays a gap. A service a body calls directly is held to the same rule.
 - **`config()` with a computed key** (`config($key.'.ttl', 1800)`) reads what PHP reads: when the
@@ -1598,7 +1600,7 @@ Since v0.9 the handler rules also translate:
   a global middleware scopes to the request; none outside a request, as PHP's console has no
   session; `request()->ip()` there reads the client's IP the same way). `getKey()`, `::class` and
   `getAttribute('x')` / `->x` read it; the attributes read are
-  written into the generated `phrust/php/phrust-bridge.php` (`auth.attributes`), and a `$hidden`
+  written into the generated `cognate/php/cognate-bridge.php` (`auth.attributes`), and a `$hidden`
   attribute, which the bridge never sends, is a gap. A guard user passed to an Eloquent `Model`
   parameter translates the method once for it.
 - **`php_rt`** gains `array_flip` and `array_diff_key`.
@@ -1660,7 +1662,7 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
 PHP truthiness of other types, mixed-type comparisons and relation reads that would lazy-load
 (Laravel Rust panics on an unloaded relation) are never guessed in handler code: they are gaps.
 
-**Measured (v0.7).** A pilot app's 103 recorded requests, replayed with `cargo phrust diff` on
+**Measured (v0.7).** A pilot app's 103 recorded requests, replayed with `cargo cognate diff` on
 PostgreSQL at the recorded time (`clock = "recorded"`):
 
 | | success path PASS | error path PASS | PHP rejects what was recorded as a success | both 5xx | setup gap | FAIL |
@@ -1911,7 +1913,7 @@ the same file). Its 13 requests: the four pages pass on the success path (seven 
 pages' `@vite` tags included: [Laravel's `Vite`](#views-blade-into-minijinja)) and on their
 error path (six). All three commands are generated (v0.11: one). 321/362 bodies and 7742/9529
 expressions are translated (v0.11: 308/354 and 7602/9381, which counted some expressions twice:
-11 units reported more than they have, see [the report](#the-report-phrustgenerate1)); no
+11 units reported more than they have, see [the report](#the-report-cognategenerate1)); no
 decision is needed. The services print the same bytes as PHP on 327 of 327 cases. Diff coverage
 of the complete routes:
 
@@ -1976,7 +1978,7 @@ is translated, no handler parameter is a gap, and the prefix doesn't already end
   `Model::incrementOrDecrement`): the column it moved, as its new value, when the amount is a
   non-zero literal. After `update()` (its dirty attributes) it is still a gap.
 - **`app(Singleton::class)->method()`** on a container singleton (or a value class) whose method
-  the services rules translate in full runs in an island over `phrust_booted()`, as an injected
+  the services rules translate in full runs in an island over `cognate_booted()`, as an injected
   one does.
 - **A nullable model field checked in the branch's condition** (`if ($m->f !== null && ..)`, any
   conjunct of a chain of `&&`) is read as its value inside the branch (`.expect("checked against
@@ -2163,7 +2165,7 @@ too: `new X(..)` of PHP's exceptions (`RuntimeException`, `InvalidArgumentExcept
 app's with any arguments the body rules translate, a function that returns one,
 `$e->getMessage()`, the app class's getters and `$e instanceof X`. A translated service's
 exception keeps PHP's class chain (`RuntimeException` is caught as one, `TypeError` isn't an
-`Exception`), and Phrust's own `NotTranslated` extends nothing a `catch` names. An error the
+`Exception`), and Cognate's own `NotTranslated` extends nothing a `catch` names. An error the
 framework raises other than a missing model (a failed query, say) is caught as Laravel Rust
 reports it: its class is `Exception`, not PHP's `QueryException`.
 
@@ -2189,9 +2191,9 @@ reports it: its class is `Exception`, not PHP's `QueryException`.
   `getDirtyForUpdate()`, `syncChanges()`, then `updated`; `HasAttributes::syncChanges` :2208 keeps
   `getDirty()` :2301, the attributes `originalIsEquivalent()` :2350 calls changed, in the model's
   attribute order, each with its raw value). The generated write keeps a flag per value it compares
-  (`phrust_d<i>`, the same change check as before) and one for `updated_at` (`phrust_du`: its text,
+  (`cognate_d<i>`, the same change check as before) and one for `updated_at` (`cognate_du`: its text,
   `fromDateTime()` in whole seconds, differs from the row's, so two writes in the same second leave
-  it out, as PHP does), runs the update when a flag is set, then binds `phrust_changes`, a JSON
+  it out, as PHP does), runs the update when a flag is set, then binds `cognate_changes`, a JSON
   object with each changed attribute in the table's column order, before the `updated` observers.
   A value is there as PHP holds it after `setAttribute()`: text, integers and booleans as given, the
   text `json_encode()` made for an `array`/`json` cast (`crate::php::php_json_encode`), the hash
@@ -2213,7 +2215,7 @@ reports it: its class is `Exception`, not PHP's `QueryException`.
   `HasEvents::fireModelEvent()` (Concerns/HasEvents.php:205-225) fires them with the dispatcher's
   `until()` (Events/Dispatcher.php:267-270, `invokeListeners` :320-345), which stops at the first
   listener that returns anything but `null` (a `false` stops the write). The generated code finds
-  the row; when there is none it builds the new model in memory (`phrust_draft`: the attributes
+  the row; when there is none it builds the new model in memory (`cognate_draft`: the attributes
   `array_merge($attributes, $values)` and a relation's foreign key give, the other fields at their
   defaults, `__connection` included), calls the observer methods on it in PHP's order (event by
   event, each event's observers in registration order), then runs the find-or-create as before
@@ -2334,8 +2336,8 @@ rules, with the views it includes and extends:
   property or an array item, or a variable named like a MiniJinja keyword is a gap.
 - **A model method called in a view** (`{{ $note->summary('x') }}`, generators v0.12): PHP calls
   it while the view renders, after the handler returned; the generated handler computes it right
-  before it renders, as a `Result`, and passes it as view data `phrust::call::<n>` (a key no
-  template variable can name). The template reads `phrust_call(n)`; when the call failed its key
+  before it renders, as a `Result`, and passes it as view data `cognate::call::<n>` (a key no
+  template variable can name). The template reads `cognate_call(n)`; when the call failed its key
   is missing, and `crate::views::render` raises the call's error only if the template reaches it,
   as Laravel's `CompilerEngine::handleViewException` does (`View/Engines/CompilerEngine.php:107-119`):
   an `HttpException`, `HttpResponseException`, `RecordNotFoundException` or
@@ -2359,7 +2361,7 @@ rules, with the views it includes and extends:
 - Translations and the locale: `__()`/`trans()` → `php_trans(key, {..}, locale)`,
   `trans_choice()` → `php_trans_choice(..)`, `@lang(..)` and `@choice(..)` unescaped, as Blade
   echoes them, `app()->getLocale()` and `config('app.locale')` → `php_locale()`. The handler
-  passes the request's locale in the view data (`phrust::locale`, a key no template variable can
+  passes the request's locale in the view data (`cognate::locale`, a key no template variable can
   name); see [Localization](#localization).
 - Whitespace is Blade's: a directive drops the newline after it (PHP drops the newline after
   `?>`), an echo keeps it.
@@ -2409,7 +2411,7 @@ The locale is per request:
 
 - `crate::lang::Locale` is an extractor (`FromRequestParts`): the locale a middleware put in the
   request extensions, else the configured one. A handler that translates takes it as
-  `phrust_locale: crate::lang::Locale` (before `Valid<T>`); a view it renders gets it in its data.
+  `cognate_locale: crate::lang::Locale` (before `Valid<T>`); a view it renders gets it in its data.
 - A middleware that calls `App::setLocale($x)` / `app()->setLocale($x)` becomes
   `crate::lang::set_locale(&mut request, x)?` (signature
   `pub fn set_locale(request: &mut laravel::http::Request, locale: &str) -> laravel::Result<()>`),
@@ -2579,7 +2581,7 @@ command uses (`src/body_console.rs`, `target/console_0_1.rs`); each follows Lara
   `foreach` takes it object by object (the interface's trait object, out of the services'
   `dyn_<trait>()`), its key typed by the docblock, and the object's methods and `count()`,
   `array_keys()`, `implode()` of the array are islands. This is how a command reads the
-  definitions the app's modules register at boot (`Modules\*\Providers`, `phrust_booted()`).
+  definitions the app's modules register at boot (`Modules\*\Providers`, `cognate_booted()`).
 - **`random()`** on a collection of models: `Arr::random()`'s `(new Randomizer)->pickArrayKeys(..)`
   with PHP's default engine, the CSPRNG: one model picked uniformly (`crate::php::random_pick`),
   and "You requested 1 items, but there are only 0 items available." with none. Its value has no
@@ -2610,7 +2612,7 @@ command uses (`src/body_console.rs`, `target/console_0_1.rs`); each follows Lara
   the jobs the app's `TenancyServiceProvider` lists), which only PHP runs, so it is class (b). The
   write goes to the PHP app as an `adapter_call`: a static adapter method
   (`"on": {"class": ..}`, the arrays as `array<string, T>` parameters, `"returns": {"kind":
-  "value"}` with the row's key) that `cargo phrust bridge adapters` writes, then the model is read
+  "value"}` with the row's key) that `cargo cognate bridge adapters` writes, then the model is read
   back by its key. The unit lists it under `bridged`, with the evidence. It is wired in a
   command (which has no user) and in a handler none of whose routes has a session; values of
   more than one type in one array, or a computed array, keep the (b) gap.
@@ -2618,7 +2620,7 @@ command uses (`src/body_console.rs`, `target/console_0_1.rs`); each follows Lara
   (`crate::bridge::run_in`); the command's crate registers the bridge provider like the web app's.
 - **`tenancy()->central(fn)`** (stancl/tenancy 3 `Tenancy::central`), returned, assigned or run
   for its effect: the closure's statements run outside the tenant, on the app's default (central)
-  connection and with no tenant context (`crate::bridge::central`, `phrust::without_context`),
+  connection and with no tenant context (`crate::bridge::central`, `cognate::without_context`),
   and the tenant around it is current again afterwards. A callback that takes the previous tenant
   is a gap. PHP doesn't initialize the tenant again when the callback throws; the generated scope
   ends either way.
@@ -2658,7 +2660,7 @@ PHP 8.4 / Laravel 13.45:
   written back to the body). An island evaluates the nodes it binds from the body once, before
   it runs: a node that draws a random number, writes a model or assigns (`array_rand()`,
   `->save()`, `++`) stays inside the island, so it runs where PHP runs it (a pick in a loop runs
-  once per pass). `PHRUST_DEBUG_ISLANDS=1` on `cargo phrust generate` prints why a statement
+  once per pass). `COGNATE_DEBUG_ISLANDS=1` on `cargo cognate generate` prints why a statement
   island failed.
 - **A float in a string** (`"{$months} months"`) is PHP's text for it (`precision=14`,
   `crate::php::float_text`), not Rust's shortest form (a v0.11 bug the garden e2e found).
@@ -2706,7 +2708,7 @@ PHP 8.4 / Laravel 13.45:
   `fromDateTime()`'s `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes.php:1096`, `:1625`). On
   PostgreSQL a `date` column keeps that text's day, the `Date` the generated model writes, so the
   write is translated with a run-time check of the default connection's driver
-  (`crate::php::date_cast_from_text`): any other driver fails closed with `Phrust\NotTranslated`
+  (`crate::php::date_cast_from_text`): any other driver fails closed with `Cognate\NotTranslated`
   (a run-time gap in the report) instead of storing a value PHP wouldn't. Empty text and `0` are
   PHP's database error; a form `date_from_text` doesn't read answers 501. A model with its own
   `$connection` keeps the gap.
@@ -2812,12 +2814,12 @@ in its `vendor/`, else its `composer.lock`, else 7). It sends with laravel-rust 
 laravel-rust's `client::fake()` answers it in the app's tests.
 
 Inside a differential replay it never reaches the network: the answers the recording holds for
-the replayed request (`X-Phrust-Http-Fakes`, [diff.md](diff.md)) answer its calls in order, the
+the replayed request (`X-Cognate-Replay-Http-Fakes`, [diff.md](diff.md)) answer its calls in order, the
 next one when its method and URL are the call's, and any other call fails with
 `StrayRequestException` ("Attempted request to [url] without a matching fake."), as PHP's shim
 refuses it with `Http::preventStrayRequests()`. The answers are a Tokio task-local value of the
 request's future (`crate::http_client::replayed`, which the replay shim wraps around the request,
-behind the same checks as `X-Phrust-Now`), and a process that is a replay copy refuses a call made
+behind the same checks as `X-Cognate-Replay-Now`), and a process that is a replay copy refuses a call made
 outside them (a spawned task).
 
 Since v0.10 (Laravel 13.45 `PendingRequest::send`, Guzzle 8 `Client::applyOptions`):
@@ -2882,7 +2884,7 @@ Attachments are gaps.
 The app's own classes that no other generator owns (under `app/**` and `Modules/**`, outside
 `Http`, `Models`, `Jobs`, `Console`, `Policies`, `Providers`, `Filament`, `Livewire` and the like)
 are translated into plain Rust modules, `src/services/<namespace>.rs`, over PHP's value semantics
-(`src/php_rt.rs`, copied from `crates/phrust-gen/templates/laravel-rust-0.1/php_rt.rs`). The
+(`src/php_rt.rs`, copied from `crates/cognate-gen/templates/laravel-rust-0.1/php_rt.rs`). The
 translation uses no Laravel Rust API, so it doesn't depend on the release.
 
 The translation is a tree (`php_ir`, see [Layers](#layers-facts-ir-target)) the target prints:
@@ -2918,7 +2920,7 @@ same nodes.
   `time()` and `Carbon::now()->getTimestamp()`.
 - A parameter the body assigns is a `mut` binding; `$a ?? $b` evaluates `$b` only when `$a` is
   null (a `match`, so `$b` may throw).
-- A method is translated in full or not at all. One that isn't returns `Phrust\NotTranslated`
+- A method is translated in full or not at all. One that isn't returns `Cognate\NotTranslated`
   and the report has a gap with file and line: an Eloquent query, a framework type in a
   signature, traits, inheritance from a class that isn't one of the app's services and nullsafe
   access are `not_yet`; a class outside the app is (b); variable variables, dynamic calls and
@@ -2931,7 +2933,7 @@ same nodes.
   template method in an abstract class calls each subclass's hook. An abstract class has no
   objects; its abstract methods are stubs no code calls, and dispatches leave it out.
   `parent::m()` in an instance method (v0.11) calls the nearest ancestor's `m` without late
-  binding: that method is copied into the class as `phrustParent_<Class>_<m>` (its declaring
+  binding: that method is copied into the class as `cognateParent_<Class>_<m>` (its declaring
   class and file kept, its own `parent::` calls resolved from there) and called there; `$this->x()`
   inside it still reaches the subclass's `x`. A constructor's `parent::__construct()` is composed
   as above; a static `parent::m()` isn't followed yet.
@@ -3008,13 +3010,13 @@ thousands of generated values through both):
 
 A registry the app's service providers fill at boot (`$this->app->singleton(Registry::class)` in
 one provider, `$this->app->make(Registry::class)->register(new Entry(..))` in the `boot()` of
-others) is state PHP builds before any request. The generator replays it: `Registry::phrust_booted()`
+others) is state PHP builds before any request. The generator replays it: `Registry::cognate_booted()`
 is a new object, then every call the providers make on it, in PHP's order: the `register()` of
 every provider the app loaded, then every `boot()`, in the order the app registered them
 (php-facts' `laravel.providers`, [php-facts.md](php-facts.md)). `parent::boot()` is followed into
 the app's provider base classes, and `$this->definition()` in an argument is the provider's own
 method returning one expression. A provider that uses the class in any other way, or php-facts
-without the provider list, leaves a gap on the class and no `phrust_booted()`. A body gets a copy
+without the provider list, leaves a gap on the class and no `cognate_booted()`. A body gets a copy
 of the booted state each time it reads the singleton, as a PHP-FPM request gets its own; a body
 that calls a method that changes it is a gap.
 
@@ -3046,24 +3048,24 @@ is report text only.
 
 ### Equivalence: Rust and PHP print the same bytes
 
-Generated next to the services: `src/bin/phrust_services.rs`, a driver that reads cases
-(`phrust.service-cases/1`) on stdin and prints one JSON line per case, and
-`phrust/service-driver.php`, which runs the same cases on the PHP app (its Composer autoloader,
+Generated next to the services: `src/bin/cognate_services.rs`, a driver that reads cases
+(`cognate.service-cases/1`) on stdin and prints one JSON line per case, and
+`cognate/service-driver.php`, which runs the same cases on the PHP app (its Composer autoloader,
 no boot, no `.env`; `config` and `now` come from the case). A case is a list of steps: `new`,
 `static` or `call` on an object a previous step named with `let`; arguments may be
 `{"$ref": name}`, `{"$new": class, "args": [..]}` or `{"$static": "Class::method", "args": [..]}`.
 Objects print as their class and public properties, exceptions as their class and message.
 
 ```sh
-php phrust/service-driver.php /path/to/php-app < cases.json > php.jsonl
-cargo run --bin phrust_services < cases.json > rust.jsonl
+php cognate/service-driver.php /path/to/php-app < cases.json > php.jsonl
+cargo run --bin cognate_services < cases.json > rust.jsonl
 cmp php.jsonl rust.jsonl
 ```
 
-## The report: `phrust.generate/1`
+## The report: `cognate.generate/1`
 
 ```text
-schema            "phrust.generate/1"
+schema            "cognate.generate/1"
 generator         { name, version }
 target            { id: "laravel-rust-0.1", laravel_rust: "0.1.4" }
 inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
@@ -3078,15 +3080,15 @@ units[]           { kind, id, status, reasons[], gaps[] { class, construct, loca
 needs_decision[]  { unit, question, options[], emitted, hint?, binds?, stale? }
 derived[]         { unit, answer, middleware[], evidence[] { class, file, sha256, guards[], records[] } }
                                                          inputs proved from the app's middleware
-review[]          { unit, kind, question, found[], why, proposed, owner_fix[] }   phrust/review.json
+review[]          { unit, kind, question, found[], why, proposed, owner_fix[] }   cognate/review.json
 decided[]         { unit, decision, answer, middleware[]?, by, at }   inputs a human decided
 gaps[]            { class, construct, count, first, bridge? }   every gap, counted
 bridge            { by_strategy { strategy: n }, by_package { strategy: { construct: n } },
                     wired { strategy: n }, unwired { strategy: n } }
 deferred[]        { kind, count, note }                  what isn't generated at all yet
 warnings[]
-known_differences[] { what, path, diff, why }   differences from PHP by design (F11): `diff` is
-                    `ignored` (an [[ignore]] in phrust/phrust-diff.toml) or `normalised: <rules>`
+known_differences[] { what, path, diff, why }   differences from PHP by design: `diff` is
+                    `ignored` (an [[ignore]] in cognate/cognate-diff.toml) or `normalised: <rules>`
 diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_tests,
                     verified_by_smoke_only, verified_error_path_only, fail, not_judged,
                     no_recorded_request }, not_complete { ... }, requests { replayed, smoke,
@@ -3109,7 +3111,7 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
   tables, lines and JSON lines, the locale settings as generated, and how many translated bodies
   translate or read the locale.
 - `routes.complete` counts routes registered with every middleware mapped and the body
-  translated in full: the routes the differential test can judge. Run `cargo phrust diff` with
+  translated in full: the routes the differential test can judge. Run `cargo cognate diff` with
   the generated app as the candidate and `--only` on those routes.
 - `coverage.expressions_translated` counts the PHP expressions inside statements that were
   translated in full; `methods_translated` counts whole bodies (handlers, middleware, jobs,
@@ -3126,7 +3128,7 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
   counted again. Before v0.12 the first pilot reported 11 units above their totals (by up to
   60 expressions each); the test
   `no_unit_counts_more_expressions_than_it_has` checks every unit of every fixture.
-  `PHRUST_DEBUG_COUNTS=1` on `cargo phrust generate` prints a statement credited above its size.
+  `COGNATE_DEBUG_COUNTS=1` on `cargo cognate generate` prints a statement credited above its size.
 
 ## Not generated yet
 
@@ -3207,7 +3209,7 @@ differential test covers behaviour, on the same requests.
 - Sessions aren't shared with PHP. In the differential test the replay shim logs the act-as
   user in (above), so a route behind `auth` gives its real answer; in production, a user logged
   in to PHP is a guest to the Rust app's own `auth` routes until they use `PhpUser`.
-- The generated clock follows `X-Phrust-Now`; laravel-rust's own clock doesn't
+- The generated clock follows `X-Cognate-Replay-Now`; laravel-rust's own clock doesn't
   ([The clock](#the-clock)).
 - Commands print PHP's form for an output that isn't a terminal on a terminal too (no colours, a
   progress bar redrawn on a new line); prompts (`ask()`, `confirm()`, `choice()`), `alert()`,
@@ -3233,13 +3235,13 @@ differential test covers behaviour, on the same requests.
 
 ## Tests
 
-`cargo test -p phrust-gen` runs the unit tests and the golden tests. The generator runs on the
+`cargo test -p cognate-gen` runs the unit tests and the golden tests. The generator runs on the
 fixtures, with committed php-facts and schemas, and its output must match
-`crates/phrust-gen/tests/golden/<fixture>/` byte for byte, twice in a row:
+`crates/cognate-gen/tests/golden/<fixture>/` byte for byte, twice in a row:
 
 - `diff-app`: the differential-test fixture (`php/tests/fixtures/diff-app`). Its generated app
-  runs as a `cargo phrust diff` candidate against the fixture's recording. A synthetic
-  `phrust.diff/1` (`tests/fixtures/diff-app/diff.json`) gives the report its `diff_coverage`
+  runs as a `cargo cognate diff` candidate against the fixture's recording. A synthetic
+  `cognate.diff/1` (`tests/fixtures/diff-app/diff.json`) gives the report its `diff_coverage`
   with every class: a route verified by tests, one by smoke requests only, a FAIL, a refusal of a
   recorded success, an unstable request, a request on no route and a route whose only request is
   a setup gap. Since v0.9 its six redirect routes (plain, `307`, permanent with a parameter, an
@@ -3252,7 +3254,7 @@ fixtures, with committed php-facts and schemas, and its output must match
   command that holds dynamic PHP on purpose (`require $path`, `call_user_func()` after the
   translator's first gap; the report must name both with `file:line`). Two Livewire routes in
   its php-facts are forwarded, so its golden crate carries `src/bridge.rs` and depends on this
-  repository's `phrust` crate by path. Two served disks (`local`, private, and `exports`,
+  repository's `cognate` crate by path. Two served disks (`local`, private, and `exports`,
   public) give it `src/http/handlers/storage.rs`. A service only a Livewire component uses runs
   in PHP (its untranslated method is counted as forwarded) next to one a controller names, and
   a redirect to a named route with a parameter that needs encoding.
@@ -3267,7 +3269,7 @@ fixtures, with committed php-facts and schemas, and its output must match
   `run_in` or centrally. Since v0.11 a handler starts the tenant its path names and redirects
   away to a URL built from `getTenantKey()`, behind a middleware that reads the tenant after
   `$next` (`keep_tenant`/`resume_tenant`) and names its rows in a header (`flatMap`, `map` with
-  a `string` item, `unique`, `implode`). Its golden crate compiles with `phrust`'s `postgres`
+  a `string` item, `unique`, `implode`). Its golden crate compiles with `cognate`'s `postgres`
   feature.
 - `services-app`: service classes (an interface, value objects, a backed enum, MT19937 and HMAC
   number streams, a signed ticket, a weighted ladder, a small board, text cleaning, and since
@@ -3275,14 +3277,14 @@ fixtures, with committed php-facts and schemas, and its output must match
   the subclass with `$this->`). `tests/services.rs`
   compiles the translation with `rustc`, runs `cases.json` through it and compares the output
   byte for byte with `expected.jsonl`, which is PHP's output for the same cases; when `php` is
-  installed it runs the PHP side too (`PHRUST_BLESS=1` rewrites `expected.jsonl` from PHP).
+  installed it runs the PHP side too (`COGNATE_BLESS=1` rewrites `expected.jsonl` from PHP).
 - `errors-app`: Laravel's HTML error pages, the synthetic app of the measurement above (its
   php-facts from Laravel 13.45, without `vendor/`, so Laravel's views come from the bundled
   copy): `abort()` with and without a message, a missing model, a CSRF mismatch, the app's own
   `errors/404` and `errors/4xx`, `tr` lines and a middleware that sets the locale, and the
   skeleton's `shouldRenderJsonWhen` callback.
 - `bridge-app` (v0.7): a handler that calls a package's method on a model (`adapter_call`: its
-  crate carries `phrust/bridge-adapters.json` and `crate::bridge::call`), a middleware with a
+  crate carries `cognate/bridge-adapters.json` and `crate::bridge::call`), a middleware with a
   required and an optional text parameter on two routes with different text, a middleware that
   sets and removes response headers after `$next`, and a handler that asks a second session
   guard through the bridge (`Auth::guard('staff')`). Since v0.8 a handler that writes the PHP
@@ -3296,8 +3298,8 @@ fixtures, with committed php-facts and schemas, and its output must match
   preferred language, and a decisions file (`decisions.json`) that leaves the input's
   authorization to the client middleware. The workflow also runs its crate's own unit tests:
   the clock (two concurrent requests with their own frozen time, a spawned task on the system
-  clock), the replay shim's checks (a request that fails one is never frozen, `X-Phrust-Now` is
-  ignored outside a replay copy; `X-Phrust-Config` with a secret or malformed key or an absolute
+  clock), the replay shim's checks (a request that fails one is never frozen, `X-Cognate-Replay-Now` is
+  ignored outside a replay copy; `X-Cognate-Replay-Config` with a secret or malformed key or an absolute
   path refuses the request, a path token takes the app's own path, and two concurrent requests
   keep their own config), `crate::php::php_config()` with
   and without a request's config, and `src/php.rs`. Two more tests run it without its decisions
@@ -3436,18 +3438,18 @@ fixtures, with committed php-facts and schemas, and its output must match
   method answers 501 (not translated) where PHP answers 200.
 - `campus-app` (v0.11, PostgreSQL): a command that opens a stancl/tenancy campus: the tenant
   model's `firstOrCreate()` through the bridge (a static `adapter_call` that returns the row's
-  key; its manifest is checked by `cargo phrust bridge adapters`), `$campus->run(fn)` with a
+  key; its manifest is checked by `cargo cognate bridge adapters`), `$campus->run(fn)` with a
   query's `update()` inside, and a static model method that walks a column's values with
   `pluck()->each()`.
 - `desk-app` (v0.11): a help desk whose handlers write the PHP app's session through the bridge
   (`session_write`): `put`, `forget` and `regenerate()` on keys the code proves (a literal, a
   class constant, `sha1(self::class)` folded to its text), listed in the generated
-  `phrust-bridge.php`'s `session.keys` with `file:line`; a key computed at run time (a review
+  `cognate-bridge.php`'s `session.keys` with `file:line`; a key computed at run time (a review
   entry with no proposal, and a gap); and `tenancy()->end()` outside a tenant
   (`crate::bridge::end_tenant`). The bridge's own side (the signed endpoint, the allowlist, the
   refused key, a bad signature, a stale timestamp, the regenerated cookie) is tested in the
-  medialibrary example's PHPUnit suite (`BridgeSessionWriteTest`) and the `phrust` crate's unit
+  medialibrary example's PHPUnit suite (`BridgeSessionWriteTest`) and the `cognate` crate's unit
   tests.
 
-`PHRUST_BLESS=1` rewrites the golden files. The `generate` workflow runs `cargo check` on the
+`COGNATE_BLESS=1` rewrites the golden files. The `generate` workflow runs `cargo check` on the
 golden crates against laravel-rust 0.1.5, with warnings denied.

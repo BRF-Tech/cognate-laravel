@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback\Payloads;
+namespace Cognate\Bridge\Callback\Payloads;
 
-use Phrust\Bridge\Callback\EventPayload;
+use Cognate\Bridge\Callback\EventPayload;
 
 /**
  * spatie/laravel-medialibrary's ConversionHasBeenCompletedEvent (and ConversionWillStartEvent):

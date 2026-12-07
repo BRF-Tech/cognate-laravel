@@ -1,0 +1,250 @@
+//! The golden tests: the Laravel Go target on Cognate's own synthetic fixtures must write exactly
+//! the files under `tests/golden/<fixture>`, and the same bytes twice in a row. The fixtures'
+//! inputs are Cognate's own, read from this checkout (`crates/cognate-gen/tests/fixtures`,
+//! `php/tests/fixtures`), never copied; `COGNATE_FIXTURES_DIR` can name another checkout. `COGNATE_GO_BLESS=1` rewrites the golden files (and says
+//! which stale ones it removes). Every golden app must also pass
+//! `gofmt -l` (empty), `go vet ./...` and `go build ./...` with the provided go.sum, and
+//! `go test -run TestTheAppStarts .` (main_test.go: the app built as main builds it serves one
+//! request, so a route table Go's ServeMux refuses or any other startup problem fails).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use cognate_gen::{Options, SchemaSource};
+
+/// Cognate's fixtures the Laravel Go target is checked on: the first six since the start, then
+/// the ones with application services, tenants and try/catch, then the differential-test apps of
+/// the app-fn-tenant fix (a tenant one of the app's functions starts), of what the app's own functions
+/// return to a handler, and of the php-bound-values fix (values PHP binds in its own way).
+/// `granary-app` is the differential-test app of try/catch in a handler.
+const FIXTURES: &[&str] = &[
+    "diff-app",
+    "translate-app",
+    "errors-app",
+    "bridge-app",
+    "tx-app",
+    "coll-app",
+    "services-app",
+    "tenant-app",
+    "events-app",
+    "apiary-app",
+    "herbarium-app",
+    "kiln-app",
+    "granary-app",
+];
+
+/// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
+/// (the differential test's), not `crates/cognate-gen/tests/fixtures/<name>/app`.
+const PHP_APPS: &[&str] = &[
+    "diff-app",
+    "apiary-app",
+    "herbarium-app",
+    "kiln-app",
+    "granary-app",
+];
+
+/// The checkout Cognate's fixtures are read from: this repository (two levels above this crate),
+/// unless `COGNATE_FIXTURES_DIR` names another one.
+fn cognate_dir() -> PathBuf {
+    match std::env::var_os("COGNATE_FIXTURES_DIR") {
+        Some(dir) => PathBuf::from(dir),
+        None => root().join("..").join(".."),
+    }
+}
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn options(fixture: &str) -> Options {
+    let cognate = cognate_dir();
+    let fixtures = cognate
+        .join("crates/cognate-gen/tests/fixtures")
+        .join(fixture);
+    let app_dir = if PHP_APPS.contains(&fixture) {
+        cognate.join("php/tests/fixtures").join(fixture)
+    } else {
+        fixtures.join("app")
+    };
+    let package = format!("{}-fixture-go", fixture.trim_end_matches("-app"));
+    Options {
+        app_dir,
+        php_facts: fixtures.join("php-facts.json"),
+        audit: None,
+        schema: SchemaSource::File(fixtures.join("schema.json")),
+        package: Some(package),
+        cognate: cognate_gen::ir::CognateDep::default(),
+        decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
+        diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
+    }
+}
+
+/// Every generated file, plus the report, by path.
+fn outputs(fixture: &str) -> BTreeMap<String, String> {
+    let options = options(fixture);
+    let (facts, db) = cognate_gen::load(&options).expect("load");
+    let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let generated = cognate_go_gen::render(analysis, &target);
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.clone()))
+        .collect();
+    out.insert(
+        "cognate/report.json".to_owned(),
+        serde_json::to_string_pretty(&generated.report).unwrap() + "\n",
+    );
+    out
+}
+
+fn read_tree(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            read_tree(&path, base, out);
+        } else {
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.insert(rel, std::fs::read_to_string(&path).unwrap());
+        }
+    }
+}
+
+#[test]
+fn output_matches_the_golden_files() {
+    for fixture in FIXTURES {
+        let golden = root().join("tests/golden").join(fixture);
+        let out = outputs(fixture);
+        if std::env::var_os("COGNATE_GO_BLESS").is_some() {
+            let mut existing = BTreeMap::new();
+            read_tree(&golden, &golden, &mut existing);
+            for stale in existing.keys().filter(|k| !out.contains_key(*k)) {
+                eprintln!("bless {fixture}: removing the stale golden file {stale}");
+                std::fs::remove_file(golden.join(stale)).unwrap();
+            }
+            for (path, contents) in &out {
+                let p = golden.join(path);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(p, contents).unwrap();
+            }
+        }
+        let mut expected = BTreeMap::new();
+        read_tree(&golden, &golden, &mut expected);
+        assert_eq!(
+            out.keys().collect::<Vec<_>>(),
+            expected.keys().collect::<Vec<_>>(),
+            "{fixture}: the set of generated files changed; rerun with COGNATE_GO_BLESS=1 and read the diff"
+        );
+        for (path, contents) in &out {
+            assert_eq!(
+                contents, &expected[path],
+                "{fixture}/{path} differs from the golden file; rerun with COGNATE_GO_BLESS=1 and read the diff"
+            );
+        }
+    }
+}
+
+#[test]
+fn output_is_deterministic() {
+    for fixture in FIXTURES {
+        assert_eq!(outputs(fixture), outputs(fixture), "{fixture}");
+    }
+}
+
+#[test]
+fn every_file_is_lf_and_every_go_file_names_its_package() {
+    for fixture in FIXTURES {
+        for (path, contents) in outputs(fixture) {
+            assert!(!contents.contains('\r'), "{fixture}/{path} has a CR");
+            if path.ends_with(".go") {
+                assert!(
+                    contents.lines().any(|l| l.starts_with("package ")),
+                    "{fixture}/{path} has no package clause"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_report_names_the_laravel_go_target() {
+    let options = options("diff-app");
+    let (facts, db) = cognate_gen::load(&options).expect("load");
+    let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+    let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+    assert_eq!(generated.report.target.id, "laravel-go-0.2");
+    assert_eq!(
+        generated.report.target.laravel_rust,
+        "go.laravel.com v0.2.0"
+    );
+    // No unit keeps a Rust file of Cognate's target.
+    for u in &generated.report.units {
+        if let Some(f) = &u.file {
+            assert!(!f.ends_with(".rs"), "{}: {f}", u.id);
+        }
+    }
+}
+
+/// The generated route check's test (php/php_test.go) carries a copy of the shared connector
+/// vectors' signing parts (an app can't read Cognate's fixtures): it must equal
+/// php/tests/fixtures/connector-vectors.json.
+#[test]
+fn the_replay_shims_header_lists_are_the_shared_vectors() {
+    let template = include_str!("../templates/laravel-go-0.2/php/replay.go");
+    let list = |name: &str| -> Vec<String> {
+        let start = template
+            .find(&format!("{name} = []string{{"))
+            .unwrap_or_else(|| panic!("no {name}"));
+        let rest = &template[start..];
+        let end = rest.find('}').unwrap();
+        rest[..end]
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_owned)
+            .collect()
+    };
+    let path = cognate_dir().join("php/tests/fixtures/connector-vectors.json");
+    let shared: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for (name, family) in [("replayHeaders", "replay"), ("bridgeHeaders", "bridge")] {
+        let expected: Vec<String> = shared["headers"][family]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_ascii_lowercase())
+            .collect();
+        assert_eq!(list(name), expected, "{name}");
+    }
+}
+
+#[test]
+fn the_route_checks_copy_of_the_shared_vectors_is_current() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let copy = template
+        .split_once("const cognateSharedVectors = `")
+        .and_then(|(_, rest)| rest.split_once('`'))
+        .map(|(copy, _)| copy)
+        .expect("the template's cognateSharedVectors");
+    let copy: serde_json::Value = serde_json::from_str(copy).unwrap();
+    let path = cognate_dir().join("php/tests/fixtures/connector-vectors.json");
+    let shared: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let signing = &shared["signing"];
+    assert_eq!(
+        copy,
+        serde_json::json!({
+            "app_key": signing["app_key"],
+            "route_mismatch": signing["directive"]["route_mismatch"],
+            "route_header": signing["route_header"],
+        }),
+        "python3 tools/vectors/generate.py --write"
+    );
+}

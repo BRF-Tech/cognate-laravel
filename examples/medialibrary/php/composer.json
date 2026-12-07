@@ -1,6 +1,6 @@
 {
-    "name": "phrust/example-medialibrary",
-    "description": "Phrust for Laravel: the Laravel PHP side of the spatie/laravel-medialibrary bridge example. Not published.",
+    "name": "cognate/example-medialibrary",
+    "description": "Cognate for Laravel: the Laravel PHP side of the spatie/laravel-medialibrary bridge example. Not published.",
     "type": "project",
     "license": "MIT",
     "repositories": [
@@ -10,14 +10,14 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "brf-tech/phrust": "dev-main"
+                    "brf-tech/cognate-laravel": "dev-main"
                 }
             }
         }
     ],
     "require": {
         "php": "^8.3",
-        "brf-tech/phrust": "dev-main",
+        "brf-tech/cognate-laravel": "dev-main",
         "laravel/framework": "^12.0 || ^13.0",
         "livewire/livewire": "^4.0",
         "spatie/laravel-medialibrary": "^11.0",

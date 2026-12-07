@@ -8,17 +8,17 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
-use Phrust\Bridge\Callback\CallbackTransport;
-use Phrust\Bridge\Queue\BridgeJob;
-use Phrust\Bridge\Queue\JobEnvelope;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Callback\CallbackTransport;
+use Cognate\Bridge\Queue\BridgeJob;
+use Cognate\Bridge\Queue\JobEnvelope;
+use Cognate\Bridge\Signer;
 use Tests\FakeRustApp;
 use Tests\TestCase;
 
 /**
  * Queued calls: `POST queue/dispatch` pushes a signed BridgeJob on the app's own queue (the
  * database driver here); a worker runs it like a call, and the outcome reaches the Rust app as
- * the signed `phrust.job` callback.
+ * the signed `cognate.job` callback.
  */
 class QueueTest extends TestCase
 {
@@ -36,7 +36,7 @@ class QueueTest extends TestCase
         config([
             'queue.default' => 'database',
             'queue.connections.database.retry_after' => 600,
-            'phrust-bridge.callback.url' => 'http://127.0.0.1:8095',
+            'cognate-bridge.callback.url' => 'http://127.0.0.1:8095',
         ]);
         $this->rust = new FakeRustApp((string) config('app.key'));
         $this->app->instance(CallbackTransport::class, $this->rust);
@@ -50,7 +50,7 @@ class QueueTest extends TestCase
         $this->assertSame(1, DB::table('jobs')->count());
         $payload = json_decode((string) DB::table('jobs')->value('payload'), true);
         $this->assertSame(BridgeJob::class.'@call', $payload['job']);
-        $this->assertSame('phrust:diagnostics.increment', $payload['displayName']);
+        $this->assertSame('cognate:diagnostics.increment', $payload['displayName']);
         $this->assertSame(3, $payload['maxTries']);
         $this->assertSame('1,2,4', $payload['backoff']);
         $this->assertGreaterThan(time(), $dispatched['expires_at']);
@@ -59,7 +59,7 @@ class QueueTest extends TestCase
         $this->work();
 
         $this->assertSame(0, DB::table('jobs')->count());
-        [$callback] = $this->rust->bodies('phrust.job');
+        [$callback] = $this->rust->bodies('cognate.job');
         $this->assertTrue($this->rust->received[0]['signed']);
         $this->assertSame('job:'.$dispatched['job'].':completed', $callback['id']);
         $this->assertSame(['job' => $dispatched['job'], 'idempotency_key' => 'key-1-'.$this->run, 'service' => 'diagnostics', 'method' => 'increment', 'context' => [], 'status' => 'completed', 'result' => 1, 'attempts' => 1], $callback['data']);
@@ -89,7 +89,7 @@ class QueueTest extends TestCase
         $this->work();
         $this->work();
 
-        $results = array_column(array_column($this->rust->bodies('phrust.job'), 'data'), 'result');
+        $results = array_column(array_column($this->rust->bodies('cognate.job'), 'data'), 'result');
         $this->assertSame([1, 1], $results, 'the second run reports the first outcome');
         $this->assertSame(2, $this->bridge('POST', 'call', ['service' => 'diagnostics', 'method' => 'increment', 'args' => ['name' => $counter]])->json('result'));
     }
@@ -122,7 +122,7 @@ class QueueTest extends TestCase
 
         $this->work();
 
-        [$callback] = $this->rust->bodies('phrust.job');
+        [$callback] = $this->rust->bodies('cognate.job');
         $this->assertSame('expired', $callback['data']['status']);
         $this->assertSame('job_expired', $callback['data']['error']['code']);
         $this->assertSame('job:job-expired-'.$this->run.':expired', $callback['id']);
@@ -133,10 +133,10 @@ class QueueTest extends TestCase
         $this->dispatch('diagnostics', 'fail', [], 'key-6', ['tries' => 2, 'backoff' => [0]])->assertOk();
 
         $this->work();
-        $this->assertSame([], $this->rust->bodies('phrust.job'), 'released for another try');
+        $this->assertSame([], $this->rust->bodies('cognate.job'), 'released for another try');
         $this->work();
 
-        [$callback] = $this->rust->bodies('phrust.job');
+        [$callback] = $this->rust->bodies('cognate.job');
         $this->assertSame('failed', $callback['data']['status']);
         $this->assertSame('application_error', $callback['data']['error']['code']);
         $this->assertSame(2, $callback['data']['attempts']);
@@ -149,13 +149,13 @@ class QueueTest extends TestCase
         $ada = User::query()->create(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret-password']);
         $this->dispatch('account', 'whoami', [], 'key-7', [], ['id' => $ada->id])->assertOk();
         $this->work();
-        $this->assertSame($ada->id, $this->rust->bodies('phrust.job')[0]['data']['result']);
+        $this->assertSame($ada->id, $this->rust->bodies('cognate.job')[0]['data']['result']);
 
         $this->dispatch('account', 'whoami', [], 'key-8', [], ['id' => $ada->id])->assertOk();
         $ada->delete();
         $this->work();
 
-        $callback = $this->rust->bodies('phrust.job')[1];
+        $callback = $this->rust->bodies('cognate.job')[1];
         $this->assertSame('failed', $callback['data']['status']);
         $this->assertSame('acting_as_not_found', $callback['data']['error']['code']);
         $this->assertArrayNotHasKey('result', $callback['data']);
@@ -175,7 +175,7 @@ class QueueTest extends TestCase
         $row = DB::table('jobs')->first();
         $this->assertSame('bridge', $row->queue);
         $payload = json_decode($row->payload, true);
-        $this->assertSame([5, 300], [$payload['maxTries'], $payload['timeout']], 'capped by phrust-bridge.queue');
+        $this->assertSame([5, 300], [$payload['maxTries'], $payload['timeout']], 'capped by cognate-bridge.queue');
     }
 
     public function test_the_sync_connection_is_refused(): void
@@ -196,7 +196,7 @@ class QueueTest extends TestCase
 
         $this->rust->status = 200;
         $this->work();
-        $bodies = $this->rust->bodies('phrust.job');
+        $bodies = $this->rust->bodies('cognate.job');
         $this->assertCount(2, $bodies);
         $this->assertSame($bodies[0]['id'], $bodies[1]['id'], 'the same callback ID each time');
         $this->assertSame('later', $bodies[1]['data']['result']);

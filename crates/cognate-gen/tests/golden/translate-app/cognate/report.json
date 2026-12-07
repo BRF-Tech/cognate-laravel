@@ -1,0 +1,904 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-02T00:00:00Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 2,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 56,
+    "by_status": {
+      "generated": 51,
+      "partial": 5
+    },
+    "by_kind": {
+      "command": {
+        "generated": 2,
+        "partial": 1
+      },
+      "config": {
+        "partial": 2
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "handler": {
+        "generated": 17
+      },
+      "job": {
+        "generated": 1
+      },
+      "lang": {
+        "generated": 5,
+        "partial": 1
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 2
+      },
+      "policy": {
+        "generated": 1
+      },
+      "route": {
+        "generated": 20
+      },
+      "service": {
+        "generated": 2
+      }
+    }
+  },
+  "routes": {
+    "total": 20,
+    "registered": 20,
+    "complete": 20,
+    "body_only": 0,
+    "stub_categories": {},
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 24,
+    "methods_translated": 22,
+    "expressions_total": 214,
+    "expressions_translated": 202,
+    "methods_forwarded": 1,
+    "expressions_forwarded": 3
+  },
+  "lang": {
+    "locales": [
+      "en",
+      "tr"
+    ],
+    "groups": 3,
+    "lines": 24,
+    "json_lines": 9,
+    "locale": "env('APP_LOCALE', 'en')",
+    "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
+    "uses": 6
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Post",
+      "status": "generated",
+      "file": "src/models/post.rs",
+      "source": "app/Models/Post.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\User",
+      "status": "generated",
+      "file": "src/models/user.rs",
+      "source": "app/Models/User.php",
+      "details": {
+        "fields": 7,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
+      "details": {
+        "tables": 2,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:app",
+      "status": "partial",
+      "reasons": [
+        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+      ],
+      "source": "config/app.php"
+    },
+    {
+      "kind": "config",
+      "id": "config:filesystems",
+      "status": "partial",
+      "reasons": [
+        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+      ],
+      "source": "config/filesystems.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD apples/{count}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:18",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET apples/{count}",
+        "php": "Closure (routes/web.php:18)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD exports/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET exports/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD first/{id}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET first/{id}",
+        "php": "App\\Http\\Controllers\\PostController@first"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD go",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET go",
+        "php": "Closure (routes/web.php:12)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD greet/{name}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET greet/{name}",
+        "php": "Closure (routes/web.php:17)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD hello/{name}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:6",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET hello/{name}",
+        "php": "Closure (routes/web.php:6)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD hi/{who}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:28",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET hi/{who}",
+        "php": "Closure (routes/web.php:28)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD len/{word}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET len/{word}",
+        "php": "Closure (routes/web.php:7)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD livewire-0a1b2c3d/js/{component}.js",
+      "status": "generated",
+      "reasons": [
+        "`livewire-0a1b2c3d/js/{component}.js` is registered by `livewire/livewire` (vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php), which has no Rust counterpart: the request goes to PHP whole"
+      ],
+      "bridged": [
+        {
+          "strategy": "http_forward",
+          "construct": "livewire/livewire",
+          "location": "vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php:23",
+          "how": "forwarded to the PHP app under `/livewire-0a1b2c3d` (cognate::forward_routes)"
+        }
+      ],
+      "file": "src/bridge.rs",
+      "source": "vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php:23",
+      "details": {
+        "body": "forwarded",
+        "diff_key": "GET livewire-0a1b2c3d/js/{component}.js",
+        "php": "Closure"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD nested",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:22",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET nested",
+        "php": "Closure (routes/web.php:22)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD page",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:21",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET page",
+        "php": "Closure (routes/web.php:21)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD posts",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET posts",
+        "php": "App\\Http\\Controllers\\PostController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD posts/stats",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET posts/stats",
+        "php": "App\\Http\\Controllers\\PostController@stats"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD posts/{post}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET posts/{post}",
+        "php": "App\\Http\\Controllers\\PostController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD storage/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD tr/{name}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:23",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET tr/{name}",
+        "php": "Closure (routes/web.php:23)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD up",
+      "status": "generated",
+      "reasons": [
+        "Laravel's health route: the page PHP renders, from Laravel 11-13's `health-up.blade.php` (no vendor/ directory to read the app's)"
+      ],
+      "file": "src/http/handlers/health.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET up"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST livewire-0a1b2c3d/update",
+      "status": "generated",
+      "reasons": [
+        "`Livewire\\Mechanisms\\HandleRequests\\HandleRequests` is a Livewire component: Livewire has no Rust counterpart; the bridge can't render components: the request goes to PHP whole"
+      ],
+      "bridged": [
+        {
+          "strategy": "http_forward",
+          "construct": "livewire/livewire",
+          "how": "forwarded to the PHP app under `/livewire-0a1b2c3d` (cognate::forward_routes)"
+        }
+      ],
+      "file": "src/bridge.rs",
+      "details": {
+        "body": "forwarded",
+        "diff_key": "POST livewire-0a1b2c3d/update",
+        "php": "Livewire\\Mechanisms\\HandleRequests\\HandleRequests@handleUpdate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT exports/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT exports/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT storage/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119)"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PostController@first",
+      "status": "generated",
+      "file": "src/http/handlers/post_controller.rs",
+      "source": "app/Http/Controllers/PostController.php:30",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PostController@index",
+      "status": "generated",
+      "file": "src/http/handlers/post_controller.rs",
+      "source": "app/Http/Controllers/PostController.php:12",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PostController@show",
+      "status": "generated",
+      "file": "src/http/handlers/post_controller.rs",
+      "source": "app/Http/Controllers/PostController.php:17",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PostController@stats",
+      "status": "generated",
+      "file": "src/http/handlers/post_controller.rs",
+      "source": "app/Http/Controllers/PostController.php:22",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:12)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:12",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:17)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:17",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:18)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:18",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:21)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:21",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:22)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:22",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:23)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:23",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:28)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:28",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:6)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:6",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:7)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:7",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ReceiveFile (storage.exports.upload)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `exports` (root `storage/app/exports`, visibility public, from config/filesystems.php): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "disk": "exports",
+        "function": "receive_exports"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ReceiveFile (storage.local.upload)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from config/filesystems.php): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "disk": "local",
+        "function": "receive_local"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ServeFile (storage.exports)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `exports` (root `storage/app/exports`, visibility public, from config/filesystems.php): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "disk": "exports",
+        "function": "serve_exports"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ServeFile (storage.local)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from config/filesystems.php): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "disk": "local",
+        "function": "serve_local"
+      }
+    },
+    {
+      "kind": "job",
+      "id": "job:App\\Jobs\\CheckPostCount",
+      "status": "generated",
+      "file": "src/jobs/check_post_count.rs",
+      "source": "app/Jobs/CheckPostCount.php:9"
+    },
+    {
+      "kind": "command",
+      "id": "command:definitions:load",
+      "status": "partial",
+      "reasons": [
+        "the command fails until its body is translated"
+      ],
+      "gaps": [
+        {
+          "class": "dynamic",
+          "construct": "require (computed path)",
+          "location": "app/Console/Commands/LoadDefinition.php:21",
+          "evidence": "`require $path`: the file to run is chosen at run time"
+        },
+        {
+          "class": "dynamic",
+          "construct": "call_user_func()",
+          "location": "app/Console/Commands/LoadDefinition.php:22",
+          "evidence": "`call_user_func($definition['label'])`: calls a callable chosen at run time"
+        }
+      ],
+      "file": "src/console/load_definition.rs",
+      "source": "app/Console/Commands/LoadDefinition.php:8",
+      "details": {
+        "php": "App\\Console\\Commands\\LoadDefinition"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "command:greet",
+      "status": "generated",
+      "file": "src/console/greet.rs",
+      "source": "app/Console/Commands/Greet.php:7",
+      "details": {
+        "php": "App\\Console\\Commands\\Greet"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "command:posts:count",
+      "status": "generated",
+      "file": "src/console/count_posts.rs",
+      "source": "app/Console/Commands/CountPosts.php:8",
+      "details": {
+        "php": "App\\Console\\Commands\\CountPosts"
+      }
+    },
+    {
+      "kind": "policy",
+      "id": "policy:App\\Policies\\PostPolicy",
+      "status": "generated",
+      "file": "src/policies/post_policy.rs",
+      "source": "app/Policies/PostPolicy.php:8"
+    },
+    {
+      "kind": "lang",
+      "id": "lang:courier::en/mail",
+      "status": "generated",
+      "reasons": [
+        "the app's overrides of the package namespace `courier`: the package's own lines are read by its service provider from its directory, so a key the app doesn't override answers the key itself"
+      ],
+      "file": "src/lang/lines.rs",
+      "source": "lang/vendor/courier/en/mail.php",
+      "details": {
+        "lines": 1,
+        "sources": [
+          "lang/vendor/courier/en/mail.php"
+        ]
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:en.json",
+      "status": "generated",
+      "file": "src/lang/lines.rs",
+      "source": "lang/en.json",
+      "details": {
+        "lines": 3,
+        "sources": [
+          "lang/en.json"
+        ]
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:en/messages",
+      "status": "generated",
+      "file": "src/lang/lines.rs",
+      "source": "lang/en/messages.php",
+      "details": {
+        "lines": 18,
+        "sources": [
+          "lang/en/messages.php"
+        ]
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:settings",
+      "status": "generated",
+      "file": "src/lang/mod.rs",
+      "source": "config/app.php",
+      "details": {
+        "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
+        "locale": "env('APP_LOCALE', 'en')"
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:tr.json",
+      "status": "generated",
+      "file": "src/lang/lines.rs",
+      "source": "lang/tr.json",
+      "details": {
+        "lines": 6,
+        "sources": [
+          "lang/tr.json"
+        ]
+      }
+    },
+    {
+      "kind": "lang",
+      "id": "lang:tr/messages",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "language line computed in PHP (strtoupper())",
+          "location": "lang/tr/messages.php:11",
+          "evidence": "`computed` isn't a literal: language files are read as data; the key is left out, so it answers the key itself"
+        }
+      ],
+      "file": "src/lang/lines.rs",
+      "source": "lang/tr/messages.php",
+      "details": {
+        "lines": 5,
+        "sources": [
+          "lang/tr/messages.php"
+        ]
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\Reports\\Label",
+      "status": "generated",
+      "file": "src/services/services_reports.rs",
+      "source": "app/Services/Reports/Label.php:8",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\Reports\\Tally",
+      "status": "generated",
+      "reasons": [
+        "only forwarded routes reach this class: its third-party constructs run in PHP (http_forward)"
+      ],
+      "bridged": [
+        {
+          "strategy": "http_forward",
+          "construct": "App\\Services\\Reports\\Tally",
+          "location": "app/Services/Reports/Tally.php:10",
+          "how": "only code that forwarded routes run names `App\\Services\\Reports\\Tally` (app/Livewire/StatsPanel.php): its untranslated methods run in the PHP app with those pages"
+        }
+      ],
+      "file": "src/services/services_reports.rs",
+      "source": "app/Services/Reports/Tally.php:10",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 3,
+        "forwarded_only": {
+          "users": [
+            "app/Livewire/StatsPanel.php"
+          ],
+          "methods_forwarded": 1,
+          "gaps_dropped": 1
+        },
+        "methods": 3,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "dynamic",
+      "construct": "call_user_func()",
+      "count": 1,
+      "first": "app/Console/Commands/LoadDefinition.php:22"
+    },
+    {
+      "class": "dynamic",
+      "construct": "require (computed path)",
+      "count": 1,
+      "first": "app/Console/Commands/LoadDefinition.php:21"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "language line computed in PHP (strtoupper())",
+      "count": 1,
+      "first": "lang/tr/messages.php:11"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {
+      "http_forward": 3
+    },
+    "by_package": {
+      "http_forward": {
+        "App\\Services\\Reports\\Tally": 1,
+        "livewire/livewire": 2
+      }
+    },
+    "wired": {
+      "http_forward": 3
+    },
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "known_differences": [
+    {
+      "what": "an extra Set-Cookie app_rust_session that PHP doesn't send",
+      "path": "cookie/app_rust_session",
+      "diff": "ignored",
+      "why": "the target's own framework session (laravel-rust's StartSession), kept apart from PHP's session by design; PHP's session cookie and XSRF-TOKEN are sent (src/php_session.rs) and compared, through the named cookie rules only"
+    },
+    {
+      "what": "every Set-Cookie spells its attribute names and SameSite's value in another case, and orders its attributes another way: `SameSite=Lax; Path=/; Max-Age=7200; Expires=...` where PHP writes `expires=...; Max-Age=7200; path=/; samesite=lax`",
+      "path": "cookie/*",
+      "diff": "normalised: cookie-attr-case, cookie-attr-order",
+      "why": "laravel-rust's EncryptCookies parses each Set-Cookie and writes it again through the cookie crate (laravel-rust-http 0.1.5 src/cookie/mod.rs:115-151: parse_set_cookie at :124, set_value at :141, to_header at :143; laravel-rust-core 0.1.5 src/cookie/mod.rs:49-51; the order is cookie 0.18.3 src/lib.rs:1198-1236). Browsers read both the same (RFC 6265bis 5.6, 5.6.7); `cargo cognate diff` compares them under the named rules cookie-attr-case and cookie-attr-order and prints how many headers each changed"
+    }
+  ],
+  "warnings": [
+    "vendor/laravel/framework/src/Illuminate/Translation/lang isn't there (no vendor/): Laravel's own language lines (auth, pagination, passwords, validation) aren't in the generated tables",
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

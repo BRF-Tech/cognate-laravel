@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
-use Phrust\Bridge\Connector\RoutingTable;
-use Phrust\Bridge\Schema\Canonical;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Connector\RoutingTable;
+use Cognate\Bridge\Schema\Canonical;
+use Cognate\Bridge\Signer;
 use Tests\TestCase;
 
 /**
@@ -30,7 +30,7 @@ class ConnectorForwardTest extends TestCase
         parent::setUp();
         self::$ran = 0;
         RoutingTable::flush();
-        $this->dir = sys_get_temp_dir().'/phrust-connector-'.bin2hex(random_bytes(4));
+        $this->dir = sys_get_temp_dir().'/cognate-connector-'.bin2hex(random_bytes(4));
         mkdir($this->dir);
         Route::middleware('web')->group(function (): void {
             Route::get('/connector/a', static function () {
@@ -66,8 +66,8 @@ class ConnectorForwardTest extends TestCase
         }
         $table = json_decode((string) json_encode([
             'format' => 'cognate.routes/1', 'version' => $version, 'issued_at' => '2026-12-06T12:00:00Z',
-            'generator' => ['name' => 'phrust-gen', 'version' => '0.0.1'], 'target' => 'rust',
-            'apps' => ['php' => ['via' => 'forward', 'url' => 'unix:///run/php.sock', 'prefix' => '_phrust'],
+            'generator' => ['name' => 'cognate-gen', 'version' => '0.0.1'], 'target' => 'rust',
+            'apps' => ['php' => ['via' => 'forward', 'url' => 'unix:///run/php.sock', 'prefix' => '_cognate-bridge'],
                 'rust' => ['via' => 'upstream', 'url' => 'http://127.0.0.1:8081', 'audience' => 'laravel-rust']],
             'prefixes' => [], 'routes' => $routes, 'unmatched' => 'php',
         ], JSON_THROW_ON_ERROR), false);
@@ -100,7 +100,7 @@ class ConnectorForwardTest extends TestCase
         $header = (string) $response->headers->get('X-Cognate-Directive');
         $signature = (string) $response->headers->get('X-Cognate-Directive-Signature');
         $this->assertSame(Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::directivePayload($nonce, 409, $header)), $signature);
-        $this->assertSame(Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::forwardResponsePayload($nonce, 409)), $response->headers->get('X-Phrust-Signature'));
+        $this->assertSame(Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::forwardResponsePayload($nonce, 409)), $response->headers->get('X-Cognate-Bridge-Signature'));
 
         return json_decode((string) base64_decode(strtr($header, '-_', '+/')), true, 4, JSON_THROW_ON_ERROR);
     }
@@ -108,7 +108,7 @@ class ConnectorForwardTest extends TestCase
     public function test_a_routed_forward_reaches_the_route_the_table_names(): void
     {
         $table = $this->table(['GET|HEAD connector/a' => 'php', 'GET|HEAD connector/b' => 'php']);
-        config(['phrust-bridge.connector.table' => $table[0]]);
+        config(['cognate-bridge.connector.table' => $table[0]]);
 
         $this->routed('/connector/a', $table, ['route' => 'GET|HEAD connector/a'])->assertOk()->assertSee('a');
         $this->assertSame(1, self::$ran);
@@ -117,7 +117,7 @@ class ConnectorForwardTest extends TestCase
     public function test_a_route_php_matches_differently_is_refused_before_its_handler_runs(): void
     {
         $table = $this->table(['GET|HEAD connector/a' => 'php', 'GET|HEAD connector/b' => 'php']);
-        config(['phrust-bridge.connector.table' => $table[0]]);
+        config(['cognate-bridge.connector.table' => $table[0]]);
 
         $directive = $this->directive($this->routed('/connector/a', $table, ['route' => 'GET|HEAD connector/b'], $nonce), $nonce);
         $this->assertSame(['code' => 'route_mismatch', 'expected' => 'GET|HEAD connector/b', 'kind' => 'error', 'matched' => 'GET|HEAD connector/a', 'v' => 1], $directive);
@@ -133,12 +133,12 @@ class ConnectorForwardTest extends TestCase
         $this->assertSame('table_unknown', $this->directive($this->routed('/connector/a', $table, ['route' => 'GET|HEAD connector/a'], $nonce), $nonce)['code']);
 
         $other = $this->table(['GET|HEAD connector/a' => 'php'], 2);
-        config(['phrust-bridge.connector.table' => $other[0]]);
+        config(['cognate-bridge.connector.table' => $other[0]]);
         $this->assertSame('table_unknown', $this->directive($this->routed('/connector/a', $table, ['route' => 'GET|HEAD connector/a'], $nonce), $nonce)['code']);
 
         // Signed under another APP_KEY: never loaded.
         $forged = $this->table(['GET|HEAD connector/a' => 'php'], 3, 'base64:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=');
-        config(['phrust-bridge.connector.table' => $forged[0]]);
+        config(['cognate-bridge.connector.table' => $forged[0]]);
         $this->assertSame('table_unknown', $this->directive($this->routed('/connector/a', $forged, ['route' => 'GET|HEAD connector/a'], $nonce), $nonce)['code']);
         $this->assertSame(0, self::$ran);
     }
@@ -147,7 +147,7 @@ class ConnectorForwardTest extends TestCase
     {
         $old = $this->table(['GET|HEAD connector/a' => 'php'], 1);
         $new = $this->table(['GET|HEAD connector/a' => 'php', 'GET|HEAD connector/b' => 'php'], 2);
-        config(['phrust-bridge.connector.table' => $new[0], 'phrust-bridge.connector.previous_table' => $old[0]]);
+        config(['cognate-bridge.connector.table' => $new[0], 'cognate-bridge.connector.previous_table' => $old[0]]);
 
         $this->routed('/connector/a', $old, ['route' => 'GET|HEAD connector/a'])->assertOk();
         $this->routed('/connector/b', $new, ['route' => 'GET|HEAD connector/b'])->assertOk();
@@ -156,7 +156,7 @@ class ConnectorForwardTest extends TestCase
     public function test_a_route_the_table_doesnt_give_php_is_refused(): void
     {
         $table = $this->table(['GET|HEAD connector/a' => 'rust']);
-        config(['phrust-bridge.connector.table' => $table[0]]);
+        config(['cognate-bridge.connector.table' => $table[0]]);
 
         $directive = $this->directive($this->routed('/connector/a', $table, ['route' => 'GET|HEAD connector/a'], $nonce), $nonce);
         $this->assertSame(['code' => 'route_not_php', 'expected' => 'GET|HEAD connector/a', 'kind' => 'error', 'v' => 1], $directive);
@@ -167,7 +167,7 @@ class ConnectorForwardTest extends TestCase
     public function test_a_fallback_is_php_s_without_the_prefix_list(): void
     {
         $table = $this->table(['GET|HEAD connector/a' => 'rust']);
-        config(['phrust-bridge.connector.table' => $table[0], 'phrust-bridge.forward.prefixes' => []]);
+        config(['cognate-bridge.connector.table' => $table[0], 'cognate-bridge.forward.prefixes' => []]);
 
         foreach (['unmatched', 'approx', 'prefix', 'reroute:flash_pending'] as $fallback) {
             $this->routed('/connector/a', $table, ['fallback' => $fallback])->assertOk();
@@ -181,7 +181,7 @@ class ConnectorForwardTest extends TestCase
     public function test_routing_fields_without_a_table_or_with_bad_values_are_refused(): void
     {
         $table = $this->table(['GET|HEAD connector/a' => 'php']);
-        config(['phrust-bridge.connector.table' => $table[0], 'phrust-bridge.forward.prefixes' => ['/connector']]);
+        config(['cognate-bridge.connector.table' => $table[0], 'cognate-bridge.forward.prefixes' => ['/connector']]);
 
         $this->forward('GET', '/connector/a', ['route' => 'GET|HEAD connector/a'])->assertStatus(400);
         $this->forward('GET', '/connector/a', ['fallback' => 'unmatched'])->assertStatus(400);

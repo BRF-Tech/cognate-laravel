@@ -2,7 +2,7 @@
 
 // stancl/tenancy for the example: one SQLite database per tenant (database/tenant_<id>.sqlite),
 // switched by the database bootstrapper only. The bridge's `tenant` context
-// (Phrust\Bridge\Context\StanclTenancy) initializes a tenant around each call that names it.
+// (Cognate\Bridge\Context\StanclTenancy) initializes a tenant around each call that names it.
 
 return [
     'tenant_model' => App\Models\Tenant::class,

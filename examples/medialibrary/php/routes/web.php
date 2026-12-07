@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // A minimal login, so the example's tests can log in to the PHP app and then ask the Rust app
-// who they are (PhpUser -> POST /_phrust/auth/user).
+// who they are (PhpUser -> POST /_cognate-bridge/auth/user).
 
 Route::get('/login', fn () => response(
     '<form method="post" action="/login">'
@@ -39,7 +39,7 @@ Route::post('/logout', function (Request $request) {
 Route::get('/whoami', fn () => response()->json(['user' => Auth::id()]))->middleware('auth.session');
 
 // http_forward: routes a PHP package would own (a Filament panel, Livewire, Horizon's dashboard).
-// The Rust app forwards /panel and Livewire's endpoints here whole (config/phrust-bridge.php,
+// The Rust app forwards /panel and Livewire's endpoints here whole (config/cognate-bridge.php,
 // `forward.prefixes`), and they run through the `web` group like any request: session, CSRF, auth.
 Route::prefix('panel')->group(function () {
     Route::get('/counter', fn () => view('counter-page'));
@@ -53,7 +53,7 @@ Route::prefix('panel')->group(function () {
         'host' => $request->getHttpHost(),
         'url' => $request->fullUrl(),
         'query' => $request->query('q'),
-        'phrust_headers' => array_values(array_filter(array_keys($request->headers->all()), fn ($name) => str_starts_with($name, 'x-phrust'))),
+        'cognate_headers' => array_values(array_filter(array_keys($request->headers->all()), fn ($name) => str_starts_with($name, 'x-cognate'))),
     ]));
 
     Route::get('/private', fn () => response()->json(['user' => Auth::id()]))->middleware('auth');
@@ -88,7 +88,7 @@ Route::prefix('panel')->group(function () {
 
     // 32 MiB, streamed: more than the bridge's call limit, so it must not be buffered.
     Route::get('/download', fn () => response()->stream(function (): void {
-        $block = str_repeat('phrust-forward-', 4096);
+        $block = str_repeat('cognate-forward-', 4096);
         $left = 32 * 1024 * 1024;
         while ($left > 0) {
             $chunk = substr($block, 0, min(strlen($block), $left));
@@ -103,7 +103,7 @@ Route::prefix('panel')->group(function () {
     // queues the Rust app's callback (a synchronous one would be re-entry). GET, so the example's
     // tests need no CSRF token for it.
     Route::get('/posts/{post}/image', function (App\Models\Post $post) {
-        $path = tempnam(sys_get_temp_dir(), 'phrust-image-').'.png';
+        $path = tempnam(sys_get_temp_dir(), 'cognate-image-').'.png';
         $image = imagecreatetruecolor(64, 48);
         imagefilledrectangle($image, 0, 0, 63, 47, (int) imagecolorallocate($image, 40, 120, 200));
         imagepng($image, $path);
@@ -115,8 +115,8 @@ Route::prefix('panel')->group(function () {
     // A synchronous callback from inside a forwarded request: refused (re-entry).
     Route::get('/callback-now', function () {
         try {
-            Phrust\Bridge\Callback\RustCallback::send('example.ping', ['from' => 'a forwarded request']);
-        } catch (Phrust\Bridge\Callback\ReentryRefused $e) {
+            Cognate\Bridge\Callback\RustCallback::send('example.ping', ['from' => 'a forwarded request']);
+        } catch (Cognate\Bridge\Callback\ReentryRefused $e) {
             return response()->json(['refused' => true], 409);
         }
 

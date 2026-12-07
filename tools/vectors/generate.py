@@ -23,6 +23,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BRIDGE_FILE = "php/tests/fixtures/bridge-vectors.json"
 CONNECTOR_FILE = "php/tests/fixtures/connector-vectors.json"
 
+# The project's HTTP headers by who sends them. A replay guard (the generated apps' shims, the
+# connector's replay intake, PHP's ActAs) acts on the replay and the bridge headers only, never
+# on the connector's own: every suite checks its list against these.
+HEADERS = {
+    "replay": ["X-Cognate-Replay-Config", "X-Cognate-Replay-Now", "X-Cognate-Replay-Http-Fakes", "X-Cognate-Replay-Act-As", "X-Cognate-Replay-Acting-As", "X-Cognate-Replay-Reconnect", "X-Cognate-Replay-Token", "X-Cognate-Replay-Diff-Error", "X-Cognate-Replay-Debug"],
+    "bridge": ["X-Cognate-Bridge-Signature", "X-Cognate-Bridge-Nonce", "X-Cognate-Bridge-Timestamp", "X-Cognate-Bridge-Forward", "X-Cognate-Bridge-Download", "X-Cognate-Bridge-Schema", "X-Cognate-Bridge-Callback-Id"],
+    "connector": ["X-Cognate-Route", "X-Cognate-Nonce", "X-Cognate-Replayable", "X-Cognate-Directive", "X-Cognate-Directive-Signature", "X-Cognate-Served-By"],
+}
+
 # Public test values, never real keys: APP_KEY is the bytes 0x00..0x1f, the previous key the bytes
 # 0x20..0x3f.
 APP_KEY = "base64:" + base64.b64encode(bytes(range(0x00, 0x20))).decode()
@@ -76,32 +85,32 @@ def route_header(route_id):
 # The bridge's payloads (docs/bridge.md, "Signing").
 
 
-def request_payload(method, endpoint, body, context="phrust-bridge/v1"):
+def request_payload(method, endpoint, body, context="cognate-bridge/v1"):
     return "\n".join([context, method.upper(), endpoint, TIMESTAMP, NONCE, sha256_hex(body)])
 
 
-def response_payload(status, body, context="phrust-bridge/v1/response"):
+def response_payload(status, body, context="cognate-bridge/v1/response"):
     return "\n".join([context, NONCE, str(status), sha256_hex(body)])
 
 
 def forward_payload(method, target, envelope):
-    return "\n".join(["phrust-bridge/v1/forward", method.upper(), target, TIMESTAMP, NONCE, sha256_hex(envelope)])
+    return "\n".join(["cognate-bridge/v1/forward", method.upper(), target, TIMESTAMP, NONCE, sha256_hex(envelope)])
 
 
 def forward_response_payload(status):
-    return "\n".join(["phrust-bridge/v1/forward-response", NONCE, str(status)])
+    return "\n".join(["cognate-bridge/v1/forward-response", NONCE, str(status)])
 
 
 def download_payload(status, meta, body):
-    return "\n".join(["phrust-bridge/v1/download", NONCE, str(status), sha256_hex(meta), sha256_hex(body)])
+    return "\n".join(["cognate-bridge/v1/download", NONCE, str(status), sha256_hex(meta), sha256_hex(body)])
 
 
 def callback_payload(endpoint, body):
-    return request_payload("POST", endpoint, body, context="phrust-bridge/v1/callback")
+    return request_payload("POST", endpoint, body, context="cognate-bridge/v1/callback")
 
 
 def callback_response_payload(status, body):
-    return response_payload(status, body, context="phrust-bridge/v1/callback-response")
+    return response_payload(status, body, context="cognate-bridge/v1/callback-response")
 
 
 # bridge-vectors.json
@@ -110,7 +119,7 @@ def callback_response_payload(status, body):
 def bridge():
     """php/tests/fixtures/bridge-vectors.json: the bridge's signatures under the derived key, and
     the same payloads under each peer audience's key."""
-    key = derive(APP_KEY, "phrust-bridge/v1")
+    key = derive(APP_KEY, "cognate-bridge/v1")
     request = {"method": "post", "endpoint": "call", "body": '{"service":"media","method":"add","args":{}}'}
     response = {"status": 200, "body": '{"ok":true,"result":null}'}
     envelope_json = canonical({"context": {}, "for": "203.0.113.9", "host": "app.example.com", "length": None, "proto": "https"})
@@ -158,8 +167,8 @@ def bridge():
             "Go host receives it). A key of one audience signs nothing for another, nor for PHP's derived_key."
         ),
         "contexts": {
-            "laravel-go": "phrust-bridge/v1/peer/laravel-go",
-            "laravel-rust": "phrust-bridge/v1/peer/laravel-rust",
+            "laravel-go": "cognate-bridge/v1/peer/laravel-go",
+            "laravel-rust": "cognate-bridge/v1/peer/laravel-rust",
         },
         "call": {"method": "post", "endpoint": "call", "body": call_body},
     }
@@ -180,10 +189,10 @@ def bridge():
 
     document = {
         "description": (
-            "The bridge's signing test vectors (protocol phrust.bridge/1, docs/bridge.md \"Signing\"). Every "
+            "The bridge's signing test vectors (protocol cognate.bridge/1, docs/bridge.md \"Signing\"). Every "
             "implementation of the protocol must produce exactly these values: the PHP suite "
             "(examples/medialibrary/php/tests/Feature/SignerVectorTest.php), the Rust suite "
-            "(crates/phrust/src/protocol.rs) and the Go suite (go/bridge/protocol_test.go) read this file. "
+            "(crates/cognate/src/protocol.rs) and the Go suite (go/bridge/protocol_test.go) read this file. "
             "app_key is a public test value (bytes 0x00..0x1f), never a real key."
         ),
         "app_key": APP_KEY,
@@ -214,12 +223,12 @@ def connector():
     router rules, each `route` checked against Laravel's own router by the PHP suite."""
     table = {
         "format": "cognate.routes/1",
-        "generator": {"name": "phrust-gen", "version": "0.0.1"},
+        "generator": {"name": "cognate-gen", "version": "0.0.1"},
         "target": "rust",
         "version": 7,
         "issued_at": "2026-12-06T12:00:00Z",
         "apps": {
-            "php": {"via": "forward", "url": "unix:///run/php/app.sock", "prefix": "_phrust"},
+            "php": {"via": "forward", "url": "unix:///run/php/app.sock", "prefix": "_cognate-bridge"},
             "rust": {"via": "upstream", "url": "http://127.0.0.1:8081", "health": "/up", "audience": "laravel-rust"},
         },
         "prefixes": [{"prefix": "/admin", "owner": "php"}, {"prefix": "{livewire}", "owner": "php"}],
@@ -257,9 +266,9 @@ def connector():
     def mismatch(expected, matched):
         return {"code": "route_mismatch", "expected": expected, "kind": "error", "matched": matched, "v": 1}
 
-    rust_key = derive(APP_KEY, "phrust-bridge/v1/peer/laravel-rust")
-    go_key = derive(APP_KEY, "phrust-bridge/v1/peer/laravel-go")
-    bridge_key = derive(APP_KEY, "phrust-bridge/v1")
+    rust_key = derive(APP_KEY, "cognate-bridge/v1/peer/laravel-rust")
+    go_key = derive(APP_KEY, "cognate-bridge/v1/peer/laravel-go")
+    bridge_key = derive(APP_KEY, "cognate-bridge/v1")
     signing = {
         "app_key": APP_KEY,
         "previous_app_key": PREVIOUS_KEY,
@@ -446,19 +455,20 @@ def connector():
     ]
 
     document = {
-        "description": "The connector's shared test vectors (docs/connector.md). `signing`: the routing table's and the directives' signatures, computed with an implementation independent of the three suites. `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks last) and requests; `route` is the route Laravel 13's router matches (null: none, 404 or 405; absent: PHP refuses the request or reads it in a way no table can, so only the connector's answer is given), checked by the PHP suite against Laravel's router (also as a route:cache collection); `compiled` is what the table compiler writes for a route, checked by the Rust suite; `connector` is the connector's decision with every route owned by the generated app (a route ID, or php:<fallback>), checked by the Go suite. A route marked `shared` has a method, domain and URI another route has: the compiler marks both approximate.",
+        "description": "The connector's shared test vectors (docs/connector.md). `signing`: the routing table's and the directives' signatures, computed with an implementation independent of the three suites. `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks last) and requests; `route` is the route Laravel 13's router matches (null: none, 404 or 405; absent: PHP refuses the request or reads it in a way no table can, so only the connector's answer is given), checked by the PHP suite against Laravel's router (also as a route:cache collection); `compiled` is what the table compiler writes for a route, checked by the Rust suite; `connector` is the connector's decision with every route owned by the generated app (a route ID, or php:<fallback>), checked by the Go suite. A route marked `shared` has a method, domain and URI another route has: the compiler marks both approximate. `headers`: the project's HTTP headers by family, `replay` (the differential test's harness), `bridge` (the bridge's signing and transport) and `connector` (the connector's own); a replay guard acts on the first two only, checked by every suite.",
         "signing": signing,
         "matching": {"routes": routes, "requests": requests},
+        "headers": HEADERS,
     }
     return json.dumps(document, ensure_ascii=False, indent=4) + "\n"
 
 
 # A generated app can't read these files, so the tests of its route check carry a copy of the
 # signing parts it implements (app_key, directive.route_mismatch, route_header), written here
-# into the templates between these markers. phrust-gen's and phgo-gen's tests check it too.
+# into the templates between these markers. cognate-gen's and cognate-go-gen's tests check it too.
 TEMPLATE_COPIES = [
-    ("crates/phrust-gen/templates/laravel-rust-0.1/cognate.rs", 'const SHARED_VECTORS: &str = r#"', '"#;'),
-    ("crates/phgo-gen/templates/laravel-go-0.2/php/php_test.go", "const cognateSharedVectors = `", "`"),
+    ("crates/cognate-gen/templates/laravel-rust-0.1/route_check.rs", 'const SHARED_VECTORS: &str = r#"', '"#;'),
+    ("crates/cognate-go-gen/templates/laravel-go-0.2/php/php_test.go", "const cognateSharedVectors = `", "`"),
 ]
 
 

@@ -1,9 +1,0 @@
-{
-    "name": "phrust/events-fixture",
-    "description": "A tiny Laravel app's sources for the generator's v0.8 tests: try/catch around a service that throws PHP's and the app's exceptions, an exception a helper builds from computed values, an app event whose listeners php-facts recorded (one found twice), and a loop over a value object's array. Never installed or run.",
-    "autoload": {
-        "psr-4": {
-            "App\\": "app/"
-        }
-    }
-}

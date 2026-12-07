@@ -1,0 +1,9 @@
+{
+    "name": "cognate/services-fixture",
+    "description": "A tiny app's service classes for the generator's service translation and equivalence tests. Never installed.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

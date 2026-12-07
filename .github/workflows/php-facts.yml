@@ -1,6 +1,6 @@
 name: php-facts
 
-# The auditor's PHP side: vendor/bin/phrust-facts on the fixture app, compared with the golden
+# The auditor's PHP side: vendor/bin/cognate-facts on the fixture app, compared with the golden
 # file, plus the level-max equivalence check. See docs/php-facts.md.
 
 on:
@@ -46,17 +46,17 @@ jobs:
       - run: composer validate --strict --no-check-publish --working-dir=php/tests/fixtures/app
       - name: Lint
         run: |
-          php -l php/bin/phrust-facts
+          php -l php/bin/cognate-facts
           find php/src php/tests -name '*.php' -not -path '*/fixtures/*' -print0 | xargs -0 -n1 php -l
       - name: Tests (unit checks, golden fixture, level max)
         run: php php/tests/run.php
         env:
-          PHRUST_TEST_WORK_DIR: ${{ runner.temp }}/phrust-facts-test
+          COGNATE_TEST_WORK_DIR: ${{ runner.temp }}/cognate-facts-test
       - name: Upload the facts on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: php-facts-${{ matrix.php }}
           path: |
-            ${{ runner.temp }}/phrust-facts-test-out/
+            ${{ runner.temp }}/cognate-facts-test-out/
           if-no-files-found: ignore

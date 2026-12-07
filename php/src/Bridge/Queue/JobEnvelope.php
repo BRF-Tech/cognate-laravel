@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Queue;
+namespace Cognate\Bridge\Queue;
 
-use Phrust\Bridge\Responder;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Responder;
+use Cognate\Bridge\Signer;
 
 /**
  * A queued call, as the job carries it: `{"envelope": "<JSON text>", "signature": "<hex>"}`.
  * The PHP app signs the envelope when it pushes the job (Signer::jobPayload, context
- * `phrust-bridge/v1/job`) and the worker checks the signature before it runs anything, so a
+ * `cognate-bridge/v1/job`) and the worker checks the signature before it runs anything, so a
  * row or a list entry written into the queue's storage by anyone without APP_KEY never becomes
  * a bridge call. The envelope has no nonce and no 30-second window: a job may wait for hours
  * (delay, backoff, retries). Its own `expires_at` bounds it instead, and the job ID and the

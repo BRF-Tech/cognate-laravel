@@ -1,0 +1,9 @@
+{
+    "name": "cognate/garden-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.12 tests: a community garden that lays out its beds back from today, with Carbon's month and day arithmetic, loops that skip and stop, and numbers PHP computes. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

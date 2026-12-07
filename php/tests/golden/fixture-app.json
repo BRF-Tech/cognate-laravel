@@ -1,7 +1,7 @@
 {
-    "schema": "phrust.php-facts/1",
+    "schema": "cognate.php-facts/1",
     "generator": {
-        "package": "brf-tech/phrust",
+        "package": "brf-tech/cognate-laravel",
         "version": "0.0.1",
         "phpstan": "2.3.7",
         "larastan": "3.15.0",
@@ -1915,7 +1915,7 @@
             "env_values_blanked": 2,
             "vendor": "installed",
             "composer_require": [
-                "brf-tech/phrust:0.0.1"
+                "brf-tech/cognate-laravel:0.0.1"
             ],
             "with_all_dependencies": [],
             "dropped_repositories": []

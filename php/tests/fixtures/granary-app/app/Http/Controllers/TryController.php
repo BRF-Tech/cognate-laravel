@@ -12,7 +12,7 @@ use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
-/** try/catch in the shapes Phrust translates: every catch returns or throws. */
+/** try/catch in the shapes Cognate translates: every catch returns or throws. */
 class TryController
 {
     /** The exact class; a variable the block declares is read after it. */

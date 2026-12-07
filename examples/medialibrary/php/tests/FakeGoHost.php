@@ -2,8 +2,8 @@
 
 namespace Tests;
 
-use Phrust\Bridge\Peer\PeerTransport;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Peer\PeerTransport;
+use Cognate\Bridge\Signer;
 
 /**
  * A stand-in for a Go package host (bridge.Host) as a PeerTransport: it checks each call's
@@ -52,7 +52,7 @@ final class FakeGoHost implements PeerTransport
     public function file(string $bytes, string $name, string $type, ?string $signedBytes = null, ?int $length = null): self
     {
         $meta = rtrim(strtr(base64_encode((string) json_encode(['length' => $length ?? strlen($bytes), 'name' => $name, 'type' => $type])), '+/', '-_'), '=');
-        $this->answers[] = ['status' => 200, 'body' => $bytes, 'sign' => 'download', 'headers' => ['x-phrust-download' => $meta, 'content-type' => 'application/octet-stream'], 'signed_bytes' => $signedBytes ?? $bytes];
+        $this->answers[] = ['status' => 200, 'body' => $bytes, 'sign' => 'download', 'headers' => ['x-cognate-bridge-download' => $meta, 'content-type' => 'application/octet-stream'], 'signed_bytes' => $signedBytes ?? $bytes];
 
         return $this;
     }
@@ -68,7 +68,7 @@ final class FakeGoHost implements PeerTransport
     public function post(string $url, ?string $socket, array $headers, string $body, float $timeout): array
     {
         $key = Signer::peerKey($this->appKey, Signer::AUDIENCE_GO);
-        $payload = Signer::requestPayload('POST', 'call', $headers['X-Phrust-Timestamp'], $headers['X-Phrust-Nonce'], $body);
+        $payload = Signer::requestPayload('POST', 'call', $headers['X-Cognate-Bridge-Timestamp'], $headers['X-Cognate-Bridge-Nonce'], $body);
         $this->received[] = [
             'url' => $url,
             'socket' => $socket,
@@ -76,20 +76,20 @@ final class FakeGoHost implements PeerTransport
             'body' => json_decode($body, true),
             'raw' => $body,
             'timeout' => $timeout,
-            'signed' => hash_equals(Signer::sign($key, $payload), $headers['X-Phrust-Signature']),
-            'php_key' => hash_equals(Signer::sign(Signer::deriveKey($this->appKey), $payload), $headers['X-Phrust-Signature']),
+            'signed' => hash_equals(Signer::sign($key, $payload), $headers['X-Cognate-Bridge-Signature']),
+            'php_key' => hash_equals(Signer::sign(Signer::deriveKey($this->appKey), $payload), $headers['X-Cognate-Bridge-Signature']),
         ];
         $answer = array_shift($this->answers) ?? ['status' => 500, 'body' => '{"ok":false,"error":{"code":"internal_error","message":"no answer queued"}}', 'sign' => 'peer', 'headers' => []];
-        $nonce = $headers['X-Phrust-Nonce'];
+        $nonce = $headers['X-Cognate-Bridge-Nonce'];
         $answerHeaders = $answer['headers'];
         $signing = match ($answer['sign']) {
             'other' => Signer::peerKey($this->appKey, Signer::AUDIENCE_RUST),
             default => $key,
         };
         if ($answer['sign'] === 'download') {
-            $answerHeaders['x-phrust-signature'] = Signer::sign($key, Signer::downloadPayload($nonce, 200, $answerHeaders['x-phrust-download'], hash('sha256', $answer['signed_bytes'])));
+            $answerHeaders['x-cognate-bridge-signature'] = Signer::sign($key, Signer::downloadPayload($nonce, 200, $answerHeaders['x-cognate-bridge-download'], hash('sha256', $answer['signed_bytes'])));
         } elseif ($answer['sign'] !== 'none') {
-            $answerHeaders['x-phrust-signature'] = Signer::sign($signing, Signer::responsePayload($nonce, $answer['status'], $answer['body']));
+            $answerHeaders['x-cognate-bridge-signature'] = Signer::sign($signing, Signer::responsePayload($nonce, $answer['status'], $answer['body']));
         }
 
         return ['status' => $answer['status'], 'headers' => $answerHeaders, 'body' => $answer['body']];

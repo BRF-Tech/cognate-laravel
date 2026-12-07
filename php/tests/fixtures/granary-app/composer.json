@@ -1,6 +1,6 @@
 {
-    "name": "phrust/granary-fixture-app",
-    "description": "Phrust for Laravel: a small hand-written Laravel app of a seed granary (PostgreSQL) for try/catch in a handler: the exact class, a parent class and the exception's message, catches tried in order, one catch for two classes, an exception no catch takes, the caught exception thrown again, another thrown from the catch, abort() caught as an HttpException, the database's error and any Throwable. Its feature tests are the differential test's recording; the generators' golden fixture `granary-app` reads it too. Not published.",
+    "name": "cognate/granary-fixture-app",
+    "description": "Cognate for Laravel: a small hand-written Laravel app of a seed granary (PostgreSQL) for try/catch in a handler: the exact class, a parent class and the exception's message, catches tried in order, one catch for two classes, an exception no catch takes, the caught exception thrown again, another thrown from the catch, abort() caught as an HttpException, the database's error and any Throwable. Its feature tests are the differential test's recording; the generators' golden fixture `granary-app` reads it too. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

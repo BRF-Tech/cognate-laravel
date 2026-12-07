@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 use BackedEnum;
 use DateTimeInterface;
@@ -13,12 +13,12 @@ use ReflectionObject;
 use ReflectionProperty;
 
 /**
- * Package events the Rust app wants to hear about, from `phrust-bridge.callback.events`:
+ * Package events the Rust app wants to hear about, from `cognate-bridge.callback.events`:
  *
  *     'events' => [
  *         Spatie\MediaLibrary\Conversions\Events\ConversionHasBeenCompletedEvent::class => [
  *             'name' => 'media.converted',
- *             'payload' => Phrust\Bridge\Callback\Payloads\MediaConversion::class,
+ *             'payload' => Cognate\Bridge\Callback\Payloads\MediaConversion::class,
  *         ],
  *         App\Events\InvoicePaid::class => 'invoice.paid',   // the default payload
  *     ],
@@ -43,7 +43,7 @@ final class EventCallbacks
             $name = is_array($definition) ? ($definition['name'] ?? null) : $definition;
             $payload = is_array($definition) ? ($definition['payload'] ?? null) : null;
             if (! is_string($name) || ! CallbackClient::validName($name)) {
-                throw new \InvalidArgumentException("phrust-bridge.callback.events: `{$event}` needs a callback name.");
+                throw new \InvalidArgumentException("cognate-bridge.callback.events: `{$event}` needs a callback name.");
             }
             $events->listen($event, static function (object $fired) use ($app, $name, $payload): void {
                 $data = is_string($payload)

@@ -1,6 +1,6 @@
 {
-    "name": "phrust/observatory-fixture-app",
-    "description": "Phrust for Laravel: a small hand-written Laravel app for F11, PHP's session cookie and XSRF-TOKEN on every web response and PHP's CSRF check, for the web pages the generated Rust app answers (PostgreSQL). Its feature tests are the differential test's recording; the generator's golden fixture `observatory-app` reads it too. Not published.",
+    "name": "cognate/observatory-fixture-app",
+    "description": "Cognate for Laravel: a small hand-written Laravel app for PHP's session cookie and XSRF-TOKEN on every web response and PHP's CSRF check, for the web pages the generated Rust app answers (PostgreSQL). Its feature tests are the differential test's recording; the generator's golden fixture `observatory-app` reads it too. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

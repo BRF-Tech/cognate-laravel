@@ -2,31 +2,32 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 use Closure;
 use Throwable;
 
 /**
- * The replay shim: lets `cargo phrust diff` replay a recorded request as the user the test
+ * The replay shim: lets `cargo cognate diff` replay a recorded request as the user the test
  * acted as, at the clock time the test saw.
  *
- *  - `X-Phrust-Act-As: <guard>:<id>` sets that user on the guard (like actingAs(): the guard
+ *  - `X-Cognate-Replay-Act-As: <guard>:<id>` sets that user on the guard (like actingAs(): the guard
  *    also becomes the default one). The user is loaded through the guard's user provider.
- *  - `X-Phrust-Now: <ISO 8601>` freezes Carbon's clock for the request.
- *  - `X-Phrust-Config: <JSON object>` applies the config keys the recorded test changed before
+ *  - `X-Cognate-Replay-Now: <ISO 8601>` freezes Carbon's clock for the request.
+ *  - `X-Cognate-Replay-Config: <JSON object>` applies the config keys the recorded test changed before
  *    the request (`config([...])`), for this request only, with this copy's storage and base
  *    path in place of the `{storage_path}` and `{base_path}` tokens: a secret key, or an absolute
  *    path (the recording carries the app's own paths only as tokens), refuses the request.
- *  - `X-Phrust-Http-Fakes: <base64 JSON list>` answers the request's HTTP client calls with what
+ *  - `X-Cognate-Replay-Http-Fakes: <base64 JSON list>` answers the request's HTTP client calls with what
  *    the recording faked for them, in order (`Http::fake()`); any other call is refused
  *    (`Http::preventStrayRequests()`).
- *  - `X-Phrust-Replay-Token` must carry the token of this copy's `.phrust-diff-replay` marker.
+ *  - `X-Cognate-Replay-Token` must carry the token of this copy's `.cognate-diff-replay` marker.
  *
  * DiffServiceProvider registers this middleware only in a replay copy (see ReplayGuard for
- * the process checks); here every request that carries any `X-Phrust-*` header must also pass
+ * the process checks); here every request that carries a replay or bridge header
+ * (ReplayGuard::REPLAY_HEADERS, BRIDGE_HEADERS; never the connector's own) must also pass
  * the request checks (loopback peer, no forwarding header, the token), or it is answered 403
- * with `X-Phrust-Diff-Error` and never reaches the app. The `X-Phrust-*` headers are removed
+ * with `X-Cognate-Replay-Diff-Error` and never reaches the app. Those headers are removed
  * before the app sees the request.
  */
 final class ActAs
@@ -49,7 +50,7 @@ final class ActAs
     {
         $ours = [];
         foreach (array_keys($request->headers->all()) as $name) {
-            if (str_starts_with(strtolower((string) $name), 'x-phrust-')) {
+            if (ReplayGuard::isReplayHeader((string) $name)) {
                 $ours[] = strtolower((string) $name);
             }
         }
@@ -89,7 +90,7 @@ final class ActAs
         if (is_string($httpFakes) && $httpFakes !== '') {
             $fakes = ReplayGuard::decodeHttpFakes($httpFakes);
             if ($fakes === null) {
-                return self::refuse('X-Phrust-Http-Fakes is not base64 of a JSON list');
+                return self::refuse('X-Cognate-Replay-Http-Fakes is not base64 of a JSON list');
             }
         }
         self::fakeHttp($fakes);
@@ -98,7 +99,7 @@ final class ActAs
             try {
                 $time = \Illuminate\Support\Carbon::parse($now);
             } catch (Throwable) {
-                return self::refuse('X-Phrust-Now is not a date: '.$now);
+                return self::refuse('X-Cognate-Replay-Now is not a date: '.$now);
             }
             \Illuminate\Support\Carbon::setTestNow($time);
             if (class_exists(\Carbon\CarbonImmutable::class)) {
@@ -117,7 +118,7 @@ final class ActAs
     }
 
     /**
-     * A request to the bridge's own endpoints (`/_phrust/call`, ...): its `X-Phrust-*` headers
+     * A request to the bridge's own endpoints (`/_cognate-bridge/call`, ...): its replay and bridge headers
      * are the bridge's signature, which the bridge checks itself. A forwarded request never gets
      * here as one: ForwardedRequests runs first and hands on the browser's request, with the
      * replay headers the Rust app signed into its envelope.
@@ -126,23 +127,23 @@ final class ActAs
      */
     private static function isBridgeEndpoint($request): bool
     {
-        if (! config('phrust-bridge.enabled')) {
+        if (! config('cognate-bridge.enabled')) {
             return false;
         }
-        $base = '/'.trim((string) config('phrust-bridge.prefix', '_phrust'), '/');
+        $base = '/'.trim((string) config('cognate-bridge.prefix', '_cognate-bridge'), '/');
         $path = $request->getPathInfo();
         if ($path !== $base && ! str_starts_with($path, $base.'/')) {
             return false;
         }
 
-        return $request->headers->has('X-Phrust-Signature') && ! $request->headers->has(ReplayGuard::ACT_AS_HEADER);
+        return $request->headers->has('X-Cognate-Bridge-Signature') && ! $request->headers->has(ReplayGuard::ACT_AS_HEADER);
     }
 
     private static function actAs(string $value): ?string
     {
         $parsed = ReplayGuard::parseActAs($value);
         if ($parsed === null) {
-            return 'X-Phrust-Act-As must be <guard>:<id>';
+            return 'X-Cognate-Replay-Act-As must be <guard>:<id>';
         }
         [$name, $id] = $parsed;
         $guards = (array) config('auth.guards', []);
@@ -207,6 +208,6 @@ final class ActAs
 
     private static function refuse(string $reason): mixed
     {
-        return response()->json(['error' => 'phrust-diff replay refused: '.$reason], 403, [ReplayGuard::ERROR_HEADER => $reason]);
+        return response()->json(['error' => 'cognate-diff replay refused: '.$reason], 403, [ReplayGuard::ERROR_HEADER => $reason]);
     }
 }

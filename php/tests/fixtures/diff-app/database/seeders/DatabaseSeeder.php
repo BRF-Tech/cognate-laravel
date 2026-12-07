@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * What `phrust-diff smoke` seeds before its requests: a user (the web guard's first user) and a
+ * What `cognate-diff smoke` seeds before its requests: a user (the web guard's first user) and a
  * note, whose key fills the `{note}` parameter of a route no test reaches.
  */
 class DatabaseSeeder extends Seeder

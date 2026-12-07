@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * Runs in a phrust-diff work copy of the app, with PHRUST_DIFF_RECORD set (see
- * `phrust-diff record --smoke` and `phrust-diff smoke`): sends a request to every route that no
+ * Runs in a cognate-diff work copy of the app, with COGNATE_DIFF_RECORD set (see
+ * `cognate-diff record --smoke` and `cognate-diff smoke`): sends a request to every route that no
  * recorded request reached, as a guest and as each guard's first user (the user with the
  * smallest key), through the app's HTTP kernel, the way a feature test does. The recording
  * middleware records each one like a test's request, marked `source: smoke`.
@@ -47,7 +47,7 @@ declare(strict_types=1);
  *
  * A fresh application serves every request, as each test gets its own. Outgoing HTTP is refused
  * (`Http::preventStrayRequests()`); mail, broadcasting and queues come from the isolated
- * environment `phrust-diff` sets.
+ * environment `cognate-diff` sets.
  */
 
 define('LARAVEL_START', microtime(true));
@@ -312,7 +312,7 @@ $parameterValues = static function ($app, Illuminate\Routing\Route $route) use (
         foreach ($plain as $name) {
             if (isset($byRoute[$name])) {
                 $lookups[$name] = array_values(array_filter(
-                    Phrust\Diff\SmokeSource::lookups($function, $byRoute[$name]),
+                    Cognate\Diff\SmokeSource::lookups($function, $byRoute[$name]),
                     static fn (array $l): bool => class_exists($l['class']) && is_subclass_of($l['class'], Illuminate\Database\Eloquent\Model::class),
                 ));
             }
@@ -373,8 +373,8 @@ $servedDisk = static function (Illuminate\Routing\Route $route): ?array {
     return [$m[1], ($m[2] ?? '') === '.upload'];
 };
 // The file a served disk's smoke requests write and read, and its content.
-$smokeFile = 'phrust-smoke/smoke.txt';
-$smokeContent = "phrust-diff smoke file\n";
+$smokeFile = 'cognate-smoke/smoke.txt';
+$smokeContent = "cognate-diff smoke file\n";
 $expires = new DateTimeImmutable('2100-01-01 00:00:00 UTC');
 $relative = static function (string $url): string {
     $parts = parse_url($url);
@@ -434,7 +434,7 @@ foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
         [$values, $problems] = $parameterValues($app, $route);
         [$filled, $reason] = isset($problems['*'])
             ? [null, $problems['*']]
-            : Phrust\Diff\SmokePath::build($uri, $values, array_filter((array) $route->wheres, 'is_string'), $problems);
+            : Cognate\Diff\SmokePath::build($uri, $values, array_filter((array) $route->wheres, 'is_string'), $problems);
         if ($filled === null) {
             $other = array_values(array_diff($problems, [$reason]));
             $errors[] = 'route '.$key.': no smoke request: '.$reason.($other !== [] ? ' ('.implode('; ', $other).')' : '');
@@ -516,7 +516,7 @@ $rulesOf = static function (object $validator): array {
     $rules = [];
     $read = static function ($rule): array {
         if (is_string($rule)) {
-            return [Phrust\Diff\SmokeInput::parse($rule)];
+            return [Cognate\Diff\SmokeInput::parse($rule)];
         }
         if ($rule instanceof Illuminate\Validation\Rules\Enum) {
             $get = static fn (string $property): mixed => (fn () => $this->{$property} ?? null)->call($rule);
@@ -546,7 +546,7 @@ $rulesOf = static function (object $validator): array {
         if (is_object($rule) && ! $rule instanceof Closure && method_exists($rule, '__toString')) {
             $text = (string) $rule;
 
-            return $text === '' ? [] : array_map(static fn (string $r): array => Phrust\Diff\SmokeInput::parse($r), explode('|', $text));
+            return $text === '' ? [] : array_map(static fn (string $r): array => Cognate\Diff\SmokeInput::parse($r), explode('|', $text));
         }
 
         return [['Custom', [is_object($rule) ? $rule::class : gettype($rule)]]];
@@ -582,8 +582,8 @@ $host = parse_url((string) config('app.url', 'http://localhost'), PHP_URL_HOST) 
 $send = static function (array $target, array $who, ?array $input) use ($boot, $host): array {
     $as = $who['guard'] === null ? 'guest' : $who['guard'].':'.$who['id'];
     $method = $target['method'];
-    Phrust\Diff\TestContext::start('smoke: '.$method.' '.strtok($target['path'], '?').' as '.$as.($input !== null ? ' (input from the validation rules)' : ''), null);
-    Phrust\Diff\TestContext::$source = 'smoke';
+    Cognate\Diff\TestContext::start('smoke: '.$method.' '.strtok($target['path'], '?').' as '.$as.($input !== null ? ' (input from the validation rules)' : ''), null);
+    Cognate\Diff\TestContext::$source = 'smoke';
     $row = ['route' => $target['key'], 'as' => $as, 'method' => $method, 'status' => null];
     if ($input !== null) {
         $row['input'] = true;
@@ -592,7 +592,7 @@ $send = static function (array $target, array $who, ?array $input) use ($boot, $
     $tx = null;
     try {
         [$app, $kernel] = $boot();
-        $tx = Phrust\Diff\SmokeTransactions::begin($app);
+        $tx = Cognate\Diff\SmokeTransactions::begin($app);
         if ($who['guard'] !== null) {
             $user = $who['class']::query()->find($who['id']);
             $app['auth']->guard($who['guard'])->setUser($user);
@@ -629,7 +629,7 @@ $send = static function (array $target, array $who, ?array $input) use ($boot, $
                 $row['rollback'] = $tx->problems;
             }
         }
-        Phrust\Diff\TestContext::$source = null;
+        Cognate\Diff\TestContext::$source = null;
     }
 
     return [$row, $exception];
@@ -646,7 +646,7 @@ foreach ($targets as $target) {
         // The validator rejected the request: again, with input its rules accept.
         try {
             $rules = $rulesOf($exception->validator);
-            [$input, $problems, $notes] = Phrust\Diff\SmokeInput::build($rules, $lookup, $target['json'] && $target['method'] !== 'GET');
+            [$input, $problems, $notes] = Cognate\Diff\SmokeInput::build($rules, $lookup, $target['json'] && $target['method'] !== 'GET');
         } catch (Throwable $e) {
             [$input, $problems, $notes] = [null, [$failure($e)], []];
         }

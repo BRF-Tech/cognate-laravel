@@ -5,7 +5,7 @@ composer.lock
 .phpunit.result.cache
 .env
 .env.*
-!crates/phgo-gen/tests/golden/**/.env.example
+!crates/cognate-go-gen/tests/golden/**/.env.example
 .claude/worktrees/
 .claude/settings.local.json
 .idea/

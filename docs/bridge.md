@@ -1,15 +1,15 @@
 # The PHP bridge (v0.3 preview)
 
-> **Status: preview.** The protocol (`phrust.bridge/1`), the PHP package's `Phrust\Bridge`
-> namespace and the `phrust` crate's API can still change before 1.0. Nothing is released yet: on
-> crates.io, `phrust` and `cargo-phrust` hold only 0.0.1 name reservations, and nothing is on
+> **Status: preview.** The protocol (`cognate.bridge/1`), the PHP package's `Cognate\Bridge`
+> namespace and the `cognate` crate's API can still change before 1.0. Nothing is released yet: on
+> crates.io, `cognate` and `cargo-cognate` hold only 0.0.1 name reservations, and nothing is on
 > Packagist.
 
 The bridge lets a Laravel Rust app use native PHP Composer packages, such as
 [spatie/laravel-medialibrary](https://github.com/spatie/laravel-medialibrary), Filament, Livewire
 or stancl/tenancy, without porting them. The PHP app keeps running as it is. Its methods marked
 `#[Expose]` become callable over a signed, local-only HTTP endpoint, and
-`cargo phrust bridge generate` writes typed Rust clients for them. On top of that, every package
+`cargo cognate bridge generate` writes typed Rust clients for them. On top of that, every package
 the Rust side has no counterpart for gets one of [three strategies](#every-package-from-rust-three-strategies):
 its calls go through generated adapters (`adapter_call`), its routes are forwarded whole
 (`http_forward`), and its tenant decides where calls run (`tenant_context`). Calls run as the
@@ -20,7 +20,7 @@ to PHP's own queue (`BridgeJob`), and PHP can call the Rust app back (signed cal
 ```
 Laravel Rust app                                     Laravel PHP app (FrankenPHP, Octane, php-fpm, artisan serve)
 ┌──────────────────────────────┐   Unix socket or    ┌──────────────────────────────────────────┐
-│ route                        │   loopback HTTP/1.1  │ /_phrust/* (BridgeServiceProvider)       │
+│ route                        │   loopback HTTP/1.1  │ /_cognate-bridge/* (BridgeServiceProvider)       │
 │  └ php::media(&bridge).add() │ ───────────────────▶ │  VerifyBridgeRequest: transport, size,   │
 │     └ HttpBridge (signed)    │   HMAC-SHA256        │    signature, replay                     │
 │ PhpUser extractor ───────────┼───────────────────▶ │  ServiceRegistry: #[Expose] allow list   │
@@ -46,10 +46,10 @@ worker is the app itself, with the package's routes added.
 - [What can cross the bridge](#what-can-cross-the-bridge)
 - [The logged-in PHP user: `PhpUser`](#the-logged-in-php-user-phpuser)
 - [Writing the PHP session: `session_write`](#writing-the-php-session-session_write)
-- [PHP's session on the web routes: `session/touch` (F11)](#phps-session-on-the-web-routes-sessiontouch-f11)
+- [PHP's session on the web routes: `session/touch`](#phps-session-on-the-web-routes-sessiontouch)
 - [Guardrails: timeouts, concurrency, retries, idempotency](#guardrails)
 - [Security model](#security-model)
-- [Protocol `phrust.bridge/1`](#protocol-phrustbridge1)
+- [Protocol `cognate.bridge/1`](#protocol-cognatebridge1)
 - [Planned](#planned)
 - [Limitations](#limitations)
 - [How it is tested](#how-it-is-tested)
@@ -62,11 +62,11 @@ with medialibrary and a Laravel Rust app that attaches files through it.
 ### PHP side
 
 1. Require the package. While it is unpublished, use a path or VCS repository for
-   `brf-tech/phrust`. Laravel discovers `Phrust\Bridge\BridgeServiceProvider`.
+   `brf-tech/cognate-laravel`. Laravel discovers `Cognate\Bridge\BridgeServiceProvider`.
 2. Mark what Rust may call:
 
    ```php
-   use Phrust\Bridge\Expose;
+   use Cognate\Bridge\Expose;
 
    #[Expose('media')]
    final class MediaService
@@ -83,17 +83,17 @@ with medialibrary and a Laravel Rust app that attaches files through it.
    }
    ```
 
-3. Publish the config with `php artisan vendor:publish --tag=phrust-bridge-config`, list the class
+3. Publish the config with `php artisan vendor:publish --tag=cognate-bridge-config`, list the class
    in `services`, and turn the bridge on:
 
    ```dotenv
-   PHRUST_BRIDGE_ENABLED=true
-   PHRUST_BRIDGE_CACHE_STORE=file   # nonces and Idempotency-Key results; must persist (file, database, redis)
+   COGNATE_BRIDGE_ENABLED=true
+   COGNATE_BRIDGE_CACHE_STORE=file   # nonces and Idempotency-Key results; must persist (file, database, redis)
    ```
 
 4. Give every exposed model a morph alias (`Relation::enforceMorphMap([...])`). Models cross as
    `{"type": alias, "id": key}`, never as a PHP class name.
-5. Check the schema: `php artisan phrust:schema`. It fails, naming the parameter, when a
+5. Check the schema: `php artisan cognate:schema`. It fails, naming the parameter, when a
    signature can't cross the bridge.
 
 Serve the app on a Unix socket (preferred) or on loopback:
@@ -121,14 +121,14 @@ forwarding headers, so the proxy in front must not add `X-Forwarded-For` to them
 
 ```toml
 [dependencies]
-phrust = { git = "https://github.com/brf-tech/phrust" }   # unpublished preview
+cognate = { git = "https://github.com/brf-tech/cognate-laravel" }   # unpublished preview
 ```
 
 ```rust
-mod php; // generated: cargo phrust bridge generate --schema schema.json --out src/php
+mod php; // generated: cargo cognate bridge generate --schema schema.json --out src/php
 
 use laravel::container::Inject;
-use phrust::{PhpBridge, PhpBridgeServiceProvider, PhpUser};
+use cognate::{PhpBridge, PhpBridgeServiceProvider, PhpUser};
 
 let app = laravel::Application::configure()
     .with_providers(|providers| {
@@ -149,38 +149,38 @@ async fn attach(bridge: Inject<dyn PhpBridge>, user: PhpUser) -> laravel::Result
 ```dotenv
 APP_KEY=base64:...                          # the PHP app's APP_KEY: it derives the signing key
 SESSION_COOKIE=myapp_rust_session           # must differ from the PHP app's
-PHRUST_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
+COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 ```
 
 | Variable | Default | |
 |---|---|---|
-| `PHRUST_BRIDGE_URL` | none | `unix:///path.sock`, or `http://host:port[/base]` (no https: the bridge stays on a socket or a private network) |
-| `PHRUST_BRIDGE_PREFIX` | `_phrust` | must match the PHP side's `phrust-bridge.prefix` |
-| `PHRUST_BRIDGE_HOST` | `localhost` | the `Host` header over a Unix socket |
-| `PHRUST_BRIDGE_TIMEOUT` | `10` | seconds per call, end to end |
-| `PHRUST_BRIDGE_QUEUE_TIMEOUT` | `5` | seconds a call may wait for a free slot |
-| `PHRUST_BRIDGE_MAX_CONCURRENCY` | `8` | calls in flight at once |
-| `PHRUST_BRIDGE_RETRIES` | `2` | retries of idempotent calls |
-| `PHRUST_BRIDGE_MAX_RESPONSE` | `16777216` | bytes |
-| `PHRUST_BRIDGE_SESSION_COOKIE` | from `/health` | the PHP app's session cookie name |
-| `PHRUST_BRIDGE_GUARD` | PHP's first guard | the guard `PhpUser` asks about |
-| `PHRUST_BRIDGE_BOOT_CHECK` | `true` | check `/health` when the app boots |
-| `PHRUST_BRIDGE_POOL` | `true` | keep connections to PHP open and reuse them (HTTP/1.1 keep-alive) |
-| `PHRUST_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout |
-| `PHRUST_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP (`http_forward`) |
-| `PHRUST_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body |
-| `PHRUST_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight, bodies included |
-| `PHRUST_BRIDGE_CALLBACK_ALLOW` | `loopback` | who may send callbacks: `loopback` (always), `unix` (no peer address), CIDRs |
-| `PHRUST_BRIDGE_CALLBACK_MAX_BODY` | `1048576` | bytes of a callback's body |
+| `COGNATE_BRIDGE_URL` | none | `unix:///path.sock`, or `http://host:port[/base]` (no https: the bridge stays on a socket or a private network) |
+| `COGNATE_BRIDGE_PREFIX` | `_cognate-bridge` | must match the PHP side's `cognate-bridge.prefix` |
+| `COGNATE_BRIDGE_HOST` | `localhost` | the `Host` header over a Unix socket |
+| `COGNATE_BRIDGE_TIMEOUT` | `10` | seconds per call, end to end |
+| `COGNATE_BRIDGE_QUEUE_TIMEOUT` | `5` | seconds a call may wait for a free slot |
+| `COGNATE_BRIDGE_MAX_CONCURRENCY` | `8` | calls in flight at once |
+| `COGNATE_BRIDGE_RETRIES` | `2` | retries of idempotent calls |
+| `COGNATE_BRIDGE_MAX_RESPONSE` | `16777216` | bytes |
+| `COGNATE_BRIDGE_SESSION_COOKIE` | from `/health` | the PHP app's session cookie name |
+| `COGNATE_BRIDGE_GUARD` | PHP's first guard | the guard `PhpUser` asks about |
+| `COGNATE_BRIDGE_BOOT_CHECK` | `true` | check `/health` when the app boots |
+| `COGNATE_BRIDGE_POOL` | `true` | keep connections to PHP open and reuse them (HTTP/1.1 keep-alive) |
+| `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout |
+| `COGNATE_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP (`http_forward`) |
+| `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body |
+| `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight, bodies included |
+| `COGNATE_BRIDGE_CALLBACK_ALLOW` | `loopback` | who may send callbacks: `loopback` (always), `unix` (no peer address), CIDRs |
+| `COGNATE_BRIDGE_CALLBACK_MAX_BODY` | `1048576` | bytes of a callback's body |
 
-When the app boots, `PhpBridgeServiceProvider` reads `GET /_phrust/health`. It stops the app
+When the app boots, `PhpBridgeServiceProvider` reads `GET /_cognate-bridge/health`. It stops the app
 when the PHP side speaks another protocol, its schema digest isn't the generated
-`SCHEMA_DIGEST`, `PHRUST_BRIDGE_TIMEOUT` isn't shorter than PHP's `max_execution_time`, or both
+`SCHEMA_DIGEST`, `COGNATE_BRIDGE_TIMEOUT` isn't shorter than PHP's `max_execution_time`, or both
 apps use the same session cookie name. When PHP can't be reached yet, the app boots with a
 warning. Calls then fail with `502` until PHP is up, and PHP still refuses calls from clients of
 another schema (`409 schema_mismatch`), because every generated call sends its digest.
 
-A failed call is a `phrust::BridgeError`. In a route, `?` turns it into a `laravel::Error` with
+A failed call is a `cognate::BridgeError`. In a route, `?` turns it into a `laravel::Error` with
 no PHP message in the page. Its status is `500` when the PHP method threw
 (`BridgeError::Application`, `application_error`), as if it had thrown in the Rust app, and
 `502` when PHP refused the call or no usable answer arrived ([bridge-peers.md](bridge-peers.md#decided),
@@ -190,13 +190,13 @@ decision 3; a PHP method that threw was `502` before). The app can map it to ano
 ### Generating clients
 
 ```sh
-php artisan phrust:schema --output schema.json
-cargo phrust bridge generate --schema schema.json --out src/php
-cargo phrust bridge generate --schema schema.json --out src/php --check   # in CI: fail when stale
+php artisan cognate:schema --output schema.json
+cargo cognate bridge generate --schema schema.json --out src/php
+cargo cognate bridge generate --schema schema.json --out src/php --check   # in CI: fail when stale
 ```
 
 The same command writes the clients of a package host's schema (a Laravel Go app that serves Go
-packages, `--lang rust` or `--lang php`), and `cargo phrust bridge adapters --host go` writes that
+packages, `--lang rust` or `--lang php`), and `cargo cognate bridge adapters --host go` writes that
 host's adapters: see [bridge-peers.md](bridge-peers.md#calling-a-package-host).
 
 `--schema` also takes the running app's URL (`unix:///...` or `http://...`); then `APP_KEY` must
@@ -220,43 +220,43 @@ clash in Rust.
 
 The bridge's main promise: a Composer package with no Rust counterpart still works from the Rust
 app. The PHP app keeps running the package; Rust asks it to do the work and gets plain data back.
-`cargo phrust generate` marks every package use it can't translate with one of three strategies,
+`cargo cognate generate` marks every package use it can't translate with one of three strategies,
 and the bridge implements each:
 
 | Strategy | When | What crosses | PHP side | Rust side |
 |---|---|---|---|---|
-| [`adapter_call`](#adapter_call-package-calls-in-a-handler) | A handler body calls a package API: `$post->addMedia($file)->toMediaCollection('photos')`, `tenancy()->initialize($t)`, `Cashier::...` | Plain data, through `POST call` | A generated adapter class with `#[Expose]` methods, one per call | The typed client `cargo phrust bridge generate` writes for it |
-| [`http_forward`](#http_forward-routes-a-package-owns) | A package owns the route: Filament, Livewire, Horizon's dashboard, Scramble, Boost, ... | The whole HTTP request and response, streamed | `ForwardedRequests`, before routing; the app's own middleware (session, auth, CSRF) runs | `phrust::forward_routes` / `phrust::forward_to_php` |
+| [`adapter_call`](#adapter_call-package-calls-in-a-handler) | A handler body calls a package API: `$post->addMedia($file)->toMediaCollection('photos')`, `tenancy()->initialize($t)`, `Cashier::...` | Plain data, through `POST call` | A generated adapter class with `#[Expose]` methods, one per call | The typed client `cargo cognate bridge generate` writes for it |
+| [`http_forward`](#http_forward-routes-a-package-owns) | A package owns the route: Filament, Livewire, Horizon's dashboard, Scramble, Boost, ... | The whole HTTP request and response, streamed | `ForwardedRequests`, before routing; the app's own middleware (session, auth, CSRF) runs | `cognate::forward_routes` / `cognate::forward_to_php` |
 | [`tenant_context`](#tenant_context-php-decides-the-tenant) | PHP decides the tenant (stancl/tenancy by domain, API key, launch token) | A context ID, then calls and forwards in it | A `ContextInitializer` (stancl adapter included) around every call that names the context | `resolve_context`, `in_context`, `context_connection` |
 
-### What the generator writes (the contract for `cargo phrust generate`)
+### What the generator writes (the contract for `cargo cognate generate`)
 
-- **`adapter_call`**: one entry per package call in `phrust/bridge-adapters.json`
-  ([format below](#the-adapter-manifest-phrustbridge-adapters1)). Generators v0.7 write it for a
+- **`adapter_call`**: one entry per package call in `cognate/bridge-adapters.json`
+  ([format below](#the-adapter-manifest-cognatebridge-adapters1)). Generators v0.7 write it for a
   package method called on a model in a handler, on routes without a session
   ([generate.md](generate.md#the-bridge-adapter_call)), and the handler calls the adapter with the
   untyped `PhpBridge::call` and named arguments (`crate::bridge::call`), so the generated crate
   compiles before the PHP side exists. Hand-written code takes the typed client
-  (`php::<service>(&*bridge).<method>(...)`) after `cargo phrust bridge adapters`,
-  `php artisan phrust:schema` and `cargo phrust bridge generate`; CI checks all three with
+  (`php::<service>(&*bridge).<method>(...)`) after `cargo cognate bridge adapters`,
+  `php artisan cognate:schema` and `cargo cognate bridge generate`; CI checks all three with
   `--check`. Since v0.3 an entry can say `"acting_as": "required"` (the
   handler passes its `PhpUser`), take an `upload` (the request's file) and return a `download`
   (the handler returns `download.into_response()`); [the (b) table](#what-a-package-call-needs-from-the-bridge-the-generators-b-constructs)
   says which construct gets which.
 - **`http_forward`** (written since generators v0.3, [generate.md](generate.md#the-bridge-http_forward)):
   the route prefixes the package owns (from `route:list`: the URI before its first parameter, cut
-  at a segment boundary), written to both lists: `PHRUST_BRIDGE_FORWARD` (Rust, comma-separated,
-  and in code through `PhpBridgeServiceProvider::forwarding`) and `phrust-bridge.forward.prefixes`
-  (PHP). The Rust router gets `phrust::forward_routes(route, &prefixes)` outside the `web` group.
+  at a segment boundary), written to both lists: `COGNATE_BRIDGE_FORWARD` (Rust, comma-separated,
+  and in code through `PhpBridgeServiceProvider::forwarding`) and `cognate-bridge.forward.prefixes`
+  (PHP). The Rust router gets `cognate::forward_routes(route, &prefixes)` outside the `web` group.
   A prefix must match whole segments: `/admin` covers `/admin` and `/admin/users`, never
   `/administrator`. A prefix ending in `$` is one exact path (`/$`: the home page alone). Never
   write `/` unless the whole app stays in PHP.
 - **`tenant_context`** (classified, not written yet: the middleware that resolves the tenant is the
-  app's own, and middleware bodies aren't translated yet): `phrust-bridge.contexts` gets `'tenant' => StanclTenancy::class` (or the
+  app's own, and middleware bodies aren't translated yet): `cognate-bridge.contexts` gets `'tenant' => StanclTenancy::class` (or the
   app's initializer), and every handler of a tenant route resolves the tenant the way the PHP
   route's middleware did (`domain` for `InitializeTenancyByDomain`, a `ContextResolver` for an API
   key or a token), then calls through `bridge.in_context(&tenant)`. Tenant models' own queries in
-  Rust go through `phrust::context_connection` (PostgreSQL schema per tenant).
+  Rust go through `cognate::context_connection` (PostgreSQL schema per tenant).
 
 Nothing is ever open by default: the PHP side exposes only listed classes and only `#[Expose]`
 methods, forwards only listed prefixes, and knows only listed contexts. `anyone` isn't a default
@@ -267,22 +267,22 @@ unless it names a user (`acting_as`, from the request's `PhpUser`).
 
 The generator can't translate `$post->addMedia($request->file('photo'))->toMediaCollection('photos')`
 into Rust, because medialibrary has no Rust counterpart. It writes the call into the manifest
-instead; `cargo phrust bridge adapters` turns the manifest into PHP classes, one per adapter, whose
+instead; `cargo cognate bridge adapters` turns the manifest into PHP classes, one per adapter, whose
 `#[Expose]` methods make exactly those calls:
 
 ```sh
-cargo phrust bridge adapters --manifest phrust/bridge-adapters.json --out app/Phrust/Adapters
-php artisan phrust:schema --output schema.json
-cargo phrust bridge generate --schema schema.json --out src/php
+cargo cognate bridge adapters --manifest cognate/bridge-adapters.json --out app/Cognate/Adapters
+php artisan cognate:schema --output schema.json
+cargo cognate bridge generate --schema schema.json --out src/php
 # in CI, each with --check
 ```
 
 ```php
-// config/phrust-bridge.php
+// config/cognate-bridge.php
 'services' => [
-    ...require app_path('Phrust/Adapters/services.php'),   // written by `bridge adapters`
+    ...require app_path('Cognate/Adapters/services.php'),   // written by `bridge adapters`
 ],
-'inbox' => storage_path('app/phrust-inbox'),                // for inbox_file parameters
+'inbox' => storage_path('app/cognate-inbox'),                // for inbox_file parameters
 ```
 
 ```rust
@@ -292,15 +292,15 @@ let media = php::medialibrary(&*bridge)
 ```
 
 The working example is the medialibrary example's
-[`phrust/bridge-adapters.json`](../examples/medialibrary/phrust/bridge-adapters.json) and its
-generated [`app/Phrust/Adapters`](../examples/medialibrary/php/app/Phrust/Adapters).
+[`cognate/bridge-adapters.json`](../examples/medialibrary/cognate/bridge-adapters.json) and its
+generated [`app/Cognate/Adapters`](../examples/medialibrary/php/app/Cognate/Adapters).
 
-#### The adapter manifest (`phrust.bridge-adapters/1`)
+#### The adapter manifest (`cognate.bridge-adapters/1`)
 
 ```json
 {
-  "format": "phrust.bridge-adapters/1",
-  "namespace": "App\\Phrust\\Adapters",
+  "format": "cognate.bridge-adapters/1",
+  "namespace": "App\\Cognate\\Adapters",
   "adapters": [
     {
       "service": "medialibrary",
@@ -343,8 +343,8 @@ generated [`app/Phrust/Adapters`](../examples/medialibrary/php/app/Phrust/Adapte
 
 | Key | Rules |
 |---|---|
-| `format` | `phrust.bridge-adapters/1` |
-| `namespace` | A PHP namespace: identifiers joined by `\`, no reserved word. The files go to `--out`, one per class (PSR-4: `App\Phrust\Adapters` → `app/Phrust/Adapters`). |
+| `format` | `cognate.bridge-adapters/1` |
+| `namespace` | A PHP namespace: identifiers joined by `\`, no reserved word. The files go to `--out`, one per class (PSR-4: `App\Cognate\Adapters` → `app/Cognate/Adapters`). |
 | `adapters[].service` | The bridge service name: `[a-z][a-z0-9_]{0,63}`, unique. The Rust client is `php::<service>(...)`. |
 | `adapters[].class` | The adapter class: an identifier starting with an uppercase letter. |
 | `adapters[].package`, `.description` | Optional; documentation only. |
@@ -353,13 +353,13 @@ generated [`app/Phrust/Adapters`](../examples/medialibrary/php/app/Phrust/Adapte
 | `methods[].idempotent` | Optional, default `false`. `true` only for calls that are safe to repeat (reads): the client retries them. |
 | `methods[].acting_as` | Optional: `required` (the call must name a user, `#[Expose(actingAs: 'required')]`; the Rust client takes `.acting_as(&user)`) or `optional` (the default: as the user the call names, or as a guest). Write `required` when the original call depended on `auth()->user()`, a gate or a policy. |
 | `methods[].params[]` | `{name, type, default?}`, in call order. A parameter with a default can't come before one without. |
-| `params[].type` | `int`, `float`, `string`, `bool`, `?` before any of them; `list<T>` and `array<string, T>` of those scalars; a fully qualified class (a model with a morph alias, a backed enum, a data class: whatever the bridge can carry, checked by `phrust:schema`); `upload` or `?upload` (a file sent with the call: the adapter gets an `Illuminate\Http\UploadedFile`, which `$request->file()` code passes on as it is); or `inbox_file`. |
+| `params[].type` | `int`, `float`, `string`, `bool`, `?` before any of them; `list<T>` and `array<string, T>` of those scalars; a fully qualified class (a model with a morph alias, a backed enum, a data class: whatever the bridge can carry, checked by `cognate:schema`); `upload` or `?upload` (a file sent with the call: the adapter gets an `Illuminate\Http\UploadedFile`, which `$request->file()` code passes on as it is); or `inbox_file`. |
 | `params[].default` | A JSON scalar or `null`. Not for `inbox_file`. |
-| `inbox_file` | A file the Rust app wrote to the shared inbox (`phrust-bridge.inbox`), passed by name. The adapter turns it into the file's absolute path; a name with a directory, a leading dot, or a file that isn't directly in the inbox is `422 invalid_arguments`. |
+| `inbox_file` | A file the Rust app wrote to the shared inbox (`cognate-bridge.inbox`), passed by name. The adapter turns it into the file's absolute path; a name with a directory, a leading dot, or a file that isn't directly in the inbox is `422 invalid_arguments`. |
 | `call.on` | Exactly one of: `{"param": name}` (the parameter's value; a model reference arrives as the loaded model), `{"function": "name", "args": [...]}` (a global or namespaced function), `{"class": "Fully\\Qualified"}` (the first `chain` step is a static call), `{"container": "Fully\\Qualified"}` (`app(Class::class)`). |
 | `call.chain[]` | `{method, args?}` method calls, in order. Required, except after a `function`. A method name follows `methods[].name`'s rules. |
 | `args[]` | `{"param": name}` or `{"value": scalar-or-null}`, each optionally with `"named": "argument"` (a PHP named argument). A positional argument can't follow a named one. |
-| `returns` | Optional, default `void`. `{"kind": "void"}`: the call's result is dropped. `{"kind": "value", "type": T}`: returned as it is (`T` as for parameters, without `inbox_file` and `upload`). `{"kind": "fields", "class": "Name", "fields": [{name, type, from?}]}`: a data class is generated and filled from the result with `data_get($result, from)`; `type` is a scalar or nullable scalar, `from` (default `name`) is property names joined by `.`. `{"kind": "download", "name"?: arg, "type"?: arg}`: the result is a file (bytes, a Symfony response such as `Excel::download()` or `response()->streamDownload()`, or an `SplFileInfo`) and becomes a `Phrust\Bridge\Download`; `name` and `type` are `{"value": ...}` or `{"param": ...}` and default to what the response says. |
+| `returns` | Optional, default `void`. `{"kind": "void"}`: the call's result is dropped. `{"kind": "value", "type": T}`: returned as it is (`T` as for parameters, without `inbox_file` and `upload`). `{"kind": "fields", "class": "Name", "fields": [{name, type, from?}]}`: a data class is generated and filled from the result with `data_get($result, from)`; `type` is a scalar or nullable scalar, `from` (default `name`) is property names joined by `.`. `{"kind": "download", "name"?: arg, "type"?: arg}`: the result is a file (bytes, a Symfony response such as `Excel::download()` or `response()->streamDownload()`, or an `SplFileInfo`) and becomes a `Cognate\Bridge\Download`; `name` and `type` are `{"value": ...}` or `{"param": ...}` and default to what the response says. |
 
 What the grammar can't say, the generator can't write: there are no expressions, operators,
 closures or string interpolation, only names that pass PHP's identifier rules and JSON literals.
@@ -387,7 +387,7 @@ write:
 | A pure static helper of a library class (a column index to a letter) | Nothing new | `{"on": {"class": "..."}, "chain": [{"method": "stringFromColumnIndex", ...}]}`, `returns: value`; or a Rust port, since it is pure. |
 | An admin panel's form-schema builders (`Section::make()`, `Grid::make()`, a `Schema` parameter on a class that describes a form) used only by the panel's pages | Nothing: those pages are forwarded (`http_forward`), so the builders only ever run in PHP | No adapter. The generator marks a service class that only forwarded routes reach as `bridged` with `http_forward` rather than an `adapter_call` gap ([generate.md](generate.md#the-bridge-http_forward), "Classes only forwarded routes reach"), and since v0.7 a method only forwarded routes call, on a class other code reaches too ("Methods only forwarded routes call"). |
 | App exceptions that extend a base exception class carrying a status and an error code | The status and the code back in Rust | An exception that implements Symfony's `HttpExceptionInterface` (as `abort()` throws) keeps its status and message (`http_error`); one that implements `PublicException` keeps its message. (The generator reports such classes as "not the app's" when the base class lives outside the directories php-facts reads; that is a generator gap, not a package.) |
-| `tenant()->getTenantKey()` in a handler, `tenancy()->initialized` in a middleware | The tenant in the Rust request | Wired since generators v0.6: the generated tenant middleware wraps the request in `phrust::with_context(tenant, ...)` (`crate::bridge::in_tenant`); translated bodies read `phrust::current_context("tenant")` (its `id`, or `is_some()`), and their bridge calls run in it. |
+| `tenant()->getTenantKey()` in a handler, `tenancy()->initialized` in a middleware | The tenant in the Rust request | Wired since generators v0.6: the generated tenant middleware wraps the request in `cognate::with_context(tenant, ...)` (`crate::bridge::in_tenant`); translated bodies read `cognate::current_context("tenant")` (its `id`, or `is_some()`), and their bridge calls run in it. |
 
 ### `http_forward`: routes a package owns
 
@@ -395,22 +395,22 @@ Filament panels, Livewire's endpoints, Horizon's dashboard: their routes, views,
 middleware live in the package. The Rust app forwards those requests to the PHP app whole:
 
 ```rust
-use phrust::BridgeConfig;
+use cognate::BridgeConfig;
 
 laravel::Application::configure().with_routing(|routing, config| {
     routing.web(|route| { /* the Rust app's own pages */ });
     // Outside the `web` group: the browser's cookies must reach PHP as they are.
     let prefixes = config.section::<BridgeConfig>().forward.clone();
-    routing.routes(move |route| phrust::forward_routes(route, &prefixes));
+    routing.routes(move |route| cognate::forward_routes(route, &prefixes));
 });
 ```
 
 ```dotenv
-PHRUST_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forwarded
+COGNATE_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forwarded
 ```
 
 ```php
-// config/phrust-bridge.php
+// config/cognate-bridge.php
 'forward' => [
     'prefixes' => ['/admin', '/livewire-4aeeedbb'],   // PHP: what it accepts forwarded
     'max_body' => 64 * 1024 * 1024,
@@ -424,12 +424,12 @@ PHRUST_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forward
 Livewire 4 derives its endpoint prefix from `APP_KEY`
 (`'/livewire-'.substr(hash('sha256', APP_KEY.'livewire-endpoint'), 0, 8)`); Livewire 3 uses
 `/livewire`. Read the prefixes from `php artisan route:list`, or write `{livewire}`
-(`phrust::LIVEWIRE_PREFIX`) on both sides: the Rust side (`PHRUST_BRIDGE_FORWARD`,
-`phrust::forward_prefix`) and the PHP side (`forward.prefixes`) compute it from the running
+(`cognate::LIVEWIRE_PREFIX`) on both sides: the Rust side (`COGNATE_BRIDGE_FORWARD`,
+`cognate::forward_prefix`) and the PHP side (`forward.prefixes`) compute it from the running
 app's key, so the prefix follows a key rotation and a copy with another key. A generated app
 writes `{livewire}`.
 
-`forward_routes` registers `phrust::forward_to_php` on each prefix and every path below it. The
+`forward_routes` registers `cognate::forward_to_php` on each prefix and every path below it. The
 handler takes the client's address, scheme and host from Laravel Rust's request (behind trusted
 proxies, the ones they report), and sends the request to `/{prefix}/forward{target}` on the PHP
 server. On the PHP side, `ForwardedRequests`, prepended to the HTTP kernel's global middleware,
@@ -442,18 +442,18 @@ What is carried, and how:
 | | |
 |---|---|
 | Method, path, query | As the browser sent them, signed (`target` in the signature). |
-| Headers | All, except hop-by-hop headers (`Connection` and the ones it lists, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Proxy-*`), any `X-Phrust-*`, `Host`, and every header that claims to know the client (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP`, `CF-Connecting-IP`). |
+| Headers | All, except hop-by-hop headers (`Connection` and the ones it lists, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Proxy-*`), any `X-Cognate-*`, `Host`, and every header that claims to know the client (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP`, `CF-Connecting-IP`). |
 | Client address, scheme, host | Only from the signed envelope: PHP sets `REMOTE_ADDR`, `HTTPS`, `HTTP_HOST`, `SERVER_NAME`, `SERVER_PORT` from it, so `$request->ip()`, `isSecure()`, `url()` and redirects are the browser's, with no `TrustProxies` setting. |
 | Cookies, `Set-Cookie` | Unchanged both ways, every `Set-Cookie` header kept. |
 | Body | Streamed when it has a `Content-Length`, so uploads aren't held in memory; read up to the limit and sent with a length when it is chunked (`php -S` can't read chunked bodies). Multipart forms reach PHP's own parser: `$request->file()` works. |
-| Response | Status, headers (minus hop-by-hop and `X-Phrust-*`) and a streamed body: downloads, `BinaryFileResponse`, `StreamedResponse` and assets are never buffered, and aren't held to `PHRUST_BRIDGE_MAX_RESPONSE`. Redirects, `HEAD` and `304 Not Modified` pass through. |
+| Response | Status, headers (minus hop-by-hop and `X-Cognate-*`) and a streamed body: downloads, `BinaryFileResponse`, `StreamedResponse` and assets are never buffered, and aren't held to `COGNATE_BRIDGE_MAX_RESPONSE`. Redirects, `HEAD` and `304 Not Modified` pass through. |
 | Contexts | A `ForwardContexts` in the request's extensions (set by the handler or a middleware) goes in the envelope; PHP enters the contexts before its kernel handles the request and leaves them after the response was sent. |
-| Replay | A `ForwardReplay` in the request's extensions (set by a generated app's replay shim after its own checks, [diff.md](diff.md#5-the-contract-a-candidate-meets)) goes in the envelope as `replay: {act_as, now, token}`; PHP puts the `X-Phrust-*` replay headers back on the rebuilt request, where the diff harness's ActAs shim (registered only in a replay copy, and ordered after `ForwardedRequests`) checks and applies them. Without it, the envelope has no `replay` key. For replays only, it may also carry `http_fakes` (the `X-Phrust-Http-Fakes` text: the recorded answers of the request's HTTP client calls) and `config` (the `X-Phrust-Config` text), each at most 256 KiB of text; PHP passes them on only in a replay copy (anywhere else they are dropped and logged, never applied), and ActAs parses and bounds them as it does the direct headers. |
+| Replay | A `ForwardReplay` in the request's extensions (set by a generated app's replay shim after its own checks, [diff.md](diff.md#5-the-contract-a-candidate-meets)) goes in the envelope as `replay: {act_as, now, token}`; PHP puts the `X-Cognate-*` replay headers back on the rebuilt request, where the diff harness's ActAs shim (registered only in a replay copy, and ordered after `ForwardedRequests`) checks and applies them. Without it, the envelope has no `replay` key. For replays only, it may also carry `http_fakes` (the `X-Cognate-Replay-Http-Fakes` text: the recorded answers of the request's HTTP client calls) and `config` (the `X-Cognate-Replay-Config` text), each at most 256 KiB of text; PHP passes them on only in a replay copy (anywhere else they are dropped and logged, never applied), and ActAs parses and bounds them as it does the direct headers. |
 
-Limits and failures: a path outside `PHRUST_BRIDGE_FORWARD` is `404` (never sent), a `.` or `..`
-segment (plain or percent-encoded) is `400`, a body over `PHRUST_BRIDGE_FORWARD_MAX_BODY` is `413`
-(PHP checks its own `forward.max_body` too). `PHRUST_BRIDGE_TIMEOUT` covers the time to the
-response's headers, not the body. At most `PHRUST_BRIDGE_FORWARD_MAX_CONCURRENCY` forwarded
+Limits and failures: a path outside `COGNATE_BRIDGE_FORWARD` is `404` (never sent), a `.` or `..`
+segment (plain or percent-encoded) is `400`, a body over `COGNATE_BRIDGE_FORWARD_MAX_BODY` is `413`
+(PHP checks its own `forward.max_body` too). `COGNATE_BRIDGE_TIMEOUT` covers the time to the
+response's headers, not the body. At most `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` forwarded
 requests are in flight, bodies included. When PHP can't be reached, or its answer isn't signed
 for this request, the route answers `502`.
 
@@ -466,7 +466,7 @@ Register forwarded routes outside the `web` group, and don't put middleware that
 front of them: Laravel Rust's `EncryptCookies` would rewrite the PHP app's cookies, and a body read
 by a middleware can't be streamed to PHP again. A handler of your own that forwards (to add a
 context, or to forward to another path) takes the raw `laravel::axum::extract::Request` and turns
-it into a `ForwardRequest` with `phrust::forward::from_laravel`: the `laravel::http::Request`
+it into a `ForwardRequest` with `cognate::forward::from_laravel`: the `laravel::http::Request`
 extractor loads the body's input first, which buffers it and turns a multipart body into files,
 so nothing is left to send.
 
@@ -477,13 +477,13 @@ launch token) and switches the database, cache and filesystem for it. Rust asks 
 tenant once, then runs calls and forwarded requests in it:
 
 ```php
-// config/phrust-bridge.php
+// config/cognate-bridge.php
 'contexts' => [
-    'tenant' => Phrust\Bridge\Context\StanclTenancy::class,
+    'tenant' => Cognate\Bridge\Context\StanclTenancy::class,
     // or, with the app's own keys:
     // 'tenant' => [
-    //     'initializer' => Phrust\Bridge\Context\StanclTenancy::class,
-    //     'resolvers' => ['api_key' => App\Phrust\TenantByApiKey::class],
+    //     'initializer' => Cognate\Bridge\Context\StanclTenancy::class,
+    //     'resolvers' => ['api_key' => App\Cognate\TenantByApiKey::class],
     // ],
 ],
 ```
@@ -499,7 +499,7 @@ let id = php::notes(&tenant_bridge).add(body).await?;    // tenancy()->initializ
 php::notes(&*bridge).with_options(CallOptions::new().context(&tenant)).add(body).await?;
 ```
 
-The PHP side is generic: a context is a `Phrust\Bridge\Context\ContextInitializer` with four
+The PHP side is generic: a context is a `Cognate\Bridge\Context\ContextInitializer` with four
 methods: `resolve(by, value)` (an ID or null), `enter(id)`, `leave()` and `describe(id)`. A call
 that names contexts (`"context": {"tenant": "acme"}` in its signed body) runs between `enter` and
 `leave`, in name order, and the contexts are left even when the method throws; a context left
@@ -520,7 +520,7 @@ look like credentials (`pass`, `secret`, `token`, `credential`, `dsn`, `url`, `u
 `port`, `...key`) and non-scalar values are dropped before the answer leaves PHP.
 
 **In a whole request.** A middleware that resolved the tenant can wrap the rest of the request in
-it: `phrust::with_context(tenant, next.run(request)).await`. Inside, `phrust::current_context("tenant")`
+it: `cognate::with_context(tenant, next.run(request)).await`. Inside, `cognate::current_context("tenant")`
 returns it (`tenant()->getTenantKey()` is its `id`, `tenancy()->initialized` is `is_some()`), and
 every call, dispatch and forwarded request `HttpBridge` makes runs in it, unless it names the
 context itself.
@@ -533,11 +533,11 @@ pool's `after_connect`), and the per-checkout hook is internal (`before_acquire`
 It can choose a connection per request: `DatabaseManager::add_connection` registers a connection at
 run time ("in boot hooks, in `booted` callbacks, and during requests"), and
 `db::using_connection(name, future)` makes it the default for one future (a task-local override
-that the framework's own spawned tasks inherit). `phrust::context_connection` (feature `postgres`)
+that the framework's own spawned tasks inherit). `cognate::context_connection` (feature `postgres`)
 puts them together:
 
 ```rust
-let connection = phrust::context_connection(&tenant, "pgsql")?;   // "pgsql@tenant_acme", once
+let connection = cognate::context_connection(&tenant, "pgsql")?;   // "pgsql@tenant_acme", once
 let open = laravel::db::using_connection(connection, async {
     Invoice::query().filter(col("paid").eq(false)).count().await
 })
@@ -582,8 +582,8 @@ public function renamePost(Post $post, string $title): string
 
 | | |
 |---|---|
-| Who names the user | Only the signed body. A header (`X-Phrust-Acting-As`), a cookie or the request's own session can't, and changing `acting_as` after signing is `401 signature_invalid`. |
-| Guards | Only `phrust-bridge.auth.guards`; another one is `403 guard_not_allowed`. |
+| Who names the user | Only the signed body. A header (`X-Cognate-Replay-Acting-As`), a cookie or the request's own session can't, and changing `acting_as` after signing is `401 signature_invalid`. |
+| Guards | Only `cognate-bridge.auth.guards`; another one is `403 guard_not_allowed`. |
 | A user that doesn't exist | `404 acting_as_not_found`, never a guest. |
 | `#[Expose(actingAs: 'required')]` | The schema says `"acting_as": "required"`; the generated client refuses to send the call without `.acting_as(&user)`, and PHP answers `401 unauthenticated`. |
 | Worker mode | Every call starts by forgetting the users a previous request left on the guards, and ends the same way. |
@@ -613,13 +613,13 @@ let report = php::excel(&*bridge)
 // or by hand: let mut options = CallOptions::new(); let file = options.attach(upload); ... call_with(.., options)
 ```
 
-The files count against `phrust-bridge.max_upload` (64 MiB) on top of `max_body`, and against
+The files count against `cognate-bridge.max_upload` (64 MiB) on top of `max_body`, and against
 PHP's own `upload_max_filesize` and `post_max_size` (2 MiB and 8 MiB in a default php.ini: raise
 them for larger files). The Rust client holds an upload in memory while it sends it. Only calls
 take files: queued calls don't (the file would be gone when the job runs), and neither do the
 other endpoints.
 
-**Downloads.** A method declared to return `Phrust\Bridge\Download` answers with the bytes
+**Downloads.** A method declared to return `Cognate\Bridge\Download` answers with the bytes
 themselves instead of JSON:
 
 ```php
@@ -635,12 +635,12 @@ public function exportUsers(): Download
 `Excel::download()`, a `StreamedResponse` such as `response()->streamDownload()`, written to a
 temporary file first), or an `SplFileInfo`. The name and type come from the response's headers
 unless given. The answer is `Content-Type: application/octet-stream`, its length, and
-`X-Phrust-Download: base64url({"length", "name", "type"})`, signed over the nonce, the status,
+`X-Cognate-Bridge-Download: base64url({"length", "name", "type"})`, signed over the nonce, the status,
 that header and the bytes' SHA-256 (PHP hashes a file before it sends it, so the signature can go
 in the headers while the body streams). A file is streamed from disk, never read into memory.
 
 ```rust
-let export = php::excel(&*bridge).export_users(None).await?;   // phrust::Download
+let export = php::excel(&*bridge).export_users(None).await?;   // cognate::Download
 return Ok(export.into_response());        // streamed to the browser, as an attachment
 // or: let bytes = export.bytes().await?;
 ```
@@ -665,26 +665,26 @@ queue instead of running now:
 let job = bridge
     .dispatch("reports", "rebuild", json!({ "year": 2026 }),
         DispatchOptions::new().acting_as(&user).tries(3).queue("bridge"))
-    .await?;                       // phrust::Dispatched { job, connection, queue, expires_at, .. }
+    .await?;                       // cognate::Dispatched { job, connection, queue, expires_at, .. }
 ```
 
-`POST /_phrust/queue/dispatch` is signed like any call. PHP checks what the worker would refuse
+`POST /_cognate-bridge/queue/dispatch` is signed like any call. PHP checks what the worker would refuse
 (the method is exposed and can be queued, the arguments decode, the user and the contexts exist),
-then pushes a `Phrust\Bridge\Queue\BridgeJob@call` job through the connection's own `push` or
+then pushes a `Cognate\Bridge\Queue\BridgeJob@call` job through the connection's own `push` or
 `later`. Every driver (database, redis, sqs, beanstalkd) and Horizon take it like any job, and it
-shows in Horizon and `failed_jobs` as `phrust:<service>.<method>`.
+shows in Horizon and `failed_jobs` as `cognate:<service>.<method>`.
 
 | | |
 |---|---|
-| The envelope | PHP signs it when it pushes the job (`phrust-bridge/v1/job`, over the envelope's exact JSON): ID, service, method, arguments, contexts, `acting_as`, the idempotency key, tries, timeout, backoff, `issued_at`, `expires_at`. The worker checks the signature before it runs anything, so a row or a list entry written into the queue's storage without `APP_KEY` never becomes a bridge call; such a job fails at once and no callback goes out. |
-| No nonce, no 30-second window | A job may wait for hours (delay, backoff, retries), and checking it again must not use anything up, or Laravel's own retries would be refused. `expires_at` bounds it instead: the delay plus the longest the tries can take (every try's timeout and every wait between tries, plus a minute), capped by `phrust-bridge.queue.max_lifetime` (a day). Past it, the job fails without running (`expired`). |
+| The envelope | PHP signs it when it pushes the job (`cognate-bridge/v1/job`, over the envelope's exact JSON): ID, service, method, arguments, contexts, `acting_as`, the idempotency key, tries, timeout, backoff, `issued_at`, `expires_at`. The worker checks the signature before it runs anything, so a row or a list entry written into the queue's storage without `APP_KEY` never becomes a bridge call; such a job fails at once and no callback goes out. |
+| No nonce, no 30-second window | A job may wait for hours (delay, backoff, retries), and checking it again must not use anything up, or Laravel's own retries would be refused. `expires_at` bounds it instead: the delay plus the longest the tries can take (every try's timeout and every wait between tries, plus a minute), capped by `cognate-bridge.queue.max_lifetime` (a day). Past it, the job fails without running (`expired`). |
 | Once | The dispatch needs an `Idempotency-Key` (the Rust client makes one when the options have none): a second dispatch with the same key pushes nothing and answers the first job (`Idempotent-Replayed: true`). In the worker, a call that completed is never run again under the same job ID (the same envelope pushed twice, a worker that died before deleting the job): its stored outcome is reported instead. One worker at a time holds a job's lock. |
-| Retries and timeouts | `tries`, `timeout` and `backoff` come from the call, within `phrust-bridge.queue`'s `max_tries` (10), `max_timeout` (600 s) and `max_backoff`; the defaults are 3 tries, 60 s and 5, 30, 120 s. They go into the job's payload, where Laravel's worker reads them. A method that throws is retried; arguments, a user, a model or a context that are gone fail the job at once. |
+| Retries and timeouts | `tries`, `timeout` and `backoff` come from the call, within `cognate-bridge.queue`'s `max_tries` (10), `max_timeout` (600 s) and `max_backoff`; the defaults are 3 tries, 60 s and 5, 30, 120 s. They go into the job's payload, where Laravel's worker reads them. A method that throws is retried; arguments, a user, a model or a context that are gone fail the job at once. |
 | The user and the contexts | Loaded again when the job runs. A user who was deleted fails the job (`acting_as_not_found`): it never runs as a guest. A tenant runs as for a call (`tenancy()->initialize()` ... `end()`). |
-| The connection | `phrust-bridge.queue.connection` (default: the app's). `sync` is refused (`500 bridge_misconfigured`): the job would run inside the dispatch request and call the Rust app back from it. The Rust app may pick a queue only from `phrust-bridge.queue.queues`. |
+| The connection | `cognate-bridge.queue.connection` (default: the app's). `sync` is refused (`500 bridge_misconfigured`): the job would run inside the dispatch request and call the Rust app back from it. The Rust app may pick a queue only from `cognate-bridge.queue.queues`. |
 | What can't be queued | Methods that take uploads or return a Download (`422 not_queueable`). |
 
-The outcome goes back to the Rust app as the `phrust.job` callback (unless the call said
+The outcome goes back to the Rust app as the `cognate.job` callback (unless the call said
 `callback(false)`): `{job, idempotency_key, service, method, context, status, result | error,
 attempts}`, `status` being `completed`, `failed` or `expired`, its callback ID
 `job:<id>:<status>` the same each time it is sent. The worker sends it at once; when the Rust app
@@ -700,7 +700,7 @@ let callbacks = Callbacks::new().on_job(|outcome: JobOutcome, callback: Callback
 ## Signed PHP → Rust callbacks
 
 PHP calls the Rust app back at `POST /{prefix}/callback/{name}` on the Rust app
-(`phrust-bridge.callback.url`, `PHRUST_BRIDGE_CALLBACK_URL`):
+(`cognate-bridge.callback.url`, `COGNATE_BRIDGE_CALLBACK_URL`):
 
 ```php
 RustCallback::queue('invoice.paid', ['invoice' => ['type' => 'invoice', 'id' => $invoice->id]]);
@@ -714,18 +714,18 @@ let callbacks = Callbacks::new()
         Ok(serde_json::Value::Null)                       // what PHP gets back
     });
 laravel::Application::configure().with_routing(move |routing, config| {
-    routing.routes(phrust::callback_routes(config, callbacks));   // outside the `web` group
+    routing.routes(cognate::callback_routes(config, callbacks));   // outside the `web` group
 });
 ```
 
 | | |
 |---|---|
-| Signature | Like a bridge request, under `phrust-bridge/v1/callback`, with `callback/<name>` as the endpoint; 30-second window; the Rust app signs its answer (`phrust-bridge/v1/callback-response`), and PHP takes an unsigned 2xx as a failure. |
-| Only what Rust registered | `Callbacks::on(name, handler)` is the allow list. A name nobody registered, a request without the signature headers, a request that carries `Forwarded`, `X-Forwarded-*`, `X-Real-IP` and the like, and a peer outside `PHRUST_BRIDGE_CALLBACK_ALLOW` (default loopback) all get `404`, like a route the app doesn't have. A bad signature, an old timestamp or a reused nonce is `401`; a body over `PHRUST_BRIDGE_CALLBACK_MAX_BODY` is `413`. Laravel Rust's kernel removes `Forwarded` and `X-Forwarded-*` from every peer that isn't a trusted proxy before any route runs, so an untrusted proxy can't be recognized by them: don't route the callback path through a proxy. |
+| Signature | Like a bridge request, under `cognate-bridge/v1/callback`, with `callback/<name>` as the endpoint; 30-second window; the Rust app signs its answer (`cognate-bridge/v1/callback-response`), and PHP takes an unsigned 2xx as a failure. |
+| Only what Rust registered | `Callbacks::on(name, handler)` is the allow list. A name nobody registered, a request without the signature headers, a request that carries `Forwarded`, `X-Forwarded-*`, `X-Real-IP` and the like, and a peer outside `COGNATE_BRIDGE_CALLBACK_ALLOW` (default loopback) all get `404`, like a route the app doesn't have. A bad signature, an old timestamp or a reused nonce is `401`; a body over `COGNATE_BRIDGE_CALLBACK_MAX_BODY` is `413`. Laravel Rust's kernel removes `Forwarded` and `X-Forwarded-*` from every peer that isn't a trusted proxy before any route runs, so an untrusted proxy can't be recognized by them: don't route the callback path through a proxy. |
 | Replays | Nonces are kept in the Rust app's default cache store for twice the window. With the `memory` store (Laravel Rust's default), each process keeps its own: a callback replayed to another process of the app within the window would be accepted there too, so `callback_routes` logs a warning at boot. Use a shared store (database, redis) with more than one process, and drop repeats in the handler by `callback.id` (or `callback.nonce`, unique per delivery). |
 | Where PHP sends | `unix:///path.sock`, `http://` only to a loopback address, `https://` anywhere else. Redirects are never followed. |
-| Failures | `send()` throws `CallbackFailed` (`retryable` when the Rust app was unreachable, timed out or answered 5xx); `queue()` sends from a worker with `phrust-bridge.callback.tries` (8) and `backoff`, giving up at once on a refusal (`404`, `401`). On a `sync` connection, `queue()` sends after the response, outside the request. |
-| Package events | `phrust-bridge.callback.events` maps an event class to a callback name and an optional payload class (`EventPayload`; `MediaConversion` is included for medialibrary's conversion events). The default payload is the event's public properties as plain data (models as `{type, id}`). Their listener always queues. |
+| Failures | `send()` throws `CallbackFailed` (`retryable` when the Rust app was unreachable, timed out or answered 5xx); `queue()` sends from a worker with `cognate-bridge.callback.tries` (8) and `backoff`, giving up at once on a refusal (`404`, `401`). On a `sync` connection, `queue()` sends after the response, outside the request. |
+| Package events | `cognate-bridge.callback.events` maps an event class to a callback name and an optional payload class (`EventPayload`; `MediaConversion` is included for medialibrary's conversion events). The default payload is the event's public properties as plain data (models as `{type, id}`). Their listener always queues. |
 
 **Re-entry isn't supported.** While PHP handles a request from the Rust app (a bridge call or a
 forwarded request), the Rust app is waiting for it, so `RustCallback::send()` throws
@@ -739,7 +739,7 @@ Filament or Livewire request queues its callback, and the request answers as usu
 [`examples/packages`](../examples/packages) is a Laravel 13 app with common Composer packages and a
 Laravel Rust app that uses each of them through the bridge. Every package call is an
 [`adapter_call`](#adapter_call-package-calls-in-a-handler) generated from the example's
-[manifest](../examples/packages/phrust/bridge-adapters.json); nothing in the PHP app was written
+[manifest](../examples/packages/cognate/bridge-adapters.json); nothing in the PHP app was written
 for the bridge except the morph alias and the bridge's config. The `packages` CI job runs it end to
 end (`examples/packages/e2e.sh`, `php artisan serve`).
 
@@ -758,7 +758,7 @@ end (`examples/packages/e2e.sh`, `php artisan serve`).
 
 ## Performance
 
-Measured with [`bridge_bench`](../crates/phrust/examples/bridge_bench.rs) on the example app
+Measured with [`bridge_bench`](../crates/cognate/examples/bridge_bench.rs) on the example app
 (Laravel 13, PHP 8.5 in FrankenPHP 1.13.6, PHP 8.4 for `php artisan serve`, `APP_DEBUG=false`,
 config cached), client and server on one 4-CPU machine, 2,000 sequential requests after 50
 warm-up requests, in milliseconds.
@@ -787,7 +787,7 @@ differences within one row.
   mode (Laravel Octane) in production.
 - **The pool** doesn't change the median (opening a connection over a Unix socket or loopback
   costs less than 0.1 ms) but cuts the tail: on the classic server's socket, the mean drops from
-  11.6 to 6.3 ms and p90 from 22.3 to 6.3 ms. It is on by default (`PHRUST_BRIDGE_POOL`).
+  11.6 to 6.3 ms and p90 from 22.3 to 6.3 ms. It is on by default (`COGNATE_BRIDGE_POOL`).
 - **`http_forward` adds 0.1 ms** to a request in worker mode (1.05 against 0.95 ms direct) and
   0.2 to 0.45 ms on the classic server: the signature, the nonce written to the cache store, and
   rebuilding the request.
@@ -801,7 +801,7 @@ differences within one row.
 **Many small calls: one after the other, at once, or batched.** Measured with
 `bridge_bench --batch N` on FrankenPHP's worker mode (4 workers, Unix socket, pool on):
 `diagnostics.ping` N times one after the other, N at once (N tasks, at most
-`PHRUST_BRIDGE_MAX_CONCURRENCY` in flight), N in one `POST batch`, and one call whose PHP method
+`COGNATE_BRIDGE_MAX_CONCURRENCY` in flight), N in one `POST batch`, and one call whose PHP method
 does the N calls' work (`diagnostics.pingMany`, the floor no batch can beat). p50 in milliseconds,
 `--calls / N` rounds each:
 
@@ -821,7 +821,7 @@ method does real work, calls at once are close and keep their own retries and id
 ## What can cross the bridge
 
 Only plain data crosses: JSON. Reflection and PHPDoc decide each exposed signature's types;
-anything else fails `phrust:schema` (and the schema endpoint) with the parameter's name.
+anything else fails `cognate:schema` (and the schema endpoint) with the parameter's name.
 
 | PHP | JSON | Rust |
 |---|---|---|
@@ -865,7 +865,7 @@ async fn home(user: Option<PhpUser>) -> &'static str { "..." }     // None for a
   is made.
 - When the bridge fails, the request fails (`502`). A bridge failure never turns into a guest.
 
-On the PHP side, `POST /_phrust/auth/user` decrypts the cookies with the app's own
+On the PHP side, `POST /_cognate-bridge/auth/user` decrypts the cookies with the app's own
 `EncryptCookies` if Rust sent them still encrypted. It reads the session from a copy of the
 configured store, so nothing is written back: no flash data is aged and the session's lifetime
 isn't extended. It works with every session driver and with `SESSION_ENCRYPT`. It honors
@@ -879,24 +879,24 @@ the same cookie on their next PHP page, as before. A forged token, another user'
 changed since, or a cookie encrypted under another key is a guest. A session that has a user
 wins over the cookie, and one from before a password change stays a guest.
 
-`PhpUser` asks about one guard: `PHRUST_BRIDGE_GUARD`, or PHP's first allowed one. For an app
+`PhpUser` asks about one guard: `COGNATE_BRIDGE_GUARD`, or PHP's first allowed one. For an app
 with several session guards (an admin guard next to the users'),
 `PhpBridge::user_on_guard(cookie_header, guard)` asks about another one; the guard must be listed
-in `phrust-bridge.auth.guards` (`403 guard_not_allowed` otherwise). The generators use it for
+in `cognate-bridge.auth.guards` (`403 guard_not_allowed` otherwise). The generators use it for
 `Auth::guard('name')->check()` on a guard only PHP logs users in to
 ([generate.md](generate.md#a-second-session-guard-authguardname)).
 
 The answer is `{type, id, attributes, via}`. `attributes` holds only
-`phrust-bridge.auth.attributes` (default `name`, `email`), minus the model's `$hidden`, so
+`cognate-bridge.auth.attributes` (default `name`, `email`), minus the model's `$hidden`, so
 `password` never crosses even when it is listed. `via` is `session` or `remember`.
 
-**In a differential-test replay** (`cargo phrust diff`, v0.11) the recorded test may have acted
+**In a differential-test replay** (`cargo cognate diff`, v0.11) the recorded test may have acted
 as a user on such a guard. The generated replay shim then puts a `ReplayActAs` on the request,
 and `PhpBridge::user_on_guard_replayed` sends it in the signed body:
 `"replay": {"act_as": "<guard>:<id>", "token": "<the replay copy's token>"}`. PHP answers with
 that user (loaded by the guard's provider, `via: replay`) only when its own replay shim
-(`Phrust\Diff\ActAs`) is bound, that is in a replay copy (`PHRUST_DIFF_REPLAY=1`, not production,
-a valid `.phrust-diff-replay` marker), and only with that copy's token (constant-time compare),
+(`Cognate\Diff\ActAs`) is bound, that is in a replay copy (`COGNATE_DIFF_REPLAY=1`, not production,
+a valid `.cognate-diff-replay` marker), and only with that copy's token (constant-time compare),
 on the guard asked about. Anywhere else the field is refused with `403 replay_not_allowed` and
 logged, so it can't do anything in a real installation.
 
@@ -919,20 +919,20 @@ if let Some(cookie) = written.cookie {
 }
 ```
 
-`POST /_phrust/session/write`, body `{"cookies": {name: value}, "ops": [op, ...]}`, each op one
+`POST /_cognate-bridge/session/write`, body `{"cookies": {name: value}, "ops": [op, ...]}`, each op one
 of `{"op": "put", "key", "value"}`, `{"op": "forget", "keys": [..]}`,
 `{"op": "regenerate", "destroy": bool}` and `{"op": "migrate", "destroy": bool}`, applied in
 order and saved once. The answer is `{"cookie": null | {"name", "header"}}`.
 
 - **The allow list.** Every key a `put` or `forget` names must be listed, exactly, in
-  `phrust-bridge.session.keys`. One that isn't refuses the whole write with
+  `cognate-bridge.session.keys`. One that isn't refuses the whole write with
   `403 session_key_not_allowed` before anything is written, and the refusal is logged. There is
   no pattern and no wildcard, and nothing writes every key (`flush()`, `invalidate()`). The
   generator lists the keys it proved from the PHP code, with `file:line`, in
-  `phrust/php/phrust-bridge.php`; a key it can't prove (computed at run time) isn't wired: it goes
-  to `phrust/review.json` for the code owner.
+  `cognate/php/cognate-bridge.php`; a key it can't prove (computed at run time) isn't wired: it goes
+  to `cognate/review.json` for the code owner.
 - **Values.** Null, booleans, numbers, text, and lists and maps of those (what
-  `json_decode(.., true)` gives), at most `phrust-bridge.session.max_value` bytes (16 KiB) each as
+  `json_decode(.., true)` gives), at most `cognate-bridge.session.max_value` bytes (16 KiB) each as
   JSON (`413 session_value_too_large`), 100 ops per call. No object and no serialized PHP. The
   body is decoded only after the signature passed.
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
@@ -963,9 +963,9 @@ the app's own code writes them and the generator proved it), can't name a sessio
 can't store an object, so no PHP deserialization follows from it. A stolen bridge key already
 allows calling every exposed method as any user ([Security model](#security-model)); this
 endpoint adds only the keys the app's own routes write. Keep the allow list to what the
-generated `phrust-bridge.php` lists.
+generated `cognate-bridge.php` lists.
 
-## PHP's session on the web routes: `session/touch` (F11)
+## PHP's session on the web routes: `session/touch`
 
 On every request of the `web` group, Laravel's `StartSession` starts the PHP session the
 browser's cookie names (or a new one), saves it again after the action and sends its cookie back
@@ -973,7 +973,7 @@ with the response, whatever the response is; the CSRF middleware sends `XSRF-TOK
 route the Rust app answers does the same through the bridge, so the PHP session the browser uses
 stays alive (its cookie's expiry slides, its `last_activity` moves) and the CSRF token PHP's
 pages hand out is the one the Rust app checks (the generators wire it,
-[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11)):
+[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)):
 
 ```rust
 let touched = bridge.session_touch(&cookie_header, previous_url).await?;
@@ -985,7 +985,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 // touched.flash_consumed: the session held a flash for this request, which the touch aged
 ```
 
-`POST /_phrust/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
+`POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
 "route"}, "peek_flash"?: bool}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
 "partitioned"}, "xsrf", "flash_consumed", "flash_pending"}`, and nothing else of the session.
@@ -1007,7 +1007,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   wasn't empty). The save ages it as PHP's own save does (`Store::save`, Laravel 13.45
   `Session/Store.php:181-185`): this request consumed it, as the request that follows a redirect
   with a flash does in PHP. Its values never leave PHP; a Rust page that may show them answers
-  `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11),
+  `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes),
   fail closed).
 - **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
   ([connector.md](connector.md)), for a request it holds whole on a route that may show the
@@ -1034,23 +1034,23 @@ every exposed call as any user; this adds the token of a session the caller has 
 
 ## Guardrails
 
-- **Timeouts.** `PHRUST_BRIDGE_TIMEOUT` covers a call end to end, and must be shorter than PHP's
+- **Timeouts.** `COGNATE_BRIDGE_TIMEOUT` covers a call end to end, and must be shorter than PHP's
   `max_execution_time`, so the client gives up before PHP kills the call halfway. The boot check
   enforces this.
-- **Concurrency.** At most `PHRUST_BRIDGE_MAX_CONCURRENCY` calls are in flight. Size it to the
-  PHP workers. A call that can't get a slot within `PHRUST_BRIDGE_QUEUE_TIMEOUT` fails with
+- **Concurrency.** At most `COGNATE_BRIDGE_MAX_CONCURRENCY` calls are in flight. Size it to the
+  PHP workers. A call that can't get a slot within `COGNATE_BRIDGE_QUEUE_TIMEOUT` fails with
   `Timeout { queued: true }` and never reaches PHP.
 - **Retries.** Only for idempotent calls (`#[Expose(idempotent: true)]`) and calls with an
   `Idempotency-Key`. They happen after a transport error, a timeout or a `503`, with backoff and
   a new signature and nonce each time. Other calls are never repeated: a timeout may mean PHP
   did the work.
 - **Idempotency keys.** `CallOptions::idempotency_key("order-7-attach")` makes PHP run the call
-  once per key for `phrust-bridge.idempotency_ttl` seconds (default 600). Repeats get the first
+  once per key for `cognate-bridge.idempotency_ttl` seconds (default 600). Repeats get the first
   outcome, with `Idempotent-Replayed: true`. The same key with different arguments is
   `422 idempotency_key_reused`, and a repeat while the first call is still running is
   `409 idempotency_in_progress`.
-- **Sizes.** Requests over `phrust-bridge.max_body` (1 MiB) get `413`. Responses over
-  `PHRUST_BRIDGE_MAX_RESPONSE` fail on the client.
+- **Sizes.** Requests over `cognate-bridge.max_body` (1 MiB) get `413`. Responses over
+  `COGNATE_BRIDGE_MAX_RESPONSE` fail on the client.
 
 ## Security model
 
@@ -1058,23 +1058,23 @@ An endpoint that calls PHP methods is remote code execution if it accepts the wr
 bridge's defenses, each covered by a test in
 [`BridgeSecurityTest`](../examples/medialibrary/php/tests/Feature/BridgeSecurityTest.php):
 
-1. **Off by default.** Without `PHRUST_BRIDGE_ENABLED=true`, no `/_phrust` route exists. With
+1. **Off by default.** Without `COGNATE_BRIDGE_ENABLED=true`, no `/_cognate-bridge` route exists. With
    it, a request without the signature headers gets the same `404` as a path the app doesn't
    have, whatever its address or headers, so nothing shows the bridge to a caller without the key.
 2. **Transport.** Only Unix-socket peers and loopback (`127.0.0.0/8`, `::1`) are accepted, plus
-   CIDRs you add to `phrust-bridge.allow`. The check reads the raw `REMOTE_ADDR`, never
+   CIDRs you add to `cognate-bridge.allow`. The check reads the raw `REMOTE_ADDR`, never
    `$request->ip()`, so `TrustProxies` can't widen it. A request with any forwarding header
    (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, ...) is refused with `403`, even from loopback,
    because it came through a proxy.
 3. **Signature.** Every request carries an HMAC-SHA256 over the method, the endpoint, a
    timestamp, a nonce and the body's hash. The key is derived from `APP_KEY` with its own context
-   (`HMAC-SHA256(APP_KEY bytes, "phrust-bridge/v1")`), so it signs nothing else and nothing else
+   (`HMAC-SHA256(APP_KEY bytes, "cognate-bridge/v1")`), so it signs nothing else and nothing else
    signs for it. `APP_PREVIOUS_KEYS` still verify during a key rotation. Unsigned, malformed,
    expired (more than `max_skew`, 30 s, away) and mis-signed requests get `401`.
 4. **Replay.** A nonce is accepted once within twice the skew window. The nonce store must be a
    persistent, shared cache; the bridge refuses to run on the `array` or `null` store
    (`500 bridge_misconfigured`).
-5. **Allow list.** Only classes listed in `phrust-bridge.services` that carry `#[Expose]`, and
+5. **Allow list.** Only classes listed in `cognate-bridge.services` that carry `#[Expose]`, and
    only their public, non-static methods that carry `#[Expose]`, can be called. The client names
    a service and a method from the schema. There is no `call_user_func`, no `new $class` and no
    class name from the request. Anything else is `404 not_exposed`, with the same answer whether
@@ -1082,15 +1082,15 @@ bridge's defenses, each covered by a test in
 6. **No leaks.** Error responses carry a code, a fixed message, the exception class and a trace
    ID, never the exception's message, a file path or a stack trace, even with `APP_DEBUG=true`.
    A method's message reaches Rust only when its exception implements
-   `Phrust\Bridge\PublicException`. The full exception goes to the PHP app's log under
-   `phrust_trace_id`.
+   `Cognate\Bridge\PublicException`. The full exception goes to the PHP app's log under
+   `cognate_trace_id`.
 7. **Signed responses.** PHP signs every response to a verified request, bound to its nonce, and
    the client refuses unsigned or mis-signed success responses.
 8. **Forwarded requests** (`http_forward`) go through 1 to 4 too, with their own signing context
-   (`phrust-bridge/v1/forward`) over the method, the target and the envelope. PHP takes the
+   (`cognate-bridge/v1/forward`) over the method, the target and the envelope. PHP takes the
    client's address, scheme and host only from the signed envelope; a request that carries any
    forwarding header is refused (`403`), so neither the browser nor a proxy can choose them.
-   Only paths under `phrust-bridge.forward.prefixes` (default: none) are forwarded, compared
+   Only paths under `cognate-bridge.forward.prefixes` (default: none) are forwarded, compared
    after percent-decoding as the router matches them, unless the forward names the connector's
    signed routing table: then only a route the table gives PHP (matched again by PHP's own
    router before its middleware runs) or a fallback; `.` and `..` segments are `400`, and the
@@ -1099,7 +1099,7 @@ bridge's defenses, each covered by a test in
    carries a signature over the nonce and the status; the Rust app refuses an unsigned one
    (`502`) and strips the signature before the browser sees the response.
 9. **Contexts** are named in the signed body of a call or in the signed envelope of a forward,
-   never in a header. Only contexts listed in `phrust-bridge.contexts` exist; IDs are checked
+   never in a header. Only contexts listed in `cognate-bridge.contexts` exist; IDs are checked
    against `[A-Za-z0-9_.:@-]{1,191}`; an unknown ID is `404 context_not_found` before the method
    runs; `describe` never returns credentials (see [`tenant_context`](#tenant_context-php-decides-the-tenant)).
 10. **Adapters** expose only the calls in their manifest, through the same allow list; their
@@ -1117,13 +1117,13 @@ bridge's defenses, each covered by a test in
     names the Rust app registered, from an allowed transport, and are refused while the Rust app
     waits for the request that would send them (re-entry)
     ([Callbacks](#signed-php--rust-callbacks)).
-15. **Session writes** (`session/write`) take only the keys `phrust-bridge.session.keys` lists,
+15. **Session writes** (`session/write`) take only the keys `cognate-bridge.session.keys` lists,
     one by one, and plain values, and write the session the browser's cookie names, never one
     the body picks ([Writing the PHP session](#writing-the-php-session-session_write)).
 16. **A session touch** (`session/touch`) answers only the ID and CSRF token of the session the
     browser's cookie names (or a new one), and the session cookie's settings: never the session's
     data, never a session the body names
-    ([PHP's session on the web routes](#phps-session-on-the-web-routes-sessiontouch-f11)).
+    ([PHP's session on the web routes](#phps-session-on-the-web-routes-sessiontouch)).
 17. **A replay's act-as** in `auth/user` is answered only in a differential-test replay copy,
     with its own token ([`PhpUser`](#the-logged-in-php-user-phpuser)).
 
@@ -1140,9 +1140,9 @@ What the bridge doesn't do:
 - **Encryption on the wire.** It relies on the transport being local (a socket or loopback) or a
   private network you trust.
 
-## Protocol `phrust.bridge/1`
+## Protocol `cognate.bridge/1`
 
-All endpoints are under `/{prefix}` (default `/_phrust`). Requests and responses are JSON
+All endpoints are under `/{prefix}` (default `/_cognate-bridge`). Requests and responses are JSON
 (`application/json`, UTF-8).
 
 | Endpoint | Body | Result |
@@ -1155,7 +1155,7 @@ All endpoints are under `/{prefix}` (default `/_phrust`). Requests and responses
 | `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending"}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
-| `POST batch` | `{"calls": [call, ...]}`, at most `phrust-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |
+| `POST batch` | `{"calls": [call, ...]}`, at most `cognate-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |
 | any method, `forward{target}` | the browser's body, streamed | the PHP app's own answer, streamed (see below) |
 
 `POST call` takes an optional `"context": {"tenant": "acme"}` next to `service`, `method` and
@@ -1163,7 +1163,7 @@ All endpoints are under `/{prefix}` (default `/_phrust`). Requests and responses
 runs as that user. A call with files is `multipart/form-data`: the JSON above is its `call` part
 (the signed body), and each file a part its argument names
 (`{"upload": {part, name, type, size, sha256}}`). A method that returns a `Download` answers with
-its bytes (`application/octet-stream`, `X-Phrust-Download`), errors staying JSON.
+its bytes (`application/octet-stream`, `X-Cognate-Bridge-Download`), errors staying JSON.
 
 The Rust app has one endpoint of its own, for callbacks:
 `POST /{prefix}/callback/{name}`, body `{"data", "id", "name", "sent_at"}`, answer
@@ -1172,11 +1172,11 @@ The Rust app has one endpoint of its own, for callbacks:
 ### Signing
 
 ```
-key        = HMAC-SHA256(key = APP_KEY bytes, message = "phrust-bridge/v1")
+key        = HMAC-SHA256(key = APP_KEY bytes, message = "cognate-bridge/v1")
              (APP_KEY bytes: base64-decoded after a "base64:" prefix, else the raw string)
 
-request    = "phrust-bridge/v1\n" METHOD "\n" ENDPOINT "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(body))
-response   = "phrust-bridge/v1/response\n" NONCE "\n" STATUS "\n" hex(SHA-256(body))
+request    = "cognate-bridge/v1\n" METHOD "\n" ENDPOINT "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(body))
+response   = "cognate-bridge/v1/response\n" NONCE "\n" STATUS "\n" hex(SHA-256(body))
 signature  = lowercase hex HMAC-SHA256(key, request or response)
 ```
 
@@ -1187,10 +1187,10 @@ useless on another.
 The v0.3 additions, each under its own context:
 
 ```
-download   = "phrust-bridge/v1/download\n" NONCE "\n" STATUS "\n" hex(SHA-256(X-Phrust-Download)) "\n" hex(SHA-256(bytes))
-job        = "phrust-bridge/v1/job\n" hex(SHA-256(envelope JSON))              (signed by PHP, checked by its worker)
-callback   = "phrust-bridge/v1/callback\nPOST\ncallback/" NAME "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(body))
-answer     = "phrust-bridge/v1/callback-response\n" NONCE "\n" STATUS "\n" hex(SHA-256(body))
+download   = "cognate-bridge/v1/download\n" NONCE "\n" STATUS "\n" hex(SHA-256(X-Cognate-Bridge-Download)) "\n" hex(SHA-256(bytes))
+job        = "cognate-bridge/v1/job\n" hex(SHA-256(envelope JSON))              (signed by PHP, checked by its worker)
+callback   = "cognate-bridge/v1/callback\nPOST\ncallback/" NAME "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(body))
+answer     = "cognate-bridge/v1/callback-response\n" NONCE "\n" STATUS "\n" hex(SHA-256(body))
 ```
 
 A multipart call signs its `call` part with the request context above. The shared test vectors
@@ -1201,7 +1201,7 @@ Calls and forwards to a Laravel Rust or Laravel Go app that hosts packages for t
 peer's own audience, so a key of one audience signs nothing for another, nor for PHP:
 
 ```
-peer key   = HMAC-SHA256(key = APP_KEY bytes, message = "phrust-bridge/v1/peer/" AUDIENCE)
+peer key   = HMAC-SHA256(key = APP_KEY bytes, message = "cognate-bridge/v1/peer/" AUDIENCE)
              (AUDIENCE: laravel-go or laravel-rust)
 ```
 
@@ -1214,8 +1214,8 @@ Forwarded requests sign their envelope instead of their body, which is streamed:
 envelope   = base64url, no padding, of a JSON object:
              {"context": {name: id}, "for": client IP, "host": host[:port], "length": bytes | null,
               "proto": "http" | "https"}
-forward    = "phrust-bridge/v1/forward\n" METHOD "\n" TARGET "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(envelope))
-answer     = "phrust-bridge/v1/forward-response\n" NONCE "\n" STATUS
+forward    = "cognate-bridge/v1/forward\n" METHOD "\n" TARGET "\n" TIMESTAMP "\n" NONCE "\n" hex(SHA-256(envelope))
+answer     = "cognate-bridge/v1/forward-response\n" NONCE "\n" STATUS
 ```
 
 A forward from the connector ([connector.md](connector.md)) adds keys that a forward without
@@ -1229,7 +1229,7 @@ replayable = true | false                             whether the connector hold
 replay.reconnect = true                               a differential replay after a database reset
 ```
 
-PHP accepts such a forward only when the table is `phrust-bridge.connector.table` (or
+PHP accepts such a forward only when the table is `cognate-bridge.connector.table` (or
 `previous_table`), signed under `APP_KEY` (or `APP_PREVIOUS_KEYS`), the route is PHP's in it (or
 the forward names a fallback), and its own router matches the rebuilt request to that route
 before the route's middleware runs. Otherwise it answers a signed `409` whose
@@ -1245,22 +1245,22 @@ request goes to `/{prefix}/forward{TARGET}`, and PHP signs `TARGET` as it reads 
 request URI. `METHOD` is the method the request is sent with, the one on its request line: PHP
 checks it as the request's real method, not the one a form's `_method` field or an
 `X-HTTP-Method-Override` header asks for. That override still applies when PHP routes the
-rebuilt request, so a form that posts `_method=PATCH` reaches the PATCH route. The envelope travels in `X-Phrust-Forward`; its keys may come in any order, because
+rebuilt request, so a form that posts `_method=PATCH` reaches the PATCH route. The envelope travels in `X-Cognate-Bridge-Forward`; its keys may come in any order, because
 the signature covers the header's bytes. The PHP and Rust test suites share fixed test vectors
 from one file both read, [`php/tests/fixtures/bridge-vectors.json`](../php/tests/fixtures/bridge-vectors.json)
 (`SignerVectorTest`, `protocol::tests`).
 
 | Header | |
 |---|---|
-| `X-Phrust-Timestamp` | Unix seconds |
-| `X-Phrust-Nonce` | 16 to 128 characters of `A-Z a-z 0-9 _ -` |
-| `X-Phrust-Signature` | the request's signature; on responses, the response's |
-| `X-Phrust-Schema` | optional: the digest the caller was generated from; a mismatch is `409 schema_mismatch` |
+| `X-Cognate-Bridge-Timestamp` | Unix seconds |
+| `X-Cognate-Bridge-Nonce` | 16 to 128 characters of `A-Z a-z 0-9 _ -` |
+| `X-Cognate-Bridge-Signature` | the request's signature; on responses, the response's |
+| `X-Cognate-Bridge-Schema` | optional: the digest the caller was generated from; a mismatch is `409 schema_mismatch` |
 | `Idempotency-Key` | optional: `A-Z a-z 0-9 _ . : -`, up to 200 characters |
 | `Idempotent-Replayed` | response: `true` when the outcome was replayed |
-| `X-Phrust-Forward` | forwarded requests: the envelope |
-| `X-Phrust-Download` | a Download answer: base64url of `{"length", "name", "type"}` |
-| `X-Phrust-Callback-Id` | callbacks: the callback's ID, the same on every resend |
+| `X-Cognate-Bridge-Forward` | forwarded requests: the envelope |
+| `X-Cognate-Bridge-Download` | a Download answer: base64url of `{"length", "name", "type"}` |
+| `X-Cognate-Bridge-Callback-Id` | callbacks: the callback's ID, the same on every resend |
 
 Only responses to verified requests are signed. `401` and `403` answers, unknown endpoints and
 errors raised before verification are unsigned. The client accepts an unsigned answer only as a
@@ -1294,25 +1294,25 @@ parents and its interfaces ([bridge-peers.md](bridge-peers.md#errors-and-excepti
 
 ### Schema
 
-JSON Schema draft 2020-12, with `x-phrust-*` keys for what JSON Schema can't say:
+JSON Schema draft 2020-12, with `x-cognate-*` keys for what JSON Schema can't say:
 
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "protocol": "phrust.bridge/1",
+  "protocol": "cognate.bridge/1",
   "services": {
     "media": {"methods": {"add": {
       "description": "Attach a file from the shared inbox to a post.",
       "idempotent": false,
       "params": {"type": "object", "properties": {...}, "required": ["post", "path"],
-                 "additionalProperties": false, "x-phrust-order": ["post", "path", "collection"]},
+                 "additionalProperties": false, "x-cognate-order": ["post", "path", "collection"]},
       "returns": {"$ref": "#/$defs/MediaDto"}
     }}}
   },
   "$defs": {
-    "PostRef": {"type": "object", "properties": {"type": {"const": "post"}, "id": {"type": "integer"}}, "x-phrust-model": "post", ...},
-    "Priority": {"type": "integer", "enum": [1, 2, 3], "x-phrust-enum": "Priority", "x-phrust-cases": ["Low", "Normal", "High"]},
-    "MediaDto": {"type": "object", "properties": {...}, "x-phrust-order": [...]}
+    "PostRef": {"type": "object", "properties": {"type": {"const": "post"}, "id": {"type": "integer"}}, "x-cognate-model": "post", ...},
+    "Priority": {"type": "integer", "enum": [1, 2, 3], "x-cognate-enum": "Priority", "x-cognate-cases": ["Low", "Normal", "High"]},
+    "MediaDto": {"type": "object", "properties": {...}, "x-cognate-order": [...]}
   },
   "digest": "sha256:..."
 }
@@ -1321,7 +1321,7 @@ JSON Schema draft 2020-12, with `x-phrust-*` keys for what JSON Schema can't say
 The digest is `sha256:` and the SHA-256 of the canonical JSON of the document, without `digest`
 and without any `description`, so documentation can change without breaking clients. Canonical
 JSON sorts object keys bytewise, has no whitespace, and leaves `/` and non-ASCII characters
-unescaped. PHP (`Canonical`) and Rust (`phrust_bridge_gen::canonical_json`) compute the same
+unescaped. PHP (`Canonical`) and Rust (`cognate_bridge_gen::canonical_json`) compute the same
 bytes. The golden test checks it on the example's schema.
 
 ## Planned
@@ -1330,7 +1330,7 @@ bytes. The golden test checks it on the example's schema.
   today `PhpBridge::dispatch` takes the service, the method and JSON arguments.
 - The generators writing the v0.3 manifest keys (`acting_as`, `upload`, `download`) for the
   constructs their reports leave to the bridge, and wrapping tenant routes in
-  `phrust::with_context` ([the (b) table](#what-a-package-call-needs-from-the-bridge-the-generators-b-constructs)).
+  `cognate::with_context` ([the (b) table](#what-a-package-call-needs-from-the-bridge-the-generators-b-constructs)).
 - S3 in the package matrix, once CI has an S3-compatible server.
 - Batches in the generated clients (`php::batch(&*bridge).add(..)`); today `call_batch` takes
   `BatchCall`s with JSON arguments.
@@ -1346,7 +1346,7 @@ bytes. The golden test checks it on the example's schema.
 - Uploads are held in memory on the Rust side while they are sent, and are bounded by PHP's
   `upload_max_filesize` and `post_max_size`. Queued calls take no files and return no Download.
 - Laravel Rust 0.1.4 serves on TCP only, so the callback route sees a peer address; a Rust app
-  behind a Unix socket server of its own allows `unix` in `PHRUST_BRIDGE_CALLBACK_ALLOW`.
+  behind a Unix socket server of its own allows `unix` in `COGNATE_BRIDGE_CALLBACK_ALLOW`.
 - Callback nonces are per process with Laravel Rust's default `memory` cache store.
 - `context_connection` is PostgreSQL only, one pool per schema.
 - Dates cross as strings: the generated type is `String`, holding RFC 3339.
@@ -1375,7 +1375,7 @@ Laravel 13 with PHP 8.4:
   remember-me cookies on every session driver, forged and outdated ones. `FilesTest`: uploads
   that are and aren't the signed file, the signature over the `call` part, string and streamed
   downloads with their signature. `QueueTest` (database queue, `queue:work`): one run and its
-  signed `phrust.job` callback, a second dispatch with the same key, the same envelope pushed
+  signed `cognate.job` callback, a second dispatch with the same key, the same envelope pushed
   twice, a tampered and an expired job, retries then a failed callback, the acting user loaded
   again (and deleted), what dispatch refuses, `sync`, a callback the Rust app missed and sent
   again. `CallbackTest`: the signed callback and where it may go, unsigned and failed answers,
@@ -1402,7 +1402,7 @@ Laravel 13 with PHP 8.4:
     old timestamps, signatures for another name, replayed nonces, allowed networks, a failing
     handler.
 - **Freshness**: the committed schema fixture, the example's generated clients and its generated
-  adapters must match what the PHP app and the manifest produce (`phrust:schema`,
+  adapters must match what the PHP app and the manifest produce (`cognate:schema`,
   `bridge generate --check`, `bridge adapters --check`).
 - **End to end** ([`examples/medialibrary/e2e.sh`](../examples/medialibrary/e2e.sh)): the PHP app
   runs under `php artisan serve` on TCP, then under FrankenPHP on a Unix socket. Against each, the

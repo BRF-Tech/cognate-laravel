@@ -1,9 +1,0 @@
-{
-    "name": "phrust/tx-fixture",
-    "description": "A tiny Laravel app's sources for the generator's v0.7 tests: DB::transaction() around a block, jobs dispatched inside and outside it (sync, after commit, a queue), an event, and model writes. Never installed or run.",
-    "autoload": {
-        "psr-4": {
-            "App\\": "app/"
-        }
-    }
-}

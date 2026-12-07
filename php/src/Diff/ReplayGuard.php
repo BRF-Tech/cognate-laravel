@@ -2,54 +2,55 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 /**
  * Decides whether the replay shim (ActAs, the replay clock, CSRF off) may run.
  *
  * The shim lets a request choose which user it is authenticated as, so it must never be
- * active outside a replay copy made by `phrust-diff record` or `phrust-diff copy`. Every one
+ * active outside a replay copy made by `cognate-diff record` or `cognate-diff copy`. Every one
  * of these must hold, in this order:
  *
  * Process (checked once, at boot; when one fails the shim is not even registered and the
  * replay headers are ignored like any other unknown header):
- *  1. the environment variable PHRUST_DIFF_REPLAY is exactly "1";
+ *  1. the environment variable COGNATE_DIFF_REPLAY is exactly "1";
  *  2. the app environment is not "production";
- *  3. the app's base path holds the marker `.phrust-diff-replay` (a regular file, not a
+ *  3. the app's base path holds the marker `.cognate-diff-replay` (a regular file, not a
  *     symlink) with a 64-hex-digit token, the realpath of that same base path, and a
- *     workspace directory that holds `.phrust-diff-workdir` and contains the base path.
+ *     workspace directory that holds `.cognate-diff-workdir` and contains the base path.
  *     Workspace never copies these markers from a source tree, so a checkout of the user's
  *     app never has a valid one.
  *
- * Request (checked for every request that carries an `X-Phrust-*` header; a failure answers
- * 403 with `X-Phrust-Diff-Error`, nothing reaches the app):
+ * Request (checked for every request that carries a replay or bridge header, REPLAY_HEADERS and
+ * BRIDGE_HEADERS; a failure answers
+ * 403 with `X-Cognate-Replay-Diff-Error`, nothing reaches the app):
  *  4. the TCP peer (REMOTE_ADDR, never the proxy-aware client IP) is a loopback address;
  *  5. no forwarding header is present (a reverse proxy on the same host makes every peer
  *     loopback);
- *  6. `X-Phrust-Replay-Token` equals the marker's token (constant-time comparison).
+ *  6. `X-Cognate-Replay-Token` equals the marker's token (constant-time comparison).
  *
  * This class reads only its arguments and the marker files; it needs no Laravel.
  */
 final class ReplayGuard
 {
-    public const ENV = 'PHRUST_DIFF_REPLAY';
+    public const ENV = 'COGNATE_DIFF_REPLAY';
 
-    public const MARKER = '.phrust-diff-replay';
+    public const MARKER = '.cognate-diff-replay';
 
-    public const WORKDIR_MARKER = '.phrust-diff-workdir';
+    public const WORKDIR_MARKER = '.cognate-diff-workdir';
 
-    public const ACT_AS_HEADER = 'x-phrust-act-as';
+    public const ACT_AS_HEADER = 'x-cognate-replay-act-as';
 
-    public const TOKEN_HEADER = 'x-phrust-replay-token';
+    public const TOKEN_HEADER = 'x-cognate-replay-token';
 
-    public const NOW_HEADER = 'x-phrust-now';
+    public const NOW_HEADER = 'x-cognate-replay-now';
 
-    /** `X-Phrust-Config`: config keys the recorded test changed before the request. */
-    public const CONFIG_HEADER = 'x-phrust-config';
+    /** `X-Cognate-Replay-Config`: config keys the recorded test changed before the request. */
+    public const CONFIG_HEADER = 'x-cognate-replay-config';
 
     /**
      * Config keys whose values are secrets, with everything under them. They are never recorded
-     * with their value and never accepted in `X-Phrust-Config`.
+     * with their value and never accepted in `X-Cognate-Replay-Config`.
      */
     public const SECRET_CONFIG_KEYS = ['app.key', 'app.previous_keys'];
 
@@ -71,15 +72,50 @@ final class ReplayGuard
     public const BASE_PATH_TOKEN = '{base_path}';
 
     /** Base64 of the JSON list of answers the recording faked for the request's HTTP client calls. */
-    public const HTTP_FAKES_HEADER = 'x-phrust-http-fakes';
+    public const HTTP_FAKES_HEADER = 'x-cognate-replay-http-fakes';
 
-    /** The longest `X-Phrust-Http-Fakes` value accepted (bytes of base64). */
+    /** The longest `X-Cognate-Replay-Http-Fakes` value accepted (bytes of base64). */
     public const MAX_HTTP_FAKES_BYTES = 262144;
 
     /** The most HTTP client answers one replayed request may carry. */
     public const MAX_HTTP_FAKES = 100;
 
-    public const ERROR_HEADER = 'X-Phrust-Diff-Error';
+    public const ERROR_HEADER = 'X-Cognate-Replay-Diff-Error';
+
+    /**
+     * The replay headers the harness sends and the bridge's own, lowercased: only a request that
+     * carries one of them is a replay request. The connector's headers (X-Cognate-Route,
+     * X-Cognate-Nonce, ...) aren't among them. The shared vectors (`headers`) pin both lists.
+     */
+    public const REPLAY_HEADERS = [
+        'x-cognate-replay-config',
+        'x-cognate-replay-now',
+        'x-cognate-replay-http-fakes',
+        'x-cognate-replay-act-as',
+        'x-cognate-replay-acting-as',
+        'x-cognate-replay-reconnect',
+        'x-cognate-replay-token',
+        'x-cognate-replay-diff-error',
+        'x-cognate-replay-debug',
+    ];
+
+    public const BRIDGE_HEADERS = [
+        'x-cognate-bridge-signature',
+        'x-cognate-bridge-nonce',
+        'x-cognate-bridge-timestamp',
+        'x-cognate-bridge-forward',
+        'x-cognate-bridge-download',
+        'x-cognate-bridge-schema',
+        'x-cognate-bridge-callback-id',
+    ];
+
+    /** Whether a header name is a replay or a bridge header. */
+    public static function isReplayHeader(string $name): bool
+    {
+        $name = strtolower($name);
+
+        return in_array($name, self::REPLAY_HEADERS, true) || in_array($name, self::BRIDGE_HEADERS, true);
+    }
 
     /** Headers that mean a proxy forwarded the request: a loopback peer is then not the client. */
     public const FORWARDING_HEADERS = [
@@ -130,7 +166,7 @@ final class ReplayGuard
         $real = self::normalize($real);
         $file = $real.'/'.self::MARKER;
         if (is_link($file) || ! is_file($file)) {
-            return 'no '.self::MARKER.' marker: this is not a copy made by phrust-diff';
+            return 'no '.self::MARKER.' marker: this is not a copy made by cognate-diff';
         }
         $data = json_decode((string) file_get_contents($file), true);
         if (! is_array($data) || ! is_string($data['token'] ?? null) || preg_match('/^[0-9a-f]{64}$/', $data['token']) !== 1) {
@@ -141,25 +177,25 @@ final class ReplayGuard
         }
         $workspace = is_string($data['workspace'] ?? null) ? realpath($data['workspace']) : false;
         if ($workspace === false || ! is_file($workspace.'/'.self::WORKDIR_MARKER)) {
-            return 'the marker\'s workspace is not a phrust-diff work directory';
+            return 'the marker\'s workspace is not a cognate-diff work directory';
         }
         $workspace = self::normalize($workspace);
         if (! str_starts_with($real.'/', $workspace.'/') || $real === $workspace) {
-            return 'the app is not inside the marker\'s phrust-diff work directory';
+            return 'the app is not inside the marker\'s cognate-diff work directory';
         }
 
         return ['token' => $data['token'], 'app' => $real, 'workspace' => $workspace];
     }
 
     /**
-     * Writes the marker into a copy phrust-diff made. Returns the token.
+     * Writes the marker into a copy cognate-diff made. Returns the token.
      */
     public static function writeMarker(string $appDir, string $workspace): string
     {
         $app = realpath($appDir);
         $work = realpath($workspace);
         if ($app === false || $work === false || ! is_file($work.'/'.self::WORKDIR_MARKER)) {
-            throw new \RuntimeException('Cannot write a replay marker: '.$appDir.' is not inside a phrust-diff work directory.');
+            throw new \RuntimeException('Cannot write a replay marker: '.$appDir.' is not inside a cognate-diff work directory.');
         }
         $token = bin2hex(random_bytes(32));
         $file = self::normalize($app).'/'.self::MARKER;
@@ -167,7 +203,7 @@ final class ReplayGuard
             throw new \RuntimeException('Refusing to write the replay marker through a symlink: '.$file);
         }
         $json = json_encode([
-            'note' => 'Written by phrust-diff. This directory is a replay copy: with PHRUST_DIFF_REPLAY=1 it accepts X-Phrust-Act-As from loopback requests that carry this token. Never deploy it.',
+            'note' => 'Written by cognate-diff. This directory is a replay copy: with COGNATE_DIFF_REPLAY=1 it accepts X-Cognate-Replay-Act-As from loopback requests that carry this token. Never deploy it.',
             'token' => $token,
             'app' => self::normalize($app),
             'workspace' => self::normalize($work),
@@ -179,7 +215,7 @@ final class ReplayGuard
     }
 
     /**
-     * Request-level check, for a request that carries an `X-Phrust-*` header. Null when allowed.
+     * Request-level check, for a request that carries a replay or bridge header. Null when allowed.
      *
      * @param array<string, mixed> $server the request's server variables
      * @param array<string, mixed> $headers header names in lower case
@@ -369,7 +405,7 @@ final class ReplayGuard
     }
 
     /**
-     * Parses `X-Phrust-Config`: a JSON object of dot keys and the values the test gave them.
+     * Parses `X-Cognate-Replay-Config`: a JSON object of dot keys and the values the test gave them.
      * Returns [problem, overrides]; a problem (not JSON, not an object, a malformed key, a secret
      * key, an absolute path: the recording carries the app's own paths as tokens) refuses the
      * whole request.
@@ -381,22 +417,22 @@ final class ReplayGuard
         try {
             $data = json_decode($value, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            return ['X-Phrust-Config is not JSON', []];
+            return ['X-Cognate-Replay-Config is not JSON', []];
         }
         if (! is_array($data) || ($data !== [] && array_is_list($data))) {
-            return ['X-Phrust-Config must be a JSON object of config keys', []];
+            return ['X-Cognate-Replay-Config must be a JSON object of config keys', []];
         }
         foreach ($data as $key => $item) {
             if (! is_string($key) || preg_match('/^[^.\s]+(\.[^.\s]+)*$/', $key) !== 1) {
-                return ['X-Phrust-Config has a malformed config key: '.json_encode((string) $key), []];
+                return ['X-Cognate-Replay-Config has a malformed config key: '.json_encode((string) $key), []];
             }
             $secret = self::secretConfigKeyIn($key, $item);
             if ($secret !== null) {
-                return ['X-Phrust-Config may not set the secret config key '.$secret, []];
+                return ['X-Cognate-Replay-Config may not set the secret config key '.$secret, []];
             }
             $path = self::absolutePathIn($key, $item);
             if ($path !== null) {
-                return ['X-Phrust-Config may not set '.$path.' to an absolute path: only the app\'s own paths, as '.self::STORAGE_PATH_TOKEN.' or '.self::BASE_PATH_TOKEN, []];
+                return ['X-Cognate-Replay-Config may not set '.$path.' to an absolute path: only the app\'s own paths, as '.self::STORAGE_PATH_TOKEN.' or '.self::BASE_PATH_TOKEN, []];
             }
         }
 
@@ -418,7 +454,7 @@ final class ReplayGuard
     }
 
     /**
-     * Parses an `X-Phrust-Http-Fakes` value: base64 of a JSON list of the answers the
+     * Parses an `X-Cognate-Replay-Http-Fakes` value: base64 of a JSON list of the answers the
      * recording faked for the request's HTTP client calls. Null when malformed.
      *
      * @return list<array<string, mixed>>|null

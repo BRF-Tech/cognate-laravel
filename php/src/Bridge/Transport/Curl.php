@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Transport;
+namespace Cognate\Bridge\Transport;
 
 /**
  * A POST over ext-curl, as the bridge's own requests are sent: no redirects, no proxy from the

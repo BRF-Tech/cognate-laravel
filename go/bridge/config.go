@@ -13,26 +13,26 @@ import (
 	"go.laravel.com/config"
 )
 
-// Config holds the bridge's settings. [ConfigFrom] reads them from the same PHRUST_BRIDGE_*
-// variables as Phrust's Rust client (Phrust docs/bridge.md, "Rust side"):
+// Config holds the bridge's settings. [ConfigFrom] reads them from the same COGNATE_BRIDGE_*
+// variables as Cognate's Rust client (Cognate docs/bridge.md, "Rust side"):
 //
 //	| Variable                              | Default    |
 //	|---------------------------------------|------------|
-//	| PHRUST_BRIDGE_URL                     | none       | unix:///path.sock or http://host:port[/base]
-//	| PHRUST_BRIDGE_PREFIX                  | _phrust    | the PHP routes' prefix
-//	| PHRUST_BRIDGE_HOST                    | localhost  | the Host header over a Unix socket
-//	| PHRUST_BRIDGE_TIMEOUT                 | 10         | seconds per call
-//	| PHRUST_BRIDGE_QUEUE_TIMEOUT           | 5          | seconds a call may wait for a slot
-//	| PHRUST_BRIDGE_MAX_CONCURRENCY         | 8          | calls in flight at once
-//	| PHRUST_BRIDGE_RETRIES                 | 2          | retries of idempotent calls
-//	| PHRUST_BRIDGE_MAX_RESPONSE            | 16777216   | bytes of a call's answer
-//	| PHRUST_BRIDGE_SESSION_COOKIE          | /health's  | the PHP app's session cookie
-//	| PHRUST_BRIDGE_GUARD                   | PHP's      | the guard AuthUser asks about
-//	| PHRUST_BRIDGE_POOL                    | true       | keep connections open (keep-alive)
-//	| PHRUST_BRIDGE_POOL_IDLE_TIMEOUT       | 20         | seconds an idle connection stays open
-//	| PHRUST_BRIDGE_FORWARD                 | none       | comma-separated forwarded prefixes
-//	| PHRUST_BRIDGE_FORWARD_MAX_BODY        | 67108864   | bytes of a forwarded request's body
-//	| PHRUST_BRIDGE_FORWARD_MAX_CONCURRENCY | 32         | forwarded requests in flight
+//	| COGNATE_BRIDGE_URL                     | none       | unix:///path.sock or http://host:port[/base]
+//	| COGNATE_BRIDGE_PREFIX                  | _cognate-bridge    | the PHP routes' prefix
+//	| COGNATE_BRIDGE_HOST                    | localhost  | the Host header over a Unix socket
+//	| COGNATE_BRIDGE_TIMEOUT                 | 10         | seconds per call
+//	| COGNATE_BRIDGE_QUEUE_TIMEOUT           | 5          | seconds a call may wait for a slot
+//	| COGNATE_BRIDGE_MAX_CONCURRENCY         | 8          | calls in flight at once
+//	| COGNATE_BRIDGE_RETRIES                 | 2          | retries of idempotent calls
+//	| COGNATE_BRIDGE_MAX_RESPONSE            | 16777216   | bytes of a call's answer
+//	| COGNATE_BRIDGE_SESSION_COOKIE          | /health's  | the PHP app's session cookie
+//	| COGNATE_BRIDGE_GUARD                   | PHP's      | the guard AuthUser asks about
+//	| COGNATE_BRIDGE_POOL                    | true       | keep connections open (keep-alive)
+//	| COGNATE_BRIDGE_POOL_IDLE_TIMEOUT       | 20         | seconds an idle connection stays open
+//	| COGNATE_BRIDGE_FORWARD                 | none       | comma-separated forwarded prefixes
+//	| COGNATE_BRIDGE_FORWARD_MAX_BODY        | 67108864   | bytes of a forwarded request's body
+//	| COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY | 32         | forwarded requests in flight
 type Config struct {
 	// URL is where the PHP app listens: unix:///path.sock (or unix://./relative.sock), or
 	// http://host:port with an optional base path. https:// is refused: the bridge stays on a
@@ -65,7 +65,7 @@ type Config struct {
 	PoolIdleTimeout time.Duration
 	// Forward lists the path prefixes the client may forward to PHP. A prefix matches itself
 	// and the paths below it; one ending in $ matches only its exact path. Empty: nothing is
-	// forwarded. The PHP side has its own list (phrust-bridge.forward.prefixes).
+	// forwarded. The PHP side has its own list (cognate-bridge.forward.prefixes).
 	Forward []string
 	// ForwardMaxBody is the largest forwarded request body, in bytes.
 	ForwardMaxBody int64
@@ -77,7 +77,7 @@ type Config struct {
 func DefaultConfig(url string) Config {
 	return Config{
 		URL:                   url,
-		Prefix:                "_phrust",
+		Prefix:                "_cognate-bridge",
 		Host:                  "localhost",
 		Timeout:               10 * time.Second,
 		QueueTimeout:          5 * time.Second,
@@ -91,7 +91,7 @@ func DefaultConfig(url string) Config {
 	}
 }
 
-// ConfigFrom reads the PHRUST_BRIDGE_* variables from env (Laravel Go's process environment
+// ConfigFrom reads the COGNATE_BRIDGE_* variables from env (Laravel Go's process environment
 // and .env reader), starting from the defaults. A value that doesn't parse keeps the default.
 // The {livewire} forwarded prefix becomes Livewire's prefix for env's APP_KEY.
 func ConfigFrom(env *config.Env) Config {
@@ -123,42 +123,42 @@ func ConfigFrom(env *config.Env) Config {
 		}
 	}
 
-	if value, ok := get("PHRUST_BRIDGE_URL"); ok {
+	if value, ok := get("COGNATE_BRIDGE_URL"); ok {
 		cfg.URL = value
 	}
-	if value, ok := get("PHRUST_BRIDGE_PREFIX"); ok {
+	if value, ok := get("COGNATE_BRIDGE_PREFIX"); ok {
 		cfg.Prefix = strings.Trim(value, "/")
 	}
-	if value, ok := get("PHRUST_BRIDGE_HOST"); ok {
+	if value, ok := get("COGNATE_BRIDGE_HOST"); ok {
 		cfg.Host = value
 	}
-	seconds("PHRUST_BRIDGE_TIMEOUT", &cfg.Timeout)
-	seconds("PHRUST_BRIDGE_QUEUE_TIMEOUT", &cfg.QueueTimeout)
-	positive("PHRUST_BRIDGE_MAX_CONCURRENCY", &cfg.MaxConcurrency)
-	if value, ok := get("PHRUST_BRIDGE_RETRIES"); ok {
+	seconds("COGNATE_BRIDGE_TIMEOUT", &cfg.Timeout)
+	seconds("COGNATE_BRIDGE_QUEUE_TIMEOUT", &cfg.QueueTimeout)
+	positive("COGNATE_BRIDGE_MAX_CONCURRENCY", &cfg.MaxConcurrency)
+	if value, ok := get("COGNATE_BRIDGE_RETRIES"); ok {
 		if parsed, err := strconv.Atoi(value); err == nil && parsed >= 0 {
 			cfg.Retries = parsed
 		}
 	}
-	size("PHRUST_BRIDGE_MAX_RESPONSE", &cfg.MaxResponse)
-	if value, ok := get("PHRUST_BRIDGE_SESSION_COOKIE"); ok {
+	size("COGNATE_BRIDGE_MAX_RESPONSE", &cfg.MaxResponse)
+	if value, ok := get("COGNATE_BRIDGE_SESSION_COOKIE"); ok {
 		cfg.SessionCookie = value
 	}
-	if value, ok := get("PHRUST_BRIDGE_GUARD"); ok {
+	if value, ok := get("COGNATE_BRIDGE_GUARD"); ok {
 		cfg.Guard = value
 	}
-	if value, ok := get("PHRUST_BRIDGE_POOL"); ok {
+	if value, ok := get("COGNATE_BRIDGE_POOL"); ok {
 		if parsed, err := strconv.ParseBool(value); err == nil {
 			cfg.Pool = parsed
 		}
 	}
-	seconds("PHRUST_BRIDGE_POOL_IDLE_TIMEOUT", &cfg.PoolIdleTimeout)
-	if value, ok := get("PHRUST_BRIDGE_FORWARD"); ok {
+	seconds("COGNATE_BRIDGE_POOL_IDLE_TIMEOUT", &cfg.PoolIdleTimeout)
+	if value, ok := get("COGNATE_BRIDGE_FORWARD"); ok {
 		appKey, _ := env.Lookup("APP_KEY")
 		cfg.Forward = ParsePrefixes(value, appKey)
 	}
-	size("PHRUST_BRIDGE_FORWARD_MAX_BODY", &cfg.ForwardMaxBody)
-	positive("PHRUST_BRIDGE_FORWARD_MAX_CONCURRENCY", &cfg.ForwardMaxConcurrency)
+	size("COGNATE_BRIDGE_FORWARD_MAX_BODY", &cfg.ForwardMaxBody)
+	positive("COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY", &cfg.ForwardMaxConcurrency)
 
 	return cfg
 }
@@ -254,7 +254,7 @@ func parseEndpoint(url, unixHost string) (endpoint, error) {
 	rest, ok := strings.CutPrefix(url, "http://")
 	if !ok {
 		if url == "" {
-			return endpoint{}, &ConfigError{Reason: "PHRUST_BRIDGE_URL is not set"}
+			return endpoint{}, &ConfigError{Reason: "COGNATE_BRIDGE_URL is not set"}
 		}
 
 		return endpoint{}, &ConfigError{Reason: fmt.Sprintf("%q is neither unix:///path.sock nor http://host:port", url)}

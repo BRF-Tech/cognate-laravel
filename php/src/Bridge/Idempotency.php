@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Closure;
 use Illuminate\Contracts\Cache\Repository;
@@ -11,7 +11,7 @@ use Illuminate\Contracts\Cache\Repository;
  * `Idempotency-Key` handling for the call endpoint.
  *
  * The first call with a key runs and its outcome (the result, or the application error it threw)
- * is kept for `phrust-bridge.idempotency_ttl` seconds. A repeat with the same key and the same
+ * is kept for `cognate-bridge.idempotency_ttl` seconds. A repeat with the same key and the same
  * request body gets that outcome back without running the method again; a repeat with a
  * different body is refused (422), and a repeat while the first call is still running gets a
  * retryable 409. Keys are scoped to the service, the method and the call's contexts.
@@ -36,7 +36,7 @@ final class Idempotency
     public function run(string $service, string $method, string $key, string $body, Closure $run, string $scope = ''): array
     {
         // Scoped to the call's contexts too: two tenants may use the same key.
-        $id = 'phrust-bridge:idempotency:'.hash('sha256', $service."\n".$method."\n".$key.($scope === '' || $scope === '[]' ? '' : "\n".$scope));
+        $id = 'cognate-bridge:idempotency:'.hash('sha256', $service."\n".$method."\n".$key.($scope === '' || $scope === '[]' ? '' : "\n".$scope));
         $fingerprint = hash('sha256', $body);
 
         $stored = $this->cache->get($id);

@@ -1,0 +1,1011 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-go-0.2",
+    "laravel_rust": "go.laravel.com v0.2.0"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-04T00:00:00Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 5,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 44,
+    "by_status": {
+      "generated": 17,
+      "needs_decision": 1,
+      "partial": 26
+    },
+    "by_kind": {
+      "config": {
+        "partial": 1
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "function": {
+        "generated": 5,
+        "partial": 5
+      },
+      "handler": {
+        "generated": 1,
+        "partial": 9
+      },
+      "input": {
+        "needs_decision": 1
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 5
+      },
+      "route": {
+        "generated": 1,
+        "partial": 9
+      },
+      "service": {
+        "generated": 3,
+        "partial": 1
+      }
+    }
+  },
+  "routes": {
+    "total": 10,
+    "registered": 10,
+    "complete": 8,
+    "body_only": 0,
+    "stub_categories": {
+      "guard prefix": 1
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 29,
+    "methods_translated": 26,
+    "expressions_total": 686,
+    "expressions_translated": 622
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Book",
+      "status": "generated",
+      "file": "models/book.go",
+      "source": "app/Models/Book.php",
+      "details": {
+        "fields": 7,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Shelf",
+      "status": "generated",
+      "file": "models/shelf.go",
+      "source": "app/Models/Shelf.php",
+      "details": {
+        "fields": 7,
+        "relations": 1
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\StaffMember",
+      "status": "generated",
+      "file": "models/staff_member.go",
+      "source": "app/Models/StaffMember.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\TrailEntry",
+      "status": "generated",
+      "file": "models/trail_entry.go",
+      "source": "app/Models/TrailEntry.php",
+      "details": {
+        "fields": 9,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\User",
+      "status": "generated",
+      "file": "models/user.go",
+      "source": "app/Models/User.php",
+      "details": {
+        "fields": 7,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/migrations.go",
+      "details": {
+        "tables": 5,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:auth",
+      "status": "partial",
+      "reasons": [
+        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/auth.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/books/{code}/copies",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/GenreController.php:48",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/books/{code}/copies",
+        "php": "App\\Http\\Controllers\\GenreController@copies"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/books/{code}/summary",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "location": "app/Http/Controllers/ShelfController.php:58",
+          "evidence": "KeyBy"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ShelfController.php:58",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/books/{code}/summary",
+        "php": "App\\Http\\Controllers\\ShelfController@summary"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/cards/{code}/back",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "location": "app/Http/Controllers/CardController.php:18",
+          "evidence": "card_controller_face"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CardController.php:18",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/cards/{code}/back",
+        "php": "App\\Http\\Controllers\\CardController@back"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/cards/{code}/front",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "location": "app/Http/Controllers/CardController.php:13",
+          "evidence": "card_controller_face"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CardController.php:13",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/cards/{code}/front",
+        "php": "App\\Http\\Controllers\\CardController@front"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/cards/{code}/stamped",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/CardController.php:23",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/cards/{code}/stamped",
+        "php": "App\\Http\\Controllers\\CardController@stamped"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/genres/featured",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "location": "app/Http/Controllers/GenreController.php:18",
+          "evidence": "MapBlock"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/GenreController.php:18",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/genres/featured",
+        "php": "App\\Http\\Controllers\\GenreController@featured"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/pages/{kind}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
+          "location": "app/Http/Controllers/GenreController.php:77",
+          "evidence": "ViewComputed"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/GenreController.php:77",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/pages/{kind}",
+        "php": "App\\Http\\Controllers\\GenreController@page"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/shelves",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level expression (body_app)",
+          "location": "app/Http/Controllers/ShelfController.php:12",
+          "evidence": "AppE::Coll"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ShelfController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/shelves",
+        "php": "App\\Http\\Controllers\\ShelfController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/shelves",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a validated input the target didn't render",
+          "location": "app/Http/Controllers/ShelfController.php:31",
+          "evidence": "ShelfStoreInput"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/ShelfController.php:31",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/shelves",
+        "php": "App\\Http\\Controllers\\ShelfController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/shelves/{name}/stock",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/GenreController.php:63",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/GenreController.php:63",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/shelves/{name}/stock",
+        "php": "App\\Http\\Controllers\\GenreController@stock"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CardController@back",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "location": "app/Http/Controllers/CardController.php:18",
+          "evidence": "card_controller_face"
+        }
+      ],
+      "file": "handlers/card_controller.go",
+      "source": "app/Http/Controllers/CardController.php:18",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CardController@front",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "location": "app/Http/Controllers/CardController.php:13",
+          "evidence": "card_controller_face"
+        }
+      ],
+      "file": "handlers/card_controller.go",
+      "source": "app/Http/Controllers/CardController.php:13",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CardController@stamped",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/CardController.php:28 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "model method call in a view to a method that may write",
+          "location": "app/Http/Controllers/CardController.php:28",
+          "evidence": "`$shelf->stamp()` in resources/views/cards/stamped.blade.php: `Shelf::mark()` line 43"
+        }
+      ],
+      "file": "handlers/card_controller.go",
+      "source": "app/Http/Controllers/CardController.php:23",
+      "details": {
+        "cut": "app/Http/Controllers/CardController.php:28",
+        "cut_reason": "gap",
+        "expressions": 17,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GenreController@copies",
+      "status": "generated",
+      "file": "handlers/genre_controller.go",
+      "source": "app/Http/Controllers/GenreController.php:48",
+      "details": {
+        "expressions": 42,
+        "expressions_translated": 42
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GenreController@featured",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "location": "app/Http/Controllers/GenreController.php:18",
+          "evidence": "MapBlock"
+        }
+      ],
+      "file": "handlers/genre_controller.go",
+      "source": "app/Http/Controllers/GenreController.php:18",
+      "details": {
+        "expressions": 78,
+        "expressions_translated": 78
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GenreController@page",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
+          "location": "app/Http/Controllers/GenreController.php:77",
+          "evidence": "ViewComputed"
+        }
+      ],
+      "file": "handlers/genre_controller.go",
+      "source": "app/Http/Controllers/GenreController.php:77",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GenreController@stock",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "location": "app/Http/Controllers/GenreController.php:63",
+          "evidence": "AppS::DraftNew"
+        }
+      ],
+      "file": "handlers/genre_controller.go",
+      "source": "app/Http/Controllers/GenreController.php:63",
+      "details": {
+        "expressions": 49,
+        "expressions_translated": 49
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@index",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: an app-level expression (body_app)",
+          "location": "app/Http/Controllers/ShelfController.php:12",
+          "evidence": "AppE::Coll"
+        }
+      ],
+      "file": "handlers/shelf_controller.go",
+      "source": "app/Http/Controllers/ShelfController.php:12",
+      "details": {
+        "expressions": 70,
+        "expressions_translated": 70
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@store",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text written to a date column in a form only strtotime() reads",
+          "location": "app/Http/Controllers/ShelfController.php:39",
+          "evidence": "`opens_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+        },
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a validated input the target didn't render",
+          "location": "app/Http/Controllers/ShelfController.php:31",
+          "evidence": "ShelfStoreInput"
+        }
+      ],
+      "file": "handlers/shelf_controller.go",
+      "source": "app/Http/Controllers/ShelfController.php:31",
+      "details": {
+        "expressions": 65,
+        "expressions_translated": 65
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShelfController@summary",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+          "location": "app/Http/Controllers/ShelfController.php:58",
+          "evidence": "KeyBy"
+        }
+      ],
+      "file": "handlers/shelf_controller.go",
+      "source": "app/Http/Controllers/ShelfController.php:58",
+      "details": {
+        "expressions": 74,
+        "expressions_translated": 74
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:ShelfStoreInput",
+      "status": "needs_decision",
+      "reasons": [
+        "authorization not derivable: no authentication middleware on the route; the method may check access itself"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "validation rule",
+          "location": "app/Http/Controllers/ShelfController.php:33",
+          "evidence": "`opens_at`: PHP's `date` accepts anything strtotime() parses; Laravel Rust's `date` takes a calendar date (YYYY-MM-DD)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a validated input",
+          "evidence": "rule Date on `opens_at`"
+        }
+      ],
+      "file": "inputs/shelf_controller_inputs.go",
+      "source": "app/Http/Controllers/ShelfController.php:33",
+      "details": {
+        "fields": 3
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\Genre",
+      "status": "generated",
+      "file": "services/support.go",
+      "source": "app/Support/Genre.php:7",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\GenreCatalog",
+      "status": "generated",
+      "file": "services/support.go",
+      "source": "app/Support/GenreCatalog.php:8",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\PageStyle",
+      "status": "generated",
+      "file": "services/support.go",
+      "source": "app/Support/PageStyle.php:8",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 3,
+        "methods_translated": 3
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\Trail",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Support/Trail.php:29",
+          "evidence": "`Illuminate\\Database\\Eloquent\\Model`: a framework type in a service signature"
+        },
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Support/Trail.php:12",
+          "evidence": "`Illuminate\\Database\\Eloquent\\Model`: a framework type in a service signature"
+        }
+      ],
+      "file": "services/support.go",
+      "source": "app/Support/Trail.php:10",
+      "details": {
+        "expressions": 59,
+        "expressions_translated": 0,
+        "methods": 3,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "php/errors.go",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\CardController::face",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a view that calls model methods",
+          "location": "app/Http/Controllers/CardController.php:31",
+          "evidence": "ViewComputed"
+        }
+      ],
+      "source": "app/Http/Controllers/CardController.php:31",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "rust": "card_controller_face"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Book::priceTag",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Models/Book.php:22",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "rust": "book_price_tag"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Shelf::caption",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Models/Shelf.php:28",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "rust": "shelf_caption"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Shelf::nameIn",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Models/Shelf.php:22",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "rust": "shelf_name_in"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\BookObserver::created<Book>",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "location": "app/Observers/BookObserver.php:10",
+          "evidence": "trail_note_book"
+        }
+      ],
+      "source": "app/Observers/BookObserver.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "rust": "book_observer_created_book"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Observers\\BookObserver::created<Shelf>",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "location": "app/Observers/BookObserver.php:10",
+          "evidence": "trail_note_shelf"
+        }
+      ],
+      "source": "app/Observers/BookObserver.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "rust": "book_observer_created_shelf"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Support\\Trail::describe<Book>",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Support/Trail.php:29",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "rust": "trail_describe_book"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Support\\Trail::describe<Shelf>",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Support/Trail.php:29",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "rust": "trail_describe_shelf"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Support\\Trail::note<Book>",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a write to a column of this type",
+          "location": "app/Support/Trail.php:12",
+          "evidence": "Json"
+        }
+      ],
+      "source": "app/Support/Trail.php:12",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 37,
+        "rust": "trail_note_book"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Support\\Trail::note<Shelf>",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a write to a column of this type",
+          "location": "app/Support/Trail.php:12",
+          "evidence": "Json"
+        }
+      ],
+      "source": "app/Support/Trail.php:12",
+      "details": {
+        "expressions": 37,
+        "expressions_translated": 37,
+        "rust": "trail_note_shelf"
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "php/errors.go",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [
+    {
+      "unit": "input:ShelfStoreInput",
+      "question": "Who may submit `ShelfStoreInput` (App\\Http\\Controllers\\ShelfController@store)? Reached by POST api/shelves.",
+      "options": [
+        "anyone",
+        "authenticated",
+        "authorize (a policy or a custom check)"
+      ],
+      "emitted": "`authorize` returns false: every request is refused with 403 until a human decides",
+      "hint": "no authentication middleware on the route; the method may check access itself",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/ShelfController.php",
+          "sha256": "d31ddd249be83e86c298a9be88b4e252f5b7c5c7c996085963689b131525ab87"
+        }
+      }
+    }
+  ],
+  "review": [
+    {
+      "unit": "input:ShelfStoreInput",
+      "kind": "authorization",
+      "question": "Who may submit `ShelfStoreInput`? Reached by POST api/shelves.",
+      "found": [
+        "`POST api/shelves` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:ShelfStoreInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/ShelfController.php",
+            "sha256": "d31ddd249be83e86c298a9be88b4e252f5b7c5c7c996085963689b131525ab87"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/shelves`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+      "count": 6,
+      "first": "app/Http/Controllers/CardController.php:18"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)",
+      "count": 4,
+      "first": "app/Http/Controllers/ShelfController.php:58"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a validated input the target didn't render",
+      "count": 2,
+      "first": "app/Http/Controllers/ShelfController.php:31"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
+      "count": 2,
+      "first": "app/Http/Controllers/GenreController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a write to a column of this type",
+      "count": 2,
+      "first": "app/Support/Trail.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: an app-level expression (body_app)",
+      "count": 2,
+      "first": "app/Http/Controllers/ShelfController.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: an app-level statement (body_app)",
+      "count": 2,
+      "first": "app/Http/Controllers/GenreController.php:63"
+    },
+    {
+      "class": "not_yet",
+      "construct": "parameter or return type",
+      "count": 2,
+      "first": "app/Support/Trail.php:29"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a validated input",
+      "count": 1,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a view that calls model methods",
+      "count": 1,
+      "first": "app/Http/Controllers/CardController.php:31"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: config sections",
+      "count": 1,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "model method call in a view to a method that may write",
+      "count": 1,
+      "first": "app/Http/Controllers/CardController.php:28"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text written to a date column in a form only strtotime() reads",
+      "count": 1,
+      "first": "app/Http/Controllers/ShelfController.php:39"
+    },
+    {
+      "class": "not_yet",
+      "construct": "validation rule",
+      "count": 1,
+      "first": "app/Http/Controllers/ShelfController.php:33"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

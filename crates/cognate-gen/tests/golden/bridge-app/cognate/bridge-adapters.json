@@ -1,0 +1,53 @@
+{
+  "format": "cognate.bridge-adapters/1",
+  "namespace": "App\\Cognate\\Adapters",
+  "adapters": [
+    {
+      "service": "acme_attachments",
+      "class": "AcmeAttachmentsAdapter",
+      "package": "acme/attachments",
+      "methods": [
+        {
+          "name": "attachLabel",
+          "description": "`Acme\\Attachments\\HasAttachments` on a model, as the app's handler called it (`->attachLabel()`).",
+          "source": "app/Http/Controllers/OrderController.php:17",
+          "params": [
+            {
+              "name": "order",
+              "type": "App\\Models\\Order"
+            },
+            {
+              "name": "arg0",
+              "type": "string"
+            },
+            {
+              "name": "arg1",
+              "type": "int"
+            }
+          ],
+          "call": {
+            "on": {
+              "param": "order"
+            },
+            "chain": [
+              {
+                "method": "attachLabel",
+                "args": [
+                  {
+                    "param": "arg0"
+                  },
+                  {
+                    "param": "arg1"
+                  }
+                ]
+              }
+            ]
+          },
+          "returns": {
+            "kind": "void"
+          }
+        }
+      ]
+    }
+  ]
+}

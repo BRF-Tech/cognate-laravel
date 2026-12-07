@@ -1,15 +1,15 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/phrust",
-    "crates/phrust-bridge-gen",
-    "crates/cargo-phrust",
-    "crates/phrust-compat",
-    "crates/phrust-audit",
-    "crates/phrust-diff",
-    "crates/phrust-gen",
-    "crates/phgo-gen",
-    "crates/cargo-phgo",
+    "crates/cognate",
+    "crates/cognate-bridge-gen",
+    "crates/cargo-cognate",
+    "crates/cognate-compat",
+    "crates/cognate-audit",
+    "crates/cognate-diff",
+    "crates/cognate-gen",
+    "crates/cognate-go-gen",
+    "crates/cargo-cognate-go",
 ]
 
 [workspace.package]
@@ -18,13 +18,13 @@ edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 authors = ["BRF Tech"]
-repository = "https://github.com/brf-tech/phrust"
-homepage = "https://github.com/brf-tech/phrust"
+repository = "https://github.com/brf-tech/cognate-laravel"
+homepage = "https://github.com/brf-tech/cognate-laravel"
 keywords = ["laravel", "php", "migration", "bridge", "transpiler"]
 categories = ["development-tools", "web-programming"]
 
-# Shared by the Laravel Go target's crates (crates/phgo-gen, crates/cargo-phgo): Phrust's
+# Shared by the Laravel Go target's crates (crates/cognate-go-gen, crates/cargo-cognate-go): Cognate's
 # generators (facts, IR, decisions, report) from this checkout.
 [workspace.dependencies]
-phrust-gen = { path = "crates/phrust-gen", version = "0.0.1" }
+cognate-gen = { path = "crates/cognate-gen", version = "0.0.1" }
 serde_json = "1"

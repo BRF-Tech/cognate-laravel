@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Auth;
+namespace Cognate\Bridge\Auth;
 
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
-use Phrust\Bridge\BridgeException;
+use Cognate\Bridge\BridgeException;
 
 /**
  * `acting_as`: a call (or a queued call) that names a user runs with that user set on the guard,
@@ -48,10 +48,10 @@ final class ActingAs
                 throw new BridgeException(422, 'invalid_acting_as', "`acting_as` has an unknown key `{$key}`.");
             }
         }
-        $guards = array_values(array_filter((array) $this->config->get('phrust-bridge.auth.guards', ['web']), 'is_string'));
+        $guards = array_values(array_filter((array) $this->config->get('cognate-bridge.auth.guards', ['web']), 'is_string'));
         $guard = $value['guard'] ?? ($guards[0] ?? 'web');
         if (! is_string($guard) || ! in_array($guard, $guards, true)) {
-            throw BridgeException::forbidden('guard_not_allowed', 'This guard is not listed in phrust-bridge.auth.guards.');
+            throw BridgeException::forbidden('guard_not_allowed', 'This guard is not listed in cognate-bridge.auth.guards.');
         }
         $id = $value['id'] ?? null;
         if (! (is_int($id) || (is_string($id) && $id !== '' && strlen($id) <= 191))) {
@@ -73,7 +73,7 @@ final class ActingAs
         /** @var AuthFactory&\Illuminate\Auth\AuthManager $auth */
         $auth = $this->app->make(AuthFactory::class);
         $previousDefault = $auth->getDefaultDriver();
-        $guards = array_values(array_filter((array) $this->config->get('phrust-bridge.auth.guards', ['web']), 'is_string'));
+        $guards = array_values(array_filter((array) $this->config->get('cognate-bridge.auth.guards', ['web']), 'is_string'));
 
         // Whatever an earlier request in this worker left on the guards, this call starts clean.
         $this->forget($auth, $guards);

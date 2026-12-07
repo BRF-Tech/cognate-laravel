@@ -1,53 +1,53 @@
 {
-  "description": "The bridge's signing test vectors (protocol phrust.bridge/1, docs/bridge.md \"Signing\"). Every implementation of the protocol must produce exactly these values: the PHP suite (examples/medialibrary/php/tests/Feature/SignerVectorTest.php), the Rust suite (crates/phrust/src/protocol.rs) and the Go suite (go/bridge/protocol_test.go) read this file. app_key is a public test value (bytes 0x00..0x1f), never a real key.",
+  "description": "The bridge's signing test vectors (protocol cognate.bridge/1, docs/bridge.md \"Signing\"). Every implementation of the protocol must produce exactly these values: the PHP suite (examples/medialibrary/php/tests/Feature/SignerVectorTest.php), the Rust suite (crates/cognate/src/protocol.rs) and the Go suite (go/bridge/protocol_test.go) read this file. app_key is a public test value (bytes 0x00..0x1f), never a real key.",
   "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-  "derived_key": "fba44472db01f3aa52b5dfa1dc2df0035d8ea8fd0e77f56aef57c20e34ad59f9",
+  "derived_key": "ea22e79a08d5114e0c20e9a1bc585097c1b65aab5fc604892cd142436da0ba81",
   "nonce": "00112233445566778899aabbccddeeff",
   "timestamp": "1764669600",
   "request": {
     "method": "post",
     "endpoint": "call",
     "body": "{\"service\":\"media\",\"method\":\"add\",\"args\":{}}",
-    "signature": "11f41e419a197a55554d734e5ab5f69b1e7a1b3af8f61a125d64f566922961f4"
+    "signature": "0fb30a323586c0a0e46f8107a77dded13aeed85e150e38971d95e2122d96a3fb"
   },
   "response": {
     "status": 200,
     "body": "{\"ok\":true,\"result\":null}",
-    "signature": "c5f19b32f70eb559d3a14e46ad39a819860194b3b7b55bdd3d585e2fbd6e192c"
+    "signature": "a136346c5d90a8da614c7fef872494436456867105194751f94961b500865736"
   },
   "forward": {
     "method": "get",
     "target": "/admin/users?page=2",
     "envelope_json": "{\"context\":{},\"for\":\"203.0.113.9\",\"host\":\"app.example.com\",\"length\":null,\"proto\":\"https\"}",
     "envelope": "eyJjb250ZXh0Ijp7fSwiZm9yIjoiMjAzLjAuMTEzLjkiLCJob3N0IjoiYXBwLmV4YW1wbGUuY29tIiwibGVuZ3RoIjpudWxsLCJwcm90byI6Imh0dHBzIn0",
-    "signature": "3f9ee3794c72b855d24e0694e37ec9257fc64d80080cacfb0c374ff2d145d0f8"
+    "signature": "c33ec864fe5c73a11f154c1abed3d9d7a2abf811fc7762e8ee944a95263fb9ae"
   },
   "forward_response": {
     "status": 302,
-    "signature": "599c6a45ad2c26bf648f2306bbb5aef263cd306ae7cf0b6cd94318ac3d5d2eeb"
+    "signature": "7f07d3ae19a244cfaba1222640d68358c19e4596ad8a2687cfdcf7b2401990b7"
   },
   "download": {
     "status": 200,
     "meta_json": "{\"length\":5,\"name\":\"report.xlsx\",\"type\":\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"}",
     "meta": "eyJsZW5ndGgiOjUsIm5hbWUiOiJyZXBvcnQueGxzeCIsInR5cGUiOiJhcHBsaWNhdGlvbi92bmQub3BlbnhtbGZvcm1hdHMtb2ZmaWNlZG9jdW1lbnQuc3ByZWFkc2hlZXRtbC5zaGVldCJ9",
     "bytes": "bytes",
-    "signature": "8804d9b5189b253c008666011abf4954eecdf5e6f72b18efab798eecb10d7eb1"
+    "signature": "9ef12461085d42c44a5b51fddf3042fc0569cccc2a90eedf3867eac43f71a294"
   },
   "callback": {
     "endpoint": "callback/media.converted",
     "body": "{\"data\":{\"media\":7},\"id\":\"cb-1\",\"name\":\"media.converted\",\"sent_at\":1764669600}",
-    "signature": "1410ffa0837d46529e3bfe7f7d25689a16f93ba305d39a2fc07e1356c4f1d019"
+    "signature": "00574100709cf87931b7c0eb489758f8d92465fbc21732a969c14946a574f98f"
   },
   "callback_response": {
     "status": 200,
     "body": "{\"ok\":true,\"result\":null}",
-    "signature": "551ee52654d64c6a34431f8b225c5ec9898b616b15043372eb4b8488757e0d61"
+    "signature": "89e0d48b4d922141deb914dc3848768412092e0a1fb35304945683de3bedaf9b"
   },
   "peer": {
     "description": "Peer keys (docs/bridge-peers.md, \"Signing and transport\"): a call or a forward to a Rust or Go app is signed with its audience's key, HMAC-SHA256 of the context below under the APP_KEY bytes. The payloads are the ones of the sections above, unchanged: each audience signs the top-level request, response, forward, forward_response and download, and `call` (a call body with scope, as a Rust or Go host receives it). A key of one audience signs nothing for another, nor for PHP's derived_key.",
     "contexts": {
-      "laravel-go": "phrust-bridge/v1/peer/laravel-go",
-      "laravel-rust": "phrust-bridge/v1/peer/laravel-rust"
+      "laravel-go": "cognate-bridge/v1/peer/laravel-go",
+      "laravel-rust": "cognate-bridge/v1/peer/laravel-rust"
     },
     "call": {
       "method": "post",
@@ -55,22 +55,22 @@
       "body": "{\"service\":\"textkit\",\"method\":\"shout\",\"args\":{\"text\":\"hi\"},\"acting_as\":{\"guard\":\"web\",\"id\":7,\"attributes\":{\"name\":\"Ada\"}},\"tenant\":{\"id\":\"acme\"},\"scope\":{\"deadline\":1764669602500,\"chain\":[\"php\"]}}"
     },
     "laravel-go": {
-      "key": "754f3d40822a92e170ab0393abd72b102df3fb8d037e4f31932ed073a038df8e",
-      "request": "5c59b25d3af99b7ec3cc56fecc79bdf3eea34a1363376add1529504a4bb2e13d",
-      "response": "536c39f6e1b8c1e0d0155eb74a465c9e8bbbc7128124b155eb55cbe03825f628",
-      "forward": "4b24104ca3f4623f5f0b2a88a8b6b3f0197c6970edb00ed22e53278d44cc1665",
-      "forward_response": "516427d277d62146408d28f306aad38353063d75393bd5e26eb350e07a78d40f",
-      "call": "ab0d9cd90ce438664f6adb492ba75166c994c6c64f47ceaff17e442d4cd9ce4c",
-      "download": "56aa812456489032cda86dd273f8c7816a066358ce226cd2eef5590fd7321c38"
+      "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f",
+      "request": "b3efec7b4acfaf64eccef494d51568b632ef1d675d0d44d9397bba332c562748",
+      "response": "d79de137ed784af2d0d92071080595d0003b0f21b01f578a12be1f5b456c3bb8",
+      "forward": "9f0ace699c7553d9f0b76ad7095c247d7065f6e64a8ed514881ad99b8f3b6aa3",
+      "forward_response": "7957ab442c4455738d77c01af7a2af6436ccfd683bf6a22af39bbab4d94abe9a",
+      "call": "060309a8bfb6a0afc123d9cceb6a6cfcc5488450189b9a46a6c7923f7cbb1c6d",
+      "download": "96a36126545dfb20d9350cb0566fdf74231f1c48e65ff6a46f0b2ec673ecfbdb"
     },
     "laravel-rust": {
-      "key": "ae4a3cdb569bff0716b2af469e4173a979331cabad39057c9ec99b1c641e0c11",
-      "request": "074ee86a2e645b3906562eae10dd0da917ec11334586d799f6d20136e049f3b8",
-      "response": "1110ec60177f6828031da324c030d63e124cd5277b3441e7fc962890e74052a7",
-      "forward": "bcd88d6577dfd625236db0d4cf9a2eee2c4ae13c8fce4aa50ce9a74ef38344f5",
-      "forward_response": "aa54cad695717f7d8e44c2c6fbdd5d9fa1864171fb1e9e973e62d5c2077c5d8b",
-      "call": "92bf0da84723ff4ad2071379b98280dbe4eb3391e07b146c3ded7f0e594eb275",
-      "download": "baa8ca104a8ff1409f028d29b507e6e31b8d407c85af244eada39bd31581083b"
+      "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3",
+      "request": "cc730b9b5f11c029cdb063fae53df299308fc90c734055dd67c7a5dbeac93455",
+      "response": "458675cd1678bcd14f4733d89109cc04d693ab6b0f1dae4230a51488df03ec64",
+      "forward": "0c895dfd09c8f04e5be471320a3d00033e4d0d491541064286897481980f554c",
+      "forward_response": "0d704dea02ef5703ee9029c3a2f5516776651f317e657d846c35766002577461",
+      "call": "9ac5ec12b902540c8974d04b8657fb6c2c34b21be8fea4d1e3451892b9deb4ba",
+      "download": "caaf1ca2f99df3fb0813f796ce2ac34150c8f895b0162924c2aa4c3e1fd4b4e1"
     }
   }
 }

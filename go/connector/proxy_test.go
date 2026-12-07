@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // phpStandIn is the PHP app's bridge as far as the connector sees it: it verifies forwards
@@ -70,15 +70,15 @@ func (p *phpStandIn) sign(w http.ResponseWriter, nonce string, status int) {
 }
 
 func (p *phpStandIn) serve(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/_phrust/health" {
+	if r.URL.Path == "/_cognate-bridge/health" {
 		nonce := r.Header.Get(bridge.HeaderNonce)
-		body := []byte(`{"ok":true,"result":{"protocol":"phrust.bridge/1"}}`)
+		body := []byte(`{"ok":true,"result":{"protocol":"cognate.bridge/1"}}`)
 		w.Header().Set(bridge.HeaderSignature, p.key.Sign(bridge.ResponsePayload(nonce, http.StatusOK, body)))
 		w.Write(body)
 
 		return
 	}
-	target, ok := strings.CutPrefix(r.RequestURI, "/_phrust/forward")
+	target, ok := strings.CutPrefix(r.RequestURI, "/_cognate-bridge/forward")
 	if !ok {
 		http.Error(w, "not a forward", http.StatusNotFound)
 
@@ -250,14 +250,14 @@ func (h *harness) do(method, target string, body io.Reader, header http.Header) 
 func TestRoutesGoToTheirOwners(t *testing.T) {
 	h := newHarness(t, nil)
 
-	response, text := h.do("GET", "/things/7?x=1", nil, http.Header{"Cookie": {"s=abc"}, "X-Phrust-Act-As": {"web:1"}, "X-Cognate-Nonce": {"forged"}})
+	response, text := h.do("GET", "/things/7?x=1", nil, http.Header{"Cookie": {"s=abc"}, "X-Cognate-Replay-Act-As": {"web:1"}, "X-Cognate-Nonce": {"forged"}})
 	if response.StatusCode != 200 || text != "rust answered /things/7?x=1" {
 		t.Fatalf("a rust route: %d %q", response.StatusCode, text)
 	}
 	seen, _ := h.rust.seen()
 	if seen.Host != strings.TrimPrefix(h.server.URL, "http://") || seen.Header.Get("X-Forwarded-For") != "127.0.0.1" ||
 		seen.Header.Get("X-Forwarded-Proto") != "http" || seen.Header.Get("Cookie") != "s=abc" ||
-		seen.Header.Get("X-Phrust-Act-As") != "" || seen.Header.Get(HeaderNonce) == "forged" || seen.Header.Get(HeaderNonce) == "" {
+		seen.Header.Get("X-Cognate-Replay-Act-As") != "" || seen.Header.Get(HeaderNonce) == "forged" || seen.Header.Get(HeaderNonce) == "" {
 		t.Fatalf("the upstream saw %v %v", seen.Host, seen.Header)
 	}
 
@@ -590,32 +590,32 @@ func TestTheHealthEndpointIsOnlyLocalAndDirect(t *testing.T) {
 
 func TestReplayIntake(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ".phrust-diff-workdir"), []byte("x"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".cognate-diff-workdir"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	token := strings.Repeat("ab", 32)
-	marker := filepath.Join(dir, ".phrust-diff-replay")
+	marker := filepath.Join(dir, ".cognate-diff-replay")
 	content, _ := json.Marshal(map[string]string{"token": token, "workspace": dir})
 	if err := os.WriteFile(marker, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h := newHarness(t, func(cfg *Config) { cfg.Replay, cfg.ReplayMarker = true, marker })
 
-	response, _ := h.do("GET", "/things/7", nil, http.Header{"X-Phrust-Act-As": {"web:1"}})
-	if response.StatusCode != http.StatusForbidden || response.Header.Get("X-Phrust-Diff-Error") == "" {
+	response, _ := h.do("GET", "/things/7", nil, http.Header{"X-Cognate-Replay-Act-As": {"web:1"}})
+	if response.StatusCode != http.StatusForbidden || response.Header.Get("X-Cognate-Replay-Diff-Error") == "" {
 		t.Fatalf("no token: %d %v", response.StatusCode, response.Header)
 	}
-	replay := http.Header{"X-Phrust-Replay-Token": {token}, "X-Phrust-Act-As": {"web:1"}, "X-Phrust-Now": {"2026-12-06T12:00:00.000000Z"}, "X-Phrust-Reconnect": {"1"}}
+	replay := http.Header{"X-Cognate-Replay-Token": {token}, "X-Cognate-Replay-Act-As": {"web:1"}, "X-Cognate-Replay-Now": {"2026-12-06T12:00:00.000000Z"}, "X-Cognate-Replay-Reconnect": {"1"}}
 	response, _ = h.do("GET", "/things/7", nil, replay)
 	seen, _ := h.rust.seen()
-	if response.StatusCode != 200 || seen.Header.Get("X-Phrust-Act-As") != "web:1" || seen.Header.Get("X-Phrust-Reconnect") != "1" ||
+	if response.StatusCode != 200 || seen.Header.Get("X-Cognate-Replay-Act-As") != "web:1" || seen.Header.Get("X-Cognate-Replay-Reconnect") != "1" ||
 		seen.Header.Get("X-Forwarded-For") != "" || response.Header.Get(HeaderServedBy) != "rust" {
 		t.Fatalf("the upstream's replay: %d %v, served by %q", response.StatusCode, seen.Header, response.Header.Get(HeaderServedBy))
 	}
 	response, _ = h.do("POST", "/things", nil, replay)
 	f := h.php.forwards()[0]
 	r := f.Envelope["replay"].(map[string]any)
-	if r["token"] != token || r["act_as"] != "web:1" || r["reconnect"] != true || f.Header.Get("X-Phrust-Act-As") != "" || response.Header.Get(HeaderServedBy) != "php; approx" && response.Header.Get(HeaderServedBy) != "php" {
+	if r["token"] != token || r["act_as"] != "web:1" || r["reconnect"] != true || f.Header.Get("X-Cognate-Replay-Act-As") != "" || response.Header.Get(HeaderServedBy) != "php; approx" && response.Header.Get(HeaderServedBy) != "php" {
 		t.Fatalf("php's replay: %v %v %q", f.Envelope, f.Header, response.Header.Get(HeaderServedBy))
 	}
 	proxied := replay.Clone()
@@ -627,7 +627,7 @@ func TestReplayIntake(t *testing.T) {
 	if _, err := loadReplay(marker, "production"); err == nil {
 		t.Fatal("replay mode in production")
 	}
-	os.Remove(filepath.Join(dir, ".phrust-diff-workdir"))
+	os.Remove(filepath.Join(dir, ".cognate-diff-workdir"))
 	if _, err := loadReplay(marker, "testing"); err == nil {
 		t.Fatal("a marker outside a diff workspace")
 	}

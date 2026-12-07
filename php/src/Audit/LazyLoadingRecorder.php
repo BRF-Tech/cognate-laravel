@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit;
+namespace Cognate\Audit;
 
 /**
  * Records Eloquent lazy loading instead of failing on it.
  *
  * Laravel Rust never lazy-loads a relation (an unloaded relation panics), so every
  * place where the PHP app relies on lazy loading needs an explicit eager load after
- * conversion. Run the app's test suite with `PHRUST_LAZY_LOADING_LOG=/path/to/file.jsonl`
+ * conversion. Run the app's test suite with `COGNATE_LAZY_LOADING_LOG=/path/to/file.jsonl`
  * and this recorder turns on `Model::preventLazyLoading()` with a handler that appends
  * one JSON line per violation (model, relation, call site) and lets the relation load,
  * so the tests behave as before.
@@ -19,14 +19,14 @@ namespace Phrust\Audit;
  */
 final class LazyLoadingRecorder
 {
-    public const ENV = 'PHRUST_LAZY_LOADING_LOG';
+    public const ENV = 'COGNATE_LAZY_LOADING_LOG';
 
     private const MODEL = 'Illuminate\\Database\\Eloquent\\Model';
 
     private static int|false|null $markedProcess = null;
 
     /**
-     * Starts recording when PHRUST_LAZY_LOADING_LOG names a file; does nothing otherwise.
+     * Starts recording when COGNATE_LAZY_LOADING_LOG names a file; does nothing otherwise.
      */
     public static function registerFromEnvironment(?string $basePath = null): bool
     {
@@ -66,7 +66,7 @@ final class LazyLoadingRecorder
     }
 
     /**
-     * Folds a log into the `lazy_loading.violations` list of `phrust.php-facts/1`:
+     * Folds a log into the `lazy_loading.violations` list of `cognate.php-facts/1`:
      * one entry per model and relation, with a count and the call sites.
      *
      * @return array{violations: list<array<string, mixed>>, lines: int, invalid_lines: int, recording_processes: int}

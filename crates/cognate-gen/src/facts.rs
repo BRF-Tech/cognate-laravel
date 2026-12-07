@@ -1,0 +1,468 @@
+//! The generator's inputs: `cognate.php-facts/1` (routes, models), `cognate.audit/1` (optional:
+//! layers, packages, constructs) and the app's own PHP sources, read on demand.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use serde_json::Value;
+
+use crate::php;
+use crate::{Error, Result};
+
+/// A route as `route:list --json` prints it.
+#[derive(Debug, Clone)]
+pub struct PhpRoute {
+    pub domain: Option<String>,
+    pub methods: Vec<String>,
+    pub uri: String,
+    pub name: Option<String>,
+    pub action: String,
+    pub middleware: Vec<String>,
+    /// `routes/web.php:6` for closures (php-facts adds it).
+    pub path: Option<String>,
+    /// The route's `where()` constraints, parameter -> PHP regex (php-facts reads them from the
+    /// router; `route:list` doesn't print them). Global `Route::pattern()`s are included.
+    pub wheres: BTreeMap<String, String>,
+    /// The route's position in the router, which is the order PHP tries routes in. `None` with
+    /// php-facts files from before the router stage.
+    pub order: Option<usize>,
+    /// The middleware the route leaves out (`->withoutMiddleware(..)`, `Route::excludedMiddleware`),
+    /// as the router has it. `None` with older php-facts files, which don't record it.
+    pub excluded_middleware: Option<Vec<String>>,
+    /// The scheme the route is restricted to (`http` or `https`, from the route's action), or
+    /// `None`. php-facts files from before the field have none for every route.
+    pub scheme: Option<String>,
+    /// The route's middleware with every group and alias resolved, as the router runs it
+    /// (`Router::gatherRouteMiddleware`). `None` with php-facts files from before the field.
+    pub middleware_expanded: Option<Vec<String>>,
+}
+
+impl PhpRoute {
+    /// `GET|HEAD api/notes/{note}`, the way the report and the diff harness name a route.
+    pub fn label(&self) -> String {
+        format!("{} {}", self.methods.join("|"), self.uri)
+    }
+
+    /// The diff harness's route key: the first method and the URI.
+    pub fn diff_key(&self) -> String {
+        format!(
+            "{} {}",
+            self.methods.first().map_or("GET", String::as_str),
+            self.uri
+        )
+    }
+}
+
+/// A model as `model:show --json` prints it.
+#[derive(Debug, Clone)]
+pub struct PhpModel {
+    pub class: String,
+    pub table: String,
+    pub connection: Option<String>,
+    pub attributes: Vec<PhpAttribute>,
+    pub relations: Vec<PhpRelation>,
+    /// The file PHPStan found the class in, if it ran.
+    pub file: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PhpAttribute {
+    pub name: String,
+    pub cast: Option<String>,
+    pub hidden: bool,
+    pub appended: bool,
+    pub fillable: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct PhpRelation {
+    pub name: String,
+    pub kind: String,
+    pub related: String,
+}
+
+/// What php-facts' events.php read from the booted app's event dispatcher.
+#[derive(Debug, Clone, Default)]
+pub struct EventFacts {
+    /// Event class -> its listeners, in call order (a listener registered twice is here twice).
+    pub listeners: BTreeMap<String, Vec<EventListener>>,
+    /// Wildcard listeners' patterns (`orders.*`): one that matches an event's class name runs too.
+    pub wildcards: Vec<String>,
+}
+
+/// One listener of an event, as the dispatcher holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EventListener {
+    /// A class and the method the dispatcher calls (`handle` by default); `queued`: the class
+    /// implements `ShouldQueue`, so the dispatcher pushes it to the queue instead of calling it.
+    Class {
+        class: String,
+        method: String,
+        queued: bool,
+    },
+    /// A closure, at `file:line`.
+    Closure(String),
+    /// Something else (a listener the script couldn't name).
+    Unknown(String),
+}
+
+fn event_facts(v: &Value) -> Option<EventFacts> {
+    let events = v.get("events")?.as_object()?;
+    let mut listeners = BTreeMap::new();
+    for (event, list) in events {
+        let list = list.as_array()?;
+        let mut out = Vec::new();
+        for l in list {
+            if let Some(class) = l.get("class").and_then(Value::as_str) {
+                out.push(EventListener::Class {
+                    class: class.trim_start_matches('\\').to_owned(),
+                    method: l
+                        .get("method")
+                        .and_then(Value::as_str)
+                        .unwrap_or("handle")
+                        .to_owned(),
+                    queued: l.get("queued").and_then(Value::as_bool).unwrap_or(false),
+                });
+            } else if let Some(at) = l.get("closure").and_then(Value::as_str) {
+                out.push(EventListener::Closure(at.to_owned()));
+            } else {
+                out.push(EventListener::Unknown(l.to_string()));
+            }
+        }
+        listeners.insert(event.trim_start_matches('\\').to_owned(), out);
+    }
+    let wildcards = v
+        .get("wildcards")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|w| w.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(EventFacts {
+        listeners,
+        wildcards,
+    })
+}
+
+pub struct Facts {
+    pub app_dir: PathBuf,
+    pub php_facts_schema: String,
+    pub php_facts_generated_at: Option<String>,
+    pub routes: Vec<PhpRoute>,
+    pub models: Vec<PhpModel>,
+    /// The app's own service providers the PHP app loaded, in registration order
+    /// (`laravel.providers`, php-facts' providers.php). `None` with older php-facts.
+    pub providers: Option<Vec<String>>,
+    /// The listeners the booted PHP app holds for each of its own event classes, in the order the
+    /// dispatcher calls them (`laravel.events`, php-facts' events.php). `None` with older
+    /// php-facts.
+    pub events: Option<EventFacts>,
+    pub audit: Option<Value>,
+    /// PSR-4 prefixes (`App\`) and their directories, longest first.
+    psr4: Vec<(String, PathBuf)>,
+    cache: RefCell<HashMap<PathBuf, Rc<php::File>>>,
+    /// The app's language files, read once on first use.
+    lang: std::cell::OnceCell<crate::lang::Loaded>,
+    pub warnings: Vec<String>,
+}
+
+fn read_json(path: &Path) -> Result<Value> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| Error::new(format!("can't read {}: {e}", path.display())))?;
+    serde_json::from_str(&text)
+        .map_err(|e| Error::new(format!("{} isn't JSON: {e}", path.display())))
+}
+
+fn string(v: &Value) -> Option<String> {
+    v.as_str().map(str::to_owned)
+}
+
+/// The routes of a php-facts document (`laravel.routes`), in the order `route:list` prints them.
+pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
+    facts["laravel"]["routes"]
+        .as_array()
+        .map(|routes| {
+            routes
+                .iter()
+                .map(|r| PhpRoute {
+                    domain: string(&r["domain"]).filter(|d| !d.is_empty()),
+                    methods: r["method"]
+                        .as_str()
+                        .unwrap_or("GET")
+                        .split('|')
+                        .map(str::to_owned)
+                        .collect(),
+                    uri: string(&r["uri"]).unwrap_or_default(),
+                    name: string(&r["name"]).filter(|n| !n.is_empty()),
+                    action: string(&r["action"]).unwrap_or_else(|| "Closure".to_owned()),
+                    middleware: r["middleware"]
+                        .as_array()
+                        .map(|m| m.iter().filter_map(string).collect())
+                        .unwrap_or_default(),
+                    path: string(&r["path"]),
+                    wheres: r["wheres"]
+                        .as_object()
+                        .map(|w| {
+                            w.iter()
+                                .filter_map(|(k, v)| Some((k.clone(), string(v)?)))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    order: r["order"].as_u64().map(|o| o as usize),
+                    excluded_middleware: r["excluded_middleware"]
+                        .as_array()
+                        .map(|m| m.iter().filter_map(string).collect()),
+                    scheme: string(&r["scheme"]),
+                    middleware_expanded: r["middleware_expanded"]
+                        .as_array()
+                        .map(|m| m.iter().filter_map(string).collect()),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default()
+}
+
+/// Reads a php-facts file's routes only (what the connector's table needs).
+pub fn load_routes(php_facts: &Path) -> Result<Vec<PhpRoute>> {
+    Ok(routes_of(&read_json(php_facts)?))
+}
+
+impl Facts {
+    pub fn load(app_dir: &Path, php_facts: &Path, audit: Option<&Path>) -> Result<Facts> {
+        let mut warnings = Vec::new();
+        let facts = read_json(php_facts)?;
+        let schema = facts["schema"].as_str().unwrap_or("").to_owned();
+        if schema != "cognate.php-facts/1" {
+            warnings.push(format!(
+                "{} has schema {schema:?}; reading it as cognate.php-facts/1",
+                php_facts.display()
+            ));
+        }
+        let mut model_files = BTreeMap::new();
+        if let Some(models) = facts["types"]["models"].as_array() {
+            for m in models {
+                if let (Some(class), Some(file)) = (string(&m["class"]), string(&m["file"])) {
+                    model_files.insert(class, file);
+                }
+            }
+        }
+        let routes = routes_of(&facts);
+        if routes.is_empty() {
+            warnings.push(
+                "php-facts has no routes: the route:list stage failed or didn't run (see its errors[])"
+                    .to_owned(),
+            );
+        }
+        let models = facts["laravel"]["models"]
+            .as_array()
+            .map(|models| {
+                models
+                    .iter()
+                    .filter_map(|m| {
+                        let raw = &m["raw"];
+                        let class = string(&m["class"]).or_else(|| string(&raw["class"]))?;
+                        Some(PhpModel {
+                            table: string(&raw["table"]).unwrap_or_default(),
+                            connection: string(&raw["database"]),
+                            attributes: raw["attributes"]
+                                .as_array()
+                                .map(|a| {
+                                    a.iter()
+                                        .map(|a| PhpAttribute {
+                                            name: string(&a["name"]).unwrap_or_default(),
+                                            cast: string(&a["cast"]),
+                                            hidden: a["hidden"].as_bool().unwrap_or(false),
+                                            appended: !a["appended"].is_null(),
+                                            fillable: a["fillable"].as_bool().unwrap_or(false),
+                                        })
+                                        .collect()
+                                })
+                                .unwrap_or_default(),
+                            relations: raw["relations"]
+                                .as_array()
+                                .map(|a| {
+                                    a.iter()
+                                        .map(|r| PhpRelation {
+                                            name: string(&r["name"]).unwrap_or_default(),
+                                            kind: string(&r["type"]).unwrap_or_default(),
+                                            related: string(&r["related"]).unwrap_or_default(),
+                                        })
+                                        .collect()
+                                })
+                                .unwrap_or_default(),
+                            file: model_files.get(&class).cloned(),
+                            class,
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let audit = match audit {
+            Some(path) => {
+                let value = read_json(path)?;
+                if value["schema"].as_str() != Some("cognate.audit/1") {
+                    warnings.push(format!(
+                        "{} isn't a cognate.audit/1 file; its fields are read where they match",
+                        path.display()
+                    ));
+                }
+                Some(value)
+            }
+            None => None,
+        };
+        let psr4 = read_psr4(app_dir);
+        Ok(Facts {
+            app_dir: app_dir.to_path_buf(),
+            php_facts_schema: schema,
+            php_facts_generated_at: string(&facts["generated_at"]),
+            providers: facts["laravel"]["providers"].as_array().map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.trim_start_matches('\\').to_owned()))
+                    .collect()
+            }),
+            events: event_facts(&facts["laravel"]["events"]),
+            routes,
+            models,
+            audit,
+            psr4,
+            cache: RefCell::new(HashMap::new()),
+            lang: std::cell::OnceCell::new(),
+            warnings,
+        })
+    }
+
+    /// The app's language files and locale settings (`lang.rs`), read on first use.
+    pub fn lang(&self) -> &crate::lang::Loaded {
+        self.lang.get_or_init(|| crate::lang::load(self))
+    }
+
+    /// The file a class lives in, by the app's PSR-4 map (relative to the app).
+    pub fn class_file(&self, fqn: &str) -> Option<String> {
+        for (prefix, dir) in &self.psr4 {
+            if let Some(rest) = fqn.strip_prefix(prefix.as_str()) {
+                let rel = dir.join(format!("{}.php", rest.replace('\\', "/")));
+                if self.app_dir.join(&rel).is_file() {
+                    return Some(rel.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        None
+    }
+
+    /// A file of the app, parsed once. `rel` is relative to the app; `.env*` and anything
+    /// outside the app are refused.
+    pub fn parse(&self, rel: &str) -> Option<Rc<php::File>> {
+        let rel_path = Path::new(rel);
+        if rel_path.is_absolute()
+            || rel_path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+            || rel_path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(".env"))
+        {
+            return None;
+        }
+        let path = self.app_dir.join(rel_path);
+        if let Some(file) = self.cache.borrow().get(&path) {
+            return Some(file.clone());
+        }
+        let source = std::fs::read(&path).ok()?;
+        let file = Rc::new(php::parse(&source));
+        self.cache.borrow_mut().insert(path, file.clone());
+        Some(file)
+    }
+
+    /// A class by name, found through the PSR-4 map.
+    pub fn class(&self, fqn: &str) -> Option<(String, Rc<php::File>)> {
+        let rel = self.class_file(fqn)?;
+        let file = self.parse(&rel)?;
+        file.class(fqn)?;
+        Some((rel, file))
+    }
+
+    /// Lists `*.php` files directly in a directory of the app (relative paths, sorted).
+    pub fn php_files_in(&self, rel_dir: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(self.app_dir.join(rel_dir)) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.ends_with(".php") && entry.path().is_file() {
+                    out.push(format!("{}/{name}", rel_dir.trim_end_matches('/')));
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// The audit's layer for a class, when an audit was given (`filament_page`, `controller`, ...).
+    pub fn audit_layer(&self, class: &str) -> Option<String> {
+        let units = self.audit.as_ref()?["inventory"]["units"].as_array()?;
+        units
+            .iter()
+            .find(|u| u["class"].as_str() == Some(class))
+            .and_then(|u| u["layer"].as_str())
+            .map(str::to_owned)
+    }
+
+    /// Direct Composer packages, from the audit.
+    pub fn packages(&self) -> Vec<String> {
+        self.audit
+            .as_ref()
+            .and_then(|a| a["packages"]["direct"].as_array())
+            .map(|p| p.iter().filter_map(|p| string(&p["name"])).collect())
+            .unwrap_or_default()
+    }
+
+    /// The app's name: its directory name.
+    pub fn app_name(&self) -> String {
+        self.app_dir
+            .canonicalize()
+            .unwrap_or_else(|_| self.app_dir.clone())
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "app".to_owned())
+    }
+}
+
+/// PSR-4 prefixes from `composer.json` and `Modules/*/composer.json`, longest first.
+fn read_psr4(app_dir: &Path) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut read = |composer: &Path, base: &Path| {
+        let Ok(text) = std::fs::read_to_string(composer) else {
+            return;
+        };
+        let Ok(json) = serde_json::from_str::<Value>(&text) else {
+            return;
+        };
+        if let Some(map) = json["autoload"]["psr-4"].as_object() {
+            for (prefix, dirs) in map {
+                let dirs: Vec<String> = match dirs {
+                    Value::String(d) => vec![d.clone()],
+                    Value::Array(a) => a.iter().filter_map(string).collect(),
+                    _ => Vec::new(),
+                };
+                for d in dirs {
+                    out.push((prefix.clone(), base.join(d.trim_end_matches('/'))));
+                }
+            }
+        }
+    };
+    read(&app_dir.join("composer.json"), Path::new(""));
+    if let Ok(entries) = std::fs::read_dir(app_dir.join("Modules")) {
+        let mut modules: Vec<_> = entries.flatten().map(|e| e.file_name()).collect();
+        modules.sort();
+        for m in modules {
+            let base = Path::new("Modules").join(&m);
+            read(&app_dir.join(&base).join("composer.json"), &base);
+        }
+    }
+    // nwidart modules are often autoloaded as `Modules\` => `Modules/` by the app itself.
+    out.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+    out
+}

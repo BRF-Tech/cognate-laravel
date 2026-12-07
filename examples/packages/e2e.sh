@@ -9,9 +9,9 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 php_dir="$here/php"
 rust_dir="$here/rust"
-work="$(mktemp -d "${TMPDIR:-/tmp}/phrust-packages.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/cognate-packages.XXXXXX")"
 case "$work" in
-  /tmp/phrust-packages.*) ;;
+  /tmp/cognate-packages.*) ;;
   *) echo "unexpected work directory: $work" >&2; exit 1 ;;
 esac
 
@@ -22,7 +22,7 @@ cleanup() {
     wait "$server_pid" 2>/dev/null || true
   fi
   case "$work" in
-    /tmp/phrust-packages.*) rm -rf -- "$work" ;;
+    /tmp/cognate-packages.*) rm -rf -- "$work" ;;
   esac
 }
 trap cleanup EXIT
@@ -39,8 +39,8 @@ export SESSION_DRIVER=file
 export SESSION_COOKIE=packages_php_session
 export CACHE_STORE=file
 export QUEUE_CONNECTION=sync
-export PHRUST_BRIDGE_ENABLED=true
-export PHRUST_BRIDGE_CACHE_STORE=file
+export COGNATE_BRIDGE_ENABLED=true
+export COGNATE_BRIDGE_CACHE_STORE=file
 export GITHUB_CLIENT_ID=example-client-id
 export GITHUB_CLIENT_SECRET=example-client-secret
 export GITHUB_REDIRECT_URI=http://127.0.0.1:8100/auth/github/callback
@@ -64,7 +64,7 @@ for _ in $(seq 1 100); do
   sleep 0.2
 done
 
-export PHRUST_E2E_PHP_URL="http://127.0.0.1:8100"
+export COGNATE_BRIDGE_E2E_PHP_URL="http://127.0.0.1:8100"
 cargo test --manifest-path "$rust_dir/Cargo.toml" --test e2e -- --test-threads=1 \
   || { tail -n 40 "$work/serve.log"; tail -n 40 storage/logs/laravel.log; exit 1; }
 

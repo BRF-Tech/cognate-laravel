@@ -1,0 +1,53 @@
+{
+  "format": "cognate.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a cognate.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "input:ShelfStoreInput",
+      "kind": "authorization",
+      "question": "Who may submit `ShelfStoreInput`? Reached by POST api/shelves.",
+      "found": [
+        "`POST api/shelves` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:ShelfStoreInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/ShelfController.php",
+            "sha256": "d31ddd249be83e86c298a9be88b4e252f5b7c5c7c996085963689b131525ab87"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/shelves`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "cognate.decisions/1",
+    "decisions": [
+      {
+        "id": "R-1",
+        "unit": "input:ShelfStoreInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/ShelfController.php",
+            "sha256": "d31ddd249be83e86c298a9be88b4e252f5b7c5c7c996085963689b131525ab87"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      }
+    ]
+  }
+}

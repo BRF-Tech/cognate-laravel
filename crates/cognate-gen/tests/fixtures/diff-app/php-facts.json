@@ -1,0 +1,1448 @@
+{
+    "schema": "cognate.php-facts/1",
+    "generated_at": "2026-12-02T15:05:23Z",
+    "generator": {
+        "package": "brf-tech/cognate-laravel",
+        "version": "0.0.1",
+        "php": "8.4.28",
+        "phpstan": "2.3.7",
+        "larastan": "3.15.0",
+        "laravel": "13.45.0"
+    },
+    "app_root": "php/tests/fixtures/diff-app",
+    "types": {
+        "summary": {
+            "functions": 17,
+            "params": 11,
+            "params_mixed": 0,
+            "returns": 17,
+            "returns_mixed": 0,
+            "properties": 6,
+            "properties_mixed": 0,
+            "methods": 17,
+            "free_functions": 0,
+            "files": 7,
+            "models": 4,
+            "model_properties": 1,
+            "model_properties_mixed": 0,
+            "model_properties_unknown": 0
+        },
+        "files": [
+            {
+                "path": "app/Http/Controllers/NoteController.php",
+                "functions": 7,
+                "params": 9,
+                "params_mixed": 0,
+                "returns": 7,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Http/Controllers/NotePageController.php",
+                "functions": 3,
+                "params": 2,
+                "params_mixed": 0,
+                "returns": 3,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Activity.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Attachment.php",
+                "functions": 0,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 2,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Note.php",
+                "functions": 3,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 3,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/User.php",
+                "functions": 2,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 2,
+                "returns_mixed": 0,
+                "properties": 2,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Providers/AppServiceProvider.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            }
+        ],
+        "symbols": [
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "index",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 14,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Http\\JsonResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\JsonResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "show",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 23,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "note",
+                        "type": "App\\Models\\Note",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Note",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Http\\JsonResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\JsonResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "store",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 31,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Http\\JsonResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\JsonResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "update",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 41,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "note",
+                        "type": "App\\Models\\Note",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Note",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Http\\JsonResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\JsonResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "destroy",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 50,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "note",
+                        "type": "App\\Models\\Note",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Note",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Http\\Response",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\Response"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "attach",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 58,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "note",
+                        "type": "App\\Models\\Note",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Note",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Http\\JsonResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\JsonResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NoteController",
+                "name": "create",
+                "file": "app/Http/Controllers/NoteController.php",
+                "line": 76,
+                "visibility": "public",
+                "static": true,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "user",
+                        "type": "App\\Models\\User",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\User",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "data",
+                        "type": "array{title: string, body?: string|null}",
+                        "native": true,
+                        "phpdoc": true,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "array",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "App\\Models\\Note",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "App\\Models\\Note"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NotePageController",
+                "name": "create",
+                "file": "app/Http/Controllers/NotePageController.php",
+                "line": 13,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Contracts\\View\\View",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Contracts\\View\\View"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NotePageController",
+                "name": "store",
+                "file": "app/Http/Controllers/NotePageController.php",
+                "line": 18,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "Illuminate\\Http\\Request",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "Illuminate\\Http\\Request",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Http\\RedirectResponse",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Http\\RedirectResponse"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\NotePageController",
+                "name": "show",
+                "file": "app/Http/Controllers/NotePageController.php",
+                "line": 26,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "note",
+                        "type": "App\\Models\\Note",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Note",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Contracts\\View\\View",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Contracts\\View\\View"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Activity",
+                "name": "fillable",
+                "file": "app/Models/Activity.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Activity",
+                "name": "subject",
+                "file": "app/Models/Activity.php",
+                "line": 15,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\MorphTo<Illuminate\\Database\\Eloquent\\Model, $this(App\\Models\\Activity)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\MorphTo"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Attachment",
+                "name": "fillable",
+                "file": "app/Models/Attachment.php",
+                "line": 9,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Attachment",
+                "name": "hidden",
+                "file": "app/Models/Attachment.php",
+                "line": 11,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Note",
+                "name": "fillable",
+                "file": "app/Models/Note.php",
+                "line": 12,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Note",
+                "name": "user",
+                "file": "app/Models/Note.php",
+                "line": 17,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo<App\\Models\\User, $this(App\\Models\\Note)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Note",
+                "name": "attachments",
+                "file": "app/Models/Note.php",
+                "line": 25,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\HasMany<App\\Models\\Attachment, $this(App\\Models\\Note)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\HasMany"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Note",
+                "name": "activities",
+                "file": "app/Models/Note.php",
+                "line": 33,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\MorphMany<App\\Models\\Activity, $this(App\\Models\\Note)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\MorphMany"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\User",
+                "name": "fillable",
+                "file": "app/Models/User.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\User",
+                "name": "hidden",
+                "file": "app/Models/User.php",
+                "line": 12,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\User",
+                "name": "casts",
+                "file": "app/Models/User.php",
+                "line": 17,
+                "visibility": "protected",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "array<string, string>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\User",
+                "name": "notes",
+                "file": "app/Models/User.php",
+                "line": 25,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\HasMany<App\\Models\\Note, $this(App\\Models\\User)>",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\HasMany"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Providers\\AppServiceProvider",
+                "name": "boot",
+                "file": "app/Providers/AppServiceProvider.php",
+                "line": 12,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "void",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "void"
+            }
+        ],
+        "model_properties": [
+            {
+                "class": "App\\Models\\Note",
+                "name": "id",
+                "type": "int<0, max>",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 2,
+                "first": {
+                    "file": "app/Http/Controllers/NoteController.php",
+                    "line": 38
+                }
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Activity",
+                "file": "app/Models/Activity.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Attachment",
+                "file": "app/Models/Attachment.php",
+                "line": 7,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Note",
+                "file": "app/Models/Note.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\User",
+                "file": "app/Models/User.php",
+                "line": 8,
+                "abstract": false
+            }
+        ]
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "/",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:6"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/notes",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@index",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/notes",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@store",
+                "middleware": [
+                    "api",
+                    "auth"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/notes/{note}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@show",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "PATCH",
+                "uri": "api/notes/{note}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@update",
+                "middleware": [
+                    "api",
+                    "auth"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "DELETE",
+                "uri": "api/notes/{note}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@destroy",
+                "middleware": [
+                    "api",
+                    "auth"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/notes/{note}/attachments",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@attach",
+                "middleware": [
+                    "api",
+                    "auth"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "api/v1/notes/{note}",
+                "name": null,
+                "action": "Illuminate\\Routing\\RedirectController",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "demo",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:19"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "drafts",
+                "name": null,
+                "action": "Illuminate\\Routing\\RedirectController",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "help",
+                "name": null,
+                "action": "Illuminate\\Routing\\RedirectController",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "home",
+                "name": null,
+                "action": "Illuminate\\Routing\\RedirectController",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/notes/{note}/preview",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@preview",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "notes",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NotePageController@store",
+                "middleware": [
+                    "web",
+                    "auth"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "notes/create",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NotePageController@create",
+                "middleware": [
+                    "web",
+                    "auth"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "notes/{note}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NotePageController@show",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "notes/{note}/raw",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:26"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "old-notes/{note}",
+                "name": null,
+                "action": "Illuminate\\Routing\\RedirectController",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+                "uri": "start",
+                "name": null,
+                "action": "Illuminate\\Routing\\RedirectController",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "storage/{path}",
+                "name": "storage.local",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111"
+            },
+            {
+                "domain": null,
+                "method": "PUT",
+                "uri": "storage/{path}",
+                "name": "storage.local.upload",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119"
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Activity",
+                "raw": {
+                    "class": "App\\Models\\Activity",
+                    "database": "sqlite",
+                    "table": "activities",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "subject_type",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "subject_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "description",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "subject",
+                            "type": "MorphTo",
+                            "related": "App\\Models\\Activity"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Attachment",
+                "raw": {
+                    "class": "App\\Models\\Attachment",
+                    "database": "sqlite",
+                    "table": "attachments",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "note_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "size",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "sha256",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "path",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Note",
+                "raw": {
+                    "class": "App\\Models\\Note",
+                    "database": "sqlite",
+                    "table": "notes",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "user_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "title",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "body",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "user",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\User"
+                        },
+                        {
+                            "name": "attachments",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Attachment"
+                        },
+                        {
+                            "name": "activities",
+                            "type": "MorphMany",
+                            "related": "App\\Models\\Activity"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\User",
+                "raw": {
+                    "class": "App\\Models\\User",
+                    "database": "sqlite",
+                    "table": "users",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "email",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "email_verified_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "password",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": "hashed"
+                        },
+                        {
+                            "name": "remember_token",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "notes",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Note"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ]
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": [],
+    "stages": {
+        "setup": {
+            "status": "ok",
+            "mode": "isolated",
+            "work_dir": "<work>",
+            "copied_files": 25,
+            "unchanged_files": 0,
+            "excluded_entries": 1,
+            "symlinks": 0,
+            "skipped_symlinks": [],
+            "env_from_example": true,
+            "env_keys": 26,
+            "env_values_blanked": 0,
+            "vendor": "installed",
+            "composer_require": [
+                "brf-tech/cognate-laravel:0.0.1",
+                "larastan/larastan:^3.0"
+            ],
+            "with_all_dependencies": [],
+            "dropped_repositories": [],
+            "seconds": 7.14
+        },
+        "phpstan": {
+            "status": "ok",
+            "level": null,
+            "paths": [
+                "app"
+            ],
+            "migration_paths": [],
+            "facts_from": "rule",
+            "app_errors": 0,
+            "app_errors_by_identifier": {},
+            "internal_errors": 0,
+            "general_errors": 0,
+            "symbols": 23,
+            "exit": 0,
+            "seconds": 1.71
+        },
+        "migrate": {
+            "status": "ok",
+            "seconds": 0.55
+        },
+        "route:list": {
+            "status": "ok",
+            "routes": 12,
+            "seconds": 0.1
+        },
+        "model:show": {
+            "status": "ok",
+            "model_source": "phpstan",
+            "models": 4,
+            "ok": 4,
+            "database_override": 0,
+            "failed": 0,
+            "seconds": 0.15
+        },
+        "lazy_loading": {
+            "status": "skipped"
+        }
+    }
+}

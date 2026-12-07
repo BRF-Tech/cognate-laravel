@@ -33,24 +33,24 @@ func TestForwardSignsTheEnvelopeAndDropsWhatPhpMustNotSee(t *testing.T) {
 
 			request := browser("GET", "/admin/users?page=2&q=a%20b", nil)
 			for name, value := range map[string]string{
-				"Cookie":              "php_session=eyJpdiI6%3D%3D; other=1",
-				"Accept-Encoding":     "gzip, br",
-				"Accept":              "text/html",
-				"X-Forwarded-For":     "198.51.100.1",
-				"X-Forwarded-Host":    "evil.example",
-				"Forwarded":           "for=198.51.100.1",
-				"X-Real-Ip":           "198.51.100.1",
-				"Cf-Connecting-Ip":    "198.51.100.1",
-				"Connection":          "keep-alive, X-Custom-Hop",
-				"X-Custom-Hop":        "hop",
-				"X-Phrust-Act-As":     "web:1",
-				"X-Phrust-Anything":   "x",
-				"Keep-Alive":          "timeout=5",
-				"Te":                  "trailers",
-				"Upgrade":             "websocket",
-				"Proxy-Authorization": "Basic x",
-				"X-Csrf-Token":        "token",
-				"X-Livewire":          "1",
+				"Cookie":                  "php_session=eyJpdiI6%3D%3D; other=1",
+				"Accept-Encoding":         "gzip, br",
+				"Accept":                  "text/html",
+				"X-Forwarded-For":         "198.51.100.1",
+				"X-Forwarded-Host":        "evil.example",
+				"Forwarded":               "for=198.51.100.1",
+				"X-Real-Ip":               "198.51.100.1",
+				"Cf-Connecting-Ip":        "198.51.100.1",
+				"Connection":              "keep-alive, X-Custom-Hop",
+				"X-Custom-Hop":            "hop",
+				"X-Cognate-Replay-Act-As": "web:1",
+				"X-Cognate-Anything":      "x",
+				"Keep-Alive":              "timeout=5",
+				"Te":                      "trailers",
+				"Upgrade":                 "websocket",
+				"Proxy-Authorization":     "Basic x",
+				"X-Csrf-Token":            "token",
+				"X-Livewire":              "1",
 			} {
 				request.Header.Set(name, value)
 			}
@@ -78,7 +78,7 @@ func TestForwardSignsTheEnvelopeAndDropsWhatPhpMustNotSee(t *testing.T) {
 					t.Errorf("%s: %q", kept, sent.Header.Get(kept))
 				}
 			}
-			for _, dropped := range []string{"X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-Ip", "Cf-Connecting-Ip", "X-Custom-Hop", "X-Phrust-Act-As", "X-Phrust-Anything", "Keep-Alive", "Te", "Upgrade", "Proxy-Authorization", "User-Agent", "Content-Length", "Transfer-Encoding"} {
+			for _, dropped := range []string{"X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-Ip", "Cf-Connecting-Ip", "X-Custom-Hop", "X-Cognate-Replay-Act-As", "X-Cognate-Anything", "Keep-Alive", "Te", "Upgrade", "Proxy-Authorization", "User-Agent", "Content-Length", "Transfer-Encoding"} {
 				if _, there := sent.Header[dropped]; there {
 					t.Errorf("%s reached PHP: %q", dropped, sent.Header.Get(dropped))
 				}
@@ -99,6 +99,7 @@ func TestForwardKeepsEverySetCookieAndStripsTheSignature(t *testing.T) {
 		header.Set("Connection", "X-Hop")
 		header.Set("X-Hop", "1")
 		header.Set("Content-Type", "text/html; charset=UTF-8")
+		header.Set("X-Cognate-Directive", "for-the-connector")
 		s.signForward(w, nonce, http.StatusFound)
 	}
 
@@ -114,7 +115,10 @@ func TestForwardKeepsEverySetCookieAndStripsTheSignature(t *testing.T) {
 	if cookies := answer.Header.Values("Set-Cookie"); len(cookies) != 3 || cookies[1] != "php_session=b%3D%3D; path=/; httponly; samesite=lax" {
 		t.Errorf("Set-Cookie %q", cookies)
 	}
-	for _, gone := range []string{HeaderSignature, "X-Phrust-Debug", "X-Hop", "Connection"} {
+	if answer.Header.Get("X-Cognate-Directive") != "for-the-connector" {
+		t.Errorf("the connector's directive was dropped: %v", answer.Header)
+	}
+	for _, gone := range []string{HeaderSignature, "X-Cognate-Replay-Debug", "X-Hop", "Connection"} {
 		if answer.Header.Get(gone) != "" {
 			t.Errorf("%s reached the browser", gone)
 		}
@@ -130,14 +134,14 @@ func TestForwardRefusesBeforeSendingAnything(t *testing.T) {
 	ctx := context.Background()
 
 	for target, want := range map[string]int{
-		"/administrator":         404,
-		"/":                      404,
-		"/other/admin":           404,
-		"/admin/../_phrust/call": 400,
-		"/admin/%2e%2E/x":        400,
-		"/admin/%2E/x":           400,
-		"/admin/./x":             400,
-		"/admin/a%2F..%2Fb":      400,
+		"/administrator":                 404,
+		"/":                              404,
+		"/other/admin":                   404,
+		"/admin/../_cognate-bridge/call": 400,
+		"/admin/%2e%2E/x":                400,
+		"/admin/%2E/x":                   400,
+		"/admin/./x":                     400,
+		"/admin/a%2F..%2Fb":              400,
 	} {
 		_, err := client.Forward(ctx, browser("GET", target, nil), visitor)
 		refused, ok := errors.AsType[*RefusedError](err)
@@ -230,7 +234,7 @@ func TestForwardStreamsAnswersPastTheCallLimit(t *testing.T) {
 		cfg.Forward = []string{"/admin"}
 		cfg.MaxResponse = 1 << 20
 	})
-	block := bytes.Repeat([]byte("phgo-forward-"), 4096)
+	block := bytes.Repeat([]byte("cognate-go-forward-"), 4096)
 	const size = 20 << 20
 	s.forward = func(w http.ResponseWriter, _ *http.Request, nonce string) {
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -409,5 +413,31 @@ func TestTheTargetIsTheBrowsers(t *testing.T) {
 	request.RequestURI = "*"
 	if _, err := targetOf(request); !isRefused(err, 400) {
 		t.Errorf("*: %v", err)
+	}
+}
+
+// TestForwardDropsTheConnectorsHeaders: a forward to PHP never carries the connector's headers,
+// and its signature still verifies there (the stand-in answers only a signed request).
+func TestForwardDropsTheConnectorsHeaders(t *testing.T) {
+	s := newStandin(t, false)
+	client := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/admin"} })
+	connector := []string{"X-Cognate-Route", "X-Cognate-Nonce", "X-Cognate-Replayable", "X-Cognate-Directive", "X-Cognate-Directive-Signature", "X-Cognate-Served-By"}
+	request := browser("GET", "/admin/users", nil)
+	for _, name := range connector {
+		request.Header.Set(name, "x")
+	}
+	answer, err := client.Forward(context.Background(), request, visitor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(answer.Body)
+	answer.Body.Close()
+	if answer.Status != 200 || string(body) != "forwarded" {
+		t.Fatalf("%d %s", answer.Status, body)
+	}
+	for _, name := range connector {
+		if s.seen()[0].Header.Get(name) != "" {
+			t.Errorf("%s reached PHP", name)
+		}
 	}
 }

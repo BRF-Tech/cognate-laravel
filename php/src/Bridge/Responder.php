@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -12,16 +12,16 @@ use Throwable;
 /**
  * Builds the bridge's JSON responses, signed when the request was verified.
  *
- * A response to a verified request carries `X-Phrust-Signature`, the HMAC of the request's
+ * A response to a verified request carries `X-Cognate-Bridge-Signature`, the HMAC of the request's
  * nonce, the status and the body under the key that verified the request. Responses to requests
  * that never passed verification (401, 403, 404 for unknown endpoints) go out unsigned, so an
  * unauthenticated client learns nothing signed.
  */
 final class Responder
 {
-    public const NONCE_ATTRIBUTE = 'phrust.bridge.nonce';
+    public const NONCE_ATTRIBUTE = 'cognate.bridge.nonce';
 
-    public const KEY_ATTRIBUTE = 'phrust.bridge.key';
+    public const KEY_ATTRIBUTE = 'cognate.bridge.key';
 
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR;
 
@@ -71,7 +71,7 @@ final class Responder
         $key = $request->attributes->get(self::KEY_ATTRIBUTE);
         if (is_string($nonce) && is_string($key)) {
             $response->headers->set(
-                'X-Phrust-Signature',
+                'X-Cognate-Bridge-Signature',
                 Signer::sign($key, Signer::responsePayload($nonce, $status, $body)),
             );
         }
@@ -81,7 +81,7 @@ final class Responder
 
     /**
      * A Download's bytes, as the answer to a verified call: `Content-Type:
-     * application/octet-stream`, the length, and `X-Phrust-Download` (base64url of
+     * application/octet-stream`, the length, and `X-Cognate-Bridge-Download` (base64url of
      * `{"length", "name", "type"}`), signed over the nonce, the status, that header and the
      * bytes' SHA-256 (Signer::downloadPayload). A file is streamed from disk, never read into
      * memory; one the download owns (a temporary file) is deleted once sent.
@@ -96,10 +96,10 @@ final class Responder
             'Content-Type' => 'application/octet-stream',
             'Content-Length' => (string) $size,
             'Cache-Control' => 'no-store',
-            'X-Phrust-Download' => $meta,
+            'X-Cognate-Bridge-Download' => $meta,
         ];
         if (is_string($nonce) && is_string($key)) {
-            $headers['X-Phrust-Signature'] = Signer::sign($key, Signer::downloadPayload($nonce, 200, $meta, $download->sha256()));
+            $headers['X-Cognate-Bridge-Signature'] = Signer::sign($key, Signer::downloadPayload($nonce, 200, $meta, $download->sha256()));
         }
 
         $path = $download->path();

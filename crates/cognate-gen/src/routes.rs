@@ -1,0 +1,2465 @@
+//! Routes: every route in `route:list` becomes a Laravel Rust route (method, URI, domain,
+//! group, middleware), its handler body is translated when the rules cover it, and its inline
+//! validation becomes an input struct. A route is left out of the router only when Laravel Rust
+//! can't express it, and the report says why.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::body::{self, Body, Counts};
+use crate::facts::{Facts, PhpRoute};
+use crate::inputs;
+use crate::ir::{self, Authorization, MiddlewareRef, RouteTarget};
+use crate::names;
+use crate::php::{self, Expr};
+use crate::report::{
+    Bridge, Coverage, Decision, Gap, GapClass, Kind, RouteGap, RouteSummary, Status, Unit,
+};
+use crate::uri::{PhpUri, RustUri};
+
+pub struct Output {
+    pub routes: ir::Routes,
+    /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
+    pub flash_readers: Vec<ir::FlashReader>,
+    pub dispatchers: Vec<ir::Dispatcher>,
+    pub health: Option<ir::Health>,
+    /// Converted views: (crate path, template).
+    pub views: Vec<(String, String)>,
+    pub middleware: Vec<ir::MiddlewareStub>,
+    pub handlers: Vec<ir::HandlerModule>,
+    pub inputs: Vec<ir::InputModule>,
+    pub units: Vec<Unit>,
+    pub decisions: Vec<Decision>,
+    /// Inputs whose authorization comes from a human decision.
+    pub decided: Vec<crate::report::Decided>,
+    /// Inputs whose authorization the generator proved from the app's middleware.
+    pub derived: Vec<crate::report::Derived>,
+    /// What a human (or the code owner) must look at: every `needs_decision` with its evidence.
+    pub review: Vec<crate::report::Review>,
+    /// A handler or one of the app's functions runs in a tenant (bridge `tenant_context`).
+    pub tenant_bodies: bool,
+    /// The app's own methods handlers call, translated (`src/app_code.rs`).
+    pub app_fns: Vec<body::AppFn>,
+    /// `config()` keys translated bodies read.
+    pub config_keys: BTreeSet<String>,
+    /// The app's queue connections, when a translated body dispatches a job.
+    pub queue: Option<ir::QueueConfig>,
+    pub summary: RouteSummary,
+    pub coverage: Coverage,
+    /// `http_forward` prefixes, for the bridge wiring.
+    pub forward: Vec<ir::ForwardPrefix>,
+    /// Laravel's served local disks (`storage/{path}`).
+    pub disks: Vec<ir::ServedDisk>,
+    /// `Route::redirect()` routes, answered as PHP's `RedirectController` answers them.
+    pub redirects: Vec<ir::RedirectRoute>,
+    /// Package calls the translated handlers make through the bridge (`adapter_call`).
+    pub adapters: Vec<body::adapters::AdapterUse>,
+    /// PHP session guards translated bodies ask about through the bridge (`Auth::guard('x')`).
+    pub php_guards: Vec<String>,
+    /// Attributes translated bodies read on those guards' users.
+    pub guard_attributes: Vec<String>,
+    /// A translated function reads the request it runs in (`src/request_context.rs`).
+    pub request_context: bool,
+    /// The app's value classes that hold models (`src/app_code.rs` structs).
+    pub records: Vec<body::app::RecordDef>,
+    /// The jobs, commands and policies, translated with the same app-level rules.
+    pub classes: crate::classes::Output,
+    /// A translated body sends a request with Laravel's `Http` client (`src/http_client.rs`).
+    pub http_client: bool,
+    /// A translated body uses the PHP app's cache store (`src/php_cache.rs`): its config.
+    pub php_cache: Option<crate::cache_store::Config>,
+    /// Writes to the PHP app's session the translated handlers make through the bridge
+    /// (`session_write`): the handler unit and the write.
+    pub session_writes: Vec<(String, body::session::SessionWrite)>,
+    /// A translated handler or function calls `tenancy()->end()` (`crate::bridge::end_tenant`).
+    pub ends_tenant: bool,
+}
+
+/// Translates the jobs, commands and policies with the handlers' app-level rules.
+pub type ClassesFn<'f> =
+    dyn Fn(&body::AppCtx<'_>, &Fields, &Relations) -> crate::classes::Output + 'f;
+
+/// Middleware the `web` group already runs in Laravel Rust.
+const WEB_MEMBERS: &[&str] = &[
+    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+    "Illuminate\\Session\\Middleware\\StartSession",
+    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+    "Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken",
+    "Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken",
+    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+    "App\\Http\\Middleware\\VerifyCsrfToken",
+    "App\\Http\\Middleware\\EncryptCookies",
+];
+
+/// Whether a route's middleware is the `web` group (or one of its members, such as
+/// `StartSession`): the route starts PHP's session, and the Rust app registers it in `web`.
+pub fn is_web(middleware: &[String]) -> bool {
+    middleware
+        .iter()
+        .any(|m| m == "web" || WEB_MEMBERS.contains(&m.as_str()))
+}
+
+/// Middleware both groups run (route model binding happens in the handler in Laravel Rust).
+const GROUP_NEUTRAL: &[&str] = &[
+    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+    "bindings",
+];
+
+#[derive(Default)]
+struct Builder {
+    stubs: BTreeMap<String, ir::MiddlewareStub>,
+    /// The gap class of each stub (a middleware that isn't translated).
+    stub_classes: BTreeMap<String, GapClass>,
+    stub_names: BTreeSet<String>,
+    handlers: BTreeMap<String, ir::HandlerModule>,
+    module_of_class: BTreeMap<String, String>,
+    module_names: BTreeSet<String>,
+    function_names: BTreeMap<String, BTreeSet<String>>,
+    inputs: BTreeMap<String, ir::InputModule>,
+    input_names: BTreeSet<String>,
+    units: Vec<Unit>,
+    decisions: Vec<Decision>,
+    /// Inputs proved from the app's middleware (`derive.rs`).
+    derived: Vec<crate::report::Derived>,
+    /// The review list (`review.rs`).
+    review: Vec<crate::report::Review>,
+    summary: RouteSummary,
+    coverage: Coverage,
+    /// `Class@method` -> (module, function, body translated)
+    done: BTreeMap<String, (String, String, bool)>,
+    /// The translated services, for handler bodies that call them.
+    services: Option<crate::services::Catalog>,
+    /// The handlers' writes to the PHP session (`session_write`), by handler unit.
+    session_writes: Vec<(String, body::session::SessionWrite)>,
+    /// A translated handler calls `tenancy()->end()`.
+    ends_tenant: bool,
+}
+
+pub type Fields = BTreeMap<String, Vec<(String, ir::FieldType, bool)>>;
+pub type Relations = BTreeMap<String, BTreeMap<String, String>>;
+
+#[allow(clippy::too_many_arguments)]
+pub fn analyze(
+    facts: &Facts,
+    structs: &BTreeMap<String, String>,
+    fields: Fields,
+    relations: Relations,
+    services: Option<&crate::services::Catalog>,
+    answers: &[crate::decisions::Decision],
+    models: &[ir::Model],
+    classes: &ClassesFn<'_>,
+) -> Output {
+    let mut b = Builder {
+        services: services.cloned(),
+        ..Builder::default()
+    };
+    let mut routes = ir::Routes::default();
+    let route_names: BTreeMap<String, String> = facts
+        .routes
+        .iter()
+        .filter_map(|r| {
+            r.name
+                .clone()
+                .map(|n| (n, format!("/{}", r.uri.trim_start_matches('/'))))
+        })
+        .collect();
+    let redirects = redirect_sources(facts);
+    let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
+    let mut redirect_names: BTreeSet<String> = BTreeSet::new();
+
+    // Which routes reach each controller method (for the input's authorization).
+    let mut reach: BTreeMap<String, Vec<(String, Vec<String>)>> = BTreeMap::new();
+    for r in &facts.routes {
+        reach
+            .entry(r.action.clone())
+            .or_default()
+            .push((r.label(), r.middleware.clone()));
+    }
+
+    // The API prefix: Laravel's default `api` unless every api-group route says otherwise.
+    let api_uris: Vec<&str> = facts
+        .routes
+        .iter()
+        .filter(|r| r.middleware.iter().any(|m| m == "api"))
+        .map(|r| r.uri.as_str())
+        .collect();
+    let api_prefix = if api_uris.is_empty()
+        || api_uris
+            .iter()
+            .all(|u| u.starts_with("api/") || *u == "api")
+    {
+        "api".to_owned()
+    } else {
+        let first: BTreeSet<&str> = api_uris
+            .iter()
+            .map(|u| u.split('/').next().unwrap_or(""))
+            .collect();
+        if first.len() == 1 {
+            first.into_iter().next().unwrap_or("").to_owned()
+        } else {
+            String::new()
+        }
+    };
+    if api_prefix != "api" {
+        routes.api_prefix = Some(format!("/{api_prefix}").trim_end_matches('/').to_owned());
+    }
+
+    let ctx_fields = fields;
+    // The app-level rules: the app's own methods a handler calls, its models, and the request
+    // attributes its translated middleware set (every app middleware is translated first, so a
+    // handler reached by several routes knows them all).
+    let app = body::AppCtx::new(facts, structs, models, &route_names, services);
+    *app.resolve_answers.borrow_mut() = answers
+        .iter()
+        .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
+        .cloned()
+        .collect();
+    // The app's global middleware (`$middleware->append(X::class)` in `bootstrap/app.php`): run
+    // before every route of the Rust app, in PHP's order; one that isn't translated fails closed.
+    let globals: Vec<String> = global_middleware(facts);
+    let mut global_refs: Vec<MiddlewareRef> = Vec::new();
+    for g in &globals {
+        let (module_fn, _reason, _class, _translated) = b.stub(
+            g,
+            facts,
+            &MiddlewareCtx {
+                structs,
+                fields: &ctx_fields,
+                relations: &relations,
+                route_names: &route_names,
+                services,
+                app: Some(&app),
+                global: &globals,
+            },
+        );
+        global_refs.push(MiddlewareRef::Stub(module_fn));
+    }
+    // An app middleware that only package routes run (a panel's tenancy or locale middleware)
+    // runs in the PHP app with them: those routes are forwarded whole (`http_forward`), so it
+    // needs no Rust counterpart. One that a route of the Rust app's own runs is translated.
+    let app_middleware = |m: &str| {
+        !(m == "web"
+            || m == "api"
+            || WEB_MEMBERS.contains(&m)
+            || GROUP_NEUTRAL.contains(&m)
+            || map_middleware(m).is_some()
+            || !(m.starts_with("App\\") || m.starts_with("Modules\\")))
+    };
+    let mut package_only_mw: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut own_mw: BTreeSet<String> = BTreeSet::new();
+    for r in &facts.routes {
+        let owned = forwarded_package(facts, r).is_some();
+        for m in r.middleware.iter().filter(|m| app_middleware(m)) {
+            if owned && !globals.contains(m) {
+                package_only_mw
+                    .entry(m.clone())
+                    .or_default()
+                    .push(r.label());
+            } else {
+                own_mw.insert(m.clone());
+            }
+        }
+    }
+    package_only_mw.retain(|m, _| !own_mw.contains(m));
+    for (m, labels) in &package_only_mw {
+        let source = facts.class_file(m.split(':').next().unwrap_or(m));
+        b.units.push(
+            Unit::new(Kind::Middleware, format!("middleware:{m}"), Status::KeptInPhp)
+                .source(source.clone())
+                .reason(format!(
+                    "only package routes run it ({} routes, e.g. `{}`): it runs in the PHP app with them",
+                    labels.len(),
+                    labels[0]
+                ))
+                .bridged(
+                    Bridge::HttpForward,
+                    format!("middleware {}", names::basename(m)),
+                    source,
+                    "every route that runs it is forwarded to the PHP app whole (cognate::forward_routes), so the PHP app runs it there; no Rust counterpart".to_owned(),
+                ),
+        );
+    }
+    for r in &facts.routes {
+        for m in &r.middleware {
+            if !app_middleware(m) || package_only_mw.contains_key(m) {
+                continue;
+            }
+            b.stub(
+                m,
+                facts,
+                &MiddlewareCtx {
+                    structs,
+                    fields: &ctx_fields,
+                    relations: &relations,
+                    route_names: &route_names,
+                    services,
+                    app: Some(&app),
+                    global: &globals,
+                },
+            );
+        }
+    }
+    for s in b.stubs.values() {
+        if let Some(body) = &s.body {
+            app.record_attributes(body);
+        }
+    }
+    let served = crate::disks::analyze(facts);
+    let mut pending: Vec<Pending> = Vec::new();
+    let mut health: Option<ir::Health> = None;
+    let views = crate::view_files::Views::new(facts);
+    let mut sorted: Vec<&PhpRoute> = facts.routes.iter().collect();
+    sorted.sort_by(|a, b| (&a.domain, &a.uri, &a.methods).cmp(&(&b.domain, &b.uri, &b.methods)));
+    b.summary.total = sorted.len();
+
+    // Routes a package owns go to PHP whole (bridge `http_forward`), under prefixes that no
+    // route of the Rust app's own falls under.
+    let owners: BTreeMap<String, (String, String)> = sorted
+        .iter()
+        .filter_map(|r| forwarded_package(facts, r).map(|p| (r.label(), p)))
+        .collect();
+    let own_uris: Vec<String> = sorted
+        .iter()
+        .filter(|r| !owners.contains_key(&r.label()))
+        .map(|r| format!("/{}", r.uri.trim_matches('/')))
+        .collect();
+    let (mut forward, prefix_of) = forward_prefixes(&sorted, &owners, &own_uris);
+    let mut exact_forward: Vec<ir::ForwardPrefix> = Vec::new();
+
+    for r in sorted {
+        let label = r.label();
+        let mut unit_gaps: Vec<Gap> = Vec::new();
+
+        if let Some((package, evidence)) = owners.get(&label) {
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+                .source(r.path.clone())
+                .detail("diff_key", r.diff_key())
+                .detail("php", &r.action);
+            match prefix_of.get(&label) {
+                Some(prefix) => {
+                    b.summary.registered += 1;
+                    b.summary.complete += 1;
+                    unit = unit
+                        .file("src/bridge.rs")
+                        .detail("body", "forwarded")
+                        .reason(evidence.clone())
+                        .bridged(
+                            Bridge::HttpForward,
+                            package.clone(),
+                            r.path.clone(),
+                            format!(
+                                "forwarded to the PHP app under `{prefix}` (cognate::forward_routes)"
+                            ),
+                        );
+                }
+                None => {
+                    unit.status = Status::Partial;
+                    unit.gaps.push(Gap {
+                        class: GapClass::ThirdParty,
+                        construct: package.clone(),
+                        location: r.path.clone(),
+                        evidence: format!(
+                            "{evidence}; but the route has no path prefix that doesn't also hold a route of the Rust app's own, so it can't be forwarded by prefix"
+                        ),
+                        bridge: Some(Bridge::HttpForward),
+                    });
+                }
+            }
+            b.units.push(unit);
+            continue;
+        }
+
+        // Laravel's health route: the page PHP renders, from the app's own template.
+        if r.action == "Closure"
+            && r.middleware.is_empty()
+            && r.methods.iter().any(|m| m == "GET")
+            && r.path
+                .as_deref()
+                .is_none_or(|p| p.contains("Illuminate/Foundation/Configuration"))
+            && r.uri.trim_matches('/') == "up"
+        {
+            let uri = format!("/{}", r.uri.trim_matches('/'));
+            b.summary.registered += 1;
+            match crate::health::page(facts) {
+                Ok(page) => {
+                    b.summary.complete += 1;
+                    routes.plain.push(ir::Route {
+                        methods: r.methods.clone(),
+                        uri: uri.clone(),
+                        php_uri: r.uri.clone(),
+                        domain: r.domain.clone(),
+                        name: r.name.clone(),
+                        middleware: Vec::new(),
+                        target: RouteTarget::Handler {
+                            module: "health".to_owned(),
+                            function: page.function.clone(),
+                        },
+                        php_action: format!("Closure ({})", r.path.clone().unwrap_or_default()),
+                        order: r.order,
+                    });
+                    b.units.push(
+                        Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+                            .file("src/http/handlers/health.rs")
+                            .reason(format!(
+                                "Laravel's health route: the page PHP renders, from {}",
+                                crate::health::source(facts)
+                            ))
+                            .detail("diff_key", r.diff_key())
+                            .detail("body", "translated"),
+                    );
+                    health = Some(page);
+                }
+                Err(why) => {
+                    routes.health = Some(uri);
+                    b.summary.complete += 1;
+                    let mut unit =
+                        Unit::new(Kind::Route, format!("route:{label}"), Status::Partial)
+                            .file("src/app.rs")
+                            .reason("Laravel's health route: Laravel Rust's own `.health(..)`, whose page differs from PHP's")
+                            .detail("diff_key", r.diff_key());
+                    unit.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "health page template".to_owned(),
+                        location: Some(crate::health::TEMPLATE.to_owned()),
+                        evidence: why,
+                        bridge: None,
+                    });
+                    b.units.push(unit);
+                }
+            }
+            continue;
+        }
+
+        // Group and middleware.
+        let is_web = is_web(&r.middleware);
+        let is_api = !is_web && r.middleware.iter().any(|m| m == "api");
+        let mut middleware = global_refs.clone();
+        let mut stubbed = Vec::new();
+        for m in &r.middleware {
+            if m == "web"
+                || m == "api"
+                || WEB_MEMBERS.contains(&m.as_str())
+                || GROUP_NEUTRAL.contains(&m.as_str())
+            {
+                continue;
+            }
+            match map_middleware(m) {
+                Some(mapped) => middleware.push(mapped),
+                None => {
+                    let (module_fn, reason, class, translated) = b.stub(
+                        m,
+                        facts,
+                        &MiddlewareCtx {
+                            structs,
+                            fields: &ctx_fields,
+                            relations: &relations,
+                            route_names: &route_names,
+                            services,
+                            app: Some(&app),
+                            global: &globals,
+                        },
+                    );
+                    if !translated {
+                        stubbed.push((m.clone(), reason.clone(), class));
+                    }
+                    middleware.push(MiddlewareRef::Stub(module_fn));
+                }
+            }
+        }
+        for (m, reason, class) in &stubbed {
+            b.summary.route_gaps.push(RouteGap {
+                route: label.clone(),
+                gap: format!("middleware `{m}` is a stub that answers 501: {reason}"),
+                class: *class,
+            });
+        }
+
+        // The URI: PHP's, as Laravel Rust can register it (see `uri`).
+        let stripped = if is_api && api_prefix == "api" {
+            r.uri
+                .strip_prefix("api/")
+                .or_else(|| (r.uri == "api").then_some(""))
+                .unwrap_or(&r.uri)
+                .to_owned()
+        } else if is_api && !api_prefix.is_empty() {
+            r.uri
+                .strip_prefix(&format!("{api_prefix}/"))
+                .unwrap_or(&r.uri)
+                .to_owned()
+        } else {
+            r.uri.clone()
+        };
+        let php_uri = PhpUri::parse(&stripped);
+        let uri_params: Vec<String> = php_uri.params();
+        let rust_uri: Result<RustUri, String> = served.rust_uri(r, &php_uri);
+        let uri = match &rust_uri {
+            Ok(u) => u.uri.clone(),
+            Err(_) => format!("/{}", stripped.trim_start_matches('/')),
+        };
+        let bad_where = r
+            .wheres
+            .iter()
+            .find(|(_, w)| !crate::uri::compiles(&format!("(?s)^(?:{w})$")))
+            .map(|(p, w)| (p.clone(), w.clone()));
+
+        // The target.
+        let action_label = match (&r.action, &r.path) {
+            (a, Some(p)) if a == "Closure" => format!("Closure ({p})"),
+            (a, _) => a.clone(),
+        };
+        let target = if r.action == "Illuminate\\Routing\\RedirectController" {
+            match find_redirect(&redirects, &r.uri) {
+                Some(source) => {
+                    // PHP's `RedirectController`, written out: laravel-rust's `route.redirect`
+                    // answers with another `Location` and no body.
+                    let function = names::unique(
+                        names::ident(&format!("redirect_{}", names::snake(&r.uri))),
+                        &mut redirect_names,
+                    );
+                    redirect_routes.push(ir::RedirectRoute {
+                        function: function.clone(),
+                        route: label.clone(),
+                        destination: source.to.clone(),
+                        status: source.status,
+                        source: source.at.clone(),
+                    });
+                    Some(RouteTarget::Handler {
+                        module: REDIRECTS_MODULE.to_owned(),
+                        function,
+                    })
+                }
+                None => {
+                    unit_gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "redirect route whose source wasn't found".to_owned(),
+                        location: None,
+                        evidence: "Route::redirect() not found in the app's route files".to_owned(),
+                        bridge: None,
+                    });
+                    None
+                }
+            }
+        } else {
+            served.target(&label)
+        };
+        let (target, body_ok) = match target {
+            Some(t) => (t, true),
+            None => {
+                let (module, function, ok) = b.handler(
+                    facts,
+                    structs,
+                    &ctx_fields,
+                    &relations,
+                    &route_names,
+                    r,
+                    &uri_params,
+                    &reach,
+                    &views,
+                    &app,
+                );
+                (RouteTarget::Handler { module, function }, ok)
+            }
+        };
+
+        // A body that only calls packages which read the browser's request (its user, its
+        // host): an adapter call runs without that request (docs/bridge.md, Limitations), so
+        // the route goes to PHP whole, on its exact path.
+        let exact = format!("/{}", r.uri.trim_matches('/'));
+        if !body_ok
+            && stubbed.is_empty()
+            && r.domain.is_none()
+            && !exact.contains('{')
+            && own_uris.iter().filter(|o| **o == exact).count() == 1
+            && let RouteTarget::Handler { module, function } = &target
+            && let Some(gaps) = b.package_only(module, function)
+        {
+            let prefix = format!("{exact}$");
+            let packages: BTreeSet<String> = gaps.iter().map(package_of_gap).collect();
+            b.summary.registered += 1;
+            b.summary.complete += 1;
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::Generated)
+                .file("src/bridge.rs")
+                .source(r.path.clone())
+                .detail("diff_key", r.diff_key())
+                .detail("body", "forwarded")
+                .detail("php", &action_label)
+                .reason(format!(
+                    "the body only calls package APIs that read the browser's request ({}); an adapter call runs without that request, so the route goes to PHP whole on its exact path",
+                    gaps.iter().map(|g| format!("`{}`", g.construct)).collect::<Vec<_>>().join(", ")
+                ));
+            for g in &gaps {
+                unit = unit.bridged(
+                    Bridge::HttpForward,
+                    g.construct.clone(),
+                    g.location.clone(),
+                    format!("the route is forwarded to the PHP app on `{prefix}` (exact path)"),
+                );
+            }
+            b.units.push(unit);
+            exact_forward.push(ir::ForwardPrefix {
+                prefix,
+                packages: packages.into_iter().collect(),
+                routes: 1,
+            });
+            continue;
+        }
+
+        // Laravel 13's `any` (and a redirect route, which uses it) takes `QUERY` too;
+        // laravel-rust 0.1.5's router has no such method.
+        let methods: Vec<String> = r
+            .methods
+            .iter()
+            .filter(|m| m.as_str() != "QUERY")
+            .cloned()
+            .collect();
+        if methods.len() != r.methods.len() && !methods.is_empty() {
+            unit_gaps.push(Gap {
+                class: GapClass::NoEquivalent,
+                construct: "the QUERY method".to_owned(),
+                location: r.path.clone(),
+                evidence: "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it".to_owned(),
+                bridge: None,
+            });
+        }
+        let route = ir::Route {
+            methods: methods.clone(),
+            uri: uri.clone(),
+            php_uri: r.uri.clone(),
+            domain: r.domain.clone(),
+            name: r.name.clone(),
+            middleware,
+            target: target.clone(),
+            php_action: action_label.clone(),
+            order: r.order,
+        };
+
+        // Can Laravel Rust register it?
+        let why = match (&rust_uri, &bad_where) {
+            (Err(why), _) => Some(why.clone()),
+            (_, Some((p, w))) => Some(format!(
+                "the `where('{p}', '{w}')` constraint isn't a regex Rust's `regex` crate accepts (PCRE-only syntax such as look-around or possessive quantifiers)"
+            )),
+            _ if methods.is_empty() => Some(
+                "the route takes only the QUERY method, which laravel-rust 0.1.5's router can't register (laravel-rust-http-0.1.5/src/routing/router.rs:166)".to_owned(),
+            ),
+            _ => None,
+        };
+        if let Some(why) = why {
+            b.summary.route_gaps.push(RouteGap {
+                route: label.clone(),
+                gap: why.clone(),
+                class: GapClass::NoEquivalent,
+            });
+            let mut unit = Unit::new(Kind::Route, format!("route:{label}"), Status::KeptInPhp)
+                .reason("not registered: Laravel Rust 0.1.4 can't express the URI")
+                .detail("diff_key", r.diff_key());
+            unit.gaps.push(Gap {
+                class: GapClass::NoEquivalent,
+                construct: "route URI Laravel Rust can't express".to_owned(),
+                location: r.path.clone(),
+                evidence: why.clone(),
+                bridge: None,
+            });
+            routes.unregistered.push((route, why));
+            b.units.push(unit);
+            continue;
+        }
+        let Ok(rust_uri) = rust_uri else {
+            continue;
+        };
+        b.summary.registered += 1;
+        let status = if body_ok && stubbed.is_empty() && unit_gaps.is_empty() {
+            b.summary.complete += 1;
+            Status::Generated
+        } else {
+            if body_ok && !stubbed.is_empty() {
+                b.summary.body_only += 1;
+            }
+            Status::Partial
+        };
+        let file = match (is_web, is_api) {
+            (true, _) => "src/routes/web.rs",
+            (_, true) => "src/routes/api.rs",
+            _ => "src/routes/plain.rs",
+        };
+        let mut unit = Unit::new(Kind::Route, format!("route:{label}"), status)
+            .file(file)
+            .source(r.path.clone())
+            .detail("diff_key", r.diff_key())
+            .detail("body", if body_ok { "translated" } else { "stub" })
+            .detail("php", &action_label);
+        if !stubbed.is_empty() {
+            unit = unit.reason(format!(
+                "{} middleware stubbed: {}",
+                stubbed.len(),
+                stubbed
+                    .iter()
+                    .map(|(m, _, _)| m.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !body_ok {
+            unit = unit.reason("handler body is a 501 stub (see its handler unit)");
+        }
+        if !rust_uri.checks.is_empty() {
+            unit = unit.detail(
+                "dispatch",
+                "matched against PHP's regex in a generated dispatcher",
+            );
+        }
+        unit.gaps = unit_gaps;
+        b.units.push(unit);
+        let group = match (is_web, is_api) {
+            (true, _) => 0,
+            (_, true) => 1,
+            _ => 2,
+        };
+        pending.push(Pending {
+            group,
+            route,
+            rust: rust_uri,
+            order: r.order,
+            unit: format!("route:{label}"),
+            label,
+        });
+    }
+
+    // Register: one Laravel Rust route per pattern and method. PHP routes that share one, or
+    // that need PHP's regex checked, go through a generated dispatcher that tries them in PHP's
+    // order and answers 404, as the router does, when none matches.
+    let (registered, dispatchers, gaps) = dispatch(pending);
+    for (unit_id, gap) in gaps {
+        if let Some(u) = b.units.iter_mut().find(|u| u.id == unit_id) {
+            u.gaps.push(gap);
+            if u.status == Status::Generated {
+                u.status = Status::Partial;
+                b.summary.complete = b.summary.complete.saturating_sub(1);
+            }
+        }
+    }
+    for (group, route) in registered {
+        match group {
+            0 => routes.web.push(route),
+            1 => routes.api.push(route),
+            _ => routes.plain.push(route),
+        }
+    }
+
+    // Jobs and commands call the app's functions and services as handlers do: those are
+    // translated into the same `src/app_code.rs`.
+    let classes = classes(&app, &ctx_fields, &relations);
+    let mut decided = b.apply_decisions(facts, answers);
+    decided.extend(app.resolve_decided.borrow().iter().cloned());
+    b.review.extend(app.reviews.borrow().iter().cloned());
+    b.review.sort_by(|a, c| a.unit.cmp(&c.unit));
+    b.decisions.extend(app.questions.borrow().iter().cloned());
+    let app_fns = app.functions();
+    let app_fns_end_tenant = app_fns
+        .iter()
+        .any(|f| matches!(&f.body, Ok(stmts) if body::session::ends_tenant(stmts)));
+    let config_keys = app.config_keys.borrow().clone();
+    let queue = app.queue.borrow().clone();
+
+    forward.extend(exact_forward);
+    forward.sort_by(|a, b| a.prefix.cmp(&b.prefix));
+    let middleware: Vec<ir::MiddlewareStub> = b.stubs.into_values().collect();
+    let handlers: Vec<ir::HandlerModule> = b.handlers.into_values().collect();
+    // php-session-csrf (fail closed): the `web` routes that may show PHP's flash.
+    let own_namespaces: BTreeSet<String> = views.namespace_names().into_iter().collect();
+    let composers = crate::flash::view_composers(facts, &own_namespaces);
+    let flash_readers = crate::flash::readers(
+        &crate::flash::Inputs {
+            routes: &routes,
+            dispatchers: &dispatchers,
+            handlers: &handlers,
+            middleware: &middleware,
+            app_fns: &app_fns,
+            composers: &composers,
+        },
+        &views,
+    );
+    let view_files = views.files();
+    Output {
+        routes,
+        dispatchers,
+        health,
+        views: view_files,
+        middleware,
+        handlers,
+        flash_readers,
+        inputs: b
+            .inputs
+            .into_values()
+            .filter(|m| !m.inputs.is_empty())
+            .collect(),
+        units: b.units.into_iter().chain(served.units).collect(),
+        decisions: b.decisions,
+        decided,
+        derived: b.derived,
+        review: b.review,
+        app_fns,
+        config_keys,
+        queue,
+        summary: b.summary,
+        coverage: b.coverage,
+        forward,
+        disks: served.disks,
+        redirects: redirect_routes,
+        adapters: app.adapters.uses.borrow().clone(),
+        php_guards: app.php_guards.borrow().iter().cloned().collect(),
+        guard_attributes: app.guard_attributes.borrow().iter().cloned().collect(),
+        request_context: app.request_context.get(),
+        records: app.records.borrow().values().cloned().collect(),
+        tenant_bodies: app.tenant_used.get(),
+        classes,
+        http_client: app.http_client.get(),
+        php_cache: if app.cache_used.get() {
+            app.cache.config.clone()
+        } else {
+            None
+        },
+        session_writes: b.session_writes,
+        ends_tenant: b.ends_tenant || app_fns_end_tenant,
+    }
+}
+
+/// The package that owns a route, when the route is the package's own code (a controller, a
+/// Filament page, a Livewire component, a closure in `vendor/`), with the evidence. Laravel's
+/// own routes (`laravel/framework`) aren't a package: they have Laravel Rust counterparts.
+fn forwarded_package(facts: &Facts, r: &PhpRoute) -> Option<(String, String)> {
+    if r.action == "Closure" {
+        let path = r.path.as_deref()?;
+        let file = path.rsplit_once(':').map_or(path, |(f, _)| f);
+        let rest = file.strip_prefix("vendor/")?;
+        let package = rest.split('/').take(2).collect::<Vec<_>>().join("/");
+        if package == "laravel/framework" {
+            return None;
+        }
+        return Some((
+            package.clone(),
+            format!(
+                "`{}` is registered by `{package}` ({file}), which has no Rust counterpart: the request goes to PHP whole",
+                r.uri
+            ),
+        ));
+    }
+    let class = r
+        .action
+        .split_once('@')
+        .map_or(r.action.as_str(), |(c, _)| c);
+    if class.starts_with("Illuminate\\") {
+        return None;
+    }
+    let (construct, why) = package_of(facts, class)?;
+    let package = match construct.as_str() {
+        "Filament page or resource" => "filament/filament".to_owned(),
+        "Livewire component" => "livewire/livewire".to_owned(),
+        other => other.trim_end_matches(" route").to_owned(),
+    };
+    Some((package, format!("{why}: the request goes to PHP whole")))
+}
+
+/// The package a (b) gap names: its construct's class or function, or its evidence.
+fn package_of_gap(g: &Gap) -> String {
+    let text = format!("{} {}", g.construct, g.evidence);
+    for (needle, package) in [
+        ("Filament", "filament/filament"),
+        ("Livewire", "livewire/livewire"),
+        ("tenancy", "stancl/tenancy"),
+        ("Stancl", "stancl/tenancy"),
+    ] {
+        if text.contains(needle) {
+            return package.to_owned();
+        }
+    }
+    g.construct.clone()
+}
+
+/// Whether `uri` is `prefix` or below it, by whole segments.
+fn under(uri: &str, prefix: &str) -> bool {
+    uri == prefix
+        || uri
+            .strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The `http_forward` prefixes: for each package route, the shortest run of its leading
+/// literal segments that holds no route of the Rust app's own; prefixes under a shorter one
+/// are merged into it. Returns the prefixes and each forwarded route's prefix (by label). A
+/// route whose path starts with a parameter, or whose every literal prefix also holds an own
+/// route, gets none.
+fn forward_prefixes(
+    routes: &[&PhpRoute],
+    owners: &BTreeMap<String, (String, String)>,
+    own: &[String],
+) -> (Vec<ir::ForwardPrefix>, BTreeMap<String, String>) {
+    let mut chosen: BTreeMap<String, String> = BTreeMap::new();
+    for r in routes {
+        if !owners.contains_key(&r.label()) {
+            continue;
+        }
+        let literal: Vec<&str> = r
+            .uri
+            .trim_matches('/')
+            .split('/')
+            .take_while(|s| !s.contains('{') && !s.is_empty())
+            .collect();
+        for k in 1..=literal.len() {
+            let candidate = format!("/{}", literal[..k].join("/"));
+            if !own.iter().any(|o| under(o, &candidate)) {
+                chosen.insert(r.label(), candidate);
+                break;
+            }
+        }
+    }
+    let mut prefixes: Vec<String> = chosen.values().cloned().collect();
+    prefixes.sort();
+    prefixes.dedup();
+    let kept: Vec<String> = prefixes
+        .iter()
+        .filter(|p| !prefixes.iter().any(|q| q != *p && under(p, q)))
+        .cloned()
+        .collect();
+    let mut out: Vec<ir::ForwardPrefix> = Vec::new();
+    let mut prefix_of = BTreeMap::new();
+    for (label, p) in &chosen {
+        let Some(top) = kept.iter().find(|k| under(p, k)) else {
+            continue;
+        };
+        prefix_of.insert(label.clone(), top.clone());
+        let package = owners
+            .get(label)
+            .map(|(p, _)| p.clone())
+            .unwrap_or_default();
+        match out.iter_mut().find(|f| &f.prefix == top) {
+            Some(f) => {
+                f.routes += 1;
+                if !f.packages.contains(&package) {
+                    f.packages.push(package);
+                    f.packages.sort();
+                }
+            }
+            None => out.push(ir::ForwardPrefix {
+                prefix: top.clone(),
+                packages: vec![package],
+                routes: 1,
+            }),
+        }
+    }
+    out.sort_by(|a, b| a.prefix.cmp(&b.prefix));
+    (out, prefix_of)
+}
+
+/// A route ready to register, before the routes that share its pattern are known.
+struct Pending {
+    /// 0 web, 1 api, 2 neither.
+    group: u8,
+    route: ir::Route,
+    rust: RustUri,
+    order: Option<usize>,
+    unit: String,
+    label: String,
+}
+
+type Registered = Vec<(u8, ir::Route)>;
+
+/// (group, domain, path shape).
+type PathKey = (u8, Option<String>, String);
+
+/// Groups the routes by Laravel Rust pattern: a route whose pattern and methods no other route
+/// shares, and that needs no regex check, is registered as it is; the others go through a
+/// dispatcher, one per pattern and overlapping methods, which tries them in PHP's order.
+fn dispatch(pending: Vec<Pending>) -> (Registered, Vec<ir::Dispatcher>, Vec<(String, Gap)>) {
+    let mut keys: Vec<PathKey> = Vec::new();
+    let mut by: BTreeMap<PathKey, Vec<(usize, Pending)>> = BTreeMap::new();
+    for (i, p) in pending.into_iter().enumerate() {
+        // Laravel Rust's router (matchit) rejects two routes whose parameters sit at the same
+        // place under different names, or a parameter where another has a wildcard, whatever
+        // their methods: they are one path.
+        let key = (p.group, p.route.domain.clone(), path_shape(&p.rust.uri));
+        if !by.contains_key(&key) {
+            keys.push(key.clone());
+        }
+        by.entry(key).or_default().push((i, p));
+    }
+    let mut registered = Vec::new();
+    let mut dispatchers = Vec::new();
+    let mut gaps = Vec::new();
+    let mut names = BTreeSet::new();
+    for key in keys {
+        let list = by.remove(&key).unwrap_or_default();
+        let same_uri = list.iter().all(|(_, p)| p.rust.uri == list[0].1.rust.uri);
+        let plain = list
+            .iter()
+            .all(|(_, p)| p.rust.checks.is_empty() && p.rust.bare.is_none());
+        let disjoint = list.iter().enumerate().all(|(i, (_, a))| {
+            list[i + 1..].iter().all(|(_, b)| {
+                method_set(&a.route.methods).is_disjoint(&method_set(&b.route.methods))
+            })
+        });
+        if same_uri && plain && disjoint {
+            for (_, p) in list {
+                registered.push((p.group, p.route));
+            }
+            continue;
+        }
+        let components = vec![canonical(list)];
+        for mut component in components {
+            component.sort_by_key(|(i, p)| (p.order.unwrap_or(usize::MAX), *i));
+            let first = &component[0].1;
+            let function = names::unique(
+                names::ident(&format!("dispatch_{}", names::snake(&first.rust.uri))),
+                &mut names,
+            );
+            let mut methods: BTreeSet<String> = BTreeSet::new();
+            for (_, p) in &component {
+                methods.extend(p.route.methods.iter().cloned());
+            }
+            let check_method = component
+                .iter()
+                .any(|(_, p)| method_set(&p.route.methods) != method_set(&first.route.methods));
+            let middleware = first.route.middleware.clone();
+            let mut candidates = Vec::new();
+            for (_, p) in &component {
+                if p.route.middleware != middleware {
+                    gaps.push((
+                        p.unit.clone(),
+                        Gap {
+                            class: GapClass::NotYet,
+                            construct: "routes on one pattern with different middleware".to_owned(),
+                            location: None,
+                            evidence: format!(
+                                "`{}` shares its Laravel Rust pattern `{}` with `{}`, whose middleware the dispatcher runs; Laravel Rust attaches middleware to the registered route",
+                                p.label, first.rust.uri, first.label
+                            ),
+                            bridge: None,
+                        },
+                    ));
+                }
+                match &p.route.target {
+                    RouteTarget::Handler { module, function } if module != REDIRECTS_MODULE => {
+                        candidates.push(ir::DispatchCandidate {
+                            php_route: p.label.clone(),
+                            methods: p.route.methods.clone(),
+                            checks: p.rust.checks.clone(),
+                            params: p.rust.params.clone(),
+                            module: module.clone(),
+                            function: function.clone(),
+                        })
+                    }
+                    _ => gaps.push((
+                        p.unit.clone(),
+                        Gap {
+                            class: GapClass::NotYet,
+                            construct: "redirect route behind a dispatcher".to_owned(),
+                            location: None,
+                            evidence: format!("`{}` needs PHP's regex checked", p.label),
+                            bridge: None,
+                        },
+                    )),
+                }
+            }
+            let mut php_uris: Vec<String> = component
+                .iter()
+                .map(|(_, p)| p.route.php_uri.clone())
+                .collect();
+            php_uris.dedup();
+            let bare_uri = first.rust.bare.clone();
+            if let Some(bare) = &bare_uri {
+                registered.push((
+                    first.group,
+                    ir::Route {
+                        methods: methods.iter().cloned().collect(),
+                        uri: bare.clone(),
+                        php_uri: first.route.php_uri.clone(),
+                        domain: first.route.domain.clone(),
+                        name: None,
+                        middleware: middleware.clone(),
+                        target: RouteTarget::Dispatch {
+                            function: format!("{function}_bare"),
+                        },
+                        php_action: "dispatcher (without the optional parameter)".to_owned(),
+                        order: first.order,
+                    },
+                ));
+            }
+            registered.push((
+                first.group,
+                ir::Route {
+                    methods: methods.into_iter().collect(),
+                    uri: first.rust.uri.clone(),
+                    php_uri: php_uris.join(", "),
+                    domain: first.route.domain.clone(),
+                    name: None,
+                    middleware,
+                    target: RouteTarget::Dispatch {
+                        function: function.clone(),
+                    },
+                    php_action: "dispatcher".to_owned(),
+                    order: first.order,
+                },
+            ));
+            dispatchers.push(ir::Dispatcher {
+                function,
+                uri: first.rust.uri.clone(),
+                candidates,
+                check_method,
+                bare_uri,
+            });
+        }
+    }
+    (registered, dispatchers, gaps)
+}
+
+/// A Laravel Rust URI with its parameters unnamed: `/a/{}/b`.
+fn path_shape(uri: &str) -> String {
+    uri.split('/')
+        .map(|seg| match seg.find('{') {
+            Some(i) => format!("{}{{}}", &seg[..i]),
+            None => seg.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Gives the routes of one path shape one URI: the first route's parameter names, and a
+/// wildcard where any route has one; a route with a plain parameter there gets PHP's check that
+/// the value is one segment.
+fn canonical(mut list: Vec<(usize, Pending)>) -> Vec<(usize, Pending)> {
+    list.sort_by_key(|(i, p)| (p.order.unwrap_or(usize::MAX), *i));
+    let params = |uri: &str| -> Vec<(usize, String, bool)> {
+        uri.split('/')
+            .enumerate()
+            .filter_map(|(i, seg)| {
+                let open = seg.find('{')?;
+                let inner = seg[open + 1..].trim_end_matches('}').trim_end_matches('?');
+                let wildcard = inner.starts_with('*');
+                Some((i, inner.trim_start_matches('*').to_owned(), wildcard))
+            })
+            .collect()
+    };
+    let first = params(&list[0].1.rust.uri);
+    let wild: Vec<bool> = first
+        .iter()
+        .map(|(pos, _, _)| {
+            list.iter()
+                .any(|(_, p)| params(&p.rust.uri).iter().any(|(q, _, w)| q == pos && *w))
+        })
+        .collect();
+    let mut segments: Vec<String> = list[0].1.rust.uri.split('/').map(str::to_owned).collect();
+    for ((pos, name, _), w) in first.iter().zip(&wild) {
+        let seg = &segments[*pos];
+        let open = seg.find('{').unwrap_or(0);
+        segments[*pos] = format!("{}{{{}{name}}}", &seg[..open], if *w { "*" } else { "" });
+    }
+    let uri = segments.join("/");
+    for (_, p) in &mut list {
+        let own = params(&p.rust.uri);
+        for ((pos, own_name, own_wild), (fpos, canon, _)) in own.iter().zip(&first) {
+            if pos != fpos {
+                continue;
+            }
+            for c in &mut p.rust.checks {
+                if &c.0 == own_name {
+                    c.0 = canon.clone();
+                }
+            }
+            for prm in &mut p.rust.params {
+                if &prm.1 == own_name {
+                    prm.1 = canon.clone();
+                }
+            }
+            let at_wild = wild[first.iter().position(|(q, _, _)| q == pos).unwrap_or(0)];
+            if at_wild && !own_wild && !p.rust.checks.iter().any(|(c, _)| c == canon) {
+                p.rust
+                    .checks
+                    .push((canon.clone(), "(?s)^[^/]+$".to_owned()));
+            }
+        }
+        p.rust.uri = uri.clone();
+    }
+    list
+}
+
+/// The methods a route answers, as Laravel Rust registers them (`HEAD` comes with `GET`).
+fn method_set(methods: &[String]) -> BTreeSet<String> {
+    let mut set: BTreeSet<String> = methods.iter().cloned().collect();
+    if set.contains("GET") {
+        set.insert("HEAD".to_owned());
+    }
+    set
+}
+
+/// Laravel middleware with a Laravel Rust counterpart.
+fn map_middleware(m: &str) -> Option<MiddlewareRef> {
+    let (name, params) = m.split_once(':').unwrap_or((m, ""));
+    match name {
+        "auth" | "Illuminate\\Auth\\Middleware\\Authenticate"
+            if params.is_empty() || params == "web" =>
+        {
+            Some(MiddlewareRef::Authenticate)
+        }
+        "guest" | "Illuminate\\Auth\\Middleware\\RedirectIfAuthenticated" if params.is_empty() => {
+            Some(MiddlewareRef::RedirectIfAuthenticated)
+        }
+        "verified" | "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified" if params.is_empty() => {
+            Some(MiddlewareRef::RequireVerifiedEmail)
+        }
+        "signed" | "Illuminate\\Routing\\Middleware\\ValidateSignature" if params.is_empty() => {
+            Some(MiddlewareRef::ValidateSignature)
+        }
+        "throttle" | "Illuminate\\Routing\\Middleware\\ThrottleRequests" => {
+            let mut p = params.split(',');
+            let n: u32 = p.next()?.trim().parse().ok()?;
+            let minutes = p.next().map(str::trim).unwrap_or("1");
+            (minutes == "1" && p.next().is_none()).then_some(MiddlewareRef::ThrottlePerMinute(n))
+        }
+        _ => None,
+    }
+}
+
+/// Where an app middleware starts stancl/tenancy (`tenancy()->initialize(..)`,
+/// `tenancy()->end()`, `$tenant->run(..)`), as `file:line`.
+/// What a middleware body is translated with.
+struct MiddlewareCtx<'a> {
+    structs: &'a BTreeMap<String, String>,
+    fields: &'a Fields,
+    relations: &'a Relations,
+    route_names: &'a BTreeMap<String, String>,
+    services: Option<&'a crate::services::Catalog>,
+    /// The app-level rules (the request's query, values known at translation time).
+    app: Option<&'a body::AppCtx<'a>>,
+    /// The app's global middleware classes (`bootstrap/app.php`).
+    global: &'a [String],
+}
+
+/// The app's own global middleware, in the order PHP runs them: `$middleware->prepend(X::class)`
+/// and `$middleware->append(X::class)` in `bootstrap/app.php`'s `withMiddleware` closure (after
+/// Laravel's own defaults, which the Rust app's kernel covers).
+fn global_middleware(facts: &Facts) -> Vec<String> {
+    let Some(parsed) = facts.parse("bootstrap/app.php") else {
+        return Vec::new();
+    };
+    let mut prepend = Vec::new();
+    let mut append = Vec::new();
+    for s in &parsed.statements {
+        php::visit_stmt(s, &mut |e| {
+            if let Expr::MethodCall { method, args, .. } = e
+                && (method == "append" || method == "prepend")
+            {
+                for a in args {
+                    let classes: Vec<String> = match &a.value {
+                        Expr::ClassName(c) => vec![c.clone()],
+                        Expr::Array(items) => items
+                            .iter()
+                            .filter_map(|i| match &i.value {
+                                Expr::ClassName(c) => Some(c.clone()),
+                                _ => None,
+                            })
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    for c in classes {
+                        let c = c.trim_start_matches('\\').to_owned();
+                        if c.starts_with("App\\") || c.starts_with("Modules\\") {
+                            if method == "prepend" {
+                                prepend.push(c);
+                            } else {
+                                append.push(c);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    prepend.extend(append);
+    prepend
+}
+
+/// The app's middleware `class`: `handle()` translated, or the gaps that stopped it. `None` for a
+/// class that isn't the app's or has no `handle()`.
+#[allow(clippy::type_complexity)]
+fn translate_middleware(
+    facts: &Facts,
+    class: &str,
+    mctx: &MiddlewareCtx<'_>,
+) -> Option<(
+    String,
+    Result<Vec<body::S>, Vec<Gap>>,
+    body::Counts,
+    body::MiddlewareUses,
+)> {
+    if !(class.starts_with("App\\") || class.starts_with("Modules\\")) {
+        return None;
+    }
+    let (file, parsed) = facts.class(class)?;
+    let php_class = parsed.class(class)?;
+    let handle = php_class.method("handle")?;
+    let ctx = body::Ctx {
+        structs: mctx.structs,
+        fields: mctx.fields.clone(),
+        relations: mctx.relations.clone(),
+        route_names: mctx.route_names,
+        views: None,
+        mode: body::Mode::Middleware,
+        this_props: BTreeMap::new(),
+        file: file.clone(),
+        lang: Some(&facts.lang().lang),
+        services: mctx.services,
+        injected: body::injected(php_class),
+        app: mctx.app,
+        class: Some(class.to_owned()),
+        returns: None,
+        global: mctx.global.contains(&class.to_owned()),
+        tenant_routes: true,
+    };
+    let (result, counts, uses) = body::translate_middleware(&ctx, handle);
+    Some((format!("{file}:{}", handle.line), result, counts, uses))
+}
+
+/// How a route names a generated middleware: `module::function`, or for a translated one with
+/// parameters `module::Struct(&["a", "b"])`, built from the route's `Class:a,b` text (PHP's
+/// pipeline `explode(',', ..)`s it; no text gives no arguments).
+fn middleware_path(s: &ir::MiddlewareStub, class: &str) -> String {
+    if s.body.is_none() || s.params.is_empty() {
+        return format!("{}::{}", s.module, s.function);
+    }
+    let args: Vec<String> = class
+        .split_once(':')
+        .map(|(_, p)| p.split(',').map(names::string_literal).collect())
+        .unwrap_or_default();
+    format!(
+        "{}::{}(&[{}])",
+        s.module,
+        names::type_name(names::basename(&s.php_class)),
+        args.join(", ")
+    )
+}
+
+/// Whether a route of the action `action` (a closure: the route at `path`) runs a middleware
+/// that may start a stancl/tenancy tenant before the handler: one of the app's that calls
+/// `tenancy()` (`tenancy_point`), or one of stancl's own (a class or an alias).
+fn may_run_in_tenant(facts: &Facts, action: &str, path: &Option<String>) -> bool {
+    let globals = global_middleware(facts);
+    facts
+        .routes
+        .iter()
+        .filter(|x| x.action == action && (action != "Closure" || x.path == *path))
+        .any(|x| {
+            x.middleware.iter().chain(globals.iter()).any(|m| {
+                let name = m.split(':').next().unwrap_or(m);
+                tenancy_point(facts, name).is_some()
+                    || name.starts_with("Stancl\\")
+                    || name.starts_with("tenancy.")
+                    || name.starts_with("universal")
+            })
+        })
+}
+
+fn tenancy_point(facts: &Facts, class: &str) -> Option<String> {
+    let name = class.split(':').next().unwrap_or(class);
+    if !(name.starts_with("App\\") || name.starts_with("Modules\\")) {
+        return None;
+    }
+    let (file, parsed) = facts.class(name)?;
+    let handle = parsed.class(name)?.method("handle")?;
+    let mut found: Option<u32> = None;
+    for st in &handle.body {
+        let line = st.line();
+        php::visit_stmt(st, &mut |e| {
+            if found.is_some() {
+                return;
+            }
+            let hit = match e {
+                Expr::MethodCall { object, method, .. } => {
+                    matches!(&**object, Expr::Call(n, _) if n == "tenancy")
+                        && matches!(method.as_str(), "initialize" | "end")
+                }
+                Expr::StaticCall { class, .. } => class.starts_with("Stancl\\"),
+                _ => false,
+            };
+            if hit {
+                found = Some(line);
+            }
+        });
+        if found.is_some() {
+            break;
+        }
+    }
+    found.map(|l| format!("{file}:{l}"))
+}
+
+/// Why a PHP middleware has no mapping: the reason and its class.
+fn stub_reason(class: &str) -> (String, GapClass) {
+    let name = class.split(':').next().unwrap_or(class);
+    for (prefix, package) in [
+        ("Filament\\", "filament/filament"),
+        ("Livewire\\", "livewire/livewire"),
+        ("Stancl\\", "stancl/tenancy"),
+        ("Dedoc\\Scramble\\", "dedoc/scramble"),
+        ("Laravel\\Horizon\\", "laravel/horizon"),
+        ("Laravel\\Sanctum\\", "laravel/sanctum"),
+        ("Laravel\\Pulse\\", "laravel/pulse"),
+        ("Laravel\\Telescope\\", "laravel/telescope"),
+    ] {
+        if name.starts_with(prefix) {
+            return (
+                format!(
+                    "part of `{package}`, which has no Rust counterpart; the route goes to PHP whole (bridge `http_forward`)"
+                ),
+                GapClass::ThirdParty,
+            );
+        }
+    }
+    // Middleware aliases the packages register (`Route::aliasMiddleware`).
+    let alias_package = match name {
+        n if n.starts_with("filament.") => Some("filament/filament"),
+        n if n.starts_with("livewire") => Some("livewire/livewire"),
+        "horizon" | "horizon.auth" => Some("laravel/horizon"),
+        n if n.starts_with("tenancy.") || n.starts_with("universal") => Some("stancl/tenancy"),
+        _ => None,
+    };
+    if let Some(package) = alias_package {
+        return (
+            format!(
+                "`{name}` is a middleware alias `{package}` registers; it has no Rust counterpart, so the route goes to PHP whole (bridge `http_forward`)"
+            ),
+            GapClass::ThirdParty,
+        );
+    }
+    match name {
+        "Illuminate\\Session\\Middleware\\AuthenticateSession" | "auth.session" => (
+            "laravel-rust 0.1.4 has no session-invalidating middleware (laravel-rust-http src/auth/mod.rs exports Authenticate, AuthenticateVia, RedirectIfAuthenticated, RequireVerifiedEmail)".to_owned(),
+            GapClass::NoEquivalent,
+        ),
+        "can" | "Illuminate\\Auth\\Middleware\\Authorize" => (
+            "the `can:` middleware isn't wired to the generated policies yet, so the ability check denies until it is".to_owned(),
+            GapClass::NotYet,
+        ),
+        "auth" | "Illuminate\\Auth\\Middleware\\Authenticate" => (
+            format!("authentication on the `{}` guard: only the default guard is mapped so far", class.split(':').nth(1).unwrap_or("?")),
+            GapClass::NotYet,
+        ),
+        "throttle" | "Illuminate\\Routing\\Middleware\\ThrottleRequests" => (
+            "a named rate limiter or a window other than one minute: `throttle:N` and `throttle:N,1` are mapped so far".to_owned(),
+            GapClass::NotYet,
+        ),
+        _ if name.starts_with("App\\") || name.starts_with("Modules\\") => (
+            "the app's own middleware: middleware bodies aren't translated yet".to_owned(),
+            GapClass::NotYet,
+        ),
+        _ => ("no mapping yet".to_owned(), GapClass::NotYet),
+    }
+}
+
+impl Builder {
+    /// Takes back a handler whose body is a stub only because of (b) package calls, and that
+    /// serves one route: its route goes to PHP whole instead. Returns the gaps.
+    fn package_only(&mut self, module: &str, function: &str) -> Option<Vec<Gap>> {
+        let m = self.handlers.get_mut(module)?;
+        let i = m.handlers.iter().position(|h| h.function == function)?;
+        let h = &m.handlers[i];
+        let Body::Stub(stub) = &h.body else {
+            return None;
+        };
+        if h.routes.len() != 1
+            || stub.gaps.is_empty()
+            || stub.gaps.iter().any(|g| g.class != GapClass::ThirdParty)
+        {
+            return None;
+        }
+        let gaps = stub.gaps.clone();
+        let category = short_category(&stub.category);
+        let unit_id = format!("handler:{}", h.php);
+        m.handlers.remove(i);
+        self.done
+            .retain(|_, (dm, df, _)| !(dm == module && df == function));
+        if m.handlers.is_empty() && m.helpers.is_empty() {
+            self.handlers.remove(module);
+            self.module_of_class.retain(|_, v| v != module);
+            self.module_names.remove(module);
+            self.function_names.remove(module);
+        }
+        if let Some(n) = self.summary.stub_categories.get_mut(&category) {
+            *n -= 1;
+            if *n == 0 {
+                self.summary.stub_categories.remove(&category);
+            }
+        }
+        if let Some(pos) = self.units.iter().position(|u| u.id == unit_id) {
+            let unit = self.units.remove(pos);
+            let expressions = unit
+                .details
+                .get("expressions")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as usize;
+            self.coverage.methods_total -= 1;
+            self.coverage.expressions_total -= expressions;
+        }
+        Some(gaps)
+    }
+
+    /// The app's middleware `class` as a Laravel Rust middleware: `handle()` translated, or a stub
+    /// that answers 501. Returns (module::function, why not translated, its gap class,
+    /// translated).
+    fn stub(
+        &mut self,
+        class: &str,
+        facts: &Facts,
+        mctx: &MiddlewareCtx<'_>,
+    ) -> (String, String, GapClass, bool) {
+        let key = class.split(':').next().unwrap_or(class).to_owned();
+        if let Some(s) = self.stubs.get(&key) {
+            return (
+                middleware_path(s, class),
+                s.reason.clone(),
+                self.stub_classes
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(GapClass::NotYet),
+                s.body.is_some(),
+            );
+        }
+        // `Class:a,b` passes `a` and `b` to `handle()` after `$next`: a translated middleware
+        // with parameters is a struct each route builds with its own text.
+        let attempt = translate_middleware(facts, &key, mctx);
+        if let Some((source, result, counts, uses)) = &attempt {
+            self.coverage.methods_total += 1;
+            self.coverage.expressions_total += counts.expressions;
+            if let Ok(stmts) = result {
+                self.coverage.methods_translated += 1;
+                self.coverage.expressions_translated += counts.translated;
+                let function =
+                    names::unique(names::ident(names::basename(&key)), &mut self.stub_names);
+                let mut unit = Unit::new(
+                    Kind::Middleware,
+                    format!("middleware:{key}"),
+                    Status::Generated,
+                )
+                .file(format!("src/http/middleware/{function}.rs"))
+                .source(Some(source.clone()))
+                .reason("`handle()` translated");
+                if uses.tenant {
+                    unit = unit.bridged(
+                        Bridge::TenantContext,
+                        "tenancy()->initialize()".to_owned(),
+                        Some(source.clone()),
+                        "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `cognate-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`cognate::context_connection`)".to_owned(),
+                    );
+                }
+                self.units.push(unit);
+                let params = facts
+                    .class(&key)
+                    .and_then(|(_, parsed)| {
+                        parsed
+                            .class(&key)
+                            .and_then(|c| c.method("handle"))
+                            .and_then(|h| body::middleware_params(h).ok())
+                    })
+                    .unwrap_or_default();
+                let stub = ir::MiddlewareStub {
+                    module: function.clone(),
+                    function: function.clone(),
+                    php_class: key.clone(),
+                    parameters: Vec::new(),
+                    reason: String::new(),
+                    body: Some(stmts.clone()),
+                    source: Some(source.clone()),
+                    uses: *uses,
+                    params,
+                };
+                let path = middleware_path(&stub, class);
+                self.stubs.insert(key.clone(), stub);
+                return (path, String::new(), GapClass::NotYet, true);
+            }
+        }
+        let body_gaps = match &attempt {
+            Some((_, Err(gaps), _, _)) => gaps.clone(),
+            _ => Vec::new(),
+        };
+        let (reason, gap_class) = match tenancy_point(facts, class) {
+            Some(at) => (
+                format!(
+                    "the app's middleware starts stancl/tenancy at {at}: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet"
+                ),
+                GapClass::ThirdParty,
+            ),
+            None => stub_reason(class),
+        };
+        let function = names::unique(names::ident(names::basename(&key)), &mut self.stub_names);
+        let stub = ir::MiddlewareStub {
+            module: function.clone(),
+            function: function.clone(),
+            php_class: key.clone(),
+            parameters: class
+                .split_once(':')
+                .map(|(_, p)| vec![p.to_owned()])
+                .unwrap_or_default(),
+            reason: reason.clone(),
+            body: None,
+            source: None,
+            uses: crate::body::MiddlewareUses::default(),
+            params: Vec::new(),
+        };
+        let mut unit = Unit::new(
+            Kind::Middleware,
+            format!("middleware:{key}"),
+            Status::Partial,
+        )
+        .file(format!("src/http/middleware/{function}.rs"))
+        .reason("stub: answers 501 until written");
+        unit.gaps.push(Gap {
+            class: gap_class,
+            construct: format!("middleware {}", names::basename(&key)),
+            location: None,
+            evidence: reason.clone(),
+            bridge: None,
+        });
+        // What stopped `handle()`'s translation, with file and line.
+        unit.gaps.extend(body_gaps);
+        self.units.push(unit);
+        self.stub_classes.insert(key.clone(), gap_class);
+        self.stubs.insert(key, stub);
+        (format!("{function}::{function}"), reason, gap_class, false)
+    }
+
+    fn module_for(&mut self, class: &str) -> String {
+        if let Some(m) = self.module_of_class.get(class) {
+            return m.clone();
+        }
+        let base = if class == "Closure" {
+            "closures".to_owned()
+        } else {
+            names::ident(names::basename(class))
+        };
+        let mut name = base.clone();
+        if self.module_names.contains(&name) {
+            let segments: Vec<&str> = class.split('\\').collect();
+            let prefix = segments
+                .len()
+                .checked_sub(2)
+                .map(|i| names::ident(segments[i]))
+                .unwrap_or_default();
+            name = format!("{prefix}_{base}");
+        }
+        let name = names::unique(name, &mut self.module_names);
+        self.module_of_class.insert(class.to_owned(), name.clone());
+        self.handlers.insert(
+            name.clone(),
+            ir::HandlerModule {
+                module: name.clone(),
+                php_class: class.to_owned(),
+                handlers: Vec::new(),
+                helpers: Vec::new(),
+            },
+        );
+        name
+    }
+
+    fn function_name(&mut self, module: &str, wanted: &str) -> String {
+        let set = self.function_names.entry(module.to_owned()).or_default();
+        names::unique(names::ident(wanted), set)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn handler(
+        &mut self,
+        facts: &Facts,
+        structs: &BTreeMap<String, String>,
+        fields: &Fields,
+        relations: &Relations,
+        route_names: &BTreeMap<String, String>,
+        r: &PhpRoute,
+        uri_params: &[String],
+        reach: &BTreeMap<String, Vec<(String, Vec<String>)>>,
+        views: &crate::view_files::Views<'_>,
+        app: &body::AppCtx<'_>,
+    ) -> (String, String, bool) {
+        let key = if r.action == "Closure" {
+            format!("Closure@{}", r.path.clone().unwrap_or_else(|| r.label()))
+        } else {
+            r.action.clone()
+        };
+        if let Some((m, f, ok)) = self.done.get(&key) {
+            if let Some(module) = self.handlers.get_mut(m)
+                && let Some(h) = module.handlers.iter_mut().find(|h| &h.function == f)
+            {
+                h.routes.push(r.label());
+            }
+            return (m.clone(), f.clone(), *ok);
+        }
+        let (class, method) = match r.action.split_once('@') {
+            Some((c, m)) => (c.to_owned(), m.to_owned()),
+            None if r.action == "Closure" => ("Closure".to_owned(), String::new()),
+            None => (r.action.clone(), "__invoke".to_owned()),
+        };
+        let module = self.module_for(&class);
+        let wanted = if class == "Closure" {
+            r.name.clone().map(|n| names::ident(&n)).unwrap_or_else(|| {
+                let m = r
+                    .methods
+                    .first()
+                    .map(|m| m.to_ascii_lowercase())
+                    .unwrap_or_default();
+                let u = names::snake(&r.uri);
+                if u.is_empty() {
+                    format!("{m}_root")
+                } else {
+                    format!("{m}_{u}")
+                }
+            })
+        } else if method == "__invoke" {
+            "invoke".to_owned()
+        } else {
+            method.clone()
+        };
+        let function = self.function_name(&module, &wanted);
+        let php_label = if class == "Closure" {
+            format!("Closure ({})", r.path.clone().unwrap_or_default())
+        } else {
+            format!("{class}@{method}")
+        };
+        let mut source = None;
+        let mut gaps = Vec::new();
+        let mut body = None;
+        let mut counts = Counts::default();
+
+        let package = package_of(facts, &class);
+        if let Some((package, why)) = package {
+            gaps.push(Gap {
+                class: GapClass::ThirdParty,
+                construct: package.clone(),
+                location: None,
+                evidence: why,
+                bridge: None,
+            });
+        } else {
+            // Find the PHP function.
+            let found: Option<(String, php::FunctionLike)> = if class == "Closure" {
+                match r.path.as_deref().and_then(|p| p.rsplit_once(':')) {
+                    Some((file, line))
+                        if !file.starts_with("vendor/") && !file.starts_with('/') =>
+                    {
+                        let line: u32 = line.parse().unwrap_or(0);
+                        facts
+                            .parse(file)
+                            .and_then(|f| {
+                                f.closures().into_iter().find(|c| c.line == line).cloned()
+                            })
+                            .map(|c| (file.to_owned(), c))
+                    }
+                    Some((file, _)) => {
+                        let package = file
+                            .strip_prefix("vendor/")
+                            .map(|rest| rest.split('/').take(2).collect::<Vec<_>>().join("/"))
+                            .unwrap_or_else(|| file.to_owned());
+                        if package == "laravel/framework" {
+                            gaps.push(Gap {
+                                class: GapClass::NotYet,
+                                construct: "route registered by Laravel itself".to_owned(),
+                                location: Some(file.to_owned()),
+                                evidence: format!("`{}` is a framework route (such as the local disk's file serving); it isn't mapped yet to Laravel Rust's own (a local disk with a mount path serves signed temporary URLs, laravel-rust docs/filesystem.md)", r.uri),
+                                bridge: None,
+                            });
+                        } else {
+                            gaps.push(Gap {
+                                class: GapClass::ThirdParty,
+                                construct: format!("{package} route"),
+                                location: Some(file.to_owned()),
+                                evidence: format!("`{}` is registered by `{package}`'s code, which has no Rust counterpart", r.uri),
+                                bridge: None,
+                            });
+                        }
+                        None
+                    }
+                    None => {
+                        gaps.push(Gap {
+                            class: GapClass::NotYet,
+                            construct: "closure route without a source location".to_owned(),
+                            location: None,
+                            evidence: "php-facts didn't record where the closure is".to_owned(),
+                            bridge: None,
+                        });
+                        None
+                    }
+                }
+            } else {
+                facts.class(&class).and_then(|(file, parsed)| {
+                    parsed
+                        .class(&class)
+                        .and_then(|c| c.method(&method).cloned())
+                        .map(|m| (file, m))
+                })
+            };
+            match found {
+                Some((file, f)) => {
+                    source = Some(format!("{file}:{}", f.line));
+                    // Inputs for every validate() in the body.
+                    let calls = inputs::validate_calls(&f.body);
+                    let routes = reach.get(&r.action).cloned().unwrap_or_default();
+                    let mut first_input: Option<(String, String, ir::Input)> = None;
+                    for (i, call) in calls.iter().enumerate() {
+                        let auth = inputs::authorization(&routes);
+                        let input_module = format!("{module}_inputs");
+                        let mut name = format!(
+                            "{}{}Input",
+                            names::type_name(
+                                names::basename(&class).trim_end_matches("Controller")
+                            ),
+                            names::type_name(&wanted)
+                        );
+                        if class == "Closure" {
+                            name = format!("{}Input", names::type_name(&wanted));
+                        }
+                        if i > 0 {
+                            name = format!("{name}{}", i + 1);
+                        }
+                        let name = names::unique(name, &mut self.input_names);
+                        let src = format!("{file}:{}", call.line);
+                        match inputs::input(
+                            name.clone(),
+                            php_label.clone(),
+                            src.clone(),
+                            call,
+                            auth.clone(),
+                        ) {
+                            Ok(input) => {
+                                // Where it stands, for a `validate()` that isn't the first
+                                // statement (`body_app.rs`).
+                                app.inputs.borrow_mut().insert(
+                                    src.clone(),
+                                    (
+                                        input_module.clone(),
+                                        name.clone(),
+                                        body::input_types(&input),
+                                    ),
+                                );
+                                app.input_keys.borrow_mut().insert(
+                                    name.clone(),
+                                    input
+                                        .fields
+                                        .iter()
+                                        .map(|f| f.key.clone().unwrap_or_else(|| f.name.clone()))
+                                        .collect(),
+                                );
+                                if i == 0 && call.assigned_to.is_some() {
+                                    first_input =
+                                        Some((input_module.clone(), name.clone(), input.clone()));
+                                }
+                                self.input_unit(&input, &input_module);
+                                self.inputs
+                                    .entry(input_module.clone())
+                                    .or_insert_with(|| ir::InputModule {
+                                        module: input_module.clone(),
+                                        php_class: class.clone(),
+                                        inputs: Vec::new(),
+                                    })
+                                    .inputs
+                                    .push(input);
+                            }
+                            Err(why) => {
+                                let mut unit = Unit::new(
+                                    Kind::Input,
+                                    format!("input:{php_label}#{}", i + 1),
+                                    Status::KeptInPhp,
+                                )
+                                .source(Some(src.clone()))
+                                .reason(why.clone());
+                                unit.gaps.push(Gap {
+                                    class: GapClass::NotYet,
+                                    construct: "validate() with computed rules".to_owned(),
+                                    location: Some(src),
+                                    evidence: why,
+                                    bridge: None,
+                                });
+                                self.units.push(unit);
+                            }
+                        }
+                    }
+                    let ctx = body::Ctx {
+                        structs,
+                        fields: fields.clone(),
+                        relations: relations.clone(),
+                        route_names,
+                        views: Some(views),
+                        mode: body::Mode::Handler,
+                        this_props: BTreeMap::new(),
+                        file: file.clone(),
+                        lang: Some(&facts.lang().lang),
+                        services: self.services.as_ref(),
+                        injected: facts
+                            .class(&class)
+                            .and_then(|(_, p)| p.class(&class).map(body::injected))
+                            .unwrap_or_default(),
+                        app: Some(app),
+                        class: (class != "Closure").then(|| class.clone()),
+                        returns: None,
+                        global: false,
+                        tenant_routes: may_run_in_tenant(facts, &r.action, &r.path),
+                    };
+                    let input_ref = first_input
+                        .as_ref()
+                        .map(|(m, n, i)| (m.as_str(), n.as_str(), i));
+                    // `adapter_call`: a package call is wired only when no route of the handler has
+                    // a session (the package might read the logged-in user).
+                    let sessionless = facts
+                        .routes
+                        .iter()
+                        .filter(|x| {
+                            x.action == r.action && (r.action != "Closure" || x.path == r.path)
+                        })
+                        .all(|x| {
+                            !x.middleware
+                                .iter()
+                                .any(|m| m == "web" || m.ends_with("\\StartSession"))
+                        });
+                    let calls_before = app.adapters.uses.borrow().len();
+                    app.adapters
+                        .scope
+                        .replace(Some((format!("handler:{php_label}"), sessionless)));
+                    let (b, c) = body::translate(&ctx, &f, uri_params, input_ref);
+                    app.adapters.scope.replace(None);
+                    // `session_write`: the keys each kept write proves, for the PHP side's allow
+                    // list and the report.
+                    if let Body::Translated(t) = &b {
+                        self.ends_tenant |= body::session::ends_tenant(&t.stmts);
+                        let mut found = Vec::new();
+                        body::session::writes(&t.stmts, &mut found);
+                        for w in found {
+                            self.session_writes
+                                .push((format!("handler:{php_label}"), w));
+                        }
+                    }
+                    // A call the body doesn't keep (cut by a guard prefix, or a body that isn't
+                    // translated) isn't wired.
+                    let kept = matches!(&b, Body::Translated(t) if body::adapters::calls_package(&t.stmts));
+                    if !kept {
+                        app.adapters.uses.borrow_mut().truncate(calls_before);
+                    }
+                    counts = c;
+                    body = Some(b);
+                }
+                None if gaps.is_empty() => gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "action whose source wasn't found".to_owned(),
+                    location: None,
+                    evidence: format!("`{php_label}` isn't in the app's PSR-4 directories"),
+                    bridge: None,
+                }),
+                None => {}
+            }
+        }
+        let body = body.unwrap_or_else(|| {
+            Body::Stub(body::Stub {
+                category: gaps
+                    .first()
+                    .map(|g| match g.class {
+                        GapClass::ThirdParty => format!("third-party package: {}", g.construct),
+                        _ => format!("not translated yet: {}", g.construct),
+                    })
+                    .unwrap_or_default(),
+                gaps: gaps.clone(),
+            })
+        });
+        let ok = matches!(&body, Body::Translated(t) if t.cut.is_none());
+        self.coverage.methods_total += 1;
+        self.coverage.expressions_total += counts.expressions;
+        self.coverage.expressions_translated += counts.translated;
+        if ok {
+            self.coverage.methods_translated += 1;
+        }
+        let (status, gaps) = match &body {
+            Body::Translated(t) => match &t.cut {
+                None if t.runtime_gaps.is_empty() => (Status::Generated, Vec::new()),
+                None => (Status::Partial, t.runtime_gaps.clone()),
+                Some(cut) => {
+                    *self
+                        .summary
+                        .stub_categories
+                        .entry("guard prefix".to_owned())
+                        .or_default() += 1;
+                    (Status::Partial, cut.gaps.clone())
+                }
+            },
+            Body::Stub(s) => {
+                *self
+                    .summary
+                    .stub_categories
+                    .entry(short_category(&s.category))
+                    .or_default() += 1;
+                (Status::Partial, s.gaps.clone())
+            }
+        };
+        let mut unit = Unit::new(Kind::Handler, format!("handler:{php_label}"), status)
+            .file(format!("src/http/handlers/{module}.rs"))
+            .source(source.clone())
+            .detail("expressions", counts.expressions)
+            .detail("expressions_translated", counts.translated);
+        if let Body::Stub(s) = &body {
+            unit = unit.reason(format!("501 stub: {}", s.category));
+        }
+        if let Body::Translated(t) = &body
+            && t.cut.is_none()
+            && !t.runtime_gaps.is_empty()
+        {
+            unit = unit.reason(
+                "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does",
+            );
+        }
+        // A route whose handler fails closed on some path isn't complete.
+        let ok = ok && matches!(&body, Body::Translated(t) if t.runtime_gaps.is_empty());
+        if let Body::Translated(t) = &body
+            && let Some(cut) = &t.cut
+        {
+            unit = unit
+                .reason(format!(
+                    "guard prefix: translated up to {} (its first {}), 501 from there; nothing before it writes",
+                    cut.location, cut.reason
+                ))
+                .detail("cut", &cut.location)
+                .detail("cut_reason", cut.reason);
+        }
+        unit.gaps = gaps;
+        self.units.push(unit);
+        self.handlers
+            .get_mut(&module)
+            .expect("module")
+            .handlers
+            .push(ir::Handler {
+                function: function.clone(),
+                php: php_label,
+                source,
+                routes: vec![r.label()],
+                body,
+            });
+        self.done
+            .insert(key, (module.clone(), function.clone(), ok));
+        (module, function, ok)
+    }
+
+    /// Applies a human's answers (`--decisions`) to the inputs left undecided: an answer that is
+    /// bound to the current code and holds for every route makes the input `Decided`; a stale one
+    /// leaves it denying, and says why. Every undecided input gets the hashes an answer must bind.
+    fn apply_decisions(
+        &mut self,
+        facts: &Facts,
+        answers: &[crate::decisions::Decision],
+    ) -> Vec<crate::report::Decided> {
+        use crate::decisions::{Binds, ClassHash, FileHash, file_sha256, stale};
+        let route_middleware: BTreeMap<String, Vec<String>> = facts
+            .routes
+            .iter()
+            .map(|r| (r.label(), r.middleware.clone()))
+            .collect();
+        let mut decided = Vec::new();
+        let translated: BTreeSet<String> = self
+            .stubs
+            .iter()
+            .filter(|(_, s)| s.body.is_some())
+            .map(|(k, _)| k.clone())
+            .collect();
+        let mut derived = Vec::new();
+        let mut review = Vec::new();
+        // What each app middleware proves (`derive.rs`), read once.
+        let mut findings: BTreeMap<String, crate::derive::Finding> = BTreeMap::new();
+        for module in self.inputs.values_mut() {
+            for input in &mut module.inputs {
+                let Authorization::Undecided { routes, .. } = &input.auth else {
+                    continue;
+                };
+                let routes = routes.clone();
+                let unit_id = format!("input:{}", input.name);
+                let file = input
+                    .source
+                    .rsplit_once(':')
+                    .map(|(f, _)| f.to_owned())
+                    .unwrap_or_else(|| input.source.clone());
+                // The app's own middleware on the routes that reach it, with their files.
+                let mut classes: BTreeSet<String> = BTreeSet::new();
+                for r in &routes {
+                    for m in route_middleware.get(r).into_iter().flatten() {
+                        let class = m.split(':').next().unwrap_or(m);
+                        if class.starts_with("App\\") || class.starts_with("Modules\\") {
+                            classes.insert(class.to_owned());
+                        }
+                    }
+                }
+                let binds = Binds {
+                    classes: Vec::new(),
+                    input: FileHash {
+                        file: file.clone(),
+                        sha256: file_sha256(&facts.app_dir, &file).unwrap_or_default(),
+                    },
+                    middleware: classes
+                        .iter()
+                        .filter_map(|c| {
+                            let (f, _) = facts.class(c)?;
+                            Some(ClassHash {
+                                class: c.clone(),
+                                sha256: file_sha256(&facts.app_dir, &f).unwrap_or_default(),
+                                file: f,
+                            })
+                        })
+                        .collect(),
+                };
+                // Each route's own app middleware, and what each proves.
+                let on_route: Vec<(String, Vec<String>)> = routes
+                    .iter()
+                    .map(|r| {
+                        let mine = route_middleware
+                            .get(r)
+                            .into_iter()
+                            .flatten()
+                            .filter(|m| m.starts_with("App\\") || m.starts_with("Modules\\"))
+                            .cloned()
+                            .collect();
+                        (r.clone(), mine)
+                    })
+                    .collect();
+                for c in &classes {
+                    findings.entry(c.clone()).or_insert_with(|| {
+                        crate::derive::middleware(facts, c, translated.contains(c.as_str()))
+                    });
+                }
+                let entry = self.decisions.iter_mut().find(|d| d.unit == unit_id);
+                let Some(answer) = answers.iter().find(|a| a.unit == unit_id) else {
+                    if let Some(e) = entry {
+                        e.binds = Some(binds.clone());
+                    }
+                    match crate::review::derive_input(&unit_id, &on_route, &findings) {
+                        Some(d) => {
+                            input.auth = Authorization::Derived {
+                                middleware: d.middleware.clone(),
+                                evidence: d
+                                    .evidence
+                                    .iter()
+                                    .map(|e| {
+                                        format!(
+                                            "{} ({}): guards {}; caller recorded at {}",
+                                            e.class,
+                                            e.file,
+                                            e.guards.join(", "),
+                                            e.records.join(", ")
+                                        )
+                                    })
+                                    .collect(),
+                            };
+                            self.decisions.retain(|x| x.unit != unit_id);
+                            if let Some(u) = self.units.iter_mut().find(|u| u.id == unit_id) {
+                                u.status = if input.untranslated.is_empty() {
+                                    Status::Generated
+                                } else {
+                                    Status::Partial
+                                };
+                                u.reasons = vec![format!(
+                                    "authorization derived from the route's middleware ({}): each refuses with 401/403 and records the caller (report `derived`)",
+                                    d.middleware.join(", ")
+                                )];
+                            }
+                            derived.push(d);
+                        }
+                        None => review.push(crate::review::authorization_item(
+                            &unit_id, &routes, &on_route, &findings, &binds, None,
+                        )),
+                    }
+                    continue;
+                };
+                // Stale, or not holding for every route: the code keeps denying.
+                let problem = stale(&facts.app_dir, answer, &file).or_else(|| {
+                    if answer.answer != "middleware" {
+                        return None;
+                    }
+                    for r in &routes {
+                        let on_route: Vec<&String> = route_middleware
+                            .get(r)
+                            .into_iter()
+                            .flatten()
+                            .filter(|m| answer.middleware.iter().any(|a| a == *m))
+                            .collect();
+                        if on_route.is_empty() {
+                            return Some(format!(
+                                "`{r}` runs none of the decision's middleware"
+                            ));
+                        }
+                        if !on_route.iter().any(|m| translated.contains(m.as_str())) {
+                            return Some(format!(
+                                "the decision's middleware on `{r}` isn't translated in full, so it can't be relied on"
+                            ));
+                        }
+                    }
+                    None
+                });
+                if let Some(why) = problem {
+                    let why = format!("decision `{}` doesn't apply: {why}", answer.id);
+                    review.push(crate::review::authorization_item(
+                        &unit_id,
+                        &routes,
+                        &on_route,
+                        &findings,
+                        &binds,
+                        Some(why.clone()),
+                    ));
+                    if let Some(e) = entry {
+                        e.binds = Some(binds);
+                        e.stale = Some(why.clone());
+                    }
+                    if let Some(u) = self.units.iter_mut().find(|u| u.id == unit_id) {
+                        u.reasons.push(why);
+                    }
+                    continue;
+                }
+                input.auth = Authorization::Decided {
+                    id: answer.id.clone(),
+                    by: answer.by.clone(),
+                    at: answer.at.clone(),
+                    answer: answer.answer.clone(),
+                    middleware: answer.middleware.clone(),
+                };
+                self.decisions.retain(|d| d.unit != unit_id);
+                if let Some(u) = self.units.iter_mut().find(|u| u.id == unit_id) {
+                    u.status = if input.untranslated.is_empty() {
+                        Status::Generated
+                    } else {
+                        Status::Partial
+                    };
+                    u.reasons = vec![format!(
+                        "authorization from decision `{}` ({} at {}): {}",
+                        answer.id,
+                        answer.by,
+                        answer.at,
+                        match answer.answer.as_str() {
+                            "middleware" => format!(
+                                "left to the route's middleware ({})",
+                                answer.middleware.join(", ")
+                            ),
+                            other => other.to_owned(),
+                        }
+                    )];
+                }
+                decided.push(crate::report::Decided {
+                    unit: unit_id,
+                    decision: answer.id.clone(),
+                    answer: answer.answer.clone(),
+                    middleware: answer.middleware.clone(),
+                    by: answer.by.clone(),
+                    at: answer.at.clone(),
+                });
+            }
+        }
+        derived.sort_by(|a, b| a.unit.cmp(&b.unit));
+        review.sort_by(|a, b| a.unit.cmp(&b.unit));
+        self.derived = derived;
+        self.review = review;
+        decided
+    }
+
+    fn input_unit(&mut self, input: &ir::Input, module: &str) {
+        let id = format!("input:{}", input.name);
+        let (status, reason) = match &input.auth {
+            Authorization::Authenticated { derived_from } => (
+                if input.untranslated.is_empty() {
+                    Status::Generated
+                } else {
+                    Status::Partial
+                },
+                format!("authenticated (from {})", derived_from.join("; ")),
+            ),
+            Authorization::Policy { derived_from } => (
+                Status::Partial,
+                format!(
+                    "policy check from {}: the `can:` middleware isn't wired to the generated policies yet, so `authorize` denies",
+                    derived_from.join("; ")
+                ),
+            ),
+            Authorization::Undecided { routes, hint } => {
+                self.decisions.push(Decision {
+                    binds: None,
+                    stale: None,
+                    unit: id.clone(),
+                    question: format!("Who may submit `{}` ({})? Reached by {}.", input.name, input.php, routes.join(", ")),
+                    options: vec!["anyone".to_owned(), "authenticated".to_owned(), "authorize (a policy or a custom check)".to_owned()],
+                    emitted: "`authorize` returns false: every request is refused with 403 until a human decides".to_owned(),
+                    hint: Some(hint.clone()),
+                });
+                (
+                    Status::NeedsDecision,
+                    format!("authorization not derivable: {hint}"),
+                )
+            }
+            // Derivations and decisions are applied after every route was read
+            // (`apply_decisions`).
+            Authorization::Derived { middleware, .. } => (
+                Status::Generated,
+                format!("authorization derived from {}", middleware.join(", ")),
+            ),
+            Authorization::Decided { id, .. } => (
+                Status::Generated,
+                format!("authorization from decision `{id}`"),
+            ),
+        };
+        let mut unit = Unit::new(Kind::Input, id, status)
+            .file(format!("src/http/inputs/{module}.rs"))
+            .source(Some(input.source.clone()))
+            .reason(reason)
+            .detail("fields", input.fields.len());
+        for u in &input.untranslated {
+            unit.gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "validation rule".to_owned(),
+                location: Some(input.source.clone()),
+                evidence: u.clone(),
+                bridge: None,
+            });
+        }
+        self.units.push(unit);
+    }
+}
+
+fn short_category(c: &str) -> String {
+    c.to_owned()
+}
+
+/// A package that owns the class, with the evidence.
+fn package_of(facts: &Facts, class: &str) -> Option<(String, String)> {
+    let layer = facts.audit_layer(class).unwrap_or_default();
+    let filament = class.starts_with("Filament\\")
+        || layer.starts_with("filament")
+        || class.contains("\\Filament\\");
+    let livewire = class.starts_with("Livewire\\")
+        || layer.starts_with("livewire")
+        || class.contains("\\Livewire\\");
+    if filament {
+        return Some((
+            "Filament page or resource".to_owned(),
+            format!(
+                "`{class}` is a Filament page (a Livewire component): Filament has no Rust counterpart (Filament for Rust is a placeholder crate); the bridge calls plain PHP methods and can't render components"
+            ),
+        ));
+    }
+    if livewire {
+        return Some((
+            "Livewire component".to_owned(),
+            format!(
+                "`{class}` is a Livewire component: Livewire has no Rust counterpart; the bridge can't render components"
+            ),
+        ));
+    }
+    for (prefix, package) in [
+        ("Laravel\\Horizon\\", "laravel/horizon"),
+        ("Dedoc\\Scramble\\", "dedoc/scramble"),
+        ("Laravel\\Sanctum\\", "laravel/sanctum"),
+        ("Stancl\\", "stancl/tenancy"),
+        ("Laravel\\Boost\\", "laravel/boost"),
+        ("Laravel\\Pulse\\", "laravel/pulse"),
+        ("Laravel\\Telescope\\", "laravel/telescope"),
+        ("Illuminate\\", "laravel/framework"),
+    ] {
+        if class.starts_with(prefix) {
+            return Some((
+                format!("{package} route"),
+                format!(
+                    "`{class}` belongs to `{package}`; its controller is package code (the bridge can call exposed PHP methods, not package controllers)"
+                ),
+            ));
+        }
+    }
+    None
+}
+
+/// The handler module of the redirect routes (`src/http/handlers/route_redirects.rs`).
+pub const REDIRECTS_MODULE: &str = "route_redirects";
+
+/// A `Route::redirect()` / `Route::permanentRedirect()` call in a route file.
+#[derive(Debug, Clone)]
+struct RedirectSource {
+    /// The source URI, without its leading and trailing `/`.
+    from: String,
+    /// The destination as written.
+    to: String,
+    status: u16,
+    /// `routes/web.php:12`.
+    at: Option<String>,
+}
+
+/// `Route::redirect('/a', '/b', 301)` and `Route::permanentRedirect(...)` in the app's route
+/// files.
+fn redirect_sources(facts: &Facts) -> Vec<RedirectSource> {
+    let mut files = facts.php_files_in("routes");
+    if let Ok(entries) = std::fs::read_dir(facts.app_dir.join("Modules")) {
+        let mut mods: Vec<_> = entries
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        mods.sort();
+        for m in mods {
+            files.extend(facts.php_files_in(&format!("Modules/{m}/routes")));
+        }
+    }
+    let mut out = Vec::new();
+    for f in files {
+        let Some(file) = facts.parse(&f) else {
+            continue;
+        };
+        let text = std::fs::read_to_string(facts.app_dir.join(&f)).unwrap_or_default();
+        for s in &file.statements {
+            php::visit_stmt(s, &mut |e| {
+                if let Expr::StaticCall {
+                    class,
+                    method,
+                    args,
+                } = e
+                    && (class.ends_with("Facades\\Route") || class == "Route")
+                    && (method == "redirect" || method == "permanentRedirect")
+                    && let (Some(Expr::Str(from)), Some(Expr::Str(to))) =
+                        (Expr::positional(args, 0), Expr::positional(args, 1))
+                {
+                    let status = if method == "permanentRedirect" {
+                        301
+                    } else {
+                        match Expr::positional(args, 2) {
+                            Some(Expr::Int(s)) => *s as u16,
+                            _ => 302,
+                        }
+                    };
+                    // The line of the call: the first line naming the method and the source
+                    // URI, else the statement's.
+                    let line = text
+                        .lines()
+                        .position(|l| {
+                            l.contains(&format!("{method}("))
+                                && (l.contains(&format!("'{from}'"))
+                                    || l.contains(&format!("\"{from}\"")))
+                        })
+                        .map(|i| i as u32 + 1)
+                        .unwrap_or_else(|| s.line());
+                    out.push(RedirectSource {
+                        from: from.trim_matches('/').to_owned(),
+                        to: to.clone(),
+                        status,
+                        at: Some(format!("{f}:{line}")),
+                    });
+                }
+            });
+        }
+    }
+    out
+}
+
+fn find_redirect(sources: &[RedirectSource], uri: &str) -> Option<RedirectSource> {
+    let uri = uri.trim_matches('/');
+    let exact: Vec<_> = sources.iter().filter(|r| r.from == uri).collect();
+    let pick = if exact.len() == 1 {
+        exact
+    } else {
+        sources
+            .iter()
+            .filter(|r| uri.ends_with(&format!("/{}", r.from)))
+            .collect()
+    };
+    match pick.as_slice() {
+        [one] => Some((*one).clone()),
+        _ => None,
+    }
+}

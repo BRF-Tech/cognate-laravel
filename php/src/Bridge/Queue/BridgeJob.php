@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Queue;
+namespace Cognate\Bridge\Queue;
 
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Support\Str;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Callback\CallbackClient;
-use Phrust\Bridge\Callback\CallbackFailed;
-use Phrust\Bridge\Callback\RustCallback;
-use Phrust\Bridge\Http\BridgeController;
-use Phrust\Bridge\ServiceRegistry;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Callback\CallbackClient;
+use Cognate\Bridge\Callback\CallbackFailed;
+use Cognate\Bridge\Callback\RustCallback;
+use Cognate\Bridge\Http\BridgeController;
+use Cognate\Bridge\ServiceRegistry;
+use Cognate\Bridge\Signer;
 use Throwable;
 
 /**
- * Runs a queued call: `Phrust\Bridge\Queue\BridgeJob@call`, pushed by Dispatcher.
+ * Runs a queued call: `Cognate\Bridge\Queue\BridgeJob@call`, pushed by Dispatcher.
  *
  * 1. The envelope's signature is checked (JobEnvelope); an unsigned or tampered job fails at
  *    once. No nonce is used up, so Laravel's own retries run the same job again.
@@ -33,14 +33,14 @@ use Throwable;
  * 6. When the method throws, the job is retried within its `tries` and `backoff`; the last
  *    failure is a `failed` callback.
  *
- * The outcome goes to the Rust app as the `phrust.job` callback (unless the call asked for none):
+ * The outcome goes to the Rust app as the `cognate.job` callback (unless the call asked for none):
  * `{"job", "idempotency_key", "service", "method", "context", "status", "result"|"error",
  * "attempts"}`, `status` being `completed`, `failed` or `expired`. Its callback ID is
  * `job:<id>:<status>`, the same when it is sent again.
  */
 final class BridgeJob
 {
-    public const CALLBACK = 'phrust.job';
+    public const CALLBACK = 'cognate.job';
 
     public function __construct(
         private readonly Container $app,
@@ -67,7 +67,7 @@ final class BridgeJob
         }
 
         return [
-            'displayName' => 'phrust:'.($envelope['service'] ?? '?').'.'.($envelope['method'] ?? '?'),
+            'displayName' => 'cognate:'.($envelope['service'] ?? '?').'.'.($envelope['method'] ?? '?'),
             'maxTries' => (int) ($envelope['tries'] ?? 1),
             'timeout' => (int) ($envelope['timeout'] ?? 60),
             'backoff' => implode(',', array_map('intval', (array) ($envelope['backoff'] ?? [0]))),
@@ -93,19 +93,19 @@ final class BridgeJob
             return;
         }
 
-        $cache = $this->app->make(CacheFactory::class)->store($this->config->get('phrust-bridge.cache_store'));
-        $lock = $cache->lock('phrust-bridge:job-lock:'.$envelope['id'], max(30, (int) ($envelope['timeout'] ?? 60) + 30));
+        $cache = $this->app->make(CacheFactory::class)->store($this->config->get('cognate-bridge.cache_store'));
+        $lock = $cache->lock('cognate-bridge:job-lock:'.$envelope['id'], max(30, (int) ($envelope['timeout'] ?? 60) + 30));
         if (! $lock->get()) {
             $job->release(5);
 
             return;
         }
         try {
-            $doneKey = 'phrust-bridge:job-done:'.$envelope['id'];
+            $doneKey = 'cognate-bridge:job-done:'.$envelope['id'];
             $outcome = $cache->get($doneKey);
             if (! is_array($outcome)) {
                 $outcome = ['status' => 'completed', 'result' => $this->run($envelope)];
-                $ttl = max(60, $envelope['expires_at'] - time() + (int) $this->config->get('phrust-bridge.idempotency_ttl', 600));
+                $ttl = max(60, $envelope['expires_at'] - time() + (int) $this->config->get('cognate-bridge.idempotency_ttl', 600));
                 $cache->put($doneKey, $outcome, $ttl);
             }
         } catch (InvalidJob $e) {
@@ -214,7 +214,7 @@ final class BridgeJob
     {
         $traceId = (string) Str::uuid();
         try {
-            $this->app->make('log')->error('phrust bridge job: '.$e::class, ['phrust_trace_id' => $traceId, 'phrust_call' => $envelope['service'].'.'.$envelope['method'], 'exception' => $e]);
+            $this->app->make('log')->error('cognate bridge job: '.$e::class, ['cognate_trace_id' => $traceId, 'cognate_call' => $envelope['service'].'.'.$envelope['method'], 'exception' => $e]);
         } catch (Throwable) {
         }
 

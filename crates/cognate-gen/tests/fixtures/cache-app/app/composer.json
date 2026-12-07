@@ -1,0 +1,9 @@
+{
+    "name": "cognate/cache-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.12 tests: a ferry line whose timetable and fare count are kept in Laravel's database cache store, shared with the generated app. Never installed or run as it is.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

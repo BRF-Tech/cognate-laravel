@@ -8,9 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
-use Phrust\Bridge\Http\ForwardedRequests;
-use Phrust\Bridge\Signer;
-use Phrust\Diff\ActAs;
+use Cognate\Bridge\Http\ForwardedRequests;
+use Cognate\Bridge\Signer;
+use Cognate\Diff\ActAs;
 use App\Models\Tenant;
 use Tests\TestCase;
 
@@ -44,26 +44,26 @@ class ForwardTest extends TestCase
             'host' => 'app.example.com',
             'url' => 'https://app.example.com/panel/whoami?q=hi',
             'query' => 'hi',
-            'phrust_headers' => [],
+            'cognate_headers' => [],
         ]);
         $this->assertSame(
             Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::forwardResponsePayload($nonce, 200)),
-            $response->headers->get('X-Phrust-Signature'),
+            $response->headers->get('X-Cognate-Bridge-Signature'),
         );
     }
 
     public function test_a_diff_replay_in_the_envelope_reaches_the_rebuilt_request_as_headers(): void
     {
         // The Rust app's replay shim signed these into the envelope (ForwardReplay); PHP puts
-        // them back for its own shim (Phrust\Diff\ActAs, registered only in a replay copy).
+        // them back for its own shim (Cognate\Diff\ActAs, registered only in a replay copy).
         $this->forward('GET', '/panel/whoami', ['replay' => ['act_as' => 'web:7', 'now' => '2026-12-03T10:00:00+00:00', 'token' => 'replay-token']])
             ->assertOk()
-            ->assertJsonPath('phrust_headers', ['x-phrust-replay-token', 'x-phrust-act-as', 'x-phrust-now']);
+            ->assertJsonPath('cognate_headers', ['x-cognate-replay-token', 'x-cognate-replay-act-as', 'x-cognate-replay-now']);
 
         // Sent as headers instead, they never reach the app: only the envelope carries them.
-        $this->forward('GET', '/panel/whoami', [], ['X-Phrust-Act-As' => 'web:7', 'X-Phrust-Replay-Token' => 'replay-token'])
+        $this->forward('GET', '/panel/whoami', [], ['X-Cognate-Replay-Act-As' => 'web:7', 'X-Cognate-Replay-Token' => 'replay-token'])
             ->assertOk()
-            ->assertJsonPath('phrust_headers', []);
+            ->assertJsonPath('cognate_headers', []);
 
         $this->forward('GET', '/panel/whoami', ['replay' => ['act_as' => 'web:7']])->assertStatus(400);
     }
@@ -77,7 +77,7 @@ class ForwardTest extends TestCase
         // production app never installs fakes or changes its config from an envelope.
         $this->forward('GET', '/panel/whoami', ['replay' => $replay])
             ->assertOk()
-            ->assertJsonPath('phrust_headers', ['x-phrust-replay-token']);
+            ->assertJsonPath('cognate_headers', ['x-cognate-replay-token']);
 
         // Bounded: text of at most MAX_REPLAY_TEXT bytes, nothing else.
         $this->forward('GET', '/panel/whoami', ['replay' => ['token' => 't', 'http_fakes' => str_repeat('A', ForwardedRequests::MAX_REPLAY_TEXT + 1)]])->assertStatus(400);
@@ -87,7 +87,7 @@ class ForwardTest extends TestCase
 
     public function test_a_replay_copy_answers_a_forwarded_request_s_http_calls_from_the_envelope(): void
     {
-        // What a replay copy registers (Phrust\Diff\DiffServiceProvider): the shim, which runs
+        // What a replay copy registers (Cognate\Diff\DiffServiceProvider): the shim, which runs
         // after ForwardedRequests. The harness replays from loopback, so the envelope says so.
         $this->app->bind(ActAs::class, static fn (): ActAs => new ActAs('replay-token'));
         $this->app->make(\Illuminate\Contracts\Http\Kernel::class)->pushMiddleware(ActAs::class);
@@ -129,25 +129,25 @@ class ForwardTest extends TestCase
 
     public function test_unsigned_forwards_look_like_a_missing_route(): void
     {
-        $response = $this->call('GET', '/_phrust/forward/panel/whoami', [], [], [], ['REMOTE_ADDR' => '127.0.0.1']);
+        $response = $this->call('GET', '/_cognate-bridge/forward/panel/whoami', [], [], [], ['REMOTE_ADDR' => '127.0.0.1']);
 
         $response->assertStatus(404)->assertJsonPath('error.code', 'not_found');
-        $this->assertNull($response->headers->get('X-Phrust-Signature'));
+        $this->assertNull($response->headers->get('X-Cognate-Bridge-Signature'));
     }
 
     public function test_paths_outside_the_forwarded_prefixes_are_refused(): void
     {
         $this->forward('GET', '/whoami')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
         $this->forward('GET', '/panelists')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
-        $this->forward('GET', '/_phrust/health')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
+        $this->forward('GET', '/_cognate-bridge/health')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
 
-        config(['phrust-bridge.forward.prefixes' => []]);
+        config(['cognate-bridge.forward.prefixes' => []]);
         $this->forward('GET', '/panel/whoami')->assertStatus(404);
     }
 
     public function test_an_exact_entry_forwards_one_path(): void
     {
-        config(['phrust-bridge.forward.prefixes' => ['/panel/whoami$']]);
+        config(['cognate-bridge.forward.prefixes' => ['/panel/whoami$']]);
 
         $this->forward('GET', '/panel/whoami')->assertOk();
         $this->forward('GET', '/panel/whoami/more')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
@@ -156,7 +156,7 @@ class ForwardTest extends TestCase
 
     public function test_dot_segments_are_refused_plain_and_encoded(): void
     {
-        $this->forward('GET', '/panel/../_phrust/health')->assertStatus(400);
+        $this->forward('GET', '/panel/../_cognate-bridge/health')->assertStatus(400);
         $this->forward('GET', '/panel/%2e%2e/whoami')->assertStatus(400);
         $this->forward('GET', '/panel/.%2E/whoami')->assertStatus(400);
     }
@@ -205,21 +205,21 @@ class ForwardTest extends TestCase
     public function test_a_replayed_forward_is_refused(): void
     {
         $headers = [
-            'X-Phrust-Forward' => rtrim(strtr(base64_encode('{"context":{},"for":"203.0.113.9","host":"app.example.com","length":null,"proto":"https"}'), '+/', '-_'), '='),
-            'X-Phrust-Timestamp' => (string) time(),
-            'X-Phrust-Nonce' => bin2hex(random_bytes(16)),
+            'X-Cognate-Bridge-Forward' => rtrim(strtr(base64_encode('{"context":{},"for":"203.0.113.9","host":"app.example.com","length":null,"proto":"https"}'), '+/', '-_'), '='),
+            'X-Cognate-Bridge-Timestamp' => (string) time(),
+            'X-Cognate-Bridge-Nonce' => bin2hex(random_bytes(16)),
         ];
-        $headers['X-Phrust-Signature'] = Signer::sign(
+        $headers['X-Cognate-Bridge-Signature'] = Signer::sign(
             Signer::deriveKey((string) config('app.key')),
-            Signer::forwardPayload('GET', '/panel/whoami', $headers['X-Phrust-Timestamp'], $headers['X-Phrust-Nonce'], $headers['X-Phrust-Forward']),
+            Signer::forwardPayload('GET', '/panel/whoami', $headers['X-Cognate-Bridge-Timestamp'], $headers['X-Cognate-Bridge-Nonce'], $headers['X-Cognate-Bridge-Forward']),
         );
         $server = ['REMOTE_ADDR' => '127.0.0.1'];
         foreach ($headers as $name => $value) {
             $server['HTTP_'.strtoupper(str_replace('-', '_', $name))] = $value;
         }
 
-        $this->call('GET', '/_phrust/forward/panel/whoami', [], [], [], $server)->assertOk();
-        $this->call('GET', '/_phrust/forward/panel/whoami', [], [], [], $server)
+        $this->call('GET', '/_cognate-bridge/forward/panel/whoami', [], [], [], $server)->assertOk();
+        $this->call('GET', '/_cognate-bridge/forward/panel/whoami', [], [], [], $server)
             ->assertStatus(401)->assertJsonPath('error.code', 'nonce_reused');
     }
 
@@ -235,7 +235,7 @@ class ForwardTest extends TestCase
     {
         $this->forward('POST', '/panel/upload', ['length' => 3], ['X-CSRF-TOKEN' => 'x'], 'abcd')->assertStatus(400);
 
-        config(['phrust-bridge.forward.max_body' => 2]);
+        config(['cognate-bridge.forward.max_body' => 2]);
         $this->forward('POST', '/panel/upload', [], [], 'abcd')->assertStatus(413);
     }
 
@@ -267,7 +267,7 @@ class ForwardTest extends TestCase
         $redirect = $this->forward('GET', '/panel/go');
         $redirect->assertRedirect('https://app.example.com/panel/counter');
         $this->assertContains('example_seen', array_map(fn ($cookie) => $cookie->getName(), $redirect->headers->getCookies()));
-        $this->assertNotNull($redirect->headers->get('X-Phrust-Signature'));
+        $this->assertNotNull($redirect->headers->get('X-Cognate-Bridge-Signature'));
 
         $this->forward('GET', '/panel/cached', [], ['If-None-Match' => '"v1"'])->assertStatus(304);
         $this->forward('GET', '/panel/private')->assertRedirect('https://app.example.com/login');

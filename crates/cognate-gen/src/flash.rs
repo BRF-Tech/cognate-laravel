@@ -1,0 +1,517 @@
+//! php-session-csrf, fail closed (B''): which `web` routes the Rust app answers may show what PHP flashed for
+//! the request (`old()`, the validation errors, a status line). PHP's StartSession ages the flash
+//! on every `web` request (`Store::save`, Store.php:181-185), and so does `session/touch`, as one
+//! request of PHP's would: the request that follows a redirect with a flash consumes it. A PHP
+//! page there shows it; the Rust page can't (the touch returns no session value), so a page that
+//! may show it answers an explicit `500` when PHP's flash was there (`flash_consumed`), never a
+//! page without it. Every other route drops the flash, as PHP does on a page that doesn't show it.
+//!
+//! A route is a reader unless the generator proves it isn't: its handler is translated in full
+//! (no stub, no cut, no path that fails closed at run time), so are the app functions it calls,
+//! every middleware on it runs translated code (no stand-in), and every view it renders (and the
+//! views those use) is converted without `old()`, with no view composer the app or a package
+//! registers. Unknown is a reader: a gap, an unresolved or computed view, a stand-in, a composer.
+//! Session reads in a handler, `session()` and `$errors` in a view, `@error`, components and
+//! `@livewire` are gaps today, so they make the handler or the view untranslated.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use regex::Regex;
+
+use crate::body::{AppFn, Body, walk};
+use crate::facts::Facts;
+use crate::ir;
+use crate::view_files::Views;
+
+/// What the analysis reads.
+pub struct Inputs<'a> {
+    pub routes: &'a ir::Routes,
+    pub dispatchers: &'a [ir::Dispatcher],
+    pub handlers: &'a [ir::HandlerModule],
+    pub middleware: &'a [ir::MiddlewareStub],
+    pub app_fns: &'a [AppFn],
+    /// Where the app or a package registers a view composer, creator or shared data
+    /// ([`view_composers`]).
+    pub composers: &'a [String],
+}
+
+/// The `web` routes that may show PHP's flash, each with why.
+pub fn readers(input: &Inputs<'_>, views: &Views<'_>) -> Vec<ir::FlashReader> {
+    let mut a = Analysis {
+        input,
+        views,
+        handlers: BTreeMap::new(),
+        fns: BTreeMap::new(),
+    };
+    let mut out = Vec::new();
+    for r in &input.routes.web {
+        let why = a.route(r);
+        if !why.is_empty() {
+            out.push(ir::FlashReader {
+                methods: r.methods.clone(),
+                uri: r.uri.clone(),
+                domain: r.domain.clone(),
+                why,
+            });
+        }
+        if let ir::RouteTarget::Dispatch { function } = &r.target
+            && let Some(bare) = input
+                .dispatchers
+                .iter()
+                .find(|d| &d.function == function)
+                .and_then(|d| d.bare_uri.clone())
+        {
+            let why = a.route(r);
+            if !why.is_empty() {
+                out.push(ir::FlashReader {
+                    methods: r.methods.clone(),
+                    uri: bare,
+                    domain: r.domain.clone(),
+                    why,
+                });
+            }
+        }
+    }
+    out
+}
+
+struct Analysis<'a, 'v> {
+    input: &'a Inputs<'a>,
+    views: &'a Views<'v>,
+    /// (module, function) -> why.
+    handlers: BTreeMap<(String, String), Vec<String>>,
+    /// App function (key or Rust name) -> (why, renders a view).
+    fns: BTreeMap<String, (Vec<String>, bool)>,
+}
+
+impl Analysis<'_, '_> {
+    fn route(&mut self, r: &ir::Route) -> Vec<String> {
+        let mut why = Vec::new();
+        for m in &r.middleware {
+            if let ir::MiddlewareRef::Stub(path) = m {
+                let module = path.split("::").next().unwrap_or(path);
+                match self.input.middleware.iter().find(|s| s.module == module) {
+                    Some(s) if s.body.is_some() => {}
+                    Some(s) => why.push(format!(
+                        "middleware `{}` is a stand-in that answers 501 ({})",
+                        s.php_class, s.reason
+                    )),
+                    None => why.push(format!(
+                        "middleware `{path}` isn't among the generated ones"
+                    )),
+                }
+            }
+        }
+        let targets: Vec<(String, String)> = match &r.target {
+            ir::RouteTarget::Handler { module, function } => {
+                vec![(module.clone(), function.clone())]
+            }
+            ir::RouteTarget::Dispatch { function } => {
+                match self
+                    .input
+                    .dispatchers
+                    .iter()
+                    .find(|d| &d.function == function)
+                {
+                    Some(d) => d
+                        .candidates
+                        .iter()
+                        .map(|c| (c.module.clone(), c.function.clone()))
+                        .collect(),
+                    None => {
+                        why.push(format!(
+                            "dispatcher `{function}` isn't among the generated ones"
+                        ));
+                        Vec::new()
+                    }
+                }
+            }
+        };
+        for t in targets {
+            for w in self.handler(&t) {
+                if !why.contains(&w) {
+                    why.push(w);
+                }
+            }
+        }
+        why
+    }
+
+    fn handler(&mut self, key: &(String, String)) -> Vec<String> {
+        if let Some(w) = self.handlers.get(key) {
+            return w.clone();
+        }
+        // `Route::redirect()`: Laravel's RedirectController answers a redirect, nothing else.
+        if key.0 == crate::routes::REDIRECTS_MODULE {
+            return Vec::new();
+        }
+        let found = self
+            .input
+            .handlers
+            .iter()
+            .filter(|m| m.module == key.0)
+            .flat_map(|m| m.handlers.iter())
+            .find(|h| h.function == key.1);
+        let why = match found {
+            None => vec![format!(
+                "handler `{}::{}` isn't among the generated ones",
+                key.0, key.1
+            )],
+            Some(h) => match &h.body {
+                Body::Stub(s) => vec![format!(
+                    "its handler `{}` isn't translated ({})",
+                    h.php, s.category
+                )],
+                Body::Translated(t) => {
+                    let mut why = Vec::new();
+                    if t.cut.is_some() {
+                        why.push(format!(
+                            "its handler `{}` is translated up to a cut (501 past it)",
+                            h.php
+                        ));
+                    }
+                    if !t.runtime_gaps.is_empty() {
+                        why.push(format!(
+                            "its handler `{}` fails closed at run time on some paths",
+                            h.php
+                        ));
+                    }
+                    let renders = walk::renders(&t.stmts);
+                    let mut viewing = !renders.views.is_empty() || !renders.untranslated.is_empty();
+                    why.extend(self.rendered(&renders));
+                    for f in &renders.calls {
+                        let (w, v) = self.app_fn(f, &mut BTreeSet::new());
+                        viewing |= v;
+                        why.extend(w);
+                    }
+                    if viewing && let Some(first) = self.input.composers.first() {
+                        let more = self.input.composers.len() - 1;
+                        why.push(if more == 0 {
+                            format!(
+                                "it renders a view, and a view composer may read the session: {first}"
+                            )
+                        } else {
+                            format!(
+                                "it renders a view, and a view composer may read the session: {first} (and {more} more)"
+                            )
+                        });
+                    }
+                    why
+                }
+            },
+        };
+        let mut uniq = Vec::new();
+        for w in why {
+            if !uniq.contains(&w) {
+                uniq.push(w);
+            }
+        }
+        self.handlers.insert(key.clone(), uniq.clone());
+        uniq
+    }
+
+    /// Why the views a body renders may show the flash.
+    fn rendered(&self, renders: &walk::Renders) -> Vec<String> {
+        let mut why = Vec::new();
+        for v in &renders.views {
+            match self.views.load(v) {
+                Ok(entry) => {
+                    for place in &entry.flash {
+                        why.push(format!("view `{v}` reads PHP's flash: {place}"));
+                    }
+                    if !entry.gaps.is_empty() {
+                        why.push(format!(
+                            "view `{v}` has gaps ({} of them)",
+                            entry.gaps.len()
+                        ));
+                    }
+                }
+                Err(g) => why.push(format!("view `{v}` can't be loaded: {}", g.evidence)),
+            }
+        }
+        for v in &renders.untranslated {
+            why.push(format!(
+                "a computed view name may be `{v}`, which isn't converted"
+            ));
+        }
+        why
+    }
+
+    /// An app function a handler calls: why it may show the flash, and whether it renders a view
+    /// (at any depth).
+    fn app_fn(&mut self, name: &str, seen: &mut BTreeSet<String>) -> (Vec<String>, bool) {
+        if let Some(r) = self.fns.get(name) {
+            return r.clone();
+        }
+        if !seen.insert(name.to_owned()) {
+            return (Vec::new(), false);
+        }
+        let found = self
+            .input
+            .app_fns
+            .iter()
+            .find(|f| f.rust == name || f.key == name);
+        let out = match found {
+            None => (
+                vec![format!(
+                    "it calls `{name}`, which isn't among the translated app functions"
+                )],
+                false,
+            ),
+            Some(f) => match &f.body {
+                Err(_) => (
+                    vec![format!("it calls `{}`, which isn't translated", f.key)],
+                    false,
+                ),
+                Ok(stmts) => {
+                    let mut why = Vec::new();
+                    if f.cut.is_some() {
+                        why.push(format!("it calls `{}`, translated up to a cut", f.key));
+                    }
+                    if !f.runtime_gaps.is_empty() || !f.tx_runtime_gaps.is_empty() {
+                        why.push(format!(
+                            "it calls `{}`, which fails closed at run time on some paths",
+                            f.key
+                        ));
+                    }
+                    let renders = walk::renders(stmts);
+                    let mut viewing = !renders.views.is_empty() || !renders.untranslated.is_empty();
+                    why.extend(self.rendered(&renders));
+                    for g in &renders.calls {
+                        let (w, v) = self.app_fn(g, seen);
+                        viewing |= v;
+                        why.extend(w);
+                    }
+                    (why, viewing)
+                }
+            },
+        };
+        self.fns.insert(name.to_owned(), out.clone());
+        out
+    }
+}
+
+/// Where the app or a Laravel package (one that `vendor/composer/installed.json` lists with
+/// service providers) registers a view composer, a creator or shared view data, which may read
+/// the session: `app/Providers/ViewServiceProvider.php:21: View::composer('*', ..)`. A
+/// registration whose first argument is a literal view name of a namespace that isn't the app's
+/// own (`'filament::page'`) concerns the package's own views only and is left out.
+pub fn view_composers(facts: &Facts, own_namespaces: &BTreeSet<String>) -> Vec<String> {
+    let re = composer_regex();
+    let mut out = Vec::new();
+    for dir in ["app", "bootstrap", "routes", "Modules", "src"] {
+        scan(&facts.app_dir, dir, &re, own_namespaces, &mut out, 12);
+    }
+    for (name, dirs) in packages_with_providers(&facts.app_dir).unwrap_or_default() {
+        if name == "laravel/framework" {
+            continue;
+        }
+        for dir in dirs {
+            scan(&facts.app_dir, &dir, &re, own_namespaces, &mut out, 12);
+        }
+    }
+    out
+}
+
+/// A view composer, creator or shared data registered on the view factory (`View::composer`,
+/// `view()->share`, `app('view')->creator`, `$this->app['view']->..`, a variable or property
+/// holding the factory), or `Inertia::share`; the first argument follows.
+fn composer_regex() -> Regex {
+    Regex::new(
+        r#"(?:\bView\s*::\s*(?:composer|creator|share|composers|creators)|\bInertia\s*::\s*share|(?:\bview\(\s*\)|\bapp\(\s*['"]view['"]\s*\)|\[\s*['"]view['"]\s*\]|\$\w*(?:[vV]iew|[fF]actory)\w*|->view)\s*->\s*(?:composer|creator|share|composers|creators))\s*\(\s*(.{0,200})"#,
+    )
+    .expect("composer regex")
+}
+
+/// The packages Laravel discovers (service providers in `extra.laravel`), each with its autoload
+/// directories (`psr-4`, `psr-0`, `classmap`) under `vendor/<name>`: the package's own code, never
+/// the whole directory a path repository's symlink points at.
+fn packages_with_providers(root: &Path) -> Option<Vec<(String, Vec<String>)>> {
+    let text = std::fs::read_to_string(root.join("vendor/composer/installed.json")).ok()?;
+    let doc: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let packages = doc
+        .get("packages")
+        .and_then(serde_json::Value::as_array)
+        .or_else(|| doc.as_array())?;
+    let mut out = Vec::new();
+    for p in packages {
+        if !p["extra"]["laravel"]["providers"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty())
+        {
+            continue;
+        }
+        let Some(name) = p.get("name").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let mut dirs = Vec::new();
+        let mut add = |v: &serde_json::Value| {
+            let list: Vec<&str> = match v {
+                serde_json::Value::String(s) => vec![s.as_str()],
+                serde_json::Value::Array(a) => {
+                    a.iter().filter_map(serde_json::Value::as_str).collect()
+                }
+                _ => Vec::new(),
+            };
+            for d in list {
+                let d = d.trim_matches('/');
+                if !d.contains("..") {
+                    dirs.push(if d.is_empty() {
+                        format!("vendor/{name}")
+                    } else {
+                        format!("vendor/{name}/{d}")
+                    });
+                }
+            }
+        };
+        let autoload = &p["autoload"];
+        for kind in ["psr-4", "psr-0"] {
+            if let Some(map) = autoload[kind].as_object() {
+                for v in map.values() {
+                    add(v);
+                }
+            }
+        }
+        add(&autoload["classmap"]);
+        dirs.sort();
+        dirs.dedup();
+        out.push((name.to_owned(), dirs));
+    }
+    Some(out)
+}
+
+fn scan(
+    root: &Path,
+    rel: &str,
+    re: &Regex,
+    own: &BTreeSet<String>,
+    out: &mut Vec<String>,
+    depth: usize,
+) {
+    let dir = root.join(rel);
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return;
+    };
+    let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for e in entries {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let path = format!("{rel}/{name}");
+        // Never through a symlink: a path repository's link points at a whole checkout.
+        let Ok(kind) = e.file_type() else { continue };
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
+            if depth > 0 && name != "tests" && name != "Tests" && !name.starts_with('.') {
+                scan(root, &path, re, own, out, depth - 1);
+            }
+        } else if name.ends_with(".php") {
+            let Ok(text) = std::fs::read_to_string(e.path()) else {
+                continue;
+            };
+            for (i, line) in text.lines().enumerate() {
+                for c in re.captures_iter(line) {
+                    if package_views_only(c.get(1).map_or("", |m| m.as_str()), own) {
+                        continue;
+                    }
+                    let call = c.get(0).map_or("", |m| m.as_str());
+                    let shown: String = call.chars().take(80).collect();
+                    out.push(format!("{path}:{}: {}", i + 1, shown.trim()));
+                }
+            }
+        }
+    }
+}
+
+/// The first argument names only views of a package's own namespace: `'ns::x'`, or a list of
+/// such literals on the same line.
+fn package_views_only(args: &str, own: &BTreeSet<String>) -> bool {
+    static LITERAL: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let literal =
+        LITERAL.get_or_init(|| Regex::new(r#"^\s*['"]([^'"]*)['"]"#).expect("literal regex"));
+    let namespaced = |s: &str| {
+        s.split_once("::")
+            .is_some_and(|(ns, _)| !ns.is_empty() && !ns.contains('*') && !own.contains(ns))
+    };
+    if let Some(c) = literal.captures(args) {
+        return namespaced(&c[1]);
+    }
+    if let Some(list) = args.trim_start().strip_prefix('[') {
+        let Some(end) = list.find(']') else {
+            return false;
+        };
+        let items: Vec<&str> = list[..end]
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        return !items.is_empty()
+            && items.iter().all(|i| {
+                let i = i.trim_matches(|c| c == '\'' || c == '"');
+                namespaced(i)
+            });
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_package_s_own_views_are_left_out() {
+        let own = BTreeSet::from(["shop".to_owned()]);
+        assert!(package_views_only("'filament::page', fn () => 1)", &own));
+        assert!(package_views_only(
+            "['pkg::a', \"pkg::b\"], X::class)",
+            &own
+        ));
+        assert!(!package_views_only("'*', fn ($view) => 1)", &own));
+        assert!(!package_views_only("'layouts.app', X::class)", &own));
+        assert!(!package_views_only("'shop::page', X::class)", &own));
+        assert!(!package_views_only("$names, X::class)", &own));
+        assert!(!package_views_only(
+            "['pkg::a', 'layouts.app'], X::class)",
+            &own
+        ));
+    }
+
+    #[test]
+    fn only_view_registrations_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app/Providers");
+        std::fs::create_dir_all(&app).unwrap();
+        let file = |name: &str, body: &str| {
+            std::fs::write(app.join(name), format!("<?php\n{body}\n")).unwrap();
+        };
+        file("A.php", "View::composer('*', fn ($v) => $v);");
+        file(
+            "B.php",
+            "$this->app['view']->creator('layouts.app', X::class);",
+        );
+        file("C.php", "$viewFactory->share('status', session('status'));");
+        file("D.php", "$this->composer(['install', '--no-scripts']);");
+        file("E.php", "View::composer('pkg::page', fn ($v) => $v);");
+        let mut found = Vec::new();
+        scan(
+            dir.path(),
+            "app",
+            &composer_regex(),
+            &BTreeSet::new(),
+            &mut found,
+            4,
+        );
+        let files: Vec<&str> = found.iter().map(|f| f.split(':').next().unwrap()).collect();
+        assert_eq!(
+            files,
+            [
+                "app/Providers/A.php",
+                "app/Providers/B.php",
+                "app/Providers/C.php"
+            ],
+            "{found:?}"
+        );
+    }
+}

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Peer;
+namespace Cognate\Bridge\Peer;
 
 use Closure;
-use Phrust\Bridge\BridgeException;
+use Cognate\Bridge\BridgeException;
 
 /**
  * The scope of the bridge call PHP is serving, when its caller sent one (docs/bridge-peers.md,

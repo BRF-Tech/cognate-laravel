@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Illuminate\Auth\Recaller;
 use Illuminate\Auth\SessionGuard;
@@ -18,7 +18,7 @@ use Illuminate\Session\Store;
 use Throwable;
 
 /**
- * `POST /_phrust/auth/user`: who is logged in to the PHP app, for the cookies a browser sent to
+ * `POST /_cognate-bridge/auth/user`: who is logged in to the PHP app, for the cookies a browser sent to
  * the Rust app.
  *
  * PHP reads its own session, so every session driver works, `SESSION_ENCRYPT` included, with
@@ -38,9 +38,9 @@ use Throwable;
  * which one it was (`via`: `session` or `remember`). A session whose password hash no longer
  * matches (AuthenticateSession) counts as a guest.
  *
- * A differential-test replay (`cargo phrust diff`) may name the user its recorded test acted as on
+ * A differential-test replay (`cargo cognate diff`) may name the user its recorded test acted as on
  * this guard (`"replay": {"act_as": "<guard>:<id>", "token"}`, in the signed body): answered
- * only in a replay copy (the replay shim `Phrust\Diff\ActAs` is bound) and only with that copy's
+ * only in a replay copy (the replay shim `Cognate\Diff\ActAs` is bound) and only with that copy's
  * token, else `403 replay_not_allowed`, logged. Anywhere else the field can't do anything.
  */
 final class AuthUserResolver
@@ -59,10 +59,10 @@ final class AuthUserResolver
     {
         $cookies = BrowserCookies::fromInput($input);
 
-        $guards = (array) $this->config->get('phrust-bridge.auth.guards', ['web']);
+        $guards = (array) $this->config->get('cognate-bridge.auth.guards', ['web']);
         $guardName = $input['guard'] ?? ($guards[0] ?? 'web');
         if (! is_string($guardName) || ! in_array($guardName, $guards, true)) {
-            throw BridgeException::forbidden('guard_not_allowed', 'This guard is not listed in phrust-bridge.auth.guards.');
+            throw BridgeException::forbidden('guard_not_allowed', 'This guard is not listed in cognate-bridge.auth.guards.');
         }
 
         /** @var AuthFactory $auth */
@@ -142,16 +142,16 @@ final class AuthUserResolver
      */
     private function replayed(mixed $replay, string $guardName, SessionGuard $guard): array
     {
-        $shim = \Phrust\Diff\ActAs::class;
+        $shim = \Cognate\Diff\ActAs::class;
         if (! is_array($replay) || ! is_string($replay['act_as'] ?? null) || ! is_string($replay['token'] ?? null)) {
             throw BridgeException::badRequest('`replay` must hold `act_as` and `token` as text.');
         }
         if (! class_exists($shim) || ! $this->app->bound($shim) || ! $this->app->make($shim)->acceptsToken($replay['token'])) {
-            self::warn('phrust bridge: auth/user refused a replay act-as outside a replay copy, or with the wrong token');
+            self::warn('cognate bridge: auth/user refused a replay act-as outside a replay copy, or with the wrong token');
 
             throw BridgeException::forbidden('replay_not_allowed', 'Only a differential-test replay copy answers a replay, with its own token.');
         }
-        $parsed = \Phrust\Diff\ReplayGuard::parseActAs($replay['act_as']);
+        $parsed = \Cognate\Diff\ReplayGuard::parseActAs($replay['act_as']);
         if ($parsed === null || $parsed[0] !== $guardName) {
             throw BridgeException::badRequest('`replay.act_as` must be <guard>:<id> on the guard asked about.');
         }
@@ -219,7 +219,7 @@ final class AuthUserResolver
      */
     private function describe(Authenticatable $user, string $via): array
     {
-        $attributes = self::attributesOf($user, (array) $this->config->get('phrust-bridge.auth.attributes', ['name', 'email']));
+        $attributes = self::attributesOf($user, (array) $this->config->get('cognate-bridge.auth.attributes', ['name', 'email']));
 
         return [
             'type' => $user instanceof Model ? $user->getMorphClass() : 'user',
@@ -231,7 +231,7 @@ final class AuthUserResolver
 
     /**
      * The attributes of `$user` that may leave PHP: the listed ones
-     * (`phrust-bridge.auth.attributes`), never `$hidden` ones. A package host's call carries them
+     * (`cognate-bridge.auth.attributes`), never `$hidden` ones. A package host's call carries them
      * with `acting_as` too (PeerClient).
      *
      * @param  array<array-key, mixed>  $allowed

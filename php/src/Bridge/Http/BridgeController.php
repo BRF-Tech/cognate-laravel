@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Http;
+namespace Cognate\Bridge\Http;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -14,25 +14,25 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use JsonException;
-use Phrust\Bridge\Auth\ActingAs;
-use Phrust\Bridge\AuthUserResolver;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Callback\ReentryRefused;
-use Phrust\Bridge\Context\Contexts;
-use Phrust\Bridge\Download;
-use Phrust\Bridge\Idempotency;
-use Phrust\Bridge\Peer\Scope;
-use Phrust\Bridge\PublicException;
-use Phrust\Bridge\Queue\Dispatcher;
-use Phrust\Bridge\Responder;
-use Phrust\Bridge\Schema\MethodDefinition;
-use Phrust\Bridge\Schema\SchemaException;
-use Phrust\Bridge\Schema\SchemaWriter;
-use Phrust\Bridge\ServiceRegistry;
-use Phrust\Bridge\SessionToucher;
-use Phrust\Bridge\SessionWriter;
-use Phrust\Bridge\Values;
-use Phrust\Phrust;
+use Cognate\Bridge\Auth\ActingAs;
+use Cognate\Bridge\AuthUserResolver;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Callback\ReentryRefused;
+use Cognate\Bridge\Context\Contexts;
+use Cognate\Bridge\Download;
+use Cognate\Bridge\Idempotency;
+use Cognate\Bridge\Peer\Scope;
+use Cognate\Bridge\PublicException;
+use Cognate\Bridge\Queue\Dispatcher;
+use Cognate\Bridge\Responder;
+use Cognate\Bridge\Schema\MethodDefinition;
+use Cognate\Bridge\Schema\SchemaException;
+use Cognate\Bridge\Schema\SchemaWriter;
+use Cognate\Bridge\ServiceRegistry;
+use Cognate\Bridge\SessionToucher;
+use Cognate\Bridge\SessionWriter;
+use Cognate\Bridge\Values;
+use Cognate\Cognate;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -71,7 +71,7 @@ final class BridgeController
     {
         return $this->guarded($request, fn () => Responder::ok($request, [
             'protocol' => SchemaWriter::PROTOCOL,
-            'package' => Phrust::VERSION,
+            'package' => Cognate::VERSION,
             'php' => PHP_VERSION,
             'laravel' => $this->app->version(),
             'sapi' => PHP_SAPI,
@@ -171,7 +171,7 @@ final class BridgeController
      * args, context, acting_as), run one after the other in one request. Each gets its own
      * outcome, `{"ok": true, "result"}` or `{"ok": false, "error"}`, with its `status`; one call's
      * failure doesn't stop the others, and nothing is rolled back. At most
-     * `phrust-bridge.max_batch` calls (100); no files, no Download results, no Idempotency-Key.
+     * `cognate-bridge.max_batch` calls (100); no files, no Download results, no Idempotency-Key.
      */
     public function batch(Request $request): Response
     {
@@ -181,7 +181,7 @@ final class BridgeController
             }
             $input = $this->decodeBody((string) $request->getContent());
             $calls = $input['calls'] ?? null;
-            $max = max(1, (int) $this->config->get('phrust-bridge.max_batch', 100));
+            $max = max(1, (int) $this->config->get('cognate-bridge.max_batch', 100));
             if (! is_array($calls) || ! array_is_list($calls) || $calls === [] || count($calls) > $max) {
                 throw BridgeException::badRequest("`calls` must be a list of 1 to {$max} calls.");
             }
@@ -228,7 +228,7 @@ final class BridgeController
         }
         $actingAs = $this->app->make(ActingAs::class)->parse($input['acting_as'] ?? null);
 
-        $expected = $request->headers->get('X-Phrust-Schema');
+        $expected = $request->headers->get('X-Cognate-Bridge-Schema');
         if ($expected !== null && ! hash_equals($this->registry->digest(), $expected)) {
             throw new BridgeException(409, 'schema_mismatch', 'The caller was generated from another schema; regenerate the Rust client.', details: [
                 'expected' => $expected,
@@ -295,14 +295,14 @@ final class BridgeController
     }
 
     /**
-     * The Idempotency-Key store, keeping outcomes for `phrust-bridge.idempotency_ttl` seconds,
+     * The Idempotency-Key store, keeping outcomes for `cognate-bridge.idempotency_ttl` seconds,
      * or `$atLeast` when that is longer (a queued call's lifetime).
      */
     private function idempotency(int $atLeast): Idempotency
     {
         return new Idempotency(
-            $this->app->make(CacheFactory::class)->store($this->config->get('phrust-bridge.cache_store')),
-            max(1, (int) $this->config->get('phrust-bridge.idempotency_ttl', 600), $atLeast),
+            $this->app->make(CacheFactory::class)->store($this->config->get('cognate-bridge.cache_store')),
+            max(1, (int) $this->config->get('cognate-bridge.idempotency_ttl', 600), $atLeast),
         );
     }
 
@@ -351,7 +351,7 @@ final class BridgeController
 
     /**
      * `POST session/write`: writes the PHP session the browser's cookies name, under the keys
-     * `phrust-bridge.session.keys` allows (SessionWriter).
+     * `cognate-bridge.session.keys` allows (SessionWriter).
      */
     public function sessionWrite(Request $request): Response
     {
@@ -486,7 +486,7 @@ final class BridgeController
     private function report(Throwable $e, string $traceId, ?MethodDefinition $method): void
     {
         try {
-            $context = ['phrust_trace_id' => $traceId, 'phrust_call' => $method === null ? null : $method->service.'.'.$method->name];
+            $context = ['cognate_trace_id' => $traceId, 'cognate_call' => $method === null ? null : $method->service.'.'.$method->name];
             if (class_exists(\Illuminate\Log\Context\Repository::class) && $this->app->bound(\Illuminate\Log\Context\Repository::class)) {
                 // Laravel 11+: the context goes into the report's log entry (and to reporters).
                 $this->app->make(\Illuminate\Log\Context\Repository::class)->add($context);
@@ -494,7 +494,7 @@ final class BridgeController
 
                 return;
             }
-            $this->app->make('log')->error('phrust bridge: '.$e::class, $context + ['exception' => $e]);
+            $this->app->make('log')->error('cognate bridge: '.$e::class, $context + ['exception' => $e]);
         } catch (Throwable) {
         }
     }

@@ -1,10 +1,10 @@
 {
-    "name": "brf-tech/phrust",
-    "description": "Phrust for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (pre-alpha)",
+    "name": "brf-tech/cognate-laravel",
+    "description": "Cognate for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (pre-alpha)",
     "type": "library",
     "license": "MIT",
     "keywords": ["laravel", "rust", "laravel-rust", "migration", "bridge", "converter", "phpstan", "larastan"],
-    "homepage": "https://github.com/brf-tech/phrust",
+    "homepage": "https://github.com/brf-tech/cognate-laravel",
     "authors": [
         {
             "name": "BRF Tech",
@@ -15,23 +15,23 @@
         "php": "^8.3"
     },
     "suggest": {
-        "larastan/larastan": "^3.0: type facts for the auditor (phrust-facts adds it to its isolated copy of the app by itself)"
+        "larastan/larastan": "^3.0: type facts for the auditor (cognate-facts adds it to its isolated copy of the app by itself)"
     },
     "autoload": {
         "psr-4": {
-            "Phrust\\": "php/src/"
+            "Cognate\\": "php/src/"
         }
     },
     "bin": [
-        "php/bin/phrust-facts",
-        "php/bin/phrust-diff"
+        "php/bin/cognate-facts",
+        "php/bin/cognate-diff"
     ],
     "extra": {
         "laravel": {
             "providers": [
-                "Phrust\\Audit\\LazyLoadingServiceProvider",
-                "Phrust\\Bridge\\BridgeServiceProvider",
-                "Phrust\\Diff\\DiffServiceProvider"
+                "Cognate\\Audit\\LazyLoadingServiceProvider",
+                "Cognate\\Bridge\\BridgeServiceProvider",
+                "Cognate\\Diff\\DiffServiceProvider"
             ]
         }
     },

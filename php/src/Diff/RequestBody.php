@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 /**
  * Turns the body of a request the test client built in memory into the bytes a real HTTP
@@ -56,7 +56,7 @@ final class RequestBody
         }
 
         do {
-            $boundary = 'phrust-diff-'.bin2hex(random_bytes(12));
+            $boundary = 'cognate-diff-'.bin2hex(random_bytes(12));
             $clash = false;
             foreach ($parts as $part) {
                 if (str_contains($part['value'], $boundary)) {

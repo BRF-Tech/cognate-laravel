@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Transport;
+namespace Cognate\Bridge\Transport;
 
 use RuntimeException;
 

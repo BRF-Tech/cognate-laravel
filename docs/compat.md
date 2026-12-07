@@ -2,8 +2,8 @@
 
 Can a Laravel PHP app and a Laravel Rust app run side by side on the same `APP_KEY`, the same cookies and the same stores? The kit answers with round-trip tests instead of guesses: each framework produces values with its own code, and the other framework consumes them.
 
-- **Laravel PHP produces, Laravel Rust consumes.** `compat/php/phrust-compat.php generate` writes `compat/fixtures/php/` with Laravel's own classes (`Encrypter`, the `EncryptCookies` middleware, `BcryptHasher`, the session `Store` with the `file` handler, `SessionGuard`). The Rust tests in `crates/phrust-compat/tests/php_fixtures.rs` open them with Laravel Rust.
-- **Laravel Rust produces, Laravel PHP consumes.** `cargo run -p phrust-compat -- generate` writes `compat/fixtures/rust/` with Laravel Rust's public API (`laravel::crypt`, `laravel::hash`, and requests through the `web` middleware group of a small app, so `EncryptCookies`, `StartSession` and the `file` session driver run for real). `compat/php/phrust-compat.php verify` checks them with Laravel PHP.
+- **Laravel PHP produces, Laravel Rust consumes.** `compat/php/cognate-compat.php generate` writes `compat/fixtures/php/` with Laravel's own classes (`Encrypter`, the `EncryptCookies` middleware, `BcryptHasher`, the session `Store` with the `file` handler, `SessionGuard`). The Rust tests in `crates/cognate-compat/tests/php_fixtures.rs` open them with Laravel Rust.
+- **Laravel Rust produces, Laravel PHP consumes.** `cargo run -p cognate-compat -- generate` writes `compat/fixtures/rust/` with Laravel Rust's public API (`laravel::crypt`, `laravel::hash`, and requests through the `web` middleware group of a small app, so `EncryptCookies`, `StartSession` and the `file` session driver run for real). `compat/php/cognate-compat.php verify` checks them with Laravel PHP.
 
 Every test pins today's behaviour, compatible or not. When a release of either framework changes a result, a test fails and this page gets updated with it.
 
@@ -60,7 +60,7 @@ What doesn't:
 
 Until a session adapter exists, don't share a session store, and give the two apps **different session cookie names** (`SESSION_COOKIE`): on the same domain, a Rust response that sets a cookie with the PHP app's name replaces the PHP session cookie in the browser, even when the stores are separate.
 
-The Rust app still reaches the PHP session through the bridge, never through the store: it reads the logged-in PHP user (`POST /_phrust/auth/user`, [bridge.md](bridge.md#the-logged-in-php-user-phpuser)) and, for a route it serves that wrote the PHP session in PHP, writes the keys that route wrote (`POST /_phrust/session/write`, an allow list of exact keys, [bridge.md](bridge.md#writing-the-php-session-session_write)). PHP's code does the reading and the writing, so the payload format stays PHP's. On the `web` routes it answers, a generated Rust app (F11) also has PHP do what `StartSession` does on every request (`POST /_phrust/session/touch`, [bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch-f11)) and sends PHP's session cookie and `XSRF-TOKEN` with every response, as PHP's own routes do; it checks the CSRF token against PHP's session's ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11)). Its own framework session keeps its own cookie (`SESSION_COOKIE`).
+The Rust app still reaches the PHP session through the bridge, never through the store: it reads the logged-in PHP user (`POST /_cognate-bridge/auth/user`, [bridge.md](bridge.md#the-logged-in-php-user-phpuser)) and, for a route it serves that wrote the PHP session in PHP, writes the keys that route wrote (`POST /_cognate-bridge/session/write`, an allow list of exact keys, [bridge.md](bridge.md#writing-the-php-session-session_write)). PHP's code does the reading and the writing, so the payload format stays PHP's. On the `web` routes it answers, a generated Rust app also has PHP do what `StartSession` does on every request (`POST /_cognate-bridge/session/touch`, [bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch)) and sends PHP's session cookie and `XSRF-TOKEN` with every response, as PHP's own routes do; it checks the CSRF token against PHP's session's ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)). Its own framework session keeps its own cookie (`SESSION_COOKIE`).
 
 ### What a session adapter would need
 
@@ -91,13 +91,13 @@ Requirements: Rust 1.99 or later; PHP 8.3 or 8.4 (the versions CI tests) with Op
 ```sh
 composer install --working-dir=compat/php
 
-php compat/php/phrust-compat.php generate   # Laravel PHP writes compat/fixtures/php
-cargo run -p phrust-compat -- generate      # Laravel Rust writes compat/fixtures/rust
-cargo test -p phrust-compat                 # Laravel Rust consumes the PHP fixtures
-php compat/php/phrust-compat.php verify     # Laravel PHP consumes the Rust fixtures
+php compat/php/cognate-compat.php generate   # Laravel PHP writes compat/fixtures/php
+cargo run -p cognate-compat -- generate      # Laravel Rust writes compat/fixtures/rust
+cargo test -p cognate-compat                 # Laravel Rust consumes the PHP fixtures
+php compat/php/cognate-compat.php verify     # Laravel PHP consumes the Rust fixtures
 ```
 
-`PHRUST_COMPAT_AUTOLOAD` points the PHP harness at another `vendor/autoload.php`; `PHRUST_COMPAT_DIR` points the Rust side at another `compat/` directory. The committed fixtures come from Laravel PHP 13.45 on PHP 8.4 and Laravel Rust 0.1.4, so `cargo test` works without PHP.
+`COGNATE_COMPAT_AUTOLOAD` points the PHP harness at another `vendor/autoload.php`; `COGNATE_COMPAT_DIR` points the Rust side at another `compat/` directory. The committed fixtures come from Laravel PHP 13.45 on PHP 8.4 and Laravel Rust 0.1.4, so `cargo test` works without PHP.
 
 The keys in `compat/keys.json` are test-only keys generated for these fixtures. They are public; never use them in an application, and never point the kit at real keys or real session files.
 

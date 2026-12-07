@@ -1,0 +1,9 @@
+{
+    "name": "cognate/errors-fixture",
+    "description": "A tiny Laravel app's sources for the generator's error-page tests. Never installed or run from here.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

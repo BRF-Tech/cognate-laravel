@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 const testAppKey = "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 
-// compiledTable is what cargo phrust connector-table writes, for the tests.
+// compiledTable is what cargo cognate connector-table writes, for the tests.
 func compiledTable(t *testing.T, routes []Route, prefixes []Prefix) []byte {
 	t.Helper()
 	if prefixes == nil {
@@ -19,7 +19,7 @@ func compiledTable(t *testing.T, routes []Route, prefixes []Prefix) []byte {
 	}
 	document := map[string]any{
 		"format":    Format,
-		"generator": map[string]any{"name": "phrust-gen", "version": "0.0.1"},
+		"generator": map[string]any{"name": "cognate-gen", "version": "0.0.1"},
 		"target":    "rust",
 		"prefixes":  prefixes,
 		"routes":    routes,
@@ -35,7 +35,7 @@ func compiledTable(t *testing.T, routes []Route, prefixes []Prefix) []byte {
 
 func testApps(phpURL, rustURL string) map[string]App {
 	return map[string]App{
-		PHP:    {Via: ViaForward, URL: phpURL, Prefix: "_phrust"},
+		PHP:    {Via: ViaForward, URL: phpURL, Prefix: "_cognate-bridge"},
 		"rust": {Via: ViaUpstream, URL: rustURL, Audience: bridge.AudienceRust},
 	}
 }

@@ -23,9 +23,9 @@ import (
 	"go.laravel.com/cache"
 )
 
-// A Host serves Go packages to the other apps of a mixed app (Phrust docs/bridge-peers.md): the
+// A Host serves Go packages to the other apps of a mixed app (Cognate docs/bridge-peers.md): the
 // PHP app and a Laravel Rust app call them as they call PHP's #[Expose] methods, over the
-// bridge's protocol, phrust.bridge/1, with GET health, GET schema and POST call under the
+// bridge's protocol, cognate.bridge/1, with GET health, GET schema and POST call under the
 // prefix. It is an http.Handler for a listener of its own (a Unix socket or loopback), never a
 // route of the app's router: no middleware runs before it.
 //
@@ -35,8 +35,8 @@ import (
 // MaxSkew, and a nonce accepted once, in a store shared by every process of the host; strict
 // arguments. Every answer to a verified request is signed, bound to its nonce.
 //
-// The adapters it serves are what `cargo phrust bridge adapters --host go` writes from a
-// phrust.bridge-adapters/2 manifest: the registry and the schema.
+// The adapters it serves are what `cargo cognate bridge adapters --host go` writes from a
+// cognate.bridge-adapters/2 manifest: the registry and the schema.
 type Host struct {
 	cfg      HostConfig
 	keys     []SigningKey
@@ -54,7 +54,7 @@ type HostConfig struct {
 	Name string
 	// Audience is the key audience callers sign for: [AudienceGo].
 	Audience string
-	// Prefix is the routes' prefix, without slashes: "_phrust".
+	// Prefix is the routes' prefix, without slashes: "_cognate-bridge".
 	Prefix string
 	// Allow lists who may call: "unix" (a peer on a Unix socket), "loopback", and CIDRs such
 	// as "10.0.0.0/8". Default: unix and loopback.
@@ -87,7 +87,7 @@ type HostConfig struct {
 	Now func() time.Time
 }
 
-// Adapters is a manifest's Go-hosted adapters as `cargo phrust bridge adapters --host go`
+// Adapters is a manifest's Go-hosted adapters as `cargo cognate bridge adapters --host go`
 // writes them: the schema (in the PHP app's schema format, with its canonical digest) and the
 // services the host dispatches calls to.
 type Adapters struct {
@@ -195,7 +195,7 @@ func withHostDefaults(cfg HostConfig) HostConfig {
 		cfg.Audience = AudienceGo
 	}
 	if cfg.Prefix == "" {
-		cfg.Prefix = "_phrust"
+		cfg.Prefix = "_cognate-bridge"
 	}
 	cfg.Prefix = strings.Trim(cfg.Prefix, "/")
 	if cfg.Allow == nil {
@@ -908,7 +908,7 @@ func (h *Host) writeJSON(w http.ResponseWriter, v *verified, status int, body []
 	_, _ = w.Write(body)
 }
 
-// download answers a Download: its bytes, with X-Phrust-Download and a signature over the
+// download answers a Download: its bytes, with X-Cognate-Bridge-Download and a signature over the
 // nonce, the status, that header and the bytes' SHA-256.
 func (h *Host) download(w http.ResponseWriter, v *verified, d Download) {
 	meta := struct {

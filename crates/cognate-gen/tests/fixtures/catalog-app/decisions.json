@@ -1,0 +1,19 @@
+{
+  "format": "cognate.decisions/1",
+  "decisions": [
+    {
+      "id": "D-1",
+      "unit": "cache:app/Models/Edition.php:36",
+      "answer": "recompute",
+      "by": "fixture",
+      "at": "2026-12-04",
+      "binds": {
+        "input": {
+          "file": "app/Models/Edition.php",
+          "sha256": "56b1a5b25ddbffcb2d43a3faa95126a7aa8275839ff9b8adc66f0cfa8fd62b42"
+        }
+      },
+      "note": "synthetic: the app forgets the outline's key whenever a part or a chapter changes"
+    }
+  ]
+}
