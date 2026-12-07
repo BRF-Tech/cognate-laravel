@@ -309,6 +309,27 @@ differential test sees (status, `content-type`, `location`, `content-disposition
 | `php_cache` | Laravel Go's cache stores JSON with a timestamp `expiration` (`cache/cache.go:587-594`, `cache/database.go:86-95`) | PHP's `database` store (its table, prefix, `serialize()`) generated, as in Rust | same |
 | HTTP client | `httpclient.Get/Post/...` (`httpclient/application.go:22-107`), `Form`, `Query`, `Timeout`, `Retry` (`httpclient/client.go:138-425`); no pool (`docs/http-client.md:413-416`); `User-Agent: Laravel-Go/0.1.0` (`laravel.go:539`) | PHP's Guzzle `User-Agent` set per request; `Http::pool` as concurrent calls | similar |
 
+**PHP's flash on the web routes.** PHP's StartSession ages the flash on every web request
+(`Store::save`, `Session/Store.php:181-185`), and so does the session touch: the request after a
+redirect with a flash consumes it (`flash_consumed` in the touch's answer). A PHP page there shows
+it; the Go page can't, since no session value leaves PHP. So a route that may show it answers
+`500 Server Error` when PHP's flash was there, never a page without it; every other route drops
+the flash, as PHP does on a page that doesn't show it. The routes that may show it are the IR's
+flash readers (cognate-gen's `flash.rs`, the analysis the Rust target's `FLASH_READERS` come from:
+a route is one unless the generator proves its page doesn't read the flash), written to
+`routes/flash.go` by PHP route ID. `php.ReadsFlash` reads the request's PHP route as the
+connector's route check does, a `php.Match` cover's matched route included, and a route without
+one (a dispatcher's) counts as a reader. Behind the connector, for a request it holds whole
+(`X-Cognate-Nonce`, `X-Cognate-Replayable: 1`) on such a route, `bridgeapp.PhpSession` asks the
+touch only to peek (`peek_flash`): a pending flash stays in PHP's session, and the answer is an
+empty `409` with the reroute directive (`go/bridge.FlashRerouteDirective`), signed with the app's
+`laravel-go` peer key and bound to the connector's nonce. The connector sends the same request to
+PHP, which renders the page with its flash, byte for byte as PHP alone does; a nonce that isn't
+the connector's signs nothing (`500`). Tests: `templates/php/php_test.go`
+(`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
+`TestAFlashReaderIsItsPHPRoute`), go/bridge's `TestSessionTouch` and
+`TestFlashRerouteDirectiveMatchesTheVectors`.
+
 ## What Laravel Go v0.2.0 doesn't have
 
 Class (a) candidates, each with the evidence; the generated code builds the PHP behaviour itself

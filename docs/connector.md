@@ -316,7 +316,8 @@ X-Cognate-Directive-Signature: hex HMAC-SHA256(the answering app's key,
   `cognate-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
   connector strips any copy a client sends.
 - **Kinds.** `reroute` (to `php`, reason `flash_pending`), answered with an empty `409` before
-  the app's handler ran. Unknown kinds are ignored and logged: no routing change is the safe
+  the app's handler ran, by a generated Rust or Go app (the shared vectors list each audience's:
+  `signing.directive.flash_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
   default. A badly signed directive is a `502`.
 
 ## Flash and the session
