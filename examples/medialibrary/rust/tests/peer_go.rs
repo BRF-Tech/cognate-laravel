@@ -3,12 +3,12 @@
 //! wrote from the host's schema (`src/textkit`). The run script starts the host and sets
 //! `COGNATE_BRIDGE_E2E_GO_HOST_URL`; without it, the tests pass without doing anything and say so.
 
+use cognate::protocol::{AUDIENCE_GO, AUDIENCE_RUST};
+use cognate::{BridgeConfig, BridgeError, HttpBridge, PhpBridge, PhpContext, PhpUserData};
 use laravel::Application;
 use laravel::config::Env;
 use laravel::testing::prelude::*;
 use medialibrary_example::{TextkitHost, textkit};
-use cognate::protocol::{AUDIENCE_GO, AUDIENCE_RUST};
-use cognate::{BridgeConfig, BridgeError, HttpBridge, PhpBridge, PhpContext, PhpUserData};
 use serde_json::{Map, json};
 
 fn host_url() -> Option<String> {
@@ -17,7 +17,9 @@ fn host_url() -> Option<String> {
         .filter(|url| !url.is_empty());
     match &url {
         Some(_) => println!("PEER-E2E: running against the Go host"),
-        None => eprintln!("COGNATE_BRIDGE_E2E_GO_HOST_URL isn't set: run the bridge's end-to-end script"),
+        None => eprintln!(
+            "COGNATE_BRIDGE_E2E_GO_HOST_URL isn't set: run the bridge's end-to-end script"
+        ),
     }
     url
 }
@@ -60,7 +62,11 @@ async fn every_error_kind_crosses_as_what_it_means() {
     ] {
         let error = kit.check(kind).await.unwrap_err();
         assert!(matches!(error, BridgeError::Php(_)), "{kind}: {error}");
-        assert_eq!((error.status(), error.code()), (Some(status), Some(code)), "{kind}");
+        assert_eq!(
+            (error.status(), error.code()),
+            (Some(status), Some(code)),
+            "{kind}"
+        );
     }
     let error = kit.check("jammed").await.unwrap_err();
     let BridgeError::Application(answer) = &error else {
@@ -78,7 +84,10 @@ async fn every_error_kind_crosses_as_what_it_means() {
             panic!("{error}")
         };
         assert!(answer.trace_id.is_some(), "{error}");
-        assert!(!answer.message.contains("/srv/") && !answer.message.contains("nil map"), "{error}");
+        assert!(
+            !answer.message.contains("/srv/") && !answer.message.contains("nil map"),
+            "{error}"
+        );
     }
     kit.check("ok").await.unwrap();
 
@@ -152,8 +161,14 @@ fn app(url: &str) -> Application {
             ("APP_ENV".to_owned(), "testing".to_owned()),
             ("DB_CONNECTION".to_owned(), "sqlite".to_owned()),
             ("DATABASE_URL".to_owned(), format!("sqlite://{database}")),
-            ("SESSION_COOKIE".to_owned(), "example_rust_session".to_owned()),
-            ("COGNATE_BRIDGE_URL".to_owned(), "http://127.0.0.1:9".to_owned()),
+            (
+                "SESSION_COOKIE".to_owned(),
+                "example_rust_session".to_owned(),
+            ),
+            (
+                "COGNATE_BRIDGE_URL".to_owned(),
+                "http://127.0.0.1:9".to_owned(),
+            ),
             ("COGNATE_BRIDGE_BOOT_CHECK".to_owned(), "false".to_owned()),
         ]))
         .create()

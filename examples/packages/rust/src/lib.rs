@@ -3,8 +3,8 @@
 //! clients `cargo cognate bridge generate` wrote in `php`; `/auth` (laravel/socialite's redirect)
 //! is forwarded to PHP whole.
 
-use laravel::foundation::ApplicationBuilder;
 use cognate::{BridgeConfig, PhpBridgeServiceProvider};
+use laravel::foundation::ApplicationBuilder;
 
 /// The generated clients: `cargo cognate bridge generate --schema ... --out src/php`.
 #[rustfmt::skip]

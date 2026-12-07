@@ -7,13 +7,13 @@ mod php_http;
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use cognate::{BridgeConfig, BridgeError, CallOptions, HttpBridge, PhpBridge};
 use laravel::Application;
 use laravel::axum::http::Method;
 use laravel::config::Env;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use medialibrary_example::php;
-use cognate::{BridgeConfig, BridgeError, CallOptions, HttpBridge, PhpBridge};
 use serde_json::{Value, json};
 
 /// The example's seeded user (database/seeders/DatabaseSeeder.php): test credentials only.
@@ -148,7 +148,9 @@ async fn callback_received(app: &Application, name: &str, pick: impl Fn(&Value) 
 fn callbacks_served() -> bool {
     let served = std::env::var_os("COGNATE_BRIDGE_E2E_CALLBACKS").is_some();
     if !served {
-        eprintln!("COGNATE_BRIDGE_E2E_CALLBACKS isn't set: e2e.sh serves the Rust app and a queue worker");
+        eprintln!(
+            "COGNATE_BRIDGE_E2E_CALLBACKS isn't set: e2e.sh serves the Rust app and a queue worker"
+        );
     }
     served
 }
@@ -335,7 +337,14 @@ async fn the_real_server_enforces_the_allow_list() {
 async fn the_real_server_refuses_unsigned_requests() {
     let Some(url) = php_url() else { return };
 
-    let response = php_http::send(&url, "GET", "/_cognate-bridge/health", None, &BTreeMap::new()).await;
+    let response = php_http::send(
+        &url,
+        "GET",
+        "/_cognate-bridge/health",
+        None,
+        &BTreeMap::new(),
+    )
+    .await;
 
     assert_eq!(response.status, 404, "{}", response.body);
     assert!(response.body.contains("not_found"), "{}", response.body);
