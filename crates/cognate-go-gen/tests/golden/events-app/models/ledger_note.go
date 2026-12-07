@@ -12,11 +12,11 @@ import (
 
 // LedgerNote is `App\Models\LedgerNote` (table `ledger_notes`).
 type LedgerNote struct {
-	ID         int64      `db:"id"`
-	PaymentId  int64      `db:"payment_id"`
-	Text       string     `db:"text"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	PaymentId        int64      `db:"payment_id"`
+	Text             string     `db:"text"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

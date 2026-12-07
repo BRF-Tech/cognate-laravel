@@ -637,7 +637,10 @@ impl P {
                         self.depth -= 1;
                         let args = args?;
                         self.depth += 1;
-                        self.line(&mut out, &format!("cognate_goO.{name}({})", args.join(", ")));
+                        self.line(
+                            &mut out,
+                            &format!("cognate_goO.{name}({})", args.join(", ")),
+                        );
                         self.depth -= 1;
                         self.line(&mut out, "}");
                     } else {
@@ -722,7 +725,10 @@ impl P {
                 self.iife(&go, |p| {
                     let mut out = String::new();
                     let l = p.opt_read(left)?;
-                    p.line(&mut out, &format!("if cognate_goV, cognate_goOK := {l}; cognate_goOK {{"));
+                    p.line(
+                        &mut out,
+                        &format!("if cognate_goV, cognate_goOK := {l}; cognate_goOK {{"),
+                    );
                     p.depth += 1;
                     p.line(&mut out, "return cognate_goV");
                     p.depth -= 1;
@@ -1358,7 +1364,11 @@ pub(super) fn module(header: &str, m: &ServiceModule) -> Module {
         match booted_code(&mut p, b) {
             Ok(code) => body.push_str(&code),
             Err(why) => {
-                gaps.push((b.class.fqn.clone(), "cognate_booted".to_owned(), why.clone()));
+                gaps.push((
+                    b.class.fqn.clone(),
+                    "cognate_booted".to_owned(),
+                    why.clone(),
+                ));
                 let _ = write!(
                     body,
                     "\n// {} is the container singleton the providers fill; cognate-go: not rendered ({why}).\nfunc {}() *{} {{\n{}}}\n",

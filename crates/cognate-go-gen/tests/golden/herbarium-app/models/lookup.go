@@ -12,10 +12,10 @@ import (
 
 // Lookup is `App\Models\Lookup` (table `lookups`).
 type Lookup struct {
-	ID         int64      `db:"id"`
-	Page       string     `db:"page"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Page             string     `db:"page"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

@@ -7,17 +7,17 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
+use cognate::protocol::{self, AUDIENCE_GO, SigningKey};
+use cognate::{
+    BatchCall, BridgeConfig, BridgeError, CallOptions, DispatchOptions, HttpBridge, PhpBridge,
+    PhpContext, PhpUserData, Upload, with_context,
+};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper_util::rt::TokioIo;
-use cognate::protocol::{self, AUDIENCE_GO, SigningKey};
-use cognate::{
-    BatchCall, BridgeConfig, BridgeError, CallOptions, DispatchOptions, HttpBridge, PhpBridge,
-    PhpContext, PhpUserData, Upload, with_context,
-};
 use serde_json::{Map, Value, json};
 
 /// A public test key.
@@ -49,7 +49,11 @@ impl Host {
                 .to_owned()
         };
         let nonce = header(protocol::HEADER_NONCE);
-        let endpoint = parts.uri.path().trim_start_matches("/_cognate-bridge/").to_owned();
+        let endpoint = parts
+            .uri
+            .path()
+            .trim_start_matches("/_cognate-bridge/")
+            .to_owned();
         let key = SigningKey::peer(APP_KEY, AUDIENCE_GO).unwrap();
         let payload = protocol::request_payload(
             parts.method.as_str(),

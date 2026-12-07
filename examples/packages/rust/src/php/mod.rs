@@ -10,7 +10,7 @@ use ::std::collections::BTreeMap;
 /// The digest of the schema these clients were generated from. Every call sends it, so the PHP
 /// app refuses calls from clients of another schema, and
 /// `PhpBridgeServiceProvider::expecting(SCHEMA_DIGEST)` checks it when the app boots.
-pub const SCHEMA_DIGEST: &str = "sha256:c46f219c64bb9e9e538e542d8b56da60a2ec8fabe57f6771fcce534364531d3d";
+pub const SCHEMA_DIGEST: &str = "sha256:010eacab071ddcfb9181e85f385f8f6e0c6adba28bafc6bd784e5f0a0433d88c";
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(crate = "::cognate::__private::serde")]

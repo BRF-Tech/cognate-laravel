@@ -141,7 +141,9 @@ impl BridgeConfig {
                 .get::<usize>("COGNATE_BRIDGE_MAX_CONCURRENCY")
                 .filter(|max| *max > 0)
                 .unwrap_or(defaults.max_concurrency),
-            retries: env.get("COGNATE_BRIDGE_RETRIES").unwrap_or(defaults.retries),
+            retries: env
+                .get("COGNATE_BRIDGE_RETRIES")
+                .unwrap_or(defaults.retries),
             max_response: env
                 .get("COGNATE_BRIDGE_MAX_RESPONSE")
                 .unwrap_or(defaults.max_response),

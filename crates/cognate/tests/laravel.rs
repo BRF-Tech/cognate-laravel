@@ -4,15 +4,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use cognate::{
+    BridgeError, BridgeFuture, CallOptions, Health, PhpBridge, PhpBridgeServiceProvider, PhpUser,
+    PhpUserData,
+};
 use laravel::Application;
 use laravel::config::Env;
 use laravel::container::Inject;
 use laravel::routing::Params;
 use laravel::testing::prelude::*;
-use cognate::{
-    BridgeError, BridgeFuture, CallOptions, Health, PhpBridge, PhpBridgeServiceProvider, PhpUser,
-    PhpUserData,
-};
 use serde_json::{Value, json};
 
 /// A public test key.

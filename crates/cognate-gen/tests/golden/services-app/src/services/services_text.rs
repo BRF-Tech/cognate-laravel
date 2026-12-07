@@ -135,16 +135,6 @@ impl LoudFormatter {
         Ok(Self { open: open, close: close })
     }
 
-    /// PHP: `->describe()` (app/Services/Text/LoudFormatter.php:15).
-    pub fn describe(&self) -> php_rt::Result<php_rt::Str> {
-        return Ok(php_rt::concat(&[php_rt::Str::from("loud, "), self.cognate_parent_formatter_describe()?]));
-    }
-
-    /// PHP: `->format()` (app/Services/Text/LoudFormatter.php:10).
-    pub fn format(&self, word: php_rt::Str) -> php_rt::Result<php_rt::Str> {
-        return Ok(php_rt::concat(&[php_rt::strtoupper(&self.cognate_parent_formatter_format(word.clone())?), php_rt::Str::from("!")]));
-    }
-
     /// PHP: `->cognateParent_Formatter_describe()` (app/Services/Text/Formatter.php:20).
     pub fn cognate_parent_formatter_describe(&self) -> php_rt::Result<php_rt::Str> {
         return Ok(php_rt::concat(&[php_rt::concat(&[php_rt::Str::from("brackets "), self.open.clone()]), self.close.clone()]));
@@ -158,6 +148,16 @@ impl LoudFormatter {
     /// PHP: `->cognateParent_Formatter_wrap()` (app/Services/Text/Formatter.php:25).
     pub(crate) fn cognate_parent_formatter_wrap(&self, text: php_rt::Str) -> php_rt::Result<php_rt::Str> {
         return Ok(php_rt::concat(&[php_rt::concat(&[self.open.clone(), text.clone()]), self.close.clone()]));
+    }
+
+    /// PHP: `->describe()` (app/Services/Text/LoudFormatter.php:15).
+    pub fn describe(&self) -> php_rt::Result<php_rt::Str> {
+        return Ok(php_rt::concat(&[php_rt::Str::from("loud, "), self.cognate_parent_formatter_describe()?]));
+    }
+
+    /// PHP: `->format()` (app/Services/Text/LoudFormatter.php:10).
+    pub fn format(&self, word: php_rt::Str) -> php_rt::Result<php_rt::Str> {
+        return Ok(php_rt::concat(&[php_rt::strtoupper(&self.cognate_parent_formatter_format(word.clone())?), php_rt::Str::from("!")]));
     }
 
     /// PHP: `->wrap()` (app/Services/Text/LoudFormatter.php:20).

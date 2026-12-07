@@ -199,19 +199,15 @@ fn audit(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let written = match cognate_audit::write_outputs(
-        &report,
-        &args.app_dir,
-        &args.out,
-        args.json,
-        args.html,
-    ) {
-        Ok(written) => written,
-        Err(error) => {
-            eprintln!("error: {error}");
-            return ExitCode::from(1);
-        }
-    };
+    let written =
+        match cognate_audit::write_outputs(&report, &args.app_dir, &args.out, args.json, args.html)
+        {
+            Ok(written) => written,
+            Err(error) => {
+                eprintln!("error: {error}");
+                return ExitCode::from(1);
+            }
+        };
     print_summary(&report);
     for path in written {
         println!("Wrote {}", path.display());

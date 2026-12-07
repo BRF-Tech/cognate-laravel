@@ -50,7 +50,10 @@ fn rust_and_php_compute_the_same_digest() {
         schema["digest"].as_str(),
         Some(cognate_bridge_gen::digest(&schema).as_str())
     );
-    assert_eq!(generated::SCHEMA_DIGEST, cognate_bridge_gen::digest(&schema));
+    assert_eq!(
+        generated::SCHEMA_DIGEST,
+        cognate_bridge_gen::digest(&schema)
+    );
 }
 
 /// Records each call, and answers like the example's PHP app.

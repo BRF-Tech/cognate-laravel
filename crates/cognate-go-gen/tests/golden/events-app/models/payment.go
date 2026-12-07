@@ -12,11 +12,11 @@ import (
 
 // Payment is `App\Models\Payment` (table `payments`).
 type Payment struct {
-	ID         int64      `db:"id"`
-	AccountId  int64      `db:"account_id"`
-	Amount     int64      `db:"amount"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	AccountId        int64      `db:"account_id"`
+	Amount           int64      `db:"amount"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

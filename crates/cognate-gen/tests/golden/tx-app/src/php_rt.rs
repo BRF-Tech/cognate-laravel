@@ -3303,10 +3303,9 @@ fn run_step(api: &dyn Api, refs: &mut HashMap<String, Value>, step: &Value) -> R
         )
     } else {
         let name = text_of(&field(step, "call"));
-        let mut object = refs
-            .get(&name)
-            .cloned()
-            .ok_or_else(|| Throwable::new("Cognate\\Driver", format!("unknown reference {name}")))?;
+        let mut object = refs.get(&name).cloned().ok_or_else(|| {
+            Throwable::new("Cognate\\Driver", format!("unknown reference {name}"))
+        })?;
         let r = api.call(&mut object, &text_of(&field(step, "method")), &mut args);
         refs.insert(name, object);
         r

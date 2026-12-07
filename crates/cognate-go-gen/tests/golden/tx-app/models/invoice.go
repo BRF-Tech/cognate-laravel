@@ -12,12 +12,12 @@ import (
 
 // Invoice is `App\Models\Invoice` (table `invoices`).
 type Invoice struct {
-	ID         int64      `db:"id"`
-	OrderId    int64      `db:"order_id"`
-	Amount     int64      `db:"amount"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Order      *Order     `model:"belongs_to,foreign_key=order_id,owner_key=id"`
+	ID               int64      `db:"id"`
+	OrderId          int64      `db:"order_id"`
+	Amount           int64      `db:"amount"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Order            *Order     `model:"belongs_to,foreign_key=order_id,owner_key=id"`
 	cognate_goLoaded []string
 }
 

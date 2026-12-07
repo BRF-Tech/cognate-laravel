@@ -33,24 +33,24 @@ func TestForwardSignsTheEnvelopeAndDropsWhatPhpMustNotSee(t *testing.T) {
 
 			request := browser("GET", "/admin/users?page=2&q=a%20b", nil)
 			for name, value := range map[string]string{
-				"Cookie":              "php_session=eyJpdiI6%3D%3D; other=1",
-				"Accept-Encoding":     "gzip, br",
-				"Accept":              "text/html",
-				"X-Forwarded-For":     "198.51.100.1",
-				"X-Forwarded-Host":    "evil.example",
-				"Forwarded":           "for=198.51.100.1",
-				"X-Real-Ip":           "198.51.100.1",
-				"Cf-Connecting-Ip":    "198.51.100.1",
-				"Connection":          "keep-alive, X-Custom-Hop",
-				"X-Custom-Hop":        "hop",
-				"X-Cognate-Replay-Act-As":     "web:1",
-				"X-Cognate-Anything":   "x",
-				"Keep-Alive":          "timeout=5",
-				"Te":                  "trailers",
-				"Upgrade":             "websocket",
-				"Proxy-Authorization": "Basic x",
-				"X-Csrf-Token":        "token",
-				"X-Livewire":          "1",
+				"Cookie":                  "php_session=eyJpdiI6%3D%3D; other=1",
+				"Accept-Encoding":         "gzip, br",
+				"Accept":                  "text/html",
+				"X-Forwarded-For":         "198.51.100.1",
+				"X-Forwarded-Host":        "evil.example",
+				"Forwarded":               "for=198.51.100.1",
+				"X-Real-Ip":               "198.51.100.1",
+				"Cf-Connecting-Ip":        "198.51.100.1",
+				"Connection":              "keep-alive, X-Custom-Hop",
+				"X-Custom-Hop":            "hop",
+				"X-Cognate-Replay-Act-As": "web:1",
+				"X-Cognate-Anything":      "x",
+				"Keep-Alive":              "timeout=5",
+				"Te":                      "trailers",
+				"Upgrade":                 "websocket",
+				"Proxy-Authorization":     "Basic x",
+				"X-Csrf-Token":            "token",
+				"X-Livewire":              "1",
 			} {
 				request.Header.Set(name, value)
 			}
@@ -130,14 +130,14 @@ func TestForwardRefusesBeforeSendingAnything(t *testing.T) {
 	ctx := context.Background()
 
 	for target, want := range map[string]int{
-		"/administrator":         404,
-		"/":                      404,
-		"/other/admin":           404,
+		"/administrator":                 404,
+		"/":                              404,
+		"/other/admin":                   404,
 		"/admin/../_cognate-bridge/call": 400,
-		"/admin/%2e%2E/x":        400,
-		"/admin/%2E/x":           400,
-		"/admin/./x":             400,
-		"/admin/a%2F..%2Fb":      400,
+		"/admin/%2e%2E/x":                400,
+		"/admin/%2E/x":                   400,
+		"/admin/./x":                     400,
+		"/admin/a%2F..%2Fb":              400,
 	} {
 		_, err := client.Forward(ctx, browser("GET", target, nil), visitor)
 		refused, ok := errors.AsType[*RefusedError](err)

@@ -1644,9 +1644,7 @@ mod tests {
         );
         for r in &t.routes[..2] {
             assert!(
-                r.why
-                    .iter()
-                    .any(|w| w.starts_with("rust-route-order")),
+                r.why.iter().any(|w| w.starts_with("rust-route-order")),
                 "{:?}",
                 r.why
             );

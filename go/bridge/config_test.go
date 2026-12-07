@@ -55,7 +55,7 @@ func TestTheEnvironmentOverridesTheDefaults(t *testing.T) {
 
 func TestTheLivewireTokenIsExpandedWithTheAppKey(t *testing.T) {
 	cfg := ConfigFrom(config.NewEnv(map[string]string{
-		"APP_KEY":               testAppKey,
+		"APP_KEY":                testAppKey,
 		"COGNATE_BRIDGE_FORWARD": "/panel,{livewire}",
 	}))
 

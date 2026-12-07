@@ -14,15 +14,15 @@ import (
 //
 // cognate-go: PHP's `activities()` (MorphMany) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
 type Note struct {
-	ID          int64        `db:"id"`
-	UserId      *int64       `db:"user_id"`
-	Title       string       `db:"title"`
-	Body        *string      `db:"body"`
-	CreatedAt   *time.Time   `db:"created_at"`
-	UpdatedAt   *time.Time   `db:"updated_at"`
-	User        *User        `model:"belongs_to,foreign_key=user_id,owner_key=id"`
-	Attachments []Attachment `model:"has_many,foreign_key=note_id,local_key=id"`
-	cognate_goLoaded  []string
+	ID               int64        `db:"id"`
+	UserId           *int64       `db:"user_id"`
+	Title            string       `db:"title"`
+	Body             *string      `db:"body"`
+	CreatedAt        *time.Time   `db:"created_at"`
+	UpdatedAt        *time.Time   `db:"updated_at"`
+	User             *User        `model:"belongs_to,foreign_key=user_id,owner_key=id"`
+	Attachments      []Attachment `model:"has_many,foreign_key=note_id,local_key=id"`
+	cognate_goLoaded []string
 }
 
 // TableName is the model's table.

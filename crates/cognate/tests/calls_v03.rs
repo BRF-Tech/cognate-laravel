@@ -6,17 +6,17 @@ use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
+use cognate::protocol::{self, SigningKey};
+use cognate::{
+    BridgeConfig, BridgeError, CallOptions, DispatchOptions, HttpBridge, PhpBridge, PhpUserData,
+    Upload,
+};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper_util::rt::TokioIo;
-use cognate::protocol::{self, SigningKey};
-use cognate::{
-    BridgeConfig, BridgeError, CallOptions, DispatchOptions, HttpBridge, PhpBridge, PhpUserData,
-    Upload,
-};
 use serde_json::{Value, json};
 
 /// A public test key.
@@ -63,7 +63,11 @@ impl Server {
         };
         let key = SigningKey::from_app_key(APP_KEY).unwrap();
         let nonce = header(protocol::HEADER_NONCE);
-        let endpoint = parts.uri.path().trim_start_matches("/_cognate-bridge/").to_owned();
+        let endpoint = parts
+            .uri
+            .path()
+            .trim_start_matches("/_cognate-bridge/")
+            .to_owned();
         let content_type = header("content-type");
 
         let (signed_body, files) = match content_type.split_once("boundary=") {

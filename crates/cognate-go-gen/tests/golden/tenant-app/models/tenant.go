@@ -12,10 +12,10 @@ import (
 
 // Tenant is `App\Models\Tenant` (table `tenants`).
 type Tenant struct {
-	ID         string     `db:"id"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Data       *string    `db:"data"`
+	ID               string     `db:"id"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Data             *string    `db:"data"`
 	cognate_goLoaded []string
 }
 

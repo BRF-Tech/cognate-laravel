@@ -12,16 +12,16 @@ import (
 
 // User is `App\Models\User` (table `users`).
 type User struct {
-	ID              int64      `db:"id"`
-	Name            string     `db:"name"`
-	Email           string     `db:"email"`
-	EmailVerifiedAt *time.Time `db:"email_verified_at"`
-	Password        string     `db:"password"`
-	RememberToken   *string    `db:"remember_token"`
-	CreatedAt       *time.Time `db:"created_at"`
-	UpdatedAt       *time.Time `db:"updated_at"`
-	Notes           []Note     `model:"has_many,foreign_key=user_id,local_key=id"`
-	cognate_goLoaded      []string
+	ID               int64      `db:"id"`
+	Name             string     `db:"name"`
+	Email            string     `db:"email"`
+	EmailVerifiedAt  *time.Time `db:"email_verified_at"`
+	Password         string     `db:"password"`
+	RememberToken    *string    `db:"remember_token"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Notes            []Note     `model:"has_many,foreign_key=user_id,local_key=id"`
+	cognate_goLoaded []string
 }
 
 // TableName is the model's table.

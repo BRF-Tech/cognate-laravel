@@ -12,10 +12,10 @@ import (
 
 // Order is `App\Models\Order` (table `orders`).
 type Order struct {
-	ID         int64      `db:"id"`
-	Reference  string     `db:"reference"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Reference        string     `db:"reference"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

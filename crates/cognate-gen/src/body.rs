@@ -2598,7 +2598,11 @@ impl<'c, 'a> T<'c, 'a> {
         Some((
             E::Service {
                 class: entry.class.clone(),
-                ctor: if entry.booted { "cognate_booted" } else { "new" },
+                ctor: if entry.booted {
+                    "cognate_booted"
+                } else {
+                    "new"
+                },
                 method: m.rust.clone(),
                 args: out,
                 returns,

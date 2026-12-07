@@ -12,11 +12,11 @@ import (
 
 // Account is `App\Models\Account` (table `accounts`).
 type Account struct {
-	ID         int64      `db:"id"`
-	Name       string     `db:"name"`
-	Balance    int64      `db:"balance"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Name             string     `db:"name"`
+	Balance          int64      `db:"balance"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

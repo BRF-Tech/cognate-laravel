@@ -9,14 +9,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
+use cognate::protocol::{self, SigningKey};
+use cognate::{BridgeConfig, BridgeError, CallOptions, HttpBridge, PhpBridge};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
-use cognate::protocol::{self, SigningKey};
-use cognate::{BridgeConfig, BridgeError, CallOptions, HttpBridge, PhpBridge};
 use serde_json::{Value, json};
 
 /// A public test key, shared by the server and the clients below.
@@ -66,7 +66,11 @@ impl Server {
                 .to_owned()
         };
         let nonce = header(protocol::HEADER_NONCE);
-        let endpoint = parts.uri.path().trim_start_matches("/_cognate-bridge/").to_owned();
+        let endpoint = parts
+            .uri
+            .path()
+            .trim_start_matches("/_cognate-bridge/")
+            .to_owned();
 
         let key = SigningKey::from_app_key(APP_KEY).unwrap();
         let payload = protocol::request_payload(

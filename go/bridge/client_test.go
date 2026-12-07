@@ -56,9 +56,9 @@ func TestCallsOverTCPAndAUnixSocket(t *testing.T) {
 				t.Errorf("body %s", call.Body)
 			}
 			for name, want := range map[string]string{
-				"Content-Type":    "application/json",
-				"Accept":          "application/json",
-				"User-Agent":      UserAgent,
+				"Content-Type":            "application/json",
+				"Accept":                  "application/json",
+				"User-Agent":              UserAgent,
 				"X-Cognate-Bridge-Schema": "sha256:standin",
 			} {
 				if got := call.Header.Get(name); got != want {

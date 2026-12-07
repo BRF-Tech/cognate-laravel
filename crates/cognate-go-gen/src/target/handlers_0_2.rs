@@ -12,7 +12,9 @@ use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, QEnd};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
 use cognate_gen::body::{Body, E, HParam, QueryEnd, S, Ty};
-use cognate_gen::ir::{App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind};
+use cognate_gen::ir::{
+    App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind,
+};
 use cognate_gen::php::BinOp;
 use cognate_gen::report::{Gap, GapClass};
 
@@ -168,7 +170,9 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     }
                 }
                 Err(e) => {
-                    doc.push_str("\ncognate-go: the Laravel Go target can't render this body yet:\n");
+                    doc.push_str(
+                        "\ncognate-go: the Laravel Go target can't render this body yet:\n",
+                    );
                     let reasons = vec![if e.services {
                         format!("{} ({})", crate::notes::SERVICES_GAP, e.construct)
                     } else if e.evidence.is_empty() {
@@ -217,7 +221,10 @@ fn zero_of(go: &str) -> String {
 
 /// One of the app's own methods (`ir::App.app_fns`, `src/app_code.rs` in the Rust target) as a
 /// Go function `App<Name>(r *web.Request, params...) (T, error)`.
-pub(super) fn app_function(cx: &Ctx, f: &cognate_gen::body::AppFn) -> Result<Rendered, Unsupported> {
+pub(super) fn app_function(
+    cx: &Ctx,
+    f: &cognate_gen::body::AppFn,
+) -> Result<Rendered, Unsupported> {
     let Some(sig) = cx.functions.get(&f.rust) else {
         return unsupported("an app function the target doesn't render", f.rust.clone());
     };
@@ -2007,7 +2014,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                         SessionOp::Regenerate { destroy } => {
                             format!("cognate_goSession.Regenerate({destroy})")
                         }
-                        SessionOp::Migrate { destroy } => format!("cognate_goSession.Migrate({destroy})"),
+                        SessionOp::Migrate { destroy } => {
+                            format!("cognate_goSession.Migrate({destroy})")
+                        }
                     };
                     self.line(&line);
                 }

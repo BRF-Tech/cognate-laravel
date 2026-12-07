@@ -12,15 +12,15 @@ import (
 
 // TrailEntry is `App\Models\TrailEntry` (table `trail_entries`).
 type TrailEntry struct {
-	ID         int64      `db:"id"`
-	Action     string     `db:"action"`
-	Actor      string     `db:"actor"`
-	ActorName  *string    `db:"actor_name"`
-	Subject    *string    `db:"subject"`
-	Label      *string    `db:"label"`
-	Changes    *string    `db:"changes"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Action           string     `db:"action"`
+	Actor            string     `db:"actor"`
+	ActorName        *string    `db:"actor_name"`
+	Subject          *string    `db:"subject"`
+	Label            *string    `db:"label"`
+	Changes          *string    `db:"changes"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

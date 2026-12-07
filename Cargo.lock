@@ -413,14 +413,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cargo-cognate-go"
-version = "0.0.1"
-dependencies = [
- "cognate-go-gen",
- "cognate-gen",
-]
-
-[[package]]
 name = "cargo-cognate"
 version = "0.0.1"
 dependencies = [
@@ -431,6 +423,14 @@ dependencies = [
  "cognate-gen",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "cargo-cognate-go"
+version = "0.0.1"
+dependencies = [
+ "cognate-gen",
+ "cognate-go-gen",
 ]
 
 [[package]]
@@ -561,6 +561,109 @@ dependencies = [
  "serde",
  "termcolor",
  "unicode-width",
+]
+
+[[package]]
+name = "cognate"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "getrandom 0.3.4",
+ "hex",
+ "hmac",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "laravel-rust",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tower-service",
+ "tracing",
+]
+
+[[package]]
+name = "cognate-audit"
+version = "0.0.1"
+dependencies = [
+ "mago-allocator",
+ "mago-database",
+ "mago-span",
+ "mago-syntax",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
+name = "cognate-bridge-gen"
+version = "0.0.1"
+dependencies = [
+ "cognate",
+ "hex",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
+name = "cognate-compat"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "bcrypt",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "cognate-diff"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "similar",
+ "tempfile",
+ "toml",
+ "ureq",
+]
+
+[[package]]
+name = "cognate-gen"
+version = "0.0.1"
+dependencies = [
+ "mago-allocator",
+ "mago-database",
+ "mago-span",
+ "mago-syntax",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "cognate-go-gen"
+version = "0.0.1"
+dependencies = [
+ "cognate-gen",
+ "serde_json",
 ]
 
 [[package]]
@@ -2901,109 +3004,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "cognate-go-gen"
-version = "0.0.1"
-dependencies = [
- "cognate-gen",
- "serde_json",
-]
-
-[[package]]
-name = "cognate"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "getrandom 0.3.4",
- "hex",
- "hmac",
- "http",
- "http-body",
- "http-body-util",
- "hyper",
- "hyper-util",
- "laravel-rust",
- "percent-encoding",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "tower-service",
- "tracing",
-]
-
-[[package]]
-name = "cognate-audit"
-version = "0.0.1"
-dependencies = [
- "mago-allocator",
- "mago-database",
- "mago-span",
- "mago-syntax",
- "serde",
- "serde_json",
- "tempfile",
- "ureq",
-]
-
-[[package]]
-name = "cognate-bridge-gen"
-version = "0.0.1"
-dependencies = [
- "hex",
- "cognate",
- "serde_json",
- "sha2",
- "tokio",
-]
-
-[[package]]
-name = "cognate-compat"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "bcrypt",
- "laravel-rust",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "cognate-diff"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "similar",
- "tempfile",
- "toml",
- "ureq",
-]
-
-[[package]]
-name = "cognate-gen"
-version = "0.0.1"
-dependencies = [
- "mago-allocator",
- "mago-database",
- "mago-span",
- "mago-syntax",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "tempfile",
-]
 
 [[package]]
 name = "pin-project-lite"

@@ -12,10 +12,10 @@ import (
 
 // Specimen is `App\Models\Specimen` (table `specimens`).
 type Specimen struct {
-	ID         int64      `db:"id"`
-	Taxon      string     `db:"taxon"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Taxon            string     `db:"taxon"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

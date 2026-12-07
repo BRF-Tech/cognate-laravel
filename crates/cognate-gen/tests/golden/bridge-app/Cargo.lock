@@ -320,10 +320,10 @@ name = "bridge-fixture-rust"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "cognate",
  "hex",
  "hmac",
  "laravel-rust",
- "cognate",
  "serde",
  "serde_json",
  "sha2",
@@ -496,6 +496,30 @@ name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
+
+[[package]]
+name = "cognate"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "getrandom 0.3.4",
+ "hex",
+ "hmac",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "laravel-rust",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tower-service",
+ "tracing",
+]
 
 [[package]]
 name = "colorchoice"
@@ -2524,30 +2548,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "cognate"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "getrandom 0.3.4",
- "hex",
- "hmac",
- "http",
- "http-body",
- "http-body-util",
- "hyper",
- "hyper-util",
- "laravel-rust",
- "percent-encoding",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "tower-service",
- "tracing",
-]
 
 [[package]]
 name = "pin-project-lite"

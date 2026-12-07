@@ -347,6 +347,9 @@ mod tests {
     fn quotes_safely() {
         assert_eq!(qualified("public.posts"), "\"public\".\"posts\"");
         assert_eq!(literal("it's"), "'it''s'");
-        assert_eq!(dollar("a $cognate0$ b"), "$cognate1$a $cognate0$ b$cognate1$");
+        assert_eq!(
+            dollar("a $cognate0$ b"),
+            "$cognate1$a $cognate0$ b$cognate1$"
+        );
     }
 }

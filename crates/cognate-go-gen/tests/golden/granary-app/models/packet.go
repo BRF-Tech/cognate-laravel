@@ -12,16 +12,16 @@ import (
 
 // Packet is `App\Models\Packet` (table `packets`).
 type Packet struct {
-	ID         int64      `db:"id"`
-	MemberId   int64      `db:"member_id"`
-	Variety    string     `db:"variety"`
-	Code       string     `db:"code"`
-	Status     string     `db:"status"`
-	LentAt     time.Time  `db:"lent_at"`
-	DueAt      time.Time  `db:"due_at"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Member     *Member    `model:"belongs_to,foreign_key=member_id,owner_key=id"`
+	ID               int64      `db:"id"`
+	MemberId         int64      `db:"member_id"`
+	Variety          string     `db:"variety"`
+	Code             string     `db:"code"`
+	Status           string     `db:"status"`
+	LentAt           time.Time  `db:"lent_at"`
+	DueAt            time.Time  `db:"due_at"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Member           *Member    `model:"belongs_to,foreign_key=member_id,owner_key=id"`
 	cognate_goLoaded []string
 }
 

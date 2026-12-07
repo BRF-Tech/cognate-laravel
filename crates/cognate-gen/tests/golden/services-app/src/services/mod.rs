@@ -451,17 +451,6 @@ impl php_rt::Api for Api {
                 let r = this.format(a0)?;
                 Ok(php_rt::Value::Str(r))
             }
-            ("App\\Services\\Text\\LoudFormatter", "describe") => {
-                let this = php_rt::expect_obj::<crate::services::services_text::LoudFormatter>(object)?;
-                let r = this.describe()?;
-                Ok(php_rt::Value::Str(r))
-            }
-            ("App\\Services\\Text\\LoudFormatter", "format") => {
-                let this = php_rt::expect_obj::<crate::services::services_text::LoudFormatter>(object)?;
-                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
-                let r = this.format(a0)?;
-                Ok(php_rt::Value::Str(r))
-            }
             ("App\\Services\\Text\\LoudFormatter", "cognateparent_formatter_describe") => {
                 let this = php_rt::expect_obj::<crate::services::services_text::LoudFormatter>(object)?;
                 let r = this.cognate_parent_formatter_describe()?;
@@ -471,6 +460,17 @@ impl php_rt::Api for Api {
                 let this = php_rt::expect_obj::<crate::services::services_text::LoudFormatter>(object)?;
                 let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
                 let r = this.cognate_parent_formatter_format(a0)?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Services\\Text\\LoudFormatter", "describe") => {
+                let this = php_rt::expect_obj::<crate::services::services_text::LoudFormatter>(object)?;
+                let r = this.describe()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Services\\Text\\LoudFormatter", "format") => {
+                let this = php_rt::expect_obj::<crate::services::services_text::LoudFormatter>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.format(a0)?;
                 Ok(php_rt::Value::Str(r))
             }
             ("App\\Services\\Ticket\\SignedTicket", "check") => {

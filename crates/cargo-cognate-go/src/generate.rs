@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use cognate_go_gen::LaravelGo02;
 use cognate_gen::{Options, SchemaSource};
+use cognate_go_gen::LaravelGo02;
 
 const USAGE: &str = "\
 Write a Laravel Go app from a Laravel PHP app, by rules (pre-alpha)
@@ -37,7 +37,7 @@ OPTIONS:
     -h, --help             Print this message
 
 Exit codes: 0 written, 1 failed, 2 bad arguments.
-Docs: https://github.com/brf-tech/cognate-laravel/blob/main/docs/go.md
+Docs: https://github.com/BRF-Tech/cognate-laravel/blob/main/docs/go.md
 ";
 
 pub fn main(args: &[String]) -> ExitCode {

@@ -14,10 +14,10 @@ import (
 //
 // Uses tenancy traits (Stancl\Tenancy\Database\Concerns\HasDatabase): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant.
 type Herbarium struct {
-	ID         string     `db:"id"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Data       *string    `db:"data"`
+	ID               string     `db:"id"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Data             *string    `db:"data"`
 	cognate_goLoaded []string
 }
 

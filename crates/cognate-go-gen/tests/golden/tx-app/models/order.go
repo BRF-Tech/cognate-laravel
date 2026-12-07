@@ -12,14 +12,14 @@ import (
 
 // Order is `App\Models\Order` (table `orders`).
 type Order struct {
-	ID         int64      `db:"id"`
-	Number     string     `db:"number"`
-	Total      int64      `db:"total"`
-	Status     string     `db:"status"`
-	Revision   int64      `db:"revision,default"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Invoices   []Invoice  `model:"has_many,foreign_key=order_id,local_key=id"`
+	ID               int64      `db:"id"`
+	Number           string     `db:"number"`
+	Total            int64      `db:"total"`
+	Status           string     `db:"status"`
+	Revision         int64      `db:"revision,default"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Invoices         []Invoice  `model:"has_many,foreign_key=order_id,local_key=id"`
 	cognate_goLoaded []string
 }
 

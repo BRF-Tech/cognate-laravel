@@ -14,13 +14,13 @@ import (
 //
 // cognate-go: PHP's `subject()` (MorphTo) isn't a field yet: the Laravel Go target loads belongs-to, has-one and has-many relations without an order.
 type Activity struct {
-	ID          int64      `db:"id"`
-	SubjectType string     `db:"subject_type"`
-	SubjectId   int64      `db:"subject_id"`
-	Description string     `db:"description"`
-	CreatedAt   *time.Time `db:"created_at"`
-	UpdatedAt   *time.Time `db:"updated_at"`
-	cognate_goLoaded  []string
+	ID               int64      `db:"id"`
+	SubjectType      string     `db:"subject_type"`
+	SubjectId        int64      `db:"subject_id"`
+	Description      string     `db:"description"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	cognate_goLoaded []string
 }
 
 // TableName is the model's table.

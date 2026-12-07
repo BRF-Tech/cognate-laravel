@@ -12,13 +12,13 @@ import (
 
 // Member is `App\Models\Member` (table `members`).
 type Member struct {
-	ID         int64      `db:"id"`
-	Name       string     `db:"name"`
-	Handle     string     `db:"handle"`
-	JoinedAt   time.Time  `db:"joined_at"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Packets    []Packet   `model:"has_many,foreign_key=member_id,local_key=id"`
+	ID               int64      `db:"id"`
+	Name             string     `db:"name"`
+	Handle           string     `db:"handle"`
+	JoinedAt         time.Time  `db:"joined_at"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Packets          []Packet   `model:"has_many,foreign_key=member_id,local_key=id"`
 	cognate_goLoaded []string
 }
 

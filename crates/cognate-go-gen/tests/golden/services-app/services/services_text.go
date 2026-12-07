@@ -146,16 +146,6 @@ func NewLoudFormatter(open string, close_ string) *LoudFormatter {
 	return this
 }
 
-// Describe is PHP's `App\Services\Text\LoudFormatter->describe()` (app/Services/Text/LoudFormatter.php:15).
-func (this *LoudFormatter) Describe() string {
-	return phprt.Concat("loud, ", this.CognateParentFormatterDescribe())
-}
-
-// Format is PHP's `App\Services\Text\LoudFormatter->format()` (app/Services/Text/LoudFormatter.php:10).
-func (this *LoudFormatter) Format(word string) string {
-	return phprt.Concat(phprt.Strtoupper(this.CognateParentFormatterFormat(word)), "!")
-}
-
 // CognateParentFormatterDescribe is PHP's `App\Services\Text\LoudFormatter->cognateParent_Formatter_describe()` (app/Services/Text/Formatter.php:20).
 func (this *LoudFormatter) CognateParentFormatterDescribe() string {
 	return phprt.Concat(phprt.Concat("brackets ", this.F_open), this.F_close)
@@ -169,6 +159,16 @@ func (this *LoudFormatter) CognateParentFormatterFormat(word string) string {
 // CognateParentFormatterWrap is PHP's `App\Services\Text\LoudFormatter->cognateParent_Formatter_wrap()` (app/Services/Text/Formatter.php:25).
 func (this *LoudFormatter) CognateParentFormatterWrap(text string) string {
 	return phprt.Concat(phprt.Concat(this.F_open, text), this.F_close)
+}
+
+// Describe is PHP's `App\Services\Text\LoudFormatter->describe()` (app/Services/Text/LoudFormatter.php:15).
+func (this *LoudFormatter) Describe() string {
+	return phprt.Concat("loud, ", this.CognateParentFormatterDescribe())
+}
+
+// Format is PHP's `App\Services\Text\LoudFormatter->format()` (app/Services/Text/LoudFormatter.php:10).
+func (this *LoudFormatter) Format(word string) string {
+	return phprt.Concat(phprt.Strtoupper(this.CognateParentFormatterFormat(word)), "!")
 }
 
 // Wrap is PHP's `App\Services\Text\LoudFormatter->wrap()` (app/Services/Text/LoudFormatter.php:20).

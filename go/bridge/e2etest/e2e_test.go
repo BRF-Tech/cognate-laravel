@@ -72,9 +72,9 @@ func setup(t *testing.T) *env {
 	}
 
 	vars := map[string]string{
-		"APP_KEY":                        appKey,
-		"APP_ENV":                        "local",
-		"SESSION_COOKIE":                 "example_go_session",
+		"APP_KEY":                         appKey,
+		"APP_ENV":                         "local",
+		"SESSION_COOKIE":                  "example_go_session",
 		"COGNATE_BRIDGE_URL":              phpURL,
 		"COGNATE_BRIDGE_TIMEOUT":          "25",
 		"COGNATE_BRIDGE_FORWARD":          "/panel," + bridge.LivewirePrefix,

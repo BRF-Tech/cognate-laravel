@@ -12,13 +12,13 @@ import (
 
 // Glaze is `App\Models\Glaze` (table `glazes`).
 type Glaze struct {
-	ID         int64      `db:"id"`
-	Code       string     `db:"code"`
-	Batch      *string    `db:"batch"`
-	Cone       int64      `db:"cone"`
-	Retired    bool       `db:"retired,default"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Code             string     `db:"code"`
+	Batch            *string    `db:"batch"`
+	Cone             int64      `db:"cone"`
+	Retired          bool       `db:"retired,default"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

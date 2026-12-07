@@ -12,11 +12,11 @@ import (
 
 // KeyIndex is `App\Models\KeyIndex` (table `key_index`).
 type KeyIndex struct {
-	ID         int64      `db:"id"`
-	Digest     string     `db:"digest"`
-	TenantId   string     `db:"tenant_id"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Digest           string     `db:"digest"`
+	TenantId         string     `db:"tenant_id"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

@@ -12,14 +12,14 @@ import (
 
 // Shelf is `App\Models\Shelf` (table `shelves`).
 type Shelf struct {
-	ID         int64      `db:"id"`
-	Name       string     `db:"name"`
-	Category   *string    `db:"category"`
-	Labels     *string    `db:"labels"`
-	OpensAt    *time.Time `db:"opens_at"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Books      []Book     `model:"has_many,foreign_key=shelf_id,local_key=id"`
+	ID               int64      `db:"id"`
+	Name             string     `db:"name"`
+	Category         *string    `db:"category"`
+	Labels           *string    `db:"labels"`
+	OpensAt          *time.Time `db:"opens_at"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Books            []Book     `model:"has_many,foreign_key=shelf_id,local_key=id"`
 	cognate_goLoaded []string
 }
 

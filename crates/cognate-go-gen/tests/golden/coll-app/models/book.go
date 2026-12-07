@@ -12,14 +12,14 @@ import (
 
 // Book is `App\Models\Book` (table `books`).
 type Book struct {
-	ID         int64      `db:"id"`
-	ShelfId    int64      `db:"shelf_id"`
-	Title      string     `db:"title"`
-	Price      int64      `db:"price"`
-	CoverUrl   *string    `db:"cover_url"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
-	Shelf      *Shelf     `model:"belongs_to,foreign_key=shelf_id,owner_key=id"`
+	ID               int64      `db:"id"`
+	ShelfId          int64      `db:"shelf_id"`
+	Title            string     `db:"title"`
+	Price            int64      `db:"price"`
+	CoverUrl         *string    `db:"cover_url"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
+	Shelf            *Shelf     `model:"belongs_to,foreign_key=shelf_id,owner_key=id"`
 	cognate_goLoaded []string
 }
 

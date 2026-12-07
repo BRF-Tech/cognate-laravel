@@ -189,7 +189,9 @@ pub(crate) async fn send(
     let too_large = || {
         BridgeError::refused(
             413,
-            format!("the request body is larger than {max} bytes (COGNATE_BRIDGE_FORWARD_MAX_BODY)"),
+            format!(
+                "the request body is larger than {max} bytes (COGNATE_BRIDGE_FORWARD_MAX_BODY)"
+            ),
         )
     };
     // A declared length is exact: the server that received the request holds the body to it.

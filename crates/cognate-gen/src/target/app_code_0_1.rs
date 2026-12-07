@@ -901,7 +901,11 @@ pub fn app_expr(e: &AppE) -> String {
                     body("cognate_of")
                 )
             } else {
-                format!("{{ let cognate_of = {}; {} }}", expr(of), body("cognate_of"))
+                format!(
+                    "{{ let cognate_of = {}; {} }}",
+                    expr(of),
+                    body("cognate_of")
+                )
             }
         }
         AppE::OptField {
@@ -965,7 +969,11 @@ pub fn app_expr(e: &AppE) -> String {
                     expr(of)
                 )
             } else {
-                format!("{{ let cognate_of = {}; {} }}", expr(of), read("cognate_of"))
+                format!(
+                    "{{ let cognate_of = {}; {} }}",
+                    expr(of),
+                    read("cognate_of")
+                )
             }
         }
         AppE::Create { model, fields } => {

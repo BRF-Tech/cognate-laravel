@@ -6,12 +6,12 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use cognate::protocol::{self, SigningKey};
+use cognate::{Callback, Callbacks, JobOutcome};
 use laravel::Application;
 use laravel::config::Env;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use cognate::protocol::{self, SigningKey};
-use cognate::{Callback, Callbacks, JobOutcome};
 use serde_json::{Value, json};
 
 /// A public test key.

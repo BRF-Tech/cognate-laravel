@@ -12,11 +12,11 @@ import (
 
 // Post is `App\Models\Post` (table `posts`).
 type Post struct {
-	ID         int64      `db:"id"`
-	Title      string     `db:"title"`
-	Published  bool       `db:"published,default"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Title            string     `db:"title"`
+	Published        bool       `db:"published,default"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

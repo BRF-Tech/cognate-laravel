@@ -12,14 +12,14 @@ import (
 
 // Attachment is `App\Models\Attachment` (table `attachments`).
 type Attachment struct {
-	ID         int64      `db:"id"`
-	NoteId     int64      `db:"note_id"`
-	Name       string     `db:"name"`
-	Size       int64      `db:"size"`
-	Sha256     string     `db:"sha256"`
-	Path       string     `db:"path"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	NoteId           int64      `db:"note_id"`
+	Name             string     `db:"name"`
+	Size             int64      `db:"size"`
+	Sha256           string     `db:"sha256"`
+	Path             string     `db:"path"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

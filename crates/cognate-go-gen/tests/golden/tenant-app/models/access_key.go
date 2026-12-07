@@ -12,12 +12,12 @@ import (
 
 // AccessKey is `App\Models\AccessKey` (table `access_keys`).
 type AccessKey struct {
-	ID         int64      `db:"id"`
-	Digest     string     `db:"digest"`
-	RevokedAt  *time.Time `db:"revoked_at"`
-	LastUsedAt *time.Time `db:"last_used_at"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Digest           string     `db:"digest"`
+	RevokedAt        *time.Time `db:"revoked_at"`
+	LastUsedAt       *time.Time `db:"last_used_at"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 

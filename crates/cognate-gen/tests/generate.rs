@@ -1482,7 +1482,10 @@ fn a_job_runs_in_the_tenant_it_was_queued_in() {
         job.contains("crate::bridge::run_in(&cognate_tenant, self.cognate_handle()).await"),
         "{job}"
     );
-    assert!(job.contains("None => self.cognate_handle().await,"), "{job}");
+    assert!(
+        job.contains("None => self.cognate_handle().await,"),
+        "{job}"
+    );
     // Both dispatch sites take the tenant the request runs in: the access key's on one route,
     // none on the central one.
     let notes = &out["src/http/handlers/note_controller.rs"];

@@ -12,11 +12,11 @@ import (
 
 // Inspection is `App\Models\Inspection` (table `inspections`).
 type Inspection struct {
-	ID         int64      `db:"id"`
-	Hive       int64      `db:"hive"`
-	Note       string     `db:"note"`
-	CreatedAt  *time.Time `db:"created_at"`
-	UpdatedAt  *time.Time `db:"updated_at"`
+	ID               int64      `db:"id"`
+	Hive             int64      `db:"hive"`
+	Note             string     `db:"note"`
+	CreatedAt        *time.Time `db:"created_at"`
+	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
 }
 
