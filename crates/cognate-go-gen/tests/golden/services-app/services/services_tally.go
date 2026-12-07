@@ -12,21 +12,21 @@ import (
 // Counter is PHP's `App\Services\Tally\Counter` (app/Services/Tally/Counter.php:8). An interface.
 type Counter interface {
 	phprt.Object
-	I_step(by int64) int64
+	I_step(rt *phprt.Rt, by int64) int64
 }
 
 // Gate is PHP's `App\Services\Tally\Gate` (app/Services/Tally/Gate.php:8).
 type Gate struct{}
 
 // NewGate is PHP's `new Gate(...)`.
-func NewGate() *Gate {
+func NewGate(rt *phprt.Rt) *Gate {
 	this := &Gate{}
 	_ = this
 	return this
 }
 
 // Below is PHP's `App\Services\Tally\Gate->below()` (app/Services/Tally/Gate.php:11).
-func (this *Gate) Below(n int64, limit int64) int64 {
+func (this *Gate) Below(rt *phprt.Rt, n int64, limit int64) int64 {
 	if n < limit {
 		return n
 	}
@@ -64,14 +64,14 @@ type Turnstile struct {
 }
 
 // NewTurnstile is PHP's `new Turnstile(...)`.
-func NewTurnstile() *Turnstile {
+func NewTurnstile(rt *phprt.Rt) *Turnstile {
 	this := &Turnstile{F_passed: int64(0)}
 	_ = this
 	return this
 }
 
 // Below is PHP's `App\Services\Tally\Turnstile->below()` (app/Services/Tally/Gate.php:11).
-func (this *Turnstile) Below(n int64, limit int64) int64 {
+func (this *Turnstile) Below(rt *phprt.Rt, n int64, limit int64) int64 {
 	if n < limit {
 		return n
 	}
@@ -79,9 +79,9 @@ func (this *Turnstile) Below(n int64, limit int64) int64 {
 }
 
 // Label is PHP's `App\Services\Tally\Turnstile->label()` (app/Services/Tally/Turnstile.php:39).
-func (this *Turnstile) Label(none string) string {
+func (this *Turnstile) Label(rt *phprt.Rt, none string) string {
 	return func() string {
-		var cognate_goE1 string = this.Numbered()
+		var cognate_goE1 string = this.Numbered(rt)
 		if phprt.ToBool(cognate_goE1) {
 			return cognate_goE1
 		}
@@ -90,7 +90,7 @@ func (this *Turnstile) Label(none string) string {
 }
 
 // Loose is PHP's `App\Services\Tally\Turnstile->loose()` (app/Services/Tally/Turnstile.php:66).
-func (this *Turnstile) Loose(n int64) phprt.Value {
+func (this *Turnstile) Loose(rt *phprt.Rt, n int64) phprt.Value {
 	if n > int64(0) {
 		return n
 	}
@@ -98,7 +98,7 @@ func (this *Turnstile) Loose(n int64) phprt.Value {
 }
 
 // MaybeUpTo is PHP's `App\Services\Tally\Turnstile->maybeUpTo()` (app/Services/Tally/Turnstile.php:58).
-func (this *Turnstile) MaybeUpTo(n int64) *int64 {
+func (this *Turnstile) MaybeUpTo(rt *phprt.Rt, n int64) *int64 {
 	if n > int64(0) {
 		return phprt.Some(n)
 	}
@@ -106,8 +106,8 @@ func (this *Turnstile) MaybeUpTo(n int64) *int64 {
 }
 
 // Numbered is PHP's `App\Services\Tally\Turnstile->numbered()` (app/Services/Tally/Turnstile.php:73).
-func (this *Turnstile) Numbered() string {
-	var n int64 = this.Pass()
+func (this *Turnstile) Numbered(rt *phprt.Rt) string {
+	var n int64 = this.Pass(rt)
 	_ = n
 	return func() string {
 		if n == int64(0) {
@@ -118,7 +118,7 @@ func (this *Turnstile) Numbered() string {
 }
 
 // Pass is PHP's `App\Services\Tally\Turnstile->pass()` (app/Services/Tally/Turnstile.php:24).
-func (this *Turnstile) Pass() int64 {
+func (this *Turnstile) Pass(rt *phprt.Rt) int64 {
 	var before int64 = this.F_passed
 	_ = before
 	this.F_passed = phprt.IntAdd(this.F_passed, int64(1))
@@ -126,14 +126,14 @@ func (this *Turnstile) Pass() int64 {
 }
 
 // Passed is PHP's `App\Services\Tally\Turnstile->passed()` (app/Services/Tally/Turnstile.php:44).
-func (this *Turnstile) Passed() int64 {
+func (this *Turnstile) Passed(rt *phprt.Rt) int64 {
 	return this.F_passed
 }
 
 // PassOr is PHP's `App\Services\Tally\Turnstile->passOr()` (app/Services/Tally/Turnstile.php:33).
-func (this *Turnstile) PassOr(fallback int64) int64 {
+func (this *Turnstile) PassOr(rt *phprt.Rt, fallback int64) int64 {
 	return func() int64 {
-		var cognate_goE2 int64 = this.Pass()
+		var cognate_goE2 int64 = this.Pass(rt)
 		if cognate_goE2 != 0 {
 			return cognate_goE2
 		}
@@ -142,13 +142,13 @@ func (this *Turnstile) PassOr(fallback int64) int64 {
 }
 
 // Step is PHP's `App\Services\Tally\Turnstile->step()` (app/Services/Tally/Turnstile.php:16).
-func (this *Turnstile) Step(amount int64) int64 {
+func (this *Turnstile) Step(rt *phprt.Rt, amount int64) int64 {
 	this.F_passed = phprt.IntAdd(this.F_passed, amount)
 	return this.F_passed
 }
 
 // UpTo is PHP's `App\Services\Tally\Turnstile->upTo()` (app/Services/Tally/Turnstile.php:50).
-func (this *Turnstile) UpTo(n int64) int64 {
+func (this *Turnstile) UpTo(rt *phprt.Rt, n int64) int64 {
 	if n > int64(0) {
 		return n
 	}
@@ -156,8 +156,8 @@ func (this *Turnstile) UpTo(n int64) int64 {
 }
 
 // I_step is `App\Services\Tally\Turnstile::step` for `App\Services\Tally\Counter`.
-func (this *Turnstile) I_step(by int64) int64 {
-	return this.Step(by)
+func (this *Turnstile) I_step(rt *phprt.Rt, by int64) int64 {
+	return this.Step(rt, by)
 }
 
 // ClassName is the PHP class.

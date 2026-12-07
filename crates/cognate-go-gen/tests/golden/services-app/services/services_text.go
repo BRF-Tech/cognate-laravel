@@ -13,19 +13,19 @@ import (
 type Cleaner struct{}
 
 // NewCleaner is PHP's `new Cleaner(...)`.
-func NewCleaner() *Cleaner {
+func NewCleaner(rt *phprt.Rt) *Cleaner {
 	this := &Cleaner{}
 	_ = this
 	return this
 }
 
 // Cleaner_Amounts is PHP's `App\Services\Text\Cleaner::amounts()` (app/Services/Text/Cleaner.php:31).
-func Cleaner_Amounts(cents int64, rate float64) phprt.Value {
+func Cleaner_Amounts(rt *phprt.Rt, cents int64, rate float64) phprt.Value {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Text\\Cleaner::amounts wasn't translated (see cognate/report.json)"))
 }
 
 // Cleaner_Labels is PHP's `App\Services\Text\Cleaner::labels()` (app/Services/Text/Cleaner.php:21).
-func Cleaner_Labels(options phprt.Value) phprt.Value {
+func Cleaner_Labels(rt *phprt.Rt, options phprt.Value) phprt.Value {
 	var option phprt.Value
 	_ = option
 	var map_ phprt.Value = phprt.NewArray()
@@ -43,7 +43,7 @@ func Cleaner_Labels(options phprt.Value) phprt.Value {
 }
 
 // Text is PHP's `App\Services\Text\Cleaner->text()` (app/Services/Text/Cleaner.php:13).
-func (this *Cleaner) Text(value phprt.Value) *string {
+func (this *Cleaner) Text(rt *phprt.Rt, value phprt.Value) *string {
 	value = phprt.Trim(phprt.ToStr(value), nil)
 	return phprt.ExpectOpt(func() phprt.Value {
 		if phprt.Identical(value, "") {
@@ -87,24 +87,24 @@ type Formatter struct {
 }
 
 // NewFormatter is PHP's `new Formatter(...)` (app/Services/Text/Formatter.php:10).
-func NewFormatter(open string, close_ string) *Formatter {
+func NewFormatter(rt *phprt.Rt, open string, close_ string) *Formatter {
 	this := &Formatter{F_open: open, F_close: close_}
 	_ = this
 	return this
 }
 
 // Describe is PHP's `App\Services\Text\Formatter->describe()` (app/Services/Text/Formatter.php:20).
-func (this *Formatter) Describe() string {
+func (this *Formatter) Describe(rt *phprt.Rt) string {
 	return phprt.Concat(phprt.Concat("brackets ", this.F_open), this.F_close)
 }
 
 // Format is PHP's `App\Services\Text\Formatter->format()` (app/Services/Text/Formatter.php:15).
-func (this *Formatter) Format(word string) string {
-	return this.Wrap(phprt.Trim(word, nil))
+func (this *Formatter) Format(rt *phprt.Rt, word string) string {
+	return this.Wrap(rt, phprt.Trim(word, nil))
 }
 
 // Wrap is PHP's `App\Services\Text\Formatter->wrap()` (app/Services/Text/Formatter.php:25).
-func (this *Formatter) Wrap(text string) string {
+func (this *Formatter) Wrap(rt *phprt.Rt, text string) string {
 	return phprt.Concat(phprt.Concat(this.F_open, text), this.F_close)
 }
 
@@ -140,40 +140,40 @@ type LoudFormatter struct {
 }
 
 // NewLoudFormatter is PHP's `new LoudFormatter(...)` (app/Services/Text/LoudFormatter.php:10).
-func NewLoudFormatter(open string, close_ string) *LoudFormatter {
+func NewLoudFormatter(rt *phprt.Rt, open string, close_ string) *LoudFormatter {
 	this := &LoudFormatter{F_open: open, F_close: close_}
 	_ = this
 	return this
 }
 
 // CognateParentFormatterDescribe is PHP's `App\Services\Text\LoudFormatter->cognateParent_Formatter_describe()` (app/Services/Text/Formatter.php:20).
-func (this *LoudFormatter) CognateParentFormatterDescribe() string {
+func (this *LoudFormatter) CognateParentFormatterDescribe(rt *phprt.Rt) string {
 	return phprt.Concat(phprt.Concat("brackets ", this.F_open), this.F_close)
 }
 
 // CognateParentFormatterFormat is PHP's `App\Services\Text\LoudFormatter->cognateParent_Formatter_format()` (app/Services/Text/Formatter.php:15).
-func (this *LoudFormatter) CognateParentFormatterFormat(word string) string {
-	return this.Wrap(phprt.Trim(word, nil))
+func (this *LoudFormatter) CognateParentFormatterFormat(rt *phprt.Rt, word string) string {
+	return this.Wrap(rt, phprt.Trim(word, nil))
 }
 
 // CognateParentFormatterWrap is PHP's `App\Services\Text\LoudFormatter->cognateParent_Formatter_wrap()` (app/Services/Text/Formatter.php:25).
-func (this *LoudFormatter) CognateParentFormatterWrap(text string) string {
+func (this *LoudFormatter) CognateParentFormatterWrap(rt *phprt.Rt, text string) string {
 	return phprt.Concat(phprt.Concat(this.F_open, text), this.F_close)
 }
 
 // Describe is PHP's `App\Services\Text\LoudFormatter->describe()` (app/Services/Text/LoudFormatter.php:15).
-func (this *LoudFormatter) Describe() string {
-	return phprt.Concat("loud, ", this.CognateParentFormatterDescribe())
+func (this *LoudFormatter) Describe(rt *phprt.Rt) string {
+	return phprt.Concat("loud, ", this.CognateParentFormatterDescribe(rt))
 }
 
 // Format is PHP's `App\Services\Text\LoudFormatter->format()` (app/Services/Text/LoudFormatter.php:10).
-func (this *LoudFormatter) Format(word string) string {
-	return phprt.Concat(phprt.Strtoupper(this.CognateParentFormatterFormat(word)), "!")
+func (this *LoudFormatter) Format(rt *phprt.Rt, word string) string {
+	return phprt.Concat(phprt.Strtoupper(this.CognateParentFormatterFormat(rt, word)), "!")
 }
 
 // Wrap is PHP's `App\Services\Text\LoudFormatter->wrap()` (app/Services/Text/LoudFormatter.php:20).
-func (this *LoudFormatter) Wrap(text string) string {
-	return this.CognateParentFormatterWrap(phprt.Concat(phprt.Concat("*", text), "*"))
+func (this *LoudFormatter) Wrap(rt *phprt.Rt, text string) string {
+	return this.CognateParentFormatterWrap(rt, phprt.Concat(phprt.Concat("*", text), "*"))
 }
 
 // ClassName is the PHP class.

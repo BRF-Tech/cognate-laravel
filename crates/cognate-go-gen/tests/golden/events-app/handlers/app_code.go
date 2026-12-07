@@ -19,7 +19,7 @@ import (
 func AppPaymentControllerScaled(r *web.Request, card *services.RateCard) (any, error) {
 	var out any = []any{}
 	_ = out
-	cognate_go1, err := phprt.CatchIn(r, func() []phprt.Value {
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) []phprt.Value {
 		card := card
 		_ = card
 		out := phprt.FromJSON(out)

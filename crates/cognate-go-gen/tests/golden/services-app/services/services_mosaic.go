@@ -91,7 +91,7 @@ func (this Grade) CloneValue() phprt.Value {
 }
 
 // Grade_ForRatio is PHP's `App\Services\Mosaic\Grade::forRatio()` (app/Services/Mosaic/Grade.php:13).
-func Grade_ForRatio(x float64) Grade {
+func Grade_ForRatio(rt *phprt.Rt, x float64) Grade {
 	return func() Grade {
 		cognate_goM := true
 		_ = cognate_goM
@@ -106,22 +106,22 @@ func Grade_ForRatio(x float64) Grade {
 }
 
 // IsScoring is PHP's `App\Services\Mosaic\Grade->isScoring()` (app/Services/Mosaic/Grade.php:49).
-func (this Grade) IsScoring() bool {
+func (this Grade) IsScoring(rt *phprt.Rt) bool {
 	return !(this == Grade_Blank)
 }
 
 // Grade_IsTop is PHP's `App\Services\Mosaic\Grade::isTop()` (app/Services/Mosaic/Grade.php:44).
-func Grade_IsTop(name string) bool {
+func Grade_IsTop(rt *phprt.Rt, name string) bool {
 	return ((Grade_TryFrom(name) == phprt.Some(Grade_Grand)) && !(Grade_TryFrom(name) == phprt.Some(Grade_Fair)))
 }
 
 // Label is PHP's `App\Services\Mosaic\Grade->label()` (app/Services/Mosaic/Grade.php:22).
-func (this Grade) Label() string {
+func (this Grade) Label(rt *phprt.Rt) string {
 	return phprt.Ucfirst(this.Value())
 }
 
 // Grade_LabelOf is PHP's `App\Services\Mosaic\Grade::labelOf()` (app/Services/Mosaic/Grade.php:28).
-func Grade_LabelOf(name string) *string {
+func Grade_LabelOf(rt *phprt.Rt, name string) *string {
 	var grade *Grade = Grade_TryFrom(name)
 	_ = grade
 	return func() *string {
@@ -129,12 +129,12 @@ func Grade_LabelOf(name string) *string {
 		if cognate_goO == nil {
 			return nil
 		}
-		return phprt.Some(cognate_goO.Label())
+		return phprt.Some(cognate_goO.Label(rt))
 	}()
 }
 
 // Grade_Scoring is PHP's `App\Services\Mosaic\Grade::scoring()` (app/Services/Mosaic/Grade.php:36).
-func Grade_Scoring(name string) bool {
+func Grade_Scoring(rt *phprt.Rt, name string) bool {
 	var grade *Grade = Grade_TryFrom(phprt.Strtolower(name))
 	_ = grade
 	return phprt.ExpectBool(func() phprt.Value {
@@ -143,7 +143,7 @@ func Grade_Scoring(name string) bool {
 			if cognate_goO == nil {
 				return nil
 			}
-			return phprt.Some(cognate_goO.IsScoring())
+			return phprt.Some(cognate_goO.IsScoring(rt))
 		}())); cognate_goOK {
 			return cognate_goV
 		}
@@ -161,19 +161,19 @@ type Reading struct {
 }
 
 // NewReading is PHP's `new Reading(...)` (app/Services/Mosaic/Reading.php:16).
-func NewReading(columns phprt.Value, matches phprt.Value, ratio float64, points int64, grade Grade) *Reading {
+func NewReading(rt *phprt.Rt, columns phprt.Value, matches phprt.Value, ratio float64, points int64, grade Grade) *Reading {
 	this := &Reading{F_columns: columns, F_matches: matches, F_ratio: ratio, F_points: points, F_grade: grade}
 	_ = this
 	return this
 }
 
 // Headline is PHP's `App\Services\Mosaic\Reading->headline()` (app/Services/Mosaic/Reading.php:29).
-func (this *Reading) Headline() string {
+func (this *Reading) Headline(rt *phprt.Rt) string {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Mosaic\\Reading::headline wasn't translated (see cognate/report.json)"))
 }
 
 // Scored is PHP's `App\Services\Mosaic\Reading->scored()` (app/Services/Mosaic/Reading.php:24).
-func (this *Reading) Scored() bool {
+func (this *Reading) Scored(rt *phprt.Rt) bool {
 	return (this.F_points > int64(0))
 }
 
@@ -218,14 +218,14 @@ func Tray_ConstROWS() phprt.Value {
 const Tray_WILD = "W"
 
 // NewTray is PHP's `new Tray(...)` (app/Services/Mosaic/Tray.php:23).
-func NewTray(bag phprt.Value, worth phprt.Value, scale float64) *Tray {
+func NewTray(rt *phprt.Rt, bag phprt.Value, worth phprt.Value, scale float64) *Tray {
 	this := &Tray{F_bag: bag, F_worth: worth, F_scale: scale}
 	_ = this
 	return this
 }
 
 // Lay is PHP's `App\Services\Mosaic\Tray->lay()` (app/Services/Mosaic/Tray.php:30).
-func (this *Tray) Lay(stream Stream) phprt.Value {
+func (this *Tray) Lay(rt *phprt.Rt, stream Stream) phprt.Value {
 	var copies phprt.Value
 	_ = copies
 	var i int64
@@ -245,7 +245,7 @@ func (this *Tray) Lay(stream Stream) phprt.Value {
 	}
 	i = phprt.IntSub(phprt.Count(bag), int64(1))
 	for i > int64(0) {
-		var j int64 = phprt.FloatToInt(phprt.FMul(stream.I_next(), float64(phprt.IntAdd(i, int64(1)))))
+		var j int64 = phprt.FloatToInt(phprt.FMul(stream.I_next(rt), float64(phprt.IntAdd(i, int64(1)))))
 		_ = j
 		if j > i {
 			j = i
@@ -264,7 +264,7 @@ func (this *Tray) Lay(stream Stream) phprt.Value {
 	var c int64 = int64(0)
 	_ = c
 	for c < int64(3) {
-		var at int64 = phprt.FloatToInt(phprt.FMul(stream.I_next(), float64(n)))
+		var at int64 = phprt.FloatToInt(phprt.FMul(stream.I_next(rt), float64(n)))
 		_ = at
 		var column phprt.Value = phprt.NewArray()
 		_ = column
@@ -281,7 +281,7 @@ func (this *Tray) Lay(stream Stream) phprt.Value {
 }
 
 // Rate is PHP's `App\Services\Mosaic\Tray->rate()` (app/Services/Mosaic/Tray.php:62).
-func (this *Tray) Rate(columns phprt.Value, factor int64) *Reading {
+func (this *Tray) Rate(rt *phprt.Rt, columns phprt.Value, factor int64) *Reading {
 	var index phprt.Value
 	_ = index
 	var row phprt.Value
@@ -319,12 +319,12 @@ func (this *Tray) Rate(columns phprt.Value, factor int64) *Reading {
 			sum = phprt.FAdd(sum, x)
 		}
 	}
-	return NewReading(columns, matches, phprt.Round(sum, int64(4)), phprt.FloatToInt(phprt.Round(phprt.FMul(sum, float64(factor)), int64(0))), Grade_ForRatio(sum))
+	return NewReading(rt, columns, matches, phprt.Round(sum, int64(4)), phprt.FloatToInt(phprt.Round(phprt.FMul(sum, float64(factor)), int64(0))), Grade_ForRatio(rt, sum))
 }
 
 // Roll is PHP's `App\Services\Mosaic\Tray->roll()` (app/Services/Mosaic/Tray.php:96).
-func (this *Tray) Roll(stream Stream, factor int64) *Reading {
-	return this.Rate(this.Lay(stream), factor)
+func (this *Tray) Roll(rt *phprt.Rt, stream Stream, factor int64) *Reading {
+	return this.Rate(rt, this.Lay(rt, stream), factor)
 }
 
 // ClassName is the PHP class.

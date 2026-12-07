@@ -13,14 +13,14 @@ import (
 type Label struct{}
 
 // NewLabel is PHP's `new Label(...)`.
-func NewLabel() *Label {
+func NewLabel(rt *phprt.Rt) *Label {
 	this := &Label{}
 	_ = this
 	return this
 }
 
 // Label_Of is PHP's `App\Services\Reports\Label::of()` (app/Services/Reports/Label.php:10).
-func Label_Of(what string) string {
+func Label_Of(rt *phprt.Rt, what string) string {
 	return phprt.Ucfirst(what)
 }
 
@@ -53,19 +53,19 @@ func (this *Label) CognateGoClone() *Label {
 type Tally struct{}
 
 // NewTally is PHP's `new Tally(...)`.
-func NewTally() *Tally {
+func NewTally(rt *phprt.Rt) *Tally {
 	this := &Tally{}
 	_ = this
 	return this
 }
 
 // Scaled is PHP's `App\Services\Reports\Tally->scaled()` (app/Services/Reports/Tally.php:17).
-func (this *Tally) Scaled(n int64, factor int64) int64 {
+func (this *Tally) Scaled(rt *phprt.Rt, n int64, factor int64) int64 {
 	return phprt.IntMul(n, factor)
 }
 
 // Total is PHP's `App\Services\Reports\Tally->total()` (app/Services/Reports/Tally.php:12).
-func (this *Tally) Total(rows phprt.Value) int64 {
+func (this *Tally) Total(rt *phprt.Rt, rows phprt.Value) int64 {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Reports\\Tally::total wasn't translated (see cognate/report.json)"))
 }
 

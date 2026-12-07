@@ -16,14 +16,14 @@ type Ladder struct {
 }
 
 // NewLadder is PHP's `new Ladder(...)` (app/Services/Odds/Ladder.php:18).
-func NewLadder(rungs phprt.Value, total float64) *Ladder {
+func NewLadder(rt *phprt.Rt, rungs phprt.Value, total float64) *Ladder {
 	this := &Ladder{F_rungs: rungs, F_total: total}
 	_ = this
 	return this
 }
 
 // Find is PHP's `App\Services\Odds\Ladder->find()` (app/Services/Odds/Ladder.php:59).
-func (this *Ladder) Find(name string) *int64 {
+func (this *Ladder) Find(rt *phprt.Rt, name string) *int64 {
 	var i phprt.Value
 	_ = i
 	var rung phprt.Value
@@ -41,7 +41,7 @@ func (this *Ladder) Find(name string) *int64 {
 }
 
 // Ladder_FromRows is PHP's `App\Services\Odds\Ladder::fromRows()` (app/Services/Odds/Ladder.php:26).
-func Ladder_FromRows(rows phprt.Value) *Ladder {
+func Ladder_FromRows(rt *phprt.Rt, rows phprt.Value) *Ladder {
 	var r_ phprt.Value
 	_ = r_
 	var kept phprt.Value = phprt.ArrayValues(phprt.ArrayFilter(rows, func(r_ phprt.Value) bool {
@@ -69,16 +69,16 @@ func Ladder_FromRows(rows phprt.Value) *Ladder {
 		acc = phprt.FAdd(acc, phprt.ToFloat(phprt.Get(r_, "weight")))
 		rungs = phprt.SetPath(rungs, []phprt.Value{phprt.AppendKey}, phprt.NewArray().Put("name", phprt.ToStr(phprt.Get(r_, "name"))).Put("weight", phprt.ToFloat(phprt.Get(r_, "weight"))).Put("upto", phprt.Fdiv(acc, total)))
 	}
-	return NewLadder(rungs, total)
+	return NewLadder(rt, rungs, total)
 }
 
 // NameAt is PHP's `App\Services\Odds\Ladder->nameAt()` (app/Services/Odds/Ladder.php:54).
-func (this *Ladder) NameAt(i int64) string {
+func (this *Ladder) NameAt(rt *phprt.Rt, i int64) string {
 	return phprt.ExpectStr(phprt.Get(phprt.Get(this.F_rungs, i), "name"))
 }
 
 // Pick is PHP's `App\Services\Odds\Ladder->pick()` (app/Services/Odds/Ladder.php:43).
-func (this *Ladder) Pick(x float64) int64 {
+func (this *Ladder) Pick(rt *phprt.Rt, x float64) int64 {
 	var i phprt.Value
 	_ = i
 	var rung phprt.Value
@@ -94,7 +94,7 @@ func (this *Ladder) Pick(x float64) int64 {
 }
 
 // Summary is PHP's `App\Services\Odds\Ladder->summary()` (app/Services/Odds/Ladder.php:70).
-func (this *Ladder) Summary() string {
+func (this *Ladder) Summary(rt *phprt.Rt) string {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Odds\\Ladder::summary wasn't translated (see cognate/report.json)"))
 }
 

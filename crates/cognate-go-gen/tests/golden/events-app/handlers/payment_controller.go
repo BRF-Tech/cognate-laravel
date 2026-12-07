@@ -29,8 +29,8 @@ func PaymentControllerPay(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func PaymentControllerRates(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := phprt.CatchIn(r, func() *services.RateCard {
-		return services.RateCard_Standard()
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.RateCard {
+		return services.RateCard_Standard(rt)
 	})
 	if err != nil {
 		return web.Fail(err)

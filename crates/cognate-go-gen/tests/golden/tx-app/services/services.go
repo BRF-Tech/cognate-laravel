@@ -13,24 +13,24 @@ import (
 type Checkout struct{}
 
 // NewCheckout is PHP's `new Checkout(...)`.
-func NewCheckout() *Checkout {
+func NewCheckout(rt *phprt.Rt) *Checkout {
 	this := &Checkout{}
 	_ = this
 	return this
 }
 
 // Bump is PHP's `App\Services\Checkout->bump()` (app/Services/Checkout.php:40).
-func (this *Checkout) Bump(order phprt.Value) {
+func (this *Checkout) Bump(rt *phprt.Rt, order phprt.Value) {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Checkout::bump wasn't translated (see cognate/report.json)"))
 }
 
 // Place is PHP's `App\Services\Checkout->place()` (app/Services/Checkout.php:13).
-func (this *Checkout) Place(number string, total int64) phprt.Value {
+func (this *Checkout) Place(rt *phprt.Rt, number string, total int64) phprt.Value {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Checkout::place wasn't translated (see cognate/report.json)"))
 }
 
 // Reopen is PHP's `App\Services\Checkout->reopen()` (app/Services/Checkout.php:30).
-func (this *Checkout) Reopen(number string) phprt.Value {
+func (this *Checkout) Reopen(rt *phprt.Rt, number string) phprt.Value {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Checkout::reopen wasn't translated (see cognate/report.json)"))
 }
 
