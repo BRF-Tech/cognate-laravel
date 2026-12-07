@@ -579,7 +579,7 @@ impl P {
             ExprKind::New { class, args } => {
                 let args = self.exprs(args)?;
                 let f = self.q(&format!("New{}", class.name));
-                format!("{f}({})", args.join(", "))
+                format!("{f}({})", with_rt(&args))
             }
             ExprKind::StaticCall {
                 class,
@@ -587,7 +587,7 @@ impl P {
                 args,
             } => {
                 let args = self.exprs(args)?;
-                format!("{}({})", self.sf(class, &m.name), args.join(", "))
+                format!("{}({})", self.sf(class, &m.name), with_rt(&args))
             }
             ExprKind::MethodCall {
                 object,
@@ -600,7 +600,7 @@ impl P {
                     Ty::Obj(c) if c.kind == ClassKind::Interface => iface_method(m),
                     _ => method(m),
                 };
-                format!("{o}.{name}({})", args.join(", "))
+                format!("{o}.{name}({})", with_rt(&args))
             }
             ExprKind::NullsafeCall {
                 object,
@@ -637,10 +637,7 @@ impl P {
                         self.depth -= 1;
                         let args = args?;
                         self.depth += 1;
-                        self.line(
-                            &mut out,
-                            &format!("cognate_goO.{name}({})", args.join(", ")),
-                        );
+                        self.line(&mut out, &format!("cognate_goO.{name}({})", with_rt(&args)));
                         self.depth -= 1;
                         self.line(&mut out, "}");
                     } else {
@@ -650,7 +647,7 @@ impl P {
                         self.depth -= 1;
                         self.line(&mut out, "}");
                         let args = self.exprs(args)?;
-                        let call = format!("cognate_goO.{name}({})", args.join(", "));
+                        let call = format!("cognate_goO.{name}({})", with_rt(&args));
                         if wrap {
                             self.line(&mut out, &format!("return phprt.Some({call})"));
                         } else {
@@ -1032,7 +1029,7 @@ impl P {
             RtFn::Ge => two("Ge")?,
             RtFn::Identical => two("Identical")?,
             RtFn::LooseEq => two("LooseEq")?,
-            RtFn::Config => two("Config")?,
+            RtFn::Config => format!("phprt.Config(rt, {}, {})", arg(0)?, arg(1)?),
             RtFn::Hash => format!("phprt.Hash({}, {}, {})", arg(0)?, arg(1)?, arg(2)?),
             RtFn::HashHmac => format!(
                 "phprt.HashHmac({}, {}, {}, {})",
@@ -1051,7 +1048,7 @@ impl P {
             RtFn::RandomInt => two("RandomInt")?,
             RtFn::RandomBytes => one("RandomBytes")?,
             RtFn::Time => "phprt.Time()".to_owned(),
-            RtFn::NowTimestamp => "phprt.NowTimestamp()".to_owned(),
+            RtFn::NowTimestamp => "phprt.NowTimestamp(rt)".to_owned(),
             other => return no(format!("the runtime function `{}`", other.name())),
         })
     }
@@ -1328,8 +1325,10 @@ fn breaks(stmts: &[Stmt]) -> bool {
 // Classes
 // ---------------------------------------------------------------------------------------------
 
+/// A translated function's parameters: the request it runs for (`rt`, phprt.Rt: config()'s
+/// replayed keys, Carbon::now()'s clock; nil for none) first, then PHP's.
 fn params(sig: &Signature) -> R<String> {
-    let mut out = Vec::new();
+    let mut out = vec!["rt *phprt.Rt".to_owned()];
     for p in &sig.params {
         out.push(format!("{} {}", var(&p.var), go_ty(&p.ty)?));
     }
@@ -1352,6 +1351,14 @@ fn not_translated(what: &str) -> String {
     )
 }
 
+/// A call's arguments: the request (`rt`) first, then PHP's.
+fn with_rt(args: &[String]) -> String {
+    std::iter::once("rt")
+        .chain(args.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// A services module as Go: its classes and the container singletons the providers fill.
 pub(super) fn module(header: &str, m: &ServiceModule) -> Module {
     let mut p = P::new();
@@ -1371,7 +1378,7 @@ pub(super) fn module(header: &str, m: &ServiceModule) -> Module {
                 ));
                 let _ = write!(
                     body,
-                    "\n// {} is the container singleton the providers fill; cognate-go: not rendered ({why}).\nfunc {}() *{} {{\n{}}}\n",
+                    "\n// {} is the container singleton the providers fill; cognate-go: not rendered ({why}).\nfunc {}(rt *phprt.Rt) *{} {{\n{}}}\n",
                     static_fn(&b.class, "cognate_booted"),
                     static_fn(&b.class, "cognate_booted"),
                     b.class.name,
@@ -1601,7 +1608,7 @@ fn struct_code(
                 }
             };
             let args: Vec<String> = m.args.iter().map(|a| var(a)).collect();
-            let call = format!("this.{}({})", method(&m.method), args.join(", "));
+            let call = format!("this.{}({})", method(&m.method), with_rt(&args));
             let body = if r.is_empty() {
                 call
             } else {
@@ -1800,7 +1807,7 @@ fn method_code(
 fn booted_code(p: &mut P, b: &Booted) -> R<String> {
     let f = static_fn(&b.class, "cognate_booted");
     let mut s = format!(
-        "\n// {f} is the `{}` container singleton as the app's service providers leave it: a new\n// object, then each provider's calls on it in PHP's order.\nfunc {f}() *{} {{\n",
+        "\n// {f} is the `{}` container singleton as the app's service providers leave it: a new\n// object, then each provider's calls on it in PHP's order.\nfunc {f}(rt *phprt.Rt) *{} {{\n",
         b.class.fqn, b.class.name
     );
     let new = p.expr(&b.new)?;

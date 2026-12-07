@@ -366,7 +366,7 @@ with its source, what PHP does, and what the generated code does instead.
 | no merged input (`web/bind.go:33`, `web/validate.go:19-22`); TrimStrings with `strings.TrimSpace` (`middleware/input.go:10-65`) | `$request->input()`: body then query; TrimStrings (Unicode whitespace, U+FEFF, U+200B, U+200E) and ConvertEmptyStringsToNull | `php.Input` (`templates/php/input.go`); Laravel Go's TrimStrings and ConvertEmptyStrings removed from the global stack |
 | typed binding rejects text before any rule (`web/validate.go:62-72`) | rules in order, PHP's English messages, "(and N more errors)" | `php.Validator` (`templates/php/validate.go`) |
 | global `SecurityHeaders`, `TrustHosts` (`laravel.go:1000-1015`; TrustHosts answers 400 for a host other than APP_URL's, `middleware/hosts.go:26-40`) | neither in Laravel 13's skeleton | removed in `bootstrap.stacks` |
-| one application clock, only tests can stop it (`internal/scope/clock.go:9-38`) | Carbon::setTestNow per replayed request | `php.WithNow` / `php.Now(ctx)`; the services read the boundary's request (`templates/phprt/config.go:24-31`); Laravel Go's own clock (sessions, signed URLs) stays real |
+| one application clock, only tests can stop it (`internal/scope/clock.go:9-38`) | Carbon::setTestNow per replayed request | `php.WithNow` / `php.Now(ctx)`; the services read their own request's, an explicit `phprt.Rt` (`templates/phprt/config.go`); Laravel Go's own clock (sessions, signed URLs) stays real |
 | `DATABASE_URL` only; `DB_CONNECTION` names an entry of `Connections` (`config/database.go:97-113`, `laravel.go:942-955`) | `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, ... | `bootstrap.configure` builds the URL from PHP's names when DATABASE_URL is empty, clears `Default` |
 | `DB_TIME_PRECISION` defaults to microseconds (`config/database.go:111`) | `Y-m-d H:i:s` | `TimePrecision = time.Second` |
 | SQLite driver turns WAL on (`db/sqlite/sqlite.go:67`) | (the diff harness copies a snapshot over the file between requests; Cognate lesson #35) | `Init: PRAGMA journal_mode = DELETE`, one connection |
@@ -428,15 +428,21 @@ blocks. The Laravel Go target therefore makes a PHP throwable a panic carrying
   rolled back and re-raised, `db/tx.go:91-96`). Test: `templates/phprt/phprt_test.go`
   `TestAThrowingServiceInATransactionLeavesTheDatabaseUnchanged`.
 
-The services take no context, so `CatchIn` holds the request whose replay config and clock they
-read in a package variable under a mutex (`templates/phprt/config.go:16-31`): one request runs
-the services at a time. That is a throughput cost, recorded here; it goes away when the services
-take a context.
+Every translated service function, method, constructor, static function, interface method and
+container singleton takes the request it runs for first (`rt *phprt.Rt`: its replay's config keys
+and clock) and passes it on; closures capture it. `CatchIn` and `RunIn` make one `Rt` per call and
+hold no lock, so requests run the services side by side, each reading its own `config()` and
+`Carbon::now()`; a nil `Rt` is no request (no replayed keys, the real clock). Test:
+`templates/phprt/phprt_test.go` `TestRequestsRunTheServicesSideBySide` (two requests inside the
+services at once, each reading its own clock and config; it passes under the race detector too).
 
 Measured cost (`go test ./phprt/ -bench .`, 6 CPUs): `phprt.Catch` without a
 throw 9.3 ns/op, 0 allocations (the deferred recover); `phprt.Catch` of a throw 491 ns/op, 1
 allocation (128 B); an error returned instead 17.3 ns/op. A throw costs about 0.5 µs more than
-an error return; a call that doesn't throw costs about 9 ns more than a plain call.
+an error return; a call that doesn't throw costs about 9 ns more than a plain call. Under N
+concurrent requests through `CatchIn` into a service that reads its clock and makes one
+`SELECT 1` round trip to PostgreSQL, requests per second at N = 1, 4 and 16 were 20k-22k, 54k-74k
+and 144k-163k; with the earlier mutex they stayed at 19k-24k whatever N.
 
 A construct the generator doesn't translate raises `Cognate\NotTranslated`. Its class chain is
 only itself, so no `catch (Exception)` or `catch (Throwable)` of the app's takes it, and it
@@ -719,7 +725,7 @@ net/http details the client handles:
 | direct p50 / p99 (the same GET straight to PHP) | 14.53 / 37.62 ms |
 | a 32 MiB forwarded download | 136 ms |
 
-Timings: 1,000 sequential requests each after 50 warm-up ones, on the shared 24-vCPU build VM in a
+Timings: 1,000 sequential requests each after 50 warm-up ones, on a 24-vCPU machine in a
 6-CPU container, with the example's `APP_DEBUG=true`, file sessions and a single-file log; read the
 p50 column. `php artisan serve` closes each connection, so the pool is never reused against it
 (0 of 20 calls on a reused connection, pool on or off); against the stand-in, 10 calls used 1
@@ -920,9 +926,6 @@ Harder in Go:
   boundary, and the block-valued forms are function literals called in place
   (`templates/phprt/value.go:105-117`; `golden/services-app/services/*.go`, `return func() T {`).
   Cost: 9.3 ns per call that doesn't throw, about 0.5 µs per throw more than an error return.
-- **Services without a context.** The request's replay config and clock reach the services
-  through a package variable under a mutex, so one request runs the services at a time
-  (`templates/phprt/config.go:16-31`); a throughput cost until the services take a context.
 - **gofmt is part of the contract.** The printer tracks the indentation of nested function
   literals, drops parentheses around a whole condition, and prints float and bit operators as
   calls because gofmt's spacing of `*`, `&`, `^` depends on nesting

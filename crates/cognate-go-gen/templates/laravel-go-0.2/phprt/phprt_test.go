@@ -6,7 +6,9 @@ package phprt
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
@@ -66,6 +68,65 @@ func TestAThrowingServiceInATransactionLeavesTheDatabaseUnchanged(t *testing.T) 
 	count, err := db.SelectOne[int64](ctx, "select count(*) from notes")
 	if err != nil || count != 0 {
 		t.Fatalf("notes = %d (%v), want 0: the insert was rolled back", count, err)
+	}
+}
+
+// TestRequestsRunTheServicesSideBySide: two requests inside CatchIn at the same time (each waits
+// at a barrier for the other, which a services runtime holding one request at a time never lets
+// both reach), each reading its own frozen clock (X-Cognate-Replay-Now) and configuration through its
+// Rt; a nil Rt is no request: the real clock, the configuration as the app sets it. Run with
+// -race too (gen.sh).
+func TestRequestsRunTheServicesSideBySide(t *testing.T) {
+	clocks := []int64{1_000_000_000, 2_000_000_000}
+	var arrived sync.WaitGroup
+	arrived.Add(len(clocks))
+	both := make(chan struct{})
+	go func() {
+		arrived.Wait()
+		close(both)
+	}()
+	type result struct {
+		now    int64
+		def    Value
+		met    bool
+		failed error
+	}
+	results := make([]result, len(clocks))
+	var done sync.WaitGroup
+	for i, at := range clocks {
+		done.Add(1)
+		go func() {
+			defer done.Done()
+			ctx := php.WithNow(context.Background(), time.Unix(at, 0))
+			got, err := CatchIn(ctx, func(rt *Rt) result {
+				arrived.Done()
+				met := false
+				select {
+				case <-both:
+					met = true
+				case <-time.After(10 * time.Second):
+				}
+
+				return result{now: NowTimestamp(rt), def: Config(rt, "cognate-go.unset", "default"), met: met}
+			})
+			got.failed = err
+			results[i] = got
+		}()
+	}
+	done.Wait()
+	for i, r := range results {
+		if r.failed != nil || !r.met {
+			t.Fatalf("request %d: %v, inside the services beside the other: %v", i, r.failed, r.met)
+		}
+		if r.now != clocks[i] || r.def != "default" {
+			t.Errorf("request %d read now %d and config %v, want its own clock %d", i, r.now, r.def, clocks[i])
+		}
+	}
+	if now := NowTimestamp(nil); now < time.Now().Unix()-5 || now > time.Now().Unix()+5 {
+		t.Errorf("a nil Rt's clock reads %d, not the real one", now)
+	}
+	if v := Config(nil, "cognate-go.unset", "default"); v != "default" {
+		t.Errorf("a nil Rt's config(\"cognate-go.unset\") = %v", v)
 	}
 }
 

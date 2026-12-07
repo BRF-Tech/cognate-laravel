@@ -2624,16 +2624,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                         services: false,
                     })?;
                     let make = if *booted {
-                        format!("services.{}_CognateBooted()", class.name)
+                        format!("services.{}_CognateBooted(rt)", class.name)
                     } else {
-                        format!("services.New{}()", class.name)
+                        format!("services.New{}(rt)", class.name)
                     };
                     self.uses("app/services");
                     self.uses("app/phprt");
                     let outer = "\t".repeat(self.depth);
                     let inner = "\t".repeat(self.depth + 1);
                     let t = self.fallible(format!(
-                        "phprt.CatchIn(r, func() {go} {{\n{inner}return {make}\n{outer}}})"
+                        "phprt.CatchIn(r, func(rt *phprt.Rt) {go} {{\n{inner}return {make}\n{outer}}})"
                     ));
                     (
                         t,
@@ -3758,8 +3758,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
         }
         let object = match ctor {
-            "new" => format!("services.New{class}()"),
-            "cognate_booted" => format!("services.{class}_CognateBooted()"),
+            "new" => format!("services.New{class}(rt)"),
+            "cognate_booted" => format!("services.{class}_CognateBooted(rt)"),
             other => return unsupported("a service object made this way", other),
         };
         let (go, ty) = match returns {
@@ -3777,9 +3777,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         let outer = "\t".repeat(self.depth);
         let inner = "\t".repeat(self.depth + 1);
         let t = self.fallible(format!(
-            "phprt.CatchIn(r, func() {go} {{\n{inner}return {object}.{}({})\n{outer}}})",
+            "phprt.CatchIn(r, func(rt *phprt.Rt) {go} {{\n{inner}return {object}.{}({})\n{outer}}})",
             pascal(method),
-            a.join(", ")
+            std::iter::once("rt".to_owned())
+                .chain(a.iter().cloned())
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
         if ty == Ty::Json {
             return Ok((format!("phprt.ToJSON({t})"), Ty::Json));
@@ -3890,7 +3893,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         let outer = "\t".repeat(self.depth);
         let inner = "\t".repeat(self.depth + 1);
         let t = self.fallible(format!(
-            "phprt.CatchIn(r, func() {go} {{\n{lines}{inner}return {code}\n{outer}}})"
+            "phprt.CatchIn(r, func(rt *phprt.Rt) {go} {{\n{lines}{inner}return {code}\n{outer}}})"
         ));
         if back == IslandBack::Json {
             return Ok((format!("phprt.ToJSON({t})"), Ty::Json));
@@ -3919,7 +3922,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         let inner = "\t".repeat(self.depth + 1);
         if muts.is_empty() {
             self.line(&format!(
-                "if err := phprt.RunIn(r, func() {{\n{lines}{body}{outer}}}); err != nil {{"
+                "if err := phprt.RunIn(r, func(rt *phprt.Rt) {{\n{lines}{body}{outer}}}); err != nil {{"
             ));
             self.depth += 1;
             self.fail_line("err");
@@ -3932,7 +3935,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             .map(|(n, _)| super::services_0_2::var(n))
             .collect();
         let t = self.fallible(format!(
-            "phprt.CatchIn(r, func() []phprt.Value {{\n{lines}{body}{inner}return []phprt.Value{{{}}}\n{outer}}})",
+            "phprt.CatchIn(r, func(rt *phprt.Rt) []phprt.Value {{\n{lines}{body}{inner}return []phprt.Value{{{}}}\n{outer}}})",
             names.join(", ")
         ));
         for (i, (n, back)) in muts.iter().enumerate() {
