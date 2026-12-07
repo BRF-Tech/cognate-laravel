@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\PhpStan;
+namespace Cognate\Audit\PhpStan;
 
-use Phrust\Audit\PhpStan\Collector\FunctionCollector;
-use Phrust\Audit\PhpStan\Collector\MethodCollector;
-use Phrust\Audit\PhpStan\Collector\ModelCollector;
-use Phrust\Audit\PhpStan\Collector\ModelNullsafePropertyFetchCollector;
-use Phrust\Audit\PhpStan\Collector\ModelPropertyFetchCollector;
-use Phrust\Audit\PhpStan\Collector\PropertyCollector;
+use Cognate\Audit\PhpStan\Collector\FunctionCollector;
+use Cognate\Audit\PhpStan\Collector\MethodCollector;
+use Cognate\Audit\PhpStan\Collector\ModelCollector;
+use Cognate\Audit\PhpStan\Collector\ModelNullsafePropertyFetchCollector;
+use Cognate\Audit\PhpStan\Collector\ModelPropertyFetchCollector;
+use Cognate\Audit\PhpStan\Collector\PropertyCollector;
 
 /**
- * Merges the collectors' rows into the `types` section of `phrust.php-facts/1`.
+ * Merges the collectors' rows into the `types` section of `cognate.php-facts/1`.
  *
  * Shared by FactsRule (the normal path) and FactsErrorFormatter (the fallback when
  * PHPStan skipped CollectedDataNode rules because of internal errors).

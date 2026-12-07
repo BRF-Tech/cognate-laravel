@@ -37,7 +37,7 @@ func DecodeJSON(raw []byte) (any, error) {
 }
 
 // CanonicalJSON writes a value [DecodeJSON] gave as the bridge's canonical JSON: the same bytes
-// as Phrust's Canonical::encode and phrust_bridge_gen::canonical_json (see canonicalJSON).
+// as Phrust's Canonical::encode and cognate_bridge_gen::canonical_json (see canonicalJSON).
 func CanonicalJSON(value any) []byte {
 	return canonicalJSON(value)
 }
@@ -87,7 +87,7 @@ func stripDescriptions(value any) any {
 // canonicalJSON writes value (as decodeJSON gives it) as canonical JSON: object keys sorted
 // bytewise, no whitespace, numbers as written, strings escaped as Rust's serde_json and PHP's
 // Canonical write them ('"', '\' and control characters only; "/" and non-ASCII as they are).
-// The same bytes as Phrust's Canonical::encode and phrust_bridge_gen::canonical_json.
+// The same bytes as Phrust's Canonical::encode and cognate_bridge_gen::canonical_json.
 func canonicalJSON(value any) []byte {
 	var out bytes.Buffer
 	writeCanonical(&out, value)

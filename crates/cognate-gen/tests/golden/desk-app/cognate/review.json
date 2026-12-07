@@ -1,0 +1,27 @@
+{
+  "format": "cognate.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a cognate.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "session:app/Http/Controllers/DeskController.php:44",
+      "kind": "session_write",
+      "question": "Which session keys can `session([...])` at app/Http/Controllers/DeskController.php:44 write?",
+      "found": [
+        "app/Http/Controllers/DeskController.php:44: `session([...])` writes the session of the request; the key `'pinned_'.->query(..)` is computed at run time"
+      ],
+      "why": "The bridge writes the PHP session only under keys listed one by one in `cognate-bridge.session.keys`, each proved from the code; a key computed at run time can't be listed, and a pattern is never allowed.",
+      "proposed": null,
+      "options": [
+        "(i) the code owner writes the key as a literal, a class constant or text built from them with `.`, so the generator proves it and lists it in `cognate-bridge.session.keys`",
+        "(ii) forward the route to the PHP app whole (http_forward)"
+      ],
+      "owner_fix": [
+        "(i) the code owner writes the key as a literal, a class constant or text built from them with `.`, so the generator proves it and lists it in `cognate-bridge.session.keys`"
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "cognate.decisions/1",
+    "decisions": []
+  }
+}

@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 use Tests\TestCase;
 
 /**
@@ -63,11 +63,11 @@ class FilesTest extends TestCase
         $this->assertSame('application/octet-stream', $response->headers->get('Content-Type'));
         $body = $this->content($response);
         $this->assertSame("one\ntwo\n", $body);
-        $meta = (string) $response->headers->get('X-Phrust-Download');
+        $meta = (string) $response->headers->get('X-Cognate-Bridge-Download');
         $this->assertSame(['length' => 8, 'name' => 'notes ö.txt', 'type' => 'text/plain'], json_decode(base64_decode(strtr($meta, '-_', '+/')), true));
         $this->assertSame(
             Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::downloadPayload($nonce, 200, $meta, hash('sha256', $body))),
-            $response->headers->get('X-Phrust-Signature'),
+            $response->headers->get('X-Cognate-Bridge-Signature'),
         );
     }
 
@@ -78,7 +78,7 @@ class FilesTest extends TestCase
 
         $response->assertOk();
         $this->assertSame("n,square\n1,1\n2,4\n3,9\n", $this->content($response));
-        $meta = json_decode(base64_decode(strtr((string) $response->headers->get('X-Phrust-Download'), '-_', '+/')), true);
+        $meta = json_decode(base64_decode(strtr((string) $response->headers->get('X-Cognate-Bridge-Download'), '-_', '+/')), true);
         $this->assertSame('squares.csv', $meta['name']);
         $this->assertStringStartsWith('text/csv', $meta['type']);
     }
@@ -89,8 +89,8 @@ class FilesTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'idempotency_unsupported');
 
         $schema = $this->bridge('GET', 'schema')->json('result');
-        $this->assertTrue($schema['services']['files']['methods']['export']['returns']['x-phrust-download']);
-        $this->assertTrue($schema['services']['files']['methods']['inspect']['params']['properties']['file']['x-phrust-upload']);
+        $this->assertTrue($schema['services']['files']['methods']['export']['returns']['x-cognate-bridge-download']);
+        $this->assertTrue($schema['services']['files']['methods']['inspect']['params']['properties']['file']['x-cognate-upload']);
     }
 
     /**
@@ -108,18 +108,18 @@ class FilesTest extends TestCase
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', $endpoint, $timestamp, $nonce, $signedCall ?? $call));
         $uploads = [];
         foreach ($files as $part => $bytes) {
-            $path = tempnam(sys_get_temp_dir(), 'phrust-upload-');
+            $path = tempnam(sys_get_temp_dir(), 'cognate-upload-');
             file_put_contents($path, $bytes);
             $uploads[$part] = new UploadedFile($path, 'client-name.bin', 'application/octet-stream', UPLOAD_ERR_OK, true);
         }
 
-        return $this->call('POST', '/_phrust/'.$endpoint, ['call' => $call], [], $uploads, [
+        return $this->call('POST', '/_cognate-bridge/'.$endpoint, ['call' => $call], [], $uploads, [
             'REMOTE_ADDR' => '127.0.0.1',
-            'CONTENT_TYPE' => 'multipart/form-data; boundary=phrust-test',
+            'CONTENT_TYPE' => 'multipart/form-data; boundary=cognate-test',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X_PHRUST_TIMESTAMP' => $timestamp,
-            'HTTP_X_PHRUST_NONCE' => $nonce,
-            'HTTP_X_PHRUST_SIGNATURE' => $signature,
+            'HTTP_X_COGNATE_BRIDGE_TIMESTAMP' => $timestamp,
+            'HTTP_X_COGNATE_BRIDGE_NONCE' => $nonce,
+            'HTTP_X_COGNATE_BRIDGE_SIGNATURE' => $signature,
         ]);
     }
 
@@ -141,7 +141,7 @@ class FilesTest extends TestCase
         $nonce = bin2hex(random_bytes(16));
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', 'call', $timestamp, $nonce, $content));
 
-        return $this->unsigned('POST', 'call', $content, ['X-Phrust-Timestamp' => $timestamp, 'X-Phrust-Nonce' => $nonce, 'X-Phrust-Signature' => $signature]);
+        return $this->unsigned('POST', 'call', $content, ['X-Cognate-Bridge-Timestamp' => $timestamp, 'X-Cognate-Bridge-Nonce' => $nonce, 'X-Cognate-Bridge-Signature' => $signature]);
     }
 
     private function content(TestResponse $response): string

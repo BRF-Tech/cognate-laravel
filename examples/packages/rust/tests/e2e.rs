@@ -1,6 +1,6 @@
 //! The package matrix, end to end: every package the example's PHP app installs, called from Rust
 //! through the generated adapters (`adapter_call`) or forwarded (`http_forward`), against the
-//! running PHP app (`examples/packages/e2e.sh` starts it and sets `PHRUST_E2E_PHP_URL`). Without
+//! running PHP app (`examples/packages/e2e.sh` starts it and sets `COGNATE_BRIDGE_E2E_PHP_URL`). Without
 //! that variable, the tests pass without doing anything.
 
 use std::collections::BTreeMap;
@@ -9,15 +9,15 @@ use std::time::Duration;
 use laravel::config::Env;
 use laravel::testing::prelude::*;
 use packages_example::php;
-use phrust::{BridgeConfig, HttpBridge, PhpBridge, PhpUserData, Upload};
+use cognate::{BridgeConfig, HttpBridge, PhpBridge, PhpUserData, Upload};
 use serde_json::json;
 
 fn php_url() -> Option<String> {
-    let url = std::env::var("PHRUST_E2E_PHP_URL")
+    let url = std::env::var("COGNATE_BRIDGE_E2E_PHP_URL")
         .ok()
         .filter(|url| !url.is_empty());
     if url.is_none() {
-        eprintln!("PHRUST_E2E_PHP_URL isn't set: run examples/packages/e2e.sh");
+        eprintln!("COGNATE_BRIDGE_E2E_PHP_URL isn't set: run examples/packages/e2e.sh");
     }
     url
 }
@@ -193,9 +193,9 @@ async fn laravel_socialite_builds_the_redirect() {
                 "SESSION_COOKIE".to_owned(),
                 "packages_rust_session".to_owned(),
             ),
-            ("PHRUST_BRIDGE_URL".to_owned(), url.clone()),
-            ("PHRUST_BRIDGE_TIMEOUT".to_owned(), "25".to_owned()),
-            ("PHRUST_BRIDGE_FORWARD".to_owned(), "/auth".to_owned()),
+            ("COGNATE_BRIDGE_URL".to_owned(), url.clone()),
+            ("COGNATE_BRIDGE_TIMEOUT".to_owned(), "25".to_owned()),
+            ("COGNATE_BRIDGE_FORWARD".to_owned(), "/auth".to_owned()),
         ]))
         .create();
     let response = app.get("/auth/github/redirect").await;

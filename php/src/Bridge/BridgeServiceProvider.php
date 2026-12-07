@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -12,22 +12,22 @@ use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
-use Phrust\Bridge\Callback\CallbackTransport;
-use Phrust\Bridge\Callback\CurlTransport;
-use Phrust\Bridge\Callback\EventCallbacks;
-use Phrust\Bridge\Console\SchemaCommand;
-use Phrust\Bridge\Context\Contexts;
-use Phrust\Bridge\Http\BridgeController;
-use Phrust\Bridge\Http\ForwardedRequests;
-use Phrust\Bridge\Http\VerifyBridgeRequest;
-use Phrust\Bridge\Peer\CurlPeerTransport;
-use Phrust\Bridge\Peer\PeerTransport;
-use Phrust\Bridge\Queue\BridgeJob;
+use Cognate\Bridge\Callback\CallbackTransport;
+use Cognate\Bridge\Callback\CurlTransport;
+use Cognate\Bridge\Callback\EventCallbacks;
+use Cognate\Bridge\Console\SchemaCommand;
+use Cognate\Bridge\Context\Contexts;
+use Cognate\Bridge\Http\BridgeController;
+use Cognate\Bridge\Http\ForwardedRequests;
+use Cognate\Bridge\Http\VerifyBridgeRequest;
+use Cognate\Bridge\Peer\CurlPeerTransport;
+use Cognate\Bridge\Peer\PeerTransport;
+use Cognate\Bridge\Queue\BridgeJob;
 use Throwable;
 
 /**
- * Auto-discovered by Laravel. Adds the /_phrust routes only when `phrust-bridge.enabled` is on
- * (PHRUST_BRIDGE_ENABLED=true), and the `phrust:schema` command either way.
+ * Auto-discovered by Laravel. Adds the /_cognate-bridge routes only when `cognate-bridge.enabled` is on
+ * (COGNATE_BRIDGE_ENABLED=true), and the `cognate:schema` command either way.
  *
  * The routes run outside the `web` and `api` groups: no session, no CSRF, no auth middleware,
  * only VerifyBridgeRequest. The bridge reads the raw body, so global middleware that edit input
@@ -41,10 +41,10 @@ final class BridgeServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/config/phrust-bridge.php', 'phrust-bridge');
+        $this->mergeConfigFrom(__DIR__.'/config/cognate-bridge.php', 'cognate-bridge');
 
         $this->app->singleton(ServiceRegistry::class, fn ($app) => new ServiceRegistry(
-            array_values((array) $app['config']->get('phrust-bridge.services', [])),
+            array_values((array) $app['config']->get('cognate-bridge.services', [])),
         ));
         // Per request under Octane and FrankenPHP's worker mode: the entered contexts never
         // outlive their request.
@@ -61,7 +61,7 @@ final class BridgeServiceProvider extends ServiceProvider
         Queue::createPayloadUsing(static fn ($connection, $queue, array $payload): array => BridgeJob::payloadOptions($payload));
 
         // Package events the Rust app listens to: always queued (see EventCallbacks).
-        $events = (array) $this->app['config']->get('phrust-bridge.callback.events', []);
+        $events = (array) $this->app['config']->get('cognate-bridge.callback.events', []);
         if ($events !== []) {
             EventCallbacks::register($this->app, $this->app->make(Dispatcher::class), $events);
         }
@@ -69,20 +69,20 @@ final class BridgeServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([SchemaCommand::class]);
             $this->publishes([
-                __DIR__.'/config/phrust-bridge.php' => $this->app->configPath('phrust-bridge.php'),
-            ], 'phrust-bridge-config');
+                __DIR__.'/config/cognate-bridge.php' => $this->app->configPath('cognate-bridge.php'),
+            ], 'cognate-bridge-config');
         }
 
-        if (! $this->app['config']->get('phrust-bridge.enabled')) {
+        if (! $this->app['config']->get('cognate-bridge.enabled')) {
             return;
         }
 
-        $prefix = trim((string) $this->app['config']->get('phrust-bridge.prefix', '_phrust'), '/');
+        $prefix = trim((string) $this->app['config']->get('cognate-bridge.prefix', '_cognate-bridge'), '/');
 
         if (! $this->app->routesAreCached()) {
             Route::prefix($prefix)
                 ->middleware(VerifyBridgeRequest::class)
-                ->name('phrust.bridge.')
+                ->name('cognate.bridge.')
                 ->group(function (): void {
                     Route::get('health', [BridgeController::class, 'health'])->name('health');
                     Route::get('schema', [BridgeController::class, 'schema'])->name('schema');
@@ -93,7 +93,7 @@ final class BridgeServiceProvider extends ServiceProvider
                     Route::post('context/resolve', [BridgeController::class, 'resolveContext'])->name('context.resolve');
                     Route::post('queue/dispatch', [BridgeController::class, 'dispatch'])->name('queue.dispatch');
                     Route::post('batch', [BridgeController::class, 'batch'])->name('batch');
-                    // The PHP -> Rust callbacks live on the Rust side (`/_phrust/callback/{name}`).
+                    // The PHP -> Rust callbacks live on the Rust side (`/_cognate-bridge/callback/{name}`).
                 });
         }
 

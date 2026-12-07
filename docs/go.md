@@ -1,6 +1,6 @@
 # Phgo: Laravel PHP → Laravel Go (design and trial, pre-alpha)
 
-Phgo is the Laravel Go sibling of [Phrust](https://github.com/brf-tech/phrust). It does for
+Phgo is the Laravel Go sibling of [Phrust](https://github.com/brf-tech/cognate-laravel). It does for
 [Laravel Go](https://laravel.com/go/docs) what Phrust does for Laravel Rust, with the same method:
 facts read from the PHP app, deterministic rules (no LLM), a review list for what the rules can't
 prove, and a differential test against the running PHP app before any unit counts. This page is
@@ -10,9 +10,9 @@ the design and the trial's measured results (2026-12-05), with a
 ## Contents
 
 1. [The pinned target](#the-pinned-target)
-2. [How Phgo uses Phrust](#how-phgo-uses-phrust)
-3. [Extension points Phgo needs from Phrust](#extension-points-phgo-needs-from-phrust)
-4. [Layout, and merging with Phrust later](#layout-and-merging-with-phrust-later)
+2. [How Phgo uses Phrust](#how-cognate-go-uses-cognate)
+3. [Extension points Phgo needs from Phrust](#extension-points-cognate-go-needs-from-cognate)
+4. [Layout, and merging with Phrust later](#layout-and-merging-with-cognate-later)
 5. [The Laravel Go target](#the-laravel-go-target)
 6. [IR → Laravel Go](#ir--laravel-go)
 7. [What Laravel Go v0.2.0 doesn't have](#what-laravel-go-v020-doesnt-have)
@@ -34,7 +34,7 @@ the design and the trial's measured results (2026-12-05), with a
 | Version | **v0.2.0**, exactly (`require go.laravel.com v0.2.0` in every generated `go.mod`) |
 | Source | tag `v0.2.0` of `github.com/laravel/go-framework`, commit `1e08ef38b3d1d36472d5587814714397d28b703c`, published 2026-12-04T00:09:48Z |
 | go.sum | `go.laravel.com v0.2.0 h1:DcLzu+8Buf0hYQM5mag28mCnYM5jxXlqkcAuuG5yyOE=` (`/go.mod h1:PQAHNs39pSga2RCkQ/PS/6VRZZao52Ahgo089Vv6UeE=`) |
-| Go | 1.27 (`go.mod:3`); the module uses generic methods (`func (e *Encrypter) Decrypt[T any]`, `crypt/crypt.go:251`) and `encoding/json/v2`, so no older toolchain builds it. Phgo's build image pins Go 1.27.4 (`docker/phgo-dev/Dockerfile`). |
+| Go | 1.27 (`go.mod:3`); the module uses generic methods (`func (e *Encrypter) Decrypt[T any]`, `crypt/crypt.go:251`) and `encoding/json/v2`, so no older toolchain builds it. Phgo's build image pins Go 1.27.4 (`docker/cognate-go-dev/Dockerfile`). |
 | Earlier releases | v0.1.0, v0.1.1 (seen 2026-12-03), v0.1.2 (2026-12-03T17:09Z) |
 
 Citations on this page are `path:line` inside the module at that version (the module cache's
@@ -56,25 +56,25 @@ Phgo never copies Phrust code. The parts both converters need are Phrust's, and 
 consumes them as a library or as a tool. **Since 2026-12-06 Phgo lives in Phrust's repository**
 (merged with its history, at the same paths), so it uses the generators of the same checkout
 through a path dependency, with no pinned commit. Until then it was pinned to one Phrust commit,
-last `51f264b`. The tools that judge the pilots, `cargo phrust diff` and the recordings, are still
+last `51f264b`. The tools that judge the pilots, `cargo cognate diff` and the recordings, are still
 v0.12's (`0f087e1`):
 
 | Shared part | Where it lives | How Phgo uses it |
 |---|---|---|
-| PHP facts (`php/bin/phrust-facts`, `phrust.php-facts/1`) | Phrust `php/` | the tool, as is; its JSON is the generator's input |
-| The auditor's `audit.json` | Phrust `crates/phrust-audit` | the tool, as is |
-| Facts loading, PHP parsing (mago), schema reading, the decisions into the IR, `review.json`, `--decisions`, `--diff` coverage, the report | Phrust `crates/phrust-gen` | a path dependency of `crates/phgo-gen` (the workspace's `phrust-gen`); Phgo adds a second target over the same IR ([extension point E1](#e1-a-public-analysis-and-a-pluggable-target)) |
-| The differential harness (`cargo phrust diff`, `phrust-diff record`/`smoke`, `phrust.diff/1`) | Phrust `crates/phrust-diff`, `php/bin/phrust-diff` | the tool, as is: a candidate is a base URL (Phrust `docs/diff.md`, "The contract a candidate meets"), so a Go app is judged exactly like a Rust one, with the same recordings |
-| The bridge's PHP package (`brf-tech/phrust`) and protocol `phrust.bridge/1` | Phrust `php/src`, `docs/bridge.md` | the same Composer package in the PHP app; Phgo adds a Go client of the same protocol |
+| PHP facts (`php/bin/cognate-facts`, `cognate.php-facts/1`) | Phrust `php/` | the tool, as is; its JSON is the generator's input |
+| The auditor's `audit.json` | Phrust `crates/cognate-audit` | the tool, as is |
+| Facts loading, PHP parsing (mago), schema reading, the decisions into the IR, `review.json`, `--decisions`, `--diff` coverage, the report | Phrust `crates/cognate-gen` | a path dependency of `crates/cognate-go-gen` (the workspace's `cognate-gen`); Phgo adds a second target over the same IR ([extension point E1](#e1-a-public-analysis-and-a-pluggable-target)) |
+| The differential harness (`cargo cognate diff`, `cognate-diff record`/`smoke`, `cognate.diff/1`) | Phrust `crates/cognate-diff`, `php/bin/cognate-diff` | the tool, as is: a candidate is a base URL (Phrust `docs/diff.md`, "The contract a candidate meets"), so a Go app is judged exactly like a Rust one, with the same recordings |
+| The bridge's PHP package (`brf-tech/cognate-laravel`) and protocol `cognate.bridge/1` | Phrust `php/src`, `docs/bridge.md` | the same Composer package in the PHP app; Phgo adds a Go client of the same protocol |
 | The compatibility kit's PHP harness and PHP fixtures | Phrust `compat/php`, `compat/fixtures/php` | the PHP fixtures are read by Phgo's Go tests as they are; the harness checks Go's fixtures ([E2](#e2-an-includable-compatibility-harness)) |
 
-**Mechanics.** `crates/phgo-gen/Cargo.toml` names `phrust-gen` by git URL and full `rev`, so
+**Mechanics.** `crates/cognate-go-gen/Cargo.toml` names `cognate-gen` by git URL and full `rev`, so
 `Cargo.lock` records the exact commit. Phrust is a private repository and the build machine has no
 GitHub credentials, so on the build machine Cargo fetches through the git CLI
 (`CARGO_NET_GIT_FETCH_WITH_CLI=true`) with a `url.<mirror>.insteadOf` rule that points the URL at a
 local bare mirror holding that commit (`git bundle` from a checkout, verified with
 `git cat-file -e <sha>`). `Cargo.toml` and `Cargo.lock` stay the canonical ones. The tools
-(`cargo-phrust`, `phrust-facts`, `phrust-diff`) run from a checkout of the same commit
+(`cargo-cognate`, `cognate-facts`, `cognate-diff`) run from a checkout of the same commit
 (`git archive <sha>`), never from a working tree.
 
 ## Extension points Phgo needs from Phrust
@@ -89,19 +89,19 @@ remaining Rust paths `ClassRef`/`ObjTy`/`ExcNew`/`ThisProp` (R2b, #27), and the 
 `withExceptions` callbacks a typed tree (`error_ir`, R2c, #28). Each of those changed no generated
 byte: every golden unchanged, both pilots generated byte-identical, and the pilots' replays equal
 to v0.12's request by request (583 requests in 7 recordings, 0 different). Then the latent defects
-found while reading the services translator were fixed with tests (F1-F5, #29), the bridge's
-forwarded-form signature check (F6, #25), and the fixtures' names moved to synthetic domains with a
+found while reading the services translator were fixed with tests, the bridge's
+forwarded-form signature check, and the fixtures' names moved to synthetic domains with a
 full-tree scan (H, #30). In the Go-parity phase: a tenant an app function starts stays for its
 caller in both targets, with typed IR marks (`AppFn.tenant`, `AppE::Call.tenant`) and a typed
-walk (F7, #31), a response a variable holds is moved when returned (F12, #31), and the
+walk, a response a variable holds is moved when returned, and the
 herbarium-app fixture (#32). The sections below keep the design as it was proposed, so the choices
 can be followed.
 
 ### E1: a public analysis and a pluggable target
 
-**Needed for the generators.** Today `phrust_gen::generate_with` runs the decisions, builds the
+**Needed for the generators.** Today `cognate_gen::generate_with` runs the decisions, builds the
 `ir::App` and renders it with `target::default_target()` in one function
-(`crates/phrust-gen/src/lib.rs:134-597`); the IR never leaves the crate, and a few body
+(`crates/cognate-gen/src/lib.rs:134-597`); the IR never leaves the crate, and a few body
 submodules whose types the IR holds are private (`body.rs:12-51`: `carbon`, `computed`, `events`,
 `island`, `methods`, `seed`, `cache`).
 
@@ -111,12 +111,12 @@ submodules whose types the IR holds are private (`body.rs:12-51`: `carbon`, `com
   `pub fn render(&Analysis, &dyn Target) -> Generated`; `generate_with` becomes
   `render(&analyze(..)?, &default_target())`, byte for byte what it writes today. Make the seven
   private body submodules `pub`. `Target` is already a public trait (`target/mod.rs:22-28`);
-  Phgo implements it in `crates/phgo-gen` as `LaravelGo02`. Phrust's tests prove neutrality:
-  every golden unchanged, `cargo phrust generate` on both pilots byte-identical before and after.
-- **(b) The IR as a JSON contract.** `cargo phrust generate --emit-ir ir.json` (serde derives on
+  Phgo implements it in `crates/cognate-go-gen` as `LaravelGo02`. Phrust's tests prove neutrality:
+  every golden unchanged, `cargo cognate generate` on both pilots byte-identical before and after.
+- **(b) The IR as a JSON contract.** `cargo cognate generate --emit-ir ir.json` (serde derives on
   every IR type) and a generator written in Go that reads it. Language-neutral, but a second
   schema to keep stable, many derives, and the same Rust-text limitation as (a), below.
-- **(c) A Go target inside phrust-gen.** What task #14 first planned; ruled out by the decision to
+- **(c) A Go target inside cognate-gen.** What task #14 first planned; ruled out by the decision to
   keep Phgo in its own repository until the merge.
 
 **A limit of the IR as it is, for any second target.** The framework layer of the IR is
@@ -150,10 +150,10 @@ capabilities that the decisions read (a later extension point, not needed now).
 
 ### E2: an includable compatibility harness
 
-**Needed for the kit's Go → PHP direction.** Phrust's `compat/php/phrust-compat.php verify [DIR]`
+**Needed for the kit's Go → PHP direction.** Phrust's `compat/php/cognate-compat.php verify [DIR]`
 already reads fixtures from any directory, but its expectations are Laravel Rust's (for example
-that the JSON session layout matches PHP's, `phrust-compat.php:561-575`, and the Rust user key),
-and the file runs its CLI on include (`phrust-compat.php:597-612`), so Phgo can't reuse its
+that the JSON session layout matches PHP's, `cognate-compat.php:561-575`, and the Rust user key),
+and the file runs its CLI on include (`cognate-compat.php:597-612`), so Phgo can't reuse its
 functions.
 
 - **(a) Includable harness (recommended).** Guard the CLI dispatch so it runs only when the file is
@@ -166,37 +166,37 @@ functions.
 
 ### E3: the bridge's signing test vectors as data
 
-The shared vectors live as constants in two test files (`crates/phrust/src/protocol.rs:240-340`,
+The shared vectors live as constants in two test files (`crates/cognate/src/protocol.rs:240-340`,
 the PHP `SignerVectorTest`). Moving them to one JSON file (`php/tests/fixtures/bridge-vectors.json`)
 that both suites read lets the Go client's tests check the same bytes without restating them.
 Recommended, small; without it Phgo's tests restate the documented vectors.
 
 ### Not needed
 
-- **The differential harness**: a candidate is a URL, so `cargo phrust diff` judges a Go app as it
-  is. The replay shim's contract (`X-Phrust-*`) is implemented by the generated Go app.
+- **The differential harness**: a candidate is a URL, so `cargo cognate diff` judges a Go app as it
+  is. The replay shim's contract (`X-Cognate-*`) is implemented by the generated Go app.
 - **The bridge's PHP package and protocol**: used as they are; the Go client speaks
-  `phrust.bridge/1` and reads the same `PHRUST_BRIDGE_*` variables.
+  `cognate.bridge/1` and reads the same `COGNATE_BRIDGE_*` variables.
 
 ## Layout, and merging with Phrust later
 
 Phgo mirrors Phrust's layout so the merge into one connector repository is mechanical:
 
 ```
-crates/phgo-gen/
-  src/target/laravel_go_0_2.rs   the Laravel Go target over Phrust's IR       -> phrust-gen/src/target/
-  templates/laravel-go-0.2/      files the target writes as they are          -> phrust-gen/templates/
-  tests/golden/, tests/fixtures/ synthetic fixtures and their generated apps  -> phrust-gen/tests/
-crates/cargo-phgo/               `cargo phgo generate` (cargo phrust's options) -> a `--target` option of cargo-phrust
+crates/cognate-go-gen/
+  src/target/laravel_go_0_2.rs   the Laravel Go target over Phrust's IR       -> cognate-gen/src/target/
+  templates/laravel-go-0.2/      files the target writes as they are          -> cognate-gen/templates/
+  tests/golden/, tests/fixtures/ synthetic fixtures and their generated apps  -> cognate-gen/tests/
+crates/cargo-cognate-go/               `cargo cognate-go generate` (cargo cognate's options) -> a `--target` option of cargo-cognate
 go/                              one Go module: bridge/ (the client), compat/ (the kit's Go side)
 compat/fixtures/go/              fixtures Laravel Go writes for Laravel PHP     -> compat/fixtures/go/
 compat/php/verify-go.php         Laravel Go's expectations over Phrust's harness
 docs/go.md                       this page                                      -> docs/go.md
-docker/phgo-dev/                 the build image
+docker/cognate-go-dev/                 the build image
 ```
 
-The Go module's path is `github.com/brf-tech/phgo/go`; generated apps take it with a `replace`
-directive to a local path (the counterpart of `--phrust-path`), since nothing is published.
+The Go module's path is `github.com/brf-tech/cognate-laravel/go`; generated apps take it with a `replace`
+directive to a local path (the counterpart of `--cognate-path`), since nothing is published.
 
 ## The Laravel Go target
 
@@ -207,20 +207,20 @@ directory scanning, `docs/structure.md:179`), views embedded from `resources/vie
 (`laravel.go:129-135`). No code generation step and no cgo: the module has no `go:generate`
 directive and no `import "C"`; SQLite is `modernc.org/sqlite` (`db/sqlite/sqlite.go:29`), pure Go.
 
-`cargo phgo generate` (`crates/cargo-phgo`) takes `cargo phrust generate`'s inputs and options
+`cargo cognate-go generate` (`crates/cargo-cognate-go`) takes `cargo cognate generate`'s inputs and options
 (`--php-facts --audit --database/--schema/--pg-schema --out --name --decisions --diff`) plus
-`--phgo-path`. It runs Phrust's `load` and `analyze` (E1), renders the analysis with
-`phgo_gen::LaravelGo02` (a `phrust_gen::target::Target`, id `laravel-go-0.2`), adds the target's
-own gaps and review entries to the report (`phgo_gen::notes`), and writes with `phrust_gen::write`
-(`phrust/report.json`, `phrust/schema.json`, `phrust/review.json`), so the report has Phrust's
+`--cognate-go-path`. It runs Phrust's `load` and `analyze` (E1), renders the analysis with
+`cognate_go_gen::LaravelGo02` (a `cognate_gen::target::Target`, id `laravel-go-0.2`), adds the target's
+own gaps and review entries to the report (`cognate_go_gen::notes`), and writes with `cognate_gen::write`
+(`cognate/report.json`, `cognate/schema.json`, `cognate/review.json`), so the report has Phrust's
 format and Phrust's tools read it.
 
-Below, `templates/..` is `crates/phgo-gen/templates/laravel-go-0.2/..` and `golden/<app>/..` is
-`crates/phgo-gen/tests/golden/<app>/..`.
+Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go-0.2/..` and `golden/<app>/..` is
+`crates/cognate-go-gen/tests/golden/<app>/..`.
 
 | Path | What |
 |---|---|
-| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.2.0`; with the bridge and `--phgo-path`, `require github.com/brf-tech/phgo/go v0.0.0` and a `replace` |
+| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.2.0`; with the bridge and `--cognate-go-path`, `require github.com/brf-tech/cognate-laravel/go v0.0.0` and a `replace` |
 | `go.sum` | the pinned module set (a template, checked once against sum.golang.org; builds run with `GOFLAGS=-mod=readonly`) |
 | `main.go` | `laravel.Run(bootstrap.Options())` (`command.go:31-64`) |
 | `bootstrap/app.go` | `Options()`: routes, the IR's driver, `migrations.All`, `models.Morphs`, `Configure`, the middleware stacks, `Errors.Render = php.Render`; the replay shim's act-as loader |
@@ -236,16 +236,16 @@ Below, `templates/..` is `crates/phgo-gen/templates/laravel-go-0.2/..` and `gold
 | `database/migrations/migrations.go` | the base schema as the live DDL |
 | `resources/{views,errors}/*.tmpl`, `resources/resources.go` | converted Blade views, embedded |
 | `php/*.go` | the PHP-behaviour runtime for handlers (templates, not per app); `php/error_callbacks.go` is generated ([below](#the-apps-withexceptions-callbacks-error_ir)) |
-| `phrust/php/phrust-bridge.php` | the PHP side's bridge config, `phrust_gen::bridge_php::php_config` (the file the Rust target writes) |
-| `phrust/phrust-diff.toml` | `clock = "recorded"` |
+| `cognate/php/cognate-bridge.php` | the PHP side's bridge config, `cognate_gen::bridge_php::php_config` (the file the Rust target writes) |
+| `cognate/cognate-diff.toml` | `clock = "recorded"` |
 
 ## IR → Laravel Go
 
-Each row: the IR (Phrust `crates/phrust-gen/src/ir.rs`, `body.rs`), the Laravel Go v0.2.0 API it
+Each row: the IR (Phrust `crates/cognate-gen/src/ir.rs`, `body.rs`), the Laravel Go v0.2.0 API it
 becomes, and what the generated code does where PHP and Laravel Go differ in something the
 differential test sees (status, `content-type`, `location`, `content-disposition`,
 `www-authenticate`, `set-cookie`, the body, per-table database changes; Phrust
-`crates/phrust-diff/src/config.rs:63-68`). The last column compares with the Rust target.
+`crates/cognate-diff/src/config.rs:63-68`). The last column compares with the Rust target.
 
 ### App, configuration, database
 
@@ -296,7 +296,7 @@ differential test sees (status, `content-type`, `location`, `content-disposition
 | `ErrorPages`, Blade views | `html/template` only (`internal/viewset/viewset.go:1-3`); `errors.404`/`4xx`/`5xx` views get `web.ErrorPage` (`web/view.go:251-286`) | `html/template` escapes `"` as `&#34;` and `'` as `&#39;`, Blade as `&quot;` and `&#039;`; no raw output without `template.HTML`: converted Blade views render with `text/template` and generated PHP escaping functions, served with `web.HTML` | Rust: MiniJinja + PHP filters |
 | `Lang` | none (no translator, no locale: a search for `translat\|locali[sz]\|trans_choice\|i18n` finds only unrelated hits; validation messages are a fixed English map, `validation/messages.go:123`) | (a): the generated translator (Laravel's `Translator` rules), as in Rust | same |
 | `Health` | `Routes.Health` (`laravel.go:354-382`) | PHP's `/up` page is generated | same |
-| replay shim | global middleware, prepended | `X-Phrust-Now`: Laravel Go's clock is one per application and only tests can stop it (`internal/scope/clock.go:9-38`, `laraveltest/clock.go:18-63`): the generated clock is a per-request `context.Context` value. `X-Phrust-Http-Fakes`: a per-request `http.RoundTripper` through `httpclient.Transport` (`httpclient/application.go:222`). `X-Phrust-Reconnect`: Laravel Go has no reconnect (`db/postgres/postgres.go:157-191` only classifies errors): the shim drains the idle pool through `DB.Pool()` (`db/db.go:453`) | Rust: task-local values; the same limit on the framework's own clock |
+| replay shim | global middleware, prepended | `X-Cognate-Replay-Now`: Laravel Go's clock is one per application and only tests can stop it (`internal/scope/clock.go:9-38`, `laraveltest/clock.go:18-63`): the generated clock is a per-request `context.Context` value. `X-Cognate-Replay-Http-Fakes`: a per-request `http.RoundTripper` through `httpclient.Transport` (`httpclient/application.go:222`). `X-Cognate-Replay-Reconnect`: Laravel Go has no reconnect (`db/postgres/postgres.go:157-191` only classifies errors): the shim drains the idle pool through `DB.Pool()` (`db/db.go:453`) | Rust: task-local values; the same limit on the framework's own clock |
 
 ### Sessions, auth and the bridge
 
@@ -359,7 +359,7 @@ with its source, what PHP does, and what the generated code does instead.
 | `First` returns `*db.NotFoundError` (`model/query.go:574-588`) | `first()` returns null | `php.First` |
 | no app time zone (`docs/time.md:52`) | `config('app.timezone')` | `php.Zone`, set in `configure` |
 | `Options()` runs before `.env` is read (`command.go:43`, `laravel.go:891-921`) | `config/*.php` read `env()` at boot | env-dependent settings are read in `Configure` |
-| configuration is a fixed, typed struct read from the environment (`config/config.go:36`, `FromEnv` `config/config.go:279`) | `config('section.key')` of the app's own `config/*.php` | `phprt/config_app.go` from Phrust's `php_config` (the app's values, `env()` kept as `phprt.Env`), read by `phprt.Config` (`templates/phprt/config.go:54`); a replay's X-Phrust-Config overrides per request |
+| configuration is a fixed, typed struct read from the environment (`config/config.go:36`, `FromEnv` `config/config.go:279`) | `config('section.key')` of the app's own `config/*.php` | `phprt/config_app.go` from Phrust's `php_config` (the app's values, `env()` kept as `phprt.Env`), read by `phprt.Config` (`templates/phprt/config.go:54`); a replay's X-Cognate-Replay-Config overrides per request |
 | request attributes: none; a `web.Request` carries a context (`web/request.go:164-168`) | `$request->attributes->set/get/has` | `php.SetAttribute` returns the request with them in its context; the middleware passes it to `next` |
 | connections are configured once (`config/database.go:26-27`) | stancl/tenancy switches the default connection to the tenant's schema at run time | `bridgeapp.InTenant` (`templates/bridgeapp/tenancy.go:49`): a pool per schema of the default connection with `Init: SET search_path TO "<schema>", public`, bound with `(*db.DB).Context`; the rest of the request is the request it returns (an app function returns it to its caller); `$tenant->run()` is `bridgeapp.RunIn` (`:97`), `tenancy()->central()` and the central connection `php.OnCentral` (`templates/php/models.go:36`) |
 | `r.BearerToken()` takes the text after a leading `Bearer` scheme, any case (`web/request.go:387-397`) | Laravel 13: the text after the last `Bearer ` anywhere in the header, any case (`strripos`), up to a comma | `php.BearerToken` |
@@ -368,27 +368,27 @@ with its source, what PHP does, and what the generated code does instead.
 ## The services and the islands in Go
 
 `services/<module>.go` (package `services`) prints Phrust's typed services tree
-(`phrust_gen::php_ir`) over `app/phprt`, PHP's value semantics under the names of Phrust's
+(`cognate_gen::php_ir`) over `app/phprt`, PHP's value semantics under the names of Phrust's
 `php_rt` (`RtFn::name`). A handler calls a service's method, and runs an island (php_ir inside a
 handler), inside `phprt.CatchIn(r, ..)`. Paths: `templates/..` is
-`crates/phgo-gen/templates/laravel-go-0.2/..`, `golden/<app>/..` is
-`crates/phgo-gen/tests/golden/<app>/..`.
+`crates/cognate-go-gen/templates/laravel-go-0.2/..`, `golden/<app>/..` is
+`crates/cognate-go-gen/tests/golden/<app>/..`.
 
 | php_ir | Go |
 |---|---|
-| a class | a struct; an object is `*Class` everywhere (fields, locals, parameters); `Owned`/`Cloned` (PHP's value copy) is `PhgoClone()`, a shallow copy that clones nested objects |
+| a class | a struct; an object is `*Class` everywhere (fields, locals, parameters); `Owned`/`Cloned` (PHP's value copy) is `CognateGoClone()`, a shallow copy that clones nested objects |
 | an interface | a Go interface whose methods are `I_<name>`; each implementing class gets `I_<name>` calling its own method with the interface's parameter names (`golden/services-app/services/services_tally.go`, `I_step`) |
 | an enum | `type E int` with its cases `E_Case`, `CaseName()`, `Value()`, `E_TryFrom`/`E_From`, `E_Cases()` |
 | a property | `F_<name>` (exported: an island in `package handlers` reads it; never a method's name) |
 | `new C(..)`, `C::m()`, `C::K` | `NewC(..)`, `C_M(..)`, `C_K` (a computed array constant `C_ConstK()`) |
-| the providers' singleton | `C_PhrustBooted()` |
+| the providers' singleton | `C_CognateBooted()` |
 | `?T` | a pointer (`*int64`, ...); an object or an interface is nil for null |
 | an island's result of `?C` (php_ir `Opt(Obj)`, body `Ty::Opt(Ty::Obj)`) | the services' value as it is: `*services.C` (an interface: `services.I`), nil for null, through `phprt.CatchIn`; the body holds it with the same Go type as a `C`, so narrowing it (`if ($x === null) abort(..)`, `abort_if`, `match`, `??`) is a plain copy of the pointer, never a dereference, and it is passed to app functions as it is |
 | an object or a nullable one as a condition | `x != nil` (PHP's objects are true; `php.Truthy` would call a nil pointer in an interface true); an object never goes into a JSON value (`json_encode` reads public properties, the encoder reads Go fields: fails closed) |
 | PHP's untyped value | `phprt.Value` (`any`): nil, bool, int64, float64, string, `*phprt.Array`, an object |
 | an array | `*phprt.Array`: ordered keys (int64 or string, normalized as PHP does), PHP's next integer key kept across `unset()`; never changed once built, a write (`SetPath`, `Unset`, `Append`) builds a new one |
 | `?:`, `match`, `??`, `?->`, `$i++` in an expression, `throw` as an expression | a function literal called in place (IIFE), so PHP's order and laziness hold |
-| `$a ?: $b` whose left side isn't a plain read (`Elvis`/`Bound`, Phrust F1) | an IIFE that holds the left side once in a variable (`var phgoE2 int64 = this.Pass()`), tests it, returns it or `$b` (`golden/services-app/services/services_tally.go`, `PassOr`, `Label`) |
+| `$a ?: $b` whose left side isn't a plain read (`Elvis`/`Bound`, Phrust F1) | an IIFE that holds the left side once in a variable (`var cognate_goE2 int64 = this.Pass()`), tests it, returns it or `$b` (`golden/services-app/services/services_tally.go`, `PassOr`, `Label`) |
 | falling off a method's end (`Block.fall_off`, Phrust F2) | `FallOff::Nothing`: nothing (a constructor returns `this`); `FallOff::Null`: `return nil`; `FallOff::TypeError(msg)`: `panic(phprt.Thrown("TypeError", msg))` with PHP's message, for every declared return type, `?int` and `mixed` included (`services_tally.go`, `UpTo`, `MaybeUpTo`, `Loose`) |
 | an element write that reads the array it writes (`Expr::touches`) | nothing special: the value is computed before `phprt.SetPath` builds the new array |
 
@@ -421,7 +421,7 @@ throw 9.3 ns/op, 0 allocations (the deferred recover); `phprt.Catch` of a throw 
 allocation (128 B); an error returned instead 17.3 ns/op. A throw costs about 0.5 µs more than
 an error return; a call that doesn't throw costs about 9 ns more than a plain call.
 
-A construct the generator doesn't translate raises `Phrust\NotTranslated`. Its class chain is
+A construct the generator doesn't translate raises `Cognate\NotTranslated`. Its class chain is
 only itself, so no `catch (Exception)` or `catch (Throwable)` of the app's takes it, and it
 answers 501 wherever it ends a request, without the app's render callbacks
 (`templates/php/errors.go`, `NotTranslatedClass`). A gap therefore never turns into a 500 or
@@ -477,10 +477,10 @@ Golden: `golden/errors-app/php/error_callbacks.go`.
 An app that forwards prefixes to PHP (`http_forward`) gets `bridgeapp/bridge.go`:
 `bridge.New(bridge.ConfigFrom(env), APP_KEY)` in `Configure`, `Client.ForwardRoutes` on the
 bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwarded path
-(`php.Replay.Forward`). go.mod requires `github.com/brf-tech/phgo/go` with a `replace` from
-`--phgo-path`. `.env.example` carries PHRUST_BRIDGE_URL and PHRUST_BRIDGE_FORWARD (Livewire's
+(`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` with a `replace` from
+`--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
 endpoint prefix as `{livewire}`). An act-as on a guard only PHP logs users in to is passed on
-(`php.BridgedActAs`). `phrust/php/phrust-bridge.php` is `bridge_php::php_config`'s.
+(`php.BridgedActAs`). `cognate/php/cognate-bridge.php` is `bridge_php::php_config`'s.
 
 Tenants (`tenant_context`): `tenancy()->initialize($tenant)` (in a translated middleware, a
 handler or an app function) is `bridgeapp.InTenant(r, key)`: `Client.ResolveContext(r, "tenant",
@@ -491,7 +491,7 @@ request `InTenant` returns. PHP keeps the tenant for the rest of the request (st
 `Tenancy` is one per request), so the caller of an app function that started one goes on in
 it: such a function, and every function that calls one, returns the request first
 (`App<Name>(r, ..) (*web.Request, T, error)`) and its caller goes on with it (`r = <returned>`).
-Which functions do is Phrust's `AppFn.tenant` (F7), and each call of one carries
+Which functions do is Phrust's `AppFn.tenant`, and each call of one carries
 `AppE::Call.tenant`; the Go target checks that the call's mark, the function's mark and the body
 it rendered agree, and fails closed where they don't. Phrust's rules allow `initialize()` only in
 a function that returns a response, and the rest of that function's body always ends with one. A
@@ -506,7 +506,7 @@ other callback (`DB::transaction()`, `tenancy()->central()`, a collection's) or 
 fails closed. A call of a function that may start a tenant is rendered only as the whole value
 of a statement of a handler's or a function's own block, outside a middleware and before the
 body's own `initialize()`; the calls in a statement are counted with Phrust's typed walk
-(`phrust_gen::body::walk::tenant_calls`) at any depth, and anywhere else (a nested block, a loop,
+(`cognate_gen::body::walk::tenant_calls`) at any depth, and anywhere else (a nested block, a loop,
 a closure, a `try`, a larger expression) it fails closed with "a call of a method that starts a
 tenant, where the code after it can't go on in the tenant". These are Phrust F7's rules, so both
 targets fail closed in the same places; the Rust target carries the tenant with `keep_tenant`
@@ -541,8 +541,8 @@ handler, `phprt.NotTranslated` in a service, `php.FailClosed` in a middleware) f
 
 Same method as Phrust's kit (Phrust `docs/compat.md`): each framework produces values with its
 own code, the other consumes them, and every result is pinned by a test, compatible or not. The
-PHP side is Phrust's, used as it is from this repository (`PHGO_PHRUST_DIR` can name another checkout):
-its harness `compat/php/phrust-compat.php`, its PHP fixtures `compat/fixtures/php` (Laravel PHP
+PHP side is Phrust's, used as it is from this repository (`COGNATE_FIXTURES_DIR` can name another checkout):
+its harness `compat/php/cognate-compat.php`, its PHP fixtures `compat/fixtures/php` (Laravel PHP
 13.45.0 on PHP 8.4.22) and its test-only keys `compat/keys.json`.
 
 - **Laravel PHP produces, Laravel Go consumes.** The tests of `go/compat` open Phrust's PHP
@@ -601,12 +601,12 @@ cd go
 go test -count=1 ./compat/...                                          # PHP -> Go, and Go -> Go round trip
 go run ./compat/cmd/generate ../compat/fixtures/go
 cd ..
-PHRUST_COMPAT_AUTOLOAD=<vendor>/autoload.php php compat/php/verify-go.php  # Go -> PHP
+COGNATE_COMPAT_AUTOLOAD=<vendor>/autoload.php php compat/php/verify-go.php  # Go -> PHP
 ```
 
-- The PHP side is this repository's; another checkout named by `PHGO_PHRUST_DIR` needs the includable harness (PR #23).
+- The PHP side is this repository's; another checkout named by `COGNATE_FIXTURES_DIR` needs the includable harness (PR #23).
 - `<vendor>` is Phrust's `compat/php/composer.json` installed with the PHP that runs the check (Phrust lesson #2).
-- The PHP → Go tests skip only when no checkout is found (neither this repository nor `PHGO_PHRUST_DIR`); the kit's runner fails on any skip.
+- The PHP → Go tests skip only when no checkout is found (neither this repository nor `COGNATE_FIXTURES_DIR`); the kit's runner fails on any skip.
 - The committed `compat/fixtures/go` comes from Laravel Go v0.2.0 on go1.27.4.
 
 ### Measured runs
@@ -625,15 +625,15 @@ PHRUST_COMPAT_AUTOLOAD=<vendor>/autoload.php php compat/php/verify-go.php  # Go 
 
 ## The bridge's Go client
 
-`go/bridge` (module `github.com/brf-tech/phgo/go`) is a client of `phrust.bridge/1`, written from
-Phrust's `docs/bridge.md` ("Protocol `phrust.bridge/1`") and configured by the same
-`PHRUST_BRIDGE_*` variables as the Rust client (`bridge.ConfigFrom(config.ReadEnv("."))`). The PHP
+`go/bridge` (module `github.com/brf-tech/cognate-laravel/go`) is a client of `cognate.bridge/1`, written from
+Phrust's `docs/bridge.md` ("Protocol `cognate.bridge/1`") and configured by the same
+`COGNATE_BRIDGE_*` variables as the Rust client (`bridge.ConfigFrom(config.ReadEnv("."))`). The PHP
 side is Phrust's Composer package as it is.
 
 | Piece | Go API | Notes |
 |---|---|---|
 | Signing | `DeriveKey`, `DeriveKeyFor`, `PeerKey`, `PeerContext`, `SigningKey.Sign/Verify`, `RequestPayload`, `ResponsePayload`, `ForwardPayload`, `ForwardResponsePayload`, `DownloadPayload`, `CallbackPayload`, `CallbackResponsePayload`, `EncodeHeader`, `NewNonce` | constant-time compare (`hmac.Equal`); the key never prints (`String`/`GoString` redact it); checked against Phrust's shared vectors file (E3) |
-| Transport | `New(Config, appKey)`, TCP (`http://host:port[/base]`) and Unix sockets (`unix:///path.sock`, `PHRUST_BRIDGE_HOST`), keep-alive pool (`PHRUST_BRIDGE_POOL`, idle timeout), per-attempt timeout, `MaxConcurrency` slots with `QueueTimeout`, retries of idempotent calls only (100 ms doubling to 1 s, a new nonce each time), `MaxResponse` | no proxy from the environment, no transparent gzip, no redirects followed, HTTP/1.1 only |
+| Transport | `New(Config, appKey)`, TCP (`http://host:port[/base]`) and Unix sockets (`unix:///path.sock`, `COGNATE_BRIDGE_HOST`), keep-alive pool (`COGNATE_BRIDGE_POOL`, idle timeout), per-attempt timeout, `MaxConcurrency` slots with `QueueTimeout`, retries of idempotent calls only (100 ms doubling to 1 s, a new nonce each time), `MaxResponse` | no proxy from the environment, no transparent gzip, no redirects followed, HTTP/1.1 only |
 | Errors | `*PhpError{Status, Code, Message, Exception, ExceptionChain, TraceID, Details}`, `*TransportError`, `*TimeoutError{After, Queued}`, `*InvalidResponseError`, `*ConfigError`, `*RefusedError{Status}`, `*LoopError`; `IsTransient`, `Code`, `Status` | each renders through `web.Fail` (`StatusCode()`, Laravel Go `web/error.go:283-305`) as 502, except a PHP method that threw (`application_error`), which is 500 as if it had thrown in the Go app ([bridge-peers.md](bridge-peers.md#decided), decision 3); `RefusedError` with its own status, `LoopError` 508 |
 | Calls | `Call`, `CallAs[T]` (a generic method, Go 1.27), `Replayed` (with `Idempotent-Replayed`), `CallOptions{Idempotent, IdempotencyKey, Schema, Timeout, Context, ActingAs}`, `Model(alias, id)`, `As(user)`, `AsID(guard, id)` | an adapter call (`adapter_call`) is a call of the adapter's service |
 | PHP side | `Health`, `Schema`, `Check(Expect)` (protocol, digest, timeout under `max_execution_time`, distinct session cookies) | |
@@ -662,15 +662,15 @@ on the bare router (`laravel.Routes.Bare`, `laravel.go:367-370`). Why each choic
   calls the handler.
 - The route has no body limit of Laravel Go's (default 2 MiB for bodies, 16 MiB for multipart,
   `web/kernel.go:293-302`, removed with `web.NoLimit`, `web/request.go:136`, `routing/limits.go:20-25`) and no route timeout
-  (default 30 s, `routing/limits.go:13`): `PHRUST_BRIDGE_FORWARD_MAX_BODY` and the time to PHP's
-  headers (`PHRUST_BRIDGE_TIMEOUT`) apply; the body streams without a limit, as in Rust.
+  (default 30 s, `routing/limits.go:13`): `COGNATE_BRIDGE_FORWARD_MAX_BODY` and the time to PHP's
+  headers (`COGNATE_BRIDGE_TIMEOUT`) apply; the body streams without a limit, as in Rust.
 - The target is `RequestURI`, the browser's bytes: Laravel Go's kernel trims trailing slashes from
   `URL.Path` before routing (`web/kernel.go:328-347`), and the target keeps them. The request line
   to PHP is written with `URL.Opaque`, so Go never re-encodes it.
 - The global stack still runs before routing (`laravel.go:1000-1009`): `SpoofMethods` turns a
   `POST` with `_method`/`X-HTTP-Method-Override` into `PUT`/`PATCH`/`DELETE`
   (`middleware/spoofing.go:32-51`), and the forward is sent and signed with that method. Since
-  Phrust #25 (F6), PHP's `ForwardedRequests` verifies with `getRealMethod()`, the method the
+  Phrust #25, PHP's `ForwardedRequests` verifies with `getRealMethod()`, the method the
   request was sent with, so it verifies, and Laravel's override still routes it. `SecurityHeaders` adds `X-Frame-Options:
   SAMEORIGIN` and `X-Content-Type-Options: nosniff` to a forwarded answer that has none
   (`middleware/security.go`), and the kernel adds `X-Request-Id`: PHP's own answer doesn't carry
@@ -695,7 +695,7 @@ net/http details the client handles:
 | | Result |
 |---|---|
 | `go test ./bridge`: a stand-in PHP side over TCP and a Unix socket (signatures, PHP errors, unsigned and forged answers, timeouts, concurrency and the queue, retries, the response limit, the pool, cookie forwarding, session writes, contexts, forward streaming with a 20 MiB answer past a 1 MiB call limit, chunked bodies, every `Set-Cookie`, refusals) and a real `laravel.New` app with Laravel's default stacks | 43 passed, 0 failed, 0 skipped (br-test3); `gofmt -l` none, `go vet ./...` ok |
-| shared vectors, read from `php/tests/fixtures/bridge-vectors.json` (this repository's, or `PHGO_PHRUST_DIR`'s) | key derivation, request, response, forward envelope and signature, forward answer, download, callback, callback answer: all equal (3 tests of the 43) |
+| shared vectors, read from `php/tests/fixtures/bridge-vectors.json` (this repository's, or `COGNATE_FIXTURES_DIR`'s) | key derivation, request, response, forward envelope and signature, forward answer, download, callback, callback answer: all equal (3 tests of the 43) |
 | e2e: Phrust's `examples/medialibrary/php` at 0f087e1 under `php artisan serve` on 127.0.0.1 (PHP 8.4.28, Laravel 13.45.0, 4 workers), the Go client in a `laravel.New` app | 16 passed, 0 failed, 0 skipped (10 tests, 6 subtests; br-e2e-2) |
 | call p50 / p99 (`diagnostics.ping`) | 16.11 / 25.30 ms |
 | forward p50 / p99 (`GET /panel/whoami` through the Go app) | 15.19 / 27.10 ms |
@@ -719,14 +719,14 @@ message, `not_exposed`, `http_error` 409, `invalid_arguments`; an `Idempotency-K
 `forbidden`), as a guest (401 `unauthenticated`), as a missing user (`acting_as_not_found`),
 `account.whoami` with and without `acting_as`; the generated adapter (`medialibrary.addMedia` with
 an `inbox_file`, `mediaCount`, a name out of the inbox refused), the adapters written by `cargo
-phrust bridge adapters` from 0f087e1 (`--check` clean, then written: identical); a timeout
+cognate bridge adapters` from 0f087e1 (`--check` clean, then written: identical); a timeout
 (300 ms against a 1.5 s method); a tenant resolved by domain, calls in it and outside it, a
 forward in the tenant the Go app resolved from the host (and an unknown host, 404); forwards:
-`/panel/whoami` (the client's address, query, host; no `X-Phrust-*` either way), a path outside
+`/panel/whoami` (the client's address, query, host; no `X-Cognate-*` either way), a path outside
 the prefixes (404), a redirect with all three `Set-Cookie` (PHP-encrypted `example_seen` decrypted
 by Laravel Go's `cookie.Decrypt`), `304`, `HEAD`, a redirect to the login page, the 32 MiB
 download, a 3 MiB body past Laravel Go's 2 MiB limit (reaches PHP: 405), 9 MiB over
-`PHRUST_BRIDGE_FORWARD_MAX_BODY` (413 from Go), dot segments (400 from Go); Livewire: the
+`COGNATE_BRIDGE_FORWARD_MAX_BODY` (413 from Go), dot segments (400 from Go); Livewire: the
 component page, its script (and `304`), an update with the session's CSRF token (count 1) and a
 forged one (419), a multipart upload with the token (plain and chunked: name, size, SHA-256,
 field) and without it (419); session writes: an unlisted key (403 `session_key_not_allowed`), a
@@ -752,11 +752,11 @@ a Unix-socket PHP server (FrankenPHP isn't in the image; Unix sockets are covere
 4. Laravel Go: `SecurityHeaders` and the kernel add `X-Frame-Options`, `X-Content-Type-Options`
    and `X-Request-Id` to a forwarded answer (`middleware/security.go`, `web/kernel.go`); PHP
    didn't send them. Kept: they are the Go app's front-door policy.
-5. **Phrust (not Laravel Go), fixed in Phrust #25 (F6):** `ForwardedRequests` verified the forward
+5. **Phrust (not Laravel Go), fixed in Phrust #25:** `ForwardedRequests` verified the forward
    signature with `$request->getMethod()` (`php/src/Bridge/Http/ForwardedRequests.php:70` before
    the fix), which applies `_method` and `X-HTTP-Method-Override` to a `POST`. A forwarded `POST`
    form with `_method=PATCH`, signed with its own method (`POST`, as the Rust client signs the
-   request it forwards, `crates/phrust/src/forward.rs:235`), was refused with an unsigned 401
+   request it forwards, `crates/cognate/src/forward.rs:235`), was refused with an unsigned 401
    (measured: e2e "the same form forwarded as a POST", br-e2e-2). It now verifies with
    `getRealMethod()` and Laravel still routes the request as `PATCH` (Phrust's ForwardTest; the Go
    e2e case now gets PHP's signed answer from the `PATCH` route, br-f6-e2e2).
@@ -769,10 +769,10 @@ a Unix-socket PHP server (FrankenPHP isn't in the image; Unix sockets are covere
   on these inputs exactly (routes 103 complete, methods 321/362, expressions 7742/9529 for
   pilot 1), so both targets render the same IR. (A first Go round ran on an older facts file by
   mistake; it was discarded, and the scripts now print the command line they generate with.)
-- **Generation:** `cargo phgo generate` renders the whole IR. A unit the Go target can't express
+- **Generation:** `cargo cognate-go generate` renders the whole IR. A unit the Go target can't express
   yet answers 501 from its first gap (as Phrust's guard prefixes do), and the report says why:
   a Phrust-level gap (the same in both targets) or a `not_yet` gap of the Go target.
-- **Judging:** `cargo phrust diff` from Phrust v0.12, the Go app as the candidate URL, the same
+- **Judging:** `cargo cognate diff` from Phrust v0.12, the Go app as the candidate URL, the same
   configuration as v0.12's Rust candidate (`clock = "recorded"`, the PHP copy and its replay
   marker, PostgreSQL, `pgclean` between measurements, one pilot chain at a time). Categories
   reported apart, per recording, side by side with v0.12: success-path PASS, error-path PASS
@@ -798,7 +798,7 @@ seats were running, so load is recorded rather than controlled).
 
 ## Results
 
-Measured on 2026-12-05: the Laravel Go target as of this commit (phrust-gen at Phrust `0bffa9c`)
+Measured on 2026-12-05: the Laravel Go target as of this commit (cognate-gen at Phrust `0bffa9c`)
 against Phrust v0.12's Rust target (`0f087e1`), both pilots, the same inputs and recordings
 (build machine chains pilot-go16 and pilot-go17 for Go; v0.12's own runs for Rust).
 
@@ -812,7 +812,7 @@ Rust rebuild in about the same time.
 
 ### Translated counts
 
-From each generated `phrust/report.json`. Methods and expressions are Phrust's own counts of
+From each generated `cognate/report.json`. Methods and expressions are Phrust's own counts of
 what its rules translate, the same for every target; the units and the target gaps are what each
 target renders of them.
 
@@ -872,7 +872,7 @@ Pilot 2's FAILs are the storage (4) and health (2) handlers.
 | binary, release build (Go `-trimpath -s -w`; Rust `--release`, not stripped) | 37.2 MB | 55.1 MB | 36.5 MB | 44.6 MB |
 
 Go's runtime templates are about 8,250 lines in every app (`php/` for the handlers, `phprt/` for
-the services); Rust's runtime is the separate `phrust` crate, not counted. Go renders fewer units
+the services); Rust's runtime is the separate `cognate` crate, not counted. Go renders fewer units
 (above), so the sizes compare targets at different coverage: they are not a like-for-like measure
 of verbosity.
 
@@ -986,9 +986,9 @@ of the same converter, and it is not yet the better first target.
    laravel-rust's move from 0.1.4 to 0.1.5 during the pilots changed no API the generator writes,
    where Laravel Go's v0.1 to v0.2 did, within two days.
 2. **Merge Phgo into Phrust as a second target**, now that the IR is target-neutral (R1-R2c) and
-   the Go target consumes it through E1 alone: `crates/phgo-gen` becomes
-   `phrust-gen/src/target/laravel_go_0_2.rs` with its templates, `cargo phgo generate` a
-   `--target laravel-go-0.2` of `cargo phrust generate`, and `go/` (the bridge client and the
+   the Go target consumes it through E1 alone: `crates/cognate-go-gen` becomes
+   `cognate-gen/src/target/laravel_go_0_2.rs` with its templates, `cargo cognate-go generate` a
+   `--target laravel-go-0.2` of `cargo cognate generate`, and `go/` (the bridge client and the
    kit's Go side) sits next to Phrust's PHP package (the layout above is already mapped). Pin
    one Laravel Go release per target file and move it only on purpose.
 3. **If Go parity is wanted, the next round is known:** the four constructs behind 50 of pilot

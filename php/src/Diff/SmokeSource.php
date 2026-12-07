@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 /**
  * Where a route action looks a plain route parameter up (smoke.php): `{id}` passed to

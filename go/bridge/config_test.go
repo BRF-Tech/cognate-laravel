@@ -14,21 +14,21 @@ func TestTheEnvironmentOverridesTheDefaults(t *testing.T) {
 	}
 
 	cfg := ConfigFrom(config.NewEnv(map[string]string{
-		"PHRUST_BRIDGE_URL":                     "http://127.0.0.1:8000",
-		"PHRUST_BRIDGE_PREFIX":                  "/bridge/",
-		"PHRUST_BRIDGE_HOST":                    "php.internal",
-		"PHRUST_BRIDGE_TIMEOUT":                 "2.5",
-		"PHRUST_BRIDGE_QUEUE_TIMEOUT":           "nonsense",
-		"PHRUST_BRIDGE_MAX_CONCURRENCY":         "0",
-		"PHRUST_BRIDGE_RETRIES":                 "0",
-		"PHRUST_BRIDGE_MAX_RESPONSE":            "1024",
-		"PHRUST_BRIDGE_SESSION_COOKIE":          "php_session",
-		"PHRUST_BRIDGE_GUARD":                   "admin",
-		"PHRUST_BRIDGE_POOL":                    "false",
-		"PHRUST_BRIDGE_POOL_IDLE_TIMEOUT":       "3",
-		"PHRUST_BRIDGE_FORWARD":                 "/admin/, livewire,,/a/../b, /$, /x{y}",
-		"PHRUST_BRIDGE_FORWARD_MAX_BODY":        "4096",
-		"PHRUST_BRIDGE_FORWARD_MAX_CONCURRENCY": "4",
+		"COGNATE_BRIDGE_URL":                     "http://127.0.0.1:8000",
+		"COGNATE_BRIDGE_PREFIX":                  "/bridge/",
+		"COGNATE_BRIDGE_HOST":                    "php.internal",
+		"COGNATE_BRIDGE_TIMEOUT":                 "2.5",
+		"COGNATE_BRIDGE_QUEUE_TIMEOUT":           "nonsense",
+		"COGNATE_BRIDGE_MAX_CONCURRENCY":         "0",
+		"COGNATE_BRIDGE_RETRIES":                 "0",
+		"COGNATE_BRIDGE_MAX_RESPONSE":            "1024",
+		"COGNATE_BRIDGE_SESSION_COOKIE":          "php_session",
+		"COGNATE_BRIDGE_GUARD":                   "admin",
+		"COGNATE_BRIDGE_POOL":                    "false",
+		"COGNATE_BRIDGE_POOL_IDLE_TIMEOUT":       "3",
+		"COGNATE_BRIDGE_FORWARD":                 "/admin/, livewire,,/a/../b, /$, /x{y}",
+		"COGNATE_BRIDGE_FORWARD_MAX_BODY":        "4096",
+		"COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY": "4",
 	}))
 
 	want := Config{
@@ -56,7 +56,7 @@ func TestTheEnvironmentOverridesTheDefaults(t *testing.T) {
 func TestTheLivewireTokenIsExpandedWithTheAppKey(t *testing.T) {
 	cfg := ConfigFrom(config.NewEnv(map[string]string{
 		"APP_KEY":               testAppKey,
-		"PHRUST_BRIDGE_FORWARD": "/panel,{livewire}",
+		"COGNATE_BRIDGE_FORWARD": "/panel,{livewire}",
 	}))
 
 	want := []string{"/panel", Livewire(testAppKey)}

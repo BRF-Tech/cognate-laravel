@@ -5,8 +5,8 @@ implementations against:
 
 | File | Read by |
 |---|---|
-| `php/tests/fixtures/bridge-vectors.json` | `examples/medialibrary/php/tests/Feature/SignerVectorTest.php`, `crates/phrust/src/protocol.rs`, `go/bridge/protocol_test.go` |
-| `php/tests/fixtures/connector-vectors.json` | `examples/medialibrary/php/tests/Feature/ConnectorVectorTest.php`, `crates/phrust-gen/src/connector.rs`, `crates/phrust/src/protocol.rs`, `go/connector/vectors_test.go` |
+| `php/tests/fixtures/bridge-vectors.json` | `examples/medialibrary/php/tests/Feature/SignerVectorTest.php`, `crates/cognate/src/protocol.rs`, `go/bridge/protocol_test.go` |
+| `php/tests/fixtures/connector-vectors.json` | `examples/medialibrary/php/tests/Feature/ConnectorVectorTest.php`, `crates/cognate-gen/src/connector.rs`, `crates/cognate/src/protocol.rs`, `go/connector/vectors_test.go` |
 
 ## Why it is separate
 
@@ -20,15 +20,15 @@ the nonce `00112233445566778899aabbccddeeff`, the timestamp `1764669600`.
 
 ## What the files hold
 
-`bridge-vectors.json` (protocol `phrust.bridge/1`):
+`bridge-vectors.json` (protocol `cognate.bridge/1`):
 
-- `app_key`, `derived_key` (HMAC-SHA256 of `phrust-bridge/v1` under the key bytes), `nonce`,
+- `app_key`, `derived_key` (HMAC-SHA256 of `cognate-bridge/v1` under the key bytes), `nonce`,
   `timestamp`;
 - `request`, `response`, `forward` (with its envelope as canonical JSON and as base64url),
   `forward_response`, `download` (with its metadata header), `callback`, `callback_response`: each
   message's inputs and its signature under the derived key;
 - `peer`: the keys of the `laravel-go` and `laravel-rust` audiences (HMAC-SHA256 of
-  `phrust-bridge/v1/peer/<audience>`) and, under each, the signatures of the same messages plus a
+  `cognate-bridge/v1/peer/<audience>`) and, under each, the signatures of the same messages plus a
   call body with a scope, as a Rust or Go host receives it.
 
 `connector-vectors.json`:
@@ -55,12 +55,12 @@ python3 tools/vectors/generate.py --write    # write them
 
 It also writes the copy of the connector vectors' signing parts (`app_key`,
 `directive.route_mismatch`, `route_header`) into the tests of the generated apps' route check
-(`crates/phrust-gen/templates/laravel-rust-0.1/cognate.rs`,
-`crates/phgo-gen/templates/laravel-go-0.2/php/php_test.go`): a generated app can't read Phrust's
+(`crates/cognate-gen/templates/laravel-rust-0.1/route_check.rs`,
+`crates/cognate-go-gen/templates/laravel-go-0.2/php/php_test.go`): a generated app can't read Phrust's
 fixtures, so it signs with its own code, which these copies pin to the same vectors.
 
 A vector changes only when this script changes; read the diff of the JSON before committing it.
-`cargo test` runs the check (`crates/phrust/tests/vectors_generated.rs`), so a file that
+`cargo test` runs the check (`crates/cognate/tests/vectors_generated.rs`), so a file that
 differs from what the script writes fails the workspace tests. The test runs the first of
 `python3` and `python` that is Python 3.8 or later (always with `-I`), and fails when there is
 none.

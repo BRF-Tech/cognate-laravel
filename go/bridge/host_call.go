@@ -29,7 +29,7 @@ type Call struct {
 }
 
 // A PeerUser is the user a call runs as, as the caller resolved it from PHP: the guard, the key
-// and the attributes PHP shares (phrust-bridge.auth.attributes, never $hidden ones).
+// and the attributes PHP shares (cognate-bridge.auth.attributes, never $hidden ones).
 type PeerUser struct {
 	Guard      string
 	ID         json.RawMessage
@@ -154,7 +154,7 @@ func (c *Call) UserAttribute(name string) string {
 		return fmt.Sprint(value)
 	}
 	if c.err == nil {
-		c.err = refusal(http.StatusUnprocessableEntity, "invalid_acting_as", fmt.Sprintf("acting_as.attributes.%s: the user has no such attribute; list it in phrust-bridge.auth.attributes.", name))
+		c.err = refusal(http.StatusUnprocessableEntity, "invalid_acting_as", fmt.Sprintf("acting_as.attributes.%s: the user has no such attribute; list it in cognate-bridge.auth.attributes.", name))
 	}
 
 	return ""

@@ -1,0 +1,810 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "protocol": "cognate.bridge/1",
+    "services": {
+        "account": {
+            "methods": {
+                "renamePost": {
+                    "description": "Rename a post. Only its author may (PostPolicy::update).",
+                    "idempotent": false,
+                    "acting_as": "required",
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "post": {
+                                "$ref": "#/$defs/PostRef"
+                            },
+                            "title": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "post",
+                            "title"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "post",
+                            "title"
+                        ]
+                    },
+                    "returns": {
+                        "type": "string"
+                    }
+                },
+                "whoami": {
+                    "description": "Who the call runs as: the user's ID, or null for a guest.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": false,
+                        "x-cognate-order": []
+                    },
+                    "returns": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "diagnostics": {
+            "methods": {
+                "echo": {
+                    "description": "Return the sample unchanged: a round trip through enums, lists, maps, dates and nulls.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "sample": {
+                                "$ref": "#/$defs/Sample"
+                            }
+                        },
+                        "required": [
+                            "sample"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "sample"
+                        ]
+                    },
+                    "returns": {
+                        "$ref": "#/$defs/Sample"
+                    }
+                },
+                "fail": {
+                    "description": "Throws an exception whose message contains a file path.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": false,
+                        "x-cognate-order": []
+                    },
+                    "returns": {
+                        "type": "null"
+                    }
+                },
+                "increment": {
+                    "description": "Add one to a named counter and return the new value.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "name"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "name"
+                        ]
+                    },
+                    "returns": {
+                        "type": "integer"
+                    }
+                },
+                "ping": {
+                    "description": "Echo a message back.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "message": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "message"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "message"
+                        ]
+                    },
+                    "returns": {
+                        "type": "string"
+                    }
+                },
+                "pingMany": {
+                    "description": "Echo every message back: what a batched call of `ping` would do, for the batching",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "messages": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "required": [
+                            "messages"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "messages"
+                        ]
+                    },
+                    "returns": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "refuse": {
+                    "description": "Answers with an HTTP error, as `abort()` does in a controller.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "status": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "status"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "status"
+                        ]
+                    },
+                    "returns": {
+                        "type": "null"
+                    }
+                },
+                "sleep": {
+                    "description": "Sleep for some milliseconds, then return them.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "milliseconds": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "milliseconds"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "milliseconds"
+                        ]
+                    },
+                    "returns": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "files": {
+            "methods": {
+                "callBack": {
+                    "description": "Calls the Rust app back synchronously from inside this call: refused (re-entry).",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": false,
+                        "x-cognate-order": []
+                    },
+                    "returns": {
+                        "type": "null"
+                    }
+                },
+                "export": {
+                    "description": "A text file of these lines, as a download.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "lines": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "required": [
+                            "name",
+                            "lines"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "name",
+                            "lines"
+                        ]
+                    },
+                    "returns": {
+                        "type": "string",
+                        "contentEncoding": "binary",
+                        "x-cognate-bridge-download": true
+                    }
+                },
+                "inspect": {
+                    "description": "Describe an uploaded file, as PHP sees it.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "file": {
+                                "type": "string",
+                                "contentEncoding": "binary",
+                                "x-cognate-upload": true
+                            },
+                            "label": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "file"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "file",
+                            "label"
+                        ]
+                    },
+                    "returns": {
+                        "$ref": "#/$defs/FileInfo"
+                    }
+                },
+                "report": {
+                    "description": "A CSV a streamed response writes (response()->streamDownload), as a download.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "rows": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "rows"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "rows"
+                        ]
+                    },
+                    "returns": {
+                        "type": "string",
+                        "contentEncoding": "binary",
+                        "x-cognate-bridge-download": true
+                    }
+                }
+            }
+        },
+        "media": {
+            "methods": {
+                "add": {
+                    "description": "Attach a file from the shared inbox to a post.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "post": {
+                                "$ref": "#/$defs/PostRef"
+                            },
+                            "path": {
+                                "type": "string"
+                            },
+                            "collection": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "post",
+                            "path"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "post",
+                            "path",
+                            "collection"
+                        ]
+                    },
+                    "returns": {
+                        "$ref": "#/$defs/MediaDto"
+                    }
+                },
+                "list": {
+                    "description": "The media of a post, oldest first.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "post": {
+                                "$ref": "#/$defs/PostRef"
+                            },
+                            "collection": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "post"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "post",
+                            "collection"
+                        ]
+                    },
+                    "returns": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/MediaDto"
+                        }
+                    }
+                }
+            }
+        },
+        "medialibrary": {
+            "methods": {
+                "addMedia": {
+                    "description": "Attach a file the Rust app wrote to the inbox to a post's collection.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "post": {
+                                "$ref": "#/$defs/PostRef"
+                            },
+                            "file": {
+                                "type": "string"
+                            },
+                            "collection": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "post",
+                            "file"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "post",
+                            "file",
+                            "collection"
+                        ]
+                    },
+                    "returns": {
+                        "$ref": "#/$defs/AddedMedia"
+                    }
+                },
+                "clearCollection": {
+                    "description": "Remove every file of a post's collection.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "post": {
+                                "$ref": "#/$defs/PostRef"
+                            },
+                            "collection": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "post",
+                            "collection"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "post",
+                            "collection"
+                        ]
+                    },
+                    "returns": {
+                        "type": "null"
+                    }
+                },
+                "mediaCount": {
+                    "description": "How many files a post's collection has.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "post": {
+                                "$ref": "#/$defs/PostRef"
+                            },
+                            "collection": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "post"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "post",
+                            "collection"
+                        ]
+                    },
+                    "returns": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "notes": {
+            "methods": {
+                "add": {
+                    "description": "Add a note to the current tenant.",
+                    "idempotent": false,
+                    "params": {
+                        "type": "object",
+                        "properties": {
+                            "body": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "body"
+                        ],
+                        "additionalProperties": false,
+                        "x-cognate-order": [
+                            "body"
+                        ]
+                    },
+                    "returns": {
+                        "type": "integer"
+                    }
+                },
+                "all": {
+                    "description": "The current tenant's notes.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": false,
+                        "x-cognate-order": []
+                    },
+                    "returns": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "tenant": {
+                    "description": "The tenant the call runs in, or null outside one.",
+                    "idempotent": true,
+                    "params": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": false,
+                        "x-cognate-order": []
+                    },
+                    "returns": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    },
+    "$defs": {
+        "AddedMedia": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "file_name": {
+                    "type": "string"
+                },
+                "collection_name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id",
+                "uuid",
+                "file_name",
+                "collection_name",
+                "size"
+            ],
+            "additionalProperties": false,
+            "x-cognate-order": [
+                "id",
+                "uuid",
+                "file_name",
+                "collection_name",
+                "size"
+            ]
+        },
+        "FileInfo": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "type",
+                "size",
+                "sha256",
+                "label"
+            ],
+            "additionalProperties": false,
+            "x-cognate-order": [
+                "name",
+                "type",
+                "size",
+                "sha256",
+                "label"
+            ]
+        },
+        "MediaDto": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "type": "string"
+                },
+                "owner": {
+                    "$ref": "#/$defs/PostRef"
+                },
+                "collection": {
+                    "type": "string"
+                },
+                "fileName": {
+                    "type": "string"
+                },
+                "mimeType": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "generatedConversions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
+                },
+                "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "id",
+                "uuid",
+                "owner",
+                "collection",
+                "fileName",
+                "mimeType",
+                "size",
+                "generatedConversions",
+                "createdAt"
+            ],
+            "additionalProperties": false,
+            "x-cognate-order": [
+                "id",
+                "uuid",
+                "owner",
+                "collection",
+                "fileName",
+                "mimeType",
+                "size",
+                "generatedConversions",
+                "createdAt"
+            ]
+        },
+        "PostRef": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "const": "post"
+                },
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "type",
+                "id"
+            ],
+            "additionalProperties": false,
+            "x-cognate-model": "post",
+            "x-cognate-order": [
+                "type",
+                "id"
+            ]
+        },
+        "Priority": {
+            "type": "integer",
+            "enum": [
+                1,
+                2,
+                3
+            ],
+            "x-cognate-enum": "Priority",
+            "x-cognate-cases": [
+                "Low",
+                "Normal",
+                "High"
+            ]
+        },
+        "Sample": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string"
+                },
+                "visibility": {
+                    "$ref": "#/$defs/Visibility"
+                },
+                "priority": {
+                    "$ref": "#/$defs/Priority"
+                },
+                "numbers": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "history": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Priority"
+                    }
+                },
+                "ratio": {
+                    "type": "number"
+                },
+                "pinned": {
+                    "type": "boolean"
+                },
+                "publishedAt": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "note": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "title",
+                "visibility",
+                "priority",
+                "numbers",
+                "labels",
+                "history",
+                "ratio",
+                "pinned"
+            ],
+            "additionalProperties": false,
+            "x-cognate-order": [
+                "title",
+                "visibility",
+                "priority",
+                "numbers",
+                "labels",
+                "history",
+                "ratio",
+                "pinned",
+                "publishedAt",
+                "note"
+            ]
+        },
+        "Visibility": {
+            "type": "string",
+            "enum": [
+                "public",
+                "private",
+                "unlisted"
+            ],
+            "x-cognate-enum": "Visibility",
+            "x-cognate-cases": [
+                "Public",
+                "Private",
+                "Unlisted"
+            ]
+        }
+    },
+    "digest": "sha256:580998faa95bf2f88783c8fc53e7b8c12d40ee3db9f11d19c7f6e8a7205231f6"
+}

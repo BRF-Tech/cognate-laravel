@@ -12,7 +12,7 @@ declare(strict_types=1);
  * scheme, middleware_expanded[]}]. `order` is the position PHP tries the route at: registration
  * order, with fallback routes last (the RouteCollection matches them after every other route).
  * `excluded_middleware` is what the route leaves out (`->withoutMiddleware(..)`), which
- * `route:list` doesn't print either: the generator needs it for the CSRF middleware (F11).
+ * `route:list` doesn't print either: the generator needs it for the CSRF middleware.
  * `scheme` is `http` or `https` when the route's action restricts it to one (Laravel's
  * SchemeValidator), null otherwise. `middleware_expanded` is the route's middleware with every
  * group and alias resolved, as the router runs it (RouteMiddleware): a throttle inside a group
@@ -25,7 +25,7 @@ define('LARAVEL_START', microtime(true));
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
-if (! class_exists(Phrust\Audit\Facts\RouteMiddleware::class, false)) {
+if (! class_exists(Cognate\Audit\Facts\RouteMiddleware::class, false)) {
     require __DIR__.'/RouteMiddleware.php';
 }
 
@@ -33,9 +33,9 @@ $app = require $root.'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 // The groups and aliases reach the router when the HTTP kernel is built (RouteMiddleware).
-$unavailable = Phrust\Audit\Facts\RouteMiddleware::kernel(static fn () => $app->make(Illuminate\Contracts\Http\Kernel::class));
+$unavailable = Cognate\Audit\Facts\RouteMiddleware::kernel(static fn () => $app->make(Illuminate\Contracts\Http\Kernel::class));
 if ($unavailable !== null) {
-    fwrite(STDERR, Phrust\Audit\Facts\RouteMiddleware::WARNING.$unavailable."\n");
+    fwrite(STDERR, Cognate\Audit\Facts\RouteMiddleware::WARNING.$unavailable."\n");
 }
 
 $router = $app->make('router');
@@ -69,7 +69,7 @@ foreach ([...$routes, ...$fallbacks] as $route) {
         'excluded_middleware' => array_values(array_filter($route->excludedMiddleware(), 'is_string')),
         'scheme' => $route->httpOnly() ? 'http' : ($route->secure() ? 'https' : null),
     ];
-    $expanded = $unavailable === null ? Phrust\Audit\Facts\RouteMiddleware::expand($router, $route) : null;
+    $expanded = $unavailable === null ? Cognate\Audit\Facts\RouteMiddleware::expand($router, $route) : null;
     if ($expanded !== null) {
         $entry['middleware_expanded'] = $expanded;
     }

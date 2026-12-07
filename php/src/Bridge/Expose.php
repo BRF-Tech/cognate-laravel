@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Attribute;
 
@@ -10,7 +10,7 @@ use Attribute;
  * Marks a class as a bridge service and its methods as callable from Laravel Rust.
  *
  * Only methods carrying this attribute can be called, and only on classes that carry it too and
- * are listed in `phrust-bridge.services`. Nothing else in the application is reachable through
+ * are listed in `cognate-bridge.services`. Nothing else in the application is reachable through
  * the bridge.
  *
  *     #[Expose('media')]

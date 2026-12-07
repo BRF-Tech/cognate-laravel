@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\PhpStan\Collector;
+namespace Cognate\Audit\PhpStan\Collector;
 
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Collectors\Collector;
 use PHPStan\Node\InClassMethodNode;
-use Phrust\Audit\PhpStan\TypeFacts;
+use Cognate\Audit\PhpStan\TypeFacts;
 
 /**
  * One row per method. PHPStan analyses a trait method once per using class; the

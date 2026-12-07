@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Context;
+namespace Cognate\Bridge\Context;
 
 /**
  * An app's own way to find a context, by a key the initializer doesn't know, such as an API key
@@ -10,8 +10,8 @@ namespace Phrust\Bridge\Context;
  *
  *     'contexts' => [
  *         'tenant' => [
- *             'initializer' => Phrust\Bridge\Context\StanclTenancy::class,
- *             'resolvers' => ['api_key' => App\Phrust\TenantByApiKey::class],
+ *             'initializer' => Cognate\Bridge\Context\StanclTenancy::class,
+ *             'resolvers' => ['api_key' => App\Cognate\TenantByApiKey::class],
  *         ],
  *     ],
  *

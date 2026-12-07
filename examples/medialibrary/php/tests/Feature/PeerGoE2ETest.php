@@ -3,28 +3,28 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Phrust\Peers\Go\TextkitClient;
+use App\Cognate\Peers\Go\TextkitClient;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Phrust\Bridge\Peer\PeerCallFailed;
-use Phrust\Bridge\Peer\PeerLoop;
-use Phrust\Bridge\Peer\PeerOptions;
-use Phrust\Bridge\Peer\PeerUnavailable;
-use Phrust\Bridge\Peer\Scope;
-use Phrust\Bridge\Peer\TransactionOpen;
-use Phrust\Bridge\Signer;
-use Phrust\Bridge\Transport\Curl;
+use Cognate\Bridge\Peer\PeerCallFailed;
+use Cognate\Bridge\Peer\PeerLoop;
+use Cognate\Bridge\Peer\PeerOptions;
+use Cognate\Bridge\Peer\PeerUnavailable;
+use Cognate\Bridge\Peer\Scope;
+use Cognate\Bridge\Peer\TransactionOpen;
+use Cognate\Bridge\Signer;
+use Cognate\Bridge\Transport\Curl;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 use Throwable;
 
 /**
  * PHP -> Go end to end: this app calls the textkit Go package through the Go package host
- * (go/bridge/peertest/host) with the stub `cargo phrust bridge generate --lang php` wrote. The run
- * script starts the host and sets PHRUST_E2E_GO_HOST_URL; without it every test is skipped.
+ * (go/bridge/peertest/host) with the stub `cargo cognate bridge generate --lang php` wrote. The run
+ * script starts the host and sets COGNATE_BRIDGE_E2E_GO_HOST_URL; without it every test is skipped.
  */
 class PeerGoE2ETest extends TestCase
 {
@@ -33,12 +33,12 @@ class PeerGoE2ETest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $url = (string) getenv('PHRUST_E2E_GO_HOST_URL');
+        $url = (string) getenv('COGNATE_BRIDGE_E2E_GO_HOST_URL');
         if ($url === '') {
-            $this->markTestSkipped('PHRUST_E2E_GO_HOST_URL isn\'t set: run the bridge\'s end-to-end script.');
+            $this->markTestSkipped('COGNATE_BRIDGE_E2E_GO_HOST_URL isn\'t set: run the bridge\'s end-to-end script.');
         }
         $this->url = $url;
-        config(['phrust-bridge.peers.go' => ['url' => $url, 'audience' => 'laravel-go', 'timeout' => 5]]);
+        config(['cognate-bridge.peers.go' => ['url' => $url, 'audience' => 'laravel-go', 'timeout' => 5]]);
     }
 
     private function textkit(): TextkitClient
@@ -66,11 +66,11 @@ class PeerGoE2ETest extends TestCase
         $body = json_encode($call, JSON_THROW_ON_ERROR);
         $timestamp = (string) time();
         $nonce ??= bin2hex(random_bytes(16));
-        $answer = Curl::post($this->url.'/_phrust/call', null, [
+        $answer = Curl::post($this->url.'/_cognate-bridge/call', null, [
             'Content-Type' => 'application/json',
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => Signer::sign($key, Signer::requestPayload('POST', 'call', $timestamp, $nonce, $body)),
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => Signer::sign($key, Signer::requestPayload('POST', 'call', $timestamp, $nonce, $body)),
         ], $body, 5.0);
 
         return ['status' => $answer['status'], 'headers' => $answer['headers'], 'body' => (array) json_decode($answer['body'], true)];

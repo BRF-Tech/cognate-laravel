@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // vectorsFile is the connector's shared test vectors, which the PHP and Rust suites read too.

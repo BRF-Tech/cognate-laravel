@@ -19,7 +19,7 @@ type CallOptions struct {
 	// IdempotencyKey is sent as Idempotency-Key: PHP runs the call once per key and answers
 	// repeats with the first outcome, so the client may retry it too.
 	IdempotencyKey string
-	// Schema is the schema digest the caller was written against, sent as X-Phrust-Schema.
+	// Schema is the schema digest the caller was written against, sent as X-Cognate-Bridge-Schema.
 	// PHP answers 409 schema_mismatch when its schema differs.
 	Schema string
 	// Timeout overrides the client's timeout for each attempt of this call.
@@ -242,7 +242,7 @@ func (c *Client) Check(ctx context.Context, expect Expect) (*Health, error) {
 	case expect.SchemaDigest != "" && health.SchemaDigest != expect.SchemaDigest:
 		return health, &ConfigError{Reason: fmt.Sprintf("the PHP app's bridge schema is %s, not %s", health.SchemaDigest, expect.SchemaDigest)}
 	case health.MaxExecutionTime > 0 && c.cfg.Timeout >= time.Duration(health.MaxExecutionTime)*time.Second:
-		return health, &ConfigError{Reason: fmt.Sprintf("PHRUST_BRIDGE_TIMEOUT (%s) must be shorter than PHP's max_execution_time (%ds)", c.cfg.Timeout, health.MaxExecutionTime)}
+		return health, &ConfigError{Reason: fmt.Sprintf("COGNATE_BRIDGE_TIMEOUT (%s) must be shorter than PHP's max_execution_time (%ds)", c.cfg.Timeout, health.MaxExecutionTime)}
 	case expect.SessionCookie != "" && expect.SessionCookie == health.SessionCookie:
 		return health, &ConfigError{Reason: fmt.Sprintf("both apps use the session cookie %q: give the Go app another SESSION_COOKIE", health.SessionCookie)}
 	}

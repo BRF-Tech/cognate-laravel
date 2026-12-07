@@ -1,6 +1,6 @@
 {
-    "name": "phrust/kiln-fixture-app",
-    "description": "Phrust for Laravel: a small hand-written Laravel app for F13, whereIn() and whereNotIn() on a text column with values PHP binds in its own way: a null (SQL's NULL, so a not-in list that holds one matches no row), a bool (the integer 1 or 0), a whole float (its string) and a list in the list (an error); read with count() and written with update() (PostgreSQL). Its feature tests are the differential test's recording; the generator's golden fixture `kiln-app` reads it too. Not published.",
+    "name": "cognate/kiln-fixture-app",
+    "description": "Cognate for Laravel: a small hand-written Laravel app for F13, whereIn() and whereNotIn() on a text column with values PHP binds in its own way: a null (SQL's NULL, so a not-in list that holds one matches no row), a bool (the integer 1 or 0), a whole float (its string) and a list in the list (an error); read with count() and written with update() (PostgreSQL). Its feature tests are the differential test's recording; the generator's golden fixture `kiln-app` reads it too. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

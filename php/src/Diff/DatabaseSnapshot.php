@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 use PDO;
 use Throwable;

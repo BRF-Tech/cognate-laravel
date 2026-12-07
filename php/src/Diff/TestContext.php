@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 /**
  * The test that is running, as PHPUnit's events report it (see PhpUnit\RecordingExtension).
@@ -29,7 +29,7 @@ final class TestContext
 
     /**
      * Where the running request comes from when it isn't a feature test: `smoke` for the GETs
-     * `phrust-diff record --smoke` sends (smoke.php). Recorded as the request's `source`.
+     * `cognate-diff record --smoke` sends (smoke.php). Recorded as the request's `source`.
      */
     public static ?string $source = null;
 

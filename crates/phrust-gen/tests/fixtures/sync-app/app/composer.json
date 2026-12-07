@@ -1,9 +1,0 @@
-{
-    "name": "phrust/sync-fixture",
-    "description": "A tiny Laravel app's sources for the generator's v0.10 tests: a greenhouse that brings its beds, seedlings and weather stations in line with a planting plan (Eloquent's find-or-create family on observed models, a row lock that skips locked rows), pulls readings with Laravel's Http client options, and polls a station from a queued job with its options. Never installed or run.",
-    "autoload": {
-        "psr-4": {
-            "App\\": "app/"
-        }
-    }
-}

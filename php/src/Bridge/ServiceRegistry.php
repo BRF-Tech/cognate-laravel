@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
-use Phrust\Bridge\Schema\DocTypes;
-use Phrust\Bridge\Schema\MethodDefinition;
-use Phrust\Bridge\Schema\SchemaException;
-use Phrust\Bridge\Schema\SchemaWriter;
-use Phrust\Bridge\Schema\TypeMapper;
+use Cognate\Bridge\Schema\DocTypes;
+use Cognate\Bridge\Schema\MethodDefinition;
+use Cognate\Bridge\Schema\SchemaException;
+use Cognate\Bridge\Schema\SchemaWriter;
+use Cognate\Bridge\Schema\TypeMapper;
 use ReflectionClass;
 use ReflectionMethod;
 
 /**
  * The allow list: every method the bridge may call, read from the classes listed in
- * `phrust-bridge.services` that carry #[Expose], and from their methods that carry #[Expose].
+ * `cognate-bridge.services` that carry #[Expose], and from their methods that carry #[Expose].
  *
  * The call endpoint looks a method up here by service and method name and invokes only what it
  * finds; a name from the request is never turned into a class or method name. Built once per
@@ -71,15 +71,15 @@ final class ServiceRegistry
         $owners = [];
         foreach ($this->classes as $class) {
             if (! is_string($class) || ! class_exists($class)) {
-                throw new SchemaException('phrust-bridge.services lists `'.(is_string($class) ? $class : get_debug_type($class)).'`, which is not a class.');
+                throw new SchemaException('cognate-bridge.services lists `'.(is_string($class) ? $class : get_debug_type($class)).'`, which is not a class.');
             }
             $reflection = new ReflectionClass($class);
             $attribute = $reflection->getAttributes(Expose::class)[0] ?? null;
             if ($attribute === null) {
-                throw new SchemaException("`{$class}` is listed in phrust-bridge.services but has no #[Phrust\\Bridge\\Expose] attribute.");
+                throw new SchemaException("`{$class}` is listed in cognate-bridge.services but has no #[Cognate\\Bridge\\Expose] attribute.");
             }
             if (! $reflection->isInstantiable()) {
-                throw new SchemaException("`{$class}` is listed in phrust-bridge.services but can't be instantiated.");
+                throw new SchemaException("`{$class}` is listed in cognate-bridge.services but can't be instantiated.");
             }
             /** @var Expose $expose */
             $expose = $attribute->newInstance();

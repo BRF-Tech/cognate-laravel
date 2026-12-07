@@ -89,7 +89,7 @@ class NoteController extends Controller
     public static function create(User $user, array $data): Note
     {
         $note = $user->notes()->create([
-            'title' => trim($data['title']), // phrust-diff CI changes this line on purpose
+            'title' => trim($data['title']), // cognate-diff CI changes this line on purpose
             'body' => $data['body'] ?? null,
         ]);
         $note->activities()->create(['description' => 'created']);

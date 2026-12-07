@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // Format is the routing table's format (Phrust docs/connector.md, "The signed routing table").
@@ -327,7 +327,7 @@ type SignOptions struct {
 	Apps map[string]App
 }
 
-// Sign completes a compiled table (what `cargo phrust connector-table` writes) with the
+// Sign completes a compiled table (what `cargo cognate connector-table` writes) with the
 // version, the time and the apps, and signs it with key (the APP_KEY's table key). It returns
 // the signed table's JSON.
 func Sign(compiled []byte, options SignOptions, key bridge.SigningKey) ([]byte, error) {

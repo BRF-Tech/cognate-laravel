@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 use Tests\TestCase;
 
 /**
@@ -79,12 +79,12 @@ class ActingAsTest extends TestCase
         $timestamp = (string) time();
         $nonce = bin2hex(random_bytes(16));
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', 'call', $timestamp, $nonce, json_encode($signed)));
-        $this->unsigned('POST', 'call', json_encode($sent), ['X-Phrust-Timestamp' => $timestamp, 'X-Phrust-Nonce' => $nonce, 'X-Phrust-Signature' => $signature])
+        $this->unsigned('POST', 'call', json_encode($sent), ['X-Cognate-Bridge-Timestamp' => $timestamp, 'X-Cognate-Bridge-Nonce' => $nonce, 'X-Cognate-Bridge-Signature' => $signature])
             ->assertStatus(401)->assertJsonPath('error.code', 'signature_invalid');
 
         // A header can't name the user, and neither can the client's own session: the call is a
         // guest unless its signed body says otherwise.
-        $this->bridge('POST', 'call', ['service' => 'account', 'method' => 'whoami', 'args' => new \stdClass], ['X-Phrust-Acting-As' => 'web:'.$this->ada->id])
+        $this->bridge('POST', 'call', ['service' => 'account', 'method' => 'whoami', 'args' => new \stdClass], ['X-Cognate-Replay-Acting-As' => 'web:'.$this->ada->id])
             ->assertOk()->assertJsonPath('result', null);
         $this->actingAs($this->ada);
         $this->call_('whoami')->assertOk()->assertJsonPath('result', null);

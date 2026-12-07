@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 /**
  * Builds the throwaway `.env` of the work copy from the app's `.env.example`.

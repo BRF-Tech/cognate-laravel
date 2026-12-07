@@ -25,7 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // HealthPath is the connector's own health endpoint, answered only to a direct local peer.
@@ -347,7 +347,7 @@ func (c *Connector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for name := range r.Header {
 		lower := strings.ToLower(name)
-		if strings.HasPrefix(lower, "x-phrust-") || strings.HasPrefix(lower, headerPrefixLowercase) {
+		if strings.HasPrefix(lower, "x-cognate-") || strings.HasPrefix(lower, headerPrefixLowercase) {
 			delete(r.Header, name)
 		}
 	}

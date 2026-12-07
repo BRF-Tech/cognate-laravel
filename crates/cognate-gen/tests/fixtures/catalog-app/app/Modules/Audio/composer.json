@@ -1,0 +1,8 @@
+{
+    "name": "cognate/catalog-audio",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Audio\\": "app/"
+        }
+    }
+}

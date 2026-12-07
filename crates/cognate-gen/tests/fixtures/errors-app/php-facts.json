@@ -1,0 +1,293 @@
+{
+    "schema": "cognate.php-facts/1",
+    "generated_at": "2026-12-03T00:00:00Z",
+    "generator": {
+        "package": "brf-tech/cognate-laravel",
+        "version": "0.0.1"
+    },
+    "app_root": "crates/cognate-gen/tests/fixtures/errors-app/app",
+    "types": {
+        "models": [
+            {
+                "class": "App\\Models\\Note",
+                "file": "app/Models/Note.php",
+                "line": 7,
+                "abstract": false
+            }
+        ]
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "/",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:7",
+                "wheres": {},
+                "order": 1
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "boom",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:39",
+                "wheres": {},
+                "order": 9
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "forbidden",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:15",
+                "wheres": {},
+                "order": 3
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "forbidden-plain",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:19",
+                "wheres": {},
+                "order": 4
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "missing",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:11",
+                "wheres": {},
+                "order": 2
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "notes",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:51",
+                "wheres": {},
+                "order": 12
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "notes/{note}",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:47",
+                "wheres": {},
+                "order": 11
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "payment",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:27",
+                "wheres": {},
+                "order": 6
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "teapot",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:35",
+                "wheres": {},
+                "order": 8
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "too-many",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:31",
+                "wheres": {},
+                "order": 7
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "tr/boom",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web",
+                    "App\\Http\\Middleware\\SetTurkish"
+                ],
+                "path": "routes/web.php:64",
+                "wheres": {},
+                "order": 15
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "tr/forbidden",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web",
+                    "App\\Http\\Middleware\\SetTurkish"
+                ],
+                "path": "routes/web.php:60",
+                "wheres": {},
+                "order": 14
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "tr/missing",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web",
+                    "App\\Http\\Middleware\\SetTurkish"
+                ],
+                "path": "routes/web.php:56",
+                "wheres": {},
+                "order": 13
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "unauthorized",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:23",
+                "wheres": {},
+                "order": 5
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "unavailable",
+                "name": null,
+                "action": "Closure",
+                "middleware": [
+                    "web"
+                ],
+                "path": "routes/web.php:43",
+                "wheres": {},
+                "order": 10
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Note",
+                "raw": {
+                    "class": "App\\Models\\Note",
+                    "database": "sqlite",
+                    "table": "notes",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "title",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ]
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": []
+}

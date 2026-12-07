@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 /**
  * An exposed method: where it lives, what it takes and what it returns.

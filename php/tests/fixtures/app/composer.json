@@ -1,6 +1,6 @@
 {
-    "name": "phrust/fixture-app",
-    "description": "Phrust for Laravel: a small hand-written Laravel app for the php-facts golden test. Not published.",
+    "name": "cognate/fixture-app",
+    "description": "Cognate for Laravel: a small hand-written Laravel app for the php-facts golden test. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

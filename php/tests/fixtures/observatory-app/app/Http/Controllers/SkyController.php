@@ -6,7 +6,7 @@ use App\Models\Observation;
 use Illuminate\Http\Request;
 
 /**
- * An observatory's night log: the web pages a visitor uses (F11). Every response of the `web`
+ * An observatory's night log: the web pages a visitor uses. Every response of the `web`
  * group carries PHP's session cookie and XSRF-TOKEN, and every request that changes something is
  * checked against the session's CSRF token.
  */

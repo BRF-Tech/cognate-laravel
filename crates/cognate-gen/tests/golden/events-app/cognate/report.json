@@ -1,0 +1,407 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-04T00:00:00Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 3,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 18,
+    "by_status": {
+      "generated": 14,
+      "needs_decision": 1,
+      "partial": 3
+    },
+    "by_kind": {
+      "config": {
+        "partial": 1
+      },
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "function": {
+        "generated": 4
+      },
+      "handler": {
+        "generated": 2
+      },
+      "input": {
+        "needs_decision": 1
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 3
+      },
+      "route": {
+        "generated": 2
+      },
+      "service": {
+        "generated": 1,
+        "partial": 1
+      }
+    }
+  },
+  "routes": {
+    "total": 2,
+    "registered": 2,
+    "complete": 2,
+    "body_only": 0,
+    "stub_categories": {},
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 10,
+    "methods_translated": 9,
+    "expressions_total": 172,
+    "expressions_translated": 126
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Account",
+      "status": "generated",
+      "file": "src/models/account.rs",
+      "source": "app/Models/Account.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\LedgerNote",
+      "status": "generated",
+      "file": "src/models/ledger_note.rs",
+      "source": "app/Models/LedgerNote.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Payment",
+      "status": "generated",
+      "file": "src/models/payment.rs",
+      "source": "app/Models/Payment.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
+      "details": {
+        "tables": 3,
+        "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:queue",
+      "status": "partial",
+      "reasons": [
+        "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
+      ],
+      "source": "config/queue.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/rates",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/PaymentController.php:30",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/rates",
+        "php": "App\\Http\\Controllers\\PaymentController@rates"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/accounts/{account}/payments",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/PaymentController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/accounts/{account}/payments",
+        "php": "App\\Http\\Controllers\\PaymentController@pay"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PaymentController@pay",
+      "status": "generated",
+      "file": "src/http/handlers/payment_controller.rs",
+      "source": "app/Http/Controllers/PaymentController.php:17",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PaymentController@rates",
+      "status": "generated",
+      "file": "src/http/handlers/payment_controller.rs",
+      "source": "app/Http/Controllers/PaymentController.php:30",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:PaymentPayInput",
+      "status": "needs_decision",
+      "reasons": [
+        "authorization not derivable: no authentication middleware on the route; the method may check access itself"
+      ],
+      "file": "src/http/inputs/payment_controller_inputs.rs",
+      "source": "app/Http/Controllers/PaymentController.php:19",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\Ledger",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Services/Ledger.php:12",
+          "evidence": "`App\\Models\\Account`: an app class that isn't translated as a service (a model or another unit)"
+        }
+      ],
+      "file": "src/services/services.rs",
+      "source": "app/Services/Ledger.php:10",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 0,
+        "methods": 2,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Support\\RateCard",
+      "status": "generated",
+      "file": "src/services/support.rs",
+      "source": "app/Support/RateCard.php:5",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "src/errors.rs",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\PaymentController::refusal",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Http/Controllers/PaymentController.php:48",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "rust": "payment_controller_refusal"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\PaymentController::scaled",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Http/Controllers/PaymentController.php:38",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 8,
+        "rust": "payment_controller_scaled"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Listeners\\WriteLedgerNote::handle",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Listeners/WriteLedgerNote.php:11",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "rust": "write_ledger_note_handle"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Services\\Ledger::charge",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Services/Ledger.php:12",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "rust": "ledger_charge"
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [
+    {
+      "unit": "input:PaymentPayInput",
+      "question": "Who may submit `PaymentPayInput` (App\\Http\\Controllers\\PaymentController@pay)? Reached by POST api/accounts/{account}/payments.",
+      "options": [
+        "anyone",
+        "authenticated",
+        "authorize (a policy or a custom check)"
+      ],
+      "emitted": "`authorize` returns false: every request is refused with 403 until a human decides",
+      "hint": "no authentication middleware on the route; the method may check access itself",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/PaymentController.php",
+          "sha256": "902848acbdb40855f9612afa67ce9f7f7043b03ac75e7d7d398429b8321a2edf"
+        }
+      }
+    }
+  ],
+  "review": [
+    {
+      "unit": "input:PaymentPayInput",
+      "kind": "authorization",
+      "question": "Who may submit `PaymentPayInput`? Reached by POST api/accounts/{account}/payments.",
+      "found": [
+        "`POST api/accounts/{account}/payments` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:PaymentPayInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-04",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/PaymentController.php",
+            "sha256": "902848acbdb40855f9612afa67ce9f7f7043b03ac75e7d7d398429b8321a2edf"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST api/accounts/{account}/payments`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "parameter or return type",
+      "count": 1,
+      "first": "app/Services/Ledger.php:12"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

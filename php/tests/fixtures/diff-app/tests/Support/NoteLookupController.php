@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 
 /**
  * Routes whose parameters no model binding names: the actions look them up themselves, and
- * `phrust-diff smoke` reads where from their source.
+ * `cognate-diff smoke` reads where from their source.
  */
 class NoteLookupController
 {

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Context;
+namespace Cognate\Bridge\Context;
 
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
-use Phrust\Bridge\BridgeException;
+use Cognate\Bridge\BridgeException;
 use Throwable;
 
 /**
- * The contexts listed in `phrust-bridge.contexts`, and the ones the current request entered.
+ * The contexts listed in `cognate-bridge.contexts`, and the ones the current request entered.
  *
  * Calls name their contexts as `{"tenant": "acme"}`. They are entered in name order before the
  * method runs and left in reverse order afterwards, whatever happened. A context left entered by
@@ -162,9 +162,9 @@ final class Contexts
      */
     private function definition(string $name): array
     {
-        $definition = $this->config->get('phrust-bridge.contexts.'.$name);
+        $definition = $this->config->get('cognate-bridge.contexts.'.$name);
         if (! preg_match(self::NAME, $name) || $definition === null) {
-            throw new BridgeException(404, 'context_unknown', 'No context with this name is listed in phrust-bridge.contexts.');
+            throw new BridgeException(404, 'context_unknown', 'No context with this name is listed in cognate-bridge.contexts.');
         }
         $class = is_array($definition) ? ($definition['initializer'] ?? null) : $definition;
         $resolvers = is_array($definition) ? (array) ($definition['resolvers'] ?? []) : [];

@@ -30,8 +30,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
-	"github.com/brf-tech/phgo/go/connector"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/connector"
 )
 
 type env struct {
@@ -189,7 +189,7 @@ func TestPackagePrefixesWorkAsToday(t *testing.T) {
 	}
 	started := time.Now()
 	download := e.do(t, "GET", "/panel/download", nil, nil, nil)
-	if download.status != 200 || len(download.body) != 32<<20 || !bytes.HasPrefix(download.body, []byte("phrust-forward-phrust-forward-")) {
+	if download.status != 200 || len(download.body) != 32<<20 || !bytes.HasPrefix(download.body, []byte("cognate-forward-cognate-forward-")) {
 		t.Errorf("download %d, %d bytes", download.status, len(download.body))
 	}
 	t.Logf("E2E-TIMING download 32 MiB through the connector: %s", time.Since(started).Round(time.Millisecond))
@@ -199,7 +199,7 @@ func TestPackagePrefixesWorkAsToday(t *testing.T) {
 	if tooLarge := e.do(t, "POST", "/panel/whoami", bytes.NewReader(make([]byte, 9<<20)), nil, map[string]string{"Content-Type": "application/octet-stream"}); tooLarge.status != 413 {
 		t.Errorf("9 MiB: %d", tooLarge.status)
 	}
-	if dots := e.do(t, "GET", "/panel/%2e%2e/_phrust/health", nil, nil, nil); dots.status != 400 {
+	if dots := e.do(t, "GET", "/panel/%2e%2e/_cognate-bridge/health", nil, nil, nil); dots.status != 400 {
 		t.Errorf("dot segments: %d", dots.status)
 	}
 

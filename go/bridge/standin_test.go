@@ -80,7 +80,7 @@ func newStandin(t testing.TB, unix bool) *standin {
 		}
 	}
 	if unix {
-		dir, err := os.MkdirTemp("", "phgo-br")
+		dir, err := os.MkdirTemp("", "cognate-go-br")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func (s *standin) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	endpoint, ok := strings.CutPrefix(r.URL.Path, "/_phrust/")
+	endpoint, ok := strings.CutPrefix(r.URL.Path, "/_cognate-bridge/")
 	if !ok {
 		http.NotFound(w, r)
 
@@ -163,7 +163,7 @@ func (s *standin) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if strings.HasPrefix(endpoint, "forward/") || endpoint == "forward" {
-		target := strings.TrimPrefix(r.RequestURI, "/_phrust/forward")
+		target := strings.TrimPrefix(r.RequestURI, "/_cognate-bridge/forward")
 		envelope := r.Header.Get(HeaderForward)
 		body, _ := io.ReadAll(r.Body)
 		s.record(seen{Endpoint: "forward", Method: r.Method, Target: target, Header: r.Header.Clone(), Body: body, Envelope: envelope})
@@ -330,7 +330,7 @@ func (s *standin) signForward(w http.ResponseWriter, nonce string, status int) {
 	if !s.unsigned.Load() {
 		w.Header().Set(HeaderSignature, s.key.Sign(ForwardResponsePayload(nonce, status)))
 	}
-	w.Header().Set("X-Phrust-Debug", "stripped")
+	w.Header().Set("X-Cognate-Replay-Debug", "stripped")
 	w.WriteHeader(status)
 }
 

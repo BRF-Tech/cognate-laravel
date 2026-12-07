@@ -6,7 +6,7 @@
 # and a PHP queue worker runs (queued calls, queued callbacks).
 #
 #   bash examples/medialibrary/e2e.sh            # both transports
-#   PHRUST_E2E_MODES=tcp bash examples/medialibrary/e2e.sh
+#   COGNATE_BRIDGE_E2E_MODES=tcp bash examples/medialibrary/e2e.sh
 set -euo pipefail
 
 # 1.13.6 embeds PHP 8.5. 1.14.0 moved its static binary to PHP 8.6, which Laravel 12 doesn't run
@@ -15,14 +15,14 @@ set -euo pipefail
 # name, so pinning an older release also keeps its checksum stable.
 FRANKENPHP_VERSION="${FRANKENPHP_VERSION:-1.13.6}"
 FRANKENPHP_SHA256="${FRANKENPHP_SHA256:-}"
-MODES="${PHRUST_E2E_MODES:-tcp uds}"
+MODES="${COGNATE_BRIDGE_E2E_MODES:-tcp uds}"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 php_dir="$here/php"
 rust_dir="$here/rust"
-work="$(mktemp -d "${TMPDIR:-/tmp}/phrust-e2e.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/cognate-e2e.XXXXXX")"
 case "$work" in
-  /tmp/phrust-e2e.*) ;;
+  /tmp/cognate-e2e.*) ;;
   *) echo "unexpected work directory: $work" >&2; exit 1 ;;
 esac
 
@@ -45,7 +45,7 @@ cleanup() {
     fi
   done
   case "$work" in
-    /tmp/phrust-e2e.*) rm -rf -- "$work" ;;
+    /tmp/cognate-e2e.*) rm -rf -- "$work" ;;
   esac
 }
 trap cleanup EXIT
@@ -62,11 +62,11 @@ export SESSION_DRIVER=file
 export SESSION_COOKIE=example_php_session
 export CACHE_STORE=file
 export QUEUE_CONNECTION=database
-export PHRUST_BRIDGE_CALLBACK_URL=http://127.0.0.1:8095
+export COGNATE_BRIDGE_CALLBACK_URL=http://127.0.0.1:8095
 export MEDIA_DISK=local
 export MEDIA_EXAMPLE_INBOX="$work/inbox"
-export PHRUST_BRIDGE_ENABLED=true
-export PHRUST_BRIDGE_CACHE_STORE=file
+export COGNATE_BRIDGE_ENABLED=true
+export COGNATE_BRIDGE_CACHE_STORE=file
 export LOG_CHANNEL=stderr
 
 mkdir -p "$MEDIA_EXAMPLE_INBOX"
@@ -82,7 +82,7 @@ cargo build --manifest-path "$rust_dir/Cargo.toml" --quiet
 # here, and it records them in the shared database.
 rust_bin="${CARGO_TARGET_DIR:-$rust_dir/target}/debug/medialibrary-example"
 APP_ENV=local CACHE_STORE=memory DB_CONNECTION=sqlite DATABASE_URL="sqlite://$DB_DATABASE" SESSION_COOKIE=example_rust_session \
-  PHRUST_BRIDGE_URL=http://127.0.0.1:8000 PHRUST_BRIDGE_BOOT_CHECK=false \
+  COGNATE_BRIDGE_URL=http://127.0.0.1:8000 COGNATE_BRIDGE_BOOT_CHECK=false \
   "$rust_bin" serve --host 127.0.0.1 --port 8095 > "$work/rust.log" 2>&1 &
 rust_pid=$!
 for _ in $(seq 1 100); do
@@ -95,7 +95,7 @@ done
 # A PHP queue worker: BridgeJob (queued calls) and SendRustCallback (queued callbacks).
 php artisan queue:work database --queue=default,bridge --sleep=0.2 > "$work/worker.log" 2>&1 &
 worker_pid=$!
-export PHRUST_E2E_CALLBACKS=1
+export COGNATE_BRIDGE_E2E_CALLBACKS=1
 
 wait_for_tcp() {
   for _ in $(seq 1 100); do
@@ -146,7 +146,7 @@ for mode in $MODES; do
       # server here (see php/src/Bridge/Schema/Canonical.php); this way a local run covers it too.
       # Without opcache these settings do nothing.
       mkdir -p "$work/php-ini"
-      printf 'opcache.enable=1\nopcache.jit_buffer_size=64M\nopcache.jit=1235\n' > "$work/php-ini/99-phrust-e2e.ini"
+      printf 'opcache.enable=1\nopcache.jit_buffer_size=64M\nopcache.jit=1235\n' > "$work/php-ini/99-cognate-e2e.ini"
       # The app logs to a file, so serve.log only has the server's own lines.
       : > storage/logs/laravel.log
       PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$work/php-ini" LOG_CHANNEL=single PHP_CLI_SERVER_WORKERS=4 \
@@ -155,12 +155,12 @@ for mode in $MODES; do
       wait_for_tcp
       warm_up http://127.0.0.1:8000/login
       external_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-      export PHRUST_E2E_PHP_URL="http://127.0.0.1:8000"
+      export COGNATE_BRIDGE_E2E_PHP_URL="http://127.0.0.1:8000"
       if [ -n "$external_ip" ]; then
-        export PHRUST_E2E_EXTERNAL_URL="http://$external_ip:8000"
+        export COGNATE_BRIDGE_E2E_EXTERNAL_URL="http://$external_ip:8000"
         echo "== the non-loopback check calls http://$external_ip:8000"
       else
-        unset PHRUST_E2E_EXTERNAL_URL
+        unset COGNATE_BRIDGE_E2E_EXTERNAL_URL
       fi
       run_rust_e2e || { tail -n 40 "$work/serve.log"; tail -n 20 storage/logs/laravel.log; tail -n 20 "$work/worker.log"; tail -n 20 "$work/rust.log"; exit 1; }
       stop_server
@@ -198,11 +198,11 @@ http:// {
 		env SESSION_COOKIE example_php_session
 		env CACHE_STORE file
 		env QUEUE_CONNECTION database
-		env PHRUST_BRIDGE_CALLBACK_URL http://127.0.0.1:8095
+		env COGNATE_BRIDGE_CALLBACK_URL http://127.0.0.1:8095
 		env MEDIA_DISK local
 		env MEDIA_EXAMPLE_INBOX $MEDIA_EXAMPLE_INBOX
-		env PHRUST_BRIDGE_ENABLED true
-		env PHRUST_BRIDGE_CACHE_STORE file
+		env COGNATE_BRIDGE_ENABLED true
+		env COGNATE_BRIDGE_CACHE_STORE file
 		env LOG_CHANNEL stderr
 	}
 }
@@ -212,8 +212,8 @@ CADDY
       server_pid=$!
       wait_for_socket "$socket"
       warm_up --unix-socket "$socket" http://localhost/login
-      export PHRUST_E2E_PHP_URL="unix://$socket"
-      unset PHRUST_E2E_EXTERNAL_URL
+      export COGNATE_BRIDGE_E2E_PHP_URL="unix://$socket"
+      unset COGNATE_BRIDGE_E2E_EXTERNAL_URL
       run_rust_e2e || { tail -n 40 "$work/frankenphp.log"; tail -n 20 "$work/worker.log"; tail -n 20 "$work/rust.log"; exit 1; }
       stop_server
       ;;

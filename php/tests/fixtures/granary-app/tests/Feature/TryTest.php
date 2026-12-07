@@ -9,7 +9,7 @@ use Tests\TestCase;
 /**
  * try/catch in a handler, PHP's answers (Laravel 13, PostgreSQL, APP_DEBUG=false). One packet,
  * id 1, TOM-1; id 9 is missing. Each case once where the block succeeds and once where it
- * throws; the bodies are PHP's, byte for byte (crates/phrust-gen/tests/fixtures/granary-app/
+ * throws; the bodies are PHP's, byte for byte (crates/cognate-gen/tests/fixtures/granary-app/
  * http-cases.json lists them).
  */
 class TryTest extends TestCase

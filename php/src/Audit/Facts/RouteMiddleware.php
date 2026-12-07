@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 use Closure;
 use Throwable;
@@ -25,7 +25,7 @@ use Throwable;
 final class RouteMiddleware
 {
     /** The stderr line route-wheres.php writes when no route can have the field. */
-    public const WARNING = 'phrust-facts middleware_expanded: ';
+    public const WARNING = 'cognate-facts middleware_expanded: ';
 
     /**
      * Builds the HTTP kernel with `$make`; null when it worked, otherwise why no route gets

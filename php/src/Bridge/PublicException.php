@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 /**
  * An exception whose message is safe to show to the Rust caller.

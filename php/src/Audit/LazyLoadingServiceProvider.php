@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit;
+namespace Cognate\Audit;
 
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Auto-discovered by Laravel. Does nothing unless PHRUST_LAZY_LOADING_LOG is set,
+ * Auto-discovered by Laravel. Does nothing unless COGNATE_LAZY_LOADING_LOG is set,
  * then records lazy loading (see LazyLoadingRecorder).
  *
  * Registers once the app has booted: package providers boot before the app's own, and an

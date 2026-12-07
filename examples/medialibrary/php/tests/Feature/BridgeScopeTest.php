@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Phrust\Bridge\Peer\Scope;
+use Cognate\Bridge\Peer\Scope;
 use Tests\TestCase;
 
 /**
@@ -38,7 +38,7 @@ class BridgeScopeTest extends TestCase
 
     public function test_a_loop_and_a_passed_deadline_are_refused(): void
     {
-        $this->whoami(['chain' => ['php']])->assertStatus(508)->assertJsonPath('error.code', 'peer_loop')->assertHeader('X-Phrust-Signature');
+        $this->whoami(['chain' => ['php']])->assertStatus(508)->assertJsonPath('error.code', 'peer_loop')->assertHeader('X-Cognate-Bridge-Signature');
         $this->whoami(['chain' => ['go', 'php']])->assertStatus(508);
         $this->whoami(['deadline' => Scope::nowMs() - 1000])->assertStatus(504)->assertJsonPath('error.code', 'deadline_exceeded');
     }

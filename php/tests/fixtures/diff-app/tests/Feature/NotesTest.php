@@ -44,7 +44,7 @@ class NotesTest extends TestCase
 
     public function test_previews_a_note_with_the_renderer(): void
     {
-        // A replay answers the call from the recording (X-Phrust-Http-Fakes), never the network.
+        // A replay answers the call from the recording (X-Cognate-Replay-Http-Fakes), never the network.
         Http::fake(['preview.test/*' => Http::response('rendered First', 202)]);
         $note = $this->note($this->user());
 

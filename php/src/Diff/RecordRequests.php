@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 use Closure;
 use Throwable;
@@ -10,8 +10,8 @@ use Throwable;
 /**
  * Records every HTTP request the app handles, with what a replay needs, as JSON Lines.
  *
- * Off unless the environment variable PHRUST_DIFF_RECORD names a directory; then
- * DiffServiceProvider puts this middleware first in the global stack. `phrust-diff record`
+ * Off unless the environment variable COGNATE_DIFF_RECORD names a directory; then
+ * DiffServiceProvider puts this middleware first in the global stack. `cognate-diff record`
  * sets the variable while it runs the app's test suite in an isolated copy of the app.
  *
  * For each request it writes one line to `<dir>/requests.jsonl`: the order, the test, method,
@@ -32,9 +32,9 @@ use Throwable;
  */
 final class RecordRequests
 {
-    public const ENV = 'PHRUST_DIFF_RECORD';
+    public const ENV = 'COGNATE_DIFF_RECORD';
 
-    public const SCHEMA = 'phrust.diff-recording/1';
+    public const SCHEMA = 'cognate.diff-recording/1';
 
     /** Headers that are not replayed as recorded: computed by the client, or proxy-only. */
     private const SKIPPED_HEADERS = ['host', 'content-length', 'cookie', 'php-auth-user', 'php-auth-pw', 'php-auth-digest', 'transfer-encoding', 'connection'];
@@ -143,7 +143,7 @@ final class RecordRequests
      * Laravel's HTTP client fires `ResponseReceived` for every response it gets, faked
      * (`Http::fake()`) or real, and `ConnectionFailed` when there is none: each one is recorded
      * with the request being handled, so a replay answers the same calls the same way
-     * (`X-Phrust-Http-Fakes`, see ActAs). Registered once per event dispatcher.
+     * (`X-Cognate-Replay-Http-Fakes`, see ActAs). Registered once per event dispatcher.
      */
     private static function listenToHttpClient(): void
     {
@@ -231,7 +231,7 @@ final class RecordRequests
         $headers = [];
         foreach ($request->headers->all() as $name => $values) {
             $name = strtolower((string) $name);
-            if (in_array($name, self::SKIPPED_HEADERS, true) || str_starts_with($name, 'x-phrust-')) {
+            if (in_array($name, self::SKIPPED_HEADERS, true) || str_starts_with($name, 'x-cognate-')) {
                 continue;
             }
             $headers[$name] = array_values(array_map('strval', array_filter((array) $values, static fn ($v): bool => $v !== null)));
@@ -561,7 +561,7 @@ final class RecordRequests
         }
         $command = [PHP_BINARY, __DIR__.'/boot-config.php', $basePath];
         // stderr to a file: reading two pipes one after the other can deadlock on a full one.
-        $errors = (string) tempnam(sys_get_temp_dir(), 'phrust-boot-config-');
+        $errors = (string) tempnam(sys_get_temp_dir(), 'cognate-boot-config-');
         $process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $errors, 'w']], $pipes, $basePath, $env);
         if (! is_resource($process)) {
             @unlink($errors);
@@ -576,8 +576,8 @@ final class RecordRequests
         @unlink($errors);
         $data = null;
         foreach (explode("\n", $stdout) as $line) {
-            if (str_starts_with($line, 'PHRUST-BOOT-CONFIG ')) {
-                $data = json_decode(substr($line, strlen('PHRUST-BOOT-CONFIG ')), true);
+            if (str_starts_with($line, 'COGNATE-BOOT-CONFIG ')) {
+                $data = json_decode(substr($line, strlen('COGNATE-BOOT-CONFIG ')), true);
             }
         }
         if (! is_array($data) || ! is_array($data['deferred'] ?? null)) {

@@ -1,0 +1,63 @@
+[package]
+name = "cognate"
+description = "Cognate for Laravel: call native PHP Composer packages from a Laravel Rust app (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["laravel"]
+# The service provider, `Inject<dyn PhpBridge>`, `PhpUser` and `BridgeConfig::from_env`.
+# `cargo cognate` turns it off: it only needs the client to fetch a schema.
+laravel = ["dep:laravel-rust", "dep:tracing"]
+# The app's database transactions: a call to a package host that touches the host's database
+# (`db: read` or `write`) is refused inside an open one. Without it, such a call is refused
+# outright, because the client can't tell. Turns on laravel-rust's `database`.
+database = ["laravel", "laravel-rust/database"]
+# `context_connection`: a Laravel Rust database connection whose search_path is a PHP tenant's
+# PostgreSQL schema. Turns on laravel-rust's `database-postgres`.
+postgres = ["database", "laravel-rust/database-postgres"]
+
+[dependencies]
+# No default features: Inertia, MiniJinja and SQLx aren't needed.
+laravel-rust = { version = "0.1.4", default-features = false, optional = true }
+# The client: HTTP/1.1 over a Unix socket or TCP, with a keep-alive pool.
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1"] }
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+tower-service = "0.3"
+bytes = "1"
+tokio = { version = "1", features = ["net", "time", "sync", "rt"] }
+# Signatures: HMAC-SHA256 under a key derived from APP_KEY.
+hmac = "0.13"
+sha2 = "0.11"
+hex = "0.4"
+base64 = "0.22"
+getrandom = "0.3"
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = { version = "0.1", optional = true }
+
+[dev-dependencies]
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "server"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
+
+[[test]]
+name = "laravel"
+required-features = ["laravel"]
+
+[[test]]
+name = "callbacks"
+required-features = ["laravel"]

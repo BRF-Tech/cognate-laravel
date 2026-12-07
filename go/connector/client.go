@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // trust is which direct peers' forwarding headers count: the web server in front of the

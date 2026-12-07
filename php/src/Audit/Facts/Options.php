@@ -2,32 +2,32 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 use InvalidArgumentException;
 
 /**
- * Command-line options of `phrust-facts`.
+ * Command-line options of `cognate-facts`.
  */
 final class Options
 {
     public const STAGES = ['phpstan', 'migrate', 'route:list', 'model:show', 'lazy_loading'];
 
     public const USAGE = <<<'TXT'
-Usage: phrust-facts <app-dir> [options]
+Usage: cognate-facts <app-dir> [options]
 
 Collects type and framework facts from a Laravel app and writes one
-phrust.php-facts/1 JSON file (input for `cargo phrust audit --php-facts`).
+cognate.php-facts/1 JSON file (input for `cargo cognate audit --php-facts`).
 
 By default the app is copied to a work directory and analysed there; the app
-directory itself is only read. Larastan and brf-tech/phrust are added to the
+directory itself is only read. Larastan and brf-tech/cognate-laravel are added to the
 copy with Composer, so the app's own dependency resolution is used.
 
 Options:
   --out <file>             Where to write the JSON (default: php-facts.json)
   --work-dir <dir>         Work directory (default: a directory under the system temp dir)
   --in-place               Analyse <app-dir> directly. It must already require
-                           larastan/larastan (^3) and brf-tech/phrust. Nothing is copied
+                           larastan/larastan (^3) and brf-tech/cognate-laravel. Nothing is copied
                            or installed; migrations don't run unless --migrate is given.
   --vendor <mode>          auto (default): composer install, or copy the app's vendor/
                            if that fails. install: composer install only. copy: copy the
@@ -42,7 +42,7 @@ Options:
   --migrate / --no-migrate Run the app's migrations on the work copy's empty SQLite
                            database before model:show (default: on, off with --in-place)
   --lazy-loading-log <f>   Fold an existing lazy-loading log (JSON Lines written by
-                           Phrust\Audit\LazyLoadingRecorder) into the facts
+                           Cognate\Audit\LazyLoadingRecorder) into the facts
   --run-tests[=<command>]  Run the app's test suite in the work copy with lazy-loading
                            recording on. Default command: vendor/bin/pest, vendor/bin/phpunit
                            or `php artisan test`, whichever exists.

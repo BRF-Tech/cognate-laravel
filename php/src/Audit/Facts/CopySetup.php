@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 use Closure;
 use RuntimeException;
 
 /**
  * Installs an isolated copy of an app made by Workspace: its vendor/ directory, packages
- * added with `composer require --dev` (brf-tech/phrust from this checkout through a path
+ * added with `composer require --dev` (brf-tech/cognate-laravel from this checkout through a path
  * repository), package discovery, and the environment of every child process.
  *
- * Shared by `phrust-facts` and `phrust-diff record`. Nothing here touches the app directory
+ * Shared by `cognate-facts` and `cognate-diff record`. Nothing here touches the app directory
  * itself; every command runs in the copy.
  */
 final class CopySetup
@@ -89,20 +89,20 @@ final class CopySetup
     }
 
     /**
-     * `composer require --dev` in the copy; brf-tech/phrust comes from this package's own
+     * `composer require --dev` in the copy; brf-tech/cognate-laravel comes from this package's own
      * directory through a path repository. Returns whether --with-all-dependencies was needed.
      */
-    public function requirePackage(string $package, string $phrustVersion): bool
+    public function requirePackage(string $package, string $cognateVersion): bool
     {
-        if (str_starts_with($package, 'brf-tech/phrust:')) {
+        if (str_starts_with($package, 'brf-tech/cognate-laravel:')) {
             $repository = json_encode([
                 'type' => 'path',
                 'url' => self::packageRoot(),
-                'options' => ['symlink' => true, 'versions' => ['brf-tech/phrust' => $phrustVersion]],
+                'options' => ['symlink' => true, 'versions' => ['brf-tech/cognate-laravel' => $cognateVersion]],
             ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-            $config = $this->composer(['config', 'repositories.phrust-local', $repository]);
+            $config = $this->composer(['config', 'repositories.cognate-local', $repository]);
             if ($config['exit'] !== 0) {
-                throw new RuntimeException('composer config (path repository for brf-tech/phrust) failed: '.Shell::tail($config['stderr'], 5));
+                throw new RuntimeException('composer config (path repository for brf-tech/cognate-laravel) failed: '.Shell::tail($config['stderr'], 5));
             }
         }
 

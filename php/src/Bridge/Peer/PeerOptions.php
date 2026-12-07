@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Peer;
+namespace Cognate\Bridge\Peer;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 
@@ -45,7 +45,7 @@ final class PeerOptions
     }
 
     /**
-     * The schema digest the call was generated from, sent as X-Phrust-Schema: the host refuses
+     * The schema digest the call was generated from, sent as X-Cognate-Bridge-Schema: the host refuses
      * the call when its schema differs.
      */
     public function withSchema(string $digest): self

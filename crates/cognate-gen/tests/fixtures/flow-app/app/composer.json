@@ -1,0 +1,9 @@
+{
+    "name": "cognate/flow-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.6 tests: controller helpers, request attributes, validate() where it stands, app exceptions, a service that uses Eloquent, a global middleware, and a human decision. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

@@ -7,8 +7,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * adapter_call: the adapter generated from ../phrust/bridge-adapters.json
- * (app/Phrust/Adapters) makes exactly the medialibrary calls the manifest describes.
+ * adapter_call: the adapter generated from ../cognate/bridge-adapters.json
+ * (app/Cognate/Adapters) makes exactly the medialibrary calls the manifest describes.
  */
 class AdapterTest extends TestCase
 {
@@ -28,7 +28,7 @@ class AdapterTest extends TestCase
         $methods = $schema['services']['medialibrary']['methods'];
 
         $this->assertSame(['addMedia', 'clearCollection', 'mediaCount'], array_keys($methods));
-        $this->assertSame(['post', 'file', 'collection'], $methods['addMedia']['params']['x-phrust-order']);
+        $this->assertSame(['post', 'file', 'collection'], $methods['addMedia']['params']['x-cognate-order']);
         $this->assertSame(['$ref' => '#/$defs/AddedMedia'], $methods['addMedia']['returns']);
         $this->assertTrue($methods['mediaCount']['idempotent']);
     }

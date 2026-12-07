@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\PhpStan\Collector;
+namespace Cognate\Audit\PhpStan\Collector;
 
 use PhpParser\Node\Expr\NullsafePropertyFetch;
 

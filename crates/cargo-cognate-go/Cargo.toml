@@ -1,0 +1,20 @@
+[package]
+name = "cargo-cognate-go"
+description = "Cognate for Laravel (Go target) CLI: write a Laravel Go app from a Laravel PHP app's facts (pre-alpha)"
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities", "development-tools::cargo-plugins"]
+
+[[bin]]
+name = "cargo-cognate-go"
+path = "src/main.rs"
+
+[dependencies]
+cognate-go-gen = { path = "../cognate-go-gen", version = "0.0.1" }
+cognate-gen.workspace = true

@@ -3,9 +3,9 @@
 namespace App\Bridge;
 
 use Illuminate\Http\UploadedFile;
-use Phrust\Bridge\Download;
-use Phrust\Bridge\Expose;
-use Phrust\Bridge\Callback\RustCallback;
+use Cognate\Bridge\Download;
+use Cognate\Bridge\Expose;
+use Cognate\Bridge\Callback\RustCallback;
 
 /**
  * Files in both directions: an upload the Rust app sends with the call (multipart, checked

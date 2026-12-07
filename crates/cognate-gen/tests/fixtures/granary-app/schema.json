@@ -1,0 +1,142 @@
+{
+  "schema": "cognate.db-schema/1",
+  "driver": "pgsql",
+  "schemas": [
+    "public"
+  ],
+  "tables": [
+    {
+      "schema": "public",
+      "name": "members",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('members_id_seq'::regclass)"
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "handle",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "joined_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "members_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "packets",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('packets_id_seq'::regclass)"
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "variety",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "status",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "lent_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "due_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "packets_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

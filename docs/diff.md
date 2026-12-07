@@ -1,6 +1,6 @@
-# `cargo phrust diff`: differential testing (pre-alpha)
+# `cargo cognate diff`: differential testing (pre-alpha)
 
-`cargo phrust diff` checks that two implementations of a Laravel app behave the same. It
+`cargo cognate diff` checks that two implementations of a Laravel app behave the same. It
 records the HTTP requests an app's own feature tests make, replays them on two or more
 targets from the same database state, and compares what each target answers and what it
 writes to the database.
@@ -20,58 +20,58 @@ The targets:
                            snapshots/              candidate ─┘
 ```
 
-The harness lives in two places. The recorder is PHP (`php/src/Diff`, `php/bin/phrust-diff`),
+The harness lives in two places. The recorder is PHP (`php/src/Diff`, `php/bin/cognate-diff`),
 because only the app's own process sees each request exactly as the test built it. The
-replay and comparison are Rust (`crates/phrust-diff`, `cargo phrust diff`).
+replay and comparison are Rust (`crates/cognate-diff`, `cargo cognate diff`).
 
 ## Quick start
 
 ```sh
-# 1. Record. The app is only read: phrust-diff copies it to a work directory, installs
-#    brf-tech/phrust into the copy and runs the copy's test suite with recording on.
-php vendor/bin/phrust-diff record path/to/app --work-dir /tmp/diff-work
+# 1. Record. The app is only read: cognate-diff copies it to a work directory, installs
+#    brf-tech/cognate-laravel into the copy and runs the copy's test suite with recording on.
+php vendor/bin/cognate-diff record path/to/app --work-dir /tmp/diff-work
 
 # 2. Optional: a candidate copy to change on purpose.
-php vendor/bin/phrust-diff copy /tmp/diff-work candidate
+php vendor/bin/cognate-diff copy /tmp/diff-work candidate
 $EDITOR /tmp/diff-work/copies/candidate/app/app/Http/Controllers/...
 
 # 3. Replay and compare. Exit code 0: no differences. 1: differences.
-cargo phrust diff /tmp/diff-work/recording --candidate-app /tmp/diff-work/copies/candidate/app
+cargo cognate diff /tmp/diff-work/recording --candidate-app /tmp/diff-work/copies/candidate/app
 ```
 
-Without a candidate, `cargo phrust diff <recording>` measures only the noise baseline
+Without a candidate, `cargo cognate diff <recording>` measures only the noise baseline
 (primary against secondary).
 
 ## 1. Recording
 
-`phrust-diff record <app>`:
+`cognate-diff record <app>`:
 
-1. Copies the app into `<work-dir>/app`, the same way `phrust-facts` does
+1. Copies the app into `<work-dir>/app`, the same way `cognate-facts` does
    ([php-facts.md](php-facts.md)). It skips `.git`, `node_modules`, `storage`, `public/hot` (the
    Vite dev server's marker: production has none) and the real `.env`, and writes a fake `.env`
    with a random `APP_KEY` and a SQLite database. The built assets (`public/build`, with Vite's
    manifest) are copied when the app has them, as production serves them.
-2. Installs `vendor/` in the copy and adds `brf-tech/phrust` from this checkout as a path
-   repository. If the app already locks an older `brf-tech/phrust` (one installed for
-   `phrust-facts`), the copy requires it again. Laravel's package discovery reads the
+2. Installs `vendor/` in the copy and adds `brf-tech/cognate-laravel` from this checkout as a path
+   repository. If the app already locks an older `brf-tech/cognate-laravel` (one installed for
+   `cognate-facts`), the copy requires it again. Laravel's package discovery reads the
    provider list from `vendor/composer/installed.json`, and that list comes from the lock.
-3. Adds `Phrust\Diff\PhpUnit\RecordingExtension` to the copy's `phpunit.xml`. It names each
+3. Adds `Cognate\Diff\PhpUnit\RecordingExtension` to the copy's `phpunit.xml`. It names each
    request after its test and records each test's outcome.
-4. Writes the replay marker `.phrust-diff-replay` into the copy (see section 2).
-5. Runs the copy's test suite with `PHRUST_DIFF_RECORD=<out>`. Pass `--run-tests=<command>`
+4. Writes the replay marker `.cognate-diff-replay` into the copy (see section 2).
+5. Runs the copy's test suite with `COGNATE_DIFF_RECORD=<out>`. Pass `--run-tests=<command>`
    to choose the command, and `--test-env KEY=VALUE` to set, for example, a database. A key the
    copy's `phpunit.xml` forces (`<env ... force="true">`) keeps phpunit.xml's value whatever
    `--test-env` says, so a forced `DB_DATABASE` names the database the tests use, and it must
    exist on the server; `record` lists such keys in a warning (`errors` in the manifest).
 
-With `PHRUST_DIFF_RECORD` set, `Phrust\Diff\DiffServiceProvider` prepends the
-`Phrust\Diff\RecordRequests` middleware to the global middleware stack. The test client never
+With `COGNATE_DIFF_RECORD` set, `Cognate\Diff\DiffServiceProvider` prepends the
+`Cognate\Diff\RecordRequests` middleware to the global middleware stack. The test client never
 puts a request on the wire. For every request the middleware records:
 
 | Field | What it holds |
 |---|---|
 | `method`, `uri`, `host` | As the test sent them. `host` is replayed as the `Host` header, so URL generation and domain-based tenancy see the same host. |
-| `headers` | Every header except `host`, `content-length`, `cookie`, `php-auth-*`, the connection headers and `x-phrust-*`. |
+| `headers` | Every header except `host`, `content-length`, `cookie`, `php-auth-*`, the connection headers and `x-cognate-*`. |
 | `cookies` | As the app received them, which means encrypted. The replay copies share the recording copy's `APP_KEY`. |
 | `body` | JSON and raw bodies as bytes. Form fields the test passed as PHP values, encoded as `application/x-www-form-urlencoded`. Uploaded files as a `multipart/form-data` body stored under `blobs/<sha256>`, with each file's name, MIME type, size and sha256. |
 | `auth` | The guard and id of every already-resolved guard's user (the default guard first), the user class, and whether the model exists in the database. |
@@ -85,7 +85,7 @@ puts a request on the wire. For every request the middleware records:
 Each finished test gets a `{"type": "test"}` line with its outcome and, for a failed or errored
 test, `failure`: PHPUnit's throwable class and message (up to 4000 bytes).
 
-Layout of a recording (`phrust.diff-recording/1`):
+Layout of a recording (`cognate.diff-recording/1`):
 
 ```text
 recording/
@@ -137,12 +137,12 @@ listed under `paths`, its value isn't recorded, and the request is skipped with 
 
 An app's feature tests rarely reach every route: Livewire and Filament tests
 (`Livewire::test`) and service tests never go through the HTTP kernel, so the routes they
-exercise have no recorded request, and nothing can be judged on them. `phrust-diff smoke
+exercise have no recorded request, and nothing can be judged on them. `cognate-diff smoke
 <work-dir>` (or `record --smoke`, after the tests) adds **smoke requests** to a recording:
 
 ```sh
-php vendor/bin/phrust-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
-  --test-env DB_HOST=127.0.0.1 --test-env DB_DATABASE=phrust_smoke \
+php vendor/bin/cognate-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
+  --test-env DB_HOST=127.0.0.1 --test-env DB_DATABASE=cognate_smoke \
   --prepare "app:fixtures --rows=20"
 ```
 
@@ -181,13 +181,13 @@ php vendor/bin/phrust-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
      model's first row: `Order::find($id)`, `findOrFail()`, `findOr()`, `whereKey()` (the key),
      `Order::where('code', $code)`, `->where('code', '=', $code)` and `firstWhere()` after
      `query()`, `with()` or any other chained call. The lookup is read from the action's source
-     (`Phrust\Diff\SmokeSource`), and followed into a method of the action's class that the action
+     (`Cognate\Diff\SmokeSource`), and followed into a method of the action's class that the action
      hands the parameter to (`$this->render($request, $code)`, by position, two levels deep).
      Laravel passes route parameters to the action by position after the container's
      dependencies, so the action's n-th parameter that isn't a service takes the n-th route
      parameter;
    - a served disk's `{path}` (a `local` disk with Laravel's `serve` option): the upload route
-     (`storage.<disk>.upload`) puts a fixed text file at `phrust-smoke/smoke.txt` through a signed
+     (`storage.<disk>.upload`) puts a fixed text file at `cognate-smoke/smoke.txt` through a signed
      upload URL, then the serve route (`storage.<disk>`) reads it through a signed URL. Both URLs
      expire in 2100, so the same copy signs the same URLs; the upload goes first, and the replay
      keeps that order, so the read finds the file in each target's own storage. The file is
@@ -197,7 +197,7 @@ php vendor/bin/phrust-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
    parameter's `where()`. Otherwise (a model with no row or no table, a parameter nothing looks up,
    a domain parameter) the route gets no smoke request, and `smoke.errors` says why, per
    parameter: the model's error or its missing row when the smoke run looked for one, with the
-   `file:line` of the lookup it read (`Phrust\Diff\SmokePath`, smoke.php). With stancl/tenancy, a
+   `file:line` of the lookup it read (`Cognate\Diff\SmokePath`, smoke.php). With stancl/tenancy, a
    model whose table the central database doesn't have is looked up inside a tenant: the one
    another parameter of the route names (`Tenant::find($tenantId)` in the action), else the first
    tenant by key.
@@ -215,7 +215,7 @@ php vendor/bin/phrust-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
    **Input.** A request is sent without input first. When the validator rejects it (a form
    request's `rules()` or the action's own `$request->validate([...])`, read from the
    `ValidationException` the response carries), it is sent again with input built from the rules
-   that validator applied (`Phrust\Diff\SmokeInput`): a JSON body for an `api` route, a form
+   that validator applied (`Cognate\Diff\SmokeInput`): a JSON body for an `api` route, a form
    otherwise, the query string for `GET`. Both requests are recorded: the first measures the
    rejection, the second the route's success path. One deterministic value per field:
 
@@ -241,7 +241,7 @@ php vendor/bin/phrust-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
    so.
 
    **Writes are rolled back.** Every request runs inside a transaction on each database
-   connection its application opens (`Phrust\Diff\SmokeTransactions`), rolled back after the
+   connection its application opens (`Cognate\Diff\SmokeTransactions`), rolled back after the
    response, as Laravel's `RefreshDatabase` does it: the transaction starts with the connection's
    events off, and the application's transaction manager ignores it, so the app's own
    `DB::transaction()` still runs its after-commit callbacks and jobs when it commits. A
@@ -259,7 +259,7 @@ php vendor/bin/phrust-diff smoke /tmp/diff-work --out /tmp/diff-work/recording \
    is listed under `errors` and gets no requests. The same copy gives the same requests, in the
    same order.
 
-`cargo phrust diff` replays smoke requests like the others and copies `source` into the
+`cargo cognate diff` replays smoke requests like the others and copies `source` into the
 report's requests. A smoke request measures that a route answers like PHP on a seeded database;
 it is not a test of the app's behaviour, so coverage counts it apart
 ([generate.md](generate.md#diff-coverage-what-the-differential-test-judged)).
@@ -269,33 +269,33 @@ it is not a test of the app's behaviour, so coverage counts it apart
 A test that calls `actingAs($user)` never sends credentials. A replay over HTTP has to say
 which user the request runs as, so the copy gets a small shim:
 
-- `X-Phrust-Act-As: <guard>:<id>`. `Phrust\Diff\ActAs` loads the user through the guard's user
+- `X-Cognate-Replay-Act-As: <guard>:<id>`. `Cognate\Diff\ActAs` loads the user through the guard's user
   provider (`retrieveById`), then calls `setUser` and `shouldUse`. For Sanctum guards it
   attaches a `TransientToken`, the same as `Sanctum::actingAs`. An unknown guard or user is
   refused, never silently treated as a guest.
-- `X-Phrust-Now: <timestamp>` sets `Carbon::setTestNow` (and `CarbonImmutable`) for the
+- `X-Cognate-Replay-Now: <timestamp>` sets `Carbon::setTestNow` (and `CarbonImmutable`) for the
   request, so the app runs at the time the test ran it (see `clock` below).
-- `X-Phrust-Config: <JSON object>` applies the config keys the test changed before the request
+- `X-Cognate-Replay-Config: <JSON object>` applies the config keys the test changed before the request
   (the recorded `config.set`, `config([...])` for that request only), before the act-as user is
   loaded, with the target's own `storage_path()` and `base_path()` in place of a value's leading
-  `{storage_path}` and `{base_path}` tokens. `cargo phrust diff` sends it to every target when the
+  `{storage_path}` and `{base_path}` tokens. `cargo cognate diff` sends it to every target when the
   recorded request has any. A key that is malformed or secret, or a value that holds an absolute
   path (the recording carries the app's own paths only as tokens), refuses the whole request (403,
-  `X-Phrust-Diff-Error`).
-- `X-Phrust-Http-Fakes: <base64 of a JSON list>` carries the recorded answers of the request's
+  `X-Cognate-Replay-Diff-Error`).
+- `X-Cognate-Replay-Http-Fakes: <base64 of a JSON list>` carries the recorded answers of the request's
   HTTP client calls (`http_client`, without what was sent). The shim installs them with
   `Http::fake()`: each call gets the next answer when its method and URL are the recorded
   call's (a failed connection is `Http::failedConnection()` with the recorded message), and any
   other call is a stray request. A replayed request without the header gets no answers.
-- `X-Phrust-Replay-Token: <token>` must accompany any of them.
+- `X-Cognate-Replay-Token: <token>` must accompany any of them.
 
 **Secret config keys** are never recorded with their value and never accepted in
-`X-Phrust-Config`: `app.key`, `app.previous_keys` and everything under them, and any key whose last
+`X-Cognate-Replay-Config`: `app.key`, `app.previous_keys` and everything under them, and any key whose last
 segment that isn't a list index is, or ends with, `password`, `passwords`, `secret`, `secrets`,
 `key`, `keys`, `token`, `tokens`, `credentials`, `passphrase`, `dsn` or `salt`, in any letter case
 (`db_password`, `api_key`, `private_key`, `webhook_secret`, `access_token`, `sentry_dsn`, ...);
 an array value with such a key inside it counts too. The list lives in
-`Phrust\Diff\ReplayGuard::SECRET_CONFIG_NAMES` and, unchanged, in the generated Rust shim. A
+`Cognate\Diff\ReplayGuard::SECRET_CONFIG_NAMES` and, unchanged, in the generated Rust shim. A
 request whose test changed a secret key is reported as `skipped` with that reason: its value
 was never recorded, so the replay can't reproduce it.
 
@@ -309,30 +309,30 @@ outside service: it gets the answers the recording holds for it, and nothing els
 ### What keeps the shim out of a real installation
 
 The shim lets a request pick its user, so it must never run anywhere but a replay copy.
-`Phrust\Diff\ReplayGuard` enforces this, and every check below must hold.
+`Cognate\Diff\ReplayGuard` enforces this, and every check below must hold.
 
 At boot. If any check fails, the shim isn't registered and the headers are ignored like
 any other unknown header:
 
-1. The environment variable `PHRUST_DIFF_REPLAY` is exactly `1`.
+1. The environment variable `COGNATE_DIFF_REPLAY` is exactly `1`.
 2. The app environment is not `production`, and is not empty.
-3. The app's base path holds `.phrust-diff-replay`, a regular file and not a symlink,
+3. The app's base path holds `.cognate-diff-replay`, a regular file and not a symlink,
    containing:
    - a 64-hex-digit token;
    - the realpath of that same base path;
-   - a work directory that contains the base path and holds `.phrust-diff-workdir`.
+   - a work directory that contains the base path and holds `.cognate-diff-workdir`.
 
    The copy step never copies either marker out of a source tree, so an ordinary checkout
    or deployment of the app never has a valid one.
 
-On every request that carries an `X-Phrust-*` header. If any check fails, the request is
-answered with 403 and an `X-Phrust-Diff-Error` header, and nothing reaches the app:
+On every request that carries an `X-Cognate-*` header. If any check fails, the request is
+answered with 403 and an `X-Cognate-Replay-Diff-Error` header, and nothing reaches the app:
 
 4. The TCP peer is a loopback address. This is `REMOTE_ADDR`, never `$request->ip()`: an app
    with `trustProxies(at: '*')` lets any client choose its own `ip()`.
 5. No forwarding header (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `CF-Connecting-IP`,
    `Via`, ...) is present. A reverse proxy on the same host makes every peer loopback.
-6. `X-Phrust-Replay-Token` equals the marker's token, compared in constant time.
+6. `X-Cognate-Replay-Token` equals the marker's token, compared in constant time.
 
 The checks are tested at two levels:
 
@@ -344,7 +344,7 @@ The checks are tested at two levels:
 
 ## 3. Replay and comparison
 
-`cargo phrust diff <recording>` starts each PHP target with PHP's built-in server
+`cargo cognate diff <recording>` starts each PHP target with PHP's built-in server
 (`php -S 127.0.0.1:<free port>` plus Laravel's `server.php`, which is what `artisan serve`
 runs). Primary and secondary share the recorded copy's code. Every target gets:
 
@@ -360,7 +360,7 @@ The environment is built from scratch, in this order:
    tests' cache, session, queue and mail drivers;
 3. the config file's `[env]`;
 4. `--env KEY=VALUE`;
-5. what the harness controls: `PHRUST_DIFF_REPLAY=1`, `DB_CONNECTION`, `DB_DATABASE` and
+5. what the harness controls: `COGNATE_DIFF_REPLAY=1`, `DB_CONNECTION`, `DB_DATABASE` and
    `DB_URL=`.
 
 The harness stops every server it started before it exits.
@@ -421,10 +421,10 @@ Everything else is compared as written: the name, the masked value, the values o
 `partitioned`. Lax and Strict differ.
 
 A candidate that keeps its own sessions under another cookie name names it in
-`candidate_session_cookie`. An app `cargo phrust generate` writes with the bridge and `web`
+`candidate_session_cookie`. An app `cargo cognate generate` writes with the bridge and `web`
 routes sends PHP's own session cookie and `XSRF-TOKEN` on every `web` response (F11,
 [generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11)): its
-`phrust/phrust-diff.toml` leaves its framework's own session cookie (`app_rust_session`) out with
+`cognate/cognate-diff.toml` leaves its framework's own session cookie (`app_rust_session`) out with
 an `[[ignore]]` instead, so PHP's session cookie is compared as itself; don't add
 `candidate_session_cookie` for it, or the candidate's own cookie stands in for PHP's again.
 
@@ -467,11 +467,11 @@ restored.
 All keys are optional:
 
 ```toml
-# phrust-diff.toml
+# cognate-diff.toml
 [compare]
 headers = ["content-type", "location"]
 timestamps = "canonical"      # canonical | mask | off
-clock = "recorded"            # recorded (X-Phrust-Now) | real
+clock = "recorded"            # recorded (X-Cognate-Replay-Now) | real
 noise = "route"               # route | request | off
 ignore_tables = ["sessions", "cache", "cache_locks", "sqlite_sequence"]
 timeout = 60                  # seconds per replayed request
@@ -493,16 +493,16 @@ MAIL_MAILER = "array"
 
 Path globs: `*` matches within one segment, and `**` matches any number of segments.
 
-## 4. The report: `phrust.diff/1`
+## 4. The report: `cognate.diff/1`
 
 `--out` writes the report as JSON (default `<work>/diff.json`) and prints a summary on the
 terminal.
 
 ```jsonc
 {
-  "schema": "phrust.diff/1",
+  "schema": "cognate.diff/1",
   "generated_at": "2026-12-02T10:00:00Z",
-  "generator": {"name": "phrust-diff", "version": "0.0.1"},
+  "generator": {"name": "cognate-diff", "version": "0.0.1"},
   "recording": {"dir": "...", "app": "notes", "requests": 13, "tests": 12, "invalid_lines": 0, "db_driver": "sqlite"},
   "targets": [{"name": "primary", "kind": "php", "base_url": "http://127.0.0.1:41231", "app": "...", "database": "...", "log": ".../server.log"}],
   "settings": {"reset": "request", "clock": "recorded", "timestamps": "canonical", "noise": "route",
@@ -557,7 +557,7 @@ target then fails the same way, so the request measures the copy, not the code. 
 reports such a request as `outcome: "setup_gap"`, counted in `summary.setup_gaps` and never as a
 PASS, a FAIL or "both 5xx", when the recorded status is `5xx`, the primary's replay is `5xx` too
 (a copy that gained the assets since is judged as usual), and the recording shows the reason. The
-known reasons are an explicit list (`crates/phrust-diff/src/setup.rs`, today only
+known reasons are an explicit list (`crates/cognate-diff/src/setup.rs`, today only
 `vite_manifest`), each matched on evidence, in this order:
 
 1. `response.exception`: the exception, or one it wraps, is of the rule's class, or its message
@@ -576,7 +576,7 @@ the recording names it, the message's first line, and what the copy lacks (`miss
 the message names). The fix is in the copy, never in PHP: build the assets
 (`npm ci && npm run build` in the app) and record again. A manifest is never faked.
 
-Exit codes of `cargo phrust diff`:
+Exit codes of `cargo cognate diff`:
 
 | Code | Meaning |
 |---|---|
@@ -596,47 +596,47 @@ following.
    header and body conventions as Laravel: JSON errors for `Accept: application/json`, 302
    redirects, 422 validation bodies.
 2. **The ActAs equivalent.** When the replay mode is switched on (the Rust side's own
-   equivalent of `PHRUST_DIFF_REPLAY=1` plus a marker, and never in production), it
+   equivalent of `COGNATE_DIFF_REPLAY=1` plus a marker, and never in production), it
    accepts these headers:
-   - `X-Phrust-Replay-Token`: a shared secret. Pass it with `--candidate-token`.
-   - `X-Phrust-Act-As: <guard>:<id>`: authenticate the request as the user with that
+   - `X-Cognate-Replay-Token`: a shared secret. Pass it with `--candidate-token`.
+   - `X-Cognate-Replay-Act-As: <guard>:<id>`: authenticate the request as the user with that
      primary key on that guard. An unknown guard or user answers 403. A guard only the PHP app
      logs users in to, which a generated Rust app asks about through the bridge, isn't unknown:
      the act-as goes on to PHP in the bridge's signed body, where PHP's shim answers for it
      ([bridge.md](bridge.md#the-logged-in-php-user-phpuser)).
-   - `X-Phrust-Now: <ISO-8601 with microseconds>`: the request's clock.
-   - `X-Phrust-Config: <JSON object of dot keys>`: the config keys the recorded test changed before
+   - `X-Cognate-Replay-Now: <ISO-8601 with microseconds>`: the request's clock.
+   - `X-Cognate-Replay-Config: <JSON object of dot keys>`: the config keys the recorded test changed before
      the request, for this request only (a secret key answers 403; the list is above). A string
      value that starts with `{storage_path}` or `{base_path}` takes the candidate's own storage
      and base path in place of the token; a value that holds an absolute path answers 403.
      Characters outside printable ASCII travel as JSON `\uXXXX` escapes.
-   - `X-Phrust-Http-Fakes: <base64 of a JSON list>`: the answers the request's outgoing HTTP
+   - `X-Cognate-Replay-Http-Fakes: <base64 of a JSON list>`: the answers the request's outgoing HTTP
      calls get, in order (`[{"method", "url", "status", "headers", "body": {"text"|"base64"}}`
      or `{"method", "url", "connection_failed"}`). The next call gets the next answer when its
      method and URL are the same; any other call is refused as PHP's
      `Http::preventStrayRequests()` refuses it (`StrayRequestException`, "Attempted request to
      [url] without a matching fake."). A replay copy never sends a request to the network,
      with or without the header.
-   - `X-Phrust-Reconnect: 1`: the harness rebuilt the database since the last request (on
+   - `X-Cognate-Replay-Reconnect: 1`: the harness rebuilt the database since the last request (on
      PostgreSQL, `DROP DATABASE ... WITH (FORCE)` killed every open connection). A candidate that
      keeps database connections open between requests closes them before it handles this one.
      The harness sends it, with the token, on the first request after every reset; PHP's shim
      removes it like the other headers.
 
    It applies them only to a request whose TCP peer is loopback, with no forwarding header
-   and the right token. Otherwise it answers 403 with an `X-Phrust-Diff-Error` header. It
+   and the right token. Otherwise it answers 403 with an `X-Cognate-Replay-Diff-Error` header. It
    strips the headers before the app sees them, and with replay mode off it ignores them.
    CSRF verification is off in replay mode.
 
-   An app written by `cargo phrust generate` has this shim (`src/replay.rs`, see
+   An app written by `cargo cognate generate` has this shim (`src/replay.rs`, see
    [generate.md](generate.md#replay-the-generated-app-as-a-diff-candidate)), with the PHP
    marker's format. On the routes it forwards to PHP (`http_forward`), the replay travels in the
    bridge's signed envelope and the PHP app's shim applies it there; give that PHP app a replay
-   copy's marker with the same token. The generated app freezes its own clock at `X-Phrust-Now`
+   copy's marker with the same token. The generated app freezes its own clock at `X-Cognate-Replay-Now`
    for the request (`src/clock.rs`, [generate.md](generate.md#the-clock)), so it is compared with
-   `clock = "recorded"` (the generated `phrust/phrust-diff.toml`); laravel-rust's own clock
+   `clock = "recorded"` (the generated `cognate/cognate-diff.toml`); laravel-rust's own clock
    (sessions, signed URLs) can't be moved by an application and stays on the system time. Its
-   HTTP client (`src/http_client.rs`) answers from `X-Phrust-Http-Fakes` for that request only
+   HTTP client (`src/http_client.rs`) answers from `X-Cognate-Replay-Http-Fakes` for that request only
    (a task-local value of the request's future). On a route it forwards to PHP the answers travel,
    for replays only, in the bridge's signed envelope (`replay.http_fakes`, [bridge.md](bridge.md)),
    and PHP's shim applies them there; a PHP app that isn't a replay copy drops them.
@@ -645,10 +645,10 @@ following.
      file before every request (with a new change counter, so pooled connections reread it)
      and reads it afterwards, so the candidate must not hold a write lock, an uncommitted
      transaction or a WAL file between requests.
-   - PostgreSQL (experimental): `--candidate-db pgsql:phrust_<name>`. The harness drops and
+   - PostgreSQL (experimental): `--candidate-db pgsql:cognate_<name>`. The harness drops and
      recreates this database from the snapshot's template before every request, with
      `WITH (FORCE)`, so connections are dropped; the next request carries
-     `X-Phrust-Reconnect: 1`.
+     `X-Cognate-Replay-Reconnect: 1`.
 
    It writes the same tables and columns as the PHP app, because the database comparison is
    per table and per column.
@@ -678,7 +678,7 @@ reproduces it.
 When the candidate is a generated app ([generate.md](generate.md)), read its FAILs with its
 report: a `501` is a handler that isn't translated in full (its guard prefix answered the error
 paths it could), a `403` from an input is a question the generator couldn't answer (the input is
-in the report's `needs_decision` and in `phrust/review.json`). A candidate generated with a
+in the report's `needs_decision` and in `cognate/review.json`). A candidate generated with a
 decisions file (`--decisions`) measures the answers in that file: count its results apart from
 a run without one until a human has approved them.
 
@@ -692,15 +692,15 @@ Both must be on `PATH`, and must be at least as new as the server.
   also holds the sequences' `last_value`. Alongside it goes the committed schema as
   `pg_dump --schema-only`, re-dumped only when the column layout changes. The password goes
   through `PGPASSWORD`, never the command line.
-- **Replay.** Each distinct snapshot becomes a template database `phrust_snap_<hash>`:
+- **Replay.** Each distinct snapshot becomes a template database `cognate_snap_<hash>`:
   1. the schema dump;
   2. every table's rows through `json_populate_recordset`, with
      `session_replication_role = replica` so triggers and foreign keys don't fire;
   3. `setval` for each sequence.
 
-  Before each request a target's database `phrust_t_<target>` is dropped and created again
+  Before each request a target's database `cognate_t_<target>` is dropped and created again
   from the template (`CREATE DATABASE ... TEMPLATE`). The harness only ever creates or drops
-  databases whose names start with `phrust_`.
+  databases whose names start with `cognate_`.
 - **Connection.** The server comes from the same `DB_*` variables the PHP targets get, for
   example
   `--env DB_HOST=127.0.0.1 --env DB_PORT=55433 --env DB_USERNAME=postgres --env DB_PASSWORD=...`.
@@ -709,7 +709,7 @@ Both must be on `PATH`, and must be at least as new as the server.
 - **Pooled candidates.** The candidate's database is dropped and created again before every
   request, which kills the connections a pooled candidate holds; a pool that hands a dead
   connection out answers that request with a `500` ("terminating connection due to
-  administrator command"). The harness therefore sends `X-Phrust-Reconnect: 1` with the first
+  administrator command"). The harness therefore sends `X-Cognate-Replay-Reconnect: 1` with the first
   request after a reset, and a generated Laravel Rust app closes all its pools on it
   (`DatabaseManager::disconnect`, which also drops the connections laravel-rust 0.1.4 parks
   outside SQLx). The other ways were weighed against it: a separate database name per request
@@ -756,7 +756,7 @@ Both must be on `PATH`, and must be at least as new as the server.
   that relies on `withSession()` or on state a previous request left in the session replays
   differently. `fidelity` shows these as status mismatches.
 - **Test-time state.** The config keys a test changed before its request (`config([...])`) are
-  carried (`X-Phrust-Config`, above), but not secret keys or paths outside the app (the request
+  carried (`X-Cognate-Replay-Config`, above), but not secret keys or paths outside the app (the request
   is skipped) or `database.*` keys (the harness sets the database). A test's `App::setLocale()` changes `app.locale` and the
   translator's locale; the replay carries `app.locale` as config only, so the translator keeps
   the locale it was built with. An environment switched inside the test
@@ -770,7 +770,7 @@ Both must be on `PATH`, and must be at least as new as the server.
   (`ViteManifestNotFoundException`); such requests are setup gaps (above). Build the assets in the
   app and record again.
 - **Fakes.** What a request's HTTP client calls got, faked with `Http::fake()` or real, is
-  replayed with the request (`X-Phrust-Http-Fakes`); a call the recording doesn't hold is
+  replayed with the request (`X-Cognate-Replay-Http-Fakes`); a call the recording doesn't hold is
   refused (`preventStrayRequests`). Each attempt of a call with `retry()` was a call of its own
   when the test ran, and takes the next answer in the replay. A test that also fakes the client's events
   (`Event::fake()` without an exception list) records no answers, and its requests' calls are
@@ -783,7 +783,7 @@ Both must be on `PATH`, and must be at least as new as the server.
   be replayed, because ActAs loads users from the database. Such requests are skipped with
   a reason. Sanctum token abilities (`Sanctum::actingAs($user, ['read'])`) are not
   reproduced: the replay gets a `TransientToken`, which allows everything.
-- **Clock.** `X-Phrust-Now` freezes PHP's clock for the request. SQL `CURRENT_TIMESTAMP`
+- **Clock.** `X-Cognate-Replay-Now` freezes PHP's clock for the request. SQL `CURRENT_TIMESTAMP`
   defaults and `sleep()` still use real time; the noise baseline filters what that changes.
 - **Encrypted values** are masked, because their IV is random. A candidate that encrypts
   different plaintext is not caught by value.

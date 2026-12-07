@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 use Illuminate\Support\Str;
 
 /**
  * Calls the Rust app back: `RustCallback::send('media.converted', [...])` now, or
  * `RustCallback::queue(...)` from a queue worker. The Rust app accepts only the names it
- * registered (`phrust::Callbacks::on`), signed under the callback context, from an allowed
+ * registered (`cognate::Callbacks::on`), signed under the callback context, from an allowed
  * transport (see docs/bridge.md, "Signed PHP -> Rust callbacks").
  *
  *     RustCallback::queue('invoice.paid', ['invoice' => ['type' => 'invoice', 'id' => $invoice->id]]);
@@ -29,7 +29,7 @@ final class RustCallback
     }
 
     /**
-     * Sends the callback from a queue worker, with retries (`phrust-bridge.callback.tries`,
+     * Sends the callback from a queue worker, with retries (`cognate-bridge.callback.tries`,
      * `backoff`), and returns its ID. On a `sync` connection it is sent once the response has gone
      * out, outside the request that queued it.
      */
@@ -40,7 +40,7 @@ final class RustCallback
         }
         $id ??= (string) Str::uuid();
         $job = new SendRustCallback($name, $data, $id);
-        $connection = config('phrust-bridge.callback.connection') ?? config('queue.default');
+        $connection = config('cognate-bridge.callback.connection') ?? config('queue.default');
         if (config("queue.connections.{$connection}.driver") === 'sync') {
             app()->terminating(static function () use ($job): void {
                 try {
@@ -52,7 +52,7 @@ final class RustCallback
 
             return $id;
         }
-        dispatch($job->onConnection($connection)->onQueue(config('phrust-bridge.callback.queue')));
+        dispatch($job->onConnection($connection)->onQueue(config('cognate-bridge.callback.queue')));
 
         return $id;
     }

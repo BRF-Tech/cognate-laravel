@@ -1,12 +1,12 @@
 {
-  "format": "phrust.bridge-adapters/2",
+  "format": "cognate.bridge-adapters/2",
   "adapters": [
     {
       "service": "textkit",
       "host": "go",
       "description": "A small Go package only Go has, served to the PHP and Rust apps (the bridge's end-to-end test).",
-      "package": { "module": "github.com/brf-tech/phgo/go", "version": "v0.0.0" },
-      "imports": { "textkit": "github.com/brf-tech/phgo/go/bridge/peertest/textkit" },
+      "package": { "module": "github.com/brf-tech/cognate-laravel/go", "version": "v0.0.0" },
+      "imports": { "textkit": "github.com/brf-tech/cognate-laravel/go/bridge/peertest/textkit" },
       "methods": [
         {
           "name": "shout",

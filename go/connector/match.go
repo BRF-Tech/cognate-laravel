@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/brf-tech/phgo/go/bridge"
-	"github.com/brf-tech/phgo/go/routematch"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/routematch"
 )
 
 // The reasons PHP gets a request without a route of its own being matched for it (the envelope's

@@ -25,7 +25,7 @@ type PhpUser struct {
 	ID string
 	// RawID is the key as JSON.
 	RawID json.RawMessage
-	// Attributes holds phrust-bridge.auth.attributes (default name and email), minus the
+	// Attributes holds cognate-bridge.auth.attributes (default name and email), minus the
 	// model's $hidden.
 	Attributes map[string]json.RawMessage
 	// Via is how PHP found the user: "session", "remember" (the remember-me cookie, read
@@ -111,7 +111,7 @@ type ReplayActAs struct {
 
 // UserOptions are how to ask PHP for its logged-in user.
 type UserOptions struct {
-	// Guard is the guard asked about: the client's Guard (PHRUST_BRIDGE_GUARD) when empty, and
+	// Guard is the guard asked about: the client's Guard (COGNATE_BRIDGE_GUARD) when empty, and
 	// PHP's first allowed guard when both are.
 	Guard string
 	// Replay is a replay's act-as, sent in the signed body.
@@ -178,7 +178,7 @@ func hasLogin(cookies map[string]string, session string) bool {
 	return false
 }
 
-// SessionCookieName returns the PHP app's session cookie name: PHRUST_BRIDGE_SESSION_COOKIE,
+// SessionCookieName returns the PHP app's session cookie name: COGNATE_BRIDGE_SESSION_COOKIE,
 // or the one /health reports, read once.
 func (c *Client) SessionCookieName(ctx context.Context) (string, error) {
 	if c.cfg.SessionCookie != "" {
@@ -333,12 +333,12 @@ type SessionOp struct {
 }
 
 // Put stores value (null, a boolean, a number, text, or lists and maps of those) under key.
-// The key must be listed in phrust-bridge.session.keys.
+// The key must be listed in cognate-bridge.session.keys.
 func Put(key string, value any) SessionOp {
 	return SessionOp{op: "put", key: key, value: value}
 }
 
-// Forget removes keys, each listed in phrust-bridge.session.keys.
+// Forget removes keys, each listed in cognate-bridge.session.keys.
 func Forget(keys ...string) SessionOp {
 	return SessionOp{op: "forget", keys: keys}
 }

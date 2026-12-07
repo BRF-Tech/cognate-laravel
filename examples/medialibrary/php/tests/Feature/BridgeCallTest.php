@@ -6,7 +6,7 @@ use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Phrust\Bridge\Schema\Canonical;
+use Cognate\Bridge\Schema\Canonical;
 use Tests\TestCase;
 
 class BridgeCallTest extends TestCase
@@ -18,7 +18,7 @@ class BridgeCallTest extends TestCase
         $health = $this->bridge('GET', 'health')->assertOk()->json('result');
         $schema = $this->bridge('GET', 'schema')->assertOk()->json('result');
 
-        $this->assertSame('phrust.bridge/1', $health['protocol']);
+        $this->assertSame('cognate.bridge/1', $health['protocol']);
         $this->assertSame($schema['digest'], $health['schema_digest']);
         $this->assertSame('example_php_session', $health['session_cookie']);
         $this->assertIsInt($health['max_execution_time']);
@@ -30,13 +30,13 @@ class BridgeCallTest extends TestCase
 
         $this->assertSame(['account', 'diagnostics', 'files', 'media', 'medialibrary', 'notes'], array_keys($schema['services']));
         $this->assertSame(['add', 'list'], array_keys($schema['services']['media']['methods']));
-        $this->assertSame(['post', 'path', 'collection'], $schema['services']['media']['methods']['add']['params']['x-phrust-order']);
+        $this->assertSame(['post', 'path', 'collection'], $schema['services']['media']['methods']['add']['params']['x-cognate-order']);
         $this->assertSame(['post', 'path'], $schema['services']['media']['methods']['add']['params']['required']);
         $this->assertSame(['$ref' => '#/$defs/MediaDto'], $schema['services']['media']['methods']['add']['returns']);
-        $this->assertSame('post', $schema['$defs']['PostRef']['x-phrust-model']);
+        $this->assertSame('post', $schema['$defs']['PostRef']['x-cognate-model']);
         $this->assertSame(['type' => 'object', 'additionalProperties' => ['type' => 'boolean']], $schema['$defs']['MediaDto']['properties']['generatedConversions']);
         $this->assertSame([1, 2, 3], $schema['$defs']['Priority']['enum']);
-        $this->assertSame(['Low', 'Normal', 'High'], $schema['$defs']['Priority']['x-phrust-cases']);
+        $this->assertSame(['Low', 'Normal', 'High'], $schema['$defs']['Priority']['x-cognate-cases']);
 
         // The digest covers the JSON as sent, so decode objects as objects: an empty `{}` (the
         // params of a method without parameters) must stay an object, as it does in Rust.
@@ -122,7 +122,7 @@ class BridgeCallTest extends TestCase
 
     public function test_a_caller_built_from_another_schema_is_refused(): void
     {
-        $this->bridge('POST', 'call', ['service' => 'diagnostics', 'method' => 'ping', 'args' => ['message' => 'hi']], ['X-Phrust-Schema' => 'sha256:'.str_repeat('0', 64)])
+        $this->bridge('POST', 'call', ['service' => 'diagnostics', 'method' => 'ping', 'args' => ['message' => 'hi']], ['X-Cognate-Bridge-Schema' => 'sha256:'.str_repeat('0', 64)])
             ->assertStatus(409)->assertJsonPath('error.code', 'schema_mismatch');
     }
 
@@ -196,7 +196,7 @@ class BridgeCallTest extends TestCase
     public function test_a_batch_has_limits(): void
     {
         $this->bridge('POST', 'batch', ['calls' => []])->assertStatus(400);
-        config(['phrust-bridge.max_batch' => 2]);
+        config(['cognate-bridge.max_batch' => 2]);
         $ping = ['service' => 'diagnostics', 'method' => 'ping', 'args' => ['message' => 'x']];
         $this->bridge('POST', 'batch', ['calls' => [$ping, $ping, $ping]])->assertStatus(400);
         $this->bridge('POST', 'batch', ['calls' => [$ping]], ['Idempotency-Key' => 'k'])->assertStatus(422)->assertJsonPath('error.code', 'idempotency_unsupported');

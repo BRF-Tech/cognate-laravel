@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 /**
  * Turns a package event into the plain data its callback carries (see EventCallbacks).

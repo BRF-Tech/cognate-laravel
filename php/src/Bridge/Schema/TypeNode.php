@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 /**
  * One type in an exposed signature, as the bridge understands it. The schema, the argument

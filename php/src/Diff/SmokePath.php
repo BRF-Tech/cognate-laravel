@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 /**
  * The path of a smoke request to a route with parameters (smoke.php): each parameter filled with

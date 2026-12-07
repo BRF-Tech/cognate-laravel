@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 use PhpToken;
 use ReflectionClass;

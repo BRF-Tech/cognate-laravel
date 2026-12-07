@@ -2,7 +2,7 @@
 
 namespace App\Bridge;
 
-use Phrust\Bridge\PublicException;
+use Cognate\Bridge\PublicException;
 use RuntimeException;
 
 /**

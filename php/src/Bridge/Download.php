@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use InvalidArgumentException;
 use SplFileInfo;
@@ -84,7 +84,7 @@ final class Download
                 return self::fromPath((string) $file->getRealPath(), $name ?? $file->getFilename(), $type, self::deletesFileAfterSend($value));
             }
             if ($value instanceof StreamedResponse) {
-                $temporary = tempnam(sys_get_temp_dir(), 'phrust-download-');
+                $temporary = tempnam(sys_get_temp_dir(), 'cognate-download-');
                 if ($temporary === false) {
                     throw new InvalidArgumentException('No temporary file for the streamed download.');
                 }

@@ -1,9 +1,0 @@
-{
-    "name": "phrust/catalog-fixture",
-    "description": "A tiny Laravel app's sources for the generator's v0.11 tests: a lending library that keeps its catalog in line with the formats its modules register, seeds a reading room and its curator, and fills a register of visits. Never installed or run.",
-    "autoload": {
-        "psr-4": {
-            "App\\": "app/"
-        }
-    }
-}

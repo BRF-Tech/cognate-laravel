@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 use BackedEnum;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
-use Phrust\Bridge\Download;
+use Cognate\Bridge\Download;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionNamedType;

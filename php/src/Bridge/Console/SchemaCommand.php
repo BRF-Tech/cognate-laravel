@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Console;
+namespace Cognate\Bridge\Console;
 
 use Illuminate\Console\Command;
-use Phrust\Bridge\Schema\SchemaException;
-use Phrust\Bridge\ServiceRegistry;
+use Cognate\Bridge\Schema\SchemaException;
+use Cognate\Bridge\ServiceRegistry;
 
 /**
- * `php artisan phrust:schema [--output=schema.json]`: writes the bridge schema without a running
- * server, for `cargo phrust bridge generate --schema schema.json`. Fails (exit 1) when an exposed
+ * `php artisan cognate:schema [--output=schema.json]`: writes the bridge schema without a running
+ * server, for `cargo cognate bridge generate --schema schema.json`. Fails (exit 1) when an exposed
  * signature can't cross the bridge, so CI catches it before deploy.
  */
 final class SchemaCommand extends Command
 {
-    protected $signature = 'phrust:schema {--output= : Write the schema to this file instead of stdout}';
+    protected $signature = 'cognate:schema {--output= : Write the schema to this file instead of stdout}';
 
     protected $description = 'Write the Phrust bridge schema (JSON Schema of the #[Expose] methods)';
 

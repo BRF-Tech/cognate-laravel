@@ -43,8 +43,8 @@ func TestForwardSignsTheEnvelopeAndDropsWhatPhpMustNotSee(t *testing.T) {
 				"Cf-Connecting-Ip":    "198.51.100.1",
 				"Connection":          "keep-alive, X-Custom-Hop",
 				"X-Custom-Hop":        "hop",
-				"X-Phrust-Act-As":     "web:1",
-				"X-Phrust-Anything":   "x",
+				"X-Cognate-Replay-Act-As":     "web:1",
+				"X-Cognate-Anything":   "x",
 				"Keep-Alive":          "timeout=5",
 				"Te":                  "trailers",
 				"Upgrade":             "websocket",
@@ -78,7 +78,7 @@ func TestForwardSignsTheEnvelopeAndDropsWhatPhpMustNotSee(t *testing.T) {
 					t.Errorf("%s: %q", kept, sent.Header.Get(kept))
 				}
 			}
-			for _, dropped := range []string{"X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-Ip", "Cf-Connecting-Ip", "X-Custom-Hop", "X-Phrust-Act-As", "X-Phrust-Anything", "Keep-Alive", "Te", "Upgrade", "Proxy-Authorization", "User-Agent", "Content-Length", "Transfer-Encoding"} {
+			for _, dropped := range []string{"X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-Ip", "Cf-Connecting-Ip", "X-Custom-Hop", "X-Cognate-Replay-Act-As", "X-Cognate-Anything", "Keep-Alive", "Te", "Upgrade", "Proxy-Authorization", "User-Agent", "Content-Length", "Transfer-Encoding"} {
 				if _, there := sent.Header[dropped]; there {
 					t.Errorf("%s reached PHP: %q", dropped, sent.Header.Get(dropped))
 				}
@@ -114,7 +114,7 @@ func TestForwardKeepsEverySetCookieAndStripsTheSignature(t *testing.T) {
 	if cookies := answer.Header.Values("Set-Cookie"); len(cookies) != 3 || cookies[1] != "php_session=b%3D%3D; path=/; httponly; samesite=lax" {
 		t.Errorf("Set-Cookie %q", cookies)
 	}
-	for _, gone := range []string{HeaderSignature, "X-Phrust-Debug", "X-Hop", "Connection"} {
+	for _, gone := range []string{HeaderSignature, "X-Cognate-Replay-Debug", "X-Hop", "Connection"} {
 		if answer.Header.Get(gone) != "" {
 			t.Errorf("%s reached the browser", gone)
 		}
@@ -133,7 +133,7 @@ func TestForwardRefusesBeforeSendingAnything(t *testing.T) {
 		"/administrator":         404,
 		"/":                      404,
 		"/other/admin":           404,
-		"/admin/../_phrust/call": 400,
+		"/admin/../_cognate-bridge/call": 400,
 		"/admin/%2e%2E/x":        400,
 		"/admin/%2E/x":           400,
 		"/admin/./x":             400,
@@ -230,7 +230,7 @@ func TestForwardStreamsAnswersPastTheCallLimit(t *testing.T) {
 		cfg.Forward = []string{"/admin"}
 		cfg.MaxResponse = 1 << 20
 	})
-	block := bytes.Repeat([]byte("phgo-forward-"), 4096)
+	block := bytes.Repeat([]byte("cognate-go-forward-"), 4096)
 	const size = 20 << 20
 	s.forward = func(w http.ResponseWriter, _ *http.Request, nonce string) {
 		w.Header().Set("Content-Type", "application/octet-stream")

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Peer;
+namespace Cognate\Bridge\Peer;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -12,20 +12,20 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use JsonException;
-use Phrust\Bridge\AuthUserResolver;
-use Phrust\Bridge\Download;
-use Phrust\Bridge\Responder;
-use Phrust\Bridge\Signer;
-use Phrust\Bridge\Transport\Destination;
-use Phrust\Bridge\Transport\InvalidDestination;
+use Cognate\Bridge\AuthUserResolver;
+use Cognate\Bridge\Download;
+use Cognate\Bridge\Responder;
+use Cognate\Bridge\Signer;
+use Cognate\Bridge\Transport\Destination;
+use Cognate\Bridge\Transport\InvalidDestination;
 use stdClass;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Calls a package another app hosts (docs/bridge-peers.md): a Go package in a Laravel Go app's
- * bridge.Host, from PHP code, through the stubs `cargo phrust bridge generate --lang php` writes.
+ * bridge.Host, from PHP code, through the stubs `cargo cognate bridge generate --lang php` writes.
  *
- * Configured per host in `phrust-bridge.peers` (`'go' => ['url' => ..., 'audience' =>
+ * Configured per host in `cognate-bridge.peers` (`'go' => ['url' => ..., 'audience' =>
  * 'laravel-go']`); the URL follows CallbackClient's rules (a Unix socket, plain HTTP to loopback
  * only, HTTPS elsewhere, no redirects). Every call is signed with the host's audience key
  * (Signer::peerKey) and carries a signed scope: its deadline (the smaller of its budget and what
@@ -90,11 +90,11 @@ final class PeerClient
             throw new \InvalidArgumentException('A call whose result is a Download can\'t carry an Idempotency-Key.');
         }
         $answer = $this->exchange($host, $service, $method, $args, $options);
-        $meta = $answer['headers']['x-phrust-download'] ?? null;
+        $meta = $answer['headers']['x-cognate-bridge-download'] ?? null;
         if ($answer['status'] !== 200 || $meta === null) {
             throw $this->failure($answer, $host, $service, $method);
         }
-        $signature = strtolower($answer['headers']['x-phrust-signature'] ?? '');
+        $signature = strtolower($answer['headers']['x-cognate-bridge-signature'] ?? '');
         $payload = Signer::downloadPayload($answer['nonce'], 200, $meta, hash('sha256', $answer['body']));
         if (Signer::verify([$answer['key']], $payload, $signature) === null) {
             throw new PeerUnavailable("The file of {$service}.{$method} isn't the one the host signed.");
@@ -119,15 +119,15 @@ final class PeerClient
      */
     private function exchange(string $host, string $service, string $method, array $args, PeerOptions $options): array
     {
-        $peer = (array) $this->config->get("phrust-bridge.peers.{$host}", []);
+        $peer = (array) $this->config->get("cognate-bridge.peers.{$host}", []);
         $url = trim((string) ($peer['url'] ?? ''));
         if ($url === '') {
-            throw new PeerUnavailable("phrust-bridge.peers.{$host}.url is not set.");
+            throw new PeerUnavailable("cognate-bridge.peers.{$host}.url is not set.");
         }
         $audience = (string) ($peer['audience'] ?? '');
-        $prefix = trim((string) ($peer['prefix'] ?? '_phrust'), '/');
+        $prefix = trim((string) ($peer['prefix'] ?? '_cognate-bridge'), '/');
         try {
-            [$target, $socket] = Destination::resolve($url, '/'.$prefix.'/call', "phrust-bridge.peers.{$host}.url");
+            [$target, $socket] = Destination::resolve($url, '/'.$prefix.'/call', "cognate-bridge.peers.{$host}.url");
         } catch (InvalidDestination $e) {
             throw new PeerUnavailable($e->getMessage());
         }
@@ -157,7 +157,7 @@ final class PeerClient
 
         $headers = ['Content-Type' => 'application/json', 'Accept' => 'application/json'];
         if ($options->schema !== null) {
-            $headers['X-Phrust-Schema'] = $options->schema;
+            $headers['X-Cognate-Bridge-Schema'] = $options->schema;
         }
         if ($options->idempotencyKey !== null) {
             $headers['Idempotency-Key'] = $options->idempotencyKey;
@@ -171,9 +171,9 @@ final class PeerClient
             $timestamp = (string) time();
             $nonce = bin2hex(random_bytes(16));
             $signed = $headers + [
-                'X-Phrust-Timestamp' => $timestamp,
-                'X-Phrust-Nonce' => $nonce,
-                'X-Phrust-Signature' => Signer::sign($key, Signer::requestPayload('POST', 'call', $timestamp, $nonce, $body)),
+                'X-Cognate-Bridge-Timestamp' => $timestamp,
+                'X-Cognate-Bridge-Nonce' => $nonce,
+                'X-Cognate-Bridge-Signature' => Signer::sign($key, Signer::requestPayload('POST', 'call', $timestamp, $nonce, $body)),
             ];
             $answer = $this->transport->post($target, $socket, $signed, $body, ($left + $marginMs) / 1000);
             $transient = $answer['status'] === 0 || $answer['status'] === 503;
@@ -201,7 +201,7 @@ final class PeerClient
                 throw new AuthenticationException("{$call} needs a user.");
             }
             if ($user !== null) {
-                $attributes = AuthUserResolver::attributesOf($user, (array) $this->config->get('phrust-bridge.auth.attributes', ['name', 'email']));
+                $attributes = AuthUserResolver::attributesOf($user, (array) $this->config->get('cognate-bridge.auth.attributes', ['name', 'email']));
                 $body['acting_as'] = [
                     'guard' => $guard,
                     'id' => $user->getAuthIdentifier(),
@@ -244,7 +244,7 @@ final class PeerClient
      */
     private function signedResponse(array $answer): bool
     {
-        $signature = $answer['headers']['x-phrust-signature'] ?? null;
+        $signature = $answer['headers']['x-cognate-bridge-signature'] ?? null;
 
         return is_string($signature)
             && Signer::verify([$answer['key']], Signer::responsePayload($answer['nonce'], $answer['status'], $answer['body']), strtolower($signature)) !== null;

@@ -49,7 +49,7 @@ func TestCallsOverTCPAndAUnixSocket(t *testing.T) {
 
 			calls := s.seen()
 			call := calls[1]
-			if call.Method != http.MethodPost || call.Target != "/_phrust/call" {
+			if call.Method != http.MethodPost || call.Target != "/_cognate-bridge/call" {
 				t.Errorf("call %s %s", call.Method, call.Target)
 			}
 			if string(call.Body) != `{"service":"test","method":"echo","args":{"n":3,"title":"Ünïcode / \"quotes\" <b>"}}` {
@@ -59,7 +59,7 @@ func TestCallsOverTCPAndAUnixSocket(t *testing.T) {
 				"Content-Type":    "application/json",
 				"Accept":          "application/json",
 				"User-Agent":      UserAgent,
-				"X-Phrust-Schema": "sha256:standin",
+				"X-Cognate-Bridge-Schema": "sha256:standin",
 			} {
 				if got := call.Header.Get(name); got != want {
 					t.Errorf("%s: %q", name, got)

@@ -43,7 +43,7 @@ func (e *HTTPError) Error() string {
 }
 
 // A PublicError is an error whose message its callers may see: 500 application_error with
-// PublicMessage(), as Phrust\Bridge\PublicException in PHP.
+// PublicMessage(), as Cognate\Bridge\PublicException in PHP.
 type PublicError interface {
 	error
 	PublicMessage() string

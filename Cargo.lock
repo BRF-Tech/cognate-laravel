@@ -413,22 +413,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "cargo-phgo"
+name = "cargo-cognate-go"
 version = "0.0.1"
 dependencies = [
- "phgo-gen",
- "phrust-gen",
+ "cognate-go-gen",
+ "cognate-gen",
 ]
 
 [[package]]
-name = "cargo-phrust"
+name = "cargo-cognate"
 version = "0.0.1"
 dependencies = [
- "phrust",
- "phrust-audit",
- "phrust-bridge-gen",
- "phrust-diff",
- "phrust-gen",
+ "cognate",
+ "cognate-audit",
+ "cognate-bridge-gen",
+ "cognate-diff",
+ "cognate-gen",
  "serde_json",
  "tokio",
 ]
@@ -2903,15 +2903,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
-name = "phgo-gen"
+name = "cognate-go-gen"
 version = "0.0.1"
 dependencies = [
- "phrust-gen",
+ "cognate-gen",
  "serde_json",
 ]
 
 [[package]]
-name = "phrust"
+name = "cognate"
 version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
@@ -2936,7 +2936,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "phrust-audit"
+name = "cognate-audit"
 version = "0.0.1"
 dependencies = [
  "mago-allocator",
@@ -2950,18 +2950,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "phrust-bridge-gen"
+name = "cognate-bridge-gen"
 version = "0.0.1"
 dependencies = [
  "hex",
- "phrust",
+ "cognate",
  "serde_json",
  "sha2",
  "tokio",
 ]
 
 [[package]]
-name = "phrust-compat"
+name = "cognate-compat"
 version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
@@ -2974,7 +2974,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "phrust-diff"
+name = "cognate-diff"
 version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
@@ -2989,7 +2989,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "phrust-gen"
+name = "cognate-gen"
 version = "0.0.1"
 dependencies = [
  "mago-allocator",

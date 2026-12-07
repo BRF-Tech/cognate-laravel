@@ -1,23 +1,23 @@
 //! Rust -> Go end to end: the example's Rust app calls the textkit Go package through the Go
-//! package host (`go/bridge/peertest/host`), with the typed client `cargo phrust bridge generate`
+//! package host (`go/bridge/peertest/host`), with the typed client `cargo cognate bridge generate`
 //! wrote from the host's schema (`src/textkit`). The run script starts the host and sets
-//! `PHRUST_E2E_GO_HOST_URL`; without it, the tests pass without doing anything and say so.
+//! `COGNATE_BRIDGE_E2E_GO_HOST_URL`; without it, the tests pass without doing anything and say so.
 
 use laravel::Application;
 use laravel::config::Env;
 use laravel::testing::prelude::*;
 use medialibrary_example::{TextkitHost, textkit};
-use phrust::protocol::{AUDIENCE_GO, AUDIENCE_RUST};
-use phrust::{BridgeConfig, BridgeError, HttpBridge, PhpBridge, PhpContext, PhpUserData};
+use cognate::protocol::{AUDIENCE_GO, AUDIENCE_RUST};
+use cognate::{BridgeConfig, BridgeError, HttpBridge, PhpBridge, PhpContext, PhpUserData};
 use serde_json::{Map, json};
 
 fn host_url() -> Option<String> {
-    let url = std::env::var("PHRUST_E2E_GO_HOST_URL")
+    let url = std::env::var("COGNATE_BRIDGE_E2E_GO_HOST_URL")
         .ok()
         .filter(|url| !url.is_empty());
     match &url {
         Some(_) => println!("PEER-E2E: running against the Go host"),
-        None => eprintln!("PHRUST_E2E_GO_HOST_URL isn't set: run the bridge's end-to-end script"),
+        None => eprintln!("COGNATE_BRIDGE_E2E_GO_HOST_URL isn't set: run the bridge's end-to-end script"),
     }
     url
 }
@@ -35,7 +35,7 @@ async fn rust_calls_the_go_package() {
     let Some(url) = host_url() else { return };
     let bridge = host(&url);
     let health = bridge.check_host(textkit::SCHEMA_DIGEST).await.unwrap();
-    assert_eq!(health.protocol, "phrust.bridge/1");
+    assert_eq!(health.protocol, "cognate.bridge/1");
     let kit = textkit::textkit(&bridge);
 
     assert_eq!(kit.shout("hi", Some(2)).await.unwrap(), "HIHI");
@@ -105,7 +105,7 @@ async fn the_user_the_tenant_and_the_keys() {
 
     let error = textkit::textkit(&bridge).greet().await.unwrap_err();
     assert!(matches!(error, BridgeError::Config(_)), "no user: {error}");
-    let greeting = phrust::with_context(tenant, async {
+    let greeting = cognate::with_context(tenant, async {
         textkit::textkit(&bridge).acting_as(&user).greet().await
     })
     .await
@@ -124,7 +124,7 @@ async fn the_user_the_tenant_and_the_keys() {
     }
 
     // An Idempotency-Key runs the call once.
-    let keyed = phrust::CallOptions::new().idempotency_key("rust-e2e-tally");
+    let keyed = cognate::CallOptions::new().idempotency_key("rust-e2e-tally");
     let first = textkit::textkit(&bridge)
         .with_options(keyed.clone())
         .tally("rust-e2e")
@@ -153,8 +153,8 @@ fn app(url: &str) -> Application {
             ("DB_CONNECTION".to_owned(), "sqlite".to_owned()),
             ("DATABASE_URL".to_owned(), format!("sqlite://{database}")),
             ("SESSION_COOKIE".to_owned(), "example_rust_session".to_owned()),
-            ("PHRUST_BRIDGE_URL".to_owned(), "http://127.0.0.1:9".to_owned()),
-            ("PHRUST_BRIDGE_BOOT_CHECK".to_owned(), "false".to_owned()),
+            ("COGNATE_BRIDGE_URL".to_owned(), "http://127.0.0.1:9".to_owned()),
+            ("COGNATE_BRIDGE_BOOT_CHECK".to_owned(), "false".to_owned()),
         ]))
         .create()
 }

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Config\Repository as Config;
 
 /**
  * Files the Rust app hands to PHP by name: Rust writes the file into a directory both apps
- * share (`phrust-bridge.inbox`), and an exposed method takes its name. Generated adapters use it
+ * share (`cognate-bridge.inbox`), and an exposed method takes its name. Generated adapters use it
  * for `inbox_file` parameters (an upload that a package method wants as a path).
  *
  * Only a plain file name is accepted (no directory, no leading dot), and the file must be a
@@ -26,9 +26,9 @@ final class Inbox
      */
     public function path(string $name, string $argument = 'file'): string
     {
-        $directory = $this->config->get('phrust-bridge.inbox');
+        $directory = $this->config->get('cognate-bridge.inbox');
         if (! is_string($directory) || $directory === '') {
-            throw new BridgeException(500, 'bridge_misconfigured', 'phrust-bridge.inbox is not set, so inbox files are refused.');
+            throw new BridgeException(500, 'bridge_misconfigured', 'cognate-bridge.inbox is not set, so inbox files are refused.');
         }
         if (! preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]{0,199}$/', $name)) {
             throw BridgeException::invalidArguments("args.{$argument}: expected a plain file name in the inbox.");

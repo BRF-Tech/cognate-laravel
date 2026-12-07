@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Peer;
+namespace Cognate\Bridge\Peer;
 
-use Phrust\Bridge\Transport\Curl;
+use Cognate\Bridge\Transport\Curl;
 
 /**
- * PeerTransport over ext-curl (Phrust\Bridge\Transport\Curl): no redirects, no proxy from the
+ * PeerTransport over ext-curl (Cognate\Bridge\Transport\Curl): no redirects, no proxy from the
  * environment, a Unix socket when one is given.
  */
 final class CurlPeerTransport implements PeerTransport

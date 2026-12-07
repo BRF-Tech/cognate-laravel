@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Http;
+namespace Cognate\Bridge\Http;
 
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\NullStore;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Signer;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -36,7 +36,7 @@ final class Guard
      */
     public function requireSigned(Request $request): void
     {
-        foreach (['X-Phrust-Timestamp', 'X-Phrust-Nonce', 'X-Phrust-Signature'] as $header) {
+        foreach (['X-Cognate-Bridge-Timestamp', 'X-Cognate-Bridge-Nonce', 'X-Cognate-Bridge-Signature'] as $header) {
             if ($request->headers->has($header)) {
                 return;
             }
@@ -46,7 +46,7 @@ final class Guard
     }
 
     /**
-     * Only Unix-socket peers, loopback and the CIDRs in `phrust-bridge.allow`, read from the raw
+     * Only Unix-socket peers, loopback and the CIDRs in `cognate-bridge.allow`, read from the raw
      * REMOTE_ADDR, and never a request that came through a proxy.
      */
     public function checkTransport(Request $request): void
@@ -58,7 +58,7 @@ final class Guard
         }
 
         $remote = (string) $request->server->get('REMOTE_ADDR', '');
-        $allow = (array) $this->config->get('phrust-bridge.allow', ['unix', 'loopback']);
+        $allow = (array) $this->config->get('cognate-bridge.allow', ['unix', 'loopback']);
         $cidrs = [];
         foreach ($allow as $entry) {
             $entry = (string) $entry;
@@ -97,9 +97,9 @@ final class Guard
      */
     public function verify(Request $request, \Closure $payload): array
     {
-        $timestamp = (string) $request->headers->get('X-Phrust-Timestamp', '');
-        $nonce = (string) $request->headers->get('X-Phrust-Nonce', '');
-        $signature = strtolower((string) $request->headers->get('X-Phrust-Signature', ''));
+        $timestamp = (string) $request->headers->get('X-Cognate-Bridge-Timestamp', '');
+        $nonce = (string) $request->headers->get('X-Cognate-Bridge-Nonce', '');
+        $signature = strtolower((string) $request->headers->get('X-Cognate-Bridge-Signature', ''));
 
         if ($timestamp === '' || $nonce === '' || $signature === '') {
             throw BridgeException::unauthorized('signature_missing', 'The request is not signed.');
@@ -124,12 +124,12 @@ final class Guard
             throw BridgeException::unauthorized('signature_invalid', 'The request signature is invalid.');
         }
 
-        $store = $this->cache->store($this->config->get('phrust-bridge.cache_store'));
+        $store = $this->cache->store($this->config->get('cognate-bridge.cache_store'));
         $driver = method_exists($store, 'getStore') ? $store->getStore() : null;
         if ($driver instanceof ArrayStore || $driver instanceof NullStore) {
-            throw new BridgeException(500, 'bridge_misconfigured', 'The bridge needs a persistent cache store (file, database, redis) for replay protection; set PHRUST_BRIDGE_CACHE_STORE.');
+            throw new BridgeException(500, 'bridge_misconfigured', 'The bridge needs a persistent cache store (file, database, redis) for replay protection; set COGNATE_BRIDGE_CACHE_STORE.');
         }
-        if (! $store->add('phrust-bridge:nonce:'.$nonce, 1, $skew * 2 + 5)) {
+        if (! $store->add('cognate-bridge:nonce:'.$nonce, 1, $skew * 2 + 5)) {
             throw BridgeException::unauthorized('nonce_reused', 'The request nonce was already used.');
         }
 
@@ -138,6 +138,6 @@ final class Guard
 
     private function skew(): int
     {
-        return max(1, (int) $this->config->get('phrust-bridge.max_skew', 30));
+        return max(1, (int) $this->config->get('cognate-bridge.max_skew', 30));
     }
 }

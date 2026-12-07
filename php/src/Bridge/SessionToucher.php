@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
@@ -12,7 +12,7 @@ use Illuminate\Session\SessionManager;
 use Throwable;
 
 /**
- * `POST /_phrust/session/touch`: what Laravel's `StartSession` does to the PHP session on every
+ * `POST /_cognate-bridge/session/touch`: what Laravel's `StartSession` does to the PHP session on every
  * request of the `web` group, for a request the Rust app answers (F11, docs/bridge.md).
  *
  * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}, "peek_flash"?: bool}`.
@@ -37,7 +37,7 @@ use Throwable;
  *   settings and whether the `web` group's CSRF middleware adds the `XSRF-TOKEN` cookie
  *   (`shouldAddXsrfTokenCookie`, `:203-210`), and whether the session held a flash for this
  *   request (`flash_consumed`: `_flash.old` wasn't empty), which the save ages as PHP's does, so
- *   a Rust page that may show it fails closed (F11). No other session attribute leaves PHP, and
+ *   a Rust page that may show it fails closed. No other session attribute leaves PHP, and
  *   nothing else of the CSRF middleware's configuration.
  * - **Peeking** (`peek_flash: true`, sent only for a request the connector holds and can replay
  *   to PHP, on a route that may show the flash; docs/connector.md): when the session holds a flash

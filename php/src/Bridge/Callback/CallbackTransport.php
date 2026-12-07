@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
 /**
  * How CallbackClient talks HTTP. CurlTransport is the default; tests bind their own.

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 /*
  * Run by the recorder (RecordRequests::deferredConfig) in a separate PHP process, in a
- * phrust-diff work copy of the app: boots a fresh application of the app as Laravel's tests boot
+ * cognate-diff work copy of the app: boots a fresh application of the app as Laravel's tests boot
  * it, and prints the config leaves its deferred providers add, as one line
- * `PHRUST-BOOT-CONFIG <json>`: {"deferred": {"dot.key": value, ...}, "failed": ["Provider:
+ * `COGNATE-BOOT-CONFIG <json>`: {"deferred": {"dot.key": value, ...}, "failed": ["Provider:
  * reason", ...]}.
  *
  * A test's application is bootstrapped through the console kernel (`CreatesApplication`), whose
@@ -45,7 +45,7 @@ $plain = static function (mixed $value) use (&$plain): bool {
 $app = require $base.'/bootstrap/app.php';
 $before = null;
 $app->afterBootstrapping(Illuminate\Foundation\Bootstrap\BootProviders::class, static function ($app) use (&$before): void {
-    $before = Phrust\Diff\RecordRequests::configLeaves((array) $app['config']->all());
+    $before = Cognate\Diff\RecordRequests::configLeaves((array) $app['config']->all());
 });
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if (! is_array($before)) {
@@ -66,11 +66,11 @@ foreach ($app->getDeferredServices() as $service => $provider) {
 $failed = array_values($failed);
 
 $deferred = [];
-foreach (Phrust\Diff\RecordRequests::configLeaves((array) $app['config']->all()) as $key => $value) {
+foreach (Cognate\Diff\RecordRequests::configLeaves((array) $app['config']->all()) as $key => $value) {
     if (! array_key_exists($key, $before) && $plain($value)) {
         $deferred[$key] = $value;
     }
 }
 ksort($deferred);
 
-echo "\n", 'PHRUST-BOOT-CONFIG ', json_encode(['deferred' => $deferred === [] ? new stdClass() : $deferred, 'failed' => $failed], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION), "\n";
+echo "\n", 'COGNATE-BOOT-CONFIG ', json_encode(['deferred' => $deferred === [] ? new stdClass() : $deferred, 'failed' => $failed], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION), "\n";

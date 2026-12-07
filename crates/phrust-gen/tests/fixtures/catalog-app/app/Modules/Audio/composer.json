@@ -1,8 +1,0 @@
-{
-    "name": "phrust/catalog-audio",
-    "autoload": {
-        "psr-4": {
-            "Modules\\Audio\\": "app/"
-        }
-    }
-}

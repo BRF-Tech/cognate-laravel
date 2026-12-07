@@ -15,7 +15,7 @@ Route::middleware('auth')->group(function (): void {
 });
 Route::redirect('/v1/notes/{note}', '/api/notes/{note}');
 
-// A PUT no test sends, validated inline: `phrust-diff smoke` sends it without input, then with a
+// A PUT no test sends, validated inline: `cognate-diff smoke` sends it without input, then with a
 // JSON body built from the rules the validator rejected it with (`exists` reads the seeded user).
 Route::put('/notes/{note}/title', function (Illuminate\Http\Request $request, App\Models\Note $note) {
     $data = $request->validate([

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Queue;
+namespace Cognate\Bridge\Queue;
 
-use Phrust\Bridge\PublicException;
+use Cognate\Bridge\PublicException;
 use RuntimeException;
 
 /**

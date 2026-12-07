@@ -9,12 +9,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
 /**
- * POST /_phrust/session/touch (F11): what StartSession does to the PHP session on every `web`
+ * POST /_cognate-bridge/session/touch: what StartSession does to the PHP session on every `web`
  * request, for a request the Rust app answers: the session the browser's cookies name (or a new
  * one), saved again, and only its ID, its CSRF token, whether it is new, the cookie's settings and
  * whether the CSRF middleware adds XSRF-TOKEN back.
@@ -29,7 +29,7 @@ class BridgeSessionTouchTest extends TestCase
     {
         parent::setUp();
 
-        $directory = sys_get_temp_dir().'/phrust-example-sessions-'.bin2hex(random_bytes(4));
+        $directory = sys_get_temp_dir().'/cognate-example-sessions-'.bin2hex(random_bytes(4));
         mkdir($directory, 0777, true);
         config([
             'session.driver' => 'file',
@@ -129,7 +129,7 @@ class BridgeSessionTouchTest extends TestCase
     {
         $cookies = $this->login();
         $id = $this->decryptCookie($cookies['example_php_session']);
-        config(['phrust-bridge.session.keys' => ['shift_note']]);
+        config(['cognate-bridge.session.keys' => ['shift_note']]);
         $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'ops' => [
             ['op' => 'put', 'key' => 'shift_note', 'value' => 'swordfish-note'],
         ]])->assertOk();
@@ -315,7 +315,7 @@ class BridgeSessionTouchTest extends TestCase
         $timestamp = (string) time();
         $nonce = bin2hex(random_bytes(16));
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', 'session/touch', $timestamp, $nonce, $content));
-        $headers = ['X-Phrust-Timestamp' => $timestamp, 'X-Phrust-Nonce' => $nonce, 'X-Phrust-Signature' => $signature];
+        $headers = ['X-Cognate-Bridge-Timestamp' => $timestamp, 'X-Cognate-Bridge-Nonce' => $nonce, 'X-Cognate-Bridge-Signature' => $signature];
         $this->unsigned('POST', 'session/touch', $content, $headers)->assertOk();
         $this->unsigned('POST', 'session/touch', $content, $headers)->assertStatus(401);
     }

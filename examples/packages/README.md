@@ -3,9 +3,9 @@
 A Laravel 13 app ([`php/`](php)) with common Composer packages, and a Laravel Rust 0.1.4 app
 ([`rust/`](rust)) that uses each of them through the [Phrust bridge](../../docs/bridge.md). The
 PHP app has nothing written for the bridge except the morph alias of its `User` model and the
-bridge's config: every package call is an `adapter_call` that `cargo phrust bridge adapters`
-generates from [`phrust/bridge-adapters.json`](phrust/bridge-adapters.json), the same manifest
-`cargo phrust generate` writes for the package calls it can't translate.
+bridge's config: every package call is an `adapter_call` that `cargo cognate bridge adapters`
+generates from [`cognate/bridge-adapters.json`](cognate/bridge-adapters.json), the same manifest
+`cargo cognate generate` writes for the package calls it can't translate.
 
 | Package | From Rust |
 |---|---|
@@ -33,9 +33,9 @@ cd ../../..
 bash examples/packages/e2e.sh             # php artisan serve, then the Rust app's tests
 
 # after changing the manifest:
-cargo phrust bridge adapters --manifest examples/packages/phrust/bridge-adapters.json --out examples/packages/php/app/Phrust/Adapters
-(cd examples/packages/php && php artisan phrust:schema --output /tmp/packages-schema.json)
-cargo phrust bridge generate --schema /tmp/packages-schema.json --out examples/packages/rust/src/php
+cargo cognate bridge adapters --manifest examples/packages/cognate/bridge-adapters.json --out examples/packages/php/app/Cognate/Adapters
+(cd examples/packages/php && php artisan cognate:schema --output /tmp/packages-schema.json)
+cargo cognate bridge generate --schema /tmp/packages-schema.json --out examples/packages/rust/src/php
 ```
 
 Needs PHP 8.4 with `gd`, `zip`, `pdo_sqlite` and `fileinfo`.

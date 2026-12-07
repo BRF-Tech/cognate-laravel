@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 use stdClass;
 
@@ -11,7 +11,7 @@ use stdClass;
  * without any `description` (documentation can change without changing the contract).
  *
  * Canonical JSON: object keys sorted bytewise, no whitespace, strings with slashes, Unicode and
- * line terminators unescaped. The Rust generator (`phrust-bridge-gen`) computes the same digest
+ * line terminators unescaped. The Rust generator (`cognate-bridge-gen`) computes the same digest
  * from a schema file and refuses a file whose digest doesn't match.
  */
 final class Canonical

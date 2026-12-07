@@ -3,7 +3,7 @@
 // and the same stores? Each framework produces values with its own code and the other one
 // consumes them; every result is pinned by a test, compatible or not.
 //
-// The Laravel PHP side is Phrust's kit (compat/ of this repository), used as it is; PHGO_PHRUST_DIR
+// The Laravel PHP side is Phrust's kit (compat/ of this repository), used as it is; COGNATE_FIXTURES_DIR
 // can name another checkout:
 //
 //   - Laravel PHP produces, Laravel Go consumes: the tests of this package open Phrust's
@@ -32,9 +32,9 @@ import (
 	"go.laravel.com/session"
 )
 
-// PhrustDirVar names the environment variable that can hold the path of another Phrust checkout
+// CognateDirVar names the environment variable that can hold the path of another Phrust checkout
 // than this repository: its compat/keys.json and compat/fixtures/php are the kit's PHP side.
-const PhrustDirVar = "PHGO_PHRUST_DIR"
+const CognateDirVar = "COGNATE_FIXTURES_DIR"
 
 // LaravelGo is the Laravel Go release the kit targets. The framework's own version constant
 // can't tell releases apart (see [LaravelGoVersion]).
@@ -220,19 +220,19 @@ func (k Keys) ForCipher(cipher string) KeyPair {
 	return k.AES256
 }
 
-// PhrustDir returns the Phrust checkout the kit reads: the one PHGO_PHRUST_DIR names, otherwise
+// CognateDir returns the Phrust checkout the kit reads: the one COGNATE_FIXTURES_DIR names, otherwise
 // this repository, the nearest directory above the working directory with compat/keys.json.
-func PhrustDir() (string, error) {
-	dir := os.Getenv(PhrustDirVar)
+func CognateDir() (string, error) {
+	dir := os.Getenv(CognateDirVar)
 	if dir == "" {
 		found, err := RepositoryDir(filepath.Join("compat", "keys.json"))
 		if err != nil {
-			return "", fmt.Errorf("compat: %s isn't set and %w", PhrustDirVar, err)
+			return "", fmt.Errorf("compat: %s isn't set and %w", CognateDirVar, err)
 		}
 		dir = found
 	}
 	if _, err := os.Stat(filepath.Join(dir, "compat", "keys.json")); err != nil {
-		return "", fmt.Errorf("compat: %s=%s has no compat/keys.json: %w", PhrustDirVar, dir, err)
+		return "", fmt.Errorf("compat: %s=%s has no compat/keys.json: %w", CognateDirVar, dir, err)
 	}
 
 	return dir, nil
@@ -259,9 +259,9 @@ func RepositoryDir(marker string) (string, error) {
 }
 
 // LoadKeys reads compat/keys.json of a Phrust checkout.
-func LoadKeys(phrustDir string) (Keys, error) {
+func LoadKeys(cognateDir string) (Keys, error) {
 	var keys Keys
-	if err := ReadJSON(filepath.Join(phrustDir, "compat", "keys.json"), &keys); err != nil {
+	if err := ReadJSON(filepath.Join(cognateDir, "compat", "keys.json"), &keys); err != nil {
 		return Keys{}, err
 	}
 	if keys.AES256.Current == "" || keys.AES256.Previous == "" || keys.AES128.Current == "" || keys.AES128.Previous == "" {
@@ -272,8 +272,8 @@ func LoadKeys(phrustDir string) (Keys, error) {
 }
 
 // PHPFixturesDir returns the directory of the fixtures Laravel PHP wrote, in a Phrust checkout.
-func PHPFixturesDir(phrustDir string) string {
-	return filepath.Join(phrustDir, "compat", "fixtures", "php")
+func PHPFixturesDir(cognateDir string) string {
+	return filepath.Join(cognateDir, "compat", "fixtures", "php")
 }
 
 // ReadJSON reads a JSON file into v.

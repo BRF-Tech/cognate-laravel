@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
 /**
- * POST /_phrust/auth/user: the logged-in PHP user for the cookies a browser sent to Rust, on
+ * POST /_cognate-bridge/auth/user: the logged-in PHP user for the cookies a browser sent to Rust, on
  * every session driver, with and without SESSION_ENCRYPT, and without touching the session.
  */
 class BridgeAuthTest extends TestCase
@@ -80,7 +80,7 @@ class BridgeAuthTest extends TestCase
     public function test_hidden_attributes_never_cross_even_when_listed(): void
     {
         $this->useSessions('file', false);
-        config(['phrust-bridge.auth.attributes' => ['name', 'password', 'remember_token']]);
+        config(['cognate-bridge.auth.attributes' => ['name', 'password', 'remember_token']]);
         $this->user();
 
         $response = $this->bridge('POST', 'auth/user', ['cookies' => $this->login()]);
@@ -192,7 +192,7 @@ class BridgeAuthTest extends TestCase
 
     private function useSessions(string $driver, bool $encrypt): void
     {
-        $directory = sys_get_temp_dir().'/phrust-example-sessions-'.bin2hex(random_bytes(4));
+        $directory = sys_get_temp_dir().'/cognate-example-sessions-'.bin2hex(random_bytes(4));
         mkdir($directory, 0777, true);
         config([
             'session.driver' => $driver,

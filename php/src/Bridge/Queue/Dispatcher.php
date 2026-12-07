@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Queue;
+namespace Cognate\Bridge\Queue;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Queue\Factory as QueueFactory;
 use Illuminate\Support\Str;
-use Phrust\Bridge\Auth\ActingAs;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Context\Contexts;
-use Phrust\Bridge\Schema\MethodDefinition;
-use Phrust\Bridge\Signer;
-use Phrust\Bridge\Values;
+use Cognate\Bridge\Auth\ActingAs;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Context\Contexts;
+use Cognate\Bridge\Schema\MethodDefinition;
+use Cognate\Bridge\Signer;
+use Cognate\Bridge\Values;
 
 /**
  * Pushes a queued call (`POST queue/dispatch`) onto the PHP app's own queue as a
- * `Phrust\Bridge\Queue\BridgeJob@call` job, through the connection's own `push`/`later`: every
+ * `Cognate\Bridge\Queue\BridgeJob@call` job, through the connection's own `push`/`later`: every
  * driver (database, redis, sqs, beanstalkd) and Horizon take it like any job.
  *
- * The Rust app chooses, within `phrust-bridge.queue`'s limits: `queue` (one of `queues`),
+ * The Rust app chooses, within `cognate-bridge.queue`'s limits: `queue` (one of `queues`),
  * `delay`, `tries`, `timeout`, `backoff` and `callback` (whether the outcome goes back to the
- * Rust app as a `phrust.job` callback; default true). The envelope's `expires_at` is the delay
+ * Rust app as a `cognate.job` callback; default true). The envelope's `expires_at` is the delay
  * plus the longest the tries can take, capped at `max_lifetime`; past it the job fails without
  * running.
  */
@@ -47,7 +47,7 @@ final class Dispatcher
                 throw new BridgeException(422, 'invalid_job', "`job` has an unknown option `{$key}`.");
             }
         }
-        $limits = (array) $this->config->get('phrust-bridge.queue', []);
+        $limits = (array) $this->config->get('cognate-bridge.queue', []);
         $connection = (string) ($limits['connection'] ?? null ?: $this->config->get('queue.default'));
         if ($this->config->get("queue.connections.{$connection}.driver") === 'sync') {
             throw new BridgeException(500, 'bridge_misconfigured', 'Queued calls need an asynchronous queue connection (database, redis, sqs, ...), not `sync`: on `sync` the job would run inside the request and call the Rust app back from it.');
@@ -55,7 +55,7 @@ final class Dispatcher
         $queues = array_values(array_filter((array) ($limits['queues'] ?? []), 'is_string'));
         $queue = $options['queue'] ?? null;
         if ($queue !== null && (! is_string($queue) || ! in_array($queue, $queues, true))) {
-            throw new BridgeException(422, 'invalid_job', 'The queue is not listed in phrust-bridge.queue.queues.');
+            throw new BridgeException(422, 'invalid_job', 'The queue is not listed in cognate-bridge.queue.queues.');
         }
         $int = static function (string $name, int $default, int $min, int $max) use ($options): int {
             $value = $options[$name] ?? $default;

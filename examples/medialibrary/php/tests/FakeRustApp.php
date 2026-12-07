@@ -2,12 +2,12 @@
 
 namespace Tests;
 
-use Phrust\Bridge\Callback\CallbackTransport;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Callback\CallbackTransport;
+use Cognate\Bridge\Signer;
 
 /**
  * A stand-in for the Rust app's callback route, as a CallbackTransport: it checks each callback's
- * signature the way `phrust::callback_routes` does, records it, and answers signed (or as the
+ * signature the way `cognate::callback_routes` does, records it, and answers signed (or as the
  * test says).
  */
 final class FakeRustApp implements CallbackTransport
@@ -29,8 +29,8 @@ final class FakeRustApp implements CallbackTransport
         $name = substr($url, strrpos($url, '/callback/') + strlen('/callback/'));
         $key = Signer::deriveKey($this->appKey);
         $signed = hash_equals(
-            Signer::sign($key, Signer::callbackPayload('callback/'.$name, $headers['X-Phrust-Timestamp'], $headers['X-Phrust-Nonce'], $body)),
-            $headers['X-Phrust-Signature'],
+            Signer::sign($key, Signer::callbackPayload('callback/'.$name, $headers['X-Cognate-Bridge-Timestamp'], $headers['X-Cognate-Bridge-Nonce'], $body)),
+            $headers['X-Cognate-Bridge-Signature'],
         );
         $this->received[] = ['url' => $url, 'socket' => $socket, 'headers' => $headers, 'body' => json_decode($body, true), 'signed' => $signed];
         if ($this->status === 0) {
@@ -40,7 +40,7 @@ final class FakeRustApp implements CallbackTransport
 
         return [
             'status' => $this->status,
-            'signature' => $this->signAnswers ? Signer::sign($key, Signer::callbackResponsePayload($headers['X-Phrust-Nonce'], $this->status, $answer)) : null,
+            'signature' => $this->signAnswers ? Signer::sign($key, Signer::callbackResponsePayload($headers['X-Cognate-Bridge-Nonce'], $this->status, $answer)) : null,
             'body' => $answer,
         ];
     }

@@ -5,10 +5,10 @@ namespace Tests\Feature;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\RouteCollection;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Connector\RoutingTable;
-use Phrust\Bridge\Schema\Canonical;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Connector\RoutingTable;
+use Cognate\Bridge\Schema\Canonical;
+use Cognate\Bridge\Signer;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * The connector's shared vectors (php/tests/fixtures/connector-vectors.json), read by
- * crates/phrust-gen (the table compiler) and go/connector (the matcher) too. Here they are
+ * crates/cognate-gen (the table compiler) and go/connector (the matcher) too. Here they are
  * proved against PHP itself: the signatures against Signer and RoutingTable, and every request's
  * `route` against Laravel's own router, as a plain and as a cached (route:cache) collection.
  */

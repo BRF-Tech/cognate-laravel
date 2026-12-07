@@ -1,6 +1,6 @@
 {
-    "name": "phrust/diff-fixture-app",
-    "description": "Phrust for Laravel: a small hand-written Laravel app for the cargo phrust diff end-to-end test. Not published.",
+    "name": "cognate/diff-fixture-app",
+    "description": "Cognate for Laravel: a small hand-written Laravel app for the cargo cognate diff end-to-end test. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

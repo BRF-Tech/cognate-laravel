@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // appHealth is what the connector knows of an app's health.

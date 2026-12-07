@@ -9,20 +9,20 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/brf-tech/phgo/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // The differential test's replay headers (Phrust docs/diff.md, "The contract a candidate
 // meets").
 const (
-	headerReplayToken = "X-Phrust-Replay-Token"
-	headerActAs       = "X-Phrust-Act-As"
-	headerNow         = "X-Phrust-Now"
-	headerConfig      = "X-Phrust-Config"
-	headerHTTPFakes   = "X-Phrust-Http-Fakes"
-	headerReconnect   = "X-Phrust-Reconnect"
-	headerDiffError   = "X-Phrust-Diff-Error"
-	// maxReplayText is the longest X-Phrust-Config or X-Phrust-Http-Fakes value (the PHP side's
+	headerReplayToken = "X-Cognate-Replay-Token"
+	headerActAs       = "X-Cognate-Replay-Act-As"
+	headerNow         = "X-Cognate-Replay-Now"
+	headerConfig      = "X-Cognate-Replay-Config"
+	headerHTTPFakes   = "X-Cognate-Replay-Http-Fakes"
+	headerReconnect   = "X-Cognate-Replay-Reconnect"
+	headerDiffError   = "X-Cognate-Replay-Diff-Error"
+	// maxReplayText is the longest X-Cognate-Replay-Config or X-Cognate-Replay-Http-Fakes value (the PHP side's
 	// ForwardedRequests::MAX_REPLAY_TEXT).
 	maxReplayText = 262144
 )
@@ -44,7 +44,7 @@ type replayIntake struct {
 
 // loadReplay turns replay mode on, as the shims' switch does: APP_ENV set and not production,
 // and the replay copy's marker a regular file with a 64-hex-digit token and a workspace that
-// holds .phrust-diff-workdir.
+// holds .cognate-diff-workdir.
 func loadReplay(marker, appEnv string) (*replayIntake, error) {
 	if appEnv == "" || appEnv == "production" {
 		return nil, &ConfigError{Reason: "replay mode needs APP_ENV set and not production"}
@@ -67,21 +67,21 @@ func loadReplay(marker, appEnv string) (*replayIntake, error) {
 	if len(content.Token) != 64 || strings.Trim(content.Token, "0123456789abcdef") != "" {
 		return nil, &ConfigError{Reason: "the replay marker's token isn't 64 hex digits"}
 	}
-	workdir, err := os.Lstat(filepath.Join(content.Workspace, ".phrust-diff-workdir"))
+	workdir, err := os.Lstat(filepath.Join(content.Workspace, ".cognate-diff-workdir"))
 	if content.Workspace == "" || err != nil || !workdir.Mode().IsRegular() {
-		return nil, &ConfigError{Reason: "the replay marker's workspace has no .phrust-diff-workdir"}
+		return nil, &ConfigError{Reason: "the replay marker's workspace has no .cognate-diff-workdir"}
 	}
 
 	return &replayIntake{token: content.Token}, nil
 }
 
-// take checks a request's replay headers and removes them: no X-Phrust-* header at all is no
+// take checks a request's replay headers and removes them: no X-Cognate-* header at all is no
 // replay; otherwise the peer must be loopback, with no forwarding header and the marker's token.
-// The error is the refusal's reason (403 with X-Phrust-Diff-Error).
+// The error is the refusal's reason (403 with X-Cognate-Replay-Diff-Error).
 func (ri *replayIntake) take(r *http.Request, p peer) (*bridge.ForwardReplay, error) {
 	ours := false
 	for name := range r.Header {
-		if strings.HasPrefix(strings.ToLower(name), "x-phrust-") {
+		if strings.HasPrefix(strings.ToLower(name), "x-cognate-") {
 			ours = true
 		}
 	}

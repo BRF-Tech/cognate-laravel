@@ -1,0 +1,182 @@
+//! `cargo cognate-go generate`: write a Laravel Go app from a Laravel PHP app's facts, with
+//! `cargo cognate generate`'s inputs and meaning (Phrust docs/generate.md).
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use cognate_go_gen::LaravelGo02;
+use cognate_gen::{Options, SchemaSource};
+
+const USAGE: &str = "\
+Write a Laravel Go app from a Laravel PHP app, by rules (pre-alpha)
+
+USAGE:
+    cargo cognate-go generate <APP_DIR> --php-facts <FILE> (--database <URL> | --schema <FILE>) [OPTIONS]
+
+APP_DIR is only read (.env files are never opened). The output is a Laravel Go app for
+go.laravel.com v0.2.0, plus cognate/report.json: what was generated, what fails closed and why,
+and the decisions left to a human (Phrust's report, with this target's gaps).
+
+OPTIONS:
+    --php-facts <FILE>     The app's php-facts.json (Phrust's php/bin/cognate-facts)
+    --audit <FILE>         The app's audit.json (cargo cognate audit); recognises package code
+    --database <URL>       Read the live schema: sqlite:<path> or pgsql:<database>
+                           (PostgreSQL through psql, with DB_HOST, DB_PORT, DB_USERNAME and
+                           DB_PASSWORD from the environment)
+    --pg-schema <NAME>     A PostgreSQL schema to read; repeat for more [default: public]
+    --schema <FILE>        Read the schema from a cognate.db-schema/1 file instead
+    --out <DIR>            Where to write the app [default: ./cognate-go-generated]
+    --name <NAME>          The app's name, for its comments [default: <app>-go]
+    --cognate-go-path <DIR>      Take Phgo's Go module (the bridge client) from this path, written into
+                           go.mod as a `replace` [default: none; the app uses the bridge only then]
+    --decisions <FILE>     A cognate.decisions/1 file: a human's answers to the report's
+                           needs_decision questions, bound to the code they answer
+    --diff <FILE>          A cognate.diff/1 report (cargo cognate diff) with this app as the
+                           candidate: the report then says, per route, whether a recorded request
+                           ran it and passed (diff_coverage)
+    -h, --help             Print this message
+
+Exit codes: 0 written, 1 failed, 2 bad arguments.
+Docs: https://github.com/brf-tech/cognate-laravel/blob/main/docs/go.md
+";
+
+pub fn main(args: &[String]) -> ExitCode {
+    let mut app_dir: Option<PathBuf> = None;
+    let mut php_facts: Option<PathBuf> = None;
+    let mut audit: Option<PathBuf> = None;
+    let mut database: Option<String> = None;
+    let mut schema_file: Option<PathBuf> = None;
+    let mut pg_schemas: Vec<String> = Vec::new();
+    let mut out = PathBuf::from("cognate-go-generated");
+    let mut name: Option<String> = None;
+    let mut cognate_go_path: Option<String> = None;
+    let mut decisions: Option<PathBuf> = None;
+    let mut diff: Option<PathBuf> = None;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        let (flag, inline) = match arg.split_once('=') {
+            Some((flag, value)) if flag.starts_with("--") => (flag, Some(value.to_owned())),
+            _ => (arg.as_str(), None),
+        };
+        let mut value = |n: &str| -> Result<String, String> {
+            inline
+                .clone()
+                .or_else(|| iter.next().cloned())
+                .ok_or_else(|| format!("{n} needs a value"))
+        };
+        let result: Result<(), String> = (|| {
+            match flag {
+                "-h" | "--help" => return Err(String::new()),
+                "--php-facts" => php_facts = Some(PathBuf::from(value(flag)?)),
+                "--audit" => audit = Some(PathBuf::from(value(flag)?)),
+                "--database" => database = Some(value(flag)?),
+                "--schema" => schema_file = Some(PathBuf::from(value(flag)?)),
+                "--pg-schema" => pg_schemas.push(value(flag)?),
+                "--out" => out = PathBuf::from(value(flag)?),
+                "--name" => name = Some(value(flag)?),
+                "--cognate-go-path" => cognate_go_path = Some(value(flag)?),
+                "--decisions" => decisions = Some(PathBuf::from(value(flag)?)),
+                "--diff" => diff = Some(PathBuf::from(value(flag)?)),
+                other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+                other => {
+                    if app_dir.is_some() {
+                        return Err(format!(
+                            "unexpected argument `{other}`: give one app directory"
+                        ));
+                    }
+                    app_dir = Some(PathBuf::from(other));
+                }
+            }
+            Ok(())
+        })();
+        if let Err(e) = result {
+            if e.is_empty() {
+                print!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            eprintln!("error: {e}\n");
+            eprint!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    }
+    let usage = |e: &str| {
+        eprintln!("error: {e}\n");
+        eprint!("{USAGE}");
+        ExitCode::from(2)
+    };
+    let Some(app_dir) = app_dir else {
+        return usage("missing <APP_DIR>");
+    };
+    let Some(php_facts) = php_facts else {
+        return usage("missing --php-facts");
+    };
+    let schema = match (database, schema_file) {
+        (Some(_), Some(_)) => return usage("give --database or --schema, not both"),
+        (None, None) => return usage("missing --database or --schema"),
+        (None, Some(f)) => SchemaSource::File(f),
+        (Some(url), None) => {
+            if let Some(path) = url.strip_prefix("sqlite:") {
+                SchemaSource::Sqlite(PathBuf::from(path))
+            } else if let Some(db) = url
+                .strip_prefix("pgsql:")
+                .or_else(|| url.strip_prefix("postgres:"))
+            {
+                if pg_schemas.is_empty() {
+                    pg_schemas.push("public".to_owned());
+                }
+                SchemaSource::Postgres {
+                    database: db.trim_start_matches('/').to_owned(),
+                    schemas: pg_schemas.clone(),
+                }
+            } else {
+                return usage("--database takes sqlite:<path> or pgsql:<database>");
+            }
+        }
+    };
+    let mut options = Options {
+        app_dir: app_dir.clone(),
+        php_facts,
+        audit,
+        schema,
+        package: name,
+        cognate: cognate_gen::ir::CognateDep::default(),
+        decisions,
+        diff,
+    };
+    eprintln!("Generating from {} ...", app_dir.display());
+    let (facts, db) = match cognate_gen::load(&options) {
+        Ok(loaded) => loaded,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    if options.package.is_none() {
+        options.package = Some(cognate_go_gen::default_name(&facts.app_name()));
+    }
+    let analysis = match cognate_gen::analyze(&options, facts, db) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let target = LaravelGo02::new(cognate_go_path);
+    let generated = cognate_go_gen::render(analysis, &target);
+    if let Err(e) = cognate_gen::write(&generated, &app_dir, &out) {
+        eprintln!("error: {e}");
+        return ExitCode::from(1);
+    }
+    eprint!(
+        "{}",
+        cognate_gen::summary(&generated.report).replacen("(laravel-rust ", "(", 1)
+    );
+    eprintln!(
+        "Wrote {} files to {} (report: {}/{})",
+        generated.files.len() + 2,
+        out.display(),
+        out.display(),
+        cognate_gen::MARKER
+    );
+    ExitCode::SUCCESS
+}

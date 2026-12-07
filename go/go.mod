@@ -1,4 +1,4 @@
-module github.com/brf-tech/phgo/go
+module github.com/brf-tech/cognate-laravel/go
 
 go 1.27
 

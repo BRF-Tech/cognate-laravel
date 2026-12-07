@@ -3,19 +3,19 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Phrust\Peers\Go\TextkitClient;
+use App\Cognate\Peers\Go\TextkitClient;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Phrust\Bridge\Peer\PeerCallFailed;
-use Phrust\Bridge\Peer\PeerLoop;
-use Phrust\Bridge\Peer\PeerOptions;
-use Phrust\Bridge\Peer\PeerTransport;
-use Phrust\Bridge\Peer\PeerUnavailable;
-use Phrust\Bridge\Peer\Scope;
-use Phrust\Bridge\Peer\TransactionOpen;
+use Cognate\Bridge\Peer\PeerCallFailed;
+use Cognate\Bridge\Peer\PeerLoop;
+use Cognate\Bridge\Peer\PeerOptions;
+use Cognate\Bridge\Peer\PeerTransport;
+use Cognate\Bridge\Peer\PeerUnavailable;
+use Cognate\Bridge\Peer\Scope;
+use Cognate\Bridge\Peer\TransactionOpen;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\FakeGoHost;
 use Tests\TestCase;
@@ -23,7 +23,7 @@ use Throwable;
 
 /**
  * PHP calls a Go package host (docs/bridge-peers.md) through PeerClient and the stub
- * `cargo phrust bridge generate --lang php` wrote (app/Phrust/Peers/Go/TextkitClient.php), against
+ * `cargo cognate bridge generate --lang php` wrote (app/Cognate/Peers/Go/TextkitClient.php), against
  * a stand-in host: what is signed and sent, what is refused before sending, and how each answer
  * becomes PHP's own exception.
  */
@@ -36,7 +36,7 @@ class PeerClientTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['phrust-bridge.peers.go' => ['url' => 'http://127.0.0.1:8097', 'audience' => 'laravel-go', 'retries' => 2]]);
+        config(['cognate-bridge.peers.go' => ['url' => 'http://127.0.0.1:8097', 'audience' => 'laravel-go', 'retries' => 2]]);
         $this->go = new FakeGoHost((string) config('app.key'));
         $this->app->instance(PeerTransport::class, $this->go);
     }
@@ -65,17 +65,17 @@ class PeerClientTest extends TestCase
         $this->assertSame('HI', $this->textkit()->shout('hi'));
 
         [$first, $second] = $this->go->received;
-        $this->assertSame('http://127.0.0.1:8097/_phrust/call', $first['url']);
+        $this->assertSame('http://127.0.0.1:8097/_cognate-bridge/call', $first['url']);
         $this->assertTrue($first['signed'], 'signed with the laravel-go key');
         $this->assertFalse($first['php_key'], 'never with the PHP bridge key');
-        $this->assertSame(TextkitClient::SCHEMA_DIGEST, $first['headers']['X-Phrust-Schema']);
+        $this->assertSame(TextkitClient::SCHEMA_DIGEST, $first['headers']['X-Cognate-Bridge-Schema']);
         $this->assertSame(['service' => 'textkit', 'method' => 'shout', 'args' => ['text' => 'hi', 'times' => 2]], array_diff_key($first['body'], ['scope' => true]));
         $this->assertSame(['php'], $first['body']['scope']['chain']);
         // The budget (10 s) less the margin the host stops first by (250 ms).
         $this->assertGreaterThanOrEqual($before + 9_750, $first['body']['scope']['deadline']);
         $this->assertLessThan($before + 10_000, $first['body']['scope']['deadline']);
         $this->assertSame(['text' => 'hi'], $second['body']['args'], 'a null optional argument is left out');
-        $this->assertNotSame($first['headers']['X-Phrust-Nonce'], $second['headers']['X-Phrust-Nonce']);
+        $this->assertNotSame($first['headers']['X-Cognate-Bridge-Nonce'], $second['headers']['X-Cognate-Bridge-Nonce']);
         $this->assertArrayNotHasKey('acting_as', $first['body']);
         $this->assertArrayNotHasKey('tenant', $first['body']);
 
@@ -155,7 +155,7 @@ class PeerClientTest extends TestCase
         $this->go->unreachable()->fail(503, 'unavailable', 'busy')->reply(200, ['ok' => true, 'result' => 'A']);
         $this->assertSame('A', $this->textkit()->shout('a'));
         $this->assertCount(3, $this->go->received);
-        $this->assertCount(3, array_unique(array_map(fn ($r) => $r['headers']['X-Phrust-Nonce'], $this->go->received)));
+        $this->assertCount(3, array_unique(array_map(fn ($r) => $r['headers']['X-Cognate-Bridge-Nonce'], $this->go->received)));
 
         $this->go->received = [];
         $this->go->unreachable();
@@ -245,16 +245,16 @@ class PeerClientTest extends TestCase
     public function test_where_a_call_may_go(): void
     {
         foreach (['http://10.0.0.5:8097' => 'only for loopback', 'ftp://127.0.0.1' => 'must be unix://', '' => 'is not set'] as $url => $message) {
-            config(['phrust-bridge.peers.go.url' => $url]);
+            config(['cognate-bridge.peers.go.url' => $url]);
             $e = $this->thrown(fn () => $this->textkit()->tally('k'));
             $this->assertInstanceOf(PeerUnavailable::class, $e);
             $this->assertStringContainsString($message, $e->getMessage());
         }
         $this->assertSame([], $this->go->received);
 
-        config(['phrust-bridge.peers.go.url' => 'unix:///run/app/go.sock']);
+        config(['cognate-bridge.peers.go.url' => 'unix:///run/app/go.sock']);
         $this->go->reply(200, ['ok' => true, 'result' => 1]);
         $this->textkit()->tally('k');
-        $this->assertSame(['http://localhost/_phrust/call', '/run/app/go.sock'], [$this->go->received[0]['url'], $this->go->received[0]['socket']]);
+        $this->assertSame(['http://localhost/_cognate-bridge/call', '/run/app/go.sock'], [$this->go->received[0]['url'], $this->go->received[0]['socket']]);
     }
 }

@@ -1,0 +1,418 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "kiln-app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-06T02:37:26Z"
+    },
+    "database": {
+      "driver": "pgsql",
+      "schemas": [
+        "public"
+      ],
+      "tables": 1,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 26,
+    "by_status": {
+      "generated": 25,
+      "partial": 1
+    },
+    "by_kind": {
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 11
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 1
+      },
+      "route": {
+        "generated": 11
+      }
+    }
+  },
+  "routes": {
+    "total": 11,
+    "registered": 11,
+    "complete": 11,
+    "body_only": 0,
+    "stub_categories": {},
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 9,
+    "methods_translated": 9,
+    "expressions_total": 243,
+    "expressions_translated": 243
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Glaze",
+      "status": "generated",
+      "file": "src/models/glaze.rs",
+      "source": "app/Models/Glaze.php",
+      "details": {
+        "fields": 7,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
+      "details": {
+        "tables": 1,
+        "views": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/glazes/batches/{case}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/glazes/batches/{case}",
+        "php": "App\\Http\\Controllers\\GlazeController@batches"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/glazes/by-batch/{case}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/glazes/by-batch/{case}",
+        "php": "App\\Http\\Controllers\\GlazeController@byBatch"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/glazes/by-cone/{case}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/glazes/by-cone/{case}",
+        "php": "App\\Http\\Controllers\\GlazeController@byCone"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/glazes/codes/{case}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/glazes/codes/{case}",
+        "php": "App\\Http\\Controllers\\GlazeController@codes"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/glazes/cones/{case}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/glazes/cones/{case}",
+        "php": "App\\Http\\Controllers\\GlazeController@cones"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/glazes/mixed",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/glazes/mixed",
+        "php": "App\\Http\\Controllers\\GlazeController@mixed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD storage/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/glazes/retire/{case}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/glazes/retire/{case}",
+        "php": "App\\Http\\Controllers\\GlazeController@retire"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/glazes/{code}/rebatch",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/glazes/{code}/rebatch",
+        "php": "App\\Http\\Controllers\\GlazeController@rebatch"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/glazes/{code}/refire",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/glazes/{code}/refire",
+        "php": "App\\Http\\Controllers\\GlazeController@refire"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT storage/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119)"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@batches",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:39",
+      "details": {
+        "expressions": 35,
+        "expressions_translated": 35
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@byBatch",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:63",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@byCone",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:73",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@codes",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:27",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@cones",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:51",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@mixed",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:18",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@rebatch",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:93",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@refire",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:83",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 28
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@retire",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:103",
+      "details": {
+        "expressions": 27,
+        "expressions_translated": 27
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ReceiveFile (storage.local.upload)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "disk": "local",
+        "function": "receive_local"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ServeFile (storage.local)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "disk": "local",
+        "function": "serve_local"
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "src/errors.rs",
+      "source": "bootstrap/app.php:14",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Context;
+namespace Cognate\Bridge\Context;
 
 use Illuminate\Contracts\Config\Repository as Config;
-use Phrust\Bridge\BridgeException;
+use Cognate\Bridge\BridgeException;
 
 /**
  * The `tenant` context for stancl/tenancy (v3): `tenancy()->initialize($tenant)` before a call,
@@ -19,8 +19,8 @@ use Phrust\Bridge\BridgeException;
  * manager (one schema per tenant in one database), else `database`; plus `driver` and the
  * template `connection` name. Never the username or password stancl may keep for the tenant.
  *
- * The package isn't a dependency of brf-tech/phrust: this class is only loaded when an app lists
- * it in `phrust-bridge.contexts`.
+ * The package isn't a dependency of brf-tech/cognate-laravel: this class is only loaded when an app lists
+ * it in `cognate-bridge.contexts`.
  */
 final class StanclTenancy implements ContextInitializer
 {

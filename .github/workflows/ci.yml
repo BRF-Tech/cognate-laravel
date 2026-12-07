@@ -20,7 +20,7 @@ jobs:
         with:
           toolchain: stable
           components: clippy, rustfmt
-      # The services' equivalence tests (phrust-gen tests/services.rs, tests/php_rt.rs) run the
+      # The services' equivalence tests (cognate-gen tests/services.rs, tests/php_rt.rs) run the
       # same cases through PHP; php_rt follows PHP 8.4 (round() changed in 8.4).
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -38,7 +38,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # Includes the compatibility kit's Rust tests against the committed PHP fixtures.
       - run: cargo test --workspace
-      - run: cargo run -p cargo-phrust -- phrust version
+      - run: cargo run -p cargo-cognate -- cognate version
 
   php:
     runs-on: ubuntu-latest
@@ -50,8 +50,8 @@ jobs:
           tools: composer
       - run: composer validate --strict
       - run: composer validate --strict --no-check-publish --working-dir=compat/php
-      - run: php -l php/src/Phrust.php
-      - run: php -l compat/php/phrust-compat.php
+      - run: php -l php/src/Cognate.php
+      - run: php -l compat/php/cognate-compat.php
 
   # The compatibility kit's full cycle: Laravel PHP writes fixtures that Laravel Rust reads, and
   # the other way round. See docs/compat.md.
@@ -92,15 +92,15 @@ jobs:
         run: cargo update
       - name: Show the versions under test
         run: |
-          cargo run -q -p phrust-compat -- version
+          cargo run -q -p cognate-compat -- version
           php --version | head -n 1
       - name: Install Laravel PHP ${{ matrix.laravel }}
         run: composer update --working-dir=compat/php --no-interaction --no-progress --prefer-dist --with "illuminate/support:${{ matrix.laravel }}.*"
       - name: Laravel PHP writes its fixtures
-        run: php compat/php/phrust-compat.php generate
+        run: php compat/php/cognate-compat.php generate
       - name: Laravel Rust writes its fixtures
-        run: cargo run -q -p phrust-compat -- generate
+        run: cargo run -q -p cognate-compat -- generate
       - name: Laravel Rust reads the Laravel PHP fixtures
-        run: cargo test -p phrust-compat
+        run: cargo test -p cognate-compat
       - name: Laravel PHP reads the Laravel Rust fixtures
-        run: php compat/php/phrust-compat.php verify
+        run: php compat/php/cognate-compat.php verify

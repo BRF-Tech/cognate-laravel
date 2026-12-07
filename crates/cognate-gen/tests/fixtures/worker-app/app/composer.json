@@ -1,0 +1,9 @@
+{
+    "name": "cognate/worker-fixture",
+    "description": "A tiny Laravel app's sources for the generator's v0.9 tests: console commands with injected services, their output (lines, a table, a progress bar), the File facade and a command that runs another, and a queued job that tells a billing partner about a paid invoice with Laravel's Http client. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

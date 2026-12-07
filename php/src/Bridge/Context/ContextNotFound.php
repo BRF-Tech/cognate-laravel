@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Context;
+namespace Cognate\Bridge\Context;
 
 use RuntimeException;
 

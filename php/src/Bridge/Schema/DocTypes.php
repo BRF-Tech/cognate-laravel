@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Schema;
+namespace Cognate\Bridge\Schema;
 
 /**
  * Reads the PHPDoc types the bridge needs: `@param`, `@return` and `@var`, with the `phpstan-`

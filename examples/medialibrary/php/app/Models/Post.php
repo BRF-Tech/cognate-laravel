@@ -27,7 +27,7 @@ class Post extends Model implements HasMedia
     /**
      * A thumbnail of every image (GD): made at once (nonQueued), so its "conversion completed"
      * event fires inside the request that added the image. The bridge's event callbacks
-     * (phrust-bridge.callback.events) queue the Rust app's callback from there.
+     * (cognate-bridge.callback.events) queue the Rust app's callback from there.
      */
     public function registerMediaConversions(?Media $media = null): void
     {

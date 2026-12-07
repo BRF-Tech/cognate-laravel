@@ -1,15 +1,15 @@
 <?php
 
 /**
- * Phgo for Laravel: compatibility kit, Laravel PHP checks what Laravel Go produced.
+ * Cognate for Laravel (Go target): compatibility kit, Laravel PHP checks what Laravel Go produced.
  *
- *   php verify-go.php [DIR]    (default: ../fixtures/go; PHGO_PHRUST_DIR=<another checkout> optional)
+ *   php verify-go.php [DIR]    (default: ../fixtures/go; COGNATE_FIXTURES_DIR=<another checkout> optional)
  *
  * The fixtures come from `go run ./compat/cmd/generate` (Laravel Go v0.2.0). Every check runs
- * Laravel's own classes through Phrust's harness (compat/php/phrust-compat.php of the Phrust
+ * Laravel's own classes through Phrust's harness (compat/php/cognate-compat.php of the Phrust
  * checkout, which can be included): appEncrypter(), decryptCookies(), sessionStore(),
  * sessionGuard(), Checks, same(), its keys (Phrust's compat/keys.json, test-only keys) and its
- * autoloader (PHRUST_COMPAT_AUTOLOAD). This file only states Laravel Go's expectations: each
+ * autoloader (COGNATE_COMPAT_AUTOLOAD). This file only states Laravel Go's expectations: each
  * check is 'compatible' or a pinned 'incompatible', so a change in either framework fails it.
  */
 
@@ -17,14 +17,14 @@ declare(strict_types=1);
 
 use Illuminate\Hashing\BcryptHasher;
 
-$phrust = getenv('PHGO_PHRUST_DIR');
-if (! is_string($phrust) || $phrust === '') {
+$cognate = getenv('COGNATE_FIXTURES_DIR');
+if (! is_string($cognate) || $cognate === '') {
     // This repository: compat/php/ is two levels below its root.
-    $phrust = dirname(__DIR__, 2);
+    $cognate = dirname(__DIR__, 2);
 }
-$harness = $phrust.'/compat/php/phrust-compat.php';
+$harness = $cognate.'/compat/php/cognate-compat.php';
 if (! is_file($harness)) {
-    fwrite(STDERR, "{$phrust} has no compat/php/phrust-compat.php (PHGO_PHRUST_DIR can name another Phrust checkout)\n");
+    fwrite(STDERR, "{$cognate} has no compat/php/cognate-compat.php (COGNATE_FIXTURES_DIR can name another Phrust checkout)\n");
     exit(2);
 }
 // A harness that runs its command line on include would exit here with its usage text.

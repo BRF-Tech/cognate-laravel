@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "protocol": "phrust.bridge/1",
+  "protocol": "cognate.bridge/1",
   "host": "go",
   "services": {
     "textkit": {
       "description": "A small Go package only Go has, served to the PHP and Rust apps (the bridge's end-to-end test).",
       "package": {
-        "module": "github.com/brf-tech/phgo/go",
+        "module": "github.com/brf-tech/cognate-laravel/go",
         "version": "v0.0.0"
       },
       "methods": {
@@ -30,7 +30,7 @@
               "text"
             ],
             "additionalProperties": false,
-            "x-phrust-order": [
+            "x-cognate-order": [
               "text",
               "times"
             ]
@@ -67,7 +67,7 @@
               "text"
             ],
             "additionalProperties": false,
-            "x-phrust-order": [
+            "x-cognate-order": [
               "text",
               "size"
             ]
@@ -75,7 +75,7 @@
           "returns": {
             "type": "string",
             "contentEncoding": "binary",
-            "x-phrust-download": true
+            "x-cognate-bridge-download": true
           },
           "errors": [
             {
@@ -103,7 +103,7 @@
               "kind"
             ],
             "additionalProperties": false,
-            "x-phrust-order": [
+            "x-cognate-order": [
               "kind"
             ]
           },
@@ -156,7 +156,7 @@
             "properties": {},
             "required": [],
             "additionalProperties": false,
-            "x-phrust-order": []
+            "x-cognate-order": []
           },
           "returns": {
             "type": "null"
@@ -180,7 +180,7 @@
               "ms"
             ],
             "additionalProperties": false,
-            "x-phrust-order": [
+            "x-cognate-order": [
               "ms"
             ]
           },
@@ -199,7 +199,7 @@
             "properties": {},
             "required": [],
             "additionalProperties": false,
-            "x-phrust-order": []
+            "x-cognate-order": []
           },
           "returns": {
             "type": "string"
@@ -222,7 +222,7 @@
               "key"
             ],
             "additionalProperties": false,
-            "x-phrust-order": [
+            "x-cognate-order": [
               "key"
             ]
           },
@@ -247,7 +247,7 @@
               "note"
             ],
             "additionalProperties": false,
-            "x-phrust-order": [
+            "x-cognate-order": [
               "note"
             ]
           },
@@ -259,5 +259,5 @@
     }
   },
   "$defs": {},
-  "digest": "sha256:438f9e3969149f2980cc4eb22f4f7435c9c6e3e74306789dcc4a853ba06282ab"
+  "digest": "sha256:0fb197233c61a1a49342d8cd394e69b0e4abadeafc1826252a476864914565bd"
 }

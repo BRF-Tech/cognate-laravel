@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Callback;
+namespace Cognate\Bridge\Callback;
 
-use Phrust\Bridge\Transport\Curl;
+use Cognate\Bridge\Transport\Curl;
 
 /**
  * CallbackTransport over ext-curl: no redirects, no proxy from the environment, a Unix socket
- * when one is given, the system's CA store for HTTPS (Phrust\Bridge\Transport\Curl).
+ * when one is given, the system's CA store for HTTPS (Cognate\Bridge\Transport\Curl).
  */
 final class CurlTransport implements CallbackTransport
 {
@@ -19,6 +19,6 @@ final class CurlTransport implements CallbackTransport
         }
         $answer = Curl::post($url, $socket, $headers, $body, $timeout);
 
-        return ['status' => $answer['status'], 'signature' => $answer['headers']['x-phrust-signature'] ?? null, 'body' => $answer['body']];
+        return ['status' => $answer['status'], 'signature' => $answer['headers']['x-cognate-bridge-signature'] ?? null, 'body' => $answer['body']];
     }
 }

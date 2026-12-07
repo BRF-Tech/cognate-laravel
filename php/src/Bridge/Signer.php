@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use InvalidArgumentException;
 
 /**
- * Request and response signatures of the bridge protocol (phrust.bridge/1).
+ * Request and response signatures of the bridge protocol (cognate.bridge/1).
  *
- * The signing key is derived from APP_KEY: HMAC-SHA256 of "phrust-bridge/v1" under the decoded
+ * The signing key is derived from APP_KEY: HMAC-SHA256 of "cognate-bridge/v1" under the decoded
  * key bytes, so the bridge never uses APP_KEY itself and a signature can't be replayed as any
  * other Laravel MAC. Requests sign the method, the endpoint, a timestamp, a nonce and the body's
  * SHA-256; responses sign the request's nonce, the status and the body's SHA-256, under the key
@@ -17,24 +17,24 @@ use InvalidArgumentException;
  */
 final class Signer
 {
-    public const CONTEXT = 'phrust-bridge/v1';
+    public const CONTEXT = 'cognate-bridge/v1';
 
-    public const RESPONSE_CONTEXT = 'phrust-bridge/v1/response';
+    public const RESPONSE_CONTEXT = 'cognate-bridge/v1/response';
 
-    public const FORWARD_CONTEXT = 'phrust-bridge/v1/forward';
+    public const FORWARD_CONTEXT = 'cognate-bridge/v1/forward';
 
-    public const FORWARD_RESPONSE_CONTEXT = 'phrust-bridge/v1/forward-response';
+    public const FORWARD_RESPONSE_CONTEXT = 'cognate-bridge/v1/forward-response';
 
     /** A call's binary result (a Download): its metadata header and its bytes. */
-    public const DOWNLOAD_CONTEXT = 'phrust-bridge/v1/download';
+    public const DOWNLOAD_CONTEXT = 'cognate-bridge/v1/download';
 
     /** A queued call's envelope, signed by PHP when it pushes the job (BridgeJob@call). */
-    public const JOB_CONTEXT = 'phrust-bridge/v1/job';
+    public const JOB_CONTEXT = 'cognate-bridge/v1/job';
 
     /** A PHP -> Rust callback (RustCallback), and the Rust app's answer to it. */
-    public const CALLBACK_CONTEXT = 'phrust-bridge/v1/callback';
+    public const CALLBACK_CONTEXT = 'cognate-bridge/v1/callback';
 
-    public const CALLBACK_RESPONSE_CONTEXT = 'phrust-bridge/v1/callback-response';
+    public const CALLBACK_RESPONSE_CONTEXT = 'cognate-bridge/v1/callback-response';
 
     /**
      * The key context of a peer audience (an app that hosts packages for the others, such as a
@@ -42,7 +42,7 @@ final class Signer
      * HMAC-SHA256(APP_KEY bytes, this prefix and the audience), so a key of one audience signs
      * nothing for another, nor for PHP. See docs/bridge-peers.md.
      */
-    public const PEER_CONTEXT_PREFIX = 'phrust-bridge/v1/peer/';
+    public const PEER_CONTEXT_PREFIX = 'cognate-bridge/v1/peer/';
 
     /** The audience of a Laravel Go app. */
     public const AUDIENCE_GO = 'laravel-go';
@@ -67,7 +67,7 @@ final class Signer
 
     /**
      * The signing key for an APP_KEY value (`base64:...` or the raw key) under a key context: the
-     * bridge's own (phrust-bridge/v1) unless another is given.
+     * bridge's own (cognate-bridge/v1) unless another is given.
      */
     public static function deriveKey(string $appKey, string $context = self::CONTEXT): string
     {
@@ -146,7 +146,7 @@ final class Signer
 
     /**
      * A forwarded request (http_forward): the method, the original target (path and query), the
-     * timestamp, the nonce and the SHA-256 of the X-Phrust-Forward header's value. The body is
+     * timestamp, the nonce and the SHA-256 of the X-Cognate-Bridge-Forward header's value. The body is
      * streamed, so it isn't signed; its length is in the envelope.
      */
     public static function forwardPayload(string $method, string $target, string $timestamp, string $nonce, string $envelope): string
@@ -172,7 +172,7 @@ final class Signer
 
     /**
      * A call's binary result: the request's nonce, the status, the SHA-256 of the
-     * X-Phrust-Download header's value (name, type, length) and the SHA-256 of the bytes.
+     * X-Cognate-Bridge-Download header's value (name, type, length) and the SHA-256 of the bytes.
      */
     public static function downloadPayload(string $nonce, int $status, string $meta, string $bodyHash): string
     {

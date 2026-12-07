@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\PhpStan;
+namespace Cognate\Audit\PhpStan;
 
 use PHPStan\Command\AnalysisResult;
 use PHPStan\Command\ErrorFormatter\ErrorFormatter;
@@ -10,7 +10,7 @@ use PHPStan\Command\Output;
 use RuntimeException;
 
 /**
- * `--error-format=phrustFacts`: writes the facts to the configured file and nothing else.
+ * `--error-format=cognateFacts`: writes the facts to the configured file and nothing else.
  *
  * The app's own PHPStan errors don't end up in the facts; only their count does
  * (`analysis.app_errors`). The exit code is 0 whenever the file is written, so app
@@ -18,7 +18,7 @@ use RuntimeException;
  */
 final class FactsErrorFormatter implements ErrorFormatter
 {
-    public const SCHEMA = 'phrust.php-facts.phpstan/1';
+    public const SCHEMA = 'cognate.php-facts.phpstan/1';
 
     public function __construct(
         private readonly string $root,
@@ -84,7 +84,7 @@ final class FactsErrorFormatter implements ErrorFormatter
         }
 
         $output->writeLineFormatted(sprintf(
-            'phrust facts: %d symbols, %d models, %d app errors (not part of the facts), %d internal errors -> %s',
+            'cognate facts: %d symbols, %d models, %d app errors (not part of the facts), %d internal errors -> %s',
             count($facts['types']['symbols']),
             count($facts['models']),
             $appErrors,

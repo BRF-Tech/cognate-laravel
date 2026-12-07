@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge\Connector;
+namespace Cognate\Bridge\Connector;
 
 use Illuminate\Routing\Route;
-use Phrust\Bridge\BridgeException;
-use Phrust\Bridge\Schema\Canonical;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\BridgeException;
+use Cognate\Bridge\Schema\Canonical;
+use Cognate\Bridge\Signer;
 use stdClass;
 
 /**
@@ -48,7 +48,7 @@ final class RoutingTable
         clearstatcache(true, $path);
         $stat = @stat($path);
         if ($stat === false) {
-            throw self::misconfigured('the routing table (phrust-bridge.connector.table) can\'t be read');
+            throw self::misconfigured('the routing table (cognate-bridge.connector.table) can\'t be read');
         }
         $stamp = $stat['ino'].':'.$stat['size'].':'.$stat['mtime'];
         if (isset(self::$loaded[$path]) && self::$loaded[$path][0] === $stamp) {
@@ -56,7 +56,7 @@ final class RoutingTable
         }
         $raw = @file_get_contents($path);
         if (! is_string($raw)) {
-            throw self::misconfigured('the routing table (phrust-bridge.connector.table) can\'t be read');
+            throw self::misconfigured('the routing table (cognate-bridge.connector.table) can\'t be read');
         }
         $table = self::parse($raw, $keys);
         self::$loaded[$path] = [$stamp, $table];

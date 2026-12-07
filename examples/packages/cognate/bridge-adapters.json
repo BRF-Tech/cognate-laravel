@@ -1,0 +1,182 @@
+{
+  "format": "cognate.bridge-adapters/1",
+  "namespace": "App\\Cognate\\Adapters",
+  "adapters": [
+    {
+      "service": "excel",
+      "class": "ExcelAdapter",
+      "package": "maatwebsite/excel",
+      "methods": [
+        {
+          "name": "exportUsers",
+          "description": "Every user as a spreadsheet.",
+          "idempotent": true,
+          "call": {
+            "on": { "container": "App\\Exports\\UsersExport" },
+            "chain": [{ "method": "download", "args": [{ "param": "fileName" }] }]
+          },
+          "params": [{ "name": "fileName", "type": "string", "default": "users.xlsx" }],
+          "returns": { "kind": "download" }
+        },
+        {
+          "name": "importUsers",
+          "description": "Users from a spreadsheet the Rust app sends (name and email columns).",
+          "params": [{ "name": "file", "type": "upload" }],
+          "call": {
+            "on": { "container": "App\\Imports\\UsersImport" },
+            "chain": [{ "method": "import", "args": [{ "param": "file" }] }]
+          }
+        },
+        {
+          "name": "countUsers",
+          "idempotent": true,
+          "call": {
+            "on": { "class": "App\\Models\\User" },
+            "chain": [{ "method": "count" }]
+          },
+          "returns": { "kind": "value", "type": "int" }
+        }
+      ]
+    },
+    {
+      "service": "pdf",
+      "class": "PdfAdapter",
+      "package": "barryvdh/laravel-dompdf",
+      "methods": [
+        {
+          "name": "invoice",
+          "description": "An invoice rendered from the `invoice` Blade view.",
+          "idempotent": true,
+          "params": [{ "name": "data", "type": "array<string, string>" }],
+          "call": {
+            "on": { "class": "Barryvdh\\DomPDF\\Facade\\Pdf" },
+            "chain": [
+              { "method": "loadView", "args": [{ "value": "invoice" }, { "param": "data" }] },
+              { "method": "output" }
+            ]
+          },
+          "returns": { "kind": "download", "name": { "value": "invoice.pdf" }, "type": { "value": "application/pdf" } }
+        }
+      ]
+    },
+    {
+      "service": "image",
+      "class": "ImageAdapter",
+      "package": "intervention/image",
+      "methods": [
+        {
+          "name": "thumbnail",
+          "description": "The uploaded image scaled to a width, as PNG.",
+          "params": [
+            { "name": "image", "type": "upload" },
+            { "name": "width", "type": "int", "default": 32 }
+          ],
+          "call": {
+            "on": { "class": "Intervention\\Image\\ImageManager" },
+            "chain": [
+              { "method": "gd" },
+              { "method": "read", "args": [{ "param": "image" }] },
+              { "method": "scale", "args": [{ "param": "width", "named": "width" }] },
+              { "method": "toPng" },
+              { "method": "toString" }
+            ]
+          },
+          "returns": { "kind": "download", "name": { "value": "thumbnail.png" }, "type": { "value": "image/png" } }
+        }
+      ]
+    },
+    {
+      "service": "permission",
+      "class": "PermissionAdapter",
+      "package": "spatie/laravel-permission",
+      "methods": [
+        {
+          "name": "assignRole",
+          "params": [
+            { "name": "user", "type": "App\\Models\\User" },
+            { "name": "role", "type": "string" }
+          ],
+          "call": {
+            "on": { "param": "user" },
+            "chain": [{ "method": "assignRole", "args": [{ "param": "role" }] }]
+          }
+        },
+        {
+          "name": "hasPermission",
+          "idempotent": true,
+          "params": [
+            { "name": "user", "type": "App\\Models\\User" },
+            { "name": "permission", "type": "string" }
+          ],
+          "call": {
+            "on": { "param": "user" },
+            "chain": [{ "method": "hasPermissionTo", "args": [{ "param": "permission" }] }]
+          },
+          "returns": { "kind": "value", "type": "bool" }
+        },
+        {
+          "name": "can",
+          "description": "Whether the acting user may: Laravel's Gate, which the package feeds.",
+          "acting_as": "required",
+          "idempotent": true,
+          "params": [{ "name": "ability", "type": "string" }],
+          "call": {
+            "on": { "function": "auth" },
+            "chain": [{ "method": "user" }, { "method": "can", "args": [{ "param": "ability" }] }]
+          },
+          "returns": { "kind": "value", "type": "bool" }
+        }
+      ]
+    },
+    {
+      "service": "activity",
+      "class": "ActivityAdapter",
+      "package": "spatie/laravel-activitylog",
+      "methods": [
+        {
+          "name": "log",
+          "description": "Log an activity, caused by the acting user when there is one.",
+          "acting_as": "optional",
+          "params": [{ "name": "message", "type": "string" }],
+          "call": {
+            "on": { "function": "activity" },
+            "chain": [{ "method": "log", "args": [{ "param": "message" }] }]
+          },
+          "returns": {
+            "kind": "fields",
+            "class": "LoggedActivity",
+            "fields": [
+              { "name": "id", "type": "int" },
+              { "name": "description", "type": "string" },
+              { "name": "causerType", "type": "?string", "from": "causer_type" },
+              { "name": "causerId", "type": "?int", "from": "causer_id" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "service": "socialite",
+      "class": "SocialiteAdapter",
+      "package": "laravel/socialite",
+      "methods": [
+        {
+          "name": "redirectUrl",
+          "description": "Where the OAuth flow sends the browser (stateless: no session in a bridge call).",
+          "idempotent": true,
+          "params": [{ "name": "driver", "type": "string" }],
+          "call": {
+            "on": { "class": "Laravel\\Socialite\\Facades\\Socialite" },
+            "chain": [
+              { "method": "driver", "args": [{ "param": "driver" }] },
+              { "method": "stateless" },
+              { "method": "redirect" },
+              { "method": "getTargetUrl" }
+            ]
+          },
+          "returns": { "kind": "value", "type": "string" }
+        }
+      ]
+    }
+  ]
+}

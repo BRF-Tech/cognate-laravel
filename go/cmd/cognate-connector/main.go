@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/brf-tech/phgo/go/bridge"
-	"github.com/brf-tech/phgo/go/connector"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/connector"
 )
 
 const usage = `cognate-connector: routes requests between the PHP app and the generated apps by a signed table
@@ -37,15 +37,15 @@ COGNATE_CONNECTOR_MAX_BODY, COGNATE_CONNECTOR_REPLAY_MAX_BODY, COGNATE_CONNECTOR
 COGNATE_CONNECTOR_PHP_MAX_INPUT_VARS, COGNATE_CONNECTOR_REPLAY, COGNATE_CONNECTOR_REPLAY_MARKER,
 COGNATE_CONNECTOR_LOG_LEVEL, APP_KEY, APP_PREVIOUS_KEYS and APP_ENV. A table that doesn't verify refuses the start.
 
-table sign completes what cargo phrust connector-table compiled and signs it with APP_KEY:
+table sign completes what cargo cognate connector-table compiled and signs it with APP_KEY:
     --app <name>=<url>         an owner's address: php (the bridge's forward) and each generated
                                app (a plain upstream): unix:///path.sock or http://host:port
-    --prefix php=<prefix>      the PHP bridge's route prefix [default: _phrust]
+    --prefix php=<prefix>      the PHP bridge's route prefix [default: _cognate-bridge]
     --health <name>=<path>     an upstream's health path [default: a TCP connect]
     --audience <name>=<name>   an upstream's bridge audience [default: rust -> laravel-rust]
     --version <n>              the table's version [default: the Unix time]
 
-Docs: https://github.com/brf-tech/phrust/blob/main/docs/connector.md
+Docs: https://github.com/brf-tech/cognate-laravel/blob/main/docs/connector.md
 `
 
 func main() {
@@ -171,7 +171,7 @@ func sign(args []string, stdout, stderr io.Writer) int {
 	for name, address := range apps {
 		app := connector.App{Via: connector.ViaUpstream, URL: address}
 		if name == connector.PHP {
-			app = connector.App{Via: connector.ViaForward, URL: address, Prefix: "_phrust"}
+			app = connector.App{Via: connector.ViaForward, URL: address, Prefix: "_cognate-bridge"}
 			if prefix, ok := prefixes[name]; ok {
 				app.Prefix = strings.Trim(prefix, "/")
 			}

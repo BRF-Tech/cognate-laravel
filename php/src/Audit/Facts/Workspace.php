@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Audit\Facts;
+namespace Cognate\Audit\Facts;
 
 use RuntimeException;
 
 /**
- * The isolated copy the audit (phrust-facts) and the differential harness (phrust-diff) run in.
+ * The isolated copy the audit (cognate-facts) and the differential harness (cognate-diff) run in.
  * The app directory itself is only read.
  *
  * Not copied: `.git`, `node_modules`, `storage/` (recreated empty), every `.env*` file,
@@ -23,15 +23,15 @@ use RuntimeException;
  */
 final class Workspace
 {
-    public const MARKER = '.phrust-facts-workdir';
+    public const MARKER = '.cognate-facts-workdir';
 
-    public const DATABASE = 'database/phrust-facts.sqlite';
+    public const DATABASE = 'database/cognate-facts.sqlite';
 
     /**
      * Marker files Phrust writes into work directories and copies. Never copied from a source
-     * tree: a replay marker (`.phrust-diff-replay`) must only ever exist in a copy phrust-diff made.
+     * tree: a replay marker (`.cognate-diff-replay`) must only ever exist in a copy cognate-diff made.
      */
-    public const NEVER_COPIED_MARKERS = [self::MARKER, '.phrust-diff-workdir', '.phrust-diff-replay'];
+    public const NEVER_COPIED_MARKERS = [self::MARKER, '.cognate-diff-workdir', '.cognate-diff-replay'];
 
     private const ALWAYS_EXCLUDED_NAMES = ['.git', '.svn', '.hg', 'node_modules', '.idea', '.vscode'];
 
@@ -89,7 +89,7 @@ final class Workspace
         $real = realpath($source);
         $name = preg_replace('/[^A-Za-z0-9_.-]/', '-', basename($real !== false ? $real : $source)) ?: 'app';
 
-        return rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/').'/phrust-facts/'.$name.'-'.substr(sha1((string) $real), 0, 10);
+        return rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/').'/cognate-facts/'.$name.'-'.substr(sha1((string) $real), 0, 10);
     }
 
     /**

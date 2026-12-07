@@ -15,7 +15,7 @@ import (
 )
 
 // UserAgent is the User-Agent of the client's own requests (calls, not forwards).
-const UserAgent = "phgo-bridge"
+const UserAgent = "cognate-go-bridge"
 
 // Client is the bridge to a PHP app over HTTP/1.1, on a Unix socket or TCP. It is safe for
 // concurrent use; make one per app and share it.
@@ -259,7 +259,7 @@ func (c *Client) once(parent context.Context, out outgoing, timeout time.Duratio
 		return answer{}, c.failure(parent, ctx, timeout, err)
 	}
 	if int64(len(body)) > c.cfg.MaxResponse {
-		return answer{}, &InvalidResponseError{Reason: fmt.Sprintf("the response is larger than %d bytes (PHRUST_BRIDGE_MAX_RESPONSE)", c.cfg.MaxResponse)}
+		return answer{}, &InvalidResponseError{Reason: fmt.Sprintf("the response is larger than %d bytes (COGNATE_BRIDGE_MAX_RESPONSE)", c.cfg.MaxResponse)}
 	}
 
 	result, err := c.read(response.StatusCode, response.Header, body, nonce)
@@ -296,7 +296,7 @@ func (c *Client) read(status int, header http.Header, body []byte, nonce string)
 		return nil, &InvalidResponseError{Reason: fmt.Sprintf("the %d response's signature doesn't match: is this the PHP app, with the same APP_KEY?", status)}
 	}
 	if success && !signed {
-		return nil, &InvalidResponseError{Reason: fmt.Sprintf("the %d response isn't signed: is PHRUST_BRIDGE_URL the PHP app, with the bridge enabled?", status)}
+		return nil, &InvalidResponseError{Reason: fmt.Sprintf("the %d response isn't signed: is COGNATE_BRIDGE_URL the PHP app, with the bridge enabled?", status)}
 	}
 
 	var decoded envelope

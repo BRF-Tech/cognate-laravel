@@ -1,0 +1,611 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-rust-0.1",
+    "laravel_rust": "0.1.5"
+  },
+  "inputs": {
+    "app": "observatory-app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-06T01:16:11Z"
+    },
+    "database": {
+      "driver": "pgsql",
+      "schemas": [
+        "public"
+      ],
+      "tables": 2,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 34,
+    "by_status": {
+      "generated": 28,
+      "partial": 6
+    },
+    "by_kind": {
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 13,
+        "partial": 2
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 1
+      },
+      "route": {
+        "generated": 12,
+        "partial": 3
+      }
+    }
+  },
+  "routes": {
+    "total": 15,
+    "registered": 15,
+    "complete": 12,
+    "body_only": 0,
+    "stub_categories": {
+      "not translated yet: ->…->get()": 1,
+      "not translated yet: redirect()->with()": 1
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 13,
+    "methods_translated": 11,
+    "expressions_total": 106,
+    "expressions_translated": 89
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Observation",
+      "status": "generated",
+      "file": "src/models/observation.rs",
+      "source": "app/Models/Observation.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
+      "details": {
+        "tables": 2,
+        "views": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD /",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET /",
+        "php": "App\\Http\\Controllers\\SkyController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/observations",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "routes/api.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/observations",
+        "php": "Closure (routes/api.php:7)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD charts",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET charts",
+        "php": "App\\Http\\Controllers\\SkyController@chart"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD notes/{text}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET notes/{text}",
+        "php": "App\\Http\\Controllers\\SkyController@flash"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD observers/leave",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET observers/leave",
+        "php": "App\\Http\\Controllers\\SkyController@leave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD observers/{observer}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET observers/{observer}",
+        "php": "App\\Http\\Controllers\\SkyController@remember"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD storage/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD whoami",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET whoami",
+        "php": "App\\Http\\Controllers\\SkyController@whoami"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY beacon",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "no_equivalent",
+          "construct": "the QUERY method",
+          "evidence": "laravel-rust 0.1.5's router registers GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE and CONNECT only (laravel-rust-http-0.1.5/src/routing/router.rs:166, `Router::on`); the route is registered without QUERY, so a QUERY request isn't answered as PHP answers it"
+        }
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET beacon",
+        "php": "App\\Http\\Controllers\\SkyController@beacon"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST feeds/telescope",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST feeds/telescope",
+        "php": "App\\Http\\Controllers\\SkyController@feed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST hooks/{source}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST hooks/{source}",
+        "php": "App\\Http\\Controllers\\SkyController@hook"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST mirror",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST mirror",
+        "php": "App\\Http\\Controllers\\SkyController@mirror"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST observations",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST observations",
+        "php": "App\\Http\\Controllers\\SkyController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST relays/north",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST relays/north",
+        "php": "App\\Http\\Controllers\\SkyController@relay"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT storage/{path}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119)"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@beacon",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:64",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@chart",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:32",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@feed",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:76",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@flash",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: redirect()->with()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "redirect()->with()",
+          "location": "app/Http/Controllers/SkyController.php:72",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:70",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@hook",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:94",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@index",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:16",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@leave",
+      "status": "generated",
+      "bridged": [
+        {
+          "strategy": "session_write",
+          "construct": "$request->session()->forget()",
+          "location": "app/Http/Controllers/SkyController.php:48",
+          "how": "through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `observer`, listed in cognate-bridge.session.keys"
+        },
+        {
+          "strategy": "session_write",
+          "construct": "$request->session()->regenerate()",
+          "location": "app/Http/Controllers/SkyController.php:49",
+          "how": "through the bridge (POST /_cognate-bridge/session/write), sent with the response"
+        }
+      ],
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:46",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@mirror",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:88",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@relay",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:82",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@remember",
+      "status": "generated",
+      "bridged": [
+        {
+          "strategy": "session_write",
+          "construct": "$request->session()->put()",
+          "location": "app/Http/Controllers/SkyController.php:40",
+          "how": "through the bridge (POST /_cognate-bridge/session/write), sent with the response; keys `observer`, listed in cognate-bridge.session.keys"
+        }
+      ],
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:38",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@store",
+      "status": "generated",
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:22",
+      "details": {
+        "expressions": 25,
+        "expressions_translated": 25
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkyController@whoami",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: ->…->get()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->…->get()",
+          "location": "app/Http/Controllers/SkyController.php:57",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/sky_controller.rs",
+      "source": "app/Http/Controllers/SkyController.php:55",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/api.php:7)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/api.php:7",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ReceiveFile (storage.local.upload)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ReceiveFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "disk": "local",
+        "function": "receive_local"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ServeFile (storage.local)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's served local disk `local` (root `storage/app/private`, from Laravel's default `local` disk): `Illuminate\\Filesystem\\ServeFile` written in Rust line by line (signature, status codes, path rules, headers); no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "src/http/handlers/storage.rs",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "disk": "local",
+        "function": "serve_local"
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "src/errors.rs",
+      "source": "bootstrap/app.php:17",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "src/errors.rs",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "no_equivalent",
+      "construct": "the QUERY method",
+      "count": 1,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->get()",
+      "count": 1,
+      "first": "app/Http/Controllers/SkyController.php:57"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "redirect()->with()",
+      "count": 1,
+      "first": "app/Http/Controllers/SkyController.php:72"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {
+      "session_write": 3
+    },
+    "by_package": {
+      "session_write": {
+        "$request->session()->forget()": 1,
+        "$request->session()->put()": 1,
+        "$request->session()->regenerate()": 1
+      }
+    },
+    "wired": {
+      "session_write": 3
+    },
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "known_differences": [
+    {
+      "what": "an extra Set-Cookie app_rust_session that PHP doesn't send",
+      "path": "cookie/app_rust_session",
+      "diff": "ignored",
+      "why": "the target's own framework session (laravel-rust's StartSession), kept apart from PHP's session by design; PHP's session cookie and XSRF-TOKEN are sent (src/php_session.rs) and compared, through the named cookie rules only"
+    },
+    {
+      "what": "every Set-Cookie spells its attribute names and SameSite's value in another case, and orders its attributes another way: `SameSite=Lax; Path=/; Max-Age=7200; Expires=...` where PHP writes `expires=...; Max-Age=7200; path=/; samesite=lax`",
+      "path": "cookie/*",
+      "diff": "normalised: cookie-attr-case, cookie-attr-order",
+      "why": "laravel-rust's EncryptCookies parses each Set-Cookie and writes it again through the cookie crate (laravel-rust-http 0.1.5 src/cookie/mod.rs:115-151: parse_set_cookie at :124, set_value at :141, to_header at :143; laravel-rust-core 0.1.5 src/cookie/mod.rs:49-51; the order is cookie 0.18.3 src/lib.rs:1198-1236). Browsers read both the same (RFC 6265bis 5.6, 5.6.7); `cargo cognate diff` compares them under the named rules cookie-attr-case and cookie-attr-order and prints how many headers each changed"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

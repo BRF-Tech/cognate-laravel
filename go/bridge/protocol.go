@@ -17,36 +17,36 @@ import (
 // signature has its own context string, so a signature of one kind is useless as another.
 const (
 	// Protocol is the protocol name and major version the health endpoint reports.
-	Protocol = "phrust.bridge/1"
+	Protocol = "cognate.bridge/1"
 
 	// ContextRequest signs requests, and is the input of the key derivation.
-	ContextRequest = "phrust-bridge/v1"
+	ContextRequest = "cognate-bridge/v1"
 	// ContextResponse signs PHP's answers to verified requests.
-	ContextResponse = "phrust-bridge/v1/response"
+	ContextResponse = "cognate-bridge/v1/response"
 	// ContextForward signs forwarded requests, whose body is streamed.
-	ContextForward = "phrust-bridge/v1/forward"
+	ContextForward = "cognate-bridge/v1/forward"
 	// ContextForwardResponse signs PHP's answers to forwarded requests.
-	ContextForwardResponse = "phrust-bridge/v1/forward-response"
+	ContextForwardResponse = "cognate-bridge/v1/forward-response"
 	// ContextDownload signs a call's binary result (a PHP Download).
-	ContextDownload = "phrust-bridge/v1/download"
+	ContextDownload = "cognate-bridge/v1/download"
 	// ContextCallback signs a PHP to app callback.
-	ContextCallback = "phrust-bridge/v1/callback"
+	ContextCallback = "cognate-bridge/v1/callback"
 	// ContextCallbackResponse signs the app's answer to a callback.
-	ContextCallbackResponse = "phrust-bridge/v1/callback-response"
+	ContextCallbackResponse = "cognate-bridge/v1/callback-response"
 )
 
 // The protocol's headers (Phrust docs/bridge.md, "Signing").
 const (
-	HeaderTimestamp       = "X-Phrust-Timestamp"
-	HeaderNonce           = "X-Phrust-Nonce"
-	HeaderSignature       = "X-Phrust-Signature"
-	HeaderSchema          = "X-Phrust-Schema"
+	HeaderTimestamp       = "X-Cognate-Bridge-Timestamp"
+	HeaderNonce           = "X-Cognate-Bridge-Nonce"
+	HeaderSignature       = "X-Cognate-Bridge-Signature"
+	HeaderSchema          = "X-Cognate-Bridge-Schema"
 	HeaderIdempotencyKey  = "Idempotency-Key"
 	HeaderReplayed        = "Idempotent-Replayed"
-	HeaderForward         = "X-Phrust-Forward"
-	HeaderDownload        = "X-Phrust-Download"
-	HeaderCallbackID      = "X-Phrust-Callback-Id"
-	headerPrefixLowercase = "x-phrust-"
+	HeaderForward         = "X-Cognate-Bridge-Forward"
+	HeaderDownload        = "X-Cognate-Bridge-Download"
+	HeaderCallbackID      = "X-Cognate-Bridge-Callback-Id"
+	headerPrefixLowercase = "x-cognate-"
 )
 
 // A SigningKey is the bridge's 32-byte key, derived from APP_KEY. Its String and GoString
@@ -60,7 +60,7 @@ type SigningKey struct {
 // ContextPeerPrefix and the audience under the APP_KEY bytes, so a key of one audience signs
 // nothing for another, nor for PHP. Audiences are data: these two are the known ones.
 const (
-	ContextPeerPrefix = "phrust-bridge/v1/peer/"
+	ContextPeerPrefix = "cognate-bridge/v1/peer/"
 	AudienceGo        = "laravel-go"
 	AudienceRust      = "laravel-rust"
 )
@@ -93,7 +93,7 @@ func PeerKey(appKey, audience string) (SigningKey, error) {
 }
 
 // DeriveKey derives the bridge's signing key from an APP_KEY value: HMAC-SHA256 of
-// "phrust-bridge/v1" under the key's bytes, which are the base64 decoding after a "base64:"
+// "cognate-bridge/v1" under the key's bytes, which are the base64 decoding after a "base64:"
 // prefix and the raw string otherwise.
 func DeriveKey(appKey string) (SigningKey, error) {
 	return DeriveKeyFor(appKey, ContextRequest)
@@ -180,7 +180,7 @@ func ResponsePayload(nonce string, status int, body []byte) string {
 
 // ForwardPayload is what a forwarded request signs: the context, the method in uppercase, the
 // target (the path and query as the browser sent them), the timestamp, the nonce and the
-// SHA-256 of the X-Phrust-Forward header's value. The body is streamed, so it isn't signed:
+// SHA-256 of the X-Cognate-Bridge-Forward header's value. The body is streamed, so it isn't signed:
 // its length is in the envelope.
 func ForwardPayload(method, target, timestamp, nonce, envelope string) string {
 	return lines(ContextForward, strings.ToUpper(method), target, timestamp, nonce, SHA256Hex([]byte(envelope)))
@@ -193,7 +193,7 @@ func ForwardResponsePayload(nonce string, status int) string {
 }
 
 // DownloadPayload is what PHP signs on a binary result: the context, the request's nonce, the
-// status, the SHA-256 of the X-Phrust-Download header's value and the bytes' SHA-256 (hex).
+// status, the SHA-256 of the X-Cognate-Bridge-Download header's value and the bytes' SHA-256 (hex).
 func DownloadPayload(nonce string, status int, meta, bodySHA256 string) string {
 	return lines(ContextDownload, nonce, strconv.Itoa(status), SHA256Hex([]byte(meta)), bodySHA256)
 }
@@ -214,7 +214,7 @@ func lines(parts ...string) string {
 	return strings.Join(parts, "\n")
 }
 
-// EncodeHeader encodes a JSON text for the X-Phrust-Forward and X-Phrust-Download headers:
+// EncodeHeader encodes a JSON text for the X-Cognate-Bridge-Forward and X-Cognate-Bridge-Download headers:
 // base64url without padding. The signature covers the header's bytes, so the JSON's key order
 // is the sender's to choose.
 func EncodeHeader(text []byte) string {

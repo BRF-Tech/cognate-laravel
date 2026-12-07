@@ -1,54 +1,54 @@
 # Phrust php-facts extension for PHPStan 2 (with Larastan 3).
 #
-# Included only by the config that `phrust-facts` generates; it is deliberately not
+# Included only by the config that `cognate-facts` generates; it is deliberately not
 # registered with phpstan/extension-installer, so the app's own PHPStan runs never
-# see the phrustFacts formatter or the phrust.facts rule.
+# see the cognateFacts formatter or the cognate.facts rule.
 #
 # Parameters the generated config sets:
-#   phrustFacts.root    the analysed app root (paths in the facts are relative to it)
-#   phrustFacts.output  the JSON file the formatter writes
+#   cognateFacts.root    the analysed app root (paths in the facts are relative to it)
+#   cognateFacts.output  the JSON file the formatter writes
 
 parametersSchema:
-    phrustFacts: structure([
+    cognateFacts: structure([
         root: string()
         output: string()
     ])
 
 services:
-    errorFormatter.phrustFacts:
-        class: Phrust\Audit\PhpStan\FactsErrorFormatter
+    errorFormatter.cognateFacts:
+        class: Cognate\Audit\PhpStan\FactsErrorFormatter
         arguments:
-            root: %phrustFacts.root%
-            output: %phrustFacts.output%
+            root: %cognateFacts.root%
+            output: %cognateFacts.output%
 
     -
-        class: Phrust\Audit\PhpStan\FactsRule
+        class: Cognate\Audit\PhpStan\FactsRule
         arguments:
-            root: %phrustFacts.root%
+            root: %cognateFacts.root%
         tags:
             - phpstan.rules.rule
 
     -
-        class: Phrust\Audit\PhpStan\Collector\FunctionCollector
+        class: Cognate\Audit\PhpStan\Collector\FunctionCollector
         tags:
             - phpstan.collector
     -
-        class: Phrust\Audit\PhpStan\Collector\MethodCollector
+        class: Cognate\Audit\PhpStan\Collector\MethodCollector
         tags:
             - phpstan.collector
     -
-        class: Phrust\Audit\PhpStan\Collector\PropertyCollector
+        class: Cognate\Audit\PhpStan\Collector\PropertyCollector
         tags:
             - phpstan.collector
     -
-        class: Phrust\Audit\PhpStan\Collector\ModelCollector
+        class: Cognate\Audit\PhpStan\Collector\ModelCollector
         tags:
             - phpstan.collector
     -
-        class: Phrust\Audit\PhpStan\Collector\ModelPropertyFetchCollector
+        class: Cognate\Audit\PhpStan\Collector\ModelPropertyFetchCollector
         tags:
             - phpstan.collector
     -
-        class: Phrust\Audit\PhpStan\Collector\ModelNullsafePropertyFetchCollector
+        class: Cognate\Audit\PhpStan\Collector\ModelNullsafePropertyFetchCollector
         tags:
             - phpstan.collector

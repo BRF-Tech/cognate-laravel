@@ -1,5 +1,5 @@
 // Command host serves the textkit package (../textkit) to the PHP and Rust apps of the bridge's
-// end-to-end test, as a Go package host: bridge.NewHost with the adapters `cargo phrust bridge
+// end-to-end test, as a Go package host: bridge.NewHost with the adapters `cargo cognate bridge
 // adapters --host go` wrote from ../bridge-adapters.json.
 //
 //	APP_KEY=base64:... host -listen 127.0.0.1:8097
@@ -23,8 +23,8 @@ import (
 
 	"go.laravel.com/cache"
 
-	"github.com/brf-tech/phgo/go/bridge"
-	"github.com/brf-tech/phgo/go/bridge/peertest/adapters"
+	"github.com/brf-tech/cognate-laravel/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/bridge/peertest/adapters"
 )
 
 func main() {

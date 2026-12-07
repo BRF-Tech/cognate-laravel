@@ -5,7 +5,7 @@ namespace Tests;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -23,10 +23,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        $this->inbox = sys_get_temp_dir().'/phrust-example-inbox-'.Str::random(8);
+        $this->inbox = sys_get_temp_dir().'/cognate-example-inbox-'.Str::random(8);
         mkdir($this->inbox, 0777, true);
-        config(['media-example.inbox' => $this->inbox, 'phrust-bridge.inbox' => $this->inbox]);
-        config(['filesystems.disks.local.root' => sys_get_temp_dir().'/phrust-example-disk-'.Str::random(8)]);
+        config(['media-example.inbox' => $this->inbox, 'cognate-bridge.inbox' => $this->inbox]);
+        config(['filesystems.disks.local.root' => sys_get_temp_dir().'/cognate-example-disk-'.Str::random(8)]);
     }
 
     /**
@@ -45,9 +45,9 @@ abstract class TestCase extends BaseTestCase
         $signature = Signer::sign($signingKey, Signer::requestPayload($method, $signedEndpoint ?? $endpoint, $timestamp, $nonce, $content));
 
         $headers = $headers + [
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => $signature,
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => $signature,
         ];
 
         return $this->unsigned($method, $endpoint, $content, $headers, $server);
@@ -64,12 +64,12 @@ abstract class TestCase extends BaseTestCase
             $serverVars['HTTP_'.strtoupper(str_replace('-', '_', $name))] = $value;
         }
 
-        return $this->call($method, '/_phrust/'.$endpoint, [], [], [], $serverVars, $content);
+        return $this->call($method, '/_cognate-bridge/'.$endpoint, [], [], [], $serverVars, $content);
     }
 
     /**
      * A signed forwarded request (http_forward), the way the Rust app sends it: to
-     * /_phrust/forward{target}, with the envelope in X-Phrust-Forward. `$sign` can change what is
+     * /_cognate-bridge/forward{target}, with the envelope in X-Cognate-Bridge-Forward. `$sign` can change what is
      * signed, to test tampering: it gets and returns [method, target, envelope header].
      *
      * @param  array<string, mixed>  $envelope  overrides of the default envelope
@@ -89,10 +89,10 @@ abstract class TestCase extends BaseTestCase
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::forwardPayload($signedMethod, $signedTarget, $timestamp, $nonce, $signedHeader));
 
         $headers = $headers + [
-            'X-Phrust-Forward' => $header,
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => $signature,
+            'X-Cognate-Bridge-Forward' => $header,
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => $signature,
         ];
         $serverVars = $server + ['REMOTE_ADDR' => '127.0.0.1'];
         if ($content !== '') {
@@ -102,7 +102,7 @@ abstract class TestCase extends BaseTestCase
             $serverVars['HTTP_'.strtoupper(str_replace('-', '_', $name))] = $value;
         }
 
-        return $this->call($method, '/_phrust/forward'.$target, $parameters, $cookies, $files, $serverVars, $content);
+        return $this->call($method, '/_cognate-bridge/forward'.$target, $parameters, $cookies, $files, $serverVars, $content);
     }
 
     /**
@@ -110,7 +110,7 @@ abstract class TestCase extends BaseTestCase
      */
     protected function assertSignedResponse(TestResponse $response, string $nonce): void
     {
-        $signature = $response->headers->get('X-Phrust-Signature');
+        $signature = $response->headers->get('X-Cognate-Bridge-Signature');
         $this->assertNotNull($signature, 'the response is not signed');
         $expected = Signer::sign(
             Signer::deriveKey((string) config('app.key')),

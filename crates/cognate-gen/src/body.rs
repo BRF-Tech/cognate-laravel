@@ -1,0 +1,6111 @@
+//! Handler bodies: a PHP controller method or route closure, translated by rules into a typed,
+//! release-independent body IR that a target renders as Rust. A body is translated in full or
+//! not at all (a partly translated body can't compile); what stops it is recorded as gaps with
+//! file and line, classified (a) no Laravel Rust counterpart, (b) third-party package,
+//! (c) dynamic PHP, or "not yet" for this generator's own coverage.
+
+use std::collections::BTreeMap;
+
+#[path = "body_app.rs"]
+pub mod app;
+#[path = "body_carbon.rs"]
+pub mod carbon;
+#[path = "body_changes.rs"]
+pub mod changes;
+#[path = "body_coll.rs"]
+pub mod coll;
+#[path = "body_resolve.rs"]
+pub mod computed;
+#[path = "body_events.rs"]
+pub mod events;
+#[path = "body_hooks.rs"]
+pub mod hooks;
+#[path = "body_http.rs"]
+pub mod http;
+#[path = "body_island.rs"]
+pub mod island;
+#[path = "body_loops.rs"]
+pub mod loops;
+#[path = "body_methods.rs"]
+pub mod methods;
+#[path = "body_seed.rs"]
+pub mod seed;
+#[path = "body_session.rs"]
+pub mod session;
+#[path = "body_try.rs"]
+pub mod try_;
+#[path = "body_tx.rs"]
+pub mod tx;
+#[path = "body_upsert.rs"]
+pub mod upsert;
+#[path = "body_views.rs"]
+pub mod views;
+#[path = "body_walk.rs"]
+pub mod walk;
+#[path = "body_worker.rs"]
+pub mod worker;
+
+pub use app::{AppCtx, AppE, AppFn, AppQuery, AppS, ColTy, FnParam, QEnd};
+
+#[path = "body_adapters.rs"]
+pub mod adapters;
+#[path = "body_cache.rs"]
+pub mod cache;
+#[path = "body_console.rs"]
+pub mod console;
+
+use crate::inputs;
+use crate::ir::{self, FieldType};
+use crate::names;
+use crate::php::{self, BinOp, Expr, Stmt, UnOp};
+use crate::php_ir;
+use crate::report::{Gap, GapClass};
+
+/// A handler body.
+#[derive(Debug, Clone)]
+pub enum Body {
+    Translated(Translated),
+    Stub(Stub),
+}
+
+#[derive(Debug, Clone)]
+pub struct Translated {
+    pub params: Vec<HParam>,
+    pub stmts: Vec<S>,
+    /// Set when only a prefix of the body was translated: the statements before its first gap
+    /// or its first write. The handler answers 501 from there.
+    pub cut: Option<Cut>,
+    /// Gaps of a body translated in full that fails closed on a path laravel-rust can't follow
+    /// (a job pushed now inside a transaction, `body_tx.rs`): the unit stays `partial`.
+    pub runtime_gaps: Vec<Gap>,
+}
+
+/// Where a handler's translation stopped: everything before it is translated and has no side
+/// effect (no write, no service call, no dispatch), so stopping there with a 501 fails closed
+/// exactly like a handler that isn't translated at all, and the paths that end before it
+/// (validation, `abort()`, guards that throw) answer like PHP.
+#[derive(Debug, Clone)]
+pub struct Cut {
+    /// `file:line` of the statement it stopped at.
+    pub location: String,
+    /// `write` (the statement writes or calls something that may) or `gap`.
+    pub reason: &'static str,
+    /// The gaps of the statements from the cut on.
+    pub gaps: Vec<Gap>,
+}
+
+/// Method names that write or send something: a statement that calls one ends a guard prefix.
+const WRITE_METHODS: &[&str] = &[
+    "create",
+    "createmany",
+    "createquietly",
+    "update",
+    "updatequietly",
+    "updateorcreate",
+    "updateorinsert",
+    "upsert",
+    "insert",
+    "insertorignore",
+    "insertgetid",
+    "save",
+    "savequietly",
+    "savemany",
+    "push",
+    "delete",
+    "deletequietly",
+    "forcedelete",
+    "destroy",
+    "restore",
+    "increment",
+    "decrement",
+    "incrementeach",
+    "decrementeach",
+    "touch",
+    "sync",
+    "syncwithoutdetaching",
+    "attach",
+    "detach",
+    "toggle",
+    "associate",
+    "dissociate",
+    "firstorcreate",
+    "lockforupdate",
+    "sharedlock",
+    "lock",
+    "dispatch",
+    "dispatchsync",
+    "dispatchnow",
+    "queue",
+    "send",
+    "notify",
+    "put",
+    "forget",
+    "flush",
+    "flash",
+    "regenerate",
+    "invalidate",
+    "login",
+    "logout",
+    "post",
+    "patch",
+    "transaction",
+    "begintransaction",
+    "statement",
+    "unprepared",
+    "fill",
+    "forcefill",
+    "setattribute",
+    "store",
+    "storeas",
+    "move",
+    "copy",
+];
+
+/// Functions that write or send something.
+const WRITE_FUNCTIONS: &[&str] = &[
+    "dispatch",
+    "dispatch_sync",
+    "event",
+    "broadcast",
+    "session",
+    "cache",
+    "logger",
+    "info",
+    "report",
+    "file_put_contents",
+    "unlink",
+    "mail",
+    "header",
+    "setcookie",
+    "cookie",
+];
+
+/// Whether a PHP statement may write: a write method or function, a static call on a facade
+/// that does I/O, or a call on a constructor-injected service.
+pub fn php_writes(s: &Stmt, injected: &BTreeMap<String, String>) -> bool {
+    let mut hit = false;
+    php::visit_stmt(s, &mut |e| match e {
+        Expr::MethodCall { object, method, .. } => {
+            if WRITE_METHODS.contains(&method.to_ascii_lowercase().as_str()) {
+                hit = true;
+            }
+            if let Expr::Prop {
+                object: o, name, ..
+            } = &**object
+                && matches!(&**o, Expr::Var(t) if t == "this")
+                && injected.contains_key(name)
+            {
+                hit = true;
+            }
+        }
+        Expr::StaticCall { class, method, .. } => {
+            let base = names::basename(class);
+            if WRITE_METHODS.contains(&method.to_ascii_lowercase().as_str())
+                || matches!(
+                    base,
+                    "DB" | "Cache"
+                        | "Http"
+                        | "Mail"
+                        | "Queue"
+                        | "Event"
+                        | "Bus"
+                        | "Storage"
+                        | "Log"
+                        | "Session"
+                        | "Notification"
+                        | "Artisan"
+                        | "File"
+                        | "Redis"
+                )
+            {
+                hit = true;
+            }
+        }
+        Expr::Call(name, _) if WRITE_FUNCTIONS.contains(&name.as_str()) => hit = true,
+        _ => {}
+    });
+    hit
+}
+
+#[derive(Debug, Clone)]
+pub struct Stub {
+    /// The main reason, for the report's per-category count.
+    pub category: String,
+    pub gaps: Vec<Gap>,
+}
+
+/// A handler argument.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HParam {
+    /// Route parameters, in URI order: (variable, type). `None` for a parameter the body
+    /// doesn't use.
+    Params(Vec<(Option<String>, Ty)>),
+    /// The request's locale (`crate::lang::Locale`), for `__()`, `trans_choice()`,
+    /// `app()->getLocale()` and views that translate. `mutable` when the body calls
+    /// `App::setLocale()`.
+    Locale { mutable: bool },
+    /// The validated input (last argument).
+    Valid {
+        var: String,
+        input: String,
+        module: String,
+    },
+    /// The request itself (last argument): the body reads its attributes, its input, or
+    /// validates it where PHP does.
+    Request,
+}
+
+/// The raw attributes of a create: `(attribute, field, kind)` (`body_app.rs`).
+pub type RawAttrs = Vec<(String, String, &'static str)>;
+
+/// What a body's object ([`Ty::Obj`]) is.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ObjTy {
+    /// An object of one of the app's services: a class's object, an interface's object, an
+    /// enum's case.
+    Service(crate::php_ir::ClassRef),
+    /// Laravel's HTTP client response (`Http::get(..)`).
+    HttpResponse,
+    /// The responses of `Http::pool(..)`.
+    HttpPooled,
+    /// A list of paths (`File::files()`, ...).
+    Paths,
+    /// A list of files with their information (`File::allFiles()`).
+    Files,
+    /// One file and its information.
+    FileInfo,
+    /// A command's progress bar.
+    ProgressBar,
+}
+
+/// A body type.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ty {
+    Str,
+    Int,
+    Float,
+    Bool,
+    /// `serde_json::Value`.
+    Json,
+    Model(String),
+    OptModel(String),
+    Models(String),
+    /// A collection of models whose keys may no longer be `0..n` (`filter()`, `take()`,
+    /// `keyBy()`): `(PHP key, model)` pairs (`body_coll.rs`).
+    KeyedModels(String),
+    /// The validated input struct.
+    Input(String),
+    Opt(Box<Ty>),
+    Response,
+    Null,
+    /// A point in time (`laravel::time::Timestamp`): `now()`, a timestamp column.
+    Time,
+    /// An object: of one of the app's value classes (the services translator's struct), or one
+    /// the framework's rules hold (an HTTP response, a command's progress bar). Its PHP class
+    /// and what it is.
+    Obj(String, ObjTy),
+    /// An exception (`crate::errors::Exception`, PHP's view of it) of PHP's or the app's class
+    /// (`body_try.rs`): a value `new X(..)` built, a function returned or a `catch` took.
+    Exc(String),
+    /// A user one of the PHP app's session guards has (`Auth::guard('x')->user()`), as the bridge
+    /// reports it (`crate::bridge::GuardUser`: its class, key and attributes).
+    PhpUser,
+    /// An object of one of the app's value classes that holds models (a model, a collection of
+    /// them): a struct of `src/app_code.rs` (`body_app.rs`, [`app::RecordDef`]), by PHP class.
+    Record(String),
+    /// A PHP value as the services rules hold it (`crate::php_rt::Value`): an array of the app's
+    /// objects a service returned (its docblock's element class), which a `foreach` takes object
+    /// by object and an island reads as it is (generators v0.11, `body_console.rs`).
+    Php(Option<String>),
+    /// Models grouped by a column's value (`groupBy('col')`): `(PHP key, models)` pairs, the
+    /// groups in the order their first model came (`body_console.rs`).
+    Groups(String),
+}
+
+/// A value an island reads: a body variable or a node the body rules translated, bound to a
+/// variable of the island (`body_island.rs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IslandBind {
+    pub name: String,
+    pub value: E,
+    pub conv: IslandConv,
+    /// The island writes it (bound `mut`, written back).
+    pub mutable: bool,
+}
+
+/// How a body value enters an island (`php_rt`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IslandConv {
+    /// Numbers and booleans, plain or optional.
+    Copy,
+    /// Text as PHP's bytes.
+    Str,
+    OptStr,
+    /// A JSON value as `json_decode($json, true)` reads it.
+    Json,
+    Null,
+    /// An object, by reference.
+    Obj,
+    OptObj,
+    /// A PHP value the body holds (`Ty::Php`), a copy (its arrays are copy on write).
+    Php,
+}
+
+/// An argument of a translated service's method (`E::Service`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ServiceArg {
+    /// A body value and how it enters the service: `str` | `int` | `float` | `bool` | `json` (an
+    /// array, as `json_decode(.., true)` reads it).
+    Value(Box<E>, &'static str),
+    /// A parameter the call leaves out: its PHP default.
+    Default(crate::php_ir::DefaultLit),
+}
+
+/// How an island's result goes back to the body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IslandBack {
+    Copy,
+    Str,
+    OptStr,
+    /// An array as PHP's `json_encode` writes it.
+    Json,
+}
+
+/// A statement.
+#[derive(Debug, Clone, PartialEq)]
+pub enum S {
+    Let {
+        name: String,
+        value: E,
+        mutable: bool,
+    },
+    Assign {
+        name: String,
+        value: E,
+    },
+    If {
+        branches: Vec<(E, Vec<S>)>,
+        otherwise: Option<Vec<S>>,
+    },
+    ForEach {
+        var: String,
+        iter: E,
+        body: Vec<S>,
+    },
+    Return(E),
+    /// `abort(status)`.
+    Abort(u16),
+    Expr(E),
+    /// A job's or a command's `return;` (`return self::SUCCESS;`).
+    ReturnUnit,
+    /// A policy's `return <bool>;`.
+    ReturnValue(E),
+    /// A command's `return self::FAILURE;` (an exit code other than 0).
+    ReturnCode(u8),
+    /// A command's `$this->info(..)` / `line` / `comment` / `error` / `warn`: Laravel prints
+    /// them all on stdout, as plain lines when the output isn't a terminal.
+    ConsoleLine(E),
+    /// `App::setLocale($x)` / `app()->setLocale($x)`: the locale of the rest of the body.
+    SetLocale(E),
+    /// `abort($status, $message)`.
+    AbortWith(u16, E),
+    /// `if (! $x) { <leaves> }` on an optional value: from here on `name` holds the value.
+    /// `truthy_text`: text PHP calls false (`""`, `"0"`) leaves too.
+    LetSome {
+        name: String,
+        value: E,
+        truthy_text: bool,
+        otherwise: Vec<S>,
+        /// A later statement writes the value (`$x->update([...])`): `let Some(mut x)`.
+        mutable: bool,
+    },
+    /// A middleware's `return $next($request);`.
+    Next,
+    /// A middleware's `$response = $next($request);`: the rest of the middleware changes the
+    /// response the request got (the request is gone after it, as Laravel Rust's `Next` takes it).
+    NextInto {
+        var: String,
+        mutable: bool,
+        /// The app uses stancl/tenancy and the rest of the middleware does more than set
+        /// headers (v0.11): `$next` runs in `crate::bridge::keep_tenant`, and the rest runs in
+        /// the tenant the request initialized, if any (`resume_tenant`), as PHP's middleware
+        /// still sees it after `$next`.
+        kept: bool,
+    },
+    /// `$response->headers->set('Name', $text, $replace)` on the response `$next` returned.
+    SetHeader {
+        var: String,
+        name: String,
+        value: E,
+        replace: bool,
+    },
+    /// `$response->headers->remove('Name')` on the response `$next` returned.
+    RemoveHeader {
+        var: String,
+        name: String,
+    },
+    /// `return $response;`: the response `$next` returned, changed.
+    ReturnNextResponse(String),
+    /// A middleware's `tenancy()->initialize($tenant)` (stancl/tenancy): the PHP side resolves
+    /// the tenant through the bridge (`tenant_context`), and the rest of the body and the request
+    /// after it run on the tenant's connection.
+    InTenant {
+        tenant: E,
+        body: Vec<S>,
+    },
+    /// `$request->attributes->set('name', $value)`, with the value's type.
+    SetAttribute(String, E, Ty),
+    /// What the app-level rules translate (`body_app.rs`).
+    App(Box<AppS>),
+    /// A command's output, the `File` facade, a command that runs another (`body_worker.rs`).
+    Worker(Box<worker::WorkerS>),
+    /// Statements over PHP values translated by the services rules (`body_island.rs`); the
+    /// body variables they assign are written back.
+    Island {
+        binds: Vec<IslandBind>,
+        muts: Vec<(String, IslandBack)>,
+        block: Box<crate::php_ir::Block>,
+    },
+    /// `$model->forceFill([...])->save()` / `->saveQuietly()`: the fields set, then written.
+    Update {
+        var: String,
+        fields: Vec<(String, E)>,
+        quietly: bool,
+        /// The model, when it has an `id` key: the write goes through a keyed query, so the
+        /// `updated_at` the generated clock gives is written even when it equals the stored one
+        /// (a model-level `update!` replaces an unchanged `updated_at` with laravel-rust's clock).
+        model: Option<String>,
+    },
+    /// The end of a guard prefix: the rest of the PHP body isn't translated, the handler
+    /// answers 501 (fails closed).
+    NotTranslated,
+    /// A write to the PHP app's session (`session_write`, `body_session.rs`): queued where PHP
+    /// makes it, sent through the bridge with the handler's response.
+    SessionWrite(session::SessionWrite),
+    /// stancl/tenancy's `tenancy()->end()` (`body_session.rs`): nothing outside a tenant; fails
+    /// closed (501) inside one. The `file:line`.
+    EndTenant(String),
+    /// A package's API called through the bridge (`adapter_call`): `service.method` of a
+    /// generated adapter, with named arguments (a JSON object). The result is dropped, as PHP
+    /// dropped it.
+    PackageCall {
+        service: String,
+        method: String,
+        args: E,
+    },
+}
+
+/// An expression, with what it means in Laravel terms.
+#[derive(Debug, Clone, PartialEq)]
+pub enum E {
+    Str(String),
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    Null,
+    Var(String, Ty),
+    /// A JSON value built from parts.
+    JsonObject(Vec<(String, E)>),
+    JsonArray(Vec<E>),
+    /// A value of type `ty` as JSON.
+    ToJson(Box<E>),
+    /// String concatenation and interpolation.
+    Format(Vec<E>),
+    Binary(BinOp, Box<E>, Box<E>, Ty),
+    Not(Box<E>),
+    /// A model field read: (object, field, field type).
+    Field(Box<E>, String, Ty),
+    /// An input field read: (object, field, type).
+    InputField(Box<E>, String, Ty),
+    /// `Model::find_or_fail(key)`.
+    FindOrFail {
+        model: String,
+        key: Box<E>,
+    },
+    /// `Model::find(key)`.
+    Find {
+        model: String,
+        key: Box<E>,
+    },
+    /// Route model binding: the model, or the 404 PHP's binding gives
+    /// (`No query results for model [App\Models\Note] 7`).
+    Bind {
+        model: String,
+        class: String,
+        key: Box<E>,
+    },
+    /// `Model::all()`.
+    All {
+        model: String,
+    },
+    /// A query on a model: filters `(field, operator, value)`, ordering `(field, descending)`,
+    /// a limit and what it returns.
+    Query {
+        model: String,
+        filters: Vec<(String, &'static str, E)>,
+        order: Vec<(String, bool)>,
+        limit: Option<i64>,
+        terminal: QueryEnd,
+    },
+    /// A model with relations loaded: `$post->load('comments')`.
+    Load {
+        model: String,
+        value: Box<E>,
+        relations: Vec<String>,
+    },
+    /// `Str::uuid()` as text.
+    Uuid,
+    /// A value converted to text.
+    ToText(Box<E>),
+    /// `cond ? a : b`.
+    IfElse(Box<E>, Box<E>, Box<E>),
+    /// `$x ?? $default` on an optional value.
+    UnwrapOr(Box<E>, Box<E>),
+    /// A PHP string or number function from [`STRING_FUNCTIONS`].
+    Func(String, Vec<E>),
+    /// A JSON response.
+    JsonResponse {
+        value: Box<E>,
+        status: u16,
+    },
+    /// An HTML (text) response.
+    Text {
+        value: Box<E>,
+        status: u16,
+    },
+    Redirect {
+        to: Box<E>,
+        status: u16,
+    },
+    NoContent,
+    /// `Some(x)` for an `Option` slot.
+    Some(Box<E>),
+    /// A view rendered with its data (the Blade view converted to MiniJinja), and the model
+    /// methods it calls, computed by the handler (generators v0.12, `body_views.rs`).
+    View {
+        name: String,
+        data: Vec<(String, E)>,
+        calls: Vec<views::ViewCallE>,
+        /// It calls `@vite`: rendered through `crate::views::render` (Laravel's Vite exceptions).
+        vite: bool,
+    },
+    /// `view($name, [..])` with a name computed at run time (v0.11): the converted view of that
+    /// name among `views` (the app's views the name's literal parts allow), 501 for one of
+    /// `untranslated` (a view that didn't convert), PHP's `InvalidArgumentException` for any
+    /// other name. `namespaces`: the app's view namespaces (an unknown one is PHP's "No hint
+    /// path defined").
+    ///
+    /// `calls`: the model methods each of `views` calls (generators v0.12); `why`: how the
+    /// candidates were found, when the name's values are a finite set the code shows
+    /// (`body_views.rs` `text_values`).
+    ViewComputed {
+        name: Box<E>,
+        views: Vec<String>,
+        untranslated: Vec<String>,
+        namespaces: Vec<String>,
+        data: Vec<(String, E)>,
+        calls: Vec<(String, Vec<views::ViewCallE>)>,
+        why: Option<String>,
+    },
+    /// `Str::random(n)`.
+    Random(Box<E>),
+    /// `$this->name` on a job (its serialized fields) or a command's argument.
+    SelfField(ThisProp, Ty),
+    /// `__($key, [...], $locale)` / `trans()`: the line as text, or (`json`) a whole group of
+    /// lines (`__('messages')`) as JSON.
+    Trans {
+        key: Box<E>,
+        replace: Vec<(String, E)>,
+        locale: Option<Box<E>>,
+        json: bool,
+    },
+    /// `trans_choice($key, $number, [...], $locale)`; `countable`: the number is a list, counted.
+    TransChoice {
+        key: Box<E>,
+        number: Box<E>,
+        countable: bool,
+        replace: Vec<(String, E)>,
+        locale: Option<Box<E>>,
+    },
+    /// `app()->getLocale()`: the current locale.
+    Locale,
+    /// The app's configured locale, outside a request (jobs, commands, policies).
+    DefaultLocale,
+    /// `$request->header('Name')`: the first value, `None` when the header is missing.
+    Header(String),
+    /// `$request->bearerToken()`, by Laravel's rule.
+    BearerToken,
+    /// `$a ?: $b` on text: `a` unless PHP calls it false (null, `""`, `"0"`). The type is the
+    /// result's: `Str` when `b` is text, `Opt(Str)` when it is optional.
+    Elvis(Box<E>, Box<E>, Ty),
+    /// `$x === null` (`true`) or `$x !== null` (`false`) on an optional value.
+    IsNull(Box<E>, bool),
+    /// `$model->field === null` / `!== null` on a nullable column of any type.
+    FieldIsNull {
+        object: Box<E>,
+        field: String,
+        is_null: bool,
+    },
+    /// `hash('sha256', $text)`: lowercase hex.
+    Sha256(Box<E>),
+    /// `now()`, as a value written to a timestamp column.
+    Now,
+    /// A query run on a named connection: `Model::on('pgsql')->...`.
+    OnConnection(String, Box<E>),
+    /// `$request->input('key')` in a middleware: the text PHP reads after its global
+    /// `TrimStrings` and `ConvertEmptyStringsToNull` (`None` when missing or empty).
+    Input(String),
+    /// PHP's truthiness of a JSON value (`! $claims` on an array a service returned).
+    JsonTruthy(Box<E>),
+    /// `$a['key']` on a JSON value. `strict`: a missing key throws as PHP's warning does under
+    /// Laravel (`ErrorException`); otherwise (`$a['key'] ?? null`) it is null.
+    JsonGet {
+        value: Box<E>,
+        key: String,
+        strict: bool,
+    },
+    /// `Model::find($value)` with a JSON value: the value as the model's key (`int`: an integer
+    /// key), no query for null.
+    FindJson {
+        model: String,
+        key: Box<E>,
+        int: bool,
+    },
+    /// A translated service's method: `new()` (a constructor without parameters), then the call.
+    /// `returns`: `json` | `str` | `int` | `float` | `bool`.
+    Service {
+        class: crate::php_ir::ClassRef,
+        /// How the object is made: `new` (a fresh object) or `cognate_booted` (a container
+        /// singleton as the service providers left it).
+        ctor: &'static str,
+        method: String,
+        args: Vec<ServiceArg>,
+        returns: &'static str,
+    },
+    /// What the app-level rules translate (`body_app.rs`).
+    App(Box<AppE>),
+    /// The paths helpers, the `File` facade, a job's attempts (`body_worker.rs`).
+    Worker(Box<worker::WorkerE>),
+    /// Laravel's `Http` client (`body_http.rs`).
+    Http(Box<http::HttpE>),
+    /// An expression over PHP values translated by the services rules (`body_island.rs`).
+    Island {
+        binds: Vec<IslandBind>,
+        value: Box<crate::php_ir::Expr>,
+        back: IslandBack,
+    },
+    /// What the v0.11 console rules add (`body_console.rs`).
+    Console(Box<console::ConsoleE>),
+}
+
+/// What a query returns.
+#[derive(Debug, Clone, PartialEq)]
+pub enum QueryEnd {
+    Get,
+    /// `get(['id', 'title'])`: only those fields, as JSON objects.
+    GetFields(Vec<String>),
+    First,
+    FirstOrFail,
+    Count,
+    Exists,
+}
+
+/// What `$this->x` reads in a job or a command ([`Ctx::this_props`]).
+#[derive(Debug, Clone, PartialEq)]
+pub enum ThisProp {
+    /// A field of the job (its serialized constructor parameter).
+    Field(String),
+    /// A variable the command binds (an argument or option).
+    Var(String),
+}
+
+/// What the translator knows about the app.
+pub struct Ctx<'a> {
+    /// PHP model class -> Rust struct.
+    pub structs: &'a BTreeMap<String, String>,
+    /// Rust struct -> fields (name, type, nullable), hidden fields left out.
+    pub fields: BTreeMap<String, Vec<(String, FieldType, bool)>>,
+    /// Rust struct -> relation fields (PHP name -> Rust field).
+    pub relations: BTreeMap<String, BTreeMap<String, String>>,
+    /// Route names -> URI, for `redirect()->route('name')`.
+    pub route_names: &'a BTreeMap<String, String>,
+    /// The app's Blade views, converted on demand.
+    pub views: Option<&'a crate::view_files::Views<'a>>,
+    /// What the method is: a route handler, or a job's, command's or policy's method.
+    pub mode: Mode,
+    /// `$this->x` reads the method may make: PHP property -> (what it reads, type).
+    pub this_props: BTreeMap<String, (ThisProp, Ty)>,
+    /// The PHP file, for gap locations.
+    pub file: String,
+    /// The app's language lines: whether a literal key is a line or a whole group.
+    pub lang: Option<&'a ir::Lang>,
+    /// The translated services: how to construct one and call its methods.
+    pub services: Option<&'a crate::services::Catalog>,
+    /// The class's constructor-injected services: property -> PHP class.
+    pub injected: BTreeMap<String, String>,
+    /// The app-level rules: the app's own methods, models and request attributes.
+    pub app: Option<&'a AppCtx<'a>>,
+    /// The PHP class `$this` is (a controller, a service, a model).
+    pub class: Option<String>,
+    /// A function's return type (`Mode::Function`).
+    pub returns: Option<Ty>,
+    /// A middleware the app runs on every request (`$middleware->append()` in
+    /// `bootstrap/app.php`): it runs before routing, so before the session starts.
+    pub global: bool,
+    /// A route of the handler runs a middleware that may start a tenant before the body
+    /// (`tenancy()->initialize()` in one of the app's middleware, or stancl's own): the body may
+    /// run inside one.
+    pub tenant_routes: bool,
+}
+
+/// An input struct's fields as body types (request key -> type), for `$data['key']` reads.
+pub fn input_types(input: &ir::Input) -> BTreeMap<String, Ty> {
+    let mut out = BTreeMap::new();
+    for field in &input.fields {
+        let base = match field.ty {
+            ir::InputType::Text => Ty::Str,
+            ir::InputType::Int => Ty::Int,
+            ir::InputType::Float => Ty::Float,
+            ir::InputType::Bool => Ty::Bool,
+            ir::InputType::List | ir::InputType::File => continue,
+        };
+        let ty = match field.presence {
+            ir::Presence::Required => base,
+            _ => Ty::Opt(Box::new(base)),
+        };
+        out.insert(field.key.clone().unwrap_or_else(|| field.name.clone()), ty);
+    }
+    out
+}
+
+impl Ctx<'_> {
+    /// The injected services whose calls may write or send: all but the classes the services
+    /// translator translated in full (plain computation over PHP values, no I/O).
+    pub fn effectful_injected(&self) -> BTreeMap<String, String> {
+        self.injected
+            .iter()
+            .filter(|(_, class)| {
+                !self
+                    .services
+                    .and_then(|c| c.classes.get(*class))
+                    .is_some_and(|c| {
+                        !c.methods.is_empty() && c.methods.values().all(|m| m.translated)
+                    })
+            })
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
+    }
+}
+
+/// A class's constructor-promoted parameters typed with a class: property -> class.
+pub fn injected(class: &php::Class) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    if let Some(ctor) = class.method("__construct") {
+        for p in &ctor.params {
+            if p.promoted.is_some()
+                && let Some(h) = &p.hint
+                && h.contains('\\')
+            {
+                out.insert(p.name.clone(), h.trim_start_matches('\\').to_owned());
+            }
+        }
+    }
+    out
+}
+
+/// The variable that holds the locale in generated bodies (a PHP variable can't be named so by
+/// accident: `cognate_` is the generator's prefix).
+pub const LOCALE_VAR: &str = "cognate_locale";
+
+/// What kind of method a body belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    /// A route action: it returns a response.
+    #[default]
+    Handler,
+    /// A job's `handle()`: returns nothing.
+    Job,
+    /// A command's `handle()`: returns an exit code (only `SUCCESS`/`0` is translated).
+    Command,
+    /// A policy ability: returns a bool.
+    Policy,
+    /// A middleware's `handle(Request $request, Closure $next)`: runs `$next` or answers itself.
+    Middleware,
+    /// One of the app's own methods a body calls: a function of `src/app_code.rs`.
+    Function,
+}
+
+/// What a translated middleware body needs from the generated crate.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MiddlewareUses {
+    /// It starts a tenant (`tenancy()->initialize()`): bridge `tenant_context`.
+    pub tenant: bool,
+    /// It hashes with SHA-256 (`sha2`, `hex`).
+    pub sha256: bool,
+    /// It reads the request's input (`$request->input()`): the request is read and put back.
+    pub input: bool,
+    /// It calls translated services (`php_rt`).
+    pub services: bool,
+    /// It reads the tenant the bridge put around the request (`tenant()`, `tenancy()`).
+    pub tenant_read: bool,
+}
+
+/// The coverage numbers of one body.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Counts {
+    pub expressions: usize,
+    pub translated: usize,
+}
+
+struct T<'c, 'a> {
+    ctx: &'c Ctx<'a>,
+    vars: BTreeMap<String, Ty>,
+    gaps: Vec<Gap>,
+    input: Option<(String, String, String)>,
+    /// Field name -> type of the validated input.
+    input_fields: BTreeMap<String, Ty>,
+    counts: Counts,
+    /// The body translates or reads the locale.
+    uses_locale: bool,
+    /// The body sets the locale.
+    sets_locale: bool,
+    /// The `Illuminate\Http\Request` parameter's variable.
+    request_var: Option<String>,
+    /// A middleware's `Closure $next` parameter.
+    next_var: Option<String>,
+    /// The variable that holds the response `$next` returned (`$response = $next($request);`):
+    /// from there on the request is gone.
+    response_var: Option<String>,
+    uses: MiddlewareUses,
+    /// The body needs the request itself (attributes, input, `validate()` where it stands).
+    needs_request: bool,
+    /// The class `self::` names inside a model's local scope.
+    self_class: Option<String>,
+    /// Variables PHP's code sets to a value known at translation time (a global middleware's
+    /// `$request->hasSession()`): branches on them are folded.
+    consts: BTreeMap<String, bool>,
+    /// The variables that may join `consts` (`foldable_vars`): set once, at the body's top
+    /// level. Any other variable keeps its run-time value, even when PHP sets it to a literal.
+    foldable: std::collections::BTreeSet<String>,
+    /// Nullable model fields the enclosing `if` checked against null (`$m->f !== null && ..`),
+    /// as (variable, field): read as their value inside the branch (`field_null_checks`).
+    narrowed_fields: std::collections::BTreeSet<(String, String)>,
+    /// A statement that writes was translated (a call of a partly translated function after it
+    /// would leave the write behind a 501).
+    wrote: bool,
+    /// A called function stops at a guard prefix: this body inherits its cut.
+    inherited_cut: Option<Cut>,
+    /// Package calls wired through the bridge so far (`adapter_call`): each is a write for the
+    /// guard prefix, since the package may write.
+    package_calls: usize,
+    /// Handler parameters resolved from the container: variable -> the app class.
+    injected_vars: BTreeMap<String, String>,
+    /// Operands bound by islands so far (their variables are numbered).
+    island_n: usize,
+    /// Inside a `DB::transaction()` closure: what its `return`s give (`body_tx.rs`).
+    tx: Option<tx::TxScope>,
+    /// Gaps of paths that fail closed at run time while the body is translated in full.
+    runtime_gaps: Vec<Gap>,
+    /// The same, for paths that fail only when the function runs inside a caller's transaction
+    /// (a job a function dispatches outside its own `DB::transaction()`).
+    tx_runtime_gaps: Vec<Gap>,
+    /// The blocks being translated, innermost last (`block()`), and the last one's number: a
+    /// model's pending attribute changes belong to the block that made them (`body_tx.rs`).
+    scopes: Vec<u32>,
+    scope_seq: u32,
+    /// Model attributes set (`$m->x = ..`) and not saved yet: variable -> (columns, block).
+    pending: BTreeMap<String, (Vec<String>, u32)>,
+    /// Variables whose `wasRecentlyCreated` the body reads (a scan of the PHP body).
+    created_reads: std::collections::BTreeSet<String>,
+    /// Variables bound with their `wasRecentlyCreated`: variable -> the flag (`None`: false).
+    created_vars: BTreeMap<String, Option<String>>,
+    /// Variables passed to a function that writes the model they hold (`&mut`): their `let`s
+    /// are `mut`.
+    force_mut: std::collections::BTreeSet<String>,
+    /// Variables `firstOrNew()` bound and not saved yet (`body_upsert.rs`).
+    drafts: BTreeMap<String, upsert::DraftVar>,
+    /// While a `$x = ..::create(..)` statement is translated: the observer methods its insert
+    /// runs (class, event), for the statement to call after it.
+    observe_into: Option<Vec<(String, String)>>,
+    /// The raw attributes PHP's model holds after the create being translated
+    /// (`$model->getAttributes()` in an observer): `(attribute, field, kind)`, or why they can't
+    /// be given.
+    created_raw: Option<Result<RawAttrs, String>>,
+    /// Variables holding models a query with `with()` gave, and the relation paths it loaded
+    /// (`a`, `a.b`): reads of those relations read the loaded value (v0.11, `body_app.rs`).
+    loaded: BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// A middleware's `$next` ran in `keep_tenant`: after it, the tenant is the one the request
+    /// initialized (v0.11).
+    kept_tenant: bool,
+    /// Why the last model write couldn't bind its changes for an `updated` observer.
+    changes_why: Option<String>,
+    /// Models a query read and attributes set, for `getChanges()` after a write (v0.12,
+    /// `body_changes.rs`).
+    changes: changes::State,
+    /// The `catch` blocks being translated, innermost last: (PHP variable, the Rust variable
+    /// holding the error as it came, for a rethrow).
+    catches: Vec<(String, String)>,
+    /// What a job's or command's body uses (`body_worker.rs`).
+    worker: worker::WorkerState,
+    /// Variables that hold rows written in the code (`$rows = [..];`, only literals), with the
+    /// block that set them: a later `foreach` over one in that block is unrolled
+    /// (`body_console.rs`).
+    rows: BTreeMap<String, (Expr, u32)>,
+    /// Variables holding a service method's array of objects: (class, method), for the keys'
+    /// type its docblock gives (`body_console.rs`).
+    php_sources: BTreeMap<String, (String, String)>,
+    /// The order of the relation a query being built started from (`relation_start` to
+    /// `app_query`, v0.11).
+    rel_order: Vec<(String, bool)>,
+    /// The PHP statements credited so far, by address: a statement of the body two rules
+    /// translate (one that gave up after translating part of it, then the one that succeeded)
+    /// counts once (v0.12; before, `expressions_translated` could pass `expressions_total`).
+    /// Only the body's own statements (`originals`) are deduplicated: a copy a rule makes is
+    /// dropped after, and another copy may get its address.
+    credited: std::collections::HashSet<usize>,
+    originals: std::collections::HashSet<usize>,
+    /// Whether a `break` / `continue` here reaches the innermost PHP loop as the innermost Rust
+    /// loop: a loop rule that renders a Rust `for` / `while` sets it for its body; every other
+    /// loop, a `try` and a tenant's rest clear it (v0.12).
+    jump_ok: bool,
+    /// A private method's text parameters whose values are the literals its calls pass
+    /// (`views::param_literals`, generators v0.12): the candidates of a view name built from one.
+    param_values: BTreeMap<String, views::ParamValues>,
+    /// The body may leave a tenant initialized for its caller (`app::AppFn::tenant`, F7).
+    starts_tenant: bool,
+    /// Calls of methods that may start a tenant translated so far: a statement that adds
+    /// one has it as its whole value (`tenant_call_shape`).
+    tenant_calls: usize,
+    /// Translating the rest of the body's own `tenancy()->initialize()` (`tenant_rest`).
+    in_tenant_rest: bool,
+}
+
+/// Whether a statement's translation has a call of a method that may start a tenant as its whole
+/// value, `$x = $this->m(..);`, `$this->m(..);` or `return $this->m(..);`, and no other such
+/// call among its arguments.
+pub(crate) fn tenant_call_shape(out: &[S]) -> bool {
+    match out {
+        [S::Let { value, .. } | S::Assign { value, .. } | S::Expr(value) | S::Return(value)] => {
+            is_tenant_call(value)
+        }
+        [S::App(a)] => match &**a {
+            AppS::Effect(e) | AppS::Return(e) | AppS::ReturnResponse(e) => is_tenant_call(e),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Whether `e` is a call of a method that may start a tenant (`AppE::Call { tenant: true }`)
+/// whose arguments aren't such calls.
+pub(crate) fn is_tenant_call(e: &E) -> bool {
+    let tenant = |x: &E| matches!(x, E::App(a) if matches!(&**a, AppE::Call { tenant: true, .. }));
+    match e {
+        E::App(a) => match &**a {
+            AppE::Call {
+                tenant: true, args, ..
+            } => !args.iter().any(tenant),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The addresses of a body's statements, nested blocks and closures' bodies included.
+pub(crate) fn stmt_addresses(body: &[Stmt]) -> std::collections::HashSet<usize> {
+    fn walk(body: &[Stmt], out: &mut std::collections::HashSet<usize>) {
+        for s in body {
+            out.insert(s as *const Stmt as usize);
+            match s {
+                Stmt::If {
+                    branches,
+                    otherwise,
+                    ..
+                } => {
+                    for (_, b) in branches {
+                        walk(b, out);
+                    }
+                    if let Some(o) = otherwise {
+                        walk(o, out);
+                    }
+                }
+                Stmt::Foreach { body, .. } | Stmt::While { body, .. } => walk(body, out),
+                Stmt::Try {
+                    body,
+                    catches,
+                    finally,
+                    ..
+                } => {
+                    walk(body, out);
+                    for c in catches {
+                        walk(&c.body, out);
+                    }
+                    if let Some(f) = finally {
+                        walk(f, out);
+                    }
+                }
+                _ => {}
+            }
+            php::visit_stmt(s, &mut |e| {
+                if let Expr::Closure(c) = e {
+                    walk(&c.body, out);
+                }
+            });
+        }
+    }
+    let mut out = std::collections::HashSet::new();
+    walk(body, &mut out);
+    out
+}
+
+/// Translates a handler: `uri_params` are the route's parameters in URI order; `input` is the
+/// generated input struct for the body's first `validate()` (module, name), if any.
+pub fn translate(
+    ctx: &Ctx<'_>,
+    f: &php::FunctionLike,
+    uri_params: &[String],
+    input: Option<(&str, &str, &ir::Input)>,
+) -> (Body, Counts) {
+    let mut t = T::new(ctx, BTreeMap::new());
+    t.created_reads = tx::created_reads(&f.body);
+    t.foldable = foldable_vars(&f.body);
+    t.originals = stmt_addresses(&f.body);
+    for s in &f.body {
+        php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
+    }
+    // Parameters.
+    let mut params = Vec::new();
+    let mut route_vars = Vec::new();
+    let mut taken_params = vec![false; uri_params.len()];
+    for p in &f.params {
+        let hint = p.hint.as_deref().unwrap_or("");
+        if hint.ends_with("Illuminate\\Http\\Request") || hint.ends_with("\\FormRequest") {
+            if hint.ends_with("\\FormRequest") || !hint.ends_with("Illuminate\\Http\\Request") {
+                t.gap(
+                    f.line,
+                    GapClass::NotYet,
+                    "form request parameter",
+                    format!("`{hint} ${}`", p.name),
+                );
+            }
+            t.vars.insert(p.name.clone(), Ty::Null);
+            t.request_var = Some(p.name.clone());
+            continue;
+        }
+        let pos = uri_params
+            .iter()
+            .position(|u| u.trim_end_matches('?') == p.name);
+        // A parameter the container resolves to one of the app's classes: called like a
+        // constructor-injected service.
+        if pos.is_none()
+            && ctx.app.is_some()
+            && (hint.starts_with("App\\") || hint.starts_with("Modules\\"))
+            && !ctx.structs.contains_key(hint)
+        {
+            t.injected_vars.insert(p.name.clone(), hint.to_owned());
+            continue;
+        }
+        let Some(pos) = pos else {
+            t.gap(
+                f.line,
+                GapClass::NotYet,
+                "parameter resolved from the container",
+                format!("`${}` ({}) isn't a route parameter; dependency injection into handlers isn't translated yet", p.name, if hint.is_empty() { "untyped" } else { hint }),
+            );
+            continue;
+        };
+        taken_params[pos] = true;
+        let (ty, model) = match hint {
+            "int" => (Ty::Int, None),
+            "string" | "" => (Ty::Str, None),
+            h => match ctx.structs.get(h) {
+                Some(s) => {
+                    let key = ctx
+                        .fields
+                        .get(s)
+                        .and_then(|f| f.iter().find(|(n, _, _)| n == "id"))
+                        .and_then(|(_, ft, _)| field_ty(ft));
+                    match key {
+                        Some(k @ (Ty::Int | Ty::Str)) => (k, Some(s.clone())),
+                        _ => {
+                            t.gap(
+                                f.line,
+                                GapClass::NotYet,
+                                "route model binding on a model without an `id` key",
+                                format!("`{h} ${}`", p.name),
+                            );
+                            (Ty::Str, None)
+                        }
+                    }
+                }
+                None => {
+                    t.gap(
+                        f.line,
+                        GapClass::NotYet,
+                        "route parameter of an unsupported type",
+                        format!("`{h} ${}`", p.name),
+                    );
+                    (Ty::Str, None)
+                }
+            },
+        };
+        route_vars.push((pos, p.name.clone(), ty, model));
+    }
+    if !uri_params.is_empty() {
+        let mut list: Vec<(Option<String>, Ty)> =
+            uri_params.iter().map(|_| (None, Ty::Str)).collect();
+        for (pos, name, ty, model) in &route_vars {
+            let var = if model.is_some() {
+                format!("{name}_key")
+            } else {
+                name.clone()
+            };
+            list[*pos] = (Some(var.clone()), ty.clone());
+            t.vars.insert(var, ty.clone());
+        }
+        params.push(HParam::Params(list));
+    }
+    let mut prelude = Vec::new();
+    for (_, name, key_ty, model) in &route_vars {
+        if let Some(model) = model {
+            prelude.push(S::Let {
+                name: name.clone(),
+                value: E::Bind {
+                    model: model.clone(),
+                    class: ctx
+                        .structs
+                        .iter()
+                        .find(|(_, s)| *s == model)
+                        .map(|(c, _)| c.clone())
+                        .unwrap_or_default(),
+                    key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
+                },
+                mutable: false,
+            });
+            t.vars.insert(name.clone(), Ty::Model(model.clone()));
+        }
+    }
+    if let Some((_, _, input)) = input {
+        for field in &input.fields {
+            let base = match field.ty {
+                ir::InputType::Text => Ty::Str,
+                ir::InputType::Int => Ty::Int,
+                ir::InputType::Float => Ty::Float,
+                ir::InputType::Bool => Ty::Bool,
+                ir::InputType::List | ir::InputType::File => continue,
+            };
+            let ty = match field.presence {
+                ir::Presence::Required => base,
+                _ => Ty::Opt(Box::new(base)),
+            };
+            t.input_fields
+                .insert(field.key.clone().unwrap_or_else(|| field.name.clone()), ty);
+        }
+    }
+
+    let mut stmts = prelude;
+    let mut ok = true;
+    // For a body that isn't translated in full: where its first write and its first gap are
+    // (line, statements translated before it, gaps before it).
+    let mut first_write: Option<(u32, usize, usize)> = None;
+    let mut first_gap: Option<(u32, usize, usize)> = None;
+    for (i, s) in f.body.iter().enumerate() {
+        if first_write.is_none() && php_writes(s, &ctx.effectful_injected()) {
+            first_write = Some((s.line(), stmts.len(), t.gaps.len()));
+        }
+        // `$data = $request->validate([...])` as the first statement becomes the input.
+        if i == 0
+            && let Some((module, name, input)) = input
+            && let Stmt::Expr(_, Expr::Assign { target, value, .. }) = s
+            && let Expr::Var(var) = &**target
+            && matches!(&**value, Expr::MethodCall { method, object, .. } if method == "validate" && inputs::is_request(object))
+        {
+            params.push(HParam::Valid {
+                var: var.clone(),
+                input: name.to_owned(),
+                module: module.to_owned(),
+            });
+            t.vars.insert(var.clone(), Ty::Input(name.to_owned()));
+            t.input = Some((module.to_owned(), name.to_owned(), var.clone()));
+            t.credit_stmt(s);
+            let _ = input;
+            continue;
+        }
+        if let Some(r) = t.tenant_rest(s, &f.body[i + 1..]) {
+            match r {
+                Some(v) => stmts.extend(v),
+                None => {
+                    if first_gap.is_none() {
+                        first_gap = Some((s.line(), stmts.len(), 0));
+                    }
+                    ok = false;
+                }
+            }
+            break;
+        }
+        let (at, before) = (stmts.len(), t.gaps.len());
+        let calls = t.package_calls;
+        match t.stmt(s) {
+            Some(out) => {
+                // A package call may write: the guard prefix stops before it.
+                if first_write.is_none() && t.package_calls > calls {
+                    first_write = Some((s.line(), at, before));
+                }
+                t.credit_stmt(s);
+                stmts.extend(out);
+            }
+            None => {
+                if first_gap.is_none() {
+                    first_gap = Some((s.line(), at, before));
+                }
+                ok = false;
+            }
+        }
+    }
+    let counts = t.counts;
+    // The body needs the request itself: it takes `Request` last instead of `Valid<T>`, and
+    // validates where PHP did (the first statement).
+    if t.needs_request {
+        if let Some(at) = params
+            .iter()
+            .position(|p| matches!(p, HParam::Valid { .. }))
+        {
+            let HParam::Valid { var, input, module } = params.remove(at) else {
+                unreachable!()
+            };
+            let pos = stmts
+                .iter()
+                .position(|s| {
+                    !matches!(
+                        s,
+                        S::Let {
+                            value: E::Bind { .. },
+                            ..
+                        }
+                    )
+                })
+                .unwrap_or(stmts.len());
+            stmts.insert(
+                pos,
+                S::Let {
+                    name: var,
+                    value: E::App(Box::new(AppE::Validated(format!(
+                        "crate::http::inputs::{module}::{input}"
+                    )))),
+                    mutable: false,
+                },
+            );
+        }
+        params.push(HParam::Request);
+    }
+    mark_mutable_with(&mut stmts, &t.force_mut);
+    if !(ok && t.gaps.is_empty())
+        && let Some(prefix) = guard_prefix(ctx, &mut t, stmts.clone(), first_write, first_gap)
+    {
+        let (stmts, cut) = prefix;
+        if t.uses_locale {
+            let at = params
+                .iter()
+                .position(|p| matches!(p, HParam::Valid { .. } | HParam::Request))
+                .unwrap_or(params.len());
+            params.insert(
+                at,
+                HParam::Locale {
+                    mutable: t.sets_locale,
+                },
+            );
+        }
+        return (
+            Body::Translated(Translated {
+                params,
+                stmts,
+                cut: Some(cut),
+                runtime_gaps: Vec::new(),
+            }),
+            counts,
+        );
+    }
+    if ok && t.gaps.is_empty() {
+        if !stmts.iter().any(|s| matches!(s, S::Return(_))) && !ends_in_return(&stmts) {
+            stmts.push(S::Return(E::NoContent));
+        }
+        // A called function stops at its guard prefix: so does this handler, where it does.
+        let inherited = t.inherited_cut.clone();
+        if t.uses_locale {
+            // An extractor from the request's parts: before the body-reading `Valid<T>`.
+            let at = params
+                .iter()
+                .position(|p| matches!(p, HParam::Valid { .. } | HParam::Request))
+                .unwrap_or(params.len());
+            params.insert(
+                at,
+                HParam::Locale {
+                    mutable: t.sets_locale,
+                },
+            );
+        }
+        (
+            Body::Translated(Translated {
+                params,
+                stmts,
+                cut: inherited,
+                runtime_gaps: t.runtime_gaps.clone(),
+            }),
+            counts,
+        )
+    } else {
+        let category = category(&t.gaps);
+        (
+            Body::Stub(Stub {
+                category,
+                gaps: t.gaps,
+            }),
+            counts,
+        )
+    }
+}
+
+/// The guard prefix of a body that isn't translated in full: its statements before the first
+/// write or the first gap, whichever comes first, then a 501. `None` when there is nothing to
+/// keep (the cut is at the first statement, a gap comes from the handler's parameters, or the
+/// prefix already ends every path).
+fn guard_prefix(
+    ctx: &Ctx<'_>,
+    t: &mut T<'_, '_>,
+    mut stmts: Vec<S>,
+    first_write: Option<(u32, usize, usize)>,
+    first_gap: Option<(u32, usize, usize)>,
+) -> Option<(Vec<S>, Cut)> {
+    let (line, keep, gaps_before, reason) = match (first_write, first_gap) {
+        (Some(w), Some(g)) if w.0 <= g.0 => (w.0, w.1, w.2, "write"),
+        (_, Some(g)) => (g.0, g.1, g.2, "gap"),
+        (Some(w), None) => (w.0, w.1, w.2, "write"),
+        (None, None) => return None,
+    };
+    // A gap before the first statement (a parameter) leaves nothing safe to run.
+    if gaps_before > 0 || keep == 0 {
+        return None;
+    }
+    stmts.truncate(keep);
+    if leaves(&stmts) {
+        return None;
+    }
+    stmts.push(S::NotTranslated);
+    let mut gaps = std::mem::take(&mut t.gaps);
+    if gaps.is_empty() {
+        gaps.push(Gap {
+            class: GapClass::NotYet,
+            construct: "statement after a guard prefix".to_owned(),
+            location: Some(format!("{}:{line}", ctx.file)),
+            evidence: "the body's first write: the translated statements stop before it".to_owned(),
+            bridge: None,
+        });
+    }
+    Some((
+        stmts,
+        Cut {
+            location: format!("{}:{line}", ctx.file),
+            reason,
+            gaps,
+        },
+    ))
+}
+
+/// Translates a job's, command's or policy's method body with the given variables in scope.
+/// Returns the statements, or the gaps that stopped it.
+pub fn translate_unit(
+    ctx: &Ctx<'_>,
+    f: &php::FunctionLike,
+    vars: Vec<(String, Ty)>,
+) -> (Result<Vec<S>, Vec<Gap>>, Counts) {
+    let out = translate_worker(ctx, f, vars, BTreeMap::new());
+    (out.body, out.counts)
+}
+
+/// A job's or command's `handle()`, translated.
+pub struct WorkerBody {
+    pub body: Result<Vec<S>, Vec<Gap>>,
+    pub counts: Counts,
+    /// Paths of a body translated in full that fail closed at run time (the `runtime_gaps` of
+    /// the app's functions it calls): the unit stays `partial`.
+    pub runtime_gaps: Vec<Gap>,
+    /// The body reads `$this->attempts()`: a job's `handle` takes laravel-rust's `&Attempt`.
+    pub attempt: bool,
+}
+
+/// Translates a job's, command's or policy's method body with the given variables in scope and,
+/// for a job's or command's `handle()`, the parameters the container injects into it
+/// (variable -> PHP class), called as a handler's injected parameters are.
+pub fn translate_worker(
+    ctx: &Ctx<'_>,
+    f: &php::FunctionLike,
+    vars: Vec<(String, Ty)>,
+    injected: BTreeMap<String, String>,
+) -> WorkerBody {
+    let mut t = T::new(ctx, vars.into_iter().collect());
+    t.injected_vars = injected;
+    let (body, counts) = translate_unit_with(&mut t, f);
+    let runtime_gaps = if body.is_ok() {
+        t.runtime_gaps.clone()
+    } else {
+        Vec::new()
+    };
+    WorkerBody {
+        body,
+        counts,
+        runtime_gaps,
+        attempt: t.worker.attempt,
+    }
+}
+
+fn translate_unit_with(
+    t: &mut T<'_, '_>,
+    f: &php::FunctionLike,
+) -> (Result<Vec<S>, Vec<Gap>>, Counts) {
+    let ctx = t.ctx;
+    t.created_reads = tx::created_reads(&f.body);
+    t.foldable = foldable_vars(&f.body);
+    t.originals = stmt_addresses(&f.body);
+    for s in &f.body {
+        php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
+    }
+    let mut stmts = Vec::new();
+    let mut ok = true;
+    for s in &f.body {
+        match t.stmt(s) {
+            Some(out) => {
+                t.credit_stmt(s);
+                stmts.extend(out);
+            }
+            None => ok = false,
+        }
+    }
+    // Outside a request: a called function that needs the request, or that stops at a guard
+    // prefix (a 501 where a request has no one to answer), isn't translated in full.
+    if ok && t.needs_request {
+        t.gap(
+            f.line,
+            GapClass::NotYet,
+            "a call that needs the HTTP request, outside a request",
+            String::new(),
+        );
+    }
+    if ok && let Some(cut) = t.inherited_cut.clone() {
+        t.gap(
+            f.line,
+            GapClass::NotYet,
+            "call of a function translated only up to a guard prefix",
+            format!("it stops at {} ({})", cut.location, cut.reason),
+        );
+    }
+    let counts = t.counts;
+    mark_mutable_with(&mut stmts, &t.force_mut);
+    if ok && t.gaps.is_empty() {
+        if t.uses_locale {
+            // Outside a request PHP's locale is the configured one.
+            stmts.insert(
+                0,
+                S::Let {
+                    name: LOCALE_VAR.to_owned(),
+                    value: E::DefaultLocale,
+                    mutable: t.sets_locale,
+                },
+            );
+        }
+        match ctx.mode {
+            Mode::Policy => {
+                if !matches!(stmts.last(), Some(S::ReturnValue(_) | S::If { .. })) {
+                    return (
+                        Err(vec![Gap {
+                            class: GapClass::NotYet,
+                            construct: "policy method that doesn't end in a return".to_owned(),
+                            location: Some(format!("{}:{}", ctx.file, f.line)),
+                            evidence: String::new(),
+                            bridge: None,
+                        }]),
+                        counts,
+                    );
+                }
+            }
+            _ => {
+                if !matches!(stmts.last(), Some(S::ReturnUnit | S::ReturnCode(_))) {
+                    stmts.push(S::ReturnUnit);
+                }
+            }
+        }
+        (Ok(stmts), counts)
+    } else {
+        (Err(std::mem::take(&mut t.gaps)), counts)
+    }
+}
+
+/// Translates a middleware's `handle(Request $request, Closure $next)`. Returns the statements
+/// (which end the request, or run `$next`) or the gaps that stopped it, and what the body needs.
+pub fn translate_middleware(
+    ctx: &Ctx<'_>,
+    f: &php::FunctionLike,
+) -> (Result<Vec<S>, Vec<Gap>>, Counts, MiddlewareUses) {
+    let mut t = T::new(ctx, BTreeMap::new());
+    t.foldable = foldable_vars(&f.body);
+    t.originals = stmt_addresses(&f.body);
+    for s in &f.body {
+        php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
+    }
+    let hint = |i: usize| {
+        f.params
+            .get(i)
+            .and_then(|p| p.hint.as_deref())
+            .unwrap_or("")
+            .trim_start_matches('\\')
+            .to_owned()
+    };
+    if f.params.len() < 2 || hint(0) != "Illuminate\\Http\\Request" || hint(1) != "Closure" {
+        t.gap(
+            f.line,
+            GapClass::NotYet,
+            "middleware whose `handle()` isn't `(Request $request, Closure $next, ...)`",
+            "only `handle(Request $request, Closure $next)` and text parameters after them are translated so far".to_owned(),
+        );
+        return (Err(t.gaps), t.counts, t.uses);
+    }
+    match middleware_params(f) {
+        Ok(params) => {
+            for (name, _) in params {
+                t.vars.insert(name, Ty::Str);
+            }
+        }
+        Err(why) => {
+            t.gap(f.line, GapClass::NotYet, "middleware parameter", why);
+            return (Err(t.gaps), t.counts, t.uses);
+        }
+    }
+    t.vars.insert(f.params[0].name.clone(), Ty::Null);
+    t.request_var = Some(f.params[0].name.clone());
+    t.next_var = Some(f.params[1].name.clone());
+    let mut stmts = t.middleware_block(&f.body);
+    if let Some(s) = stmts.as_mut() {
+        mark_mutable(s);
+        mark_changed_responses(s);
+    }
+    // The handler rules read the locale from the `Locale` extractor a middleware doesn't have.
+    if t.uses_locale && t.gaps.is_empty() {
+        t.gap(
+            f.line,
+            GapClass::NotYet,
+            "the locale read in a middleware",
+            "`app()->getLocale()` and translations in a middleware body".to_owned(),
+        );
+    }
+    let counts = t.counts;
+    match stmts {
+        Some(stmts) if t.gaps.is_empty() => {
+            if !leaves(&stmts) {
+                let gap = Gap {
+                    class: GapClass::NotYet,
+                    construct: "middleware that can end without a response".to_owned(),
+                    location: Some(format!("{}:{}", ctx.file, f.line)),
+                    evidence: "every path must run `$next` or end the request".to_owned(),
+                    bridge: None,
+                };
+                return (Err(vec![gap]), counts, t.uses);
+            }
+            (Ok(stmts), counts, t.uses)
+        }
+        _ => (Err(t.gaps), counts, t.uses),
+    }
+}
+
+/// Whether statements set the request's locale (`App::setLocale()` in a middleware).
+pub fn sets_request_locale(stmts: &[S]) -> bool {
+    stmts.iter().any(|s| match s {
+        S::App(a) => match &**a {
+            AppS::SetRequestLocale(_) => true,
+            AppS::InTenant { body, .. } | AppS::Transaction { body, .. } => {
+                sets_request_locale(body)
+            }
+            AppS::Try(t) => {
+                sets_request_locale(&t.body)
+                    || t.catches.iter().any(|c| sets_request_locale(&c.body))
+            }
+            _ => false,
+        },
+        S::SetLocale(_) => true,
+        S::If {
+            branches,
+            otherwise,
+        } => {
+            branches.iter().any(|(_, b)| sets_request_locale(b))
+                || otherwise.as_deref().is_some_and(sets_request_locale)
+        }
+        S::LetSome { otherwise, .. } => sets_request_locale(otherwise),
+        S::InTenant { body, .. } => sets_request_locale(body),
+        _ => false,
+    })
+}
+
+/// Marks the `let` of every variable a later statement assigns as `mut`.
+pub fn mark_mutable(stmts: &mut [S]) {
+    mark_mutable_with(stmts, &std::collections::BTreeSet::new());
+}
+
+/// [`mark_mutable`], with variables a call borrows mutably (`&mut`) as written too.
+pub fn mark_mutable_with(stmts: &mut [S], borrowed: &std::collections::BTreeSet<String>) {
+    use std::collections::BTreeSet;
+    // `reassigned`: `x = ..` needs the `let` to be `mut`. `written`: a model write changes the
+    // binding's fields, which needs the binding that holds the model (the `let Some(x)` that
+    // narrowed it, when there is one) to be `mut`.
+    fn walk(
+        stmts: &[S],
+        reassigned: &mut BTreeSet<String>,
+        written: &mut BTreeSet<String>,
+        narrowed: &mut BTreeSet<String>,
+    ) {
+        for s in stmts {
+            match s {
+                S::Assign { name, .. } => {
+                    reassigned.insert(name.clone());
+                }
+                S::Island { muts, .. } => {
+                    for (name, _) in muts {
+                        reassigned.insert(name.clone());
+                        // A declared variable (`let x;` before the branches that set it) that an
+                        // island writes again.
+                        written.insert(format!("\u{1}{name}"));
+                    }
+                }
+                S::Update {
+                    var,
+                    model: Some(_),
+                    ..
+                } => {
+                    written.insert(var.clone());
+                }
+                S::If {
+                    branches,
+                    otherwise,
+                } => {
+                    for (_, b) in branches {
+                        walk(b, reassigned, written, narrowed);
+                    }
+                    if let Some(o) = otherwise {
+                        walk(o, reassigned, written, narrowed);
+                    }
+                }
+                S::ForEach { body, .. } | S::InTenant { body, .. } => {
+                    walk(body, reassigned, written, narrowed)
+                }
+                S::LetSome {
+                    name, otherwise, ..
+                } => {
+                    narrowed.insert(name.clone());
+                    walk(otherwise, reassigned, written, narrowed);
+                }
+                S::App(a) => match &**a {
+                    AppS::InTenant { body, .. } => walk(body, reassigned, written, narrowed),
+                    AppS::Transaction {
+                        body, bind, assign, ..
+                    } => {
+                        if *assign && let Some(name) = bind {
+                            reassigned.insert(name.clone());
+                        }
+                        walk(body, reassigned, written, narrowed)
+                    }
+                    AppS::Try(t) => {
+                        walk(&t.body, reassigned, written, narrowed);
+                        for c in &t.catches {
+                            walk(&c.body, reassigned, written, narrowed);
+                        }
+                    }
+                    AppS::ForEachJson(l) => walk(&l.body, reassigned, written, narrowed),
+                    AppS::JsonSet { var, .. } => {
+                        reassigned.insert(var.clone());
+                    }
+                    AppS::While { body, .. } => walk(body, reassigned, written, narrowed),
+                    AppS::MustSome { var, body, .. } => {
+                        written.insert(var.clone());
+                        walk(body, reassigned, written, narrowed)
+                    }
+                    AppS::Write { var, .. }
+                    | AppS::SetField { var, .. }
+                    | AppS::Save { var, .. }
+                    | AppS::Fill { var, .. }
+                    | AppS::Refresh { var, .. } => {
+                        written.insert(var.clone());
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
+    fn set(stmts: &mut [S], lets: &BTreeSet<String>, somes: &BTreeSet<String>) {
+        for s in stmts {
+            match s {
+                S::Let { name, mutable, .. } if lets.contains(name) => *mutable = true,
+                S::If {
+                    branches,
+                    otherwise,
+                } => {
+                    for (_, b) in branches {
+                        set(b, lets, somes);
+                    }
+                    if let Some(o) = otherwise {
+                        set(o, lets, somes);
+                    }
+                }
+                S::ForEach { body, .. } | S::InTenant { body, .. } => set(body, lets, somes),
+                S::LetSome {
+                    name,
+                    otherwise,
+                    mutable,
+                    ..
+                } => {
+                    if somes.contains(name) {
+                        *mutable = true;
+                    }
+                    set(otherwise, lets, somes);
+                }
+                S::App(a) => match &mut **a {
+                    AppS::InTenant { body, .. } => set(body, lets, somes),
+                    AppS::Declare { name, mutable, .. }
+                        if lets.contains(&format!("\u{1}{name}")) =>
+                    {
+                        *mutable = true;
+                    }
+                    AppS::Transaction {
+                        body,
+                        bind,
+                        mutable,
+                        assign: false,
+                        ..
+                    } => {
+                        if bind.as_ref().is_some_and(|b| lets.contains(b)) {
+                            *mutable = true;
+                        }
+                        set(body, lets, somes)
+                    }
+                    AppS::Transaction { body, .. } => set(body, lets, somes),
+                    AppS::Try(t) => {
+                        set(&mut t.body, lets, somes);
+                        for c in &mut t.catches {
+                            set(&mut c.body, lets, somes);
+                        }
+                    }
+                    AppS::ForEachJson(l) => set(&mut l.body, lets, somes),
+                    AppS::While { body, .. } | AppS::MustSome { body, .. } => {
+                        set(body, lets, somes)
+                    }
+                    AppS::LetCreated { name, mutable, .. } if lets.contains(name) => {
+                        *mutable = true;
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
+    let (mut reassigned, mut written, mut narrowed) =
+        (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    walk(stmts, &mut reassigned, &mut written, &mut narrowed);
+    written.extend(borrowed.iter().cloned());
+    let mut lets = reassigned.clone();
+    let mut somes = BTreeSet::new();
+    for w in written {
+        if narrowed.contains(&w) {
+            somes.insert(w);
+        } else {
+            lets.insert(w);
+        }
+    }
+    set(stmts, &lets, &somes);
+}
+
+impl T<'_, '_> {
+    /// An array value in a string context (`.` or `"{$x}"`): PHP's string conversion of it
+    /// (`crate::php::json_text`; an array is `"Array"` with PHP's warning). Other values as they
+    /// are.
+    fn json_as_text(&self, v: E, ty: Ty) -> (E, Ty) {
+        if ty == Ty::Json && self.ctx.app.is_some() {
+            return (
+                E::App(Box::new(app::AppE::Php {
+                    op: "json_text",
+                    args: vec![v],
+                })),
+                Ty::Str,
+            );
+        }
+        (v, ty)
+    }
+}
+
+/// The variables a body may fold to a value known at translation time (`T::consts`): set by
+/// a statement at the body's top level and nowhere else, closures included. A variable set again
+/// in a branch (`$oversize = $grams > 20000; if (..) { $oversize = false; }`) holds a run-time
+/// value: folding its `false` would make every later read `false`, on every path.
+fn foldable_vars(body: &[Stmt]) -> std::collections::BTreeSet<String> {
+    fn loop_vars(stmts: &[Stmt], out: &mut std::collections::BTreeSet<String>) {
+        for s in stmts {
+            match s {
+                Stmt::If {
+                    branches,
+                    otherwise,
+                    ..
+                } => {
+                    for (_, b) in branches {
+                        loop_vars(b, out);
+                    }
+                    if let Some(b) = otherwise {
+                        loop_vars(b, out);
+                    }
+                }
+                Stmt::Foreach {
+                    key, value, body, ..
+                } => {
+                    for e in key.iter().chain(std::iter::once(value)) {
+                        php::visit_expr(e, &mut |x| {
+                            if let Expr::Var(v) = x {
+                                out.insert(v.clone());
+                            }
+                        });
+                    }
+                    loop_vars(body, out);
+                }
+                Stmt::While { body, .. } => loop_vars(body, out),
+                Stmt::Try {
+                    body,
+                    catches,
+                    finally,
+                    ..
+                } => {
+                    loop_vars(body, out);
+                    for c in catches {
+                        if let Some(v) = &c.var {
+                            out.insert(v.clone());
+                        }
+                        loop_vars(&c.body, out);
+                    }
+                    if let Some(b) = finally {
+                        loop_vars(b, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut writes: BTreeMap<String, usize> = BTreeMap::new();
+    for s in body {
+        php::visit_stmt(s, &mut |e| {
+            let target = match e {
+                Expr::Assign { target, .. } => Some(&**target),
+                Expr::Unary(UnOp::PreInc | UnOp::PostInc | UnOp::PreDec | UnOp::PostDec, x) => {
+                    Some(&**x)
+                }
+                _ => None,
+            };
+            if let Some(Expr::Var(v)) = target {
+                *writes.entry(v.clone()).or_default() += 1;
+            }
+        });
+    }
+    let mut other = std::collections::BTreeSet::new();
+    loop_vars(body, &mut other);
+    body.iter()
+        .filter_map(|s| match s {
+            Stmt::Expr(
+                _,
+                Expr::Assign {
+                    op: php::AssignOp::Assign,
+                    target,
+                    ..
+                },
+            ) => match &**target {
+                Expr::Var(v) if writes.get(v) == Some(&1) && !other.contains(v) => Some(v.clone()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+/// The model fields a condition checks against null on every path into its branch: the
+/// `$m->f !== null` (or `null !== $m->f`) conjuncts of a chain of `&&`, as (variable, field).
+fn field_null_checks(cond: &Expr) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    match cond {
+        Expr::Binary(BinOp::And, l, r) => {
+            out.extend(field_null_checks(l));
+            out.extend(field_null_checks(r));
+        }
+        Expr::Binary(BinOp::NotIdentical, l, r) => {
+            let prop = match (&**l, &**r) {
+                (p, Expr::Null) | (Expr::Null, p) => p,
+                _ => return out,
+            };
+            if let Expr::Prop {
+                object,
+                name,
+                nullsafe: false,
+            } = prop
+                && let Expr::Var(v) = &**object
+            {
+                out.push((v.clone(), name.clone()));
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Whether a block only reads `$var`'s properties: every `$var` in it (closures included) is the
+/// object of a property read that nothing assigns to. A method call, an argument or a write
+/// could change a field the enclosing `if` checked (PHP's objects are handles).
+fn only_reads_props(var: &str, body: &[Stmt]) -> bool {
+    let (mut uses, mut reads, mut writes) = (0usize, 0usize, 0usize);
+    for s in body {
+        php::visit_stmt(s, &mut |e| match e {
+            Expr::Var(v) if v == var => uses += 1,
+            Expr::Prop {
+                object,
+                nullsafe: false,
+                ..
+            } if matches!(&**object, Expr::Var(v) if v == var) => reads += 1,
+            Expr::Assign { target, .. }
+            | Expr::Unary(
+                UnOp::PreInc | UnOp::PostInc | UnOp::PreDec | UnOp::PostDec | UnOp::Reference,
+                target,
+            ) => {
+                let mut cur = &**target;
+                while let Expr::Index(inner, _) = cur {
+                    cur = inner;
+                }
+                if let Expr::Prop { object, .. } = cur
+                    && matches!(&**object, Expr::Var(v) if v == var)
+                {
+                    writes += 1;
+                }
+            }
+            _ => {}
+        });
+    }
+    fn unsets(stmts: &[Stmt]) -> bool {
+        stmts.iter().any(|s| match s {
+            Stmt::Unset(..) => true,
+            Stmt::If {
+                branches,
+                otherwise,
+                ..
+            } => {
+                branches.iter().any(|(_, b)| unsets(b)) || otherwise.as_deref().is_some_and(unsets)
+            }
+            Stmt::Foreach { body, .. } | Stmt::While { body, .. } => unsets(body),
+            Stmt::Try {
+                body,
+                catches,
+                finally,
+                ..
+            } => {
+                unsets(body)
+                    || catches.iter().any(|c| unsets(&c.body))
+                    || finally.as_deref().is_some_and(unsets)
+            }
+            _ => false,
+        })
+    }
+    uses == reads && writes == 0 && !unsets(body)
+}
+
+/// Whether a block writes the model variable `var` (an update, a set attribute, a save).
+fn writes_var(stmts: &[S], var: &str) -> bool {
+    stmts.iter().any(|s| match s {
+        S::Update { var: v, .. } => v == var,
+        S::If {
+            branches,
+            otherwise,
+        } => {
+            branches.iter().any(|(_, b)| writes_var(b, var))
+                || otherwise.as_deref().is_some_and(|o| writes_var(o, var))
+        }
+        S::ForEach { body, .. } | S::InTenant { body, .. } => writes_var(body, var),
+        S::LetSome { otherwise, .. } => writes_var(otherwise, var),
+        S::App(a) => match &**a {
+            AppS::Write { var: v, .. }
+            | AppS::SetField { var: v, .. }
+            | AppS::Save { var: v, .. }
+            | AppS::Fill { var: v, .. }
+            | AppS::Refresh { var: v, .. } => v == var,
+            AppS::InTenant { body, .. } | AppS::While { body, .. } => writes_var(body, var),
+            AppS::MustSome { var: v, body, .. } => v == var || writes_var(body, var),
+            AppS::Transaction { body, .. } => writes_var(body, var),
+            AppS::ForEachJson(l) => writes_var(&l.body, var),
+            AppS::Try(t) => {
+                writes_var(&t.body, var) || t.catches.iter().any(|c| writes_var(&c.body, var))
+            }
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
+/// Whether a block never falls through: it returns, aborts, runs `$next` or hands the rest to a
+/// tenant.
+pub fn leaves(stmts: &[S]) -> bool {
+    match stmts.last() {
+        Some(
+            S::Return(_)
+            | S::Abort(_)
+            | S::AbortWith(..)
+            | S::Next
+            | S::ReturnNextResponse(_)
+            | S::ReturnUnit
+            | S::ReturnValue(_)
+            | S::ReturnCode(_)
+            | S::NotTranslated,
+        ) => true,
+        Some(S::InTenant { body, .. }) => leaves(body),
+        Some(S::App(a)) => match &**a {
+            AppS::Throw(_) | AppS::Return(_) | AppS::ReturnResponse(_) | AppS::ReturnVoid => true,
+            AppS::InTenant { body, .. } => leaves(body),
+            _ => false,
+        },
+        Some(S::If {
+            branches,
+            otherwise: Some(o),
+        }) => branches.iter().all(|(_, b)| leaves(b)) && leaves(o),
+        _ => false,
+    }
+}
+
+/// A middleware's parameters after `$request` and `$next` (`handle($request, $next, string
+/// $role, string $mode = 'strict')`), which a route gives as `Class:admin,strict`: PHP passes them
+/// as text (Laravel's pipeline `explode(',', ..)`s them). Each is (name, default). Only text
+/// parameters (typed `string` or untyped) with no default or a literal text default; an `int`
+/// parameter (coerced from the text), a variadic or a by-reference one isn't translated yet.
+pub fn middleware_params(f: &php::FunctionLike) -> Result<Vec<(String, Option<String>)>, String> {
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    for p in f.params.iter().skip(2) {
+        if p.variadic || p.by_ref || p.nullable {
+            return Err(format!(
+                "`${}`: a variadic, by-reference or nullable middleware parameter",
+                p.name
+            ));
+        }
+        if !matches!(p.hint.as_deref(), None | Some("string")) {
+            return Err(format!(
+                "`${}`: a `{}` middleware parameter (PHP coerces the route's text)",
+                p.name,
+                p.hint.as_deref().unwrap_or_default()
+            ));
+        }
+        let default = match &p.default {
+            None => None,
+            Some(Expr::Str(d)) => Some(d.clone()),
+            Some(_) => {
+                return Err(format!(
+                    "`${}`: a middleware parameter whose default isn't literal text",
+                    p.name
+                ));
+            }
+        };
+        if default.is_none() && out.iter().any(|(_, d)| d.is_some()) {
+            return Err(format!(
+                "`${}`: a required parameter after an optional one",
+                p.name
+            ));
+        }
+        out.push((p.name.clone(), default));
+    }
+    Ok(out)
+}
+
+/// Marks `$response = $next($request)` as `let mut` when a later statement changes the response.
+fn mark_changed_responses(stmts: &mut [S]) {
+    fn changes(stmts: &[S], var: &str) -> bool {
+        stmts.iter().any(|s| match s {
+            S::SetHeader { var: v, .. } | S::RemoveHeader { var: v, .. } => v == var,
+            S::If {
+                branches,
+                otherwise,
+            } => {
+                branches.iter().any(|(_, b)| changes(b, var))
+                    || otherwise.as_deref().is_some_and(|o| changes(o, var))
+            }
+            S::LetSome { otherwise, .. } => changes(otherwise, var),
+            S::InTenant { body, .. } | S::ForEach { body, .. } => changes(body, var),
+            _ => false,
+        })
+    }
+    for i in 0..stmts.len() {
+        let (head, rest) = stmts.split_at_mut(i + 1);
+        match &mut head[i] {
+            S::NextInto { var, mutable, .. } => *mutable = changes(rest, var),
+            S::InTenant { body, .. } => mark_changed_responses(body),
+            S::If {
+                branches,
+                otherwise,
+            } => {
+                for (_, b) in branches {
+                    mark_changed_responses(b);
+                }
+                if let Some(o) = otherwise {
+                    mark_changed_responses(o);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether a PHP statement reads the variable `$name` anywhere (closures included).
+fn mentions_var(s: &Stmt, name: &str) -> bool {
+    let mut hit = false;
+    php::visit_stmt(s, &mut |e| {
+        if matches!(e, Expr::Var(v) if v == name) {
+            hit = true;
+        }
+    });
+    hit
+}
+
+/// A literal `true` / `false`.
+fn bool_literal(e: &Expr) -> Option<bool> {
+    match e {
+        Expr::Bool(b) => Some(*b),
+        _ => None,
+    }
+}
+
+/// Whether a PHP block ends by leaving: `return`, `abort(...)` or `throw`.
+fn php_leaves(body: &[Stmt]) -> bool {
+    match body.last() {
+        Some(Stmt::Return(..)) => true,
+        Some(Stmt::Expr(_, Expr::Call(n, _))) => n == "abort",
+        Some(Stmt::Expr(_, Expr::Throw(_))) => true,
+        _ => false,
+    }
+}
+
+/// `tenancy()->initialize($tenant)` as a statement: its argument.
+fn tenancy_initialize(s: &Stmt) -> Option<&Expr> {
+    match s {
+        Stmt::Expr(
+            _,
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            },
+        ) if method == "initialize"
+            && matches!(&**object, Expr::Call(n, a) if n == "tenancy" && a.is_empty())
+            && args.len() == 1 =>
+        {
+            Expr::positional(args, 0)
+        }
+        _ => None,
+    }
+}
+
+impl<'c, 'a> T<'c, 'a> {
+    fn new(ctx: &'c Ctx<'a>, vars: BTreeMap<String, Ty>) -> Self {
+        T {
+            ctx,
+            vars,
+            gaps: Vec::new(),
+            input: None,
+            input_fields: BTreeMap::new(),
+            counts: Counts::default(),
+            uses_locale: false,
+            sets_locale: false,
+            request_var: None,
+            next_var: None,
+            response_var: None,
+            needs_request: false,
+            self_class: None,
+            consts: BTreeMap::new(),
+            foldable: std::collections::BTreeSet::new(),
+            narrowed_fields: std::collections::BTreeSet::new(),
+            wrote: false,
+            inherited_cut: None,
+            package_calls: 0,
+            injected_vars: BTreeMap::new(),
+            uses: MiddlewareUses::default(),
+            island_n: 0,
+            tx: None,
+            runtime_gaps: Vec::new(),
+            tx_runtime_gaps: Vec::new(),
+            scopes: Vec::new(),
+            scope_seq: 0,
+            pending: BTreeMap::new(),
+            created_reads: std::collections::BTreeSet::new(),
+            created_vars: BTreeMap::new(),
+            force_mut: std::collections::BTreeSet::new(),
+            drafts: BTreeMap::new(),
+            observe_into: None,
+            created_raw: None,
+            loaded: BTreeMap::new(),
+            kept_tenant: false,
+            changes_why: None,
+            changes: changes::State::default(),
+            catches: Vec::new(),
+            worker: worker::WorkerState::default(),
+            rows: BTreeMap::new(),
+            php_sources: BTreeMap::new(),
+            rel_order: Vec::new(),
+            jump_ok: false,
+            credited: std::collections::HashSet::new(),
+            originals: std::collections::HashSet::new(),
+            param_values: BTreeMap::new(),
+            starts_tenant: false,
+            tenant_calls: 0,
+            in_tenant_rest: false,
+        }
+    }
+
+    /// A middleware's statements: `tenancy()->initialize()` at the top level hands the rest of
+    /// the block to the tenant.
+    fn middleware_block(&mut self, body: &[Stmt]) -> Option<Vec<S>> {
+        let mut out = Vec::new();
+        let mut ok = true;
+        for (i, s) in body.iter().enumerate() {
+            if let Some(arg) = tenancy_initialize(s) {
+                let line = s.line();
+                let (tenant, ty) = self.expr(line, arg)?;
+                let Ty::Model(model) = &ty else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "tenancy()->initialize() with something other than a found tenant model",
+                        "check it against null first (`if (! $tenant) abort(...)`)".to_owned(),
+                    );
+                    return None;
+                };
+                let has_id = self.ctx.fields.get(model).is_some_and(|f| {
+                    f.iter().any(|(n, ft, _)| {
+                        n == "id"
+                            && matches!(
+                                ft,
+                                FieldType::Text | FieldType::I64 | FieldType::I32 | FieldType::Uuid
+                            )
+                    })
+                });
+                if !has_id {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "tenant model without an `id` key",
+                        format!("`{model}`"),
+                    );
+                    return None;
+                }
+                self.credit_stmt(s);
+                self.uses.tenant = true;
+                let rest = self.middleware_block(&body[i + 1..]);
+                let rest = rest?;
+                if !ok {
+                    return None;
+                }
+                out.push(S::InTenant { tenant, body: rest });
+                return Some(out);
+            }
+            // `$response = $next($request);` followed by more than header changes, in an app
+            // that uses stancl/tenancy (v0.11): the tenant a handler initializes stays current
+            // for the rest of PHP's request, so the rest of the middleware runs in it.
+            let keep = self.is_next_into(s)
+                && self.app_has_tenancy()
+                && body[i + 1..].iter().any(|r| !self.header_or_return(r));
+            if keep {
+                self.kept_tenant = true;
+                self.uses.tenant_read = true;
+                if let Some(app) = self.ctx.app {
+                    app.tenant_used.set(true);
+                }
+            }
+            match self.stmt(s) {
+                Some(mut v) => {
+                    self.credit_stmt(s);
+                    if keep && let Some(S::NextInto { kept, .. }) = v.first_mut() {
+                        *kept = true;
+                    }
+                    out.extend(v);
+                }
+                None => ok = false,
+            }
+        }
+        ok.then_some(out)
+    }
+
+    /// `$response = $next($request);` (the request variable, the `$next` variable).
+    fn is_next_into(&self, s: &Stmt) -> bool {
+        matches!(s, Stmt::Expr(_, Expr::Assign { op: php::AssignOp::Assign, target, value })
+            if matches!(&**target, Expr::Var(_))
+                && matches!(&**value, Expr::VarCall(f, args)
+                    if Some(f) == self.next_var.as_ref()
+                        && args.len() == 1
+                        && matches!(Expr::positional(args, 0), Some(Expr::Var(r)) if Some(r) == self.request_var.as_ref())))
+    }
+
+    /// A statement after `$next` that only changes the response's headers or returns it.
+    fn header_or_return(&self, s: &Stmt) -> bool {
+        match s {
+            Stmt::Return(_, Some(Expr::Var(_))) => true,
+            Stmt::Expr(_, Expr::MethodCall { object, method, .. }) => {
+                matches!(method.as_str(), "set" | "remove")
+                    && matches!(&**object, Expr::Prop { name, .. } if name == "headers")
+            }
+            _ => false,
+        }
+    }
+
+    /// `$request->...` in a handler or a middleware.
+    fn request_call(&mut self, line: u32, method: &str, args: &[php::Arg]) -> Option<(E, Ty)> {
+        match (method, args.len()) {
+            ("header", 1) => match Expr::positional(args, 0) {
+                Some(Expr::Str(name)) => Some((
+                    E::Header(name.to_ascii_lowercase()),
+                    Ty::Opt(Box::new(Ty::Str)),
+                )),
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "$request->header() with a computed name",
+                        String::new(),
+                    );
+                    None
+                }
+            },
+            ("bearerToken", 0) => Some((E::BearerToken, Ty::Opt(Box::new(Ty::Str)))),
+            ("input", 1) if self.ctx.mode == Mode::Middleware => match Expr::positional(args, 0) {
+                Some(Expr::Str(key)) if !key.contains('.') && !key.contains('*') => {
+                    self.uses.input = true;
+                    Some((E::Input(key.clone()), Ty::Opt(Box::new(Ty::Str))))
+                }
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "$request->input() with a computed or dotted key",
+                        String::new(),
+                    );
+                    None
+                }
+            },
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &format!("$request->{method}()"),
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    /// `$this->service->method(...)` on a constructor-injected app service the services
+    /// translator translated: constructed with `new()` and called, its result converted.
+    fn service_call(
+        &mut self,
+        line: u32,
+        object: &Expr,
+        method: &str,
+        args: &[php::Arg],
+    ) -> Option<(E, Ty)> {
+        let Expr::Prop { name, .. } = object else {
+            return None;
+        };
+        let class = self.ctx.injected.get(name).cloned().unwrap_or_default();
+        let construct = format!("$this->{name}->{method}()");
+        self.service_call_class(line, class, construct, method, args)
+    }
+
+    /// A translated service's method, on a new object of `class`.
+    fn service_call_class(
+        &mut self,
+        line: u32,
+        class: String,
+        construct: String,
+        method: &str,
+        args: &[php::Arg],
+    ) -> Option<(E, Ty)> {
+        let Some(entry) = self.ctx.services.and_then(|c| c.classes.get(&class)) else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &construct,
+                format!("`{class}` isn't a translated service"),
+            );
+            return None;
+        };
+        let ctor_ok = entry.booted
+            || entry
+                .constructor
+                .as_ref()
+                .is_some_and(|c| c.params.is_empty() && c.translated);
+        let Some(m) = entry.methods.get(&method.to_ascii_lowercase()) else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &construct,
+                "no such method".to_owned(),
+            );
+            return None;
+        };
+        // Every method it reaches must be translated too, or it answers `Cognate\NotTranslated`.
+        let fully = self
+            .ctx
+            .services
+            .and_then(|c| c.world.as_ref())
+            .is_none_or(|w| w.fully_translated(&class, method));
+        if !ctor_ok || !m.translated || !fully || m.receiver != "ref" {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &construct,
+                "a service whose constructor takes arguments, or a method that isn't translated or mutates the service".to_owned(),
+            );
+            return None;
+        }
+        // PHP binds positional arguments first, then named ones by parameter name; a parameter
+        // left out takes its default (v0.11; the catalog has it as a Rust expression). An
+        // unknown name or a spread is a gap, as is a parameter without a value or default.
+        let positional = args.iter().take_while(|a| a.name.is_none()).count();
+        let named_ok = args[positional..].iter().all(|a| {
+            a.name
+                .as_ref()
+                .is_some_and(|n| m.params.iter().any(|p| &p.php == n))
+        });
+        if args.iter().any(|a| a.spread) || !named_ok || positional > m.params.len() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &construct,
+                "spread arguments, an unknown argument name or more arguments than parameters"
+                    .to_owned(),
+            );
+            return None;
+        }
+        let mut bound: Vec<Option<&php::Arg>> = Vec::new();
+        for (i, p) in m.params.iter().enumerate() {
+            let given = if i < positional {
+                Some(&args[i])
+            } else {
+                args[positional..]
+                    .iter()
+                    .find(|a| a.name.as_deref() == Some(p.php.as_str()))
+            };
+            if given.is_none() && p.default.is_none() {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &construct,
+                    format!("argument `${}` without a value or a default", p.php),
+                );
+                return None;
+            }
+            bound.push(given);
+        }
+        // Named arguments come after the positional ones (PHP forbids the other order), so
+        // binding in the parameters' order evaluates them in the order the call writes them
+        // unless the names are out of order; then their expressions must have no effects.
+        let named: Vec<usize> = bound
+            .iter()
+            .enumerate()
+            .skip(positional)
+            .filter_map(|(i, b)| b.map(|_| i))
+            .collect();
+        let written: Vec<usize> = args[positional..]
+            .iter()
+            .filter_map(|a| {
+                m.params
+                    .iter()
+                    .position(|p| Some(&p.php) == a.name.as_ref())
+            })
+            .collect();
+        if named != written
+            && args[positional..].iter().any(|a| {
+                !matches!(
+                    a.value,
+                    Expr::Var(_)
+                        | Expr::Str(_)
+                        | Expr::Int(_)
+                        | Expr::Float(_)
+                        | Expr::Bool(_)
+                        | Expr::Null
+                )
+            })
+        {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &construct,
+                "named arguments out of the parameters' order, with effects".to_owned(),
+            );
+            return None;
+        }
+        let mut out = Vec::new();
+        for (given, p) in bound.into_iter().zip(&m.params) {
+            let Some(a) = given else {
+                // The parameter's PHP default (a literal: the catalog has none otherwise, and
+                // the binding above stops at a parameter without a value or a default).
+                out.push(ServiceArg::Default(p.default.clone()?));
+                continue;
+            };
+            let (v, ty) = self.expr(line, &a.value)?;
+            let kind = match (&p.ty, &ty) {
+                (php_ir::Ty::Str, Ty::Str) => "str",
+                (php_ir::Ty::Int, Ty::Int) => "int",
+                (php_ir::Ty::Float, Ty::Float) => "float",
+                (php_ir::Ty::Bool, Ty::Bool) => "bool",
+                // An array: the value as `json_decode(.., true)` reads it.
+                (t, Ty::Json) if untyped(t) => "json",
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        &construct,
+                        format!("argument `${}` of type `{}`", p.php, p.shown),
+                    );
+                    return None;
+                }
+            };
+            out.push(ServiceArg::Value(Box::new(v), kind));
+        }
+        // An array of the app's objects (its docblock says so): kept as PHP holds it (v0.11).
+        let elem = if untyped(&m.ret) {
+            self.php_array_elem(&class, method)
+        } else {
+            None
+        };
+        let (returns, ty) = match &m.ret {
+            t if untyped(t) && elem.is_some() => ("php", Ty::Php(elem.clone())),
+            t if untyped(t) => ("json", Ty::Json),
+            php_ir::Ty::Str => ("str", Ty::Str),
+            php_ir::Ty::Int => ("int", Ty::Int),
+            php_ir::Ty::Float => ("float", Ty::Float),
+            php_ir::Ty::Bool => ("bool", Ty::Bool),
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &construct,
+                    format!("a result of type `{}`", m.ret_shown),
+                );
+                return None;
+            }
+        };
+        self.uses.services = true;
+        Some((
+            E::Service {
+                class: entry.class.clone(),
+                ctor: if entry.booted { "cognate_booted" } else { "new" },
+                method: m.rust.clone(),
+                args: out,
+                returns,
+            },
+            ty,
+        ))
+    }
+
+    /// `if (! $x) { <leaves> }` and `if (! $x || <cond on $x>) { <leaves> }` on an optional
+    /// variable: the value is unwrapped for the rest of the block.
+    fn narrowing(&mut self, line: u32, cond: &Expr, body: &[Stmt]) -> Option<Option<Vec<S>>> {
+        let (var, rest) = match cond {
+            Expr::Unary(UnOp::Not, x) => match &**x {
+                Expr::Var(v) => (v, None),
+                _ => return None,
+            },
+            Expr::Binary(BinOp::Or, l, r) => match &**l {
+                Expr::Unary(UnOp::Not, x) => match &**x {
+                    Expr::Var(v) => (v, Some(&**r)),
+                    _ => return None,
+                },
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let (inner, truthy_text) = match self.vars.get(var)? {
+            Ty::OptModel(m) => (Ty::Model(m.clone()), false),
+            Ty::Opt(t) if **t == Ty::Str => (Ty::Str, true),
+            Ty::Opt(t) if matches!(**t, Ty::Model(_)) => ((**t).clone(), false),
+            _ => return None,
+        };
+        let saved = self.vars.clone();
+        let otherwise = self.block(body);
+        self.vars = saved;
+        let Some(otherwise) = otherwise else {
+            return Some(None);
+        };
+        let value = E::Var(names::ident(var), self.vars[var].clone());
+        self.vars.insert(var.clone(), inner);
+        let mut out = vec![S::LetSome {
+            name: var.clone(),
+            value,
+            truthy_text,
+            otherwise: otherwise.clone(),
+            mutable: false,
+        }];
+        if let Some(rest) = rest {
+            let Some((c, ty)) = self.expr(line, rest) else {
+                return Some(None);
+            };
+            if ty != Ty::Bool {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "condition that isn't a boolean",
+                    "PHP truthiness of a non-boolean value".to_owned(),
+                );
+                return Some(None);
+            }
+            out.push(S::If {
+                branches: vec![(c, otherwise)],
+                otherwise: None,
+            });
+        }
+        Some(Some(out))
+    }
+
+    /// `abort_unless($x instanceof C, 404)` / `abort_if($x === null, 404)` on an optional value:
+    /// the value is unwrapped for the rest of the block, as `if (! $x) { abort(404); }` does.
+    fn abort_narrowing(&mut self, _line: u32, s: &Stmt) -> Option<Option<Vec<S>>> {
+        let Stmt::Expr(_, Expr::Call(name, args)) = s else {
+            return None;
+        };
+        if args.len() != 2 || !matches!(name.as_str(), "abort_unless" | "abort_if") {
+            return None;
+        }
+        let (var, ok) = match (name.as_str(), &args[0].value) {
+            ("abort_unless", Expr::Binary(BinOp::Instanceof, l, r)) => match (&**l, &**r) {
+                (Expr::Var(v), Expr::ClassName(c)) => (v, Some(c.trim_start_matches('\\'))),
+                _ => return None,
+            },
+            ("abort_if", Expr::Binary(BinOp::Identical, l, r)) if matches!(&**r, Expr::Null) => {
+                match &**l {
+                    Expr::Var(v) => (v, None),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        let Expr::Int(status) = &args[1].value else {
+            return None;
+        };
+        let inner = match self.vars.get(var)? {
+            Ty::Opt(t) => match (&**t, ok) {
+                (Ty::Obj(class, _), Some(c)) if class == c => (**t).clone(),
+                (t, None) => t.clone(),
+                _ => return None,
+            },
+            Ty::OptModel(m) if ok.is_none() => Ty::Model(m.clone()),
+            _ => return None,
+        };
+        let status = u16::try_from(*status).ok()?;
+        let value = E::Var(names::ident(var), self.vars[var].clone());
+        self.vars.insert(var.clone(), inner);
+        Some(Some(vec![S::LetSome {
+            name: var.clone(),
+            value,
+            truthy_text: false,
+            otherwise: vec![S::Abort(status)],
+            mutable: false,
+        }]))
+    }
+
+    /// `$model->forceFill([...])->save()` / `->saveQuietly()`.
+    fn update(&mut self, line: u32, e: &Expr) -> Option<Option<Vec<S>>> {
+        let Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } = e
+        else {
+            return None;
+        };
+        // Only `saveQuietly()`: a plain `save()` fires the model's events, and the app's
+        // observers and listeners aren't translated.
+        let quietly = match method.as_str() {
+            "saveQuietly" => true,
+            _ => return None,
+        };
+        let Expr::MethodCall {
+            object: target,
+            method: fill,
+            args: fill_args,
+            nullsafe: false,
+        } = &**object
+        else {
+            return None;
+        };
+        if fill != "forceFill" || !args.is_empty() || fill_args.len() != 1 {
+            return None;
+        }
+        let Expr::Var(var) = &**target else {
+            return None;
+        };
+        let Some(Ty::Model(model)) = self.vars.get(var).cloned() else {
+            return None;
+        };
+        let Some(Expr::Array(items)) = Expr::positional(fill_args, 0) else {
+            return None;
+        };
+        let columns = self.ctx.fields.get(&model).cloned().unwrap_or_default();
+        let mut fields = Vec::new();
+        for item in items {
+            let Some(Expr::Str(key)) = &item.key else {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "forceFill() with a computed key",
+                    String::new(),
+                );
+                return Some(None);
+            };
+            let field = names::ident(key);
+            let Some((_, ft, nullable)) = columns.iter().find(|(n, _, _)| *n == field) else {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "forceFill() of a column the model doesn't map",
+                    format!("`{model}::{key}`"),
+                );
+                return Some(None);
+            };
+            let value = match (&item.value, ft) {
+                (Expr::Call(n, a), FieldType::Timestamp | FieldType::DateTime)
+                    if n == "now" && a.is_empty() =>
+                {
+                    E::Now
+                }
+                (v, ft) => {
+                    let (x, ty) = self.expr(line, v)?;
+                    match field_ty(ft) {
+                        Some(t) if t == ty => {
+                            if *nullable {
+                                E::Some(Box::new(x))
+                            } else {
+                                x
+                            }
+                        }
+                        _ => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "forceFill() value of another type than its column",
+                                format!("`{model}::{key}`"),
+                            );
+                            return Some(None);
+                        }
+                    }
+                }
+            };
+            fields.push((field, value));
+        }
+        // `save()` touches `updated_at` with PHP's clock: the generated clock writes it, so
+        // laravel-rust's own (which a replay can't move) doesn't.
+        if columns.iter().any(|(n, ft, _)| {
+            n == "updated_at" && matches!(ft, FieldType::Timestamp | FieldType::DateTime)
+        }) && !fields.iter().any(|(f, _)| f == "updated_at")
+        {
+            fields.push(("updated_at".to_owned(), E::Now));
+        }
+        let keyed = columns.iter().any(|(n, _, _)| n == "id");
+        Some(Some(vec![S::Update {
+            var: var.clone(),
+            fields,
+            quietly,
+            model: keyed.then(|| model.clone()),
+        }]))
+    }
+}
+
+fn ends_in_return(stmts: &[S]) -> bool {
+    matches!(
+        stmts.last(),
+        Some(S::Return(_) | S::Abort(_) | S::AbortWith(..) | S::NotTranslated)
+    ) || leaves(stmts)
+}
+
+/// The report category of a stub: the first gap's family.
+fn category(gaps: &[Gap]) -> String {
+    let mut by: Vec<&Gap> = gaps.iter().collect();
+    by.sort_by_key(|g| match g.class {
+        GapClass::ThirdParty => 0,
+        GapClass::NoEquivalent => 1,
+        GapClass::Dynamic => 2,
+        GapClass::NotYet => 3,
+    });
+    match by.first() {
+        Some(g) => match g.class {
+            GapClass::ThirdParty => format!("third-party package: {}", g.construct),
+            GapClass::NoEquivalent => format!("no Laravel Rust 0.1.4 counterpart: {}", g.construct),
+            GapClass::Dynamic => format!("dynamic PHP: {}", g.construct),
+            GapClass::NotYet => format!("not translated yet: {}", g.construct),
+        },
+        None => "not translated yet".to_owned(),
+    }
+}
+
+impl T<'_, '_> {
+    fn gap(&mut self, line: u32, class: GapClass, construct: &str, evidence: String) {
+        self.gaps.push(Gap {
+            class,
+            construct: construct.to_owned(),
+            location: Some(format!("{}:{line}", self.ctx.file)),
+            evidence,
+            bridge: None,
+        });
+    }
+
+    /// Counts a translated statement's expressions. A block's own statements are counted when
+    /// `block` translates them, so `if` and `foreach` count only their head here.
+    fn credit_stmt(&mut self, s: &Stmt) {
+        let at = s as *const Stmt as usize;
+        if self.originals.contains(&at) && !self.credited.insert(at) {
+            return;
+        }
+        let mut n = 0;
+        match s {
+            Stmt::If { branches, .. } => {
+                for (cond, _) in branches {
+                    php::visit_expr(cond, &mut |_| n += 1);
+                }
+            }
+            Stmt::Foreach {
+                subject,
+                key,
+                value,
+                ..
+            } => {
+                php::visit_expr(subject, &mut |_| n += 1);
+                if let Some(k) = key {
+                    php::visit_expr(k, &mut |_| n += 1);
+                }
+                php::visit_expr(value, &mut |_| n += 1);
+            }
+            // `while` (and `for`, which the parser reads as one): its body is counted where
+            // `block` translates it, the condition here (v0.11; before, the body counted twice).
+            Stmt::While { cond, .. } => {
+                php::visit_expr(cond, &mut |_| n += 1);
+            }
+            // Its blocks are counted where they are translated; a `try` has no head.
+            Stmt::Try { .. } => {}
+            other => {
+                php::visit_stmt(other, &mut |_| n += 1);
+                n -= tx::closure_exprs(other);
+            }
+        }
+        self.counts.translated += n;
+    }
+
+    /// A statement. One with a call of a method that may start a tenant has it as its
+    /// whole value, so the targets can run the statements after it in the tenant.
+    fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        let calls = self.tenant_calls;
+        let out = self.stmt_rules(s)?;
+        // A rule that gave up after translating the call may have counted it once more: the
+        // statement's translation decides.
+        if self.tenant_calls == calls || (tenant_call_shape(&out) && walk::tenant_calls(&out) == 1)
+        {
+            return Some(out);
+        }
+        self.gap(
+            s.line(),
+            GapClass::NotYet,
+            app::TENANT_CALL_GAP,
+            "the call isn't the whole value of its statement (`$x = $this->m(..);`, `$this->m(..);`, `return $this->m(..);`)".to_owned(),
+        );
+        None
+    }
+
+    fn stmt_rules(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        // `break;` / `continue;` of a loop rendered as a Rust loop (v0.12): the same jump.
+        if self.jump_ok && matches!(s, Stmt::Break(_) | Stmt::Continue(_)) {
+            let w = if matches!(s, Stmt::Break(_)) {
+                worker::WorkerS::Break
+            } else {
+                worker::WorkerS::Continue
+            };
+            return Some(vec![S::Worker(Box::new(w))]);
+        }
+        // Another loop, a `try`: a jump inside is theirs, or a gap (their rules allow it).
+        let jump_ok = self.jump_ok;
+        if matches!(
+            s,
+            Stmt::Foreach { .. } | Stmt::While { .. } | Stmt::Try { .. }
+        ) {
+            self.jump_ok = false;
+        }
+        let out = self.stmt_jumps_kept(s);
+        self.jump_ok = jump_ok;
+        out
+    }
+
+    fn stmt_jumps_kept(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        let mark = self.gaps.len();
+        let mut out = self.stmt_inner(s);
+        if out.is_none() && self.ctx.services.and_then(|c| c.world.as_ref()).is_some() {
+            let native: Vec<Gap> = self.gaps.drain(mark..).collect();
+            out = self.island_stmt(s);
+            if out.is_none() {
+                self.restore_gaps(mark, native);
+            }
+        }
+        if out.is_some() && php_writes(s, &self.ctx.effectful_injected()) {
+            self.wrote = true;
+        }
+        out
+    }
+
+    fn stmt_inner(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        let line = s.line();
+        // A write to the PHP app's session: through the bridge, with the keys the code proves
+        // (`session_write`, `body_session.rs`).
+        if let Stmt::Expr(_, e) = s
+            && let Some(write) = session::session_write(e)
+        {
+            return self.session_write_stmt(line, e, &write);
+        }
+        // stancl/tenancy's `tenancy()->end()`.
+        if let Stmt::Expr(_, e) = s
+            && let Some(out) = self.tenancy_end_stmt(line, e)
+        {
+            return out;
+        }
+        // A package's API on a model, before the app's rules read it as an app method.
+        if let Stmt::Expr(_, e) = s
+            && let Some(out) = self.package_call(line, e)
+        {
+            return out;
+        }
+        // A command's output, the `File` facade (`body_worker.rs`), before the app's rules.
+        if let Some(out) = self.worker_stmt(s) {
+            return out;
+        }
+        if let Some(out) = self.http_stmt(s) {
+            return out;
+        }
+        if let Some(out) = self.app_stmt(s) {
+            return out;
+        }
+        if self.ctx.mode != Mode::Handler
+            && let Some(out) = self.unit_stmt(line, s)
+        {
+            return out;
+        }
+        if let Stmt::If {
+            branches,
+            otherwise: None,
+            ..
+        } = s
+            && branches.len() == 1
+            && php_leaves(&branches[0].1)
+            && let Some(out) = self.narrowing(line, &branches[0].0, &branches[0].1)
+        {
+            return out;
+        }
+        if let Some(out) = self.abort_narrowing(line, s) {
+            return out;
+        }
+        if let Stmt::Expr(_, e) = s
+            && let Some(out) = self.update(line, e)
+        {
+            return out;
+        }
+        match s {
+            Stmt::Return(_, Some(e)) => {
+                let v = self.response(line, e)?;
+                Some(vec![S::Return(v)])
+            }
+            Stmt::Return(_, None) => Some(vec![S::Return(E::NoContent)]),
+            Stmt::Expr(
+                _,
+                Expr::Assign {
+                    op: php::AssignOp::Assign,
+                    target,
+                    value,
+                },
+            ) => {
+                let Expr::Var(name) = &**target else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "assignment to a property or array element",
+                        "only `$var = ...` is translated so far".to_owned(),
+                    );
+                    return None;
+                };
+                let (v, ty) = self.expr(line, value)?;
+                // An eager load (`with()`) the value carries (v0.11): its relations are loaded.
+                self.loaded.remove(name);
+                if let Some(paths) = app::eager_paths(&v) {
+                    self.loaded.insert(name.clone(), paths);
+                }
+                // A model a query read keeps the table's column order (v0.12).
+                self.changes.read_rows.remove(name);
+                if changes::read_row(&v) {
+                    self.changes.read_rows.insert(name.clone());
+                }
+                if let Some(prev) = self.vars.get(name).cloned() {
+                    if prev != ty {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "variable that changes type",
+                            format!("`${name}`"),
+                        );
+                        return None;
+                    }
+                    return Some(vec![S::Assign {
+                        name: name.clone(),
+                        value: v,
+                    }]);
+                }
+                self.vars.insert(name.clone(), ty);
+                Some(vec![S::Let {
+                    name: name.clone(),
+                    value: v,
+                    mutable: self.reassigned(name),
+                }])
+            }
+            Stmt::Expr(_, Expr::Call(name, args)) if name == "abort" => {
+                let Some(Expr::Int(code)) = Expr::positional(args, 0) else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "abort() with a computed status",
+                        String::new(),
+                    );
+                    return None;
+                };
+                if args.len() == 2 {
+                    let (m, ty) = self.expr(line, Expr::positional(args, 1)?)?;
+                    if ty == Ty::Str {
+                        return Some(vec![S::AbortWith(*code as u16, m)]);
+                    }
+                }
+                if args.len() > 1 {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "abort() with a message or headers",
+                        String::new(),
+                    );
+                    return None;
+                }
+                Some(vec![S::Abort(*code as u16)])
+            }
+            Stmt::Expr(_, Expr::Call(name, args))
+                if name == "abort_if" || name == "abort_unless" =>
+            {
+                let (Some(cond), Some(Expr::Int(code)), 2) = (
+                    Expr::positional(args, 0),
+                    Expr::positional(args, 1),
+                    args.len(),
+                ) else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "abort_if() with a message or computed status",
+                        String::new(),
+                    );
+                    return None;
+                };
+                let (c, ty) = self.expr(line, cond)?;
+                if ty != Ty::Bool {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "condition that isn't a boolean",
+                        "PHP truthiness of a non-boolean value".to_owned(),
+                    );
+                    return None;
+                }
+                let c = if name == "abort_unless" {
+                    E::Not(Box::new(c))
+                } else {
+                    c
+                };
+                Some(vec![S::If {
+                    branches: vec![(c, vec![S::Abort(*code as u16)])],
+                    otherwise: None,
+                }])
+            }
+            Stmt::Expr(
+                _,
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    nullsafe: false,
+                },
+            ) if self.ctx.mode == Mode::Middleware
+                && method == "set"
+                && args.len() == 2
+                && matches!(&**object, Expr::Prop { object: r, name, nullsafe: false }
+                    if name == "attributes" && matches!(&**r, Expr::Var(v) if Some(v) == self.request_var.as_ref())) =>
+            {
+                let Some(Expr::Str(key)) = Expr::positional(args, 0) else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "request attribute with a computed name",
+                        String::new(),
+                    );
+                    return None;
+                };
+                let (v, ty) = self.expr(line, Expr::positional(args, 1)?)?;
+                Some(vec![S::SetAttribute(key.clone(), v, ty)])
+            }
+            Stmt::If {
+                branches,
+                otherwise,
+                ..
+            } => {
+                let mut out = Vec::new();
+                for (cond, body) in branches {
+                    let (c, ty) = self.expr(line, cond)?;
+                    if ty != Ty::Bool {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "condition that isn't a boolean",
+                            "PHP truthiness of a non-boolean value".to_owned(),
+                        );
+                        return None;
+                    }
+                    let saved = self.vars.clone();
+                    let saved_fields = self.narrowed_fields.clone();
+                    for (v, f) in field_null_checks(cond) {
+                        if matches!(self.vars.get(&v), Some(Ty::Model(_)))
+                            && only_reads_props(&v, body)
+                        {
+                            self.narrowed_fields.insert((v, f));
+                        }
+                    }
+                    let b = self.block(body);
+                    self.narrowed_fields = saved_fields;
+                    let b = b?;
+                    self.vars = saved;
+                    out.push((c, b));
+                }
+                let otherwise = match otherwise {
+                    Some(b) => {
+                        let saved = self.vars.clone();
+                        let b = self.block(b)?;
+                        self.vars = saved;
+                        Some(b)
+                    }
+                    None => None,
+                };
+                Some(vec![S::If {
+                    branches: out,
+                    otherwise,
+                }])
+            }
+            Stmt::Foreach {
+                subject,
+                key: None,
+                value: Expr::Var(var),
+                body,
+                ..
+            } => {
+                let (iter, ty) = self.expr(line, subject)?;
+                // Keyed models (a filtered collection): the models, in their order.
+                let (iter, ty) = match ty {
+                    Ty::KeyedModels(m) => (
+                        E::App(Box::new(app::AppE::ModelColl(Box::new(
+                            coll::CollOp::Values { list: iter },
+                        )))),
+                        Ty::Models(m),
+                    ),
+                    t => (iter, t),
+                };
+                let Ty::Models(m) = ty else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "foreach over something other than a model list",
+                        String::new(),
+                    );
+                    return None;
+                };
+                let saved = self.vars.clone();
+                self.vars.insert(var.clone(), Ty::Model(m));
+                // A Rust `for`: its body's `break` / `continue` are this loop's.
+                self.jump_ok = true;
+                let b = self.block(body);
+                self.vars = saved;
+                let b = b?;
+                // A list variable is read again after the loop: the loop takes a copy. PHP's
+                // models are shared objects, so a loop that writes them is a gap there.
+                let iter = match iter {
+                    E::Var(name, ty) => {
+                        if writes_var(&b, var) {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "foreach that writes the models of a list variable",
+                                format!("`${var}`: PHP's collection keeps the written objects"),
+                            );
+                            return None;
+                        }
+                        E::App(Box::new(app::AppE::Php {
+                            op: "cloned",
+                            args: vec![E::Var(name, ty)],
+                        }))
+                    }
+                    other => other,
+                };
+                Some(vec![S::ForEach {
+                    var: var.clone(),
+                    iter,
+                    body: b,
+                }])
+            }
+            Stmt::Expr(_, e) if set_locale_arg(e).is_some() => {
+                let arg = set_locale_arg(e)?;
+                let (v, ty) = self.expr(line, arg)?;
+                if ty != Ty::Str {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "setLocale() with a value that isn't text",
+                        String::new(),
+                    );
+                    return None;
+                }
+                self.uses_locale = true;
+                self.sets_locale = true;
+                Some(vec![S::SetLocale(v)])
+            }
+            Stmt::Unsupported(_, what) => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &format!("`{what}` statement"),
+                    String::new(),
+                );
+                None
+            }
+            Stmt::Expr(_, e) => {
+                let construct = self.describe(e);
+                let class = self.classify(e);
+                self.gap(line, class.0, &construct, class.1);
+                None
+            }
+            other => {
+                self.gap(line, GapClass::NotYet, &stmt_kind(other), String::new());
+                None
+            }
+        }
+    }
+
+    /// Statements that differ outside route handlers: returns, and a command's output.
+    /// `None` when the statement isn't one of them.
+    fn unit_stmt(&mut self, line: u32, s: &Stmt) -> Option<Option<Vec<S>>> {
+        match (self.ctx.mode, s) {
+            (Mode::Job, Stmt::Return(_, None)) => Some(Some(vec![S::ReturnUnit])),
+            (Mode::Middleware, Stmt::Return(_, Some(Expr::VarCall(f, args))))
+                if Some(f) == self.next_var.as_ref()
+                    && args.len() == 1
+                    && matches!(Expr::positional(args, 0), Some(Expr::Var(r)) if Some(r) == self.request_var.as_ref()) =>
+            {
+                Some(Some(vec![S::Next]))
+            }
+            // After `$next`, Laravel Rust's request is gone (`Next::run` takes it); PHP's is still
+            // there. Reading it isn't translated yet.
+            (Mode::Middleware, s)
+                if self.response_var.is_some()
+                    && self
+                        .request_var
+                        .as_ref()
+                        .is_some_and(|r| mentions_var(s, r)) =>
+            {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "the request after `$next`",
+                    "Laravel Rust's `Next::run` takes the request; reading it after `$next` isn't translated yet".to_owned(),
+                );
+                Some(None)
+            }
+            // `$response = $next($request);`
+            (
+                Mode::Middleware,
+                Stmt::Expr(
+                    _,
+                    Expr::Assign {
+                        op: php::AssignOp::Assign,
+                        target,
+                        value,
+                    },
+                ),
+            ) if matches!(&**target, Expr::Var(_))
+                && matches!(&**value, Expr::VarCall(f, args)
+                    if Some(f) == self.next_var.as_ref()
+                        && args.len() == 1
+                        && matches!(Expr::positional(args, 0), Some(Expr::Var(r)) if Some(r) == self.request_var.as_ref())) =>
+            {
+                let Expr::Var(name) = &**target else {
+                    return Some(None);
+                };
+                if self.response_var.is_some() || self.vars.contains_key(name) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "`$next` run twice, or into a variable already in use",
+                        String::new(),
+                    );
+                    return Some(None);
+                }
+                self.response_var = Some(name.clone());
+                self.vars.insert(name.clone(), Ty::Response);
+                Some(Some(vec![S::NextInto {
+                    var: name.clone(),
+                    mutable: false,
+                    kept: false,
+                }]))
+            }
+            // `$response->headers->set(..)` / `->remove(..)`.
+            (
+                Mode::Middleware,
+                Stmt::Expr(
+                    _,
+                    Expr::MethodCall {
+                        object,
+                        method,
+                        args,
+                        nullsafe: false,
+                    },
+                ),
+            ) if matches!(&**object, Expr::Prop { object: o, name, nullsafe: false }
+                    if name == "headers" && matches!(&**o, Expr::Var(v) if Some(v) == self.response_var.as_ref())) =>
+            {
+                let var = self.response_var.clone().unwrap_or_default();
+                let header = match Expr::positional(args, 0) {
+                    Some(Expr::Str(h))
+                        if args.iter().all(|a| a.name.is_none())
+                            && !h.is_empty()
+                            && h.bytes().all(|b| {
+                                b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b)
+                            }) =>
+                    {
+                        h.to_ascii_lowercase()
+                    }
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "a response header with a computed or invalid name",
+                            String::new(),
+                        );
+                        return Some(None);
+                    }
+                };
+                match (method.as_str(), args.len()) {
+                    ("remove", 1) => Some(Some(vec![S::RemoveHeader { var, name: header }])),
+                    ("set", 2 | 3) => {
+                        let replace = match Expr::positional(args, 2) {
+                            None => true,
+                            Some(e) => match bool_literal(e) {
+                                Some(b) => b,
+                                None => {
+                                    self.gap(
+                                        line,
+                                        GapClass::NotYet,
+                                        "$response->headers->set() with a computed `$replace`",
+                                        String::new(),
+                                    );
+                                    return Some(None);
+                                }
+                            },
+                        };
+                        let value_expr = Expr::positional(args, 1)?;
+                        let (value, ty) = self.expr(line, value_expr)?;
+                        if ty != Ty::Str {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "a response header set to something other than text",
+                                format!("{ty:?}"),
+                            );
+                            return Some(None);
+                        }
+                        Some(Some(vec![S::SetHeader {
+                            var,
+                            name: header,
+                            value,
+                            replace,
+                        }]))
+                    }
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            &format!("$response->headers->{method}()"),
+                            String::new(),
+                        );
+                        Some(None)
+                    }
+                }
+            }
+            (Mode::Middleware, Stmt::Return(_, Some(Expr::Var(v))))
+                if Some(v) == self.response_var.as_ref() =>
+            {
+                Some(Some(vec![S::ReturnNextResponse(v.clone())]))
+            }
+            (Mode::Middleware, Stmt::Return(..)) => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "middleware that answers with its own response",
+                    "only `return $next($request);` is translated so far".to_owned(),
+                );
+                Some(None)
+            }
+            (Mode::Command, Stmt::Return(_, e)) => {
+                // laravel-rust docs/console.md "Exit status": a command returns `u8`.
+                let code = match e {
+                    None => Some(0),
+                    Some(Expr::Int(n)) if (0..=255).contains(n) => Some(*n as u8),
+                    Some(Expr::ClassConst(_, c)) => match c.as_str() {
+                        "SUCCESS" => Some(0),
+                        "FAILURE" => Some(1),
+                        "INVALID" => Some(2),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                match code {
+                    Some(0) => Some(Some(vec![S::ReturnUnit])),
+                    Some(n) => Some(Some(vec![S::ReturnCode(n)])),
+                    None => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "command exit code computed at run time",
+                            String::new(),
+                        );
+                        Some(None)
+                    }
+                }
+            }
+            (Mode::Policy, Stmt::Return(_, Some(e))) => {
+                let Some((v, ty)) = self.expr(line, e) else {
+                    return Some(None);
+                };
+                if ty != Ty::Bool {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "policy return that isn't a boolean",
+                        "PHP truthiness, or a Response::deny()".to_owned(),
+                    );
+                    return Some(None);
+                }
+                Some(Some(vec![S::ReturnValue(v)]))
+            }
+            (
+                Mode::Command,
+                Stmt::Expr(
+                    _,
+                    Expr::MethodCall {
+                        object,
+                        method,
+                        args,
+                        ..
+                    },
+                ),
+            ) if php::is_this(object)
+                && matches!(
+                    method.as_str(),
+                    "info" | "line" | "comment" | "error" | "warn"
+                )
+                && args.len() == 1 =>
+            {
+                let Some((v, ty)) = self.expr(line, &args[0].value) else {
+                    return Some(None);
+                };
+                if !matches!(ty, Ty::Str | Ty::Int) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "command output of a non-scalar",
+                        String::new(),
+                    );
+                    return Some(None);
+                }
+                Some(Some(vec![S::ConsoleLine(match ty {
+                    Ty::Int => E::ToText(Box::new(v)),
+                    _ => v,
+                })]))
+            }
+            _ => None,
+        }
+    }
+
+    fn block(&mut self, body: &[Stmt]) -> Option<Vec<S>> {
+        self.scope_seq += 1;
+        self.scopes.push(self.scope_seq);
+        let out = self.block_inner(body);
+        self.scopes.pop();
+        out
+    }
+
+    fn block_inner(&mut self, body: &[Stmt]) -> Option<Vec<S>> {
+        let mut out = Vec::new();
+        let mut ok = true;
+        for (i, s) in body.iter().enumerate() {
+            // The tenant's rest may run in a closure: no loop jump crosses it.
+            let jump_ok = std::mem::replace(&mut self.jump_ok, false);
+            let rest = self.tenant_rest(s, &body[i + 1..]);
+            self.jump_ok = jump_ok;
+            if let Some(r) = rest {
+                match r {
+                    Some(v) if ok => {
+                        out.extend(v);
+                        return Some(out);
+                    }
+                    _ => return None,
+                }
+            }
+            // `$q = Model::query()->..;` used by one later chain: the chain in its place.
+            if let Some(rest) = self.query_var_inline(s, &body[i + 1..]) {
+                self.credit_stmt(s);
+                let r = self.block_inner(&rest);
+                return match r {
+                    Some(v) if ok => {
+                        out.extend(v);
+                        Some(out)
+                    }
+                    _ => None,
+                };
+            }
+            let before = self.counts.translated;
+            match self.stmt(s) {
+                Some(v) => {
+                    self.credit_stmt(s);
+                    if std::env::var_os("COGNATE_DEBUG_COUNTS").is_some() {
+                        let mut n = 0;
+                        php::visit_stmt(s, &mut |_| n += 1);
+                        let got = self.counts.translated - before;
+                        if got > n {
+                            eprintln!(
+                                "COGNATE-COUNT {}:{} credited {got} of {n}",
+                                self.ctx.file,
+                                s.line()
+                            );
+                        }
+                    }
+                    out.extend(v)
+                }
+                None => ok = false,
+            }
+        }
+        ok.then_some(out)
+    }
+
+    /// `$m->load(..)` as a value (and `$m->fresh()->loadMissing(..)`: `fresh()` loads no
+    /// relation, Laravel 13 `Model::fresh` with `with([])`, so nothing is loaded yet and it is
+    /// `load(..)`): the model with those relations loaded (`E::Load`), as PHP serializes them.
+    pub(super) fn load_value(
+        &mut self,
+        line: u32,
+        object: &Expr,
+        method: &str,
+        args: &[php::Arg],
+    ) -> Option<(E, Ty)> {
+        let (o, ty) = self.expr(line, object)?;
+        let (o, m) = match ty {
+            Ty::Model(m) => (o, m),
+            // `fresh()` of a row that is gone: PHP's `Error` on the call.
+            Ty::OptModel(m) => (
+                E::App(Box::new(app::AppE::Php {
+                    op: "must_some",
+                    args: vec![o, E::Str(method.to_owned())],
+                })),
+                m,
+            ),
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "load() on a non-model",
+                    String::new(),
+                );
+                return None;
+            }
+        };
+        let mut wanted = Vec::new();
+        for a in args {
+            match &a.value {
+                Expr::Str(r) => wanted.push(r.clone()),
+                Expr::Array(items)
+                    if items
+                        .iter()
+                        .all(|i| i.key.is_none() && matches!(i.value, Expr::Str(_))) =>
+                {
+                    wanted.extend(
+                        items
+                            .iter()
+                            .filter_map(|i| i.value.as_str().map(str::to_owned)),
+                    )
+                }
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "load() with constraints or computed names",
+                        String::new(),
+                    );
+                    return None;
+                }
+            }
+        }
+        let rels = self.ctx.relations.get(&m).cloned().unwrap_or_default();
+        let mut fields = Vec::new();
+        for n in wanted {
+            if n.contains('.') {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "nested eager loading",
+                    format!("`{n}`"),
+                );
+                return None;
+            }
+            match rels.get(&n) {
+                Some(f) => fields.push(f.clone()),
+                None => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "load() of a relation that wasn't generated",
+                        format!("`{m}::{n}`"),
+                    );
+                    return None;
+                }
+            }
+        }
+        Some((
+            E::Load {
+                model: m.clone(),
+                value: Box::new(o),
+                relations: fields,
+            },
+            Ty::Model(m),
+        ))
+    }
+
+    fn reassigned(&self, _name: &str) -> bool {
+        false
+    }
+
+    /// A value returned from a handler, as a response.
+    fn response(&mut self, line: u32, e: &Expr) -> Option<E> {
+        match e {
+            Expr::Call(name, args) if name == "response" => match args.len() {
+                0 => {
+                    self.gap(line, GapClass::NotYet, "response() factory", String::new());
+                    None
+                }
+                _ => {
+                    let (Some(body), status) =
+                        (Expr::positional(args, 0), Expr::positional(args, 1))
+                    else {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "response() with named arguments",
+                            String::new(),
+                        );
+                        return None;
+                    };
+                    let status = self.status(line, status)?;
+                    let (v, ty) = self.expr(line, body)?;
+                    Some(match ty {
+                        Ty::Str => E::Text {
+                            value: Box::new(v),
+                            status,
+                        },
+                        _ => E::JsonResponse {
+                            value: Box::new(self.json(v, &ty)),
+                            status,
+                        },
+                    })
+                }
+            },
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                ..
+            } if matches!(&**object, Expr::Call(n, a) if n == "response" && a.is_empty()) => {
+                match method.as_str() {
+                    "json" => {
+                        let (Some(body), status) =
+                            (Expr::positional(args, 0), Expr::positional(args, 1))
+                        else {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "response()->json() without a body",
+                                String::new(),
+                            );
+                            return None;
+                        };
+                        if args.len() > 2 {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "response()->json() with headers or options",
+                                String::new(),
+                            );
+                            return None;
+                        }
+                        let status = self.status(line, status)?;
+                        let (v, ty) = self.expr(line, body)?;
+                        Some(E::JsonResponse {
+                            value: Box::new(self.json(v, &ty)),
+                            status,
+                        })
+                    }
+                    "noContent" if args.is_empty() => Some(E::NoContent),
+                    other => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            &format!("response()->{other}()"),
+                            String::new(),
+                        );
+                        None
+                    }
+                }
+            }
+            Expr::Call(name, args) if name == "redirect" || name == "to_route" => {
+                self.redirect(line, e, name, args)
+            }
+            Expr::MethodCall { object, .. } if matches!(&**object, Expr::Call(n, _) if n == "redirect") => {
+                self.redirect_chain(line, e)
+            }
+            Expr::Call(name, args) if name == "view" => self.view(line, args),
+            Expr::Call(name, _) if name == "abort" => {
+                self.gap(line, GapClass::NotYet, "abort() as a value", String::new());
+                None
+            }
+            other => {
+                let (v, ty) = self.expr(line, other)?;
+                Some(match ty {
+                    Ty::Response => v,
+                    Ty::Str => E::Text {
+                        value: Box::new(v),
+                        status: 200,
+                    },
+                    Ty::Null => E::Text {
+                        value: Box::new(E::Str(String::new())),
+                        status: 200,
+                    },
+                    _ => E::JsonResponse {
+                        value: Box::new(self.json(v, &ty)),
+                        status: 200,
+                    },
+                })
+            }
+        }
+    }
+
+    /// `view('name', [...])`: the converted view, with the relations it reads loaded first
+    /// (Laravel Rust panics on a relation that isn't loaded; Blade loads it lazily).
+    fn view(&mut self, line: u32, args: &[php::Arg]) -> Option<E> {
+        let Some(Expr::Str(name)) = Expr::positional(args, 0) else {
+            return self.computed_view(line, args);
+        };
+        if args.len() > 2 {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view() with merge data",
+                String::new(),
+            );
+            return None;
+        }
+        let Some(views) = self.ctx.views else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "Blade view",
+                "no app directory to read views from".to_owned(),
+            );
+            return None;
+        };
+        let entry = match views.load(name) {
+            Ok(e) => e,
+            Err(mut g) => {
+                g.location = Some(format!("{}:{line}", self.ctx.file));
+                self.gaps.push(g);
+                return None;
+            }
+        };
+        let mut data = Vec::new();
+        let mut ok = entry.gaps.is_empty();
+        self.gaps.extend(entry.gaps.iter().cloned());
+        match Expr::positional(args, 1) {
+            None => {}
+            Some(Expr::Array(items))
+                if items
+                    .iter()
+                    .all(|i| matches!(i.key, Some(Expr::Str(_))) && !i.spread) =>
+            {
+                for i in items {
+                    let Some(Expr::Str(k)) = &i.key else {
+                        return None;
+                    };
+                    let Some((v, ty)) = self.expr(line, &i.value) else {
+                        ok = false;
+                        continue;
+                    };
+                    // The relations the view reads on this value.
+                    let v = match &ty {
+                        Ty::Model(m) => {
+                            let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
+                            let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
+                            let mut load = Vec::new();
+                            for (var, prop) in &entry.reads {
+                                if var != k
+                                    || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                {
+                                    continue;
+                                }
+                                match rels.get(prop) {
+                                    Some(f) => {
+                                        if !load.contains(f) {
+                                            load.push(f.clone());
+                                        }
+                                    }
+                                    None => {
+                                        self.gap(
+                                            line,
+                                            GapClass::NotYet,
+                                            "view reads a model attribute that isn't a field or a generated relation",
+                                            format!("`${k}->{prop}` in {}", entry.source),
+                                        );
+                                        ok = false;
+                                    }
+                                }
+                            }
+                            if load.is_empty() {
+                                v
+                            } else {
+                                E::Load {
+                                    model: m.clone(),
+                                    value: Box::new(v),
+                                    relations: load,
+                                }
+                            }
+                        }
+                        _ => self.json(v, &ty),
+                    };
+                    data.push((k.clone(), v));
+                }
+            }
+            Some(_) => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "view() data that isn't an array literal",
+                    String::new(),
+                );
+                return None;
+            }
+        }
+        if entry.uses_locale {
+            // The view's `php_trans()` and `php_locale()` read the locale from its data.
+            self.uses_locale = true;
+            data.push((VIEW_LOCALE.to_owned(), E::Locale));
+        }
+        // The model methods the view calls (generators v0.12).
+        let calls = if entry.calls.is_empty() {
+            Vec::new()
+        } else {
+            match self.view_calls(line, &entry.calls, Expr::positional(args, 1)) {
+                Some(c) => c,
+                None => {
+                    ok = false;
+                    Vec::new()
+                }
+            }
+        };
+        ok.then(|| E::View {
+            name: name.clone(),
+            data,
+            calls,
+            vite: entry.uses_vite,
+        })
+    }
+
+    /// `view($name, [..])` with a name computed at run time (v0.11). The candidates are the
+    /// app's views (its `resources/views` and its own namespaces, `view_ns.rs`) whose names the
+    /// expression's literal start and end allow (`$style->kind.'::page'` allows `*::page`, through
+    /// the one `return` of the app's method that builds it); each is converted, and the data is
+    /// translated once for all of them (their relation reads loaded, as each view needs).
+    fn computed_view(&mut self, line: u32, args: &[php::Arg]) -> Option<E> {
+        let gap = |t: &mut Self, construct: &str, why: String| {
+            t.gap(line, GapClass::NotYet, construct, why);
+        };
+        let Some(name_expr) = Expr::positional(args, 0) else {
+            gap(self, "view() without a name", String::new());
+            return None;
+        };
+        if args.len() > 2 || args.iter().any(|a| a.name.is_some() || a.spread) {
+            gap(
+                self,
+                "view() with merge data or named arguments",
+                String::new(),
+            );
+            return None;
+        }
+        let Some(views) = self.ctx.views else {
+            gap(
+                self,
+                "Blade view",
+                "no app directory to read views from".to_owned(),
+            );
+            return None;
+        };
+        let (name, nt) = self.expr(line, name_expr)?;
+        if nt != Ty::Str {
+            gap(
+                self,
+                "view() with a computed name that isn't text",
+                format!("{nt:?}"),
+            );
+            return None;
+        }
+        // The name's values, when the code shows a finite set (generators v0.12): exactly those
+        // views. A value the app has no view for falls to PHP's "not found" error, unless its
+        // namespace is a package's (then it isn't translated).
+        let app_names = views.names();
+        let namespaces = views.namespace_names();
+        let mut untranslated = Vec::new();
+        let why: Option<String>;
+        let candidates: Vec<String> = match self.text_values(name_expr) {
+            Some((values, evidence)) => {
+                why = Some(format!(
+                    "view names: {}; {}",
+                    values.join(", "),
+                    evidence.join("; ")
+                ));
+                for v in &values {
+                    if !app_names.contains(v)
+                        && v.split_once("::")
+                            .is_some_and(|(ns, _)| !namespaces.iter().any(|n| n == ns))
+                        && !untranslated.contains(v)
+                    {
+                        untranslated.push(v.clone());
+                    }
+                }
+                values
+                    .into_iter()
+                    .filter(|v| app_names.contains(v))
+                    .collect()
+            }
+            None => {
+                let (prefix, suffix) = self.text_shape(name_expr, 0);
+                let candidates: Vec<String> = app_names
+                    .into_iter()
+                    .filter(|n| {
+                        n.len() >= prefix.len() + suffix.len()
+                            && n.starts_with(&prefix)
+                            && n.ends_with(&suffix)
+                    })
+                    .collect();
+                if candidates.is_empty() {
+                    gap(
+                        self,
+                        "view() with a computed name no view of the app matches",
+                        format!("`{prefix}*{suffix}`"),
+                    );
+                    return None;
+                }
+                why = Some(format!(
+                    "view names: the app's views the name's literal start and end allow (`{prefix}*{suffix}`)"
+                ));
+                candidates
+            }
+        };
+        let mut converted = Vec::new();
+        let mut entries = Vec::new();
+        let mut reads = std::collections::BTreeSet::new();
+        let mut uses_locale = false;
+        for c in &candidates {
+            match views.load(c) {
+                Ok(entry) if entry.gaps.is_empty() => {
+                    reads.extend(entry.reads.iter().cloned());
+                    uses_locale |= entry.uses_locale;
+                    converted.push(c.clone());
+                    entries.push((c.clone(), entry.calls, entry.uses_vite));
+                }
+                Ok(entry) => {
+                    // A path of the body that answers 501 at run time, with its gaps.
+                    for g in entry.gaps {
+                        if !self.runtime_gaps.contains(&g) {
+                            self.runtime_gaps.push(g);
+                        }
+                    }
+                    untranslated.push(c.clone());
+                }
+                Err(g) => {
+                    if !self.runtime_gaps.contains(&g) {
+                        self.runtime_gaps.push(g);
+                    }
+                    untranslated.push(c.clone());
+                }
+            }
+        }
+        if converted.is_empty() {
+            gap(
+                self,
+                "view() with a computed name none of whose views converts",
+                if candidates.is_empty() {
+                    why.clone().unwrap_or_default()
+                } else {
+                    candidates.join(", ")
+                },
+            );
+            return None;
+        }
+        let mut data = Vec::new();
+        let mut ok = true;
+        match Expr::positional(args, 1) {
+            None => {}
+            Some(Expr::Array(items))
+                if items
+                    .iter()
+                    .all(|i| matches!(i.key, Some(Expr::Str(_))) && !i.spread) =>
+            {
+                for i in items {
+                    let Some(Expr::Str(k)) = &i.key else {
+                        return None;
+                    };
+                    let Some((v, ty)) = self.expr(line, &i.value) else {
+                        ok = false;
+                        continue;
+                    };
+                    let v = match &ty {
+                        Ty::Model(m) => {
+                            let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
+                            let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
+                            let mut load = Vec::new();
+                            for (var, prop) in &reads {
+                                if var != k
+                                    || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
+                                {
+                                    continue;
+                                }
+                                match rels.get(prop) {
+                                    Some(f) => {
+                                        if !load.contains(f) {
+                                            load.push(f.clone());
+                                        }
+                                    }
+                                    None => {
+                                        self.gap(
+                                            line,
+                                            GapClass::NotYet,
+                                            "view reads a model attribute that isn't a field or a generated relation",
+                                            format!("`${k}->{prop}`"),
+                                        );
+                                        ok = false;
+                                    }
+                                }
+                            }
+                            if load.is_empty() {
+                                v
+                            } else {
+                                E::Load {
+                                    model: m.clone(),
+                                    value: Box::new(v),
+                                    relations: load,
+                                }
+                            }
+                        }
+                        _ => self.json(v, &ty),
+                    };
+                    data.push((k.clone(), v));
+                }
+            }
+            Some(_) => {
+                gap(
+                    self,
+                    "view() data that isn't an array literal",
+                    String::new(),
+                );
+                return None;
+            }
+        }
+        if uses_locale {
+            self.uses_locale = true;
+            data.push((VIEW_LOCALE.to_owned(), E::Locale));
+        }
+        // The model methods each view calls (generators v0.12); a view whose calls can't be
+        // computed answers 501 with their gaps.
+        let mut calls = Vec::new();
+        for (view, view_calls, vite) in entries {
+            if view_calls.is_empty() {
+                if vite {
+                    // Rendered through `crate::views::render` (Laravel's Vite exceptions).
+                    calls.push((view, Vec::new()));
+                }
+                continue;
+            }
+            let mark = self.gaps.len();
+            match self.view_calls(line, &view_calls, Expr::positional(args, 1)) {
+                Some(c) => calls.push((view, c)),
+                None => {
+                    self.gaps_to_runtime(mark);
+                    converted.retain(|v| *v != view);
+                    untranslated.push(view);
+                }
+            }
+        }
+        if converted.is_empty() {
+            gap(
+                self,
+                "view() with a computed name none of whose views converts",
+                candidates.join(", "),
+            );
+            return None;
+        }
+        ok.then(|| E::ViewComputed {
+            name: Box::new(name),
+            views: converted,
+            untranslated,
+            namespaces,
+            data,
+            calls,
+            why,
+        })
+    }
+
+    /// The literal start and end of a text the expression builds (`'a.'.$x` starts with `a.`,
+    /// `$x.'::host'` ends with `::host`); an app method's or a value object's one `return` is
+    /// followed (`$style->view()`).
+    fn text_shape(&self, e: &Expr, depth: usize) -> (String, String) {
+        if depth > 6 {
+            return (String::new(), String::new());
+        }
+        match e {
+            Expr::Str(s) => (s.clone(), s.clone()),
+            Expr::Binary(BinOp::Concat, l, r) => {
+                let (lp, ls) = self.text_shape(l, depth + 1);
+                let (rp, rs) = self.text_shape(r, depth + 1);
+                let exact_l = matches!(&**l, Expr::Str(_));
+                let exact_r = matches!(&**r, Expr::Str(_));
+                let prefix = if exact_l { format!("{lp}{rp}") } else { lp };
+                let suffix = if exact_r { format!("{ls}{rs}") } else { rs };
+                (prefix, suffix)
+            }
+            Expr::Interp(parts) => {
+                let mut prefix = String::new();
+                for p in parts {
+                    match p {
+                        Expr::Str(s) => prefix.push_str(s),
+                        _ => break,
+                    }
+                }
+                let mut suffix = String::new();
+                for p in parts.iter().rev() {
+                    match p {
+                        Expr::Str(s) => suffix.insert_str(0, s),
+                        _ => break,
+                    }
+                }
+                (prefix, suffix)
+            }
+            Expr::MethodCall { object, method, .. } => {
+                let class = match &**object {
+                    Expr::Var(v) => match self.vars.get(v) {
+                        Some(Ty::Obj(c, _)) => Some(c.clone()),
+                        _ => None,
+                    },
+                    o if php::is_this(o) => self.ctx.class.clone(),
+                    _ => None,
+                };
+                let Some(class) = class else {
+                    return (String::new(), String::new());
+                };
+                let Some(app) = self.ctx.app else {
+                    return (String::new(), String::new());
+                };
+                let Some((_, parsed)) = app.facts.class(&class) else {
+                    return (String::new(), String::new());
+                };
+                let Some(m) = parsed.class(&class).and_then(|c| c.method(method)) else {
+                    return (String::new(), String::new());
+                };
+                match m.body.as_slice() {
+                    [Stmt::Return(_, Some(r))] => self.text_shape(r, depth + 1),
+                    _ => (String::new(), String::new()),
+                }
+            }
+            _ => (String::new(), String::new()),
+        }
+    }
+
+    fn status(&mut self, line: u32, e: Option<&Expr>) -> Option<u16> {
+        match e {
+            None => Some(200),
+            Some(Expr::Int(i)) if (100..600).contains(i) => Some(*i as u16),
+            Some(_) => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "computed response status",
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    fn redirect(&mut self, line: u32, e: &Expr, name: &str, args: &[php::Arg]) -> Option<E> {
+        if name == "to_route" {
+            return self.route_redirect(line, args);
+        }
+        if args.is_empty() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "redirect() without a destination",
+                self.describe(e),
+            );
+            return None;
+        }
+        let to = Expr::positional(args, 0);
+        let status = self.status(line, Expr::positional(args, 1))?;
+        let status = if args.len() > 1 { status } else { 302 };
+        match to {
+            Some(dest) if args.len() <= 2 => {
+                let to = self.destination(line, dest)?;
+                Some(E::Redirect {
+                    to: Box::new(to),
+                    status,
+                })
+            }
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "redirect() with headers or named arguments",
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    /// A redirect destination: text, literal or computed.
+    fn destination(&mut self, line: u32, dest: &Expr) -> Option<E> {
+        let (to, ty) = self.expr(line, dest)?;
+        if ty != Ty::Str {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "redirect to a destination that isn't text",
+                String::new(),
+            );
+            return None;
+        }
+        Some(to)
+    }
+
+    fn redirect_chain(&mut self, line: u32, e: &Expr) -> Option<E> {
+        let Expr::MethodCall { method, args, .. } = e else {
+            return None;
+        };
+        match method.as_str() {
+            "to" | "away" => match (Expr::positional(args, 0), args.len()) {
+                (Some(dest), 1) => {
+                    let to = self.destination(line, dest)?;
+                    // `away()` (Laravel 13 `Redirector::away`) answers with the path as given; `to()`
+                    // makes it absolute (`UrlGenerator::to`).
+                    let to = if method.as_str() == "away" {
+                        E::Func("redirect_away".to_owned(), vec![to])
+                    } else {
+                        to
+                    };
+                    Some(E::Redirect {
+                        to: Box::new(to),
+                        status: 302,
+                    })
+                }
+                (Some(dest), 2) => {
+                    let status = self.status(line, Expr::positional(args, 1))?;
+                    let to = self.destination(line, dest)?;
+                    let to = if method.as_str() == "away" {
+                        E::Func("redirect_away".to_owned(), vec![to])
+                    } else {
+                        to
+                    };
+                    Some(E::Redirect {
+                        to: Box::new(to),
+                        status,
+                    })
+                }
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "redirect()->to() with headers or named arguments",
+                        String::new(),
+                    );
+                    None
+                }
+            },
+            "route" => self.route_redirect(line, args),
+            other => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &format!("redirect()->{other}()"),
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    fn route_redirect(&mut self, line: u32, args: &[php::Arg]) -> Option<E> {
+        if let (Some(Expr::Str(name)), 2, Some(params)) = (
+            Expr::positional(args, 0),
+            args.len(),
+            Expr::positional(args, 1),
+        ) {
+            let Some(uri) = self.ctx.route_names.get(name).cloned() else {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "redirect to an unknown route name",
+                    format!("`{name}`"),
+                );
+                return None;
+            };
+            let to = self.route_path(line, name, &uri, params)?;
+            return Some(E::Redirect {
+                to: Box::new(to),
+                status: 302,
+            });
+        }
+        match (Expr::positional(args, 0), args.len()) {
+            (Some(Expr::Str(name)), 1) => match self.ctx.route_names.get(name) {
+                Some(uri) if !uri.contains('{') => Some(E::Redirect {
+                    to: Box::new(E::Str(uri.clone())),
+                    status: 302,
+                }),
+                Some(_) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "redirect to a named route with parameters",
+                        format!("`{name}`"),
+                    );
+                    None
+                }
+                None => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "redirect to an unknown route name",
+                        format!("`{name}`"),
+                    );
+                    None
+                }
+            },
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "redirect to a named route with parameters",
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    /// The path of a named route with parameters, as Laravel's `RouteUrlGenerator` writes it:
+    /// each `{name}` (or `{name?}`) takes the named value, or the next positional one; a value is
+    /// `rawurlencode`d with the characters the generator keeps (`$dontEncode`: `/ @ : ; , = + ! *
+    /// | ? & # %`); a model gives its key; a missing optional segment goes with its slash.
+    /// Values left over (PHP's query string) and a missing required one (PHP's
+    /// `UrlGenerationException`) are gaps, and so is a path with characters PHP would encode.
+    fn route_path(&mut self, line: u32, name: &str, uri: &str, params: &Expr) -> Option<E> {
+        let mut named: Vec<(String, Expr)> = Vec::new();
+        let mut positional: Vec<Expr> = Vec::new();
+        match params {
+            Expr::Array(items) => {
+                for it in items {
+                    match (&it.key, it.spread) {
+                        (Some(Expr::Str(k)), false) => named.push((k.clone(), it.value.clone())),
+                        (None, false) => positional.push(it.value.clone()),
+                        _ => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "route() parameters with computed keys or a spread",
+                                format!("`{name}`"),
+                            );
+                            return None;
+                        }
+                    }
+                }
+            }
+            other => positional.push(other.clone()),
+        }
+        let path = uri.trim_matches('/');
+        let mut parts: Vec<E> = Vec::new();
+        let mut literal = String::new();
+        let mut positional = positional.into_iter();
+        for segment in path.split('/') {
+            let placeholder = segment
+                .strip_prefix('{')
+                .and_then(|s| s.strip_suffix('}'))
+                .map(|p| (p.trim_end_matches('?'), p.ends_with('?')));
+            let Some((param, optional)) = placeholder else {
+                if segment.contains(['{', '}'])
+                    || !segment
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b))
+                {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "route() of a path PHP would encode or with a parameter inside a segment",
+                        format!("`{name}`: `{uri}`"),
+                    );
+                    return None;
+                }
+                literal.push('/');
+                literal.push_str(segment);
+                continue;
+            };
+            let value = match named.iter().position(|(k, _)| k == param) {
+                Some(at) => Some(named.remove(at).1),
+                None => positional.next(),
+            };
+            let Some(value) = value else {
+                if optional {
+                    continue;
+                }
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "route() without a required parameter (PHP's UrlGenerationException)",
+                    format!("`{name}`: `{{{param}}}`"),
+                );
+                return None;
+            };
+            let (v, ty) = self.expr(line, &value)?;
+            let text = match ty {
+                Ty::Str => v,
+                Ty::Int => E::ToText(Box::new(v)),
+                Ty::Model(ref s) => {
+                    let key = self
+                        .ctx
+                        .fields
+                        .get(s)
+                        .and_then(|f| f.iter().find(|(n, _, _)| n == "id"))
+                        .and_then(|(_, ft, _)| field_ty(ft));
+                    match key {
+                        Some(Ty::Int) => {
+                            E::ToText(Box::new(E::Field(Box::new(v), "id".to_owned(), Ty::Int)))
+                        }
+                        Some(Ty::Str) => E::Field(Box::new(v), "id".to_owned(), Ty::Str),
+                        _ => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "route() with a model whose route key isn't an `id` column",
+                                format!("`{name}`"),
+                            );
+                            return None;
+                        }
+                    }
+                }
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "route() parameter that isn't text, an integer or a model",
+                        format!("`{name}`: `{{{param}}}`"),
+                    );
+                    return None;
+                }
+            };
+            literal.push('/');
+            parts.push(E::Str(std::mem::take(&mut literal)));
+            parts.push(E::Func("route_param".to_owned(), vec![text]));
+        }
+        if !named.is_empty() || positional.next().is_some() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "route() with parameters the path doesn't name (PHP's query string)",
+                format!("`{name}`"),
+            );
+            return None;
+        }
+        if parts.is_empty() {
+            return Some(E::Str(if literal.is_empty() {
+                "/".to_owned()
+            } else {
+                literal
+            }));
+        }
+        if !literal.is_empty() {
+            parts.push(E::Str(literal));
+        }
+        Some(E::Format(parts))
+    }
+
+    /// A value as JSON for a response body.
+    fn json(&self, v: E, ty: &Ty) -> E {
+        match (ty, &v) {
+            (_, E::JsonObject(_) | E::JsonArray(_)) => v,
+            (Ty::Json, _) => v,
+            _ => E::ToJson(Box::new(v)),
+        }
+    }
+
+    /// An expression: by the body rules, or as an island when they leave a gap.
+    fn expr(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let mark = self.gaps.len();
+        if let Some(x) = self.expr_native(line, e) {
+            return Some(x);
+        }
+        // Islands need the services rules (an app with services).
+        self.ctx.services.and_then(|c| c.world.as_ref())?;
+        let native: Vec<Gap> = self.gaps.drain(mark..).collect();
+        match self.island_expr(line, e) {
+            Some(x) => Some(x),
+            None => {
+                self.restore_gaps(mark, native);
+                None
+            }
+        }
+    }
+
+    fn expr_native(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        // The paths helpers, the `File` facade, a command's arguments (`body_worker.rs`) and
+        // Laravel's `Http` client (`body_http.rs`).
+        if let Some(out) = self.worker_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.http_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.tx_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.exc_expr(line, e) {
+            return out;
+        }
+        // Carbon on a point in time (v0.12, `body_carbon.rs`), before the collection rules
+        // read the chain.
+        if let Some(out) = self.carbon_expr(line, e) {
+            return out;
+        }
+        // `$this->list` of a property with a literal default nothing writes (v0.12).
+        if let Some(out) = self.seed_expr(line, e) {
+            return out;
+        }
+        // `random()`, `groupBy()`, `sortBy()`, a package model's write (v0.11,
+        // `body_console.rs`), before the collection rules read the chain.
+        if self.ctx.app.is_some()
+            && let Some(out) = self.console_expr(line, e)
+        {
+            return out;
+        }
+        if let Some(out) = self.coll_expr(line, e) {
+            return out;
+        }
+        if let Some(out) = self.coll_chain(line, e) {
+            return out;
+        }
+        if let Some(out) = self.model_method(line, e) {
+            return out;
+        }
+        if let Some(out) = self.app_expr(line, e) {
+            return out;
+        }
+        match e {
+            Expr::Str(s) => Some((E::Str(s.clone()), Ty::Str)),
+            Expr::Int(i) => Some((E::Int(*i), Ty::Int)),
+            Expr::Float(f) => Some((E::Float(*f), Ty::Float)),
+            Expr::Bool(b) => Some((E::Bool(*b), Ty::Bool)),
+            Expr::Null => Some((E::Null, Ty::Null)),
+            Expr::Call(name, args)
+                if matches!(name.as_str(), "__" | "trans" | "trans_choice") && !args.is_empty() =>
+            {
+                self.trans(line, name, args)
+            }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if is_app(object) && LOCALE_METHODS.contains(&method.as_str()) => {
+                self.locale_call(line, method, args)
+            }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if is_app_facade(class) && LOCALE_METHODS.contains(&method.as_str()) => {
+                self.locale_call(line, method, args)
+            }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if matches!(&**object, Expr::Var(v) if Some(v) == self.request_var.as_ref()) => {
+                self.request_call(line, method, args)
+            }
+            Expr::Ternary {
+                cond,
+                then: None,
+                otherwise,
+            } => {
+                let (a, at) = self.expr(line, cond)?;
+                let (b, bt) = self.expr(line, otherwise)?;
+                let text =
+                    |t: &Ty| matches!(t, Ty::Str) || matches!(t, Ty::Opt(x) if **x == Ty::Str);
+                if !text(&at) || !text(&bt) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "`?:` on something other than text",
+                        "PHP truthiness".to_owned(),
+                    );
+                    return None;
+                }
+                let a = match at {
+                    Ty::Str => E::Some(Box::new(a)),
+                    _ => a,
+                };
+                Some((E::Elvis(Box::new(a), Box::new(b), bt.clone()), bt))
+            }
+            Expr::Call(name, args)
+                if name == "hash"
+                    && args.len() == 2
+                    && matches!(Expr::positional(args, 0), Some(Expr::Str(a)) if a == "sha256") =>
+            {
+                let (x, ty) = self.expr(line, Expr::positional(args, 1)?)?;
+                if ty != Ty::Str {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "hash() of something other than text",
+                        String::new(),
+                    );
+                    return None;
+                }
+                self.uses.sha256 = true;
+                Some((E::Sha256(Box::new(x)), Ty::Str))
+            }
+            Expr::Binary(op @ (BinOp::Identical | BinOp::NotIdentical), l, r)
+                if matches!(&**r, Expr::Null) || matches!(&**l, Expr::Null) =>
+            {
+                let other = if matches!(&**r, Expr::Null) { l } else { r };
+                let is_null = *op == BinOp::Identical;
+                if let Expr::Prop {
+                    object,
+                    name,
+                    nullsafe: false,
+                } = &**other
+                {
+                    let (o, ty) = self.expr(line, object)?;
+                    if let Ty::Model(m) = &ty {
+                        let field = names::ident(name);
+                        if self.ctx.fields.get(m).is_some_and(|f| {
+                            f.iter().any(|(n, _, nullable)| *n == field && *nullable)
+                        }) {
+                            return Some((
+                                E::FieldIsNull {
+                                    object: Box::new(o),
+                                    field,
+                                    is_null,
+                                },
+                                Ty::Bool,
+                            ));
+                        }
+                    }
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "null check of something that can't be null",
+                        format!("`->{name}`"),
+                    );
+                    return None;
+                }
+                let (v, ty) = self.expr(line, other)?;
+                if !matches!(ty, Ty::Opt(_) | Ty::OptModel(_)) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "null check of something that can't be null",
+                        String::new(),
+                    );
+                    return None;
+                }
+                Some((E::IsNull(Box::new(v), is_null), Ty::Bool))
+            }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if method == "find"
+                && args.len() == 1
+                && matches!(&**object, Expr::StaticCall { method: on, args: a, class } if on == "on" && a.len() == 1 && self.ctx.structs.contains_key(class)) =>
+            {
+                let Expr::StaticCall {
+                    class,
+                    args: on_args,
+                    ..
+                } = &**object
+                else {
+                    return None;
+                };
+                let Some(Expr::Str(connection)) = Expr::positional(on_args, 0) else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "Model::on() with a computed connection",
+                        String::new(),
+                    );
+                    return None;
+                };
+                let model = self.ctx.structs[class].clone();
+                let (key, key_ty) = self.expr(line, Expr::positional(args, 0)?)?;
+                let find = if key_ty == Ty::Json {
+                    let int = self.ctx.fields.get(&model).is_some_and(|f| {
+                        f.iter().any(|(n, ft, _)| {
+                            n == "id" && matches!(ft, FieldType::I64 | FieldType::I32)
+                        })
+                    });
+                    E::FindJson {
+                        model: model.clone(),
+                        key: Box::new(key),
+                        int,
+                    }
+                } else {
+                    E::Find {
+                        model: model.clone(),
+                        key: Box::new(key),
+                    }
+                };
+                Some((
+                    E::OnConnection(connection.clone(), Box::new(find)),
+                    Ty::OptModel(model),
+                ))
+            }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if matches!(&**object, Expr::Prop { object: o, name, nullsafe: false } if matches!(&**o, Expr::Var(t) if t == "this") && self.ctx.injected.contains_key(name)) => {
+                self.service_call(line, object, method, args)
+            }
+            Expr::Var(v) if v == "this" => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "$this",
+                    "controller state".to_owned(),
+                );
+                None
+            }
+            Expr::Var(v) => match self.vars.get(v) {
+                Some(Ty::Null) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "use of the Request object",
+                        format!("`${v}`"),
+                    );
+                    None
+                }
+                Some(ty) => Some((E::Var(names::ident(v), ty.clone()), ty.clone())),
+                None => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "undefined variable",
+                        format!("`${v}`"),
+                    );
+                    None
+                }
+            },
+            Expr::Array(items) => {
+                if items.iter().all(|i| i.key.is_none() && !i.spread) {
+                    let mut out = Vec::new();
+                    for i in items {
+                        let (v, ty) = self.expr(line, &i.value)?;
+                        out.push(self.json(v, &ty));
+                    }
+                    Some((E::JsonArray(out), Ty::Json))
+                } else if items
+                    .iter()
+                    .all(|i| matches!(i.key, Some(Expr::Str(_))) && !i.spread)
+                {
+                    let mut out = Vec::new();
+                    for i in items {
+                        let Some(Expr::Str(k)) = &i.key else {
+                            unreachable!()
+                        };
+                        let (v, ty) = self.expr(line, &i.value)?;
+                        out.push((k.clone(), self.json(v, &ty)));
+                    }
+                    Some((E::JsonObject(out), Ty::Json))
+                } else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "array with computed or numeric keys",
+                        String::new(),
+                    );
+                    None
+                }
+            }
+            Expr::Interp(parts) => {
+                let mut out = Vec::new();
+                for p in parts {
+                    let (v, ty) = self.expr(line, p)?;
+                    let (v, ty) = self.json_as_text(v, ty);
+                    if !matches!(ty, Ty::Str | Ty::Int | Ty::Float) {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "string interpolation of a non-scalar",
+                            String::new(),
+                        );
+                        return None;
+                    }
+                    // A float as PHP prints it (`precision=14`), not Rust's shortest form (v0.12).
+                    let v = if ty == Ty::Float {
+                        E::App(Box::new(app::AppE::Php {
+                            op: "float_text",
+                            args: vec![v],
+                        }))
+                    } else {
+                        v
+                    };
+                    out.push(v);
+                }
+                Some((E::Format(out), Ty::Str))
+            }
+            Expr::Binary(BinOp::Concat, l, r) => {
+                let (lv, lt) = self.expr(line, l)?;
+                let (lv, lt) = self.json_as_text(lv, lt);
+                let (rv, rt) = self.expr(line, r)?;
+                let (rv, rt) = self.json_as_text(rv, rt);
+                if !matches!(lt, Ty::Str | Ty::Int) || !matches!(rt, Ty::Str | Ty::Int) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "concatenation of a non-scalar",
+                        String::new(),
+                    );
+                    return None;
+                }
+                let mut parts = Vec::new();
+                for v in [lv, rv] {
+                    match v {
+                        E::Format(p) => parts.extend(p),
+                        other => parts.push(other),
+                    }
+                }
+                Some((E::Format(parts), Ty::Str))
+            }
+            Expr::Binary(
+                op @ (BinOp::Identical
+                | BinOp::NotIdentical
+                | BinOp::Lt
+                | BinOp::Le
+                | BinOp::Gt
+                | BinOp::Ge),
+                l,
+                r,
+            ) => {
+                let (lv, lt) = self.expr(line, l)?;
+                let (rv, rt) = self.expr(line, r)?;
+                if lt != rt || !matches!(lt, Ty::Str | Ty::Int | Ty::Float | Ty::Bool) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "comparison of different or non-scalar types",
+                        String::new(),
+                    );
+                    return None;
+                }
+                Some((E::Binary(*op, Box::new(lv), Box::new(rv), lt), Ty::Bool))
+            }
+            Expr::Binary(op @ (BinOp::And | BinOp::Or), l, r) => {
+                let (lv, lt) = self.expr(line, l)?;
+                let (rv, rt) = self.expr(line, r)?;
+                if lt != Ty::Bool || rt != Ty::Bool {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "boolean operator on non-booleans",
+                        "PHP truthiness".to_owned(),
+                    );
+                    return None;
+                }
+                Some((
+                    E::Binary(*op, Box::new(lv), Box::new(rv), Ty::Bool),
+                    Ty::Bool,
+                ))
+            }
+            Expr::Binary(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), l, r) => {
+                let (lv, lt) = self.expr(line, l)?;
+                let (rv, rt) = self.expr(line, r)?;
+                if lt != rt || !matches!(lt, Ty::Int | Ty::Float) {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "arithmetic on mixed or non-numeric types",
+                        String::new(),
+                    );
+                    return None;
+                }
+                Some((E::Binary(*op, Box::new(lv), Box::new(rv), lt.clone()), lt))
+            }
+            Expr::Unary(UnOp::Not, x) => {
+                let (v, ty) = self.expr(line, x)?;
+                if ty == Ty::Json {
+                    return Some((E::Not(Box::new(E::JsonTruthy(Box::new(v)))), Ty::Bool));
+                }
+                if ty != Ty::Bool {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "negation of a non-boolean",
+                        "PHP truthiness".to_owned(),
+                    );
+                    return None;
+                }
+                Some((E::Not(Box::new(v)), Ty::Bool))
+            }
+            Expr::Prop {
+                object,
+                name,
+                nullsafe: false,
+            } if php::is_this(object) && self.ctx.this_props.contains_key(name) => {
+                let (rust, ty) = self.ctx.this_props[name].clone();
+                Some((E::SelfField(rust, ty.clone()), ty))
+            }
+            Expr::Prop {
+                object,
+                name,
+                nullsafe: false,
+            } => {
+                let (o, ty) = self.expr(line, object)?;
+                match ty {
+                    Ty::Model(m) => {
+                        let fields = self.ctx.fields.get(&m).cloned().unwrap_or_default();
+                        match fields.iter().find(|(f, _, _)| f == &names::ident(name)) {
+                            Some((f, ft, nullable)) => {
+                                let Some(t) = field_ty(ft) else {
+                                    self.gap(
+                                        line,
+                                        GapClass::NotYet,
+                                        "read of a model field of an unsupported type",
+                                        format!("`{m}::{name}`"),
+                                    );
+                                    return None;
+                                };
+                                // Checked against null by the enclosing `if`: its value.
+                                if *nullable
+                                    && let Expr::Var(v) = &**object
+                                    && self.narrowed_fields.contains(&(v.clone(), name.clone()))
+                                {
+                                    let opt = Ty::Opt(Box::new(t.clone()));
+                                    return Some((
+                                        E::App(Box::new(app::AppE::Php {
+                                            op: "checked",
+                                            args: vec![E::Field(Box::new(o), f.clone(), opt)],
+                                        })),
+                                        t,
+                                    ));
+                                }
+                                let t = if *nullable { Ty::Opt(Box::new(t)) } else { t };
+                                Some((E::Field(Box::new(o), f.clone(), t.clone()), t))
+                            }
+                            None => {
+                                self.gap(line, GapClass::NotYet, "read of a model relation or accessor", format!("`{m}->{name}`: relations must be eager-loaded in Laravel Rust (lazy loading panics); handler code doesn't plan the loads yet (views do)"));
+                                None
+                            }
+                        }
+                    }
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "property read on a non-model",
+                            format!("`->{name}`"),
+                        );
+                        None
+                    }
+                }
+            }
+            Expr::Index(arr, Some(key)) => {
+                let (o, ty) = self.expr(line, arr)?;
+                match (ty, &**key) {
+                    (Ty::Json, Expr::Str(k)) => Some((
+                        E::JsonGet {
+                            value: Box::new(o),
+                            key: k.clone(),
+                            strict: true,
+                        },
+                        Ty::Json,
+                    )),
+                    (Ty::Input(_), Expr::Str(k)) => match self.input_fields.get(k).cloned() {
+                        Some(ty) => {
+                            Some((E::InputField(Box::new(o), names::ident(k), ty.clone()), ty))
+                        }
+                        None => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "read of an input field that isn't validated",
+                                format!("`{k}`"),
+                            );
+                            None
+                        }
+                    },
+                    // A computed key: PHP's warning when the key is missing.
+                    (ref t, k)
+                        if self.ctx.app.is_some()
+                            && (*t == Ty::Json || matches!(t, Ty::Opt(i) if **i == Ty::Json)) =>
+                    {
+                        let o = self.to_json(o, t);
+                        let (kv, kt) = self.expr(line, k)?;
+                        let kv = match kt {
+                            Ty::Str | Ty::Int | Ty::Json => self.to_json(kv, &kt),
+                            Ty::Opt(ref t) if matches!(**t, Ty::Str | Ty::Int) => {
+                                self.to_json(kv, &kt)
+                            }
+                            _ => {
+                                self.gap(
+                                    line,
+                                    GapClass::NotYet,
+                                    "array element read with a key that isn't text or an integer",
+                                    String::new(),
+                                );
+                                return None;
+                            }
+                        };
+                        Some((
+                            E::App(Box::new(app::AppE::Php {
+                                op: "json_index",
+                                args: vec![o, kv],
+                            })),
+                            Ty::Json,
+                        ))
+                    }
+                    _ => {
+                        self.gap(line, GapClass::NotYet, "array element read", String::new());
+                        None
+                    }
+                }
+            }
+            Expr::MethodCall { .. } | Expr::StaticCall { .. } if self.query_chain(e).is_some() => {
+                self.query(line, e)
+            }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if method == "load" => self.load_value(line, object, method, args),
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if class == "Illuminate\\Support\\Str" && method == "uuid" && args.is_empty() => {
+                Some((E::Uuid, Ty::Str))
+            }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if class == "Illuminate\\Support\\Str" && method == "random" && args.len() <= 1 => {
+                let n = match Expr::positional(args, 0) {
+                    Some(x) => {
+                        let (v, ty) = self.expr(line, x)?;
+                        if ty != Ty::Int {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "Str::random() of a non-integer",
+                                String::new(),
+                            );
+                            return None;
+                        }
+                        v
+                    }
+                    None => E::Int(16),
+                };
+                Some((E::Random(Box::new(n)), Ty::Str))
+            }
+            Expr::Unary(UnOp::CastString, x) => {
+                let (v, ty) = self.expr(line, x)?;
+                match ty {
+                    Ty::Str => Some((v, Ty::Str)),
+                    Ty::Int | Ty::Float => Some((E::ToText(Box::new(v)), Ty::Str)),
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "(string) of a non-scalar",
+                            String::new(),
+                        );
+                        None
+                    }
+                }
+            }
+            Expr::Unary(UnOp::CastInt, x) => {
+                let (v, ty) = self.expr(line, x)?;
+                if ty == Ty::Int {
+                    Some((v, Ty::Int))
+                } else {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "(int) of a non-integer",
+                        "PHP's numeric-string conversion".to_owned(),
+                    );
+                    None
+                }
+            }
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } => {
+                if let Some(model) = self.ctx.structs.get(class).cloned() {
+                    return match (method.as_str(), args.len()) {
+                        ("findOrFail", 1) => {
+                            let (k, _) = self.expr(line, &args[0].value)?;
+                            Some((
+                                E::FindOrFail {
+                                    model: model.clone(),
+                                    key: Box::new(k),
+                                },
+                                Ty::Model(model),
+                            ))
+                        }
+                        ("find", 1) => {
+                            let (k, _) = self.expr(line, &args[0].value)?;
+                            Some((
+                                E::Find {
+                                    model: model.clone(),
+                                    key: Box::new(k),
+                                },
+                                Ty::OptModel(model),
+                            ))
+                        }
+                        ("all", 0) => Some((
+                            E::All {
+                                model: model.clone(),
+                            },
+                            Ty::Models(model),
+                        )),
+                        _ => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                &format!("Eloquent `{}::{method}()`", names::basename(class)),
+                                "this query builder method isn't translated yet".to_owned(),
+                            );
+                            None
+                        }
+                    };
+                }
+                let (class_, why) = self.classify(e);
+                self.gap(line, class_, &self.describe(e), why);
+                None
+            }
+            Expr::Ternary {
+                cond,
+                then: Some(then),
+                otherwise,
+            } => {
+                let (c, ct) = self.expr(line, cond)?;
+                if ct != Ty::Bool {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "condition that isn't a boolean",
+                        "PHP truthiness of a non-boolean value".to_owned(),
+                    );
+                    return None;
+                }
+                let (a, at) = self.expr(line, then)?;
+                let (b, bt) = self.expr(line, otherwise)?;
+                if at != bt {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "ternary with branches of different types",
+                        String::new(),
+                    );
+                    return None;
+                }
+                Some((E::IfElse(Box::new(c), Box::new(a), Box::new(b)), at))
+            }
+            Expr::Binary(BinOp::Coalesce, l, r)
+                if matches!(&**r, Expr::Null)
+                    && matches!(&**l, Expr::Index(_, Some(k)) if matches!(&**k, Expr::Str(_))) =>
+            {
+                let (lv, lt) = self.expr(line, l)?;
+                match (lt, lv) {
+                    (Ty::Json, E::JsonGet { value, key, .. }) => Some((
+                        E::JsonGet {
+                            value,
+                            key,
+                            strict: false,
+                        },
+                        Ty::Json,
+                    )),
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "?? null on an element of something other than an array",
+                            String::new(),
+                        );
+                        None
+                    }
+                }
+            }
+            Expr::Binary(BinOp::Coalesce, l, r) => {
+                let (lv, lt) = self.expr(line, l)?;
+                let (rv, rt) = self.expr(line, r)?;
+                match lt {
+                    Ty::Opt(inner) if *inner == rt => {
+                        Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt))
+                    }
+                    Ty::OptModel(m) if rt == Ty::Model(m.clone()) => {
+                        Some((E::UnwrapOr(Box::new(lv), Box::new(rv)), rt))
+                    }
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "?? on a value that isn't optional, or with a default of another type",
+                            String::new(),
+                        );
+                        None
+                    }
+                }
+            }
+            Expr::Call(name, args) if STRING_FUNCTIONS.contains(&name.as_str()) => {
+                let mut vals = Vec::new();
+                for a in args {
+                    if a.name.is_some() || a.spread {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            &format!("{name}() with named or spread arguments"),
+                            String::new(),
+                        );
+                        return None;
+                    }
+                    vals.push(self.expr(line, &a.value)?);
+                }
+                let tys: Vec<&Ty> = vals.iter().map(|(_, t)| t).collect();
+                let ok = match (name.as_str(), tys.as_slice()) {
+                    (
+                        "trim" | "ltrim" | "rtrim" | "strtolower" | "strtoupper" | "mb_strtolower"
+                        | "mb_strtoupper" | "strlen" | "ucfirst",
+                        [Ty::Str],
+                    ) => true,
+                    ("str_contains" | "str_starts_with" | "str_ends_with", [Ty::Str, Ty::Str]) => {
+                        true
+                    }
+                    ("max" | "min", [a, b]) => a == b && matches!(a, Ty::Int | Ty::Float),
+                    ("mb_substr", [Ty::Str, Ty::Int] | [Ty::Str, Ty::Int, Ty::Int | Ty::Null]) => {
+                        true
+                    }
+                    ("abs", [Ty::Int | Ty::Float]) => true,
+                    _ => false,
+                };
+                if !ok {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        &format!("{name}() with these argument types"),
+                        String::new(),
+                    );
+                    return None;
+                }
+                let ty = match name.as_str() {
+                    "strlen" => Ty::Int,
+                    "str_contains" | "str_starts_with" | "str_ends_with" => Ty::Bool,
+                    "max" | "min" | "abs" => vals[0].1.clone(),
+                    _ => Ty::Str,
+                };
+                Some((
+                    E::Func(name.clone(), vals.into_iter().map(|(v, _)| v).collect()),
+                    ty,
+                ))
+            }
+            other => {
+                let (class, why) = self.classify(other);
+                let construct = self.describe(other);
+                self.gap(line, class, &construct, why);
+                None
+            }
+        }
+    }
+
+    /// `__()`, `trans()` and `trans_choice()`.
+    fn trans(&mut self, line: u32, name: &str, args: &[php::Arg]) -> Option<(E, Ty)> {
+        if args.iter().any(|a| a.name.is_some() || a.spread) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("{name}() with named or spread arguments"),
+                String::new(),
+            );
+            return None;
+        }
+        let choice = name == "trans_choice";
+        let (key, kt) = self.expr(line, &args[0].value)?;
+        if kt != Ty::Str {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("{name}() with a key that isn't text"),
+                String::new(),
+            );
+            return None;
+        }
+        let mut next = 1;
+        let mut number = None;
+        if choice {
+            let Some(n) = args.get(1) else {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "trans_choice() without a number",
+                    String::new(),
+                );
+                return None;
+            };
+            let (v, ty) = self.expr(line, &n.value)?;
+            let countable = match ty {
+                Ty::Int | Ty::Float => false,
+                Ty::Models(_) => true,
+                _ => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "trans_choice() with a number that isn't an int, a float or a model list",
+                        String::new(),
+                    );
+                    return None;
+                }
+            };
+            number = Some((v, countable));
+            next = 2;
+        }
+        let mut replace: Vec<(String, E)> = Vec::new();
+        match args.get(next).map(|a| &a.value) {
+            None => {}
+            Some(Expr::Array(items)) => {
+                for i in items {
+                    let (Some(Expr::Str(k)), false) = (&i.key, i.spread) else {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "replacements with computed or numeric keys",
+                            String::new(),
+                        );
+                        return None;
+                    };
+                    let (v, ty) = self.expr(line, &i.value)?;
+                    let scalar = |t: &Ty| matches!(t, Ty::Str | Ty::Int | Ty::Float | Ty::Bool);
+                    let ok = match &ty {
+                        Ty::Null => true,
+                        Ty::Opt(inner) => scalar(inner),
+                        t => scalar(t),
+                    };
+                    if !ok {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "replacement that isn't a scalar",
+                            format!("`:{k}`"),
+                        );
+                        return None;
+                    }
+                    match replace.iter_mut().find(|(rk, _)| rk == k) {
+                        Some(slot) => slot.1 = v,
+                        None => replace.push((k.clone(), v)),
+                    }
+                }
+            }
+            Some(_) => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &format!("{name}() with replacements that aren't an array literal"),
+                    String::new(),
+                );
+                return None;
+            }
+        }
+        let locale = match args.get(next + 1).map(|a| &a.value) {
+            None | Some(Expr::Null) => None,
+            Some(l) => {
+                let (v, ty) = self.expr(line, l)?;
+                match ty {
+                    Ty::Str => Some(Box::new(v)),
+                    // An array value (a loop over a list of locales): the text it holds; anything
+                    // else is the `TypeError` of the translator's `string` parameter.
+                    Ty::Json if self.ctx.app.is_some() => {
+                        Some(Box::new(E::App(Box::new(app::AppE::Php {
+                            op: "strict_text",
+                            args: vec![v],
+                        }))))
+                    }
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            &format!("{name}() with a locale that isn't text"),
+                            String::new(),
+                        );
+                        return None;
+                    }
+                }
+            }
+        };
+        if args.len() > next + 2 {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("{name}() with extra arguments"),
+                String::new(),
+            );
+            return None;
+        }
+        self.uses_locale = true;
+        if let Some((number, countable)) = number {
+            return Some((
+                E::TransChoice {
+                    key: Box::new(key),
+                    number: Box::new(number),
+                    countable,
+                    replace,
+                    locale,
+                },
+                Ty::Str,
+            ));
+        }
+        // A literal key that names a whole group (`__('messages')`) gives an array.
+        let json = match (&key, self.ctx.lang) {
+            (E::Str(k), Some(lang)) => match crate::lang::key_kind(lang, k) {
+                crate::lang::KeyKind::Text => false,
+                crate::lang::KeyKind::Group => true,
+                crate::lang::KeyKind::Mixed => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "translation key that is a line in one locale and a group in another",
+                        format!("`{k}`"),
+                    );
+                    return None;
+                }
+            },
+            _ => false,
+        };
+        Some((
+            E::Trans {
+                key: Box::new(key),
+                replace,
+                locale,
+                json,
+            },
+            if json { Ty::Json } else { Ty::Str },
+        ))
+    }
+
+    /// `app()->getLocale()`, `currentLocale()`, `isLocale($x)` (and the `App` facade's).
+    fn locale_call(&mut self, line: u32, method: &str, args: &[php::Arg]) -> Option<(E, Ty)> {
+        match (method, args) {
+            ("getLocale" | "currentLocale", []) => {
+                self.uses_locale = true;
+                Some((E::Locale, Ty::Str))
+            }
+            ("isLocale", [a]) if a.name.is_none() && !a.spread => {
+                let (v, ty) = self.expr(line, &a.value)?;
+                if ty != Ty::Str {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "isLocale() with a value that isn't text",
+                        String::new(),
+                    );
+                    return None;
+                }
+                self.uses_locale = true;
+                Some((
+                    E::Binary(BinOp::Identical, Box::new(E::Locale), Box::new(v), Ty::Str),
+                    Ty::Bool,
+                ))
+            }
+            _ => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    &format!("app()->{method}() with these arguments"),
+                    String::new(),
+                );
+                None
+            }
+        }
+    }
+
+    /// `Note::query()->where(..)->orderBy(..)->get()` as (model, links), if it is a model query.
+    fn query_chain<'e>(&self, e: &'e Expr) -> Option<(String, QueryLinks<'e>)> {
+        let mut links = Vec::new();
+        let mut cur = e;
+        loop {
+            match cur {
+                Expr::MethodCall {
+                    object,
+                    method,
+                    args,
+                    nullsafe: false,
+                } => {
+                    links.push((method.as_str(), args.as_slice()));
+                    cur = object;
+                }
+                Expr::StaticCall {
+                    class,
+                    method,
+                    args,
+                } => {
+                    let model = self.ctx.structs.get(class)?.clone();
+                    if !QUERY_STARTS.contains(&method.as_str()) {
+                        return None;
+                    }
+                    links.push((method.as_str(), args.as_slice()));
+                    links.reverse();
+                    if links.len() > 1
+                        && links.iter().all(|(m, _)| {
+                            QUERY_STARTS.contains(m)
+                                || QUERY_LINKS.contains(m)
+                                || QUERY_ENDS.contains(m)
+                        })
+                    {
+                        return Some((model, links));
+                    }
+                    return None;
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    fn query(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        let (model, links) = self.query_chain(e)?;
+        let fields = self.ctx.fields.get(&model).cloned().unwrap_or_default();
+        let field = |t: &mut Self, col: &Expr| -> Option<String> {
+            let Expr::Str(c) = col else {
+                t.gap(
+                    line,
+                    GapClass::NotYet,
+                    "query on a computed column",
+                    String::new(),
+                );
+                return None;
+            };
+            let f = names::ident(c);
+            if fields.iter().any(|(n, _, _)| *n == f) {
+                Some(f)
+            } else {
+                t.gap(
+                    line,
+                    GapClass::NotYet,
+                    "query on a column the model doesn't map",
+                    format!("`{model}::{c}`"),
+                );
+                None
+            }
+        };
+        let (mut filters, mut order, mut limit, mut terminal) =
+            (Vec::new(), Vec::new(), None, None);
+        let mut connection: Option<String> = None;
+        let last = links.len() - 1;
+        for (i, (m, args)) in links.iter().enumerate() {
+            let pos = |n: usize| Expr::positional(args, n);
+            match (*m, args.len()) {
+                ("query", 0) => {}
+                ("on", 1) if i == 0 => match pos(0) {
+                    Some(Expr::Str(c)) => connection = Some(c.clone()),
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "Model::on() with a computed connection",
+                            String::new(),
+                        );
+                        return None;
+                    }
+                },
+                ("where", 2) => {
+                    let f = field(self, pos(0)?)?;
+                    let (v, _) = self.expr(line, pos(1)?)?;
+                    filters.push((f, "eq", v));
+                }
+                ("where", 3) => {
+                    let f = field(self, pos(0)?)?;
+                    let op = match pos(1) {
+                        Some(Expr::Str(o)) => match o.as_str() {
+                            "=" => "eq",
+                            "!=" | "<>" => "ne",
+                            "<" => "lt",
+                            "<=" => "le",
+                            ">" => "gt",
+                            ">=" => "ge",
+                            _ => {
+                                self.gap(
+                                    line,
+                                    GapClass::NotYet,
+                                    "where() with an unsupported operator",
+                                    format!("`{o}`"),
+                                );
+                                return None;
+                            }
+                        },
+                        _ => {
+                            self.gap(
+                                line,
+                                GapClass::NotYet,
+                                "where() with a computed operator",
+                                String::new(),
+                            );
+                            return None;
+                        }
+                    };
+                    let (v, _) = self.expr(line, pos(2)?)?;
+                    filters.push((f, op, v));
+                }
+                ("orderBy", 1) => order.push((field(self, pos(0)?)?, false)),
+                ("orderBy", 2) => {
+                    let desc =
+                        matches!(pos(1), Some(Expr::Str(d)) if d.eq_ignore_ascii_case("desc"));
+                    order.push((field(self, pos(0)?)?, desc));
+                }
+                ("orderByDesc", 1) => order.push((field(self, pos(0)?)?, true)),
+                ("latest", 0) => order.push((field(self, &Expr::Str("created_at".into()))?, true)),
+                ("oldest", 0) => order.push((field(self, &Expr::Str("created_at".into()))?, false)),
+                ("latest", 1) => order.push((field(self, pos(0)?)?, true)),
+                ("oldest", 1) => order.push((field(self, pos(0)?)?, false)),
+                ("limit" | "take", 1) => match pos(0) {
+                    Some(Expr::Int(n)) => limit = Some(*n),
+                    _ => {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "limit() with a computed count",
+                            String::new(),
+                        );
+                        return None;
+                    }
+                },
+                ("get", 0) if i == last => terminal = Some(QueryEnd::Get),
+                ("get", 1) if i == last => {
+                    let Some(Expr::Array(items)) = pos(0) else {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "get() with computed columns",
+                            String::new(),
+                        );
+                        return None;
+                    };
+                    let mut cols = Vec::new();
+                    for item in items {
+                        cols.push(field(self, &item.value)?);
+                    }
+                    terminal = Some(QueryEnd::GetFields(cols));
+                }
+                ("first", 0) if i == last => terminal = Some(QueryEnd::First),
+                ("firstOrFail", 0) if i == last => terminal = Some(QueryEnd::FirstOrFail),
+                ("count", 0) if i == last => terminal = Some(QueryEnd::Count),
+                ("exists", 0) if i == last => terminal = Some(QueryEnd::Exists),
+                (other, n) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        &format!("Eloquent ->{other}() with {n} argument(s)"),
+                        String::new(),
+                    );
+                    return None;
+                }
+            }
+        }
+        let Some(terminal) = terminal else {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "query builder kept as a value",
+                "the query isn't run where it's built".to_owned(),
+            );
+            return None;
+        };
+        let ty = match &terminal {
+            QueryEnd::Get => Ty::Models(model.clone()),
+            QueryEnd::GetFields(_) => Ty::Json,
+            QueryEnd::First => Ty::OptModel(model.clone()),
+            QueryEnd::FirstOrFail => Ty::Model(model.clone()),
+            QueryEnd::Count => Ty::Int,
+            QueryEnd::Exists => Ty::Bool,
+        };
+        let query = E::Query {
+            model,
+            filters,
+            order,
+            limit,
+            terminal,
+        };
+        Some((
+            match connection {
+                Some(c) => E::OnConnection(c, Box::new(query)),
+                None => query,
+            },
+            ty,
+        ))
+    }
+
+    /// Why an expression isn't translated: a package, a dynamic feature, or not yet.
+    fn classify(&self, e: &Expr) -> (GapClass, String) {
+        let mut found: Option<(GapClass, String)> = None;
+        // A closure's statements are its own: what is inside one (a `tenant()` in a
+        // `DB::transaction()` callback) doesn't make the call that takes it a package's.
+        tx::visit_outside_closures(e, &mut |x| {
+            if found.as_ref().is_some_and(|f| f.0 != GapClass::NotYet) {
+                return;
+            }
+            let hit = match x {
+                Expr::Call(name, _) if matches!(name.as_str(), "tenancy" | "tenant") => Some((
+                    GapClass::ThirdParty,
+                    "stancl/tenancy (`tenancy()`/`tenant()`): no Rust counterpart; the bridge can't carry it either, because the tenant is process state of the PHP request".to_owned(),
+                )),
+                Expr::Call(name, _) if matches!(name.as_str(), "call_user_func" | "call_user_func_array" | "compact" | "extract") => Some((
+                    GapClass::Dynamic,
+                    format!("`{name}()` resolves names at run time"),
+                )),
+                // A middleware's own `$next(...)` is the pipeline, not dynamic PHP: running it and
+                // then changing its response isn't translated yet.
+                Expr::VarCall(name, _) if Some(name) == self.next_var.as_ref() => Some((
+                    GapClass::NotYet,
+                    "the middleware changes the response `$next` returns; only `return $next($request);` is translated so far".to_owned(),
+                )),
+                Expr::VarCall(name, _) => Some((
+                    GapClass::Dynamic,
+                    format!("`${name}(...)` calls whatever the variable holds at run time"),
+                )),
+                Expr::Unsupported(what) if what.contains("dynamic") || what.contains("variable variable") => Some((
+                    GapClass::Dynamic,
+                    format!("{what}: resolved at run time"),
+                )),
+                Expr::VarStaticCall { var, method, .. } => Some((
+                    GapClass::Dynamic,
+                    format!("dynamic static call `${var}::{method}()`: resolved at run time"),
+                )),
+                Expr::StaticCall { class, .. } | Expr::New { class, .. } | Expr::ClassName(class)
+                    if class.starts_with("Filament\\") || class.starts_with("Livewire\\") =>
+                {
+                    Some((
+                        GapClass::ThirdParty,
+                        format!("`{class}`: Filament/Livewire have no Rust counterpart (Filament for Rust is a placeholder crate); the bridge can call plain PHP methods, not render their components"),
+                    ))
+                }
+                Expr::StaticCall { class, .. } | Expr::New { class, .. } if class.starts_with("Stancl\\") => Some((
+                    GapClass::ThirdParty,
+                    format!("`{class}`: stancl/tenancy has no Rust counterpart"),
+                )),
+                _ => None,
+            };
+            if let Some(h) = hit {
+                found = Some(h);
+            }
+        });
+        found.unwrap_or((GapClass::NotYet, String::new()))
+    }
+
+    /// A short name for an untranslated construct, used to group gaps.
+    fn describe(&self, e: &Expr) -> String {
+        describe(e)
+    }
+}
+
+pub fn describe(e: &Expr) -> String {
+    match e {
+        Expr::Call(name, _) => format!("{name}()"),
+        Expr::StaticCall { class, method, .. } => format!("{}::{method}()", names::basename(class)),
+        Expr::New { class, .. } => format!("new {}", names::basename(class)),
+        Expr::MethodCall { object, method, .. } => match &**object {
+            Expr::Var(v) if v == "this" => format!("$this->{method}()"),
+            Expr::Prop {
+                object: inner,
+                name,
+                ..
+            } if php::is_this(inner) => format!("$this->{name}->{method}()"),
+            Expr::Var(v) if v == "request" => format!("$request->{method}()"),
+            Expr::Call(n, _) => format!("{n}()->{method}()"),
+            Expr::StaticCall {
+                class, method: m, ..
+            } => format!("{}::{m}()->{method}()", names::basename(class)),
+            Expr::MethodCall { .. } => format!("->…->{method}()"),
+            _ => format!("->{method}()"),
+        },
+        Expr::Prop { object, name, .. } => match &**object {
+            Expr::Var(v) if v == "this" => format!("$this->{name}"),
+            _ => format!("->{name}"),
+        },
+        Expr::Assign { op, .. } => format!("assignment ({op:?})"),
+        Expr::Closure(_) => "closure".to_owned(),
+        Expr::Match { .. } => "match".to_owned(),
+        Expr::Throw(inner) => match &**inner {
+            Expr::New { class, .. } => format!("throw new {}", names::basename(class)),
+            _ => "throw".to_owned(),
+        },
+        Expr::Ternary { .. } => "ternary".to_owned(),
+        Expr::Binary(op, ..) => format!("binary {op:?}"),
+        Expr::Unary(op, _) => format!("unary {op:?}"),
+        Expr::Isset(_) => "isset()".to_owned(),
+        Expr::Empty(_) => "empty()".to_owned(),
+        Expr::Index(..) => "array access".to_owned(),
+        Expr::Unsupported(what) => what.clone(),
+        Expr::VarCall(name, _) => format!("${name}()"),
+        Expr::VarStaticCall { var, method, .. } => format!("${var}::{method}()"),
+        Expr::Var(v) => format!("${v}"),
+        Expr::ClassConst(class, name) => format!("{}::{name}", names::basename(class)),
+        Expr::Const(name) => name.clone(),
+        Expr::StaticProp { class, name } => format!("{}::${name}", names::basename(class)),
+        Expr::ClassName(class) => format!("{}::class", names::basename(class)),
+        Expr::Interp(_) => "string interpolation".to_owned(),
+        Expr::Array(_) => "array literal".to_owned(),
+        Expr::Str(_) | Expr::Int(_) | Expr::Float(_) | Expr::Bool(_) | Expr::Null => {
+            "literal".to_owned()
+        }
+    }
+}
+
+/// The data key that carries the locale into a view: no template variable can name it.
+pub const VIEW_LOCALE: &str = "cognate::locale";
+
+/// The locale methods of `app()` and the `App` facade that are translated.
+const LOCALE_METHODS: &[&str] = &["getLocale", "currentLocale", "isLocale"];
+
+/// `app()` with no arguments: the application.
+fn is_app(e: &Expr) -> bool {
+    matches!(e, Expr::Call(n, a) if n == "app" && a.is_empty())
+}
+
+/// The `App` facade.
+fn is_app_facade(class: &str) -> bool {
+    class == "Illuminate\\Support\\Facades\\App" || class == "App"
+}
+
+/// The argument of `App::setLocale($x)` / `app()->setLocale($x)`.
+fn set_locale_arg(e: &Expr) -> Option<&Expr> {
+    let (method, args) = match e {
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            nullsafe: false,
+        } if is_app(object) => (method, args),
+        Expr::StaticCall {
+            class,
+            method,
+            args,
+        } if is_app_facade(class) => (method, args),
+        _ => return None,
+    };
+    if method != "setLocale" || args.len() != 1 || args[0].name.is_some() || args[0].spread {
+        return None;
+    }
+    Some(&args[0].value)
+}
+
+fn stmt_kind(s: &Stmt) -> String {
+    match s {
+        Stmt::Foreach { .. } => "foreach".to_owned(),
+        Stmt::While { .. } => "while".to_owned(),
+        Stmt::Try { .. } => "try/catch".to_owned(),
+        Stmt::Echo(..) => "echo".to_owned(),
+        Stmt::Unset(..) => "unset".to_owned(),
+        Stmt::Break(_) | Stmt::Continue(_) => "break/continue".to_owned(),
+        _ => "statement".to_owned(),
+    }
+}
+
+/// PHP string and number functions with a direct Rust counterpart. PHP 8's `strtolower`,
+/// `strtoupper` and `ucfirst` change ASCII letters only, like Rust's `to_ascii_*`; `strlen`
+/// counts bytes, like `str::len`.
+const STRING_FUNCTIONS: &[&str] = &[
+    "trim",
+    "ltrim",
+    "rtrim",
+    "strtolower",
+    "strtoupper",
+    "mb_strtolower",
+    "mb_strtoupper",
+    "strlen",
+    "ucfirst",
+    "mb_substr",
+    "str_contains",
+    "str_starts_with",
+    "str_ends_with",
+    "max",
+    "min",
+    "abs",
+];
+
+/// A query's method calls, in order: name and arguments.
+type QueryLinks<'e> = Vec<(&'e str, &'e [php::Arg])>;
+
+/// Static calls that start an Eloquent query.
+const QUERY_STARTS: &[&str] = &[
+    "query",
+    "on",
+    "where",
+    "orderBy",
+    "orderByDesc",
+    "latest",
+    "oldest",
+];
+/// Builder methods the translator maps.
+const QUERY_LINKS: &[&str] = &[
+    "where",
+    "orderBy",
+    "orderByDesc",
+    "latest",
+    "oldest",
+    "limit",
+    "take",
+];
+/// Methods that run the query.
+const QUERY_ENDS: &[&str] = &["get", "first", "firstOrFail", "count", "exists"];
+
+fn field_ty(ft: &FieldType) -> Option<Ty> {
+    Some(match ft {
+        FieldType::I16 | FieldType::I32 | FieldType::I64 => Ty::Int,
+        FieldType::F32 | FieldType::F64 => Ty::Float,
+        FieldType::Bool => Ty::Bool,
+        FieldType::Text => Ty::Str,
+        FieldType::Json => Ty::Json,
+        _ => return None,
+    })
+}
+
+/// Whether a service's type is PHP's untyped value (an array, `mixed`): what the body holds as
+/// JSON.
+fn untyped(t: &php_ir::Ty) -> bool {
+    matches!(t, php_ir::Ty::Value | php_ir::Ty::Null)
+        || matches!(t, php_ir::Ty::Obj(c) if c.kind == php_ir::ClassKind::Unknown)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ctx<'a>(
+        structs: &'a BTreeMap<String, String>,
+        names: &'a BTreeMap<String, String>,
+    ) -> Ctx<'a> {
+        Ctx {
+            structs,
+            fields: BTreeMap::new(),
+            relations: BTreeMap::new(),
+            route_names: names,
+            views: None,
+            mode: Mode::Handler,
+            this_props: BTreeMap::new(),
+            file: "routes/web.php".into(),
+            lang: None,
+            services: None,
+            injected: BTreeMap::new(),
+            app: None,
+            class: None,
+            returns: None,
+            global: false,
+            tenant_routes: false,
+        }
+    }
+
+    #[test]
+    fn writes_end_a_guard_prefix() {
+        let file = php::parse(
+            b"<?php
+function f($n, $q) {
+    abort_if($n === null, 404);
+    $x = Note::find(1);
+    $x->update(['a' => 1]);
+    $this->tickets->start('a');
+    Note::query()->where('id', 1)->delete();
+    dispatch(new Job());
+    DB::table('notes')->get();
+    return $x;
+}
+",
+        );
+        let f = &file.functions[0];
+        let mut injected = BTreeMap::new();
+        injected.insert("tickets".to_owned(), "App\\Tickets".to_owned());
+        let writes: Vec<bool> = f.body.iter().map(|s| php_writes(s, &injected)).collect();
+        assert_eq!(
+            writes,
+            vec![false, false, true, true, true, true, true, false]
+        );
+    }
+
+    #[test]
+    fn literal_closure_is_translated() {
+        let file = php::parse(b"<?php\nRoute::get('/', fn () => ['app' => 'diff-fixture']);\n");
+        let f = file.closures()[0];
+        let (s, n) = (BTreeMap::new(), BTreeMap::new());
+        let (body, counts) = translate(&ctx(&s, &n), f, &[], None);
+        let Body::Translated(t) = body else {
+            panic!("{body:?}")
+        };
+        assert_eq!(t.stmts.len(), 1);
+        assert_eq!(counts.translated, counts.expressions);
+    }
+
+    #[test]
+    fn view_without_an_app_is_a_gap() {
+        let file =
+            php::parse(b"<?php\nRoute::get('/', function () { return view('welcome'); });\n");
+        let f = file.closures()[0];
+        let (s, n) = (BTreeMap::new(), BTreeMap::new());
+        let (body, _) = translate(&ctx(&s, &n), f, &[], None);
+        let Body::Stub(stub) = body else { panic!() };
+        assert_eq!(stub.gaps[0].construct, "Blade view");
+    }
+}

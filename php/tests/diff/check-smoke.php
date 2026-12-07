@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Checks the smoke requests `phrust-diff smoke` added to the fixture's recording, in CI.
+ * Checks the smoke requests `cognate-diff smoke` added to the fixture's recording, in CI.
  *
  *   php php/tests/diff/check-smoke.php <recording-dir>
  *
@@ -111,7 +111,7 @@ $check(($by['PUT api/notes/{note}/title'] ?? null) === [
 ], 'an inline validate()\'s rules gave the PUT a JSON body it accepts ('.json_encode($by['PUT api/notes/{note}/title'] ?? null).')');
 // The local disk (Laravel's `serve` option): the upload through a signed upload URL, then the
 // read of the file it wrote, through a signed URL.
-$check(($by['PUT storage/{path}'] ?? null) === ['guest 204 raw:phrust-diff smoke file'."\n", 'web 204 raw:phrust-diff smoke file'."\n"], 'the disk\'s upload route got a signed upload ('.json_encode($by['PUT storage/{path}'] ?? null).')');
+$check(($by['PUT storage/{path}'] ?? null) === ['guest 204 raw:cognate-diff smoke file'."\n", 'web 204 raw:cognate-diff smoke file'."\n"], 'the disk\'s upload route got a signed upload ('.json_encode($by['PUT storage/{path}'] ?? null).')');
 $check(($by['GET storage/{path}'] ?? null) === ['guest 200', 'web 200'], 'the disk\'s serve route read the uploaded file through a signed URL ('.json_encode($by['GET storage/{path}'] ?? null).')');
 $order = [];
 foreach ($lines as $r) {
@@ -120,7 +120,7 @@ foreach ($lines as $r) {
     }
 }
 $check($order === ['PUT', 'PUT', 'GET', 'GET'], 'the upload came before the read ('.json_encode($order).')');
-$check(! file_exists(dirname($dir).'/app/storage/app/private/phrust-smoke'), 'the uploaded file was removed from the copy');
+$check(! file_exists(dirname($dir).'/app/storage/app/private/cognate-smoke'), 'the uploaded file was removed from the copy');
 $check(isset($methods['POST'], $methods['PUT']), 'non-GET routes got smoke requests');
 $check(count($snapshots) === 1, 'every smoke request ran on the seeded database: the writes were rolled back ('.count($snapshots).' snapshots)');
 $mine = array_values(array_filter((array) ($smoke['errors'] ?? []), static fn ($e): bool => (bool) preg_match('#notes/\{record\}/card|note-lookup|note-titles|note-tags|api/notes/\{note\}/title|storage/\{path\}#', (string) $e)));

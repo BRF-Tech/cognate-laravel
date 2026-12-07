@@ -11,7 +11,7 @@ use Tests\TestCase;
  * cookie and XSRF-TOKEN on every response of the `web` group, none on the `api` group's. Each test
  * makes one request (the differential test replays it on the generated Rust app). Laravel never
  * checks the CSRF token in tests (`runningUnitTests()`); the token cases run against the served
- * app (crates/phrust-gen/tests/fixtures/observatory-app/csrf-cases.json).
+ * app (crates/cognate-gen/tests/fixtures/observatory-app/csrf-cases.json).
  */
 class ObservatoryTest extends TestCase
 {

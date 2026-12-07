@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Phrust\Bridge\Signer;
+use Cognate\Bridge\Signer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -33,7 +33,7 @@ class BridgeSecurityTest extends TestCase
         $response = $this->unsigned($method, $endpoint, $method === 'POST' ? '{}' : '');
 
         $response->assertStatus(404)->assertJsonPath('ok', false)->assertJsonPath('error.code', 'not_found');
-        $this->assertNull($response->headers->get('X-Phrust-Signature'), 'a rejected request must not get a signed response');
+        $this->assertNull($response->headers->get('X-Cognate-Bridge-Signature'), 'a rejected request must not get a signed response');
 
         // Even from outside loopback or through a proxy: nothing tells the bridge is there.
         $this->unsigned($method, $endpoint, '', [], ['REMOTE_ADDR' => '203.0.113.9'])->assertStatus(404);
@@ -42,7 +42,7 @@ class BridgeSecurityTest extends TestCase
 
     public function test_a_partly_signed_request_gets_401(): void
     {
-        $this->unsigned('GET', 'health', '', ['X-Phrust-Nonce' => str_repeat('a', 32)])
+        $this->unsigned('GET', 'health', '', ['X-Cognate-Bridge-Nonce' => str_repeat('a', 32)])
             ->assertStatus(401)->assertJsonPath('error.code', 'signature_missing');
     }
 
@@ -72,9 +72,9 @@ class BridgeSecurityTest extends TestCase
         $signature = Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('POST', 'call', $timestamp, $nonce, $signed));
 
         $this->unsigned('POST', 'call', str_replace('hi', 'ho', $signed), [
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => $signature,
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => $signature,
         ])->assertStatus(401)->assertJsonPath('error.code', 'signature_invalid');
     }
 
@@ -89,9 +89,9 @@ class BridgeSecurityTest extends TestCase
         $timestamp = (string) time();
         $nonce = bin2hex(random_bytes(16));
         $headers = [
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('GET', 'health', $timestamp, $nonce, '')),
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('GET', 'health', $timestamp, $nonce, '')),
         ];
 
         $this->unsigned('GET', 'health', '', $headers)->assertOk();
@@ -133,14 +133,14 @@ class BridgeSecurityTest extends TestCase
 
     public function test_unix_socket_peers_are_refused_when_only_loopback_is_allowed(): void
     {
-        config(['phrust-bridge.allow' => ['loopback']]);
+        config(['cognate-bridge.allow' => ['loopback']]);
 
         $this->bridge('GET', 'health', server: ['REMOTE_ADDR' => ''])->assertStatus(403);
     }
 
     public function test_a_private_network_can_be_allowed_by_cidr(): void
     {
-        config(['phrust-bridge.allow' => ['loopback', '10.0.0.0/8']]);
+        config(['cognate-bridge.allow' => ['loopback', '10.0.0.0/8']]);
 
         $this->bridge('GET', 'health', server: ['REMOTE_ADDR' => '10.1.2.3'])->assertOk();
         $this->bridge('GET', 'health', server: ['REMOTE_ADDR' => '192.168.1.2'])->assertStatus(403);
@@ -228,7 +228,7 @@ class BridgeSecurityTest extends TestCase
 
     public function test_bodies_over_the_limit_get_413(): void
     {
-        config(['phrust-bridge.max_body' => 64]);
+        config(['cognate-bridge.max_body' => 64]);
 
         $this->bridge('POST', 'call', ['service' => 'diagnostics', 'method' => 'ping', 'args' => ['message' => str_repeat('x', 100)]])
             ->assertStatus(413)->assertJsonPath('error.code', 'body_too_large');
@@ -236,7 +236,7 @@ class BridgeSecurityTest extends TestCase
 
     public function test_the_bridge_refuses_a_volatile_nonce_store(): void
     {
-        config(['phrust-bridge.cache_store' => 'array']);
+        config(['cognate-bridge.cache_store' => 'array']);
 
         $this->bridge('GET', 'health')->assertStatus(500)->assertJsonPath('error.code', 'bridge_misconfigured');
     }
@@ -246,9 +246,9 @@ class BridgeSecurityTest extends TestCase
         $timestamp = (string) time();
         $nonce = bin2hex(random_bytes(16));
         $response = $this->unsigned('GET', 'health', '', [
-            'X-Phrust-Timestamp' => $timestamp,
-            'X-Phrust-Nonce' => $nonce,
-            'X-Phrust-Signature' => Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('GET', 'health', $timestamp, $nonce, '')),
+            'X-Cognate-Bridge-Timestamp' => $timestamp,
+            'X-Cognate-Bridge-Nonce' => $nonce,
+            'X-Cognate-Bridge-Signature' => Signer::sign(Signer::deriveKey((string) config('app.key')), Signer::requestPayload('GET', 'health', $timestamp, $nonce, '')),
         ]);
 
         $response->assertOk();
@@ -257,17 +257,17 @@ class BridgeSecurityTest extends TestCase
 
     public function test_the_bridge_has_no_routes_when_disabled(): void
     {
-        $saved = [$_ENV['PHRUST_BRIDGE_ENABLED'] ?? null, $_SERVER['PHRUST_BRIDGE_ENABLED'] ?? null, getenv('PHRUST_BRIDGE_ENABLED')];
-        $_ENV['PHRUST_BRIDGE_ENABLED'] = $_SERVER['PHRUST_BRIDGE_ENABLED'] = 'false';
-        putenv('PHRUST_BRIDGE_ENABLED=false');
+        $saved = [$_ENV['COGNATE_BRIDGE_ENABLED'] ?? null, $_SERVER['COGNATE_BRIDGE_ENABLED'] ?? null, getenv('COGNATE_BRIDGE_ENABLED')];
+        $_ENV['COGNATE_BRIDGE_ENABLED'] = $_SERVER['COGNATE_BRIDGE_ENABLED'] = 'false';
+        putenv('COGNATE_BRIDGE_ENABLED=false');
         try {
             $this->refreshApplication();
-            $this->assertFalse(app('router')->has('phrust.bridge.health'));
+            $this->assertFalse(app('router')->has('cognate.bridge.health'));
             $this->bridge('GET', 'health')->assertNotFound();
         } finally {
-            $_ENV['PHRUST_BRIDGE_ENABLED'] = $saved[0];
-            $_SERVER['PHRUST_BRIDGE_ENABLED'] = $saved[1];
-            putenv('PHRUST_BRIDGE_ENABLED='.($saved[2] === false ? 'true' : $saved[2]));
+            $_ENV['COGNATE_BRIDGE_ENABLED'] = $saved[0];
+            $_SERVER['COGNATE_BRIDGE_ENABLED'] = $saved[1];
+            putenv('COGNATE_BRIDGE_ENABLED='.($saved[2] === false ? 'true' : $saved[2]));
         }
     }
 

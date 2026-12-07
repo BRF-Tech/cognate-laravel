@@ -76,7 +76,7 @@ type generator struct {
 
 // app builds the kit's app in a fresh base directory, which the caller removes.
 func (g generator) app(c AppConfig) (*laravel.App, string, error) {
-	base, err := os.MkdirTemp("", "phgo-compat-")
+	base, err := os.MkdirTemp("", "cognate-go-compat-")
 	if err != nil {
 		return nil, "", err
 	}

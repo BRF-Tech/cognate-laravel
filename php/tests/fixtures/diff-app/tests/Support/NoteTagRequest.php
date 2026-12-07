@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * The input of `POST /note-tags`, which no test sends: `phrust-diff smoke` builds a valid one from
+ * The input of `POST /note-tags`, which no test sends: `cognate-diff smoke` builds a valid one from
  * these rules once the validator has rejected its request without input.
  */
 class NoteTagRequest extends FormRequest

@@ -1,6 +1,6 @@
 {
-    "name": "phrust/herbarium-fixture-app",
-    "description": "Phrust for Laravel: a small hand-written Laravel app for value objects and tenants reached through the app's own methods: a controller method returns a nullable value object (a services class's static finder) that handlers hold, test against null, read and pass to another method; another starts a stancl/tenancy tenant (PostgreSQL, one schema per tenant) and returns a response, behind a middleware that reads the tenant after $next, and one caller writes after the call. Its feature tests are the differential test's recording; the generator's golden fixture `herbarium-app` reads it too. Not published.",
+    "name": "cognate/herbarium-fixture-app",
+    "description": "Cognate for Laravel: a small hand-written Laravel app for value objects and tenants reached through the app's own methods: a controller method returns a nullable value object (a services class's static finder) that handlers hold, test against null, read and pass to another method; another starts a stancl/tenancy tenant (PostgreSQL, one schema per tenant) and returns a response, behind a middleware that reads the tenant after $next, and one caller writes after the call. Its feature tests are the differential test's recording; the generator's golden fixture `herbarium-app` reads it too. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

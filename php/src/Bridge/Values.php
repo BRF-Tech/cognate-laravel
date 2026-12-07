@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Bridge;
+namespace Cognate\Bridge;
 
 use BackedEnum;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
-use Phrust\Bridge\Schema\MethodDefinition;
-use Phrust\Bridge\Schema\TypeNode;
+use Cognate\Bridge\Schema\MethodDefinition;
+use Cognate\Bridge\Schema\TypeNode;
 use ReflectionClass;
 use stdClass;
 use Throwable;

@@ -2,52 +2,52 @@
 
 declare(strict_types=1);
 
-namespace Phrust\Diff;
+namespace Cognate\Diff;
 
 use DOMDocument;
 use DOMElement;
 use InvalidArgumentException;
-use Phrust\Audit\Facts\CopySetup;
-use Phrust\Audit\Facts\EnvFile;
-use Phrust\Audit\Facts\Shell;
-use Phrust\Audit\Facts\Workspace;
-use Phrust\Audit\LazyLoadingRecorder;
-use Phrust\Phrust;
+use Cognate\Audit\Facts\CopySetup;
+use Cognate\Audit\Facts\EnvFile;
+use Cognate\Audit\Facts\Shell;
+use Cognate\Audit\Facts\Workspace;
+use Cognate\Audit\LazyLoadingRecorder;
+use Cognate\Cognate;
 use RuntimeException;
 use Throwable;
 
 /**
- * `phrust-diff record <app-dir>`: copies the app into a work directory (the app itself is only
- * read), installs brf-tech/phrust into the copy, runs the copy's test suite with request
- * recording on, and writes a recording `cargo phrust diff` replays.
+ * `cognate-diff record <app-dir>`: copies the app into a work directory (the app itself is only
+ * read), installs brf-tech/cognate-laravel into the copy, runs the copy's test suite with request
+ * recording on, and writes a recording `cargo cognate diff` replays.
  *
- * `phrust-diff copy <work-dir> <name>`: a second code copy of the recorded app inside the same
+ * `cognate-diff copy <work-dir> <name>`: a second code copy of the recorded app inside the same
  * work directory (`copies/<name>/app`), for a candidate you change on purpose.
  */
 final class DiffCommand
 {
     public const WORKDIR_MARKER = ReplayGuard::WORKDIR_MARKER;
 
-    public const DATABASE = 'database/phrust-diff.sqlite';
+    public const DATABASE = 'database/cognate-diff.sqlite';
 
     public const EXTENSION = PhpUnit\RecordingExtension::class;
 
     public const USAGE = <<<'TXT'
 Usage:
-  phrust-diff record <app-dir> [options]
-  phrust-diff smoke <work-dir> [options]
-  phrust-diff copy <work-dir> <name>
+  cognate-diff record <app-dir> [options]
+  cognate-diff smoke <work-dir> [options]
+  cognate-diff copy <work-dir> <name>
 
-record   Copies the app to a work directory, adds brf-tech/phrust to the copy, runs the
-         copy's test suite with request recording on (PHRUST_DIFF_RECORD) and writes a
-         recording for `cargo phrust diff`. The app directory itself is only read.
+record   Copies the app to a work directory, adds brf-tech/cognate-laravel to the copy, runs the
+         copy's test suite with request recording on (COGNATE_DIFF_RECORD) and writes a
+         recording for `cargo cognate diff`. The app directory itself is only read.
 smoke    Adds smoke requests to a recording: one request to every route that no recorded
          request reached (GET when the route takes it, otherwise its first other method),
          as a guest and as each guard's first user (the smallest key), after the app's own
          `migrate:fresh --seed` in the work copy. Parameters take the seeded copy's keys;
          a request the validator rejects is sent again with input built from the rules it
          applied; every request's writes are rolled back. Each is recorded like a test's
-         request, marked `source: smoke`; `cargo phrust diff` replays them, and coverage
+         request, marked `source: smoke`; `cargo cognate diff` replays them, and coverage
          counts them apart from the tests' requests.
 copy     Makes another code copy of a recorded app in <work-dir>/copies/<name>/app, with
          the same .env (APP_KEY) and its own replay marker. Change it to try a candidate.
@@ -59,7 +59,7 @@ Options (record):
   --run-tests=<command>    Test command, run by /bin/sh in the copy (default: vendor/bin/pest,
                            vendor/bin/phpunit or `php artisan test`, whichever exists)
   --test-env <KEY=VALUE>   Environment for the test run (repeatable), e.g. a database
-  --vendor <mode>          auto (default), install or copy; see phrust-facts --help
+  --vendor <mode>          auto (default), install or copy; see cognate-facts --help
   --vendor-from <dir>      Copy this vendor/ directory into the copy instead
   --exclude <pattern>      Extra fnmatch() pattern not to copy (repeatable)
   --php <binary>           PHP binary for every child process (default: the one running this)
@@ -102,7 +102,7 @@ TXT;
         try {
             $options = self::parse($argv);
         } catch (InvalidArgumentException $e) {
-            fwrite(STDERR, 'phrust-diff: '.$e->getMessage()."\n\n".self::USAGE."\n");
+            fwrite(STDERR, 'cognate-diff: '.$e->getMessage()."\n\n".self::USAGE."\n");
 
             return 1;
         }
@@ -112,7 +112,7 @@ TXT;
             return 0;
         }
         if ($options['version']) {
-            fwrite(STDOUT, 'phrust-diff '.Phrust::VERSION."\n");
+            fwrite(STDOUT, 'cognate-diff '.Cognate::VERSION."\n");
 
             return 0;
         }
@@ -124,7 +124,7 @@ TXT;
                 default => $command->record($options),
             };
         } catch (Throwable $e) {
-            fwrite(STDERR, 'phrust-diff: '.$e->getMessage()."\n");
+            fwrite(STDERR, 'cognate-diff: '.$e->getMessage()."\n");
 
             return 1;
         }
@@ -245,14 +245,14 @@ TXT;
         $installed = $this->copy->installedVersions();
         // Already installed is not enough: package discovery reads the provider list from
         // vendor/composer/installed.json, which `composer install` copies from the lock. An app
-        // that locked an older brf-tech/phrust (for phrust-facts) has no Diff provider there,
+        // that locked an older brf-tech/cognate-laravel (for cognate-facts) has no Diff provider there,
         // and nothing would be recorded. Requiring the package again refreshes that entry.
-        if (! isset($installed['brf-tech/phrust'])
-            || ! is_file($workspace->appDir.'/vendor/brf-tech/phrust/php/src/Diff/DiffServiceProvider.php')
+        if (! isset($installed['brf-tech/cognate-laravel'])
+            || ! is_file($workspace->appDir.'/vendor/brf-tech/cognate-laravel/php/src/Diff/DiffServiceProvider.php')
             || ! self::discoversProvider($workspace->appDir)) {
-            $this->copy->requirePackage('brf-tech/phrust:'.Phrust::VERSION, Phrust::VERSION);
+            $this->copy->requirePackage('brf-tech/cognate-laravel:'.Cognate::VERSION, Cognate::VERSION);
             if (! self::discoversProvider($workspace->appDir)) {
-                throw new RuntimeException('brf-tech/phrust is installed in the copy, but its metadata in vendor/composer/installed.json does not list '.DiffServiceProvider::class.', so request recording would never start.');
+                throw new RuntimeException('brf-tech/cognate-laravel is installed in the copy, but its metadata in vendor/composer/installed.json does not list '.DiffServiceProvider::class.', so request recording would never start.');
             }
         }
         $this->copy->discoverPackages();
@@ -293,7 +293,7 @@ TXT;
         $manifest = [
             'schema' => RecordRequests::SCHEMA,
             'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
-            'generator' => ['package' => 'brf-tech/phrust', 'version' => Phrust::VERSION, 'php' => $this->copy->phpVersion()],
+            'generator' => ['package' => 'brf-tech/cognate-laravel', 'version' => Cognate::VERSION, 'php' => $this->copy->phpVersion()],
             'app' => [
                 'name' => basename($source),
                 'copy' => $workspace->appDir,
@@ -326,7 +326,7 @@ TXT;
     }
 
     /**
-     * `phrust-diff smoke <work-dir>`: smoke requests added to an existing recording.
+     * `cognate-diff smoke <work-dir>`: smoke requests added to an existing recording.
      *
      * @param array<string, mixed> $options
      */
@@ -335,7 +335,7 @@ TXT;
         $this->options = $options;
         $work = realpath($options['positional'][0]);
         if ($work === false || ! is_file($work.'/'.self::WORKDIR_MARKER) || ! is_file($work.'/app/artisan')) {
-            throw new RuntimeException($options['positional'][0].' is not a phrust-diff work directory (no '.self::WORKDIR_MARKER.' or app/).');
+            throw new RuntimeException($options['positional'][0].' is not a cognate-diff work directory (no '.self::WORKDIR_MARKER.' or app/).');
         }
         $work = rtrim(str_replace('\\', '/', $work), '/');
         $out = self::absolute($options['out'] ?? $work.'/recording');
@@ -362,7 +362,7 @@ TXT;
      * $out. The environment is the tests' (phpunit.xml's <env> and <server>, then --test-env),
      * with every outgoing channel forced to a local driver whatever the tests set: mail
      * `array`, broadcasting `null`, queues `sync`, cache and session `array`. The copy's .env is
-     * the throwaway one phrust-diff wrote (no real credential); smoke.php refuses outgoing
+     * the throwaway one cognate-diff wrote (no real credential); smoke.php refuses outgoing
      * HTTP. A seeder that needs an outside service or a secret fails here, and the manifest
      * says so: the requests then run on the migrated, unseeded database.
      *
@@ -529,7 +529,7 @@ TXT;
         [$work, $name] = $options['positional'];
         $realWork = realpath($work);
         if ($realWork === false || ! is_file($realWork.'/'.self::WORKDIR_MARKER) || ! is_file($realWork.'/app/artisan')) {
-            throw new RuntimeException($work.' is not a phrust-diff work directory (no '.self::WORKDIR_MARKER.' or app/).');
+            throw new RuntimeException($work.' is not a cognate-diff work directory (no '.self::WORKDIR_MARKER.' or app/).');
         }
         $realWork = rtrim(str_replace('\\', '/', $realWork), '/');
         $source = $realWork.'/app';
@@ -541,7 +541,7 @@ TXT;
         if (! copy($source.'/.env', $workspace->appDir.'/.env')) {
             throw new RuntimeException('Cannot copy the work copy\'s .env');
         }
-        // Path-repository packages (brf-tech/phrust itself) are symlinks out of the tree,
+        // Path-repository packages (brf-tech/cognate-laravel itself) are symlinks out of the tree,
         // which Workspace leaves out. Point them at the same target, absolutely.
         foreach ($prepared['skipped_symlinks'] as $relative) {
             $resolved = realpath($source.'/'.$relative);
@@ -700,12 +700,12 @@ TXT;
     {
         $name = preg_replace('/[^A-Za-z0-9_.-]/', '-', basename($source)) ?: 'app';
 
-        return rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/').'/phrust-diff/'.$name.'-'.substr(sha1($source), 0, 10);
+        return rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/').'/cognate-diff/'.$name.'-'.substr(sha1($source), 0, 10);
     }
 
     /**
      * Whether Laravel's package discovery in the app will register the recording provider:
-     * the brf-tech/phrust entry of vendor/composer/installed.json lists it.
+     * the brf-tech/cognate-laravel entry of vendor/composer/installed.json lists it.
      */
     public static function discoversProvider(string $appDir): bool
     {
@@ -716,7 +716,7 @@ TXT;
         $installed = json_decode((string) file_get_contents($file), true);
         $packages = is_array($installed) ? ($installed['packages'] ?? $installed) : [];
         foreach (is_array($packages) ? $packages : [] as $package) {
-            if (is_array($package) && ($package['name'] ?? null) === 'brf-tech/phrust') {
+            if (is_array($package) && ($package['name'] ?? null) === 'brf-tech/cognate-laravel') {
                 $providers = $package['extra']['laravel']['providers'] ?? [];
 
                 return is_array($providers) && in_array(DiffServiceProvider::class, $providers, true);
@@ -744,7 +744,7 @@ TXT;
     private function log(string $message): void
     {
         if (! ($this->options['quiet'] ?? false)) {
-            fwrite(STDERR, '[phrust-diff] '.$message."\n");
+            fwrite(STDERR, '[cognate-diff] '.$message."\n");
         }
     }
 }

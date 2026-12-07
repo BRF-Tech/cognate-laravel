@@ -6,7 +6,7 @@ use App\Models\Note;
 
 /**
  * A page that binds its `{record}` itself (mount), through its resource: no model in its
- * signature, so only the resource tells `phrust-diff smoke` what `{record}` is.
+ * signature, so only the resource tells `cognate-diff smoke` what `{record}` is.
  */
 class NoteCardPage
 {

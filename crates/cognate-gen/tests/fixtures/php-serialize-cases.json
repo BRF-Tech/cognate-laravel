@@ -1,0 +1,885 @@
+{
+    "format": "cognate.php-serialize-cases/1",
+    "php": "8.4.28",
+    "cases": [
+        {
+            "tree": [
+                "null"
+            ],
+            "serialized": "Tjs="
+        },
+        {
+            "tree": [
+                "bool",
+                true
+            ],
+            "serialized": "YjoxOw=="
+        },
+        {
+            "tree": [
+                "bool",
+                false
+            ],
+            "serialized": "YjowOw=="
+        },
+        {
+            "tree": [
+                "int",
+                "0"
+            ],
+            "serialized": "aTowOw=="
+        },
+        {
+            "tree": [
+                "int",
+                "1"
+            ],
+            "serialized": "aToxOw=="
+        },
+        {
+            "tree": [
+                "int",
+                "-1"
+            ],
+            "serialized": "aTotMTs="
+        },
+        {
+            "tree": [
+                "int",
+                "42"
+            ],
+            "serialized": "aTo0Mjs="
+        },
+        {
+            "tree": [
+                "int",
+                "9223372036854775807"
+            ],
+            "serialized": "aTo5MjIzMzcyMDM2ODU0Nzc1ODA3Ow=="
+        },
+        {
+            "tree": [
+                "int",
+                "-9223372036854775808"
+            ],
+            "serialized": "aTotOTIyMzM3MjAzNjg1NDc3NTgwODs="
+        },
+        {
+            "tree": [
+                "float",
+                "0000000000000000"
+            ],
+            "serialized": "ZDowOw=="
+        },
+        {
+            "tree": [
+                "float",
+                "8000000000000000"
+            ],
+            "serialized": "ZDotMDs="
+        },
+        {
+            "tree": [
+                "float",
+                "3ff0000000000000"
+            ],
+            "serialized": "ZDoxOw=="
+        },
+        {
+            "tree": [
+                "float",
+                "c004000000000000"
+            ],
+            "serialized": "ZDotMi41Ow=="
+        },
+        {
+            "tree": [
+                "float",
+                "3fb999999999999a"
+            ],
+            "serialized": "ZDowLjE7"
+        },
+        {
+            "tree": [
+                "float",
+                "3fd3333333333334"
+            ],
+            "serialized": "ZDowLjMwMDAwMDAwMDAwMDAwMDA0Ow=="
+        },
+        {
+            "tree": [
+                "float",
+                "3fd5555555555555"
+            ],
+            "serialized": "ZDowLjMzMzMzMzMzMzMzMzMzMzM7"
+        },
+        {
+            "tree": [
+                "float",
+                "4059000000000000"
+            ],
+            "serialized": "ZDoxMDA7"
+        },
+        {
+            "tree": [
+                "float",
+                "42d6bcc41e900000"
+            ],
+            "serialized": "ZDoxMDAwMDAwMDAwMDAwMDA7"
+        },
+        {
+            "tree": [
+                "float",
+                "430c6bf526340000"
+            ],
+            "serialized": "ZDoxMDAwMDAwMDAwMDAwMDAwOw=="
+        },
+        {
+            "tree": [
+                "float",
+                "4341c37937e08000"
+            ],
+            "serialized": "ZDoxMDAwMDAwMDAwMDAwMDAwMDs="
+        },
+        {
+            "tree": [
+                "float",
+                "4376345785d8a000"
+            ],
+            "serialized": "ZDoxLjBFKzE3Ow=="
+        },
+        {
+            "tree": [
+                "float",
+                "45208b2a2c280291"
+            ],
+            "serialized": "ZDoxLjBFKzI1Ow=="
+        },
+        {
+            "tree": [
+                "float",
+                "3e8421f5f40d8376"
+            ],
+            "serialized": "ZDoxLjVFLTc7"
+        },
+        {
+            "tree": [
+                "float",
+                "3f1a36e2eb1c432d"
+            ],
+            "serialized": "ZDowLjAwMDE7"
+        },
+        {
+            "tree": [
+                "float",
+                "3ee4f8b588e368f1"
+            ],
+            "serialized": "ZDoxLjBFLTU7"
+        },
+        {
+            "tree": [
+                "float",
+                "437b69b4ba630f35"
+            ],
+            "serialized": "ZDoxLjIzNDU2Nzg5MDEyMzQ1NjhFKzE3Ow=="
+        },
+        {
+            "tree": [
+                "float",
+                "4307f4d944e0216a"
+            ],
+            "serialized": "ZDo4NDI4OTIzMDgxMjA2MjEuMjs="
+        },
+        {
+            "tree": [
+                "float",
+                "0000000000000001"
+            ],
+            "serialized": "ZDo1LjBFLTMyNDs="
+        },
+        {
+            "tree": [
+                "float",
+                "7fefffffffffffff"
+            ],
+            "serialized": "ZDoxLjc5NzY5MzEzNDg2MjMxNTdFKzMwODs="
+        },
+        {
+            "tree": [
+                "float",
+                "3cb0000000000000"
+            ],
+            "serialized": "ZDoyLjIyMDQ0NjA0OTI1MDMxM0UtMTY7"
+        },
+        {
+            "tree": [
+                "float",
+                "7ff0000000000000"
+            ],
+            "serialized": "ZDpJTkY7"
+        },
+        {
+            "tree": [
+                "float",
+                "fff0000000000000"
+            ],
+            "serialized": "ZDotSU5GOw=="
+        },
+        {
+            "tree": [
+                "float",
+                "7ff8000000000000"
+            ],
+            "serialized": "ZDpOQU47"
+        },
+        {
+            "tree": [
+                "str",
+                ""
+            ],
+            "serialized": "czowOiIiOw=="
+        },
+        {
+            "tree": [
+                "str",
+                "YQ=="
+            ],
+            "serialized": "czoxOiJhIjs="
+        },
+        {
+            "tree": [
+                "str",
+                "R3LDvMOfZSwgw6dheQ=="
+            ],
+            "serialized": "czoxMzoiR3LDvMOfZSwgw6dheSI7"
+        },
+        {
+            "tree": [
+                "str",
+                "cXVvdGUgIiBpbnNpZGU="
+            ],
+            "serialized": "czoxNDoicXVvdGUgIiBpbnNpZGUiOw=="
+        },
+        {
+            "tree": [
+                "str",
+                "bnVsAGJ5dGU="
+            ],
+            "serialized": "czo4OiJudWwAYnl0ZSI7"
+        },
+        {
+            "tree": [
+                "str",
+                "dHdvCmxpbmVz"
+            ],
+            "serialized": "czo5OiJ0d28KbGluZXMiOw=="
+        },
+        {
+            "tree": [
+                "str",
+                "YToxOntpOjA7Tjt9"
+            ],
+            "serialized": "czoxMjoiYToxOntpOjA7Tjt9Ijs="
+        },
+        {
+            "tree": [
+                "str",
+                "eyJqc29uIjp0cnVlfQ=="
+            ],
+            "serialized": "czoxMzoieyJqc29uIjp0cnVlfSI7"
+        },
+        {
+            "tree": [
+                "array",
+                []
+            ],
+            "serialized": "YTowOnt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "0"
+                        ],
+                        [
+                            "int",
+                            "1"
+                        ]
+                    ],
+                    [
+                        [
+                            "int",
+                            "1"
+                        ],
+                        [
+                            "int",
+                            "2"
+                        ]
+                    ],
+                    [
+                        [
+                            "int",
+                            "2"
+                        ],
+                        [
+                            "int",
+                            "3"
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YTozOntpOjA7aToxO2k6MTtpOjI7aToyO2k6Mzt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "YQ=="
+                        ],
+                        [
+                            "int",
+                            "1"
+                        ]
+                    ],
+                    [
+                        [
+                            "str",
+                            "Yg=="
+                        ],
+                        [
+                            "array",
+                            [
+                                [
+                                    [
+                                        "int",
+                                        "0"
+                                    ],
+                                    [
+                                        "bool",
+                                        true
+                                    ]
+                                ],
+                                [
+                                    [
+                                        "int",
+                                        "1"
+                                    ],
+                                    [
+                                        "null"
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToyOntzOjE6ImEiO2k6MTtzOjE6ImIiO2E6Mjp7aTowO2I6MTtpOjE7Tjt9fQ=="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "5"
+                        ],
+                        [
+                            "str",
+                            "eA=="
+                        ]
+                    ],
+                    [
+                        [
+                            "int",
+                            "2"
+                        ],
+                        [
+                            "str",
+                            "eQ=="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToyOntpOjU7czoxOiJ4IjtpOjI7czoxOiJ5Ijt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "1"
+                        ],
+                        [
+                            "str",
+                            "YQ=="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntpOjE7czoxOiJhIjt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "10"
+                        ],
+                        [
+                            "str",
+                            "bnVtZXJpYyB0ZXh0IGtleQ=="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntpOjEwO3M6MTY6Im51bWVyaWMgdGV4dCBrZXkiO30="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "MDE="
+                        ],
+                        [
+                            "str",
+                            "bGVhZGluZyB6ZXJv"
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntzOjI6IjAxIjtzOjEyOiJsZWFkaW5nIHplcm8iO30="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "-5"
+                        ],
+                        [
+                            "str",
+                            "bmVnYXRpdmU="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntpOi01O3M6ODoibmVnYXRpdmUiO30="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "LTA="
+                        ],
+                        [
+                            "str",
+                            "bWludXMgemVybw=="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntzOjI6Ii0wIjtzOjEwOiJtaW51cyB6ZXJvIjt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "9223372036854775807"
+                        ],
+                        [
+                            "str",
+                            "bWF4"
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntpOjkyMjMzNzIwMzY4NTQ3NzU4MDc7czozOiJtYXgiO30="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+                        ],
+                        [
+                            "str",
+                            "cGFzdCBtYXg="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntzOjE5OiI5MjIzMzcyMDM2ODU0Nzc1ODA4IjtzOjg6InBhc3QgbWF4Ijt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "IDE="
+                        ],
+                        [
+                            "str",
+                            "c3BhY2U="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntzOjI6IiAxIjtzOjU6InNwYWNlIjt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "aWQ="
+                        ],
+                        [
+                            "int",
+                            "7"
+                        ]
+                    ],
+                    [
+                        [
+                            "str",
+                            "dGl0bGU="
+                        ],
+                        [
+                            "str",
+                            "U2hlbGY="
+                        ]
+                    ],
+                    [
+                        [
+                            "str",
+                            "cmF0aW8="
+                        ],
+                        [
+                            "float",
+                            "3fe8000000000000"
+                        ]
+                    ],
+                    [
+                        [
+                            "str",
+                            "dGFncw=="
+                        ],
+                        [
+                            "array",
+                            [
+                                [
+                                    [
+                                        "int",
+                                        "0"
+                                    ],
+                                    [
+                                        "str",
+                                        "YQ=="
+                                    ]
+                                ],
+                                [
+                                    [
+                                        "int",
+                                        "1"
+                                    ],
+                                    [
+                                        "str",
+                                        "Yg=="
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ],
+                    [
+                        [
+                            "str",
+                            "bWV0YQ=="
+                        ],
+                        [
+                            "array",
+                            []
+                        ]
+                    ],
+                    [
+                        [
+                            "str",
+                            "Z29uZQ=="
+                        ],
+                        [
+                            "null"
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YTo2OntzOjI6ImlkIjtpOjc7czo1OiJ0aXRsZSI7czo1OiJTaGVsZiI7czo1OiJyYXRpbyI7ZDowLjc1O3M6NDoidGFncyI7YToyOntpOjA7czoxOiJhIjtpOjE7czoxOiJiIjt9czo0OiJtZXRhIjthOjA6e31zOjQ6ImdvbmUiO047fQ=="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "0"
+                        ],
+                        [
+                            "array",
+                            [
+                                [
+                                    [
+                                        "str",
+                                        "Y29kZQ=="
+                                    ],
+                                    [
+                                        "str",
+                                        "UDE="
+                                    ]
+                                ],
+                                [
+                                    [
+                                        "str",
+                                        "cm93cw=="
+                                    ],
+                                    [
+                                        "array",
+                                        [
+                                            [
+                                                [
+                                                    "int",
+                                                    "0"
+                                                ],
+                                                [
+                                                    "array",
+                                                    [
+                                                        [
+                                                            [
+                                                                "str",
+                                                                "bg=="
+                                                            ],
+                                                            [
+                                                                "int",
+                                                                "1"
+                                                            ]
+                                                        ],
+                                                        [
+                                                            [
+                                                                "str",
+                                                                "dw=="
+                                                            ],
+                                                            [
+                                                                "float",
+                                                                "3ff0000000000000"
+                                                            ]
+                                                        ]
+                                                    ]
+                                                ]
+                                            ],
+                                            [
+                                                [
+                                                    "int",
+                                                    "1"
+                                                ],
+                                                [
+                                                    "array",
+                                                    [
+                                                        [
+                                                            [
+                                                                "str",
+                                                                "bg=="
+                                                            ],
+                                                            [
+                                                                "int",
+                                                                "2"
+                                                            ]
+                                                        ],
+                                                        [
+                                                            [
+                                                                "str",
+                                                                "dw=="
+                                                            ],
+                                                            [
+                                                                "float",
+                                                                "4004000000000000"
+                                                            ]
+                                                        ]
+                                                    ]
+                                                ]
+                                            ]
+                                        ]
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ],
+                    [
+                        [
+                            "int",
+                            "1"
+                        ],
+                        [
+                            "array",
+                            [
+                                [
+                                    [
+                                        "str",
+                                        "Y29kZQ=="
+                                    ],
+                                    [
+                                        "str",
+                                        "UDI="
+                                    ]
+                                ],
+                                [
+                                    [
+                                        "str",
+                                        "cm93cw=="
+                                    ],
+                                    [
+                                        "array",
+                                        []
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToyOntpOjA7YToyOntzOjQ6ImNvZGUiO3M6MjoiUDEiO3M6NDoicm93cyI7YToyOntpOjA7YToyOntzOjE6Im4iO2k6MTtzOjE6InciO2Q6MTt9aToxO2E6Mjp7czoxOiJuIjtpOjI7czoxOiJ3IjtkOjIuNTt9fX1pOjE7YToyOntzOjQ6ImNvZGUiO3M6MjoiUDIiO3M6NDoicm93cyI7YTowOnt9fX0="
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "0"
+                        ],
+                        [
+                            "str",
+                            "YQ=="
+                        ]
+                    ],
+                    [
+                        [
+                            "int",
+                            "2"
+                        ],
+                        [
+                            "str",
+                            "Yw=="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToyOntpOjA7czoxOiJhIjtpOjI7czoxOiJjIjt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "int",
+                            "1"
+                        ],
+                        [
+                            "str",
+                            "Yg=="
+                        ]
+                    ],
+                    [
+                        [
+                            "int",
+                            "0"
+                        ],
+                        [
+                            "str",
+                            "YQ=="
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToyOntpOjE7czoxOiJiIjtpOjA7czoxOiJhIjt9"
+        },
+        {
+            "tree": [
+                "array",
+                [
+                    [
+                        [
+                            "str",
+                            "eA=="
+                        ],
+                        [
+                            "array",
+                            [
+                                [
+                                    [
+                                        "str",
+                                        "eQ=="
+                                    ],
+                                    [
+                                        "array",
+                                        [
+                                            [
+                                                [
+                                                    "str",
+                                                    "eg=="
+                                                ],
+                                                [
+                                                    "array",
+                                                    [
+                                                        [
+                                                            [
+                                                                "str",
+                                                                "ZGVlcA=="
+                                                            ],
+                                                            [
+                                                                "float",
+                                                                "8000000000000000"
+                                                            ]
+                                                        ]
+                                                    ]
+                                                ]
+                                            ]
+                                        ]
+                                    ]
+                                ]
+                            ]
+                        ]
+                    ]
+                ]
+            ],
+            "serialized": "YToxOntzOjE6IngiO2E6MTp7czoxOiJ5IjthOjE6e3M6MToieiI7YToxOntzOjQ6ImRlZXAiO2Q6LTA7fX19fQ=="
+        }
+    ]
+}
