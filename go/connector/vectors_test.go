@@ -170,10 +170,53 @@ func TestTheTableSignatureMatchesTheVectors(t *testing.T) {
 	}
 }
 
+// TestEachAppsFlashRerouteVerifies: every signed entry of signing.directive.flash_reroute (one per
+// peer audience: the generated Rust and Go apps' reroutes) reads back through the connector's
+// directive reader, with that audience's key, for its nonce and 409 only, as a reroute to PHP.
+func TestEachAppsFlashRerouteVerifies(t *testing.T) {
+	v := loadVectors(t).Signing
+	var list []struct {
+		vectorDirective
+		Nonce   string `json:"nonce"`
+		Refused bool   `json:"refused"`
+	}
+	if err := json.Unmarshal(v.Directive["flash_reroute"], &list); err != nil {
+		t.Fatal(err)
+	}
+	audiences := map[string]bool{}
+	for _, d := range list {
+		if d.Refused {
+			continue
+		}
+		audiences[d.Audience] = true
+		key, err := bridge.PeerKey(v.AppKey, d.Audience)
+		if err != nil || key.Hex() != d.Key {
+			t.Fatalf("%s: the key %v", d.Audience, err)
+		}
+		answer := http.Header{}
+		answer.Set(HeaderDirective, d.Header)
+		answer.Set(HeaderDirectiveSignature, d.Signature)
+		got, err := directiveOf(answer, []bridge.SigningKey{key}, d.Nonce, d.Status)
+		if err != nil || got == nil || got.Kind != KindReroute || got.To != PHP {
+			t.Fatalf("%s: read back %+v (%v)", d.Audience, got, err)
+		}
+		if _, err := directiveOf(answer, []bridge.SigningKey{key}, strings.Repeat("ab", 16), d.Status); err == nil {
+			t.Fatalf("%s: a reroute verified for another nonce", d.Audience)
+		}
+		bridgeKey, _ := bridge.DeriveKey(v.AppKey)
+		if _, err := directiveOf(answer, []bridge.SigningKey{bridgeKey}, d.Nonce, d.Status); err == nil {
+			t.Fatalf("%s: a reroute verified with PHP's key", d.Audience)
+		}
+	}
+	if !audiences[bridge.AudienceGo] || !audiences[bridge.AudienceRust] {
+		t.Errorf("the reroutes cover %v", audiences)
+	}
+}
+
 func TestTheDirectiveSignaturesMatchTheVectors(t *testing.T) {
 	v := loadVectors(t).Signing
 	for name, raw := range v.Directive {
-		if name == "context" || name == "route_mismatch" {
+		if name == "context" || name == "route_mismatch" || name == "flash_reroute" {
 			continue
 		}
 		var d vectorDirective

@@ -148,6 +148,44 @@
                     "header": "eyJjb2RlIjoicm91dGVfbWlzbWF0Y2giLCJleHBlY3RlZCI6IiIsImtpbmQiOiJlcnJvciIsIm1hdGNoZWQiOiJHRVR8SEVBRCB0aGluZ3MvY3JlYXRlIiwidiI6MX0",
                     "signature": "08693a0682ca21f9cbc4df6e91a843489b0db2f7d7095469633ec2a6c5f1d15e"
                 }
+            ],
+            "flash_reroute": [
+                {
+                    "audience": "laravel-rust",
+                    "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3",
+                    "nonce": "00112233445566778899aabbccddeeff",
+                    "status": 409,
+                    "json": "{\"kind\":\"reroute\",\"reason\":\"flash_pending\",\"to\":\"php\",\"v\":1}",
+                    "header": "eyJraW5kIjoicmVyb3V0ZSIsInJlYXNvbiI6ImZsYXNoX3BlbmRpbmciLCJ0byI6InBocCIsInYiOjF9",
+                    "signature": "daf312c6168a7b4f891fc49c8fab599423fb166cebc32045ca52d58111877402"
+                },
+                {
+                    "audience": "laravel-go",
+                    "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f",
+                    "nonce": "00112233445566778899aabbccddeeff",
+                    "status": 409,
+                    "json": "{\"kind\":\"reroute\",\"reason\":\"flash_pending\",\"to\":\"php\",\"v\":1}",
+                    "header": "eyJraW5kIjoicmVyb3V0ZSIsInJlYXNvbiI6ImZsYXNoX3BlbmRpbmciLCJ0byI6InBocCIsInYiOjF9",
+                    "signature": "89c6a340b22e7a9661e6b8885b972736bbbe1223ea6483ed2b59a21785ef189c"
+                },
+                {
+                    "audience": "laravel-go",
+                    "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f",
+                    "nonce": "00112233445566778899AABBCCDDEEFF",
+                    "refused": true
+                },
+                {
+                    "audience": "laravel-go",
+                    "key": "1b1ea17d1c31c3326e5fb2052ee4786ab4b884fd78bc4d5a9147825c13a6cf6f",
+                    "nonce": "00112233445566778899aabbccddeef",
+                    "refused": true
+                },
+                {
+                    "audience": "laravel-rust",
+                    "key": "fee85dcceea155b986091a7e3fdd6147a58537143ed26e734cca1484ad62cea3",
+                    "nonce": "",
+                    "refused": true
+                }
             ]
         },
         "route_header": [
