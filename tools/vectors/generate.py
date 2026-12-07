@@ -266,6 +266,7 @@ def connector():
     def mismatch(expected, matched):
         return {"code": "route_mismatch", "expected": expected, "kind": "error", "matched": matched, "v": 1}
 
+    reroute = {"kind": "reroute", "reason": "flash_pending", "to": "php", "v": 1}
     rust_key = derive(APP_KEY, "cognate-bridge/v1/peer/laravel-rust")
     go_key = derive(APP_KEY, "cognate-bridge/v1/peer/laravel-go")
     bridge_key = derive(APP_KEY, "cognate-bridge/v1")
@@ -305,6 +306,18 @@ def connector():
                      **directive(go_key, 409, mismatch("GET|HEAD caf%C3%A9/{x}", ""))),
                 dict(audience="laravel-go", key=go_key.hex(), nonce="",
                      **directive(go_key, 409, mismatch("", "GET|HEAD things/create"), nonce="")),
+            ],
+            # The flash reroute of each generated app (docs/connector.md, "Flash and the
+            # session"): PHP's session holds a flash for a request the connector holds whole, so
+            # the app answers an empty 409 sending it to PHP, signed with its peer key and bound
+            # to the connector's nonce. A nonce that isn't 32 lowercase hex digits names no
+            # request of the connector's: the app signs nothing ("refused") and fails closed.
+            "flash_reroute": [
+                dict(audience="laravel-rust", key=rust_key.hex(), nonce=NONCE, **directive(rust_key, 409, reroute)),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE, **directive(go_key, 409, reroute)),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE.upper(), refused=True),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE[:31], refused=True),
+                dict(audience="laravel-rust", key=rust_key.hex(), nonce="", refused=True),
             ],
         },
         # X-Cognate-Route: a route ID as a header value. Each byte of its UTF-8 that is `%`, below

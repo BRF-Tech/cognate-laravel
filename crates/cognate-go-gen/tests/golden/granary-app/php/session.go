@@ -237,3 +237,97 @@ func TokensMatch(sessionToken string, token any) bool {
 
 	return ok && subtle.ConstantTimeCompare([]byte(sessionToken), []byte(sent)) == 1
 }
+
+// PHP's flash on the web routes (docs/generate.md, "PHP's flash: fail closed"). PHP's
+// StartSession ages the flash on every web request (Store::save, Session/Store.php:181-185), and
+// so does the session touch, as one request of PHP's would: the request after a redirect with a
+// flash consumes it. A PHP page there shows it; this app's page can't (no session value leaves
+// PHP). So a route that may show it (FlashReaders) answers 500 when the touch says PHP's flash
+// was there, never a page without it; every other route drops the flash, as PHP does on a page
+// that doesn't show it. Behind the connector, for a request it holds whole on such a route, the
+// touch only peeks: a pending flash stays in PHP's session and the answer is an empty 409 with a
+// signed reroute (bridgeapp.PhpSession), so PHP answers the request with its flash.
+
+// A FlashReader is a web route that may show PHP's flash: its PHP route ID and why.
+type FlashReader struct {
+	PHP string
+	Why []string
+}
+
+// FlashReaders is the app's web routes that may show PHP's flash (routes.FlashReaders). A route is
+// one unless the generator proves its page doesn't read the flash.
+var FlashReaders []FlashReader
+
+// ReadsFlash reports whether the request's route may show PHP's flash: its PHP route (the one
+// the route check reads, a php.Match cover's matched one included) is among FlashReaders. A
+// route this app names no PHP route for (a dispatcher's) is one too: unknown is a reader.
+func ReadsFlash(r *web.Request) bool {
+	id := cognateOwn(r)
+	if id == "" {
+		return true
+	}
+	for _, f := range FlashReaders {
+		if f.PHP == id {
+			return true
+		}
+	}
+
+	return false
+}
+
+// CognateNonce is the connector's nonce for the request (X-Cognate-Nonce), when it carries
+// exactly one; "" otherwise. Its form is checked when a reroute is signed.
+func CognateNonce(r *web.Request) string {
+	values := r.Header.Values("X-Cognate-Nonce")
+	if len(values) != 1 {
+		return ""
+	}
+
+	return values[0]
+}
+
+// Replayable reports whether the connector holds the request's whole body and can send it to PHP
+// instead (X-Cognate-Replayable: 1, one value).
+func Replayable(r *web.Request) bool {
+	values := r.Header.Values("X-Cognate-Replayable")
+
+	return len(values) == 1 && values[0] == "1"
+}
+
+// PeeksFlash reports whether the session touch only peeks at PHP's flash: a request the
+// connector sent (its nonce) and holds whole, on a route that may show the flash. Every other
+// request is touched as PHP's StartSession does.
+func PeeksFlash(r *web.Request, reader bool) bool {
+	return reader && CognateNonce(r) != "" && Replayable(r)
+}
+
+// A FlashOutcome is what the touch's answer means for the request.
+type FlashOutcome int
+
+const (
+	// FlashShown: no flash this page may show; the page renders.
+	FlashShown FlashOutcome = iota
+	// FlashReroute: a pending flash, left in PHP's session by a peek: PHP answers the request.
+	FlashReroute
+	// FlashFail: a flash this page may show and can't: 500, never the page without it.
+	FlashFail
+)
+
+// AfterTouch is the outcome of a touch that answered consumed (the touch aged a flash) and
+// pending (a peek left one), for a request that peeked or not, on a route that may show the
+// flash or not.
+func AfterTouch(consumed, pending, peek, reader bool) FlashOutcome {
+	if pending {
+		// A pending flash without a peek can't be: fail closed rather than render.
+		if peek {
+			return FlashReroute
+		}
+
+		return FlashFail
+	}
+	if consumed && reader {
+		return FlashFail
+	}
+
+	return FlashShown
+}

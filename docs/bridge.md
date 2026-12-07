@@ -1011,12 +1011,13 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   fail closed).
 - **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
   ([connector.md](connector.md)), for a request it holds whole on a route that may show the
-  flash, the Rust app only peeks: when the session holds a flash for this request, the touch
-  changes nothing (no garbage collection, no previous URL, no save, so the flash isn't aged) and
-  answers `{"id": null, "token": null, "started": false, "config": null, "xsrf": false,
-  "flash_consumed": false, "flash_pending": true}`. The Rust app then answers the connector with a
+  flash, the generated app (Rust or Go) only peeks: when the session holds a flash for this
+  request, the touch changes nothing (no garbage collection, no previous URL, no save, so the
+  flash isn't aged) and answers `{"id": null, "token": null, "started": false, "config": null, "xsrf": false,
+  "flash_consumed": false, "flash_pending": true}`. The app then answers the connector with a
   signed reroute, and PHP answers the request with its flash. Without a flash, a peek is a plain
-  touch (`flash_pending: false`). The client refuses a pending flash that comes with a session.
+  touch (`flash_pending: false`). The Rust and Go clients refuse a pending flash that comes with a
+  session.
 - **No session driver** (`session.driver` null): `{"id": null, "token": null, "started": false,
   "config": null, "xsrf": false, "flash_consumed": false, "flash_pending": false}`, and no cookie,
   as `StartSession` sets

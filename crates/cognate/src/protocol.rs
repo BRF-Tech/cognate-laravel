@@ -590,6 +590,41 @@ mod tests {
         );
     }
 
+    /// The `flash_reroute` list: each laravel-rust entry signs as listed, a refused nonce
+    /// signs nothing (the other audiences' entries are their apps').
+    #[test]
+    fn the_flash_reroute_list_matches_for_this_audience() {
+        let vectors = connector_vectors();
+        let app_key = text(&vectors, "/signing/app_key");
+        let list = vectors
+            .pointer("/signing/directive/flash_reroute")
+            .and_then(serde_json::Value::as_array)
+            .expect("the connector's vectors have flash_reroute directives");
+        let mut own = 0;
+        for d in list {
+            let field = |k: &str| d[k].as_str().unwrap_or_default().to_owned();
+            if field("audience") != AUDIENCE_RUST {
+                continue;
+            }
+            own += 1;
+            let key = SigningKey::peer(&app_key, AUDIENCE_RUST).unwrap();
+            assert_eq!(key.hex(), field("key"));
+            let signed = flash_reroute_directive(&key, &field("nonce"));
+            if d["refused"].as_bool() == Some(true) {
+                assert!(signed.is_err(), "{d}");
+                continue;
+            }
+            assert_eq!(d["status"].as_u64(), Some(u64::from(REROUTE_STATUS)), "{d}");
+            assert_eq!(field("json"), FLASH_REROUTE);
+            assert_eq!(
+                signed.unwrap(),
+                (field("header"), field("signature")),
+                "{d}"
+            );
+        }
+        assert!(own >= 2, "{own} laravel-rust entries");
+    }
+
     #[test]
     fn route_mismatches_and_route_headers_match_the_shared_vectors() {
         let vectors = connector_vectors();

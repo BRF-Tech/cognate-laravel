@@ -5,6 +5,7 @@ package bridgeapp
 
 import (
 	"context"
+	"log"
 	"net/http"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
@@ -32,6 +33,13 @@ type touchedKey struct{}
 // action or of the CSRF check too (addCookieToResponse), unless a session write already put
 // the cookie of a new ID there. The cookie's expiry comes from the request's clock
 // (php.SessionCookie). With a null session driver PHP has no session and adds no cookie.
+//
+// PHP's flash (php.AfterTouch): on a route that may show it (php.ReadsFlash) the request
+// answers 500 when the touch aged a flash PHP held for it, never a page without it. Behind the
+// connector, for a request it holds whole on such a route (php.PeeksFlash), the touch only
+// peeks; a pending flash stays in PHP's session and the answer is an empty 409 whose directive,
+// signed with this app's peer key (laravel-go) and bound to the connector's nonce, tells the
+// connector to send the request to PHP, which shows the flash.
 type PhpSession struct{}
 
 // Handle runs the request with PHP's session started.
@@ -39,9 +47,23 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if Client == nil {
 		return web.Fail(php.HTTP(http.StatusInternalServerError, "the bridge isn't set up: COGNATE_BRIDGE_URL"))
 	}
-	touched, err := Client.SessionTouch(r, r.Cookies(), previousURL(r))
+	reader := php.ReadsFlash(r)
+	peek := php.PeeksFlash(r, reader)
+	touched, err := Client.SessionTouch(r, r.Cookies(), previousURL(r), peek)
 	if err != nil {
 		return web.Fail(err)
+	}
+	switch php.AfterTouch(touched.FlashConsumed, touched.FlashPending, peek, reader) {
+	case php.FlashReroute:
+		// Behind the connector: PHP answers this request, with its flash.
+		return flashReroute(php.CognateNonce(r))
+	case php.FlashFail:
+		// PHP's flash was there and this page may show it: an explicit 500, as PHP answers
+		// when its session can't be read (the error page, a JSON body for a JSON request), with
+		// no session cookie.
+		log.Printf("cognate-go: %s %s may show PHP's flash, which this app can't read: answering 500 rather than the page without it (routes/flash.go)", r.Method, r.URL.Path)
+
+		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
 	r = r.WithContext(context.WithValue(r.Context(), touchedKey{}, touched))
 	res := next(r)
@@ -54,6 +76,22 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return res.WithCookie(php.SessionCookie(r, cfg, touched.ID))
+}
+
+// flashReroute is the empty 409 whose signed directive tells the connector to send the request
+// to PHP (flash_pending; signed with this app's peer key laravel-go, bound to the connector's
+// nonce). A key or a nonce that can't sign it is a 500.
+func flashReroute(nonce string) *web.Response {
+	directive, signature, err := bridge.FlashRerouteDirective(appKey, bridge.AudienceGo, nonce)
+	if err != nil {
+		return web.Fail(php.HTTP(http.StatusInternalServerError, "the connector's reroute can't be signed: "+err.Error()))
+	}
+	res := web.NoContent()
+	res.Status = bridge.RerouteStatus
+	res.Header.Set(bridge.HeaderCognateDirective, directive)
+	res.Header.Set(bridge.HeaderCognateDirectiveSignature, signature)
+
+	return res
 }
 
 // previousURL is the URL PHP's StartSession stores as the session's previous one
@@ -152,7 +190,7 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 		// A session write gave the session another ID (regenerate() also another token): the
 		// cookie carries the token the session has after the action, as PHP's
 		// $request->session()->token() reads it then.
-		after, err := Client.SessionTouch(r, []*http.Cookie{{Name: cfg.Cookie, Value: id}}, nil)
+		after, err := Client.SessionTouch(r, []*http.Cookie{{Name: cfg.Cookie, Value: id}}, nil, false)
 		if err != nil {
 			return web.Fail(err)
 		}

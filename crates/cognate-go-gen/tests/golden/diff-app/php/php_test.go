@@ -1319,3 +1319,121 @@ func TestOnlyTheReplayAndBridgeHeadersMakeAReplayRequest(t *testing.T) {
 		}
 	}
 }
+
+// TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks: the touch only peeks for a request
+// the connector sent (one X-Cognate-Nonce) and holds whole (X-Cognate-Replayable: 1), on a route
+// that may show PHP's flash.
+func TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks(t *testing.T) {
+	nonce := "0123456789abcdef0123456789abcdef"
+	for _, c := range []struct {
+		header map[string][]string
+		reader bool
+		peeks  bool
+	}{
+		{map[string][]string{"X-Cognate-Nonce": {nonce}, "X-Cognate-Replayable": {"1"}}, true, true},
+		{map[string][]string{"X-Cognate-Nonce": {nonce}, "X-Cognate-Replayable": {"0"}}, true, false},
+		{map[string][]string{"X-Cognate-Nonce": {nonce}, "X-Cognate-Replayable": {"1"}}, false, false},
+		{map[string][]string{"X-Cognate-Replayable": {"1"}}, true, false},
+		{map[string][]string{"X-Cognate-Nonce": {nonce, nonce}, "X-Cognate-Replayable": {"1"}}, true, false},
+		{map[string][]string{"X-Cognate-Nonce": {nonce}, "X-Cognate-Replayable": {"1", "1"}}, true, false},
+	} {
+		hr := httptest.NewRequest("GET", "/", nil)
+		for k, vs := range c.header {
+			for _, v := range vs {
+				hr.Header.Add(k, v)
+			}
+		}
+		if got := PeeksFlash(web.NewRequest(hr), c.reader); got != c.peeks {
+			t.Errorf("%v, reader %v: peeks %v", c.header, c.reader, got)
+		}
+	}
+}
+
+// TestAFlashNeverRendersSilently: a route that doesn't show the flash renders as before, on
+// either path; a pending or aged flash on a route that may show it never renders without it:
+// PHP answers it (behind the connector, the body held) or the page fails (500).
+func TestAFlashNeverRendersSilently(t *testing.T) {
+	for _, peek := range []bool{false, true} {
+		for _, c := range []struct {
+			consumed, reader bool
+			want             FlashOutcome
+		}{
+			{false, true, FlashShown},
+			{true, false, FlashShown},
+			{false, false, FlashShown},
+			{true, true, FlashFail},
+		} {
+			if got := AfterTouch(c.consumed, false, peek, c.reader); got != c.want {
+				t.Errorf("consumed %v, reader %v, peek %v: %v", c.consumed, c.reader, peek, got)
+			}
+		}
+	}
+	if got := AfterTouch(false, true, true, true); got != FlashReroute {
+		t.Errorf("a pending flash after a peek: %v", got)
+	}
+	if got := AfterTouch(false, true, false, true); got != FlashFail {
+		t.Errorf("a pending flash without a peek: %v", got)
+	}
+	if got := AfterTouch(false, true, false, false); got != FlashFail {
+		t.Errorf("a pending flash without a peek, not a reader: %v", got)
+	}
+}
+
+// TestAFlashReaderIsItsPHPRoute: a route may show the flash when its PHP route (the one the
+// route check reads) is among FlashReaders, behind a php.Match cover too; a route the app names
+// no PHP route for is a reader (unknown is a reader).
+func TestAFlashReaderIsItsPHPRoute(t *testing.T) {
+	FlashReaders = []FlashReader{{PHP: "GET|HEAD packets/{id}/nested", Why: []string{"its view uses old()"}}}
+	CognateRoutes = []CognateRoute{
+		{Methods: []string{"GET", "HEAD"}, URI: "/charts", PHP: "GET|HEAD charts"},
+		{Methods: []string{"GET", "HEAD"}, URI: "/forms", PHP: "GET|HEAD forms"},
+	}
+	t.Cleanup(func() {
+		FlashReaders = nil
+		CognateRoutes = nil
+		GroupMiddleware = nil
+	})
+	FlashReaders = append(FlashReaders, FlashReader{PHP: "GET|HEAD forms", Why: []string{"its handler isn't translated in full"}})
+	routed := func(uri string) *web.Request {
+		r := web.NewRequest(httptest.NewRequest("GET", uri, nil))
+		r.SetRoute(web.Route{URI: uri})
+
+		return r
+	}
+	if !ReadsFlash(routed("/forms")) || ReadsFlash(routed("/charts")) {
+		t.Error("a registered route: its PHP route decides")
+	}
+	if !ReadsFlash(routed("/unknown")) || !ReadsFlash(web.NewRequest(httptest.NewRequest("GET", "/", nil))) {
+		t.Error("a route without a PHP route isn't a reader")
+	}
+	// Behind a cover: the candidate Match matched decides, not the cover's own pattern.
+	var seen []bool
+	reads := func(*web.Request) *web.Response { return web.NoContent() }
+	check := web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		seen = append(seen, ReadsFlash(r))
+
+		return next(r)
+	})
+	for _, c := range []struct {
+		method, target string
+		reader         bool
+	}{
+		{"GET", "/api/packets/7/nested", true},
+		{"GET", "/api/packets/members-out/nested", false},
+		{"POST", "/api/packets/7/lend", true},
+	} {
+		seen = nil
+		GroupMiddleware = func(string) []web.Middleware { return []web.Middleware{check} }
+		cover := Match(
+			Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/members-out/{status}"}, Group: "web", PHP: "GET|HEAD packets/members-out/{status}", Handler: reads},
+			Candidate{Methods: []string{"GET"}, Paths: []string{"/api/packets/{id}/nested"}, Group: "web", PHP: "GET|HEAD packets/{id}/nested", Handler: reads},
+			Candidate{Methods: []string{"POST"}, Paths: []string{"/api/packets/{id}/{action}"}, Group: "web", Handler: reads},
+		)
+		req := web.NewRequest(httptest.NewRequest(c.method, c.target, nil))
+		req.SetRoute(web.Route{URI: "/api/packets/{cognate_go_2}/{cognate_go_3}"})
+		cover.Handle(req, nil)
+		if len(seen) != 1 || seen[0] != c.reader {
+			t.Errorf("%s %s behind a cover: reads the flash %v, want %v", c.method, c.target, seen, c.reader)
+		}
+	}
+}
