@@ -1,4 +1,4 @@
-# Phrust php-facts extension for PHPStan 2 (with Larastan 3).
+# Cognate php-facts extension for PHPStan 2 (with Larastan 3).
 #
 # Included only by the config that `cognate-facts` generates; it is deliberately not
 # registered with phpstan/extension-installer, so the app's own PHPStan runs never

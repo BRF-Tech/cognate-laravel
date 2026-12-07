@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * F7: what PHP answers and writes when one of the controller's own methods starts the tenant.
+ * app-fn-tenant: what PHP answers and writes when one of the controller's own methods starts the tenant.
  * Each test makes one request (the differential test replays it on the generated Rust app).
  */
 class ApiaryTest extends TestCase

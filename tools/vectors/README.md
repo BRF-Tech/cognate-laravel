@@ -56,7 +56,7 @@ python3 tools/vectors/generate.py --write    # write them
 It also writes the copy of the connector vectors' signing parts (`app_key`,
 `directive.route_mismatch`, `route_header`) into the tests of the generated apps' route check
 (`crates/cognate-gen/templates/laravel-rust-0.1/route_check.rs`,
-`crates/cognate-go-gen/templates/laravel-go-0.2/php/php_test.go`): a generated app can't read Phrust's
+`crates/cognate-go-gen/templates/laravel-go-0.2/php/php_test.go`): a generated app can't read Cognate's
 fixtures, so it signs with its own code, which these copies pin to the same vectors.
 
 A vector changes only when this script changes; read the diff of the JSON before committing it.

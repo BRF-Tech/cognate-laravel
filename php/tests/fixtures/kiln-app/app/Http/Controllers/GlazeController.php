@@ -6,7 +6,7 @@ use App\Models\Glaze;
 use Illuminate\Http\JsonResponse;
 
 /**
- * F13: PHP binds each value after Connection::prepareBindings(): a null as SQL's NULL (so
+ * php-bound-values: PHP binds each value after Connection::prepareBindings(): a null as SQL's NULL (so
  * `not in (.., NULL)` is never true), a bool as the integer 1 or 0, a float as its string; in
  * whereIn() and whereNotIn() lists (a list in the list is an error), in where() and in writes.
  * The values are array values (as a decoded request or a JSON column gives them), picked by the

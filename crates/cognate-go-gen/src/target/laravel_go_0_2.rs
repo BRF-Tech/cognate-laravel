@@ -173,13 +173,13 @@ const RUNTIME: &[(&str, &str)] = &[
     ),
 ];
 
-/// The module of Phrust's route-redirect handlers (`routes::REDIRECTS_MODULE`).
+/// The module of Cognate's route-redirect handlers (`routes::REDIRECTS_MODULE`).
 const REDIRECTS_MODULE: &str = "route_redirects";
 
 /// The Laravel Go v0.2.0 target.
 #[derive(Debug, Default)]
 pub struct LaravelGo02 {
-    /// Where the generated go.mod takes Phgo's Go module from (`--cognate-go-path`), when the app
+    /// Where the generated go.mod takes the Go target's Go module from (`--cognate-go-path`), when the app
     /// uses the bridge.
     pub cognate_go_path: Option<String>,
     notes: Recorder,
@@ -204,7 +204,7 @@ impl Target for LaravelGo02 {
         "laravel-go-0.2"
     }
 
-    /// Phrust's report calls this field `laravel_rust`; for this target it names the Laravel
+    /// Cognate's report calls this field `laravel_rust`; for this target it names the Laravel
     /// Go release.
     fn laravel_rust(&self) -> &'static str {
         LARAVEL_GO
@@ -328,7 +328,7 @@ impl Target for LaravelGo02 {
         // The app's own methods the handlers call: rendered until no function calls one that
         // doesn't render (a fixed point), then the handlers against that set. A function that
         // may start a tenant (its own `tenancy()->initialize()` or a call of one that may)
-        // returns the request: Phrust's `AppFn::tenant` says which.
+        // returns the request: Cognate's `AppFn::tenant` says which.
         let mut sigs: BTreeMap<String, handlers::FnSig> = app
             .app_fns
             .iter()
@@ -398,7 +398,7 @@ impl Target for LaravelGo02 {
                 imports.extend(r.imports.iter().cloned());
             }
             let mut s = format!(
-                "{HEADER}\n// The app's own methods its handlers call (Phrust's app_fns).\n\npackage handlers\n\n"
+                "{HEADER}\n// The app's own methods its handlers call (Cognate's app_fns).\n\npackage handlers\n\n"
             );
             s.push_str(&golang::imports(&imports));
             for r in &fn_code {
@@ -481,7 +481,7 @@ impl Target for LaravelGo02 {
             }
             add("handlers/route_redirects.go", s);
         }
-        // Laravel's served local disks: Phrust's `storage/{path}` routes name the handlers
+        // Laravel's served local disks: Cognate's `storage/{path}` routes name the handlers
         // `storage::serve_<disk>` and `storage::receive_<disk>` (handlers/storage.go).
         if !app.disks.is_empty() {
             add("handlers/storage.go", storage_go(app));
@@ -493,7 +493,7 @@ impl Target for LaravelGo02 {
                 }
             }
         }
-        // Laravel's health page: Phrust's `/up` route names the handler `health::<function>`.
+        // Laravel's health page: Cognate's `/up` route names the handler `health::<function>`.
         if let Some(h) = &app.health {
             functions.insert(
                 ("health".to_owned(), h.function.clone()),
@@ -607,7 +607,7 @@ impl Target for LaravelGo02 {
         );
 
         // The app's own middleware: a translated `handle()` is rendered into
-        // handlers/middleware.go; one the target can't render (and Phrust's stubs) fails
+        // handlers/middleware.go; one the target can't render (and Cognate's stubs) fails
         // closed (php.FailClosed), and the routes that run it get its gaps.
         let mut mw: BTreeMap<String, Mw> = BTreeMap::new();
         let mut mw_code = Vec::new();
@@ -745,7 +745,7 @@ impl LaravelGo02 {
                 None => {
                     let _ = write!(
                         s,
-                        "\n// cognate-go: Phgo's Go module isn't published: generate with --cognate-go-path, or add\n// replace {} => <the cognate-go repository's go/>.\n",
+                        "\n// cognate-go: the Go target's Go module isn't published: generate with --cognate-go-path, or add\n// replace {} => <the cognate-go repository's go/>.\n",
                         crate::COGNATE_GO_MODULE
                     );
                 }
@@ -822,11 +822,11 @@ fn csrf_excluded(app: &App, r: &Route) -> bool {
         })
 }
 
-/// `bridgeapp/bridge.go`: the app's client of Phgo's go/bridge (cognate.bridge/1), its
+/// `bridgeapp/bridge.go`: the app's client of the Go target's go/bridge (cognate.bridge/1), its
 /// forwarded routes and the replay it carries to PHP on them.
 fn bridge_go(app: &App) -> String {
     let mut s = format!(
-        "{HEADER}\n// Package bridgeapp holds the app's client of the PHP app's bridge (Phgo's go/bridge,\n// cognate.bridge/1), built at boot from COGNATE_BRIDGE_* and APP_KEY like Phrust's Rust client.\n//\n// Forwarded prefixes (http_forward), whose requests PHP answers whole:\n"
+        "{HEADER}\n// Package bridgeapp holds the app's client of the PHP app's bridge (the Go target's go/bridge,\n// cognate.bridge/1), built at boot from COGNATE_BRIDGE_* and APP_KEY like Cognate's Rust client.\n//\n// Forwarded prefixes (http_forward), whose requests PHP answers whole:\n"
     );
     for f in &app.bridge.forward {
         let _ = writeln!(
@@ -907,10 +907,10 @@ fn route_unit(r: &Route) -> String {
 }
 
 /// `cognate/cognate-diff.toml`: the clock the test ran at; with PHP's session on the web routes
-/// (`php_sessions`), Laravel Go's own session cookie left out, as Phrust's generator leaves
-/// out `app_rust_session`, so PHP's session cookie is compared as itself (Phrust docs/diff.md).
+/// (`php_sessions`), Laravel Go's own session cookie left out, as Cognate's generator leaves
+/// out `app_rust_session`, so PHP's session cookie is compared as itself (Cognate docs/diff.md).
 fn diff_toml(app: &App) -> String {
-    let mut s = "# Generated by Cognate for Laravel (Go target). `cargo cognate diff --config cognate/cognate-diff.toml`\n# with this app as the candidate (Phrust docs/diff.md).\n\n[compare]\n# Every request runs at the time the test ran it: PHP freezes Carbon, the generated code its\n# own clock (php/clock.go). Laravel Go's own clock (sessions, signed URLs) stays real.\nclock = \"recorded\"\n".to_owned();
+    let mut s = "# Generated by Cognate for Laravel (Go target). `cargo cognate diff --config cognate/cognate-diff.toml`\n# with this app as the candidate (Cognate docs/diff.md).\n\n[compare]\n# Every request runs at the time the test ran it: PHP freezes Carbon, the generated code its\n# own clock (php/clock.go). Laravel Go's own clock (sessions, signed URLs) stays real.\nclock = \"recorded\"\n".to_owned();
     if php_sessions(app) {
         s.push_str("\n# The generated app's own framework session (Laravel Go's StartSession, SESSION_COOKIE in\n# .env.example) is kept apart from PHP's by design, and PHP never sends its cookie. PHP's\n# session cookie and XSRF-TOKEN, which bridgeapp/websession.go sends on every web response,\n# are compared in full. If you change SESSION_COOKIE, change the path below with it.\n[[ignore]]\npaths = [\"cookie/app_go_session\"]\nreason = \"the generated app's own framework session, kept apart from PHP's by design\"\n");
     }
@@ -936,7 +936,7 @@ fn route_params(uri: &str) -> Vec<String> {
     out
 }
 
-/// A Phrust (matchit) URI as Laravel Go's pattern: `{*path}` is `{path...}`.
+/// A Cognate (matchit) URI as Laravel Go's pattern: `{*path}` is `{path...}`.
 /// Laravel Go's `routing.join`: a group prefix and a route URI, one leading slash, none trailing.
 fn join_go(prefix: &str, uri: &str) -> String {
     let joined = format!("{}/{}", prefix.trim_matches('/'), uri.trim_matches('/'));
@@ -1047,7 +1047,7 @@ struct Mw {
 }
 
 /// The arguments of a Rust middleware path (`ensure_role::EnsureRole(&["admin", "strict"])`,
-/// Phrust's `middleware_path`): the route's text, one string literal each.
+/// Cognate's `middleware_path`): the route's text, one string literal each.
 fn path_args(path: &str) -> Option<Vec<String>> {
     let open = path.find("(&[")?;
     let inner = path[open + 3..].strip_suffix("])")?;
@@ -1125,8 +1125,8 @@ fn middleware_expr(
                 .iter()
                 .find(|s| s.module == module && s.body.is_some());
             let Some(stub) = stub else {
-                // Phrust's stub: the PHP middleware isn't translated, the route answers 501
-                // (Phrust's unit has the gap).
+                // Cognate's stub: the PHP middleware isn't translated, the route answers 501
+                // (Cognate's unit has the gap).
                 return "php.FailClosed".to_owned();
             };
             match mw.get(&stub.module) {
@@ -1568,7 +1568,7 @@ fn env_example(app: &App) -> String {
     )
 }
 
-/// The bridge's variables (Phgo's go/bridge reads Phrust's COGNATE_BRIDGE_* names), when the
+/// The bridge's variables (the Go target's go/bridge reads Cognate's COGNATE_BRIDGE_* names), when the
 /// app uses the bridge: the PHP app's address and the forwarded prefixes, Livewire's endpoint
 /// prefix (`/livewire-` and 8 hex digits, from the app key) written as `{livewire}`.
 fn bridge_env(app: &App) -> String {
@@ -1730,7 +1730,7 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     }
     s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n");
     if sqlite_init {
-        s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it (Phrust lesson #35). Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");
+        s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it (Cognate lesson #35). Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");
     }
     let zone = match &app.timezone.env {
         Some(env) => format!(
@@ -1779,7 +1779,7 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     s.push_str("\tm.Global.Append(php.Localized)\n");
     // PHP's session and CSRF check on the web routes, where PHP's web group runs them.
     let csrf = if php_sessions(app) && !app.routes.web.is_empty() {
-        // The app's CSRF configuration as Phrust read it from its code (ir::CsrfConfig):
+        // The app's CSRF configuration as Cognate read it from its code (ir::CsrfConfig):
         // the except list, originOnly, allowSameSite; none when the app took the middleware out
         // of its web group; every web request refused (501) while part of it couldn't be read.
         s.push_str("\t// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after\n\t// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every\n\t// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken\n\t// (laravel.go:1013) is the only middleware taken out of its web group.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n\tm.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})\n");

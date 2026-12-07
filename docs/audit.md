@@ -98,7 +98,7 @@ Every package in `composer.lock` (`packages` and `packages-dev`) gets exactly on
 |---|---|
 | `builtin` | Laravel Rust has it (mail, queues, cache, storage, broadcasting with Reverb, search, feature flags, Inertia, social login, the HTTP client, ...). |
 | `crate` | A community crate is a candidate. |
-| `bridge` | Keep it in PHP and call it through the Phrust bridge (Phase 2). |
+| `bridge` | Keep it in PHP and call it through the Cognate bridge (Phase 2). |
 | `gap` | No target today: Filament, Livewire (and their plugins), Laravel MCP, Horizon, Pulse, Passport, Tenancy. The code that uses it stays in PHP. |
 | `dev-tooling` | Development only (`require-dev`, test and lint tools); doesn't move. |
 
@@ -153,7 +153,7 @@ then any `partial` trigger; then the layer's default.
 
 ## php-facts
 
-Types, routes and models need the booted app, so they come from the PHP side of Phrust:
+Types, routes and models need the booted app, so they come from the PHP side of Cognate:
 `php/bin/cognate-facts` in this repository, `vendor/bin/cognate-facts` once the Composer package `brf-tech/cognate-laravel` is published (see
 [php-facts.md](php-facts.md)). It writes `php-facts.json` (schema `cognate.php-facts/1`);
 `--php-facts` merges it:

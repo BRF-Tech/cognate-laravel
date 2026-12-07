@@ -73,7 +73,7 @@
 //!   command that sows beds from a seeded tin: a `switch` with `continue 2`, `++$i` in a
 //!   condition, `break` and `continue` in an island's loop, `array_rand()` of a property's literal
 //!   default, and `new Model([..])` saved.
-//! - `apiary-app` (F7, PostgreSQL): the differential-test fixture of a stancl/tenancy tenant one
+//! - `apiary-app` (app-fn-tenant, PostgreSQL): the differential-test fixture of a stancl/tenancy tenant one
 //!   of the app's methods starts (`php/tests/fixtures/apiary-app`): its callers go on in it (a
 //!   write after the call, to a table the central schema has too and to one only the tenant
 //!   has; two methods deep), and the calls the targets can't follow with the tenant are gaps (in
@@ -84,12 +84,12 @@
 //!   abort(..)`, `abort_if()`), hold, read with `?->`, pass to another method and test as a
 //!   condition; and a response returned after the method starts a stancl/tenancy tenant,
 //!   which a middleware reads after `$next` and a caller writes in after the call.
-//! - `kiln-app` (F13, PostgreSQL): the differential-test fixture of `whereIn()` and
+//! - `kiln-app` (php-bound-values, PostgreSQL): the differential-test fixture of `whereIn()` and
 //!   `whereNotIn()` on a text column (`php/tests/fixtures/kiln-app`), each value of the list bound
 //!   as PHP binds it: a null as `NULL` (a `not in` list that holds one matches no row), a bool as
 //!   1 or 0, a whole float as its string, a list in the list an error; read with `count()` and
 //!   written with `update()`.
-//! - `observatory-app` (F11, PostgreSQL): the differential-test fixture of PHP's session on the
+//! - `observatory-app` (php-session-csrf, PostgreSQL): the differential-test fixture of PHP's session on the
 //!   web pages the Rust app answers (`php/tests/fixtures/observatory-app`): the session cookie
 //!   and XSRF-TOKEN on every response of the `web` group, none on the `api` group's, PHP's CSRF
 //!   check with the app's configuration (an excluded path, same-site requests, a route without
@@ -284,7 +284,7 @@ fn bodies(app: &cognate_gen::ir::App) -> Vec<(String, &[cognate_gen::body::S])> 
     out
 }
 
-/// F7: the typed walk (`body::walk`) goes through every statement of every fixture's analysis
+/// app-fn-tenant: the typed walk (`body::walk`) goes through every statement of every fixture's analysis
 /// and finds apiary-app's calls of methods that start a tenant. On the 641 statements of all the
 /// fixtures it agreed with the `Debug`-text count it replaced, except in two tenant-app
 /// statements whose `AppS::Dispatch` carries the tenant (its own `tenant: true`, not a call).
@@ -1871,7 +1871,7 @@ fn a_session_forget_behind_a_second_guard_is_translated() {
     assert!(php.contains("'acting_for', // app/Http/Controllers/OrderController.php:34"));
 }
 
-/// F11: the observatory's CSRF configuration, read from its code (bootstrap/app.php's
+/// php-session-csrf: the observatory's CSRF configuration, read from its code (bootstrap/app.php's
 /// `preventRequestForgery(except: ['hooks/*'], allowSameSite: true)` and the route that leaves the
 /// middleware out), drives the generated check.
 #[test]
@@ -1929,7 +1929,7 @@ fn the_csrf_configuration_is_read_from_the_apps_code() {
     assert!(generated.report.review.iter().all(|r| r.kind != "csrf"));
 }
 
-/// F11: the same app with other CSRF configurations in bootstrap/app.php: each literal one is
+/// php-session-csrf: the same app with other CSRF configurations in bootstrap/app.php: each literal one is
 /// read as PHP applies it, and one the code computes is a review entry, never a default.
 #[test]
 fn other_csrf_configurations_are_read_or_reviewed() {
@@ -2032,7 +2032,7 @@ fn other_csrf_configurations_are_read_or_reviewed() {
     }
 }
 
-/// F11: the report names the app's own session cookie as a known difference exactly when the
+/// php-session-csrf: the report names the app's own session cookie as a known difference exactly when the
 /// generated cognate-diff.toml tells the differential test to leave it out, and the name is the
 /// one the generated `.env.example` gives laravel-rust's session.
 #[test]
@@ -2104,7 +2104,7 @@ fn the_report_names_the_apps_own_session_cookie_exactly_when_the_diff_ignores_it
     );
 }
 
-/// F11, fail closed (B''): a `web` route the Rust app answers may show PHP's flash unless the
+/// php-session-csrf, fail closed (B''): a `web` route the Rust app answers may show PHP's flash unless the
 /// generator proves it doesn't; unknown is a reader. The observatory's log page (`GET /`) as
 /// committed is proven flash-free; each change below makes it a reader, except a composer of a
 /// package's own views.
@@ -2243,7 +2243,7 @@ fn flash_readers_fail_closed() {
     }
 }
 
-/// F11, fail closed: the readers of the observatory as committed, each with why. Its log page is
+/// php-session-csrf, fail closed: the readers of the observatory as committed, each with why. Its log page is
 /// proven flash-free (`GET /`: a translated handler, a converted view without `old()`).
 #[test]
 fn the_observatory_s_flash_readers_are_the_unproven_routes() {
@@ -2259,7 +2259,7 @@ fn the_observatory_s_flash_readers_are_the_unproven_routes() {
     assert!(table.contains("\"/notes/{text}\""), "{table}");
 }
 
-/// F11: with php-facts from before F11 (no `excluded_middleware` on any route), the observatory's
+/// php-session-csrf: with older php-facts (no `excluded_middleware` on any route), the observatory's
 /// `->withoutMiddleware(PreventRequestForgery::class)` can't be tied to its route: a review entry,
 /// and the check runs on every web route (no route skips it, nothing answers 501). With the
 /// facts php-facts writes now, only the listed route skips it, and there is no review entry.
@@ -2307,9 +2307,9 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
     assert_eq!(
         csrf.checked_anyway,
         vec![
-            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope; php-facts from before F11 don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
-            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north; php-facts from before F11 don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
-            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from php-facts before F11 (the site only); the generated app checks the token on them: they answer 419 where PHP may pass".to_owned(),
+            "routes/web.php:19: `withoutMiddleware()` may leave the CSRF middleware out of POST feeds/telescope; older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
+            "routes/web.php:22: `withoutMiddleware()` may leave the CSRF middleware out of POST relays/north; older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass".to_owned(),
+            "routes/web.php:27: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only); the generated app checks the token on them: they answer 419 where PHP may pass".to_owned(),
         ],
         "{csrf:?}"
     );

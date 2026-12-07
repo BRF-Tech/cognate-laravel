@@ -1,4 +1,4 @@
-# The build image for Phgo's own builds and tests: Phrust's dev image (Rust, PHP, Composer) plus
+# The build image for the Go target's own builds and tests: Cognate's dev image (Rust, PHP, Composer) plus
 # one pinned Go toolchain. Built on the build machine as cognate-go-dev:<n>; nothing here is published.
 #
 #   docker build -t cognate-go-dev:1 docker/cognate-go-dev

@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// The protocol and its signing contexts (Phrust docs/bridge.md, "Signing"). Each kind of
+// The protocol and its signing contexts (Cognate docs/bridge.md, "Signing"). Each kind of
 // signature has its own context string, so a signature of one kind is useless as another.
 const (
 	// Protocol is the protocol name and major version the health endpoint reports.
@@ -35,7 +35,7 @@ const (
 	ContextCallbackResponse = "cognate-bridge/v1/callback-response"
 )
 
-// The protocol's headers (Phrust docs/bridge.md, "Signing").
+// The protocol's headers (Cognate docs/bridge.md, "Signing").
 const (
 	HeaderTimestamp       = "X-Cognate-Bridge-Timestamp"
 	HeaderNonce           = "X-Cognate-Bridge-Nonce"
@@ -55,7 +55,7 @@ type SigningKey struct {
 	key [32]byte
 }
 
-// The peer audiences (Phrust docs/bridge-peers.md, "Signing and transport"): calls and forwards
+// The peer audiences (Cognate docs/bridge-peers.md, "Signing and transport"): calls and forwards
 // to an app that hosts packages for the others are signed with HMAC-SHA256 of
 // ContextPeerPrefix and the audience under the APP_KEY bytes, so a key of one audience signs
 // nothing for another, nor for PHP. Audiences are data: these two are the known ones.

@@ -1,4 +1,4 @@
-//! F11, fail closed (B''): which `web` routes the Rust app answers may show what PHP flashed for
+//! php-session-csrf, fail closed (B''): which `web` routes the Rust app answers may show what PHP flashed for
 //! the request (`old()`, the validation errors, a status line). PHP's StartSession ages the flash
 //! on every `web` request (`Store::save`, Store.php:181-185), and so does `session/touch`, as one
 //! request of PHP's would: the request that follows a redirect with a flash consumes it. A PHP

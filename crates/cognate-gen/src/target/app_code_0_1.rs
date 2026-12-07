@@ -553,7 +553,7 @@ fn exc_expr(e: &crate::body::try_::ExcE) -> String {
 }
 
 /// The future of a call of a translated function (`AppE::Call`), not awaited: what
-/// `crate::bridge::keep_tenant` runs for a call that may start a tenant (F7, `own_stmts`).
+/// `crate::bridge::keep_tenant` runs for a call that may start a tenant (app-fn-tenant, `own_stmts`).
 pub fn tenant_future(e: &AppE) -> String {
     let AppE::Call {
         function,

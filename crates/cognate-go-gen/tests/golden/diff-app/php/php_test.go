@@ -22,7 +22,7 @@ import (
 )
 
 // The expectations below are written from PHP's documented behaviour (ext/date's timelib,
-// nesbot/carbon 3, Laravel 13); each is to be checked against PHP on the build machine.
+// nesbot/carbon 3, Laravel 13); each is to be checked against PHP itself.
 
 // inZone sets Zone (config('app.timezone')) for one test and restores it after.
 func inZone(t *testing.T, name string) {
@@ -911,7 +911,7 @@ func TestExceptionMessageLikePHP(t *testing.T) {
 }
 
 // cognateSharedVectors is the app_key, directive.route_mismatch and route_header parts of
-// Phrust's shared connector vectors (php/tests/fixtures/connector-vectors.json), which cognate-go-gen's
+// Cognate's shared connector vectors (php/tests/fixtures/connector-vectors.json), which cognate-go-gen's
 // tests keep equal to that file. The keys are public test values.
 const cognateSharedVectors = `{
 "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",

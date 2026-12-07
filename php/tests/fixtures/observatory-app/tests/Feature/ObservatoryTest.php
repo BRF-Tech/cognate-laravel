@@ -7,7 +7,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * F11: what PHP answers on the web pages, and the cookies it sends with each answer: the session
+ * php-session-csrf: what PHP answers on the web pages, and the cookies it sends with each answer: the session
  * cookie and XSRF-TOKEN on every response of the `web` group, none on the `api` group's. Each test
  * makes one request (the differential test replays it on the generated Rust app). Laravel never
  * checks the CSRF token in tests (`runningUnitTests()`); the token cases run against the served

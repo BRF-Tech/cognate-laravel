@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * `POST /_cognate-bridge/session/touch`: what Laravel's `StartSession` does to the PHP session on every
- * request of the `web` group, for a request the Rust app answers (F11, docs/bridge.md).
+ * request of the `web` group, for a request the Rust app answers (php-session-csrf, docs/bridge.md).
  *
  * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}, "peek_flash"?: bool}`.
  * The answer: `{"id", "token", "started", "config", "xsrf", "flash_consumed", "flash_pending"}`,
@@ -96,7 +96,7 @@ final class SessionToucher
         // What the previous request flashed for this one (`_flash.old`): the save below ages it
         // as PHP's StartSession does (Store::save, Store.php:181-185), so this request consumes
         // it. The Rust page can't show it (no session value leaves PHP): `flash_consumed` tells
-        // it, and a page that may show it answers an explicit error instead (F11, fail closed).
+        // it, and a page that may show it answers an explicit error instead (php-session-csrf, fail closed).
         $flash = $store->get('_flash.old', []);
         $consumed = is_array($flash) && $flash !== [];
         // Peeking: a flash is pending, so nothing is changed and PHP answers the request instead

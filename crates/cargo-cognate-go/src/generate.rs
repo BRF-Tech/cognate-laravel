@@ -1,5 +1,5 @@
 //! `cargo cognate-go generate`: write a Laravel Go app from a Laravel PHP app's facts, with
-//! `cargo cognate generate`'s inputs and meaning (Phrust docs/generate.md).
+//! `cargo cognate generate`'s inputs and meaning (Cognate docs/generate.md).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -15,10 +15,10 @@ USAGE:
 
 APP_DIR is only read (.env files are never opened). The output is a Laravel Go app for
 go.laravel.com v0.2.0, plus cognate/report.json: what was generated, what fails closed and why,
-and the decisions left to a human (Phrust's report, with this target's gaps).
+and the decisions left to a human (Cognate's report, with this target's gaps).
 
 OPTIONS:
-    --php-facts <FILE>     The app's php-facts.json (Phrust's php/bin/cognate-facts)
+    --php-facts <FILE>     The app's php-facts.json (Cognate's php/bin/cognate-facts)
     --audit <FILE>         The app's audit.json (cargo cognate audit); recognises package code
     --database <URL>       Read the live schema: sqlite:<path> or pgsql:<database>
                            (PostgreSQL through psql, with DB_HOST, DB_PORT, DB_USERNAME and
@@ -27,7 +27,7 @@ OPTIONS:
     --schema <FILE>        Read the schema from a cognate.db-schema/1 file instead
     --out <DIR>            Where to write the app [default: ./cognate-go-generated]
     --name <NAME>          The app's name, for its comments [default: <app>-go]
-    --cognate-go-path <DIR>      Take Phgo's Go module (the bridge client) from this path, written into
+    --cognate-go-path <DIR>      Take the Go target's Go module (the bridge client) from this path, written into
                            go.mod as a `replace` [default: none; the app uses the bridge only then]
     --decisions <FILE>     A cognate.decisions/1 file: a human's answers to the report's
                            needs_decision questions, bound to the code they answer

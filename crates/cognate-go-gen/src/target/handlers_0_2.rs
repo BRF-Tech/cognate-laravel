@@ -25,7 +25,7 @@ use crate::golang::{self, local, pascal, quote};
 pub(super) struct Unsupported {
     pub construct: String,
     pub evidence: String,
-    /// It needs the services layer (pending Phrust R2).
+    /// It needs the services layer (pending Cognate R2).
     pub services: bool,
 }
 
@@ -57,7 +57,7 @@ pub(super) struct FnSig {
     pub ret: Ty,
     /// It may start a tenant (`tenancy()->initialize()`, its own or a function's it calls),
     /// which PHP keeps for the rest of the request: it returns the request its caller goes on
-    /// with first, `(*web.Request, T, error)`. Phrust's `AppFn::tenant` decides.
+    /// with first, `(*web.Request, T, error)`. Cognate's `AppFn::tenant` decides.
     pub tenant: bool,
 }
 
@@ -117,7 +117,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
         Body::Stub(stub_body) => {
             let _ = writeln!(
                 doc,
-                "\ncognate-go: body not translated by Phrust ({}).",
+                "\ncognate-go: body not translated by Cognate ({}).",
                 stub_body.category
             );
             let reasons: Vec<String> = stub_body
@@ -235,7 +235,7 @@ pub(super) fn app_function(
         );
     }
     let Ok(stmts) = &f.body else {
-        return unsupported("an app function Phrust doesn't translate", f.key.clone());
+        return unsupported("an app function Cognate doesn't translate", f.key.clone());
     };
     let mut g = Gen::new(cx);
     g.fn_top = true;
@@ -276,11 +276,11 @@ pub(super) fn app_function(
     };
     g.mode = Mode::Function { zero: zero.clone() };
     g.stmts(stmts)?;
-    // Phrust's `AppFn::tenant` decides whether the function returns the request; the body
+    // Cognate's `AppFn::tenant` decides whether the function returns the request; the body
     // rendered here must agree (it started a tenant, or called a function that may).
     if g.tenant != sig.tenant {
         return unsupported(
-            "an app function whose tenant the Go target and Phrust's AppFn::tenant see differently",
+            "an app function whose tenant the Go target and Cognate's AppFn::tenant see differently",
             f.key.clone(),
         );
     }
@@ -426,7 +426,7 @@ pub(super) fn gap_of(u: &Unsupported, location: Option<String>) -> Gap {
         },
         location,
         evidence: if u.services {
-            format!("{}: Rust text in Phrust's IR until R2", u.construct)
+            format!("{}: Rust text in Cognate's IR until R2", u.construct)
         } else {
             u.evidence.clone()
         },
@@ -467,7 +467,7 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
 }
 
 /// The gap of a call of a function that may start a tenant where the code after it can't go on
-/// in the tenant (Phrust F7's construct, for the same shapes).
+/// in the tenant (the app-fn-tenant fix's construct, for the same shapes).
 const TENANT_CALL: &str =
     "a call of a method that starts a tenant, where the code after it can't go on in the tenant";
 
@@ -587,7 +587,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
     }
 
-    /// Why a call of a function that may start a tenant isn't rendered here (Phrust F7's rule,
+    /// Why a call of a function that may start a tenant isn't rendered here (the app-fn-tenant fix's rule,
     /// so both targets fail closed in the same places): only a statement of a handler's or a
     /// function's own block (not a nested block, a closure, a `try`, the rest of the body's own
     /// `tenancy()->initialize()` or a middleware) carries the tenant to the code after it.
@@ -606,7 +606,7 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     /// Whether `s` has a call of a function that may start a tenant (`AppE::Call::tenant`) as
     /// its whole value (`$x = $this->m(..);`, `$this->m(..);`, `return $this->m(..);`), as
-    /// Phrust's `body::tenant_call_shape`.
+    /// Cognate's `body::tenant_call_shape`.
     fn tenant_call_stmt(s: &S) -> bool {
         let call =
             |e: &E| matches!(e, E::App(a) if matches!(&**a, AppE::Call { tenant: true, .. }));
@@ -667,7 +667,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     /// A query on the app's default (central) connection inside a tenant (`$connection =
-    /// 'pgsql'`): a closure run with the central database (`php.OnCentral`), as Phrust's
+    /// 'pgsql'`): a closure run with the central database (`php.OnCentral`), as Cognate's
     /// `using_connection` future; outside a tenant it is the default connection already.
     fn central(&mut self, inner: &E) -> R<(String, Ty)> {
         let mut probe = self.sub(Mode::Function {
@@ -931,7 +931,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             sub.line("return nil");
         }
         if sub.tenant {
-            // Phrust's rules leave a tenant started in a `try` block a gap for every target
+            // Cognate's rules leave a tenant started in a `try` block a gap for every target
             // (the Rust target can't carry it out of the block), so the Go one doesn't either.
             return unsupported("a call that may start a tenant inside a `try` block", "");
         }
@@ -982,12 +982,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
     }
 
-    /// `firstOrCreate()` / `updateOrCreate()` (Phrust's `body_upsert.rs`): php.FirstOrCreate
+    /// `firstOrCreate()` / `updateOrCreate()` (Cognate's `body_upsert.rs`): php.FirstOrCreate
     /// finds the row by the find's columns or inserts the find's and the values' columns with
     /// the timestamps the IR gives; for `updateOrCreate()`, a found row whose values differ
-    /// (Eloquent's `originalIsEquivalent`, here the typed `===` Phrust's `Cmp::Eq` stands for) is
+    /// (Eloquent's `originalIsEquivalent`, here the typed `===` Cognate's `Cmp::Eq` stands for) is
     /// updated with every value and `updated_at` (`touch`) through a keyed query, and the model
-    /// takes them (Phrust's `upsert_0_1.rs`). The model and whether this call created it.
+    /// takes them (Cognate's `upsert_0_1.rs`). The model and whether this call created it.
     /// Observers, a named connection other than the app's default or the central one, an array
     /// value and a change check of another kind fail closed.
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
@@ -1169,7 +1169,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     /// `$model->forceFill([...])->save()` on a model with an `id` key: the columns written
-    /// through a keyed query (updated_at as the values give it, Phrust's `keyed_update`), then
+    /// through a keyed query (updated_at as the values give it, Cognate's `keyed_update`), then
     /// the same values on the model.
     fn update(&mut self, var: &str, fields: &[(String, E)], model: Option<&str>) -> R<()> {
         let Some(model) = model else {
@@ -1330,7 +1330,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             .unwrap_or_else(|| local(name))
     }
 
-    /// A variable's type. Phrust's IR names one variable both as PHP wrote it (`apiKey`) and as
+    /// A variable's type. Cognate's IR names one variable both as PHP wrote it (`apiKey`) and as
     /// its Rust identifier (`api_key`), which its Rust target makes the same name
     /// (`names::ident`): scopes are keyed by that snake_case form.
     fn lookup(&self, name: &str) -> Option<&Ty> {
@@ -1495,8 +1495,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn stmts(&mut self, stmts: &[S]) -> R<()> {
         for s in stmts {
             self.stmt(s)?;
-            // Phrust F7: a call that may start a tenant, anywhere in a statement other than as its
-            // whole value, can't carry the tenant to the code after it. Phrust's typed walk counts
+            // the app-fn-tenant fix: a call that may start a tenant, anywhere in a statement other than as its
+            // whole value, can't carry the tenant to the code after it. Cognate's typed walk counts
             // such calls at any depth of the statement (`body::walk::tenant_calls`).
             let calls = walk::tenant_calls(std::slice::from_ref(s));
             if calls != 0 && (calls != 1 || !Self::tenant_call_stmt(s)) {
@@ -1505,7 +1505,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     "the call isn't the whole value of its statement",
                 );
             }
-            // The rest of the request ran in the tenant (Phrust's `return in_tenant(..)`):
+            // The rest of the request ran in the tenant (Cognate's `return in_tenant(..)`):
             // what follows never runs.
             let tenant_body = match s {
                 S::InTenant { body, .. } => Some(body),
@@ -1541,7 +1541,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     && !matches!(ty, Ty::Null)
                     && self.lookup(name).is_some_and(|old| *old != ty);
                 if shadows {
-                    // Phrust's `let` of a variable that holds a value of another type now
+                    // Cognate's `let` of a variable that holds a value of another type now
                     // (`$locale = $locale ?? app()->getLocale()`: ?string, then string) is a
                     // new binding, as Rust's `let` shadows: a Go variable of its own, in scope
                     // where the `let` is.
@@ -1787,7 +1787,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 if !self.responds() && !self.fn_top {
                     // In a closure other than a tenant's `run()` callback (a transaction's,
                     // central()'s, a collection's, a `try` block): stancl keeps the tenant after
-                    // it, where the closure's request stays inside (Phrust F7 makes it a gap too).
+                    // it, where the closure's request stays inside (the app-fn-tenant fix makes it a gap too).
                     return unsupported(
                         "`tenancy()->initialize()` in a callback or a `try` block",
                         "",
@@ -1928,7 +1928,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     }
                 },
                 // `$x = Model::create(..)` / `firstOrCreate(..)` / a query, where the body reads
-                // `$x->wasRecentlyCreated` (Phrust's `cognate_created_<x>`): true after a create,
+                // `$x->wasRecentlyCreated` (Cognate's `cognate_created_<x>`): true after a create,
                 // the upsert's own flag, none for a query (the IR reads it as false).
                 AppS::LetCreated { name, value, .. } => {
                     if self.lookup(name).is_some() {
@@ -1986,7 +1986,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             S::Worker(_) => {
                 return unsupported("a console or File statement (body_worker)", describe_s(s));
             }
-            // A write to the PHP app's session (Phrust's body_session.rs): queued on the
+            // A write to the PHP app's session (Cognate's body_session.rs): queued on the
             // handler's `cognate_goSession` in PHP's order and sent once with its response
             // (bridgeapp.SessionWrites.Finish), as PHP's StartSession saves the session once
             // after the action.
@@ -2413,7 +2413,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                             function.clone(),
                         );
                     };
-                    // Phrust marks the call (`AppE::Call::tenant`) as it marks the function.
+                    // Cognate marks the call (`AppE::Call::tenant`) as it marks the function.
                     if *tenant != sig.tenant {
                         return unsupported(
                             "a call whose tenant mark differs from its function's",
@@ -2528,7 +2528,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 AppE::ClientIp => ("r.IP()".to_owned(), Ty::Str),
                 AppE::Php { op, args } => self.php_op(op, args)?,
-                // An exception as a value (Phrust's body_try.rs): `$e->getMessage()` of a caught
+                // An exception as a value (Cognate's body_try.rs): `$e->getMessage()` of a caught
                 // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP
                 // would have raised with the driver's text) and `$e instanceof X` (its class
                 // chain). Building one (`new X(..)`), throwing one and an app class's getters
@@ -2900,8 +2900,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
-    /// `AppE::Php`: one of the runtime operations of Phrust's `src/php.rs` (PHP's semantics on
-    /// JSON values and conversions), with the type Phrust's translation gave it.
+    /// `AppE::Php`: one of the runtime operations of Cognate's `src/php.rs` (PHP's semantics on
+    /// JSON values and conversions), with the type Cognate's translation gave it.
     fn php_op(&mut self, op: &str, args: &[E]) -> R<(String, Ty)> {
         let mut a = Vec::new();
         for x in args {
@@ -3057,13 +3057,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Int,
                 )
             }
-            // `$request->boolean('key')` (Phrust's `filter_bool` of the input as text).
+            // `$request->boolean('key')` (Cognate's `filter_bool` of the input as text).
             ("filter_bool", [Ty::Opt(v)]) if **v == Ty::Str => {
                 self.uses("app/php");
                 (format!("php.FilterBool({})", code(0)), Ty::Bool)
             }
             // Text written to a date column: Eloquent's fromDateTime() (php.DateFromText); a
-            // form only strtotime() reads answers 501 there (Phrust's runtime gap).
+            // form only strtotime() reads answers 501 there (Cognate's runtime gap).
             ("date_from_text", [Ty::Str]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.DateFromText({})", code(0)));
@@ -3088,7 +3088,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
-    /// A value converted into a column's type before a write (`AppE::Column`, Phrust's
+    /// A value converted into a column's type before a write (`AppE::Column`, Cognate's
     /// `column`): 2- and 4-byte integers checked against their range and UUIDs against their
     /// form (the database's errors in PHP), times without their fraction; a value for a
     /// nullable column as a pointer.
@@ -3148,7 +3148,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
     }
 
-    /// Carbon on a point in time (`AppE::Clock`, Phrust's body_carbon.rs): format(),
+    /// Carbon on a point in time (`AppE::Clock`, Cognate's body_carbon.rs): format(),
     /// isPast()/isFuture(), the month and day shifts, the comparisons and the differences, as
     /// PHP computes them in the app's zone (`php/carbon.go`).
     fn clock(&mut self, op: &str, args: &[E]) -> R<(String, Ty)> {
@@ -3227,7 +3227,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
-    /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Phrust v0.11): the
+    /// A relation an eager load (`with()`) filled, read (`AppE::Loaded`, Cognate v0.11): the
     /// relation field Laravel Go's `With` filled (models_0_2.rs). PHP hands out the object the
     /// parent holds, and so does the Go pointer (a belongs-to or has-one, nil when there is
     /// none) or slice (a has-many). On a model that may be null (`?->`): nil when it is.
@@ -3358,7 +3358,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok((t, Ty::OptModel(target.to_owned())))
     }
 
-    /// A value as an array value (Phrust's `json`): text, numbers, booleans and arrays as they
+    /// A value as an array value (Cognate's `json`): text, numbers, booleans and arrays as they
     /// are, a nullable value as null or its value, a time as Carbon's JSON, a model as its
     /// toArray().
     fn json_of(&mut self, code: String, ty: &Ty) -> R<String> {
@@ -3382,8 +3382,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     /// A validated input (`Ty::Input`, after its Validate call) used as an array: the array
-    /// $request->validate() returned, its rules' keys (Phrust's `input_keys`: each field's
-    /// request key) as php.ValidatedJSON reads them. A nested key fails closed, as Phrust's
+    /// $request->validate() returned, its rules' keys (Cognate's `input_keys`: each field's
+    /// request key) as php.ValidatedJSON reads them. A nested key fails closed, as Cognate's
     /// `ValidatedJson` does.
     fn input_array(&mut self, name: &str) -> R<String> {
         let Some(input) = self
@@ -3417,7 +3417,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         )))
     }
 
-    /// Laravel's collection methods (`AppE::ModelColl`, Phrust's body_coll.rs) on array values
+    /// Laravel's collection methods (`AppE::ModelColl`, Cognate's body_coll.rs) on array values
     /// and on lists of models whose keys are still 0..n.
     fn coll(&mut self, op: &cognate_gen::body::coll::CollOp) -> R<(String, Ty)> {
         use cognate_gen::body::coll::CollOp;
@@ -3788,7 +3788,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     }
 
     /// An island's operands as Go statements inside its function literal (each shadows the
-    /// handler's value it converts, as PHP's value), in Phrust's order (`cognate_i*` first).
+    /// handler's value it converts, as PHP's value), in Cognate's order (`cognate_i*` first).
     fn island_binds(&mut self, binds: &[cognate_gen::body::IslandBind]) -> R<String> {
         use cognate_gen::body::IslandConv;
         let ind = "\t".repeat(self.depth + 1);
@@ -4201,7 +4201,7 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn unwrap_or(&mut self, v: &E, d: &E) -> R<(String, Ty)> {
         let (vc, vt) = self.expr(v)?;
         if vt == Ty::Json {
-            // A JSON value's `??`: Phgo holds a missing one as nil (`opt_field`).
+            // A JSON value's `??`: the Go target holds a missing one as nil (`opt_field`).
             let dc = self.json_value(d)?;
             self.uses("app/php");
             return Ok((format!("php.JSONOr({}, {})", bare(vc), bare(dc)), Ty::Json));
@@ -4763,8 +4763,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     parts.join(", ")
                 )
             }
-            // `view($name, [..])` with a name computed at run time (Phrust's ViewComputed): one of
-            // the views it can name, rendered as a view of that name; one this target or Phrust
+            // `view($name, [..])` with a name computed at run time (Cognate's ViewComputed): one of
+            // the views it can name, rendered as a view of that name; one this target or Cognate
             // didn't convert answers 501; any other name is FileViewFinder's
             // InvalidArgumentException (php.ViewNotFound), after the data, as PHP evaluates
             // view()'s arguments before it finds the view.
@@ -4913,7 +4913,7 @@ fn is_time(ty: &Ty) -> bool {
     }
 }
 
-/// Phrust's runtime gaps (a path of a translated body that answers 501) the Go target renders as
+/// Cognate's runtime gaps (a path of a translated body that answers 501) the Go target renders as
 /// its own runtime 501: text written to a date column in a form only strtotime() reads
 /// (php.DateFromText). Any other one keeps the whole body a gap.
 fn runtime_gaps_rendered(gaps: &[Gap]) -> bool {

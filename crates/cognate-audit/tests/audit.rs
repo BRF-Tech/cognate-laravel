@@ -259,7 +259,7 @@ fn html_escapes_text_from_the_audited_app() {
     r.inventory.layers[0].layer = "\"><svg onload=alert(1)>".to_owned();
     r.constructs.raw_sql.locations[0].file = "app/'onmouseover='alert(1).php".to_owned();
     let page = html::render(&r);
-    assert!(page.contains("<title>Phrust audit: &lt;b&gt;app&lt;/b&gt;</title>"));
+    assert!(page.contains("<title>Cognate audit: &lt;b&gt;app&lt;/b&gt;</title>"));
     assert!(page.contains("&quot;&gt;&lt;svg onload=alert(1)&gt;"));
     assert!(page.contains("app/&#39;onmouseover=&#39;alert(1).php"));
     assert!(page.contains("App\\&lt;img src=x onerror=alert(1)&gt;"));

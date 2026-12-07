@@ -9,7 +9,7 @@ import (
 )
 
 // Errors a hosted package (or its adapter) returns to give its callers a bridge code instead of
-// a 500 (Phrust docs/bridge-peers.md, "Errors and exceptions across languages"). Anything else
+// a 500 (Cognate docs/bridge-peers.md, "Errors and exceptions across languages"). Anything else
 // it returns, and any panic, is a 500 application_error with a trace ID and no message.
 var (
 	// ErrForbidden refuses the action: 403 forbidden, an AuthorizationException in PHP.

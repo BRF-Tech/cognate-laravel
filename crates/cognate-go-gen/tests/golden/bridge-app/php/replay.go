@@ -22,7 +22,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// The differential test's replay shim (Phrust docs/diff.md, "The contract a candidate meets";
+// The differential test's replay shim (Cognate docs/diff.md, "The contract a candidate meets";
 // docs/generate.md, "Replay"): the Go side of Cognate\Diff\ActAs, with the same switch and
 // checks. It does nothing unless the process is a replay copy: COGNATE_DIFF_REPLAY is exactly 1,
 // APP_ENV is set and isn't production, and the app's directory holds `.cognate-diff-replay`, a

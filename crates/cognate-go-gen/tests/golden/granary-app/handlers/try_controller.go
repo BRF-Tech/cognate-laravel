@@ -16,7 +16,7 @@ import (
 //
 // Routes: `GET|HEAD api/try/aborted/{id}`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
+// cognate-go: body not translated by Cognate (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
 // - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:109
 // - undefined variable at app/Http/Controllers/TryController.php:120
 // - undefined variable at app/Http/Controllers/TryController.php:120
@@ -66,7 +66,7 @@ func TryControllerAnything(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/try/database`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
+// cognate-go: body not translated by Cognate (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
 // - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:126
 // - undefined variable at app/Http/Controllers/TryController.php:132
 // - undefined variable at app/Http/Controllers/TryController.php:132
@@ -79,7 +79,7 @@ func TryControllerDatabase(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/try/exact/{id}`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
+// cognate-go: body not translated by Cognate (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
 // - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:21
 // - undefined variable at app/Http/Controllers/TryController.php:27
 // - undefined variable at app/Http/Controllers/TryController.php:27
@@ -92,7 +92,7 @@ func TryControllerExact(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/try/multi/{id}`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
+// cognate-go: body not translated by Cognate (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
 // - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:61
 // - undefined variable at app/Http/Controllers/TryController.php:67
 // - undefined variable at app/Http/Controllers/TryController.php:67
@@ -185,7 +185,7 @@ func TryControllerParent(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/try/replace/{id}`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
+// cognate-go: body not translated by Cognate (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
 // - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:97
 // - undefined variable at app/Http/Controllers/TryController.php:103
 // - undefined variable at app/Http/Controllers/TryController.php:103
@@ -198,7 +198,7 @@ func TryControllerReplace(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/try/rethrow/{id}`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
+// cognate-go: body not translated by Cognate (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
 // - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:85
 // - undefined variable at app/Http/Controllers/TryController.php:91
 // - undefined variable at app/Http/Controllers/TryController.php:91

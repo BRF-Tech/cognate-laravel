@@ -101,7 +101,7 @@ func (u *PhpUser) Attribute[T any](name string) (T, bool) {
 
 // ReplayActAs is a differential-test replay's act-as that the app checked and passes on to
 // PHP's auth/user, signed into the body: PHP answers with that user only in a replay copy, with
-// that copy's token (Phrust docs/bridge.md, "The logged-in PHP user").
+// that copy's token (Cognate docs/bridge.md, "The logged-in PHP user").
 type ReplayActAs struct {
 	// ActAs is "<guard>:<id>".
 	ActAs string `json:"act_as"`

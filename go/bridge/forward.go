@@ -73,7 +73,7 @@ type TableRef struct {
 	Version int64  `json:"version"`
 }
 
-// Routing is how the connector (Phrust docs/connector.md) routed a forwarded request: it goes
+// Routing is how the connector (Cognate docs/connector.md) routed a forwarded request: it goes
 // in the signed envelope, and the PHP side checks it against its own copy of the table instead
 // of its prefix list.
 type Routing struct {

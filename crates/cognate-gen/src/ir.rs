@@ -71,9 +71,9 @@ pub struct App {
     pub progress_newline_by_step: bool,
     /// The major version of the app's Guzzle, whose default `User-Agent` is `GuzzleHttp/<major>`.
     pub guzzle_major: u32,
-    /// The `web` group's CSRF middleware as the app configures it (F11, `csrf.rs`).
+    /// The `web` group's CSRF middleware as the app configures it (php-session-csrf, `csrf.rs`).
     pub csrf: CsrfConfig,
-    /// The `web` routes that may show PHP's flash (F11, fail closed: `flash.rs`).
+    /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
 }
 
@@ -105,9 +105,9 @@ pub struct CsrfConfig {
     /// code owner writes it literally.
     pub unread: Vec<String>,
     /// What the generator couldn't prove but checks through, `file:line: what` (the same review
-    /// entry): with php-facts from before F11, which don't record the routes that leave the
+    /// entry): with older php-facts, which don't record the routes that leave the
     /// middleware out, a `withoutMiddleware()` that may name it. The check then runs on every
-    /// `web` route, as laravel-rust's own check did before F11: a route PHP leaves out answers 419
+    /// `web` route, as laravel-rust's own check does: a route PHP leaves out answers 419
     /// to a request without a token where PHP passes it (fails safe; the differential test shows it).
     pub checked_anyway: Vec<String>,
     /// The routes `checked_anyway` names, as php-facts names them (`POST feeds/telescope`), each
@@ -691,7 +691,7 @@ pub struct Routes {
     pub unregistered: Vec<(Route, String)>,
 }
 
-/// A `web` route the Rust app answers that may show what PHP flashed for the request (F11,
+/// A `web` route the Rust app answers that may show what PHP flashed for the request (php-session-csrf,
 /// fail closed: `flash.rs`): when the touch says PHP's flash was there (`flash_consumed`), it
 /// answers `500` instead of a page without it. `why`: what keeps the generator from proving it
 /// doesn't read the flash.

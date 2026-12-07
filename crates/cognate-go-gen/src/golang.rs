@@ -1,6 +1,6 @@
 //! Go source text: literals, identifiers, and the column alignment `gofmt` gives struct fields.
 //! The generated files must already be `gofmt`-clean (`gofmt -l` prints nothing), since the
-//! build machine checks them and nothing reformats them after generation.
+//! golden tests check them and nothing reformats them after generation.
 
 use std::collections::BTreeSet;
 
@@ -124,7 +124,7 @@ const TAKEN: &[&str] = &[
     "bridgeapp",
 ];
 
-/// Phrust's `names::snake` (its Rust identifiers' form): `apiKey` and `api_key` are the same
+/// Cognate's `names::snake` (its Rust identifiers' form): `apiKey` and `api_key` are the same
 /// name.
 pub fn snake(name: &str) -> String {
     let chars: Vec<char> = name.chars().collect();

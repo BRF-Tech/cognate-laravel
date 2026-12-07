@@ -1,7 +1,7 @@
-//! Blade views, which Phrust's IR holds converted to MiniJinja (`App::views`), as Go
+//! Blade views, which Cognate's IR holds converted to MiniJinja (`App::views`), as Go
 //! `text/template` (coordinator's decision: byte parity with Blade's htmlspecialchars, which
 //! html/template's escaping doesn't give, `internal/viewset/viewset.go:1-3`). The converter
-//! reads the MiniJinja subset Phrust's Blade converter writes: `{{ }}` with `|php`,
+//! reads the MiniJinja subset Cognate's Blade converter writes: `{{ }}` with `|php`,
 //! `|php_truthy`, `|safe`, `|php_iso8601`, `|php_str_replace`, `csrf_token()`, `csrf_field()`,
 //! attribute and key reads, `is [not] defined|none`, inline `if/else`, `and`/`or`/`not`, `==`,
 //! `!=`, `<`, `<=`, `>`, `>=` (PHP's comparison, `php.viewCompare`), `~`, list and dict literals; `{% if/elif/else %}`, `{% for %}`, `{% set %}`, `{% block %}`,
@@ -348,7 +348,7 @@ impl Conv {
             Ex::Cmp(op, a, b) => match op.as_str() {
                 "==" => format!("(jeq {} {})", self.emit(a)?, self.emit(b)?),
                 "!=" => format!("(jne {} {})", self.emit(a)?, self.emit(b)?),
-                // Blade's `$a < $b` (Phrust writes it as MiniJinja's comparison): PHP 8's rules.
+                // Blade's `$a < $b` (Cognate writes it as MiniJinja's comparison): PHP 8's rules.
                 "<" | "<=" | ">" | ">=" => {
                     format!("(jcmp {} {} {})", quote(op), self.emit(a)?, self.emit(b)?)
                 }

@@ -839,7 +839,7 @@ fn clock_rs(app: &App) -> String {
     s
 }
 
-/// PHP's own errors a translated service throws, and what each extends (PHP 8.4). Phrust's own
+/// PHP's own errors a translated service throws, and what each extends (PHP 8.4). Cognate's own
 /// `NotTranslated` extends nothing a `catch` names: no app code may take it for its own error.
 const PHP_ERRORS: &[(&str, &[&str])] = &[
     ("Error", &["Error", "Throwable"]),
@@ -997,7 +997,7 @@ fn app_rs(app: &App) -> String {
         "\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::replay::replay);\n        })",
     );
     if super::bridge_0_1::php_session_used(app) {
-        // F11: PHP's session and CSRF check on the `web` routes this app answers.
+        // php-session-csrf: PHP's session and CSRF check on the `web` routes this app answers.
         s.push_str(
             "\n        // PHP's session on the `web` routes this app answers, and PHP's CSRF check in place of\n        // laravel-rust's, which checks this app's own session (src/php_session.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.remove::<laravel::http::middleware::PreventRequestForgery>();\n                web.append(crate::php_session::php_session);\n                web.append(crate::php_session::php_csrf);\n            });\n        })",
         );
@@ -3445,10 +3445,10 @@ fn island_back(back: crate::body::IslandBack, v: &str) -> String {
 
 /// A handler's or a function's own statements (`tail`: a last `return` is the body's tail
 /// expression, as a handler writes it). A statement whose whole value is a call of a function
-/// that may leave a tenant initialized (`AppE::Call { tenant: true }`, F7) runs the call in
+/// that may leave a tenant initialized (`AppE::Call { tenant: true }`, app-fn-tenant) runs the call in
 /// `crate::bridge::keep_tenant`, and the statements after it in the tenant the call left
 /// (`crate::bridge::resume_tenant`), as PHP's `tenancy()` keeps a tenant for the rest of the
-/// request. Phrust's rules allow such a call only in this block (`body::tenant_call_shape`), so
+/// request. Cognate's rules allow such a call only in this block (`body::tenant_call_shape`), so
 /// the statements after it are the rest of the body; a `return` of it needs nothing more: the
 /// callee keeps the tenant for a middleware around `$next` itself.
 ///
@@ -4076,7 +4076,7 @@ fn response(e: &E) -> String {
                 expr(name)
             )
         }
-        // A response a variable holds (`$response = $this->m(..); ...; return $response;`, F7):
+        // A response a variable holds (`$response = $this->m(..); ...; return $response;`, app-fn-tenant):
         // moved, not cloned. `laravel::http::Response` isn't `Clone`, and a return is the
         // variable's last use.
         E::Var(v, Ty::Response) => format!("{}.into_response()", names::ident(v)),
@@ -5040,7 +5040,7 @@ mod cognate_tests {
     }
 
     /// src/route_check.rs's own test carries a copy of the shared connector vectors' signing parts
-    /// (an app can't read Phrust's fixtures): it must equal php/tests/fixtures/connector-vectors.json.
+    /// (an app can't read Cognate's fixtures): it must equal php/tests/fixtures/connector-vectors.json.
     #[test]
     fn the_replay_shims_header_lists_are_the_shared_vectors() {
         let template = include_str!("../../templates/laravel-rust-0.1/replay.rs");

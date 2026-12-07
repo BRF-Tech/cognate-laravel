@@ -10,7 +10,7 @@ import (
 
 // A PhpError is an error answer from the PHP app: the call reached PHP, which refused it (such
 // as invalid_arguments or not_exposed) or whose method threw (application_error). Its fields
-// are PHP's error envelope (Phrust docs/bridge.md, "Responses") and the answer's status.
+// are PHP's error envelope (Cognate docs/bridge.md, "Responses") and the answer's status.
 //
 // When a Laravel Go handler returns it with web.Fail, it renders without PHP's message: as 500
 // when the PHP method threw (application_error), as the other errors of this package do as 502
@@ -51,7 +51,7 @@ func (e *PhpError) Error() string {
 }
 
 // StatusCode is the status a Laravel Go app answers with when a handler fails with e: 500 when
-// the PHP method threw (application_error, as if it had thrown in the Go app; Phrust
+// the PHP method threw (application_error, as if it had thrown in the Go app; Cognate
 // docs/bridge-peers.md, decision 3), and 502 for every other answer.
 func (e *PhpError) StatusCode() int {
 	if e.Code == "application_error" {

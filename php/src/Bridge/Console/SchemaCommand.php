@@ -17,7 +17,7 @@ final class SchemaCommand extends Command
 {
     protected $signature = 'cognate:schema {--output= : Write the schema to this file instead of stdout}';
 
-    protected $description = 'Write the Phrust bridge schema (JSON Schema of the #[Expose] methods)';
+    protected $description = 'Write the Cognate bridge schema (JSON Schema of the #[Expose] methods)';
 
     public function handle(ServiceRegistry $registry): int
     {

@@ -15,7 +15,7 @@ import (
 //
 // Routes: `POST notes`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of `NoteController::create()`, not translated).
+// cognate-go: body not translated by Cognate (not translated yet: call of `NoteController::create()`, not translated).
 // - call of `NoteController::create()`, not translated at app/Http/Controllers/NotePageController.php:21
 // - undefined variable at app/Http/Controllers/NotePageController.php:23
 // - undefined variable at app/Http/Controllers/NotePageController.php:23

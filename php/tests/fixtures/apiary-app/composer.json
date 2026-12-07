@@ -1,6 +1,6 @@
 {
     "name": "cognate/apiary-fixture-app",
-    "description": "Cognate for Laravel: a small hand-written Laravel app for F7, a stancl/tenancy tenant that one of the app's own methods starts and its caller goes on in (PostgreSQL, one schema per tenant). Its feature tests are the differential test's recording; the generator's golden fixture `apiary-app` reads it too. Not published.",
+    "description": "Cognate for Laravel: a small hand-written Laravel app for a stancl/tenancy tenant that one of the app's own methods starts and its caller goes on in (PostgreSQL, one schema per tenant). Its feature tests are the differential test's recording; the generator's golden fixture `apiary-app` reads it too. Not published.",
     "type": "project",
     "license": "MIT",
     "require": {

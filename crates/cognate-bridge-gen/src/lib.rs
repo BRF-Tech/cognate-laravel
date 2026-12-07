@@ -150,7 +150,7 @@ pub fn generate(schema: &Value) -> Result<String, Error> {
                 "the schema is for `{other}`; this generator writes `{PROTOCOL}` clients"
             ));
         }
-        None => return error("this isn't a Phrust bridge schema: it has no `protocol`"),
+        None => return error("this isn't a Cognate bridge schema: it has no `protocol`"),
     }
     let declared = document
         .get("digest")

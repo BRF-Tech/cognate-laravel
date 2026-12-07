@@ -38,7 +38,7 @@ func NoContent() *web.Response {
 
 // RedirectResponse is Symfony's RedirectResponse: the Location as given, the HTML page
 // setTargetUrl() writes, text/html; charset=utf-8. Laravel Go's web.Redirect has no body and
-// no content type (web/response.go:100-107). Phrust lesson #165.
+// no content type (web/response.go:100-107). Cognate lesson #165.
 func RedirectResponse(location string, status int) *web.Response {
 	if location == "" {
 		return web.Fail(&Exception{Classes: []string{"InvalidArgumentException", "LogicException", "Exception", "Throwable"}, Message: "Cannot redirect to an empty URL."})

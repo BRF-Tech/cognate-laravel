@@ -1,6 +1,6 @@
 [package]
 name = "cognate-go-gen"
-description = "Cognate for Laravel (Go target): the Laravel Go target of Phrust's deterministic generators (pre-alpha)"
+description = "Cognate for Laravel (Go target): the Laravel Go target of Cognate's deterministic generators (pre-alpha)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
@@ -13,5 +13,5 @@ categories.workspace = true
 
 [dependencies]
 cognate-gen.workspace = true
-# Phgo's own review entries and the review file it rewrites.
+# The Go target's own review entries and the review file it rewrites.
 serde_json.workspace = true

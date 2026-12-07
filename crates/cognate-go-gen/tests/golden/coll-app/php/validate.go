@@ -306,7 +306,7 @@ func num(f float64) string {
 	return FloatString(f)
 }
 
-// The rules a generated input runs, by meaning (Phrust's ir::Rule).
+// The rules a generated input runs, by meaning (Cognate's ir::Rule).
 
 func MaxLength(n float64) Rule {
 	return Rule{Name: "max", Sized: true, Replace: []string{"max", num(n)}, Check: func(_ any, size float64, _ Object) bool { return size <= n }}

@@ -740,7 +740,7 @@ crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
   `return $this->open($id);` needs nothing more. `resume_tenant` also keeps the tenant for the
   scope around it (the caller's caller, a middleware around `$next`), as `in_tenant` does, and
   `run_in` keeps a tenant its callback initializes to itself, as `run()` gives the one before it
-  back. Before F7 the caller went on outside the tenant: its writes went to the default
+  back. Before the generator did this, the caller went on outside the tenant: its writes went to the default
   connection, and to a table of the same name in the central schema when there was one. A call
   of such a function anywhere else (in a nested block, a loop, a `try`, a callback of
   `DB::transaction()`, `$tenant->run()` or `tenancy()->central()`, after the body's own
@@ -781,7 +781,7 @@ handed out fails Rust's check. In a bridge app with `web` routes the target writ
 place of laravel-rust's `PreventRequestForgery`, which checks the Rust session's token:
 
 - **`php_session`**: PHP does to the session what `StartSession` does
-  ([bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch-f11)): start it, run the
+  ([bridge.md](bridge.md#phps-session-on-the-web-routes-sessiontouch)): start it, run the
   garbage collection lottery, keep the previous URL and route name when `storeCurrentUrl` would
   (the full URL with the query Symfony normalizes, the route's PHP name from a table the target
   writes), save it. The request then names that session (its `Cookie` header), so the handler's
@@ -826,9 +826,9 @@ an app class that overrides a method is never guessed: a `csrf` review entry (`c
 what was found, and the generated check answers `501` on the `web` group until the code owner
 writes the configuration literally.
 
-**php-facts from before F11** don't record the excluded middleware. A `withoutMiddleware()` in
+**Older php-facts** don't record the excluded middleware. A `withoutMiddleware()` in
 the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check
-runs on every `web` route, as laravel-rust's own check did before F11: nothing answers `501`, and a
+runs on every `web` route, as laravel-rust's own check does: nothing answers `501`, and a
 route PHP leaves out answers `419` to a request without a token where PHP may pass (it fails
 safe). The entry names each site with `file:line` and the routes the route file lets the generator
 name (a `Route::<verb>` chain with a literal URI, or every route of a group whose chain leaves the
@@ -888,9 +888,9 @@ own namespaced views) each make it one. A `web` route with no view and a transla
 never one.
 
 **Cost.** One bridge call per request of the `web` group, and the touch is a request to the PHP
-app, which boots Laravel for it. Measured on the observatory fixture on the shared build VM (1,000
+app, which boots Laravel for it. Measured on the observatory fixture (1,000
 `GET /charts` after 50, one browser, the PHP app under PHP 8.4's `php artisan serve` with one
-worker and database sessions): p50 33.6 ms and p99 48.8 ms with F11, against 1.7 ms and 2.5 ms
+worker and database sessions): p50 33.6 ms and p99 48.8 ms with the session touch, against 1.7 ms and 2.5 ms
 before it; an `api` route has no session and stayed at 1.8 ms and 2.5 ms in the same run. A second
 run of the same code measured 22.9 ms and 40.6 ms, so read the numbers as an order of magnitude.
 Under PHP-FPM with OPcache a touch costs what one small PHP request costs there.
@@ -1294,8 +1294,9 @@ that writes the PHP app's session (`$request->session()->..`, `session()->..`, `
   new session that a `put` started), the answer carries PHP's session cookie, which the response
   sets; the `web` group's `EncryptCookies` encrypts it as PHP's does (the same `APP_KEY`,
   [compat.md](compat.md#cookies)). An outcome that is an error can't carry it: the session is
-  written and the browser keeps its old cookie. With PHP's session on the web routes ([F11](#phps-session-and-csrf-check-on-the-web-routes-f11))
-  the request already names the session `php_session` touched, so a `put` never starts a second
+  written and the browser keeps its old cookie. With PHP's session on the web routes
+  ([PHP's session and CSRF check](#phps-session-and-csrf-check-on-the-web-routes)) the request
+  already names the session `php_session` touched, so a `put` never starts a second
   one, and `php_session` sends the new ID's cookie with the new token's `XSRF-TOKEN`.
 - **Which session.** The one the browser's PHP session cookie names, never an ID the Rust app
   picks. Without one, a write that only forgets changes nothing.
@@ -2164,7 +2165,7 @@ too: `new X(..)` of PHP's exceptions (`RuntimeException`, `InvalidArgumentExcept
 app's with any arguments the body rules translate, a function that returns one,
 `$e->getMessage()`, the app class's getters and `$e instanceof X`. A translated service's
 exception keeps PHP's class chain (`RuntimeException` is caught as one, `TypeError` isn't an
-`Exception`), and Phrust's own `NotTranslated` extends nothing a `catch` names. An error the
+`Exception`), and Cognate's own `NotTranslated` extends nothing a `catch` names. An error the
 framework raises other than a missing model (a failed query, say) is caught as Laravel Rust
 reports it: its class is `Exception`, not PHP's `QueryException`.
 

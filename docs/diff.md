@@ -416,7 +416,7 @@ alike. Every run's summary prints how many headers each rule changed
 |---|---|---|
 | `cookie-attr-case` | Attribute names, and SameSite's value, are compared without case. | Browsers match both that way (RFC 6265bis 5.6, 5.6.7). PHP writes `path=/; samesite=lax`, a laravel-rust app `Path=/; SameSite=Lax`. |
 | `cookie-attr-order` | The attributes are sorted. | Their order means nothing to a browser. laravel-rust's `EncryptCookies` writes every `Set-Cookie` again through the `cookie` crate, in that crate's order. |
-| `cookie-clock` | `expires` is dropped, and a positive `max-age` becomes `<lifetime>`. | With the clock frozen at the recorded time, both count down in real seconds. `max-age=0` is kept for a cookie being deleted (no value, or `deleted`). With `clock = "recorded"`, a live cookie's `max-age=0` is `<lifetime>` too, because PHP computed its expiry from the frozen clock. So a replay doesn't judge the expiry itself; a served check with the real clock does (two requests a known interval apart, as F11's cookie-expiry runs do). |
+| `cookie-clock` | `expires` is dropped, and a positive `max-age` becomes `<lifetime>`. | With the clock frozen at the recorded time, both count down in real seconds. `max-age=0` is kept for a cookie being deleted (no value, or `deleted`). With `clock = "recorded"`, a live cookie's `max-age=0` is `<lifetime>` too, because PHP computed its expiry from the frozen clock. So a replay doesn't judge the expiry itself; a served check with the real clock does (two requests a known interval apart, as php-session-csrf's cookie-expiry runs do). |
 
 Everything else is compared as written: the name, the masked value, the values of `path`,
 `domain` and `max-age` (`/a` and `/A` differ), and the flags `secure`, `httponly` and
@@ -424,8 +424,8 @@ Everything else is compared as written: the name, the masked value, the values o
 
 A candidate that keeps its own sessions under another cookie name names it in
 `candidate_session_cookie`. An app `cargo cognate generate` writes with the bridge and `web`
-routes sends PHP's own session cookie and `XSRF-TOKEN` on every `web` response (F11,
-[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11)): its
+routes sends PHP's own session cookie and `XSRF-TOKEN` on every `web` response (php-session-csrf,
+[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)): its
 `cognate/cognate-diff.toml` leaves its framework's own session cookie (`app_rust_session`) out with
 an `[[ignore]]` instead, so PHP's session cookie is compared as itself; don't add
 `candidate_session_cookie` for it, or the candidate's own cookie stands in for PHP's again.

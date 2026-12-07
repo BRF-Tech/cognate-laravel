@@ -28,7 +28,7 @@ final class Workspace
     public const DATABASE = 'database/cognate-facts.sqlite';
 
     /**
-     * Marker files Phrust writes into work directories and copies. Never copied from a source
+     * Marker files Cognate writes into work directories and copies. Never copied from a source
      * tree: a replay marker (`.cognate-diff-replay`) must only ever exist in a copy cognate-diff made.
      */
     public const NEVER_COPIED_MARKERS = [self::MARKER, '.cognate-diff-workdir', '.cognate-diff-replay'];

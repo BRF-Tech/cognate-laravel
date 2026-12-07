@@ -4,7 +4,7 @@ A Laravel 13 app ([`php/`](php)) with
 [spatie/laravel-medialibrary](https://github.com/spatie/laravel-medialibrary),
 [Livewire](https://livewire.laravel.com) and [stancl/tenancy](https://tenancyforlaravel.com), and a
 Laravel Rust 0.1.4 app ([`rust/`](rust)) that uses all three through the
-[Phrust bridge](../../docs/bridge.md): exposed methods, a generated adapter (`adapter_call`),
+[Cognate bridge](../../docs/bridge.md): exposed methods, a generated adapter (`adapter_call`),
 forwarded routes (`http_forward`), a tenant context (`tenant_context`), calls as the logged-in
 user (`acting_as`), files both ways, a queued call and signed callbacks. Both apps share a SQLite
 database and an inbox directory; the tenant has a SQLite database of its own.

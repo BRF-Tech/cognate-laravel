@@ -18,7 +18,7 @@ use crate::uri::{PhpUri, RustUri};
 
 pub struct Output {
     pub routes: ir::Routes,
-    /// The `web` routes that may show PHP's flash (F11, `flash.rs`).
+    /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
     pub flash_readers: Vec<ir::FlashReader>,
     pub dispatchers: Vec<ir::Dispatcher>,
     pub health: Option<ir::Health>,
@@ -765,7 +765,7 @@ pub fn analyze(
     forward.sort_by(|a, b| a.prefix.cmp(&b.prefix));
     let middleware: Vec<ir::MiddlewareStub> = b.stubs.into_values().collect();
     let handlers: Vec<ir::HandlerModule> = b.handlers.into_values().collect();
-    // F11 (fail closed): the `web` routes that may show PHP's flash.
+    // php-session-csrf (fail closed): the `web` routes that may show PHP's flash.
     let own_namespaces: BTreeSet<String> = views.namespace_names().into_iter().collect();
     let composers = crate::flash::view_composers(facts, &own_namespaces);
     let flash_readers = crate::flash::readers(

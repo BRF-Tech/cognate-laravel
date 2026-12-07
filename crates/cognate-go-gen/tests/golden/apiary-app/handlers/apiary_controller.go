@@ -17,7 +17,7 @@ import (
 //
 // Routes: `POST api/apiaries/{apiary}/batch`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
+// cognate-go: body not translated by Cognate (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
 // - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:58
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ApiaryControllerBatch(r *web.Request, params []string) *web.Response {
@@ -28,7 +28,7 @@ func ApiaryControllerBatch(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/apiaries/{apiary}/central`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
+// cognate-go: body not translated by Cognate (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
 // - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:87
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ApiaryControllerCentral(r *web.Request, params []string) *web.Response {
@@ -39,7 +39,7 @@ func ApiaryControllerCentral(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/apiaries/{apiary}/guarded`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
+// cognate-go: body not translated by Cognate (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
 // - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:65
 // - undefined variable at app/Http/Controllers/ApiaryController.php:70
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -98,7 +98,7 @@ func ApiaryControllerInspect(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/apiaries/{apiary}/ledger`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of `ApiaryController::openInTransaction()`, not translated).
+// cognate-go: body not translated by Cognate (not translated yet: call of `ApiaryController::openInTransaction()`, not translated).
 // - call of `ApiaryController::openInTransaction()`, not translated at app/Http/Controllers/ApiaryController.php:96
 // - undefined variable at app/Http/Controllers/ApiaryController.php:99
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -110,7 +110,7 @@ func ApiaryControllerLedger(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/apiaries/{apiary}/maybe`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
+// cognate-go: body not translated by Cognate (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
 // - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:77
 // - $this->openApiary() at app/Http/Controllers/ApiaryController.php:77
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -177,7 +177,7 @@ func ApiaryControllerRound(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/apiaries/{apiary}/twice`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
+// cognate-go: body not translated by Cognate (not translated yet: call of a method that starts a tenant, where the code after it can't go on in the tenant).
 // - call of a method that starts a tenant, where the code after it can't go on in the tenant at app/Http/Controllers/ApiaryController.php:117
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ApiaryControllerTwice(r *web.Request, params []string) *web.Response {
@@ -188,7 +188,7 @@ func ApiaryControllerTwice(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/apiaries/{apiary}/visit`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of `ApiaryController::openFromCentral()`, not translated).
+// cognate-go: body not translated by Cognate (not translated yet: call of `ApiaryController::openFromCentral()`, not translated).
 // - call of `ApiaryController::openFromCentral()`, not translated at app/Http/Controllers/ApiaryController.php:108
 // - undefined variable at app/Http/Controllers/ApiaryController.php:111
 // Until it is, the handler answers 501 Not Implemented (fails closed).

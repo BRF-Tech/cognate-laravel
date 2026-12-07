@@ -21,8 +21,8 @@
 //!
 //! A replay never judges the CSRF check: PHP's replay shim lets every request through
 //! (`VerifyCsrfToken::except(['*'])`) and so does the generated check in a replay copy, since the
-//! recorded requests come from tests, which carry no token. A route the `csrf` review names (F11:
-//! php-facts from before F11 can't say that the route leaves the middleware out, so the generated
+//! recorded requests come from tests, which carry no token. A route the `csrf` review names (php-session-csrf:
+//! older php-facts can't say that the route leaves the middleware out, so the generated
 //! app checks it) gets `csrf`: "CSRF not judged", whatever its class.
 
 use std::collections::BTreeMap;

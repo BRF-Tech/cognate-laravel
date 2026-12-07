@@ -103,7 +103,7 @@ func sessionConfig(c bridge.SessionConfig) php.SessionConfig {
 // token check with 419 ("CSRF token mismatch.", Laravel's TokenMismatchException): that answer
 // keeps PHP's session cookie (PhpSession) and carries no XSRF-TOKEN.
 //
-// The fields are the app's configuration as Phrust read it from its code: Except the excluded
+// The fields are the app's configuration as Cognate read it from its code: Except the excluded
 // paths (getExcludedPaths), OriginOnly and AllowSameSite preventRequestForgery()'s arguments;
 // Unread says part of it couldn't be read, and then every request is refused (501) rather
 // than checked another way.

@@ -111,7 +111,7 @@ pub fn review(config: &CsrfConfig) -> Option<Review> {
     let facts = "generate php-facts again with this release's php/bin/cognate-facts: it records the middleware each route leaves out (`excluded_middleware`), and only those routes skip the check".to_owned();
     let (why, options, owner_fix) = if config.unread.is_empty() {
         (
-            "php-facts from before F11 don't record which routes leave the CSRF middleware out (`->withoutMiddleware(..)`), and the route files have a call that may. The generated app checks the token on every `web` route, as laravel-rust's own check did before F11: a route PHP leaves out answers 419 to a request without a token where PHP passes it (it fails safe, and the differential test shows it). Nothing answers 501 for this.".to_owned(),
+            "older php-facts don't record which routes leave the CSRF middleware out (`->withoutMiddleware(..)`), and the route files have a call that may. The generated app checks the token on every `web` route, as laravel-rust's own check does: a route PHP leaves out answers 419 to a request without a token where PHP passes it (it fails safe, and the differential test shows it). Nothing answers 501 for this.".to_owned(),
             vec![
                 format!("(i) {facts}"),
                 "(ii) forward the routes to the PHP app whole (http_forward)".to_owned(),
@@ -150,7 +150,7 @@ struct Reader<'a> {
     allow_same_site: bool,
     evidence: Vec<String>,
     unread: Vec<String>,
-    /// With php-facts from before F11: what may leave the middleware out of a route; checked
+    /// With older php-facts: what may leave the middleware out of a route; checked
     /// anyway (`ir::CsrfConfig::checked_anyway`).
     checked_anyway: Vec<String>,
     /// (route, site) of each route those name (`ir::CsrfConfig::checked_routes`).
@@ -669,7 +669,7 @@ impl Reader<'_> {
                         self.checked_routes
                             .push((r.clone(), format!("{file}:{line}")));
                     }
-                    let tail = "php-facts from before F11 don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass";
+                    let tail = "older php-facts don't record excluded middleware, so the generated app checks the token there: it answers 419 where PHP may pass";
                     self.checked_anyway.push(match (routes.is_empty(), site.unnamed) {
                         (false, false) => format!(
                             "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of {}; {tail}",
@@ -680,7 +680,7 @@ impl Reader<'_> {
                             routes.join(", ")
                         ),
                         (true, _) => format!(
-                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from php-facts before F11 (the site only); the generated app checks the token on them: they answer 419 where PHP may pass"
+                            "{file}:{line}: `withoutMiddleware()` may leave the CSRF middleware out of routes the generator can't name from older php-facts (the site only); the generated app checks the token on them: they answer 419 where PHP may pass"
                         ),
                     });
                 }
@@ -900,7 +900,7 @@ impl Reader<'_> {
 }
 
 /// A `withoutMiddleware()` call that may name the CSRF middleware, in a route file read with
-/// php-facts from before F11, and the routes it covers.
+/// older php-facts, and the routes it covers.
 struct Site {
     line: u32,
     /// (methods, URI) of each route the route file lets the generator name.

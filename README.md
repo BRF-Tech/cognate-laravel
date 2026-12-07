@@ -6,7 +6,7 @@
 
 ## Why
 
-[Laravel Rust](https://laravel.com/blog/introducing-laravel-for-rust) (beta since 2026-12-01) is a new framework, not a port. Existing Laravel PHP apps can't be rewritten in one go, and most Composer packages (media libraries, tenancy, admin panels, ...) have no Rust equivalent yet. Phrust is built for the in-between years:
+[Laravel Rust](https://laravel.com/blog/introducing-laravel-for-rust) (beta since 2026-12-01) is a new framework, not a port. Existing Laravel PHP apps can't be rewritten in one go, and most Composer packages (media libraries, tenancy, admin panels, ...) have no Rust equivalent yet. Cognate is built for the in-between years:
 
 - **Keep using PHP packages from Rust.** Don't wait for a Rust port of every package, and don't rewrite them from scratch.
 - **Convert what can be converted, verify everything.** A unit of code moves to Rust only when it behaves the same as the PHP original.
@@ -25,7 +25,7 @@
 
 ## Two targets: Laravel Rust and Laravel Go
 
-The same facts, intermediate representation, review flow, bridge protocol and differential test drive two targets. **Laravel Rust** (laravel-rust 0.1.5) is the target described above. **Laravel Go** (`go.laravel.com` v0.2.0, formerly the separate Phgo project) is the second: `cargo cognate-go generate` takes `cargo cognate generate`'s inputs and options and writes a Laravel Go app, a Go client speaks the same `cognate.bridge/1` protocol to the PHP app, and the compatibility kit has a Go side. Both are primary targets: a new generator feature lands for both, or its pull request says why only one. The Go target is bringing itself to the Rust target's results on real apps, recording by recording; the design, the measurements and the IR → Laravel Go mapping are in [docs/go.md](docs/go.md).
+The same facts, intermediate representation, review flow, bridge protocol and differential test drive two targets. **Laravel Rust** (laravel-rust 0.1.5) is the target described above. **Laravel Go** (`go.laravel.com` v0.2.0, formerly the separate the Go target project) is the second: `cargo cognate-go generate` takes `cargo cognate generate`'s inputs and options and writes a Laravel Go app, a Go client speaks the same `cognate.bridge/1` protocol to the PHP app, and the compatibility kit has a Go side. Both are primary targets: a new generator feature lands for both, or its pull request says why only one. The Go target is bringing itself to the Rust target's results on real apps, recording by recording; the design, the measurements and the IR → Laravel Go mapping are in [docs/go.md](docs/go.md).
 
 ## The connector (step A in progress)
 
@@ -67,7 +67,7 @@ php/bin/cognate-diff    Records a PHP app's test requests for `cargo cognate dif
 
 ## Not affiliated
 
-Phrust is an independent open-source project by [BRF Tech](https://github.com/brf-tech). It is not affiliated with, endorsed by, or sponsored by Laravel Holdings Inc. or the Filament project. "Laravel" is a trademark of Laravel Holdings Inc.; "Rust" is a trademark of the Rust Foundation.
+Cognate is an independent open-source project by [BRF Tech](https://github.com/brf-tech). It is not affiliated with, endorsed by, or sponsored by Laravel Holdings Inc. or the Filament project. "Laravel" is a trademark of Laravel Holdings Inc.; "Rust" is a trademark of the Rust Foundation.
 
 ## License
 

@@ -23,7 +23,7 @@ import (
 	"go.laravel.com/cache"
 )
 
-// A Host serves Go packages to the other apps of a mixed app (Phrust docs/bridge-peers.md): the
+// A Host serves Go packages to the other apps of a mixed app (Cognate docs/bridge-peers.md): the
 // PHP app and a Laravel Rust app call them as they call PHP's #[Expose] methods, over the
 // bridge's protocol, cognate.bridge/1, with GET health, GET schema and POST call under the
 // prefix. It is an http.Handler for a listener of its own (a Unix socket or loopback), never a

@@ -2,7 +2,7 @@
 // overwrites this file.
 
 // Package phprt is PHP's value semantics for the translated application services and the
-// handlers' islands (Phrust's php_rt, by the same function names): PHP's untyped values,
+// handlers' islands (Cognate's php_rt, by the same function names): PHP's untyped values,
 // arrays as ordered maps, PHP's conversions, operators and built-in functions.
 //
 // A value is nil (null), bool, int64, float64, string (PHP's bytes), *Array or an Object of

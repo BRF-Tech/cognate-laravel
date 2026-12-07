@@ -145,7 +145,7 @@ fn category_label(category: &str) -> &'static str {
     match category {
         "builtin" => "Built in",
         "crate" => "Community crate",
-        "bridge" => "Phrust bridge",
+        "bridge" => "Cognate bridge",
         "gap" => "Gap",
         "dev-tooling" => "Dev tooling",
         _ => "Unknown",
@@ -158,7 +158,7 @@ pub fn render(report: &Report) -> String {
     let app = esc(&report.app.name);
     let _ = write!(
         h,
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Phrust audit: {app}</title>\n<style>{}</style>\n</head>\n<body>\n<div class=\"page\">\n",
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Cognate audit: {app}</title>\n<style>{}</style>\n</head>\n<body>\n<div class=\"page\">\n",
         css()
     );
     h.push_str(
@@ -167,7 +167,7 @@ pub fn render(report: &Report) -> String {
     h.push_str("<div class=\"wrap\">\n");
     let _ = write!(
         h,
-        "<h1>Phrust audit: {app}</h1>\n<p class=\"meta\">Generated {} by {} {} (parser: {})",
+        "<h1>Cognate audit: {app}</h1>\n<p class=\"meta\">Generated {} by {} {} (parser: {})",
         esc(&report.generated_at),
         esc(report.generator.name),
         esc(report.generator.version),
@@ -180,7 +180,7 @@ pub fn render(report: &Report) -> String {
         let _ = write!(h, " · PHP {}", esc(v));
     }
     h.push_str("</p>\n");
-    h.push_str("<p class=\"note\">A first look, not a verdict. The estimate is a rough heuristic, the lazy-loading count is a static guess, and crates.io results are candidates to check. The rules are in <code>docs/audit.md</code> of Phrust; every number below is also in <code>audit.json</code>.</p>\n");
+    h.push_str("<p class=\"note\">A first look, not a verdict. The estimate is a rough heuristic, the lazy-loading count is a static guess, and crates.io results are candidates to check. The rules are in <code>docs/audit.md</code> of Cognate; every number below is also in <code>audit.json</code>.</p>\n");
 
     tiles(&mut h, report);
     estimate(&mut h, report);

@@ -1,6 +1,6 @@
 {
  "format": "cognate.csrf-cases/1",
- "about": "F11: PHP's CSRF check (Laravel 13.45 PreventRequestForgery::handle) and its cookies, as a browser meets them. Each case starts with no cookies; `to` is `app` (the stack under test: the PHP app alone, or the generated Rust app) or `php` (that stack's PHP app). {page_token} is the hidden `_token` of the last HTML page, {xsrf} the XSRF-TOKEN cookie's value URL-decoded (as a script sends it), {token_other_prefix} / {token_no_prefix} the page token encrypted with another cookie's key prefix / without one. The `php` answers are filled in from the served run named in `produced` (never from PHPUnit: Laravel skips the check in tests). Variant `default` runs against the fixture as committed; `origin_only` against a copy whose bootstrap/app.php says originOnly: true; the Rust app of the `oldfacts` run is generated from php-facts without excluded_middleware (as php-facts wrote them before F11), so its excluded routes are checked (the csrf review entry). Variant `flash` runs against a copy whose log page re-renders `old('target')` and which adds two routes only PHP answers in both stacks (`POST /probe/form`, a form PHP validates with `target` at least 3 characters, and `GET /probe/flash`, which reads what PHP flashed); the Rust app is generated from that copy. A case with `known_difference` is F11's fail-closed flash: at that step PHP renders the page with the flash and the Rust app answers the explicit error recorded in `rust` (`src/php_session.rs` FLASH_READERS). The `php` answers are PHP's, one per step, as the comparison reads them (`status`, the cookies set with PHP's session cookie as `<session>`, their attributes after the three named cookie rules of `cargo cognate diff` (cookie-attr-case, cookie-attr-order, cookie-clock; values never kept), the JSON body, `location` without the host, the marker strings of an HTML page, whether the session ID changed). They were produced as `produced` says: the fixture's PHP app served by PHP 8.4.28's `php artisan serve` (APP_ENV=local, SESSION_DRIVER=database on PostgreSQL 16.16, SESSION_LIFETIME=120, outside a replay copy, so the check runs), and the browser of the run's f11cases.py (cookies kept by name, Max-Age honoured, the real clock).",
+ "about": "php-session-csrf: PHP's CSRF check (Laravel 13.45 PreventRequestForgery::handle) and its cookies, as a browser meets them. Each case starts with no cookies; `to` is `app` (the stack under test: the PHP app alone, or the generated Rust app) or `php` (that stack's PHP app). {page_token} is the hidden `_token` of the last HTML page, {xsrf} the XSRF-TOKEN cookie's value URL-decoded (as a script sends it), {token_other_prefix} / {token_no_prefix} the page token encrypted with another cookie's key prefix / without one. The `php` answers are filled in from the served run named in `produced` (never from PHPUnit: Laravel skips the check in tests). Variant `default` runs against the fixture as committed; `origin_only` against a copy whose bootstrap/app.php says originOnly: true; the Rust app of the `oldfacts` run is generated from php-facts without excluded_middleware (as php-facts wrote them before php-session-csrf), so its excluded routes are checked (the csrf review entry). Variant `flash` runs against a copy whose log page re-renders `old('target')` and which adds two routes only PHP answers in both stacks (`POST /probe/form`, a form PHP validates with `target` at least 3 characters, and `GET /probe/flash`, which reads what PHP flashed); the Rust app is generated from that copy. A case with `known_difference` is php-session-csrf's fail-closed flash: at that step PHP renders the page with the flash and the Rust app answers the explicit error recorded in `rust` (`src/php_session.rs` FLASH_READERS). The `php` answers are PHP's, one per step, as the comparison reads them (`status`, the cookies set with PHP's session cookie as `<session>`, their attributes after the three named cookie rules of `cargo cognate diff` (cookie-attr-case, cookie-attr-order, cookie-clock; values never kept), the JSON body, `location` without the host, the marker strings of an HTML page, whether the session ID changed). They were produced as `produced` says: the fixture's PHP app served by PHP 8.4.28's `php artisan serve` (APP_ENV=local, SESSION_DRIVER=database on PostgreSQL 16.16, SESSION_LIFETIME=120, outside a replay copy, so the check runs), and the browser of the run's f11cases.py (cookies kept by name, Max-Age honoured, the real clock).",
  "session_cookie": "observatory_fixture_session",
  "cases": [
   {
@@ -2496,7 +2496,7 @@
      "status": 500,
      "cookies": []
     },
-    "why": "F11 fail closed: PHP's failed validation redirected here with a flash; PHP renders the old input, the Rust page can't read PHP's flash (old() is laravel-rust's own) and the touch consumed it, so it answers 500 Server Error instead of a page without it",
+    "why": "php-session-csrf fail closed: PHP's failed validation redirected here with a flash; PHP renders the old input, the Rust page can't read PHP's flash (old() is laravel-rust's own) and the touch consumed it, so it answers 500 Server Error instead of a page without it",
     "rust_answer": {
      "status": 500,
      "cookies": [],
@@ -2640,7 +2640,7 @@
      },
      "cookies": []
     },
-    "why": "F11 fail closed: PHP's failed validation redirected here with a flash; PHP renders the old input, the Rust page can't read PHP's flash (old() is laravel-rust's own) and the touch consumed it, so it answers 500 Server Error instead of a page without it",
+    "why": "php-session-csrf fail closed: PHP's failed validation redirected here with a flash; PHP renders the old input, the Rust page can't read PHP's flash (old() is laravel-rust's own) and the touch consumed it, so it answers 500 Server Error instead of a page without it",
     "rust_answer": {
      "status": 500,
      "cookies": [],
@@ -2791,7 +2791,7 @@
   }
  ],
  "produced": {
-  "default": "chain f11e2e-after8 (Phrust c61fac7, the fixture as committed), matrix phase, the PHP app on :8100",
+  "default": "chain f11e2e-after8 (Cognate c61fac7, the fixture as committed), matrix phase, the PHP app on :8100",
   "origin_only": "chain f11e2e-oo7 (the same, on a copy whose bootstrap/app.php says originOnly: true)",
   "flash": "chain f11e2e-flash2 (the same, on the flash copy: old('target') on the log page, the two probe routes)"
  }

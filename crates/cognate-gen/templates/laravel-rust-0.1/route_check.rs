@@ -265,7 +265,7 @@ mod cognate_tests {
         assert!(!refused_before_routing(Some(""), true));
     }
 
-    /// The `app_key`, `directive.route_mismatch` and `route_header` parts of Phrust's shared
+    /// The `app_key`, `directive.route_mismatch` and `route_header` parts of Cognate's shared
     /// connector vectors (php/tests/fixtures/connector-vectors.json), which cognate-gen's tests
     /// keep equal to that file. The keys are public test values.
     const SHARED_VECTORS: &str = r#"{

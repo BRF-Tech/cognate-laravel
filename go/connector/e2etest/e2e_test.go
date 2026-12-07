@@ -1,4 +1,4 @@
-// Package e2etest runs cognate-connector end to end in front of Phrust's example PHP app
+// Package e2etest runs cognate-connector end to end in front of Cognate's example PHP app
 // (examples/medialibrary/php, under php artisan serve): the package prefixes reach PHP as they
 // do today (Livewire and its CSRF check, uploads, a 32 MiB download, every Set-Cookie, 304,
 // HEAD), PHP checks the routes the table names with its own router, and a route of a generated

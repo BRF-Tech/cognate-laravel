@@ -10,7 +10,7 @@ import (
 )
 
 // vectors reads the bridge's shared signing vectors (php/tests/fixtures/bridge-vectors.json of
-// this repository, or of the checkout COGNATE_FIXTURES_DIR names): the file Phrust's PHP and Rust
+// this repository, or of the checkout COGNATE_FIXTURES_DIR names): the file Cognate's PHP and Rust
 // suites read, never a copy. Without either the test is skipped and says so.
 func vectors(t *testing.T) map[string]any {
 	t.Helper()
@@ -19,7 +19,7 @@ func vectors(t *testing.T) map[string]any {
 		dir = repositoryDir(filepath.Join("php", "tests", "fixtures", "bridge-vectors.json"))
 	}
 	if dir == "" {
-		t.Skip("no Phrust checkout: the shared vectors live in php/tests/fixtures/bridge-vectors.json")
+		t.Skip("no Cognate checkout: the shared vectors live in php/tests/fixtures/bridge-vectors.json")
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "php", "tests", "fixtures", "bridge-vectors.json"))
 	if err != nil {

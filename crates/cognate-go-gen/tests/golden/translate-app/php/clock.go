@@ -103,7 +103,7 @@ func ISO8601(t time.Time) string {
 // DateFromText is Eloquent's fromDateTime() of text written to a date column (Laravel 13.45
 // Illuminate/Database/Eloquent/Concerns/HasAttributes.php:1581-1650, asDateTime and
 // fromDateTime): the time whose wall clock in the app's zone is the one PHP stores, the text's
-// own. Phrust's date_from_text forms: `Y-m-d` (isStandardDateFormat, the start of that day),
+// own. Cognate's date_from_text forms: `Y-m-d` (isStandardDateFormat, the start of that day),
 // `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z` or offset (`±HH`, `±HH:MM`,
 // `±HHMM`), which PHP doesn't apply
 // (format() prints the parsed time's own wall clock). Text only strtotime() reads and a day
@@ -177,7 +177,7 @@ func standardDate(t string) (y, mo, d int, rest string, ok bool) {
 	return y, mo, d, t, true
 }
 
-// phpDateParts reads a date text in the forms DateFromText takes (Phrust's php_date_parts):
+// phpDateParts reads a date text in the forms DateFromText takes (Cognate's php_date_parts):
 // its wall clock.
 func phpDateParts(text string) (y, mo, d, h, mi, s int, ok bool) {
 	if y, mo, d, rest, ok := standardDate(text); ok && rest == "" {

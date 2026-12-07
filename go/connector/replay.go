@@ -12,7 +12,7 @@ import (
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
-// The differential test's replay headers (Phrust docs/diff.md, "The contract a candidate
+// The differential test's replay headers (Cognate docs/diff.md, "The contract a candidate
 // meets").
 const (
 	headerReplayToken = "X-Cognate-Replay-Token"

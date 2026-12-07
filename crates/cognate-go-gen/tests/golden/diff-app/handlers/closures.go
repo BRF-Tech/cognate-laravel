@@ -24,7 +24,7 @@ func ClosuresGetRoot(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD demo`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: config() in an app without translated services).
+// cognate-go: body not translated by Cognate (not translated yet: config() in an app without translated services).
 // - config() in an app without translated services at routes/web.php:20
 // - config() in an app without translated services at routes/web.php:20
 // - in_array() at routes/web.php:20

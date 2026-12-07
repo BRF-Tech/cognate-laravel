@@ -103,7 +103,7 @@ func TestComparisonsFollowPHP8(t *testing.T) {
 	}
 }
 
-// The values PHP 8.4.28 gives (php -r on the build VM, gen-phpvals1).
+// The values PHP 8.4.28 gives (`php -r`).
 func TestMT19937AsPHP(t *testing.T) {
 	MtSrand(42, 0)
 	got := []int64{MtRand(), MtRand(), MtRandRange(1, 100), MtRandRange(-5, 5)}
@@ -142,7 +142,7 @@ func TestHashesAndBase64AsPHP(t *testing.T) {
 	}
 }
 
-// Expectations from PHP 8.4 (phpvals2.sh).
+// Expectations from PHP 8.4 (`php -r`).
 func TestHexdecDechexAndJSONDecodeAsPHP(t *testing.T) {
 	for in, want := range map[string]Value{
 		"ff":               int64(255),

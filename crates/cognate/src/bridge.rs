@@ -112,7 +112,7 @@ pub trait PhpBridge: Send + Sync {
     }
 
     /// What Laravel's `StartSession` does to the PHP session on every `web` request, for a
-    /// request the Rust app answers (`POST /_cognate-bridge/session/touch`, F11): PHP starts the session
+    /// request the Rust app answers (`POST /_cognate-bridge/session/touch`, php-session-csrf): PHP starts the session
     /// the browser's PHP session cookie names (or a new one), keeps `previous` as the previous
     /// URL and route when given (`storeCurrentUrl`), and saves it again. The answer has its ID,
     /// its CSRF token, whether it is new, the session cookie's settings, and whether PHP adds

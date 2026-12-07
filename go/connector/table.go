@@ -16,7 +16,7 @@ import (
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
-// Format is the routing table's format (Phrust docs/connector.md, "The signed routing table").
+// Format is the routing table's format (Cognate docs/connector.md, "The signed routing table").
 const Format = "cognate.routes/1"
 
 // The connector's signing contexts: each is the context of a key derived from APP_KEY and the

@@ -151,7 +151,7 @@ class BridgeSessionTouchTest extends TestCase
     }
 
     /**
-     * F11, fail closed: a flash for this request (`_flash.old`) is aged by the touch as PHP's own
+     * php-session-csrf, fail closed: a flash for this request (`_flash.old`) is aged by the touch as PHP's own
      * request would age it (Store::save, Store.php:181-185), and the answer says so, without the
      * flash's values. PHP's next request finds it consumed, as it would after a page of its own.
      */

@@ -1,4 +1,4 @@
-//! PHP's session on the `web` routes this app answers (F11; docs/bridge.md `session/touch`,
+//! PHP's session on the `web` routes this app answers (php-session-csrf; docs/bridge.md `session/touch`,
 //! docs/generate.md). On every request of the `web` group, Laravel's `StartSession` starts the
 //! PHP session the browser's cookie names and sends its cookie back with the response, whatever
 //! the response is (`Session/Middleware/StartSession.php:109-131`), and its CSRF middleware checks
@@ -106,7 +106,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         // JSON request), with no session cookie.
         Flash::Fail => {
             eprintln!(
-                "cognate F11: {} {} may show PHP's flash, which this app can't read: answering 500 rather than the page without it (src/php_session.rs FLASH_READERS)",
+                "the php-session-csrf fix: {} {} may show PHP's flash, which this app can't read: answering 500 rather than the page without it (src/php_session.rs FLASH_READERS)",
                 request.method(),
                 request.uri().path()
             );

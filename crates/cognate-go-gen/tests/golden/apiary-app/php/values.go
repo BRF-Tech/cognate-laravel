@@ -15,7 +15,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// PHP's semantics on array values and conversions (Phrust's src/php.rs runtime operations):
+// PHP's semantics on array values and conversions (Cognate's src/php.rs runtime operations):
 // array values are nil, bool, int64, float64, json.Number, string, Object and []any.
 
 // FloatToInt is (int) of a float: truncation, wrapping modulo 2^64 out of range, 0 for NaN

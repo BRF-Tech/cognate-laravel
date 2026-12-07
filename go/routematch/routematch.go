@@ -1,6 +1,6 @@
 // Package routematch is Laravel 13's route selection (Illuminate\Routing\RouteCollection and
 // AbstractRouteCollection, laravel/framework v13.45.0) over routes whose path and host are
-// compiled to RE2 by Phrust's table compiler (crates/cognate-gen/src/connector.rs, `compile`, the
+// compiled to RE2 by Cognate's table compiler (crates/cognate-gen/src/connector.rs, `compile`, the
 // one source of these regexes). It answers what PHP's router decides from the path, the host and
 // the scheme: the route a method gets (First) and, when it gets none, the methods that would
 // match (Alternates). What it is given (the method after any override, the host as Symfony's

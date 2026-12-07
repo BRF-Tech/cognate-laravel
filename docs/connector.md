@@ -1,9 +1,8 @@
 # The connector (design)
 
-> **Status: design decided, step A in progress.** The product is named Cognate for Laravel; the
-> connector's new identifiers carry that name (`cognate.routes/1`, `X-Cognate-*`,
-> `COGNATE_CONNECTOR_*`). The existing names (the `cognate.bridge/1` protocol, `X-Cognate-*`, the
-> `Cognate\` namespace, the crates) stay until one coordinated rename. The table's format, the
+> **Status: design decided, step A in progress.** Every identifier carries the product's name,
+> Cognate for Laravel (`cognate.routes/1`, `X-Cognate-*`, `COGNATE_CONNECTOR_*`, the
+> `cognate.bridge/1` protocol, the `Cognate\` namespace, the crates). The table's format, the
 > signing contexts and the headers below can still change before the first release.
 
 The connector is one routing layer for a Laravel app that runs in several languages: the PHP

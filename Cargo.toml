@@ -23,7 +23,7 @@ homepage = "https://github.com/brf-tech/cognate-laravel"
 keywords = ["laravel", "php", "migration", "bridge", "transpiler"]
 categories = ["development-tools", "web-programming"]
 
-# Shared by the Laravel Go target's crates (crates/cognate-go-gen, crates/cargo-cognate-go): Phrust's
+# Shared by the Laravel Go target's crates (crates/cognate-go-gen, crates/cargo-cognate-go): Cognate's
 # generators (facts, IR, decisions, report) from this checkout.
 [workspace.dependencies]
 cognate-gen = { path = "crates/cognate-gen", version = "0.0.1" }

@@ -2,9 +2,9 @@
 // app calls the methods a Laravel PHP app exposes, asks it who is logged in, writes its
 // session, resolves its tenants, and forwards whole requests to the routes a PHP package owns.
 //
-// The PHP side is Phrust's Composer package (brf-tech/cognate-laravel) as it is; the protocol is
-// described in Phrust's docs/bridge.md ("Protocol cognate.bridge/1"), and this client reads the
-// same COGNATE_BRIDGE_* variables as Phrust's Rust client:
+// The PHP side is Cognate's Composer package (brf-tech/cognate-laravel) as it is; the protocol is
+// described in Cognate's docs/bridge.md ("Protocol cognate.bridge/1"), and this client reads the
+// same COGNATE_BRIDGE_* variables as Cognate's Rust client:
 //
 //	env := config.ReadEnv(".")
 //	client, err := bridge.New(bridge.ConfigFrom(env), env.String("APP_KEY", ""))

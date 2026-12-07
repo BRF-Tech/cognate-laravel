@@ -315,7 +315,7 @@ func looseEqual(a, b any) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// viewCompare is PHP 8's <, <=, > and >= in a view (Blade's `$a < $b`, which Phrust writes as
+// viewCompare is PHP 8's <, <=, > and >= in a view (Blade's `$a < $b`, which Cognate writes as
 // MiniJinja's comparison): two numbers by value; a number and a numeric string, or two numeric
 // strings, by value; any other two texts byte by byte (strcmp), a number then as its text. A
 // null, a bool, an array or any other value, which PHP's comparison converts otherwise, fails

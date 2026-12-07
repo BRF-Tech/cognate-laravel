@@ -971,7 +971,7 @@ struct T<'c, 'a> {
     /// A private method's text parameters whose values are the literals its calls pass
     /// (`views::param_literals`, generators v0.12): the candidates of a view name built from one.
     param_values: BTreeMap<String, views::ParamValues>,
-    /// The body may leave a tenant initialized for its caller (`app::AppFn::tenant`, F7).
+    /// The body may leave a tenant initialized for its caller (`app::AppFn::tenant`, app-fn-tenant).
     starts_tenant: bool,
     /// Calls of methods that may start a tenant translated so far: a statement that adds
     /// one has it as its whole value (`tenant_call_shape`).

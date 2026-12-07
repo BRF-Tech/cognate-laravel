@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Laravel's collections of array values (Phrust's crate::php::coll_*): PHP's array functions
+// Laravel's collections of array values (Cognate's crate::php::coll_*): PHP's array functions
 // on the entries in order, each key as PHP keeps it.
 
 // Entry is one entry of a PHP array: its key (an int64 or a string) and its value.

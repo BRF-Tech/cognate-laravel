@@ -34,7 +34,7 @@ func NoteControllerIndex(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/notes`.
 //
-// cognate-go: body not translated by Phrust (not translated yet: call of `NoteController::create()`, not translated).
+// cognate-go: body not translated by Cognate (not translated yet: call of `NoteController::create()`, not translated).
 // - call of `NoteController::create()`, not translated at app/Http/Controllers/NoteController.php:47
 // - ->…->header() at app/Http/Controllers/NoteController.php:49
 // Until it is, the handler answers 501 Not Implemented (fails closed).

@@ -1,4 +1,4 @@
-// Command generate writes the Laravel Go fixtures of Phgo's compatibility kit.
+// Command generate writes the Laravel Go fixtures of the Go target's compatibility kit.
 //
 //	go run ./compat/cmd/generate <dir>       (COGNATE_FIXTURES_DIR=<another checkout> optional)
 //

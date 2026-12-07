@@ -1,4 +1,4 @@
-// Package e2etest runs the bridge's Go client end to end against Phrust's example PHP app
+// Package e2etest runs the bridge's Go client end to end against Cognate's example PHP app
 // (examples/medialibrary/php, under php artisan serve), through a Laravel Go app that uses the
 // client: its PHP user, its calls, its forwarded routes and its session writes. Without
 // COGNATE_GO_E2E_PHP_URL the tests skip.
@@ -603,8 +603,8 @@ func TestForwardedRequestsReachPhpAsTheBrowserSentThem(t *testing.T) {
 		t.Errorf("a spoofed PATCH through the Go app: %d %.200s", spoofed.status, spoofed.body)
 	}
 	// The same form forwarded as the browser sent it: a POST, signed as a POST. PHP's
-	// ForwardedRequests checks the signature against the request's real method (since Phrust's
-	// F6; before, getMethod() applied the override and answered an unsigned 401), and its router
+	// ForwardedRequests checks the signature against the request's real method (since Cognate's
+	// forwarded-real-method; before, getMethod() applied the override and answered an unsigned 401), and its router
 	// still applies the override: the signed answer is the PATCH route's 405.
 	raw := httptest.NewRequest("POST", "/panel/upload", strings.NewReader("_method=PATCH&field=x"))
 	raw.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -833,7 +833,7 @@ func TestPooledConnectionsAreReused(t *testing.T) {
 }
 
 // TestTimings measures a call, a forward through the Go app, and the same GET straight to PHP,
-// like Phrust's bridge_bench: sequential requests after a warm-up, p50 and p99 in ms.
+// like Cognate's bridge_bench: sequential requests after a warm-up, p50 and p99 in ms.
 func TestTimings(t *testing.T) {
 	e := setup(t)
 	n, _ := strconv.Atoi(os.Getenv("COGNATE_GO_E2E_TIMINGS"))

@@ -39,7 +39,7 @@ final class FactsRule implements Rule
         }
 
         return [
-            RuleErrorBuilder::message('Phrust facts (consumed by the cognateFacts error formatter).')
+            RuleErrorBuilder::message('Cognate facts (consumed by the cognateFacts error formatter).')
                 ->identifier(self::IDENTIFIER)
                 ->metadata([self::METADATA_KEY => FactsAggregator::aggregate($this->root, $byCollector)])
                 ->nonIgnorable()

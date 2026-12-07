@@ -1,4 +1,4 @@
-// Package connector is Cognate's connector (Phrust docs/connector.md): one routing layer behind
+// Package connector is Cognate's connector (Cognate docs/connector.md): one routing layer behind
 // the web server and in front of the PHP app and the generated apps. It matches every request
 // once, before any app's middleware, against a signed routing table compiled from the PHP app's
 // routes (cognate.routes/1), the way Laravel's router matches it, and passes the raw request to

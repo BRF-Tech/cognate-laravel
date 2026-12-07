@@ -1,5 +1,5 @@
 //! Maps the packages in `composer.lock` to Laravel Rust: built in, a community crate, the
-//! Phrust bridge, a gap, or dev tooling. Rules are listed in `docs/audit.md`.
+//! Cognate bridge, a gap, or dev tooling. Rules are listed in `docs/audit.md`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 

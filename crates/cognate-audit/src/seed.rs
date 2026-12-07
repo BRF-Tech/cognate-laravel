@@ -1,7 +1,7 @@
 //! The seed table: Composer packages whose Laravel Rust counterpart is known for certain.
 //!
 //! It covers only Laravel Rust's built-in features (checked against the `laravel-rust` 0.1.4
-//! crate source and its bundled guides), packages Phrust itself plans around, and dev tools.
+//! crate source and its bundled guides), packages Cognate itself plans around, and dev tools.
 //! Everything else is looked up on crates.io (see `crates_io`), never added here by guesswork.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -199,7 +199,7 @@ pub const SEED: &[Entry] = &[
     e(
         "spatie/laravel-medialibrary",
         Bridge,
-        "Phrust's bridge reference example (Phase 2).",
+        "Cognate's bridge reference example (Phase 2).",
     ),
     e(
         "filament/",

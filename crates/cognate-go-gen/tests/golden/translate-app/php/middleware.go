@@ -93,7 +93,7 @@ type passedKey struct{}
 
 // MarkPassed returns r marked as having gone through the PHP middleware class: each
 // translated middleware marks itself first, so an input whose authorization rests on a
-// middleware (Phrust's derived and middleware decisions) can check that one of them ran.
+// middleware (Cognate's derived and middleware decisions) can check that one of them ran.
 func MarkPassed(r *web.Request, class string) *web.Request {
 	passed, _ := r.Value(passedKey{}).([]string)
 

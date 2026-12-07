@@ -24,7 +24,7 @@ pub trait Target {
     /// The exact release the templates were checked against.
     fn laravel_rust(&self) -> &'static str;
     fn render(&self, app: &App) -> Vec<OutFile>;
-    /// The differences of its responses from PHP's that are there by design (F11: the target's
+    /// The differences of its responses from PHP's that are there by design (php-session-csrf: the target's
     /// own framework session cookie), each also an `[[ignore]]` in `cognate/cognate-diff.toml`.
     fn known_differences(&self, app: &App) -> Vec<crate::report::KnownDifference> {
         let _ = app;
@@ -32,7 +32,7 @@ pub trait Target {
     }
 }
 
-/// The target this version of Phrust generates for.
+/// The target this version of Cognate generates for.
 pub fn default_target() -> laravel_rust_0_1::LaravelRust01 {
     laravel_rust_0_1::LaravelRust01
 }

@@ -23,7 +23,7 @@ pub struct ViewEntry {
     pub calls: Vec<(usize, ViewCall, Vec<String>)>,
     /// The view or a view it uses calls `@vite` (generators v0.12).
     pub uses_vite: bool,
-    /// Where the view or a view it uses reads PHP's flash (F11, `flash.rs`):
+    /// Where the view or a view it uses reads PHP's flash (php-session-csrf, `flash.rs`):
     /// `resources/views/sky.blade.php:12: old('target')`.
     pub flash: Vec<String>,
 }

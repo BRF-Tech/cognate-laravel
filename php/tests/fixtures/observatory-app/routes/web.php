@@ -4,7 +4,7 @@ use App\Http\Controllers\SkyController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
-// F11: the web pages of an observatory's night log. Every response of the `web` group carries
+// php-session-csrf: the web pages of an observatory's night log. Every response of the `web` group carries
 // PHP's session cookie and XSRF-TOKEN; every request that changes something is checked against
 // the session's CSRF token (bootstrap/app.php: `hooks/*` let through, same-site requests too).
 Route::get('/', [SkyController::class, 'index'])->name('sky');

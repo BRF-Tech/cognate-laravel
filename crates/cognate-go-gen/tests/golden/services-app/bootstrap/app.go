@@ -62,7 +62,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	_ = env.Export()
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	// The diff harness copies a snapshot over the file between requests: no WAL file, and
-	// one connection that rereads it (Phrust lesson #35). Laravel Go's SQLite driver turns WAL
+	// one connection that rereads it (Cognate lesson #35). Laravel Go's SQLite driver turns WAL
 	// on (db/sqlite/sqlite.go:67).
 	cfg.Database.Init = append(cfg.Database.Init, "PRAGMA journal_mode = DELETE")
 	cfg.Database.MaxConnections = 1

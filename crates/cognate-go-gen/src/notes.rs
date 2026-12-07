@@ -1,6 +1,6 @@
-//! What the Laravel Go target adds to Phrust's report: the gaps of the units it can't render
+//! What the Laravel Go target adds to Cognate's report: the gaps of the units it can't render
 //! yet (each fails closed), the files it wrote for each unit, and review entries for the units
-//! that wait on Phrust's structured services IR (R2). The report Phrust's `analyze` built stays
+//! that wait on Cognate's structured services IR (R2). The report Cognate's `analyze` built stays
 //! as it is otherwise; `apply` runs `Report::finish` again so the summary counts these.
 
 use std::cell::RefCell;
@@ -11,7 +11,7 @@ use cognate_gen::report::{Gap, GapClass, Kind, Review, Status};
 use cognate_gen::target::OutFile;
 
 /// The construct of the gap every unit that needs the services layer gets.
-pub const SERVICES_GAP: &str = "services/islands: pending Phrust R2";
+pub const SERVICES_GAP: &str = "services/islands: pending Cognate R2";
 
 /// What the target found while rendering, by unit id.
 #[derive(Debug, Default)]
@@ -56,7 +56,7 @@ impl Recorder {
         }
     }
 
-    /// The services layer (Rust text in Phrust's IR until R2): a `not_yet` gap and one review
+    /// The services layer (Rust text in Cognate's IR until R2): a `not_yet` gap and one review
     /// entry per unit.
     pub fn services(&self, unit: &str, construct: &str, location: Option<String>) {
         self.gap(
@@ -66,7 +66,7 @@ impl Recorder {
                 construct: SERVICES_GAP.to_owned(),
                 location: location.clone(),
                 evidence: format!(
-                    "{construct}: Phrust's IR holds it as Rust text (docs/go.md, E1); the Laravel Go target renders it once Phrust's R2 gives it a structured form"
+                    "{construct}: Cognate's IR holds it as Rust text (docs/go.md, E1); the Laravel Go target renders it once Cognate's R2 gives it a structured form"
                 ),
                 bridge: None,
             },
@@ -101,24 +101,24 @@ impl Recorder {
     }
 }
 
-/// The review entry of a unit that waits on Phrust's R2.
+/// The review entry of a unit that waits on Cognate's R2.
 fn services_review(unit: &str, location: Option<String>) -> Review {
     Review {
         unit: unit.to_owned(),
         kind: "target_gap".to_owned(),
         question: "This unit uses the application services (or an island of PHP values the services rules translate). The Laravel Go target can't render it yet: it answers 501 from there (fails closed).".to_owned(),
         found: location.into_iter().collect(),
-        why: "Phrust's IR carries the services layer as Rust source text (ServiceModule.code, E::Service, E::Island); a Go target needs it structured. Phrust's R2 restructures it.".to_owned(),
+        why: "Cognate's IR carries the services layer as Rust source text (ServiceModule.code, E::Service, E::Island); a Go target needs it structured. Cognate's R2 restructures it.".to_owned(),
         proposed: serde_json::Value::Null,
         options: vec![
-            "wait for Phrust R2, then regenerate".to_owned(),
+            "wait for Cognate R2, then regenerate".to_owned(),
             "keep the route in PHP (http_forward through the bridge)".to_owned(),
         ],
         owner_fix: Vec::new(),
     }
 }
 
-/// The Go file a Phrust (Rust) file path stands for, when the Go target writes one; `None`
+/// The Go file a Cognate (Rust) file path stands for, when the Go target writes one; `None`
 /// when it doesn't.
 pub fn go_file(rust: &str) -> Option<String> {
     let rules: &[(&str, &str)] = &[

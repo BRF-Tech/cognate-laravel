@@ -3,7 +3,7 @@
 //! objects, closures' bodies, `match` and `?:` arms, chains, blocks, `try` and its catches,
 //! loops, callbacks, queries, writes and the console, HTTP and worker nodes. It reports the views
 //! the body renders too (`E::View`, `E::ViewComputed`), for the routes that may show PHP's flash
-//! (F11, `flash.rs`).
+//! (php-session-csrf, `flash.rs`).
 //!
 //! Every `match` names each variant and every pattern names each field, without `_` arms or
 //! `..`: a new variant or field doesn't compile until someone decides whether it holds a body

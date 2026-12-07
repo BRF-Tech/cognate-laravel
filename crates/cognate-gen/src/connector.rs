@@ -1516,7 +1516,7 @@ mod tests {
         order_disagrees(&shape(a, &[]), &shape(b, &[]))
     }
 
-    /// F26 (#38): PHP tries routes in registration order, the target's router (matchit) a literal
+    /// rust-route-order: PHP tries routes in registration order, the target's router (matchit) a literal
     /// segment before a parameter before a wildcard.
     #[test]
     fn route_pairs_the_targets_router_orders_differently_are_found() {

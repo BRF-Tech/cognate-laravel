@@ -55,7 +55,7 @@ the PHP binary that runs it for every child process; `--php` picks another.
 | Stage | What | On failure |
 |---|---|---|
 | `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/cognate-laravel and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
-| `phpstan` | PHPStan with Larastan and the Phrust collectors over the app's own autoloaded code | `types` stays empty |
+| `phpstan` | PHPStan with Larastan and the Cognate collectors over the app's own autoloaded code | `types` stays empty |
 | `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns | warning; `model:show` sees the tables that did get created |
 | `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php` and `events.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers` or `laravel.events` is left out) |
 | `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`) | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
@@ -185,7 +185,7 @@ release is involved, and the copy uses the very code that runs the command.
 ## PHPStan level
 
 No level. The generated config sets `customRulesetUsed: true`, so PHPStan loads none of its own
-rules; only the Phrust collectors and the one rule that gathers their data run. Type inference
+rules; only the Cognate collectors and the one rule that gathers their data run. Type inference
 (including Larastan's) doesn't depend on the level, only the set of rules does. The tests check
 this: the fixture analysed with `--level max` gives identical `types`. Without rules the
 analysis is faster and the app's own PHPStan errors can't fail the run.
@@ -328,7 +328,7 @@ failed (an `error` entry).
 ## Limitations
 
 - Laravel 10 and older: Larastan 3 doesn't support them, so no type facts (the artisan stages
-  still run). Larastan 2 runs on PHPStan 1, which the Phrust collectors don't target.
+  still run). Larastan 2 runs on PHPStan 1, which the Cognate collectors don't target.
 - An app whose migrations use database-specific SQL (PostgreSQL `ALTER TABLE ... ALTER COLUMN`,
   MySQL-only syntax) migrates only partly on SQLite; `model:show` then lacks the columns of the
   tables that weren't created. The `migrate` warning says where it stopped.

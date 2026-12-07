@@ -14,7 +14,7 @@ use super::laravel_rust_0_1::HEADER;
 /// `.env.example`): a session of the target's framework, apart from PHP's by design.
 pub const RUST_SESSION_COOKIE: &str = "app_rust_session";
 
-/// Whether the app answers its `web` routes with PHP's session and CSRF check (F11,
+/// Whether the app answers its `web` routes with PHP's session and CSRF check (php-session-csrf,
 /// `src/php_session.rs`): it uses the bridge and has `web` routes.
 pub fn php_session_used(app: &App) -> bool {
     app.bridge.is_used() && !app.routes.web.is_empty()
@@ -109,7 +109,7 @@ pub fn php_session_module(app: &App) -> String {
         s.push_str(&entries.concat());
     }
     s.push_str("];\n");
-    // F11, fail closed: the routes that may show PHP's flash, each with why the generator can't
+    // php-session-csrf, fail closed: the routes that may show PHP's flash, each with why the generator can't
     // prove it doesn't (cognate-gen `flash.rs`).
     s.push_str("\n/// The `web` routes that may show what PHP flashed for the request: when the touch says PHP's\n/// flash was there, they answer `500` instead of a page without it. Unknown is a reader: each\n/// says why the generator can't prove it doesn't read the flash.\nconst FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[");
     for r in &app.flash_readers {

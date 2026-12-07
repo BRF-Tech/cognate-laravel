@@ -42,7 +42,7 @@ type kept struct {
 // InTenant is tenancy()->initialize($tenant) (stancl/tenancy): the PHP app resolves the
 // tenant by its key (cognate-bridge.contexts.tenant, POST context/resolve) and says where its
 // data is; the rest of the request runs on the default connection with search_path
-// "<schema>", public, and its bridge calls in the tenant's context (Phrust's
+// "<schema>", public, and its bridge calls in the tenant's context (Cognate's
 // src/bridge.rs tenant, in_tenant and cognate::context_connection). The rest of the request is
 // the request it returns: a handler goes on with it, and an app function returns it to its
 // caller, so the tenant stays as PHP's tenancy() keeps it.
@@ -93,7 +93,7 @@ func inTenant(r *web.Request, tenant *bridge.PhpContext, conn *db.DB) *web.Reque
 // queries on the tenant's schema and its bridge calls in the tenant's context; afterwards the
 // request is as it was (the tenant before it, or none). run() gives the tenant back when it
 // ends, so a middleware around $next doesn't see it (KeepTenant), nor a tenant fn initializes
-// itself: fn keeps its tenant in a place of its own (as Phrust's run_in, in its own keep scope).
+// itself: fn keeps its tenant in a place of its own (as Cognate's run_in, in its own keep scope).
 func RunIn[T any](r *web.Request, key string, fn func(r *web.Request) (T, error)) (T, error) {
 	tenant, conn, err := resolveTenant(r, key)
 	if err != nil {
@@ -176,7 +176,7 @@ func schemaConnection(tenant *bridge.PhpContext) (*db.DB, error) {
 	return conn, nil
 }
 
-// isIdentifier is Phrust's check of a schema name: a lowercase PostgreSQL identifier.
+// isIdentifier is Cognate's check of a schema name: a lowercase PostgreSQL identifier.
 func isIdentifier(name string) bool {
 	if name == "" || len(name) > 63 {
 		return false

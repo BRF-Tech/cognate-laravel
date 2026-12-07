@@ -126,7 +126,7 @@ func NotTranslated() *web.Response {
 }
 
 // NotTranslatedHere is the error of a path of a translated body the generated code doesn't
-// translate (Phrust's runtime gaps): Render answers it with 501, as NotTranslated does.
+// translate (Cognate's runtime gaps): Render answers it with 501, as NotTranslated does.
 func NotTranslatedHere(what string) error {
 	return &Exception{Classes: []string{NotTranslatedClass}, Message: what}
 }

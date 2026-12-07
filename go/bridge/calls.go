@@ -75,7 +75,7 @@ type callBody struct {
 	Scope    *wireScope        `json:"scope,omitempty"`
 }
 
-// wireScope is a call's signed scope (Phrust docs/bridge-peers.md, "Call chains"): its absolute
+// wireScope is a call's signed scope (Cognate docs/bridge-peers.md, "Call chains"): its absolute
 // deadline in Unix milliseconds, and the apps already waiting on it, outermost first.
 type wireScope struct {
 	Deadline int64    `json:"deadline,omitempty"`
@@ -229,7 +229,7 @@ type Expect struct {
 
 // Check reads the PHP side's health and fails when it speaks another protocol, its schema
 // digest isn't the expected one, the client's timeout isn't shorter than PHP's
-// max_execution_time, or both apps use the same session cookie name: the checks Phrust's
+// max_execution_time, or both apps use the same session cookie name: the checks Cognate's
 // service provider makes when the app boots.
 func (c *Client) Check(ctx context.Context, expect Expect) (*Health, error) {
 	health, err := c.Health(ctx)

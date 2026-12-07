@@ -1,5 +1,5 @@
 {
-    "_readme": ["Synthetic lock file for the Phrust auditor's tests."],
+    "_readme": ["Synthetic lock file for the Cognate auditor's tests."],
     "content-hash": "00000000000000000000000000000000",
     "packages": [
         {"name": "laravel/framework", "version": "v12.40.0", "type": "library", "require": {"php": "^8.2", "symfony/console": "^7.2", "nesbot/carbon": "^3.8", "symfony/mailer": "^7.2", "league/flysystem": "^3.25"}},

@@ -1,4 +1,4 @@
-// Command cognate-connector is Cognate's connector (Phrust docs/connector.md): it routes every
+// Command cognate-connector is Cognate's connector (Cognate docs/connector.md): it routes every
 // request between the PHP app and the generated apps by a signed routing table.
 //
 //	cognate-connector serve                       the connector (COGNATE_CONNECTOR_* variables)

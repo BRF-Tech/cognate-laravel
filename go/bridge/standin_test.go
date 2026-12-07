@@ -35,7 +35,7 @@ type seen struct {
 }
 
 // standin is a stand-in for the PHP side of the bridge: it checks every request's signature
-// the way Phrust's VerifyBridgeRequest does and signs its answers, so the client is tested
+// the way Cognate's VerifyBridgeRequest does and signs its answers, so the client is tested
 // against the protocol without PHP. Tests change its answers through its fields.
 type standin struct {
 	t      testing.TB

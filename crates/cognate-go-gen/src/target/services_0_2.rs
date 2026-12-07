@@ -1,8 +1,8 @@
-//! The Go printer of Phrust's services tree (`cognate_gen::php_ir`) over `app/phprt`, PHP's
+//! The Go printer of Cognate's services tree (`cognate_gen::php_ir`) over `app/phprt`, PHP's
 //! value semantics (`templates/laravel-go-0.2/phprt/`): the application services' modules
 //! (`services/<namespace>.go`, one Go package `services`).
 //!
-//! Go has no expression blocks and no `?`, which Phrust's Rust printer composes inside
+//! Go has no expression blocks and no `?`, which Cognate's Rust printer composes inside
 //! expressions. A PHP throwable is therefore a panic carrying `*php.Exception`, raised where
 //! PHP can throw (a runtime function whose `RtFn::throws()` is true, an app method, `throw`),
 //! and recovered only where the generated code enters the services (`phprt.Catch`); each node
@@ -1680,7 +1680,7 @@ fn ctor_code(
     };
     let rendered = (|| -> R<String> {
         match &ctor.body {
-            CtorBody::NotTranslated { .. } => no("a constructor Phrust didn't translate"),
+            CtorBody::NotTranslated { .. } => no("a constructor Cognate didn't translate"),
             CtorBody::Translated {
                 fields, block: b, ..
             } => {

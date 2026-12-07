@@ -46,7 +46,7 @@ worker is the app itself, with the package's routes added.
 - [What can cross the bridge](#what-can-cross-the-bridge)
 - [The logged-in PHP user: `PhpUser`](#the-logged-in-php-user-phpuser)
 - [Writing the PHP session: `session_write`](#writing-the-php-session-session_write)
-- [PHP's session on the web routes: `session/touch`](#phps-session-on-the-web-routes-sessiontouch-f11)
+- [PHP's session on the web routes: `session/touch`](#phps-session-on-the-web-routes-sessiontouch)
 - [Guardrails: timeouts, concurrency, retries, idempotency](#guardrails)
 - [Security model](#security-model)
 - [Protocol `cognate.bridge/1`](#protocol-cognatebridge1)
@@ -973,7 +973,7 @@ with the response, whatever the response is; the CSRF middleware sends `XSRF-TOK
 route the Rust app answers does the same through the bridge, so the PHP session the browser uses
 stays alive (its cookie's expiry slides, its `last_activity` moves) and the CSRF token PHP's
 pages hand out is the one the Rust app checks (the generators wire it,
-[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11)):
+[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)):
 
 ```rust
 let touched = bridge.session_touch(&cookie_header, previous_url).await?;
@@ -1007,7 +1007,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   wasn't empty). The save ages it as PHP's own save does (`Store::save`, Laravel 13.45
   `Session/Store.php:181-185`): this request consumed it, as the request that follows a redirect
   with a flash does in PHP. Its values never leave PHP; a Rust page that may show them answers
-  `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes-f11),
+  `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes),
   fail closed).
 - **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
   ([connector.md](connector.md)), for a request it holds whole on a route that may show the
@@ -1123,7 +1123,7 @@ bridge's defenses, each covered by a test in
 16. **A session touch** (`session/touch`) answers only the ID and CSRF token of the session the
     browser's cookie names (or a new one), and the session cookie's settings: never the session's
     data, never a session the body names
-    ([PHP's session on the web routes](#phps-session-on-the-web-routes-sessiontouch-f11)).
+    ([PHP's session on the web routes](#phps-session-on-the-web-routes-sessiontouch)).
 17. **A replay's act-as** in `auth/user` is answered only in a differential-test replay copy,
     with its own token ([`PhpUser`](#the-logged-in-php-user-phpuser)).
 

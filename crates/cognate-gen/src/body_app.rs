@@ -729,7 +729,7 @@ pub enum AppE {
         /// Pass the request (`&mut request`) at this position.
         request: Option<usize>,
         locale: bool,
-        /// The callee may leave a tenant initialized (`AppFn::tenant`, F7): the code after the
+        /// The callee may leave a tenant initialized (`AppFn::tenant`, app-fn-tenant): the code after the
         /// call runs in it. Such a call is always the whole value of a statement of a handler's
         /// or function's own block (`T::tenant_call_refused`, `tenant_call_shape`).
         tenant: bool,
@@ -1531,7 +1531,7 @@ impl T<'_, '_> {
         }
         let arg = super::tenancy_initialize(s)?;
         let line = s.line();
-        // F7: in a callback other than a tenant's `run()`, PHP keeps the tenant after the callback
+        // app-fn-tenant: in a callback other than a tenant's `run()`, PHP keeps the tenant after the callback
         // (after `DB::transaction()`; after `tenancy()->central()` when no tenant was initialized
         // before it; after a collection's callback), where the generated code's tenant ends with
         // the callback.
@@ -4008,7 +4008,7 @@ pub(crate) const TENANT_IN_CALLBACK_GAP: &str =
     "tenancy()->initialize() inside a callback whose tenant the generated code can't carry";
 
 impl T<'_, '_> {
-    /// Why a call of a method that may leave a tenant initialized (`AppFn::tenant`, F7) isn't
+    /// Why a call of a method that may leave a tenant initialized (`AppFn::tenant`, app-fn-tenant) isn't
     /// translated here, or `None` when it is. PHP keeps the tenant for the rest of the request;
     /// the targets carry it to the code after the call only for a call in a handler's or a
     /// function's own block (not a nested block, a callback, a `try` or the rest of the body's

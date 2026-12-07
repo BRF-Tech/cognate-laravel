@@ -330,7 +330,7 @@ func CarbonDiffInMonths(this, date time.Time) (float64, error) {
 }
 
 // CarbonFormat is $date->format($format) (PHP's date_format, ext/date/php_date.c) in Zone, for
-// the letters Phrust translates (d j m n Y y H G h g i s A a u v U P O); `\` takes the next
+// the letters Cognate translates (d j m n Y y H G h g i s A a u v U P O); `\` takes the next
 // byte as it is, and at the end of the format PHP copies the terminating NUL. Any other byte
 // is copied.
 func CarbonFormat(t time.Time, format string) string {

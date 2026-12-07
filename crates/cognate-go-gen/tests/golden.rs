@@ -1,8 +1,8 @@
-//! The golden tests: the Laravel Go target on Phrust's own synthetic fixtures must write exactly
+//! The golden tests: the Laravel Go target on Cognate's own synthetic fixtures must write exactly
 //! the files under `tests/golden/<fixture>`, and the same bytes twice in a row. The fixtures'
-//! inputs are Phrust's own, read from this checkout (`crates/cognate-gen/tests/fixtures`,
+//! inputs are Cognate's own, read from this checkout (`crates/cognate-gen/tests/fixtures`,
 //! `php/tests/fixtures`), never copied; `COGNATE_FIXTURES_DIR` can name another checkout. `COGNATE_GO_BLESS=1` rewrites the golden files (and says
-//! which stale ones it removes). On the build machine every golden app must also pass
+//! which stale ones it removes). Every golden app must also pass
 //! `gofmt -l` (empty), `go vet ./...` and `go build ./...` with the provided go.sum, and
 //! `go test -run TestTheAppStarts .` (main_test.go: the app built as main builds it serves one
 //! request, so a route table Go's ServeMux refuses or any other startup problem fails).
@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
-/// Phrust's fixtures the Laravel Go target is checked on: the first six since the start, then
+/// Cognate's fixtures the Laravel Go target is checked on: the first six since the start, then
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
-/// Phrust F7 (a tenant one of the app's functions starts), of what the app's own functions
-/// return to a handler, and of Phrust F13 (values PHP binds in its own way).
+/// the app-fn-tenant fix (a tenant one of the app's functions starts), of what the app's own functions
+/// return to a handler, and of the php-bound-values fix (values PHP binds in its own way).
 /// `granary-app` is the differential-test app of try/catch in a handler.
 const FIXTURES: &[&str] = &[
     "diff-app",
@@ -33,7 +33,7 @@ const FIXTURES: &[&str] = &[
     "granary-app",
 ];
 
-/// The fixtures whose app is a whole Laravel app under Phrust's `php/tests/fixtures/<name>`
+/// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
 /// (the differential test's), not `crates/cognate-gen/tests/fixtures/<name>/app`.
 const PHP_APPS: &[&str] = &[
     "diff-app",
@@ -43,7 +43,7 @@ const PHP_APPS: &[&str] = &[
     "granary-app",
 ];
 
-/// The checkout Phrust's fixtures are read from: this repository (two levels above this crate),
+/// The checkout Cognate's fixtures are read from: this repository (two levels above this crate),
 /// unless `COGNATE_FIXTURES_DIR` names another one.
 fn cognate_dir() -> PathBuf {
     match std::env::var_os("COGNATE_FIXTURES_DIR") {
@@ -184,7 +184,7 @@ fn the_report_names_the_laravel_go_target() {
         generated.report.target.laravel_rust,
         "go.laravel.com v0.2.0"
     );
-    // No unit keeps a Rust file of Phrust's target.
+    // No unit keeps a Rust file of Cognate's target.
     for u in &generated.report.units {
         if let Some(f) = &u.file {
             assert!(!f.ends_with(".rs"), "{}: {f}", u.id);
@@ -193,7 +193,7 @@ fn the_report_names_the_laravel_go_target() {
 }
 
 /// The generated route check's test (php/php_test.go) carries a copy of the shared connector
-/// vectors' signing parts (an app can't read Phrust's fixtures): it must equal
+/// vectors' signing parts (an app can't read Cognate's fixtures): it must equal
 /// php/tests/fixtures/connector-vectors.json.
 #[test]
 fn the_replay_shims_header_lists_are_the_shared_vectors() {

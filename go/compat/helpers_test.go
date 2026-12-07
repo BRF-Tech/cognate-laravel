@@ -10,14 +10,14 @@ import (
 	"go.laravel.com/crypt"
 )
 
-// phpFixtures returns the directory of the fixtures Laravel PHP wrote (Phrust's
-// compat/fixtures/php) and Phrust's test-only keys, from this repository (or the checkout
+// phpFixtures returns the directory of the fixtures Laravel PHP wrote (Cognate's
+// compat/fixtures/php) and Cognate's test-only keys, from this repository (or the checkout
 // COGNATE_FIXTURES_DIR names). Without either the test is skipped; the kit's runner fails on any skip.
 func phpFixtures(t *testing.T) (string, Keys) {
 	t.Helper()
 	cognate, err := CognateDir()
 	if err != nil {
-		t.Skipf("no Phrust checkout: %v", err)
+		t.Skipf("no Cognate checkout: %v", err)
 	}
 	keys, err := LoadKeys(cognate)
 	if err != nil {

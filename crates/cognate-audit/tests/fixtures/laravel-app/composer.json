@@ -1,6 +1,6 @@
 {
     "name": "acme/fixture-app",
-    "description": "A small synthetic Laravel app for the Phrust auditor's tests.",
+    "description": "A small synthetic Laravel app for the Cognate auditor's tests.",
     "type": "project",
     "license": "MIT",
     "require": {

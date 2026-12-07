@@ -135,7 +135,7 @@ fn input(i: &Input) -> Result<String, String> {
         Authorization::Derived { middleware, .. } if !middleware.is_empty() => {
             let _ = write!(
                 doc,
-                "Who may submit it: a request one of the app's middleware let through ({}), as Phrust derived from them.",
+                "Who may submit it: a request one of the app's middleware let through ({}), as Cognate derived from them.",
                 middleware.join(", ")
             );
             Some(passed(middleware))
@@ -175,7 +175,7 @@ fn input(i: &Input) -> Result<String, String> {
                     Authorization::Policy { .. } => "a policy check in middleware",
                     Authorization::Undecided { .. } => "needs_decision",
                     Authorization::Derived { .. } =>
-                        "derived from the app's middleware, but Phrust names none",
+                        "derived from the app's middleware, but Cognate names none",
                     _ => "a decision left to the route's middleware",
                 }
             );
@@ -183,7 +183,7 @@ fn input(i: &Input) -> Result<String, String> {
         }
     };
     for u in &i.untranslated {
-        let _ = write!(doc, "\n\ncognate-go: rule not translated by Phrust: {u}");
+        let _ = write!(doc, "\n\ncognate-go: rule not translated by Cognate: {u}");
     }
     s.push_str(&golang::comment(&doc, ""));
     let _ = writeln!(s, "type {} struct {{", i.name);

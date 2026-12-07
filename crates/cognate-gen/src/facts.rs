@@ -29,7 +29,7 @@ pub struct PhpRoute {
     /// php-facts files from before the router stage.
     pub order: Option<usize>,
     /// The middleware the route leaves out (`->withoutMiddleware(..)`, `Route::excludedMiddleware`),
-    /// as the router has it. `None` with php-facts files from before F11, which don't record it.
+    /// as the router has it. `None` with older php-facts files, which don't record it.
     pub excluded_middleware: Option<Vec<String>>,
     /// The scheme the route is restricted to (`http` or `https`, from the route's action), or
     /// `None`. php-facts files from before the field have none for every route.

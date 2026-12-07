@@ -62,7 +62,7 @@ const MARKER: &str = ".cognate-diff-replay";
 /// The replay headers the harness sends and the bridge's own: a request that carries one of them
 /// is a replay request, checked below, and they are removed before the app sees it. The
 /// connector's headers (`x-cognate-route`, `x-cognate-nonce`, ...) aren't among them: they reach the
-/// route check. Phrust's shared vectors (`headers`) pin both lists.
+/// route check. Cognate's shared vectors (`headers`) pin both lists.
 const REPLAY_HEADERS: &[&str] = &[
     "x-cognate-replay-config",
     "x-cognate-replay-now",

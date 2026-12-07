@@ -1,6 +1,6 @@
-//! Cognate for Laravel (Go target) generators: the Laravel Go target of Phrust's deterministic generators.
+//! Cognate for Laravel (Go target) generators: the Laravel Go target of Cognate's deterministic generators.
 //!
-//! Phrust reads the PHP app (facts, schema, decisions) into its release-independent IR
+//! Cognate reads the PHP app (facts, schema, decisions) into its release-independent IR
 //! (`cognate_gen::analyze`); this crate renders that IR as a Laravel Go app
 //! ([`target::laravel_go_0_2::LaravelGo02`], a `cognate_gen::target::Target`) and adds what
 //! the Go target can't express yet to the report and the review list ([`notes`]). See
@@ -12,7 +12,7 @@ pub mod target;
 
 pub use target::laravel_go_0_2::LaravelGo02;
 
-/// The Go module of Phgo's own runtime (the bridge client), taken by a generated app that
+/// The Go module of the Go target's own runtime (the bridge client), taken by a generated app that
 /// uses the bridge with a `replace` to a local path (`--cognate-go-path`).
 pub const COGNATE_GO_MODULE: &str = "github.com/brf-tech/cognate-laravel/go";
 

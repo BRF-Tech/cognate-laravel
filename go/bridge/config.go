@@ -14,7 +14,7 @@ import (
 )
 
 // Config holds the bridge's settings. [ConfigFrom] reads them from the same COGNATE_BRIDGE_*
-// variables as Phrust's Rust client (Phrust docs/bridge.md, "Rust side"):
+// variables as Cognate's Rust client (Cognate docs/bridge.md, "Rust side"):
 //
 //	| Variable                              | Default    |
 //	|---------------------------------------|------------|

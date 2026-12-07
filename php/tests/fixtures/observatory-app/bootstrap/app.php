@@ -10,7 +10,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // F11: the CSRF configuration the generator reads: a path it lets through, and requests
+        // php-session-csrf: the CSRF configuration the generator reads: a path it lets through, and requests
         // from the same site (Sec-Fetch-Site: same-site) let through too.
         $middleware->preventRequestForgery(except: ['hooks/*'], allowSameSite: true);
     })
