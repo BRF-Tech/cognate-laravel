@@ -13,14 +13,14 @@ import (
 type Ledger struct{}
 
 // NewLedger is PHP's `new Ledger(...)`.
-func NewLedger() *Ledger {
+func NewLedger(rt *phprt.Rt) *Ledger {
 	this := &Ledger{}
 	_ = this
 	return this
 }
 
 // Charge is PHP's `App\Services\Ledger->charge()` (app/Services/Ledger.php:12).
-func (this *Ledger) Charge(account phprt.Value, amount int64) phprt.Value {
+func (this *Ledger) Charge(rt *phprt.Rt, account phprt.Value, amount int64) phprt.Value {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Ledger::charge wasn't translated (see cognate/report.json)"))
 }
 

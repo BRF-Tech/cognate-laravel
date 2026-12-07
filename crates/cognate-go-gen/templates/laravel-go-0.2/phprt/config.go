@@ -12,28 +12,40 @@ import (
 	"app/php"
 )
 
-// The request the services run for: its replay's config keys (X-Cognate-Replay-Config) and clock
-// (X-Cognate-Replay-Now). The services take no context, so the boundary holds one request at a time.
-var (
-	boundary sync.Mutex
-	current  = context.Background()
-)
+// An Rt is the request the services run for: its replay's config keys (X-Cognate-Replay-Config) and
+// clock (X-Cognate-Replay-Now). Every translated function takes it first and passes it on, so requests
+// run the services side by side, each reading its own; a nil Rt is no request (no replayed keys,
+// the real clock).
+type Rt struct {
+	ctx context.Context
+}
 
-// CatchIn is Catch for the request ctx: config() reads its replay's keys, Carbon::now() its
-// clock. One request runs the services at a time.
-func CatchIn[T any](ctx context.Context, fn func() T) (T, error) {
-	boundary.Lock()
-	defer boundary.Unlock()
-	current = ctx
-	defer func() { current = context.Background() }()
+// NewRt is the request ctx as the services read it.
+func NewRt(ctx context.Context) *Rt {
+	return &Rt{ctx: ctx}
+}
 
-	return Catch(fn)
+// Context is the request's context (context.Background for a nil Rt).
+func (rt *Rt) Context() context.Context {
+	if rt == nil || rt.ctx == nil {
+		return context.Background()
+	}
+
+	return rt.ctx
+}
+
+// CatchIn is Catch for the request ctx: fn gets its Rt, so config() reads its replay's keys and
+// Carbon::now() its clock.
+func CatchIn[T any](ctx context.Context, fn func(rt *Rt) T) (T, error) {
+	rt := NewRt(ctx)
+
+	return Catch(func() T { return fn(rt) })
 }
 
 // RunIn is CatchIn of a function that returns nothing.
-func RunIn(ctx context.Context, fn func()) error {
-	_, err := CatchIn(ctx, func() struct{} {
-		fn()
+func RunIn(ctx context.Context, fn func(rt *Rt)) error {
+	_, err := CatchIn(ctx, func(rt *Rt) struct{} {
+		fn(rt)
 		return struct{}{}
 	})
 
@@ -49,10 +61,10 @@ var (
 	configTree *Array
 )
 
-// Config is config($key, $default): dotted keys into the configuration, a replayed request's
-// keys first.
-func Config(key string, def Value) Value {
-	if v, ok := php.ConfigOverride(current, key); ok {
+// Config is config($key, $default) for the request rt: dotted keys into the configuration, a
+// replayed request's keys first.
+func Config(rt *Rt, key string, def Value) Value {
+	if v, ok := php.ConfigOverride(rt.Context(), key); ok {
 		return FromJSON(v)
 	}
 	configOnce.Do(func() { configTree = BuildConfig() })

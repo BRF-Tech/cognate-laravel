@@ -17,7 +17,7 @@ type Genre struct {
 }
 
 // NewGenre is PHP's `new Genre(...)` (app/Support/Genre.php:10).
-func NewGenre(code string, label string, aisles phprt.Value) *Genre {
+func NewGenre(rt *phprt.Rt, code string, label string, aisles phprt.Value) *Genre {
 	this := &Genre{F_code: code, F_label: label, F_aisles: aisles}
 	_ = this
 	return this
@@ -57,14 +57,14 @@ func GenreCatalog_ConstGENRES() phprt.Value {
 }
 
 // NewGenreCatalog is PHP's `new GenreCatalog(...)`.
-func NewGenreCatalog() *GenreCatalog {
+func NewGenreCatalog(rt *phprt.Rt) *GenreCatalog {
 	this := &GenreCatalog{}
 	_ = this
 	return this
 }
 
 // Find is PHP's `App\Support\GenreCatalog->find()` (app/Support/GenreCatalog.php:15).
-func (this *GenreCatalog) Find(code string) *Genre {
+func (this *GenreCatalog) Find(rt *phprt.Rt, code string) *Genre {
 	var aisles phprt.Value
 	_ = aisles
 	var label phprt.Value
@@ -77,7 +77,7 @@ func (this *GenreCatalog) Find(code string) *Genre {
 	label = cognate_goItem2
 	cognate_goItem3 := phprt.Get(cognate_goList1, int64(1))
 	aisles = cognate_goItem3
-	return NewGenre(code, phprt.ExpectStr(label), aisles)
+	return NewGenre(rt, code, phprt.ExpectStr(label), aisles)
 }
 
 // ClassName is the PHP class.
@@ -111,19 +111,19 @@ type PageStyle struct {
 }
 
 // NewPageStyle is PHP's `new PageStyle(...)` (app/Support/PageStyle.php:10).
-func NewPageStyle(kind string) *PageStyle {
+func NewPageStyle(rt *phprt.Rt, kind string) *PageStyle {
 	this := &PageStyle{F_kind: kind}
 	_ = this
 	return this
 }
 
 // Size is PHP's `App\Support\PageStyle->size()` (app/Support/PageStyle.php:17).
-func (this *PageStyle) Size() int64 {
+func (this *PageStyle) Size(rt *phprt.Rt) int64 {
 	return phprt.IntMul(phprt.Strlen(this.F_kind), int64(2))
 }
 
 // View is PHP's `App\Support\PageStyle->view()` (app/Support/PageStyle.php:12).
-func (this *PageStyle) View() string {
+func (this *PageStyle) View(rt *phprt.Rt) string {
 	return phprt.Concat("catalog::", this.F_kind)
 }
 
@@ -156,19 +156,19 @@ func (this *PageStyle) CognateGoClone() *PageStyle {
 type Trail struct{}
 
 // NewTrail is PHP's `new Trail(...)`.
-func NewTrail() *Trail {
+func NewTrail(rt *phprt.Rt) *Trail {
 	this := &Trail{}
 	_ = this
 	return this
 }
 
 // Trail_Describe is PHP's `App\Support\Trail::describe()` (app/Support/Trail.php:29).
-func Trail_Describe(target phprt.Value) *string {
+func Trail_Describe(rt *phprt.Rt, target phprt.Value) *string {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Support\\Trail::describe wasn't translated (see cognate/report.json)"))
 }
 
 // Trail_Note is PHP's `App\Support\Trail::note()` (app/Support/Trail.php:12).
-func Trail_Note(verb string, target phprt.Value, diff phprt.Value) {
+func Trail_Note(rt *phprt.Rt, verb string, target phprt.Value, diff phprt.Value) {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Support\\Trail::note wasn't translated (see cognate/report.json)"))
 }
 

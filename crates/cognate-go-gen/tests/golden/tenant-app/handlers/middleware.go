@@ -179,8 +179,8 @@ func middlewareTenantFromSignedToken(r *web.Request, next web.Next) *web.Respons
 	}
 	cognate_go1 := *token
 	_ = cognate_go1
-	cognate_go2, err := phprt.CatchIn(r, func() phprt.Value {
-		return services.NewSignedTokens().Read(cognate_go1)
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) phprt.Value {
+		return services.NewSignedTokens(rt).Read(rt, cognate_go1)
 	})
 	if err != nil {
 		return web.Fail(err)

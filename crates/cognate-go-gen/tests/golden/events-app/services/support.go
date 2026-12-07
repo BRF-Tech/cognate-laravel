@@ -16,15 +16,15 @@ type RateCard struct {
 }
 
 // NewRateCard is PHP's `new RateCard(...)` (app/Support/RateCard.php:10).
-func NewRateCard(table phprt.Value, scale float64) *RateCard {
+func NewRateCard(rt *phprt.Rt, table phprt.Value, scale float64) *RateCard {
 	this := &RateCard{F_table: table, F_scale: scale}
 	_ = this
 	return this
 }
 
 // RateCard_Standard is PHP's `App\Support\RateCard::standard()` (app/Support/RateCard.php:15).
-func RateCard_Standard() *RateCard {
-	return NewRateCard(phprt.NewArray().Put("basic", phprt.NewArray().Push(float64(1.0)).Push(float64(2.5))).Put("plus", phprt.NewArray().Push(float64(0.5)).Push(float64(4.25)).Push(float64(10.0))), float64(1.5))
+func RateCard_Standard(rt *phprt.Rt) *RateCard {
+	return NewRateCard(rt, phprt.NewArray().Put("basic", phprt.NewArray().Push(float64(1.0)).Push(float64(2.5))).Put("plus", phprt.NewArray().Push(float64(0.5)).Push(float64(4.25)).Push(float64(10.0))), float64(1.5))
 }
 
 // ClassName is the PHP class.

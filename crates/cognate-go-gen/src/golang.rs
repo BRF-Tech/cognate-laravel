@@ -122,6 +122,8 @@ const TAKEN: &[&str] = &[
     "laravel",
     "next",
     "bridgeapp",
+    // The request a translated service function runs for (phprt.Rt), first in its parameters.
+    "rt",
 ];
 
 /// Cognate's `names::snake` (its Rust identifiers' form): `apiKey` and `api_key` are the same

@@ -45,12 +45,12 @@ func AppHerbariumControllerOpenShelf(r *web.Request, herbarium string) (*web.Req
 
 // AppTaxonControllerAllowed is PHP's `App\Http\Controllers\TaxonController::allowed` (app/Http/Controllers/TaxonController.php:64), one of the app's own methods its handlers call.
 func AppTaxonControllerAllowed(r *web.Request, taxon *services.Taxon, sheets int64) (int64, error) {
-	cognate_go1, err := phprt.CatchIn(r, func() int64 {
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) int64 {
 		taxon := taxon
 		_ = taxon
 		sheets := sheets
 		_ = sheets
-		return taxon.LoanLimit(sheets)
+		return taxon.LoanLimit(rt, sheets)
 	})
 	if err != nil {
 		return 0, err
@@ -60,10 +60,10 @@ func AppTaxonControllerAllowed(r *web.Request, taxon *services.Taxon, sheets int
 
 // AppTaxonControllerResolveTaxon is PHP's `App\Http\Controllers\TaxonController::resolveTaxon` (app/Http/Controllers/TaxonController.php:59), one of the app's own methods its handlers call.
 func AppTaxonControllerResolveTaxon(r *web.Request, code string) (*services.Taxon, error) {
-	cognate_go1, err := phprt.CatchIn(r, func() *services.Taxon {
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.Taxon {
 		code := code
 		_ = code
-		return services.Taxon_Find(code)
+		return services.Taxon_Find(rt, code)
 	})
 	if err != nil {
 		return nil, err

@@ -13,19 +13,19 @@ import (
 type CodeMaker struct{}
 
 // NewCodeMaker is PHP's `new CodeMaker(...)`.
-func NewCodeMaker() *CodeMaker {
+func NewCodeMaker(rt *phprt.Rt) *CodeMaker {
 	this := &CodeMaker{}
 	_ = this
 	return this
 }
 
 // CodeMaker_Arithmetic is PHP's `App\Services\Codes\CodeMaker::arithmetic()` (app/Services/Codes/CodeMaker.php:25).
-func CodeMaker_Arithmetic(a int64, b int64) phprt.Value {
+func CodeMaker_Arithmetic(rt *phprt.Rt, a int64, b int64) phprt.Value {
 	return phprt.NewArray().Put("div", phprt.Div(a, b)).Put("intdiv", phprt.Intdiv(a, b)).Put("mod", phprt.IntMod(a, b)).Put("shl", phprt.Shl(a, int64(3))).Put("shr", phprt.Shr(a, int64(2))).Put("and", phprt.BitAnd(a, b)).Put("xor", phprt.BitXor(a, b)).Put("float", phprt.ToStr(phprt.Div(a, int64(7)))).Put("round", phprt.ExpectFloat(phprt.RoundValue(phprt.Div(a, b), int64(2)))).Put("cmp", int64(int64(phprt.Compare(a, b))))
 }
 
 // Make is PHP's `App\Services\Codes\CodeMaker->make()` (app/Services/Codes/CodeMaker.php:12).
-func (this *CodeMaker) Make(prefix *string, bytes int64) string {
+func (this *CodeMaker) Make(rt *phprt.Rt, prefix *string, bytes int64) string {
 	var token string = phprt.Strtoupper(phprt.Bin2hex(phprt.RandomBytes(bytes)))
 	_ = token
 	return func() string {
@@ -37,7 +37,7 @@ func (this *CodeMaker) Make(prefix *string, bytes int64) string {
 }
 
 // Pin is PHP's `App\Services\Codes\CodeMaker->pin()` (app/Services/Codes/CodeMaker.php:19).
-func (this *CodeMaker) Pin() string {
+func (this *CodeMaker) Pin(rt *phprt.Rt) string {
 	return phprt.StrPad(phprt.IntToStr(phprt.RandomInt(int64(0), int64(9999))), int64(4), "0", int64(0))
 }
 

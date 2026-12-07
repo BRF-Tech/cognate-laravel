@@ -16,14 +16,14 @@ type SignedTicket struct{}
 const SignedTicket_PREFIX = "t1"
 
 // NewSignedTicket is PHP's `new SignedTicket(...)`.
-func NewSignedTicket() *SignedTicket {
+func NewSignedTicket(rt *phprt.Rt) *SignedTicket {
 	this := &SignedTicket{}
 	_ = this
 	return this
 }
 
 // Check is PHP's `App\Services\Ticket\SignedTicket->check()` (app/Services/Ticket/SignedTicket.php:28).
-func (this *SignedTicket) Check(ticket string, now int64) phprt.Value {
+func (this *SignedTicket) Check(rt *phprt.Rt, ticket string, now int64) phprt.Value {
 	var parts phprt.Value = phprt.Explode(".", ticket, nil)
 	_ = parts
 	if !(phprt.Count(parts) == int64(3)) || !(phprt.Identical(phprt.Get(parts, int64(0)), SignedTicket_PREFIX)) {
@@ -31,10 +31,10 @@ func (this *SignedTicket) Check(ticket string, now int64) phprt.Value {
 	}
 	var head string = phprt.Concat(phprt.Concat(phprt.ToStr(phprt.Get(parts, int64(0))), "."), phprt.ToStr(phprt.Get(parts, int64(1))))
 	_ = head
-	if !(phprt.HashEquals(this.Encode(phprt.HashHmac("sha256", head, this.Secret(), true)), phprt.ExpectStr(phprt.Get(parts, int64(2))))) {
+	if !(phprt.HashEquals(this.Encode(rt, phprt.HashHmac("sha256", head, this.Secret(rt), true)), phprt.ExpectStr(phprt.Get(parts, int64(2))))) {
 		return nil
 	}
-	var body phprt.Value = phprt.JsonDecodeAssoc(this.Decode(phprt.ExpectStr(phprt.Get(parts, int64(1)))))
+	var body phprt.Value = phprt.JsonDecodeAssoc(this.Decode(rt, phprt.ExpectStr(phprt.Get(parts, int64(1)))))
 	_ = body
 	if !(phprt.IsArray(body)) || (phprt.ToInt(func() phprt.Value {
 		if cognate_goV, cognate_goOK := phprt.GetOpt(body, "until"); cognate_goOK {
@@ -48,27 +48,27 @@ func (this *SignedTicket) Check(ticket string, now int64) phprt.Value {
 }
 
 // Decode is PHP's `App\Services\Ticket\SignedTicket->decode()` (app/Services/Ticket/SignedTicket.php:56).
-func (this *SignedTicket) Decode(text string) string {
+func (this *SignedTicket) Decode(rt *phprt.Rt, text string) string {
 	return phprt.ToStr(phprt.Base64Decode(phprt.Strtr(text, "-_", "+/"), false))
 }
 
 // Encode is PHP's `App\Services\Ticket\SignedTicket->encode()` (app/Services/Ticket/SignedTicket.php:51).
-func (this *SignedTicket) Encode(raw string) string {
+func (this *SignedTicket) Encode(rt *phprt.Rt, raw string) string {
 	return phprt.Rtrim(phprt.Strtr(phprt.Base64Encode(raw), "+/", "-_"), phprt.Some("="))
 }
 
 // Issue is PHP's `App\Services\Ticket\SignedTicket->issue()` (app/Services/Ticket/SignedTicket.php:17).
-func (this *SignedTicket) Issue(claims phprt.Value, now int64, ttl int64) string {
+func (this *SignedTicket) Issue(rt *phprt.Rt, claims phprt.Value, now int64, ttl int64) string {
 	var body phprt.Value = phprt.Add(claims, phprt.NewArray().Put("until", phprt.IntAdd(now, ttl)))
 	_ = body
-	var head string = phprt.Concat(phprt.Concat(SignedTicket_PREFIX, "."), this.Encode(phprt.ToStr(phprt.JsonEncode(body, int64(64)))))
+	var head string = phprt.Concat(phprt.Concat(SignedTicket_PREFIX, "."), this.Encode(rt, phprt.ToStr(phprt.JsonEncode(body, int64(64)))))
 	_ = head
-	return phprt.Concat(phprt.Concat(head, "."), this.Encode(phprt.HashHmac("sha256", head, this.Secret(), true)))
+	return phprt.Concat(phprt.Concat(head, "."), this.Encode(rt, phprt.HashHmac("sha256", head, this.Secret(rt), true)))
 }
 
 // Secret is PHP's `App\Services\Ticket\SignedTicket->secret()` (app/Services/Ticket/SignedTicket.php:46).
-func (this *SignedTicket) Secret() string {
-	return phprt.ToStr(phprt.Config("app.key", nil))
+func (this *SignedTicket) Secret(rt *phprt.Rt) string {
+	return phprt.ToStr(phprt.Config(rt, "app.key", nil))
 }
 
 // ClassName is the PHP class.

@@ -25,40 +25,40 @@ type HmacStream struct {
 const HmacStream_SCALE = int64(4294967296)
 
 // NewHmacStream is PHP's `new HmacStream(...)` (app/Services/Random/HmacStream.php:20).
-func NewHmacStream(secret string, salt string, round int64, keep_log bool) *HmacStream {
+func NewHmacStream(rt *phprt.Rt, secret string, salt string, round int64, keep_log bool) *HmacStream {
 	this := &HmacStream{F_n: int64(0), F_log: phprt.NewArray(), F_secret: secret, F_salt: salt, F_round: round, F_keep_log: keep_log}
 	_ = this
 	return this
 }
 
 // HmacStream_Fingerprint is PHP's `App\Services\Random\HmacStream::fingerprint()` (app/Services/Random/HmacStream.php:50).
-func HmacStream_Fingerprint(secret string) string {
+func HmacStream_Fingerprint(rt *phprt.Rt, secret string) string {
 	return phprt.Hash("sha256", secret, false)
 }
 
 // Log is PHP's `App\Services\Random\HmacStream->log()` (app/Services/Random/HmacStream.php:45).
-func (this *HmacStream) Log() phprt.Value {
+func (this *HmacStream) Log(rt *phprt.Rt) phprt.Value {
 	return this.F_log
 }
 
 // Next is PHP's `App\Services\Random\HmacStream->next()` (app/Services/Random/HmacStream.php:27).
-func (this *HmacStream) Next() float64 {
+func (this *HmacStream) Next(rt *phprt.Rt) float64 {
 	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Random\\HmacStream::next wasn't translated (see cognate/report.json)"))
 }
 
 // Taken is PHP's `App\Services\Random\HmacStream->taken()` (app/Services/Random/HmacStream.php:39).
-func (this *HmacStream) Taken() int64 {
+func (this *HmacStream) Taken(rt *phprt.Rt) int64 {
 	return this.F_n
 }
 
 // I_next is `App\Services\Random\HmacStream::next` for `App\Services\Random\Stream`.
-func (this *HmacStream) I_next() float64 {
-	return this.Next()
+func (this *HmacStream) I_next(rt *phprt.Rt) float64 {
+	return this.Next(rt)
 }
 
 // I_taken is `App\Services\Random\HmacStream::taken` for `App\Services\Random\Stream`.
-func (this *HmacStream) I_taken() int64 {
-	return this.Taken()
+func (this *HmacStream) I_taken(rt *phprt.Rt) int64 {
+	return this.Taken(rt)
 }
 
 // ClassName is the PHP class.
@@ -89,8 +89,8 @@ func (this *HmacStream) CognateGoClone() *HmacStream {
 // Stream is PHP's `App\Services\Random\Stream` (app/Services/Random/Stream.php:10). An interface.
 type Stream interface {
 	phprt.Object
-	I_next() float64
-	I_taken() int64
+	I_next(rt *phprt.Rt) float64
+	I_taken(rt *phprt.Rt) int64
 }
 
 // TwisterStream is PHP's `App\Services\Random\TwisterStream` (app/Services/Random/TwisterStream.php:10).
@@ -99,7 +99,7 @@ type TwisterStream struct {
 }
 
 // NewTwisterStream is PHP's `new TwisterStream(...)` (app/Services/Random/TwisterStream.php:14).
-func NewTwisterStream(seed int64, legacy bool) *TwisterStream {
+func NewTwisterStream(rt *phprt.Rt, seed int64, legacy bool) *TwisterStream {
 	this := &TwisterStream{F_count: int64(0)}
 	_ = this
 	phprt.MtSrand(seed, func() int64 {
@@ -112,18 +112,18 @@ func NewTwisterStream(seed int64, legacy bool) *TwisterStream {
 }
 
 // Dice is PHP's `App\Services\Random\TwisterStream->dice()` (app/Services/Random/TwisterStream.php:32).
-func (this *TwisterStream) Dice(sides int64) phprt.Value {
+func (this *TwisterStream) Dice(rt *phprt.Rt, sides int64) phprt.Value {
 	return phprt.NewArray().Push(phprt.MtRandRange(int64(1), sides)).Push(phprt.MtRandRange(int64(-1000000), int64(math.MaxInt64))).Push(phprt.MtRandRange(int64(0), int64(255)))
 }
 
 // Next is PHP's `App\Services\Random\TwisterStream->next()` (app/Services/Random/TwisterStream.php:19).
-func (this *TwisterStream) Next() float64 {
+func (this *TwisterStream) Next(rt *phprt.Rt) float64 {
 	this.F_count = phprt.IntAdd(this.F_count, int64(1))
 	return phprt.ExpectFloat(phprt.Div(phprt.MtRand(), phprt.IntAdd(phprt.MtGetrandmax(), int64(1))))
 }
 
 // TwisterStream_Raw is PHP's `App\Services\Random\TwisterStream::raw()` (app/Services/Random/TwisterStream.php:37).
-func TwisterStream_Raw(seed int64, n int64) phprt.Value {
+func TwisterStream_Raw(rt *phprt.Rt, seed int64, n int64) phprt.Value {
 	phprt.MtSrand(seed, int64(0))
 	var out phprt.Value = phprt.NewArray()
 	_ = out
@@ -137,18 +137,18 @@ func TwisterStream_Raw(seed int64, n int64) phprt.Value {
 }
 
 // Taken is PHP's `App\Services\Random\TwisterStream->taken()` (app/Services/Random/TwisterStream.php:26).
-func (this *TwisterStream) Taken() int64 {
+func (this *TwisterStream) Taken(rt *phprt.Rt) int64 {
 	return this.F_count
 }
 
 // I_next is `App\Services\Random\TwisterStream::next` for `App\Services\Random\Stream`.
-func (this *TwisterStream) I_next() float64 {
-	return this.Next()
+func (this *TwisterStream) I_next(rt *phprt.Rt) float64 {
+	return this.Next(rt)
 }
 
 // I_taken is `App\Services\Random\TwisterStream::taken` for `App\Services\Random\Stream`.
-func (this *TwisterStream) I_taken() int64 {
-	return this.Taken()
+func (this *TwisterStream) I_taken(rt *phprt.Rt) int64 {
+	return this.Taken(rt)
 }
 
 // ClassName is the PHP class.

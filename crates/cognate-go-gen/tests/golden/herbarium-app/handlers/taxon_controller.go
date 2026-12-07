@@ -30,7 +30,7 @@ func TaxonControllerShow(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go2 := taxon
 	_ = cognate_go2
-	cognate_go3, err := phprt.CatchIn(r, func() string {
+	cognate_go3, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
 		taxon := cognate_go2
 		_ = taxon
 		return taxon.F_code
@@ -38,18 +38,18 @@ func TaxonControllerShow(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go4, err := phprt.CatchIn(r, func() string {
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
 		taxon := cognate_go2
 		_ = taxon
-		return taxon.Binomial()
+		return taxon.Binomial(rt)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go5, err := phprt.CatchIn(r, func() bool {
+	cognate_go5, err := phprt.CatchIn(r, func(rt *phprt.Rt) bool {
 		taxon := cognate_go2
 		_ = taxon
-		return taxon.IsFern()
+		return taxon.IsFern(rt)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -99,7 +99,7 @@ func TaxonControllerLoan(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go2 := taxon
 	_ = cognate_go2
-	cognate_go3, err := phprt.CatchIn(r, func() string {
+	cognate_go3, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
 		taxon := cognate_go2
 		_ = taxon
 		return taxon.F_code
@@ -128,7 +128,7 @@ func TaxonControllerPeek(r *web.Request, params []string) *web.Response {
 	}
 	taxon := cognate_go1
 	_ = taxon
-	cognate_go2, err := phprt.CatchIn(r, func() *string {
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) *string {
 		taxon := taxon
 		_ = taxon
 		return func() *string {
@@ -136,7 +136,7 @@ func TaxonControllerPeek(r *web.Request, params []string) *web.Response {
 			if cognate_goO == nil {
 				return nil
 			}
-			return phprt.Some(cognate_goO.Binomial())
+			return phprt.Some(cognate_goO.Binomial(rt))
 		}()
 	})
 	if err != nil {

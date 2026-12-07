@@ -13,14 +13,14 @@ import (
 type SignedTokens struct{}
 
 // NewSignedTokens is PHP's `new SignedTokens(...)`.
-func NewSignedTokens() *SignedTokens {
+func NewSignedTokens(rt *phprt.Rt) *SignedTokens {
 	this := &SignedTokens{}
 	_ = this
 	return this
 }
 
 // Read is PHP's `App\Support\SignedTokens->read()` (app/Support/SignedTokens.php:10).
-func (this *SignedTokens) Read(token string) phprt.Value {
+func (this *SignedTokens) Read(rt *phprt.Rt, token string) phprt.Value {
 	var parts phprt.Value = phprt.Explode(".", token, nil)
 	_ = parts
 	if !(phprt.Count(parts) == int64(2)) || !(phprt.Identical(phprt.Get(parts, int64(0)), "t1")) {

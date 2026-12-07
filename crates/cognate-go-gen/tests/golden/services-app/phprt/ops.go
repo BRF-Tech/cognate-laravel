@@ -620,6 +620,6 @@ func Time() int64 {
 
 // NowTimestamp is Carbon::now()->getTimestamp(): the request's frozen time (a replay's
 // X-Cognate-Replay-Now), or the system's.
-func NowTimestamp() int64 {
-	return php.Now(current).Unix()
+func NowTimestamp(rt *Rt) int64 {
+	return php.Now(rt.Context()).Unix()
 }

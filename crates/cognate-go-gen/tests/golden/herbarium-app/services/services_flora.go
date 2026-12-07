@@ -23,19 +23,19 @@ func Taxon_ConstKNOWN() phprt.Value {
 }
 
 // NewTaxon is PHP's `new Taxon(...)` (app/Services/Flora/Taxon.php:19).
-func NewTaxon(code string, genus string, species string, family string) *Taxon {
+func NewTaxon(rt *phprt.Rt, code string, genus string, species string, family string) *Taxon {
 	this := &Taxon{F_code: code, F_genus: genus, F_species: species, F_family: family}
 	_ = this
 	return this
 }
 
 // Binomial is PHP's `App\Services\Flora\Taxon->binomial()` (app/Services/Flora/Taxon.php:38).
-func (this *Taxon) Binomial() string {
+func (this *Taxon) Binomial(rt *phprt.Rt) string {
 	return phprt.Concat(phprt.Concat(this.F_genus, " "), this.F_species)
 }
 
 // Taxon_Find is PHP's `App\Services\Flora\Taxon::find()` (app/Services/Flora/Taxon.php:27).
-func Taxon_Find(code string) *Taxon {
+func Taxon_Find(rt *phprt.Rt, code string) *Taxon {
 	var key string = phprt.Strtoupper(code)
 	_ = key
 	var row phprt.Value = func() phprt.Value {
@@ -48,18 +48,18 @@ func Taxon_Find(code string) *Taxon {
 	if phprt.Identical(row, nil) {
 		return nil
 	}
-	return NewTaxon(key, phprt.ExpectStr(phprt.Get(row, int64(0))), phprt.ExpectStr(phprt.Get(row, int64(1))), phprt.ExpectStr(phprt.Get(row, int64(2))))
+	return NewTaxon(rt, key, phprt.ExpectStr(phprt.Get(row, int64(0))), phprt.ExpectStr(phprt.Get(row, int64(1))), phprt.ExpectStr(phprt.Get(row, int64(2))))
 }
 
 // IsFern is PHP's `App\Services\Flora\Taxon->isFern()` (app/Services/Flora/Taxon.php:43).
-func (this *Taxon) IsFern() bool {
+func (this *Taxon) IsFern(rt *phprt.Rt) bool {
 	return (this.F_family == "Osmundaceae")
 }
 
 // LoanLimit is PHP's `App\Services\Flora\Taxon->loanLimit()` (app/Services/Flora/Taxon.php:49).
-func (this *Taxon) LoanLimit(requested int64) int64 {
+func (this *Taxon) LoanLimit(rt *phprt.Rt, requested int64) int64 {
 	return phprt.ExpectInt(phprt.Min(requested, func() int64 {
-		if this.IsFern() {
+		if this.IsFern(rt) {
 			return int64(2)
 		}
 		return int64(5)
