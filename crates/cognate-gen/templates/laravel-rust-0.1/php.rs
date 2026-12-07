@@ -296,7 +296,7 @@ pub fn json_int(v: Value) -> i64 {
             Some(i) => i,
             None => float_to_int(n.as_f64().unwrap_or(0.0)),
         },
-        Value::String(s) => text_to_int(&s),
+        Value::String(s) => string_to_int(s.as_bytes()),
         Value::Array(a) => i64::from(!a.is_empty()),
         Value::Object(o) => i64::from(!o.is_empty()),
     }
@@ -337,59 +337,6 @@ fn float_to_int(f: f64) -> i64 {
     let m = f.trunc() % 18_446_744_073_709_551_616.0;
     let m = if m < 0.0 { m + 18_446_744_073_709_551_616.0 } else { m };
     (m as u64) as i64
-}
-
-/// PHP 8's `(int)` of text: leading whitespace, then the longest numeric prefix (an integer, or
-/// a float with a fraction or an exponent, which is then truncated); 0 without one.
-fn text_to_int(s: &str) -> i64 {
-    let t = s.trim_start_matches([' ', '\t', '\n', '\r', '\x0B', '\x0C']);
-    let b = t.as_bytes();
-    let mut i = 0;
-    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
-        i += 1;
-    }
-    let digits_start = i;
-    while i < b.len() && b[i].is_ascii_digit() {
-        i += 1;
-    }
-    let mut is_float = false;
-    if i < b.len() && b[i] == b'.' {
-        let mut j = i + 1;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > i + 1 || i > digits_start {
-            is_float = j > i + 1;
-            i = j;
-        }
-    }
-    if i > digits_start && i < b.len() && (b[i] == b'e' || b[i] == b'E') {
-        let mut j = i + 1;
-        if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
-            j += 1;
-        }
-        let e_start = j;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > e_start {
-            is_float = true;
-            i = j;
-        }
-    }
-    let num = &t[..i];
-    if num.is_empty() || num == "+" || num == "-" {
-        return 0;
-    }
-    if is_float {
-        return float_to_int(num.parse::<f64>().unwrap_or(0.0));
-    }
-    // An integer that doesn't fit saturates, as `strtol` does.
-    match num.parse::<i64>() {
-        Ok(n) => n,
-        Err(_) if num.starts_with('-') => i64::MIN,
-        Err(_) => i64::MAX,
-    }
 }
 
 /// `$a + $b` on arrays: `$a`, then the keys of `$b` it doesn't have. Anything but two arrays

@@ -765,7 +765,8 @@ pub fn php_value(value: &serde_json::Value) -> crate::php_rt::Value {
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
     s.push_str(include_str!("../../templates/laravel-rust-0.1/php.rs"));
-    s.push_str(php_rt_floats());
+    s.push_str(php_rt_section("Numeric strings"));
+    s.push_str(php_rt_section("Float formatting"));
     s.push_str("\n/// The values of a `whereIn($col, $list)` / `whereNotIn()` list, each bound on its own as PHP binds\n/// it (`Query\\Builder::whereIn()`, Laravel 13.45 `Query/Builder.php:1479-1513`: no value is\n/// dropped, so a `not in` list that holds a null matches no row). A list in the list is PHP's\n/// `InvalidArgumentException` when a one-level flatten changes the count (`:1503-1505`), otherwise\n/// the error of binding an array.\nfn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {\n    let items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        other => return Err(type_error(format!(\"whereIn() expects an array, {} given\", php_type(&other)))),\n    };\n    let flattened: usize = items\n        .iter()\n        .map(|item| match item {\n            Value::Array(a) => a.len(),\n            Value::Object(o) => o.len(),\n            _ => 1,\n        })\n        .sum();\n    if flattened != items.len() {\n        return Err(error(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            \"Nested arrays may not be passed to whereIn method.\".to_owned(),\n        ));\n    }\n    Ok(items)\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on an integer column: each value as [`bind_opt_int`]\n/// binds it (`null` as SQL's `NULL`, a bool as 1 or 0, text the database reads or its error).\npub fn int_list(v: Value) -> laravel::Result<Vec<Option<i64>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_int).collect()\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds\n/// it (`null` as SQL's `NULL`, a bool as 1 or 0, a number as its `(string)`).\npub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_text).collect()\n}\n");
     if !app.services.is_empty() {
         s.push_str(PHP_CONFIG);
@@ -782,20 +783,21 @@ fn php_rs(app: &App) -> String {
     s
 }
 
-/// php_rt.rs's "Float formatting" section (PHP's `php_gcvt` and `zend_dtoa`, checked against
-/// PHP in tests/php_rt.rs), for `src/php.rs`: the handlers print floats by the same rules as the
-/// services, and php_rt.rs is only emitted with services. One source, two copies in the app.
-fn php_rt_floats() -> &'static str {
+/// A section of php_rt.rs, for `src/php.rs`: "Numeric strings" (PHP's `(int)` of a string) and
+/// "Float formatting" (PHP's `php_gcvt` and `zend_dtoa`), both checked against PHP in
+/// tests/php_rt.rs. The handlers convert and print by the same rules as the services, and
+/// php_rt.rs is only emitted with services. One source, two copies in the app.
+fn php_rt_section(name: &str) -> &'static str {
     const RULE: &str = "// ---------------------------------------------------------------------------------------------\n";
     let rt = include_str!("../../templates/laravel-rust-0.1/php_rt.rs");
-    let head = format!("{RULE}// Float formatting\n{RULE}");
+    let head = format!("{RULE}// {name}\n{RULE}");
     let start = rt
         .find(&head)
-        .expect("php_rt.rs has a Float formatting section");
+        .unwrap_or_else(|| panic!("php_rt.rs has a {name} section"));
     let rest = &rt[start..];
     let end = rest[head.len()..]
         .find(&format!("{RULE}//"))
-        .expect("a section follows Float formatting")
+        .unwrap_or_else(|| panic!("a section follows {name}"))
         + head.len();
     &rest[..end]
 }

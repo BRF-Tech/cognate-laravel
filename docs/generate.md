@@ -3021,6 +3021,13 @@ thousands of generated values through both):
 - `zend_dtoa`'s quirks are kept: the shortest form rounds an exact tie to the even digit
   (`842892308120621.25` prints `842892308120621.2`), and with `precision=14` a 15-digit integer
   that ties keeps its trailing zero (`748745923184705.0` prints `7.4874592318470E+14`).
+- `(int)` of a string is PHP's (`zval_get_long`): its leading number (`"12abc"` is 12, `"12."`
+  is 12); a number that doesn't fit an int saturates to the nearest end, written as an integer or
+  as a float (`"-1e30"` is `PHP_INT_MIN`), and an infinite one is 0, while `(int)` of a float
+  wraps modulo 2^64. An `int` parameter without `strict_types` refuses (`TypeError`) a float, or
+  a numeric string, whose number doesn't fit. The handlers' `(int)` and `$request->integer()` run
+  the same code: `src/php.rs` carries php_rt.rs's "Numeric strings" section, as it carries its
+  float formatting.
 - Comparisons are PHP 8's: numbers and numeric strings as numbers, other strings byte by byte,
   null and bools as bools, arrays by size and then key by key; `===` compares type and value.
 - `mt_srand`/`mt_rand` are PHP's MT19937 (the corrected `MT_RAND_MT19937`, and `MT_RAND_PHP`),

@@ -741,7 +741,8 @@ func ExpectObj[T any](v Value, class string) T {
 }
 
 // CoerceInt is a value into an int slot without strict_types: numeric strings and integral
-// floats convert.
+// floats convert; a float, or a numeric string's float, that doesn't fit an int is PHP's
+// TypeError (zend_parse_arg_long_weak, fitsInt).
 func CoerceInt(v Value) int64 {
 	switch x := v.(type) {
 	case int64:
@@ -749,7 +750,7 @@ func CoerceInt(v Value) int64 {
 	case bool:
 		return ToInt(x)
 	case float64:
-		if x == math.Trunc(x) && !math.IsInf(x, 0) {
+		if x == math.Trunc(x) && fitsInt(x) {
 			return int64(x)
 		}
 	case string:
@@ -757,7 +758,7 @@ func CoerceInt(v Value) int64 {
 			if i, isInt := n.(int64); isInt {
 				return i
 			}
-			if f := n.(float64); f == math.Trunc(f) {
+			if f := n.(float64); f == math.Trunc(f) && fitsInt(f) {
 				return int64(f)
 			}
 		}
@@ -765,6 +766,12 @@ func CoerceInt(v Value) int64 {
 	mismatch("int", v)
 
 	return 0
+}
+
+// fitsInt is ZEND_DOUBLE_FITS_LONG: -2^63 up to, not including, 2^63 (NaN and the infinities
+// don't fit).
+func fitsInt(f float64) bool {
+	return f >= -9.223372036854775808e18 && f < 9.223372036854775808e18
 }
 
 // CoerceFloat is a value into a float slot without strict_types.
