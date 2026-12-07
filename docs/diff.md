@@ -325,7 +325,9 @@ any other unknown header:
    The copy step never copies either marker out of a source tree, so an ordinary checkout
    or deployment of the app never has a valid one.
 
-On every request that carries an `X-Cognate-*` header. If any check fails, the request is
+On every request that carries a replay or bridge header (`X-Cognate-Replay-*`,
+`X-Cognate-Bridge-*`; the exact lists are in the shared vectors' `headers`, and the connector's own
+headers such as `X-Cognate-Route` never count). If any check fails, the request is
 answered with 403 and an `X-Cognate-Replay-Diff-Error` header, and nothing reaches the app:
 
 4. The TCP peer is a loopback address. This is `REMOTE_ADDR`, never `$request->ip()`: an app

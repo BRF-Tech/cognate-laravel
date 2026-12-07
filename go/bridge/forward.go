@@ -130,8 +130,18 @@ func connectionListed(header http.Header) map[string]bool {
 	return listed
 }
 
+// isBridgeHeader reports an X-Cognate-* header, which a forward to PHP never carries.
 func isBridgeHeader(name string) bool {
 	return strings.HasPrefix(strings.ToLower(name), headerPrefixLowercase)
+}
+
+// isBridgeAnswerHeader reports the bridge's own and the replay's headers on PHP's answer (its
+// signature, X-Cognate-Replay-Diff-Error), which never reach the browser. The connector's
+// directives (X-Cognate-Directive, ...) stay: the connector reads them.
+func isBridgeAnswerHeader(name string) bool {
+	lower := strings.ToLower(name)
+
+	return strings.HasPrefix(lower, "x-cognate-bridge-") || strings.HasPrefix(lower, "x-cognate-replay-")
 }
 
 // droppedOnRequest reports whether a browser header stays behind: hop-by-hop headers, client
@@ -400,7 +410,8 @@ func (c *Client) forwardBody(request *http.Request) (io.ReadCloser, *int64, erro
 
 // RequestHeaders returns a copy of a browser request's headers without those that stay behind on
 // a forward: hop-by-hop headers and those Connection lists, client claims (Forwarded,
-// X-Forwarded-*, X-Real-Ip, ...), the bridge's own X-Cognate-* headers, Host, Content-Length and
+// X-Forwarded-*, X-Real-Ip, ...), every X-Cognate-* header (the bridge's, the replay's and the
+// connector's), Host, Content-Length and
 // Expect.
 func RequestHeaders(header http.Header) http.Header {
 	out := http.Header{}
@@ -415,12 +426,13 @@ func RequestHeaders(header http.Header) http.Header {
 }
 
 // ResponseHeaders returns a copy of an answer's headers without hop-by-hop headers, those
-// Connection lists, and the bridge's own X-Cognate-* headers.
+// Connection lists, and the bridge's and the replay's headers (X-Cognate-Bridge-*,
+// X-Cognate-Replay-*).
 func ResponseHeaders(header http.Header) http.Header {
 	out := http.Header{}
 	listed := connectionListed(header)
 	for name, values := range header {
-		if !hopByHop[name] && !isBridgeHeader(name) && !listed[name] {
+		if !hopByHop[name] && !isBridgeAnswerHeader(name) && !listed[name] {
 			out[name] = append([]string(nil), values...)
 		}
 	}

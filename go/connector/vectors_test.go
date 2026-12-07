@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,6 +74,11 @@ type vectorDirective struct {
 }
 
 type vectors struct {
+	Headers struct {
+		Replay    []string `json:"replay"`
+		Bridge    []string `json:"bridge"`
+		Connector []string `json:"connector"`
+	} `json:"headers"`
 	Signing  vectorSigning `json:"signing"`
 	Matching struct {
 		Routes   []vectorRoute   `json:"routes"`
@@ -383,6 +391,31 @@ func TestRouteHeadersMatchTheVectors(t *testing.T) {
 	for _, r := range v.Signing.RouteHeader {
 		if got := RouteHeader(r.ID); got != r.Header {
 			t.Fatalf("%q: %q, vectors %q", r.ID, got, r.Header)
+		}
+	}
+}
+
+// The replay intake's lists are the shared vectors', and only they make a request a replay
+// request: a connector header goes on untouched.
+func TestOnlyTheReplayAndBridgeHeadersMakeAReplayRequest(t *testing.T) {
+	v := loadVectors(t).Headers
+	if !slices.Equal(ReplayHeaders, v.Replay) || !slices.Equal(BridgeHeaders, v.Bridge) {
+		t.Fatalf("the lists %v %v, the vectors %v %v", ReplayHeaders, BridgeHeaders, v.Replay, v.Bridge)
+	}
+	intake := &replayIntake{token: strings.Repeat("ab", 32)}
+	remote := peer{addr: netip.MustParseAddr("10.0.0.9")}
+	for _, name := range v.Connector {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set(name, "x")
+		if replay, err := intake.take(r, remote); replay != nil || err != nil {
+			t.Errorf("%s: %v %v", name, replay, err)
+		}
+	}
+	for _, name := range append(append([]string{}, v.Replay...), v.Bridge...) {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set(name, "x")
+		if _, err := intake.take(r, remote); err == nil {
+			t.Errorf("%s: a replay request from a remote peer was taken", name)
 		}
 	}
 }

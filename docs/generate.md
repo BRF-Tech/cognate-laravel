@@ -1053,7 +1053,8 @@ Every generated app has `src/replay.rs`, the Rust side of the differential test'
 ([diff.md](diff.md#5-the-contract-a-candidate-meets)), prepended to the global middleware. It
 does nothing unless the process is a replay copy: `COGNATE_DIFF_REPLAY=1`, `APP_ENV` set and not
 `production`, and a `.cognate-diff-replay` marker in the app's directory, in the PHP marker's
-format. Then a request with any `X-Cognate-*` header must come from a loopback TCP peer, carry no
+format. Then a request with a replay or bridge header (`X-Cognate-Replay-*`, `X-Cognate-Bridge-*`;
+never the connector's own) must come from a loopback TCP peer, carry no
 forwarding header and carry the marker's token (compared in constant time), or it gets `403`
 with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees the request.
 
@@ -1067,7 +1068,7 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   as PHP's shim freezes Carbon's; the generated `cognate/cognate-diff.toml` sets
   `clock = "recorded"`, so every target runs at the time the test ran the request. It is applied
   only after every check above passed: a request that fails one is refused before the app runs,
-  and outside a replay copy every `X-Cognate-*` header is ignored.
+  and outside a replay copy every replay header is ignored.
 - `X-Cognate-Replay-Config` carries the config keys the recorded test changed before the request
   ([diff.md](diff.md#2-identity-replay-the-actas-shim)). The shim checks it after the other checks
   (a JSON object of dot keys; a secret key, by the same list as PHP's
@@ -1107,7 +1108,7 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   `disconnect` retires the old pools and closes the parked connections too
   (`Parking::close`), so the request's queries open fresh ones. SQLx logs a warning for each dead
   connection it tests on release while retiring; no request fails. Outside a replay copy the
-  header is refused like any other `X-Cognate-*` header.
+  header is refused like any other replay header.
 
 ```sh
 cargo cognate diff recording --candidate-url http://127.0.0.1:8080 --candidate-db ... \

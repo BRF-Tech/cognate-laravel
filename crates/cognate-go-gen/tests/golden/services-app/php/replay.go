@@ -27,7 +27,8 @@ import (
 // checks. It does nothing unless the process is a replay copy: COGNATE_DIFF_REPLAY is exactly 1,
 // APP_ENV is set and isn't production, and the app's directory holds `.cognate-diff-replay`, a
 // regular file with a 64-hex-digit token, this directory as `app` and a workspace that holds it
-// and `.cognate-diff-workdir`. Then a request with any X-Cognate-* header must come from a
+// and `.cognate-diff-workdir`. Then a request with a replay or bridge header (replayHeaders,
+// bridgeHeaders; never the connector's own) must come from a
 // loopback TCP peer, carry no forwarding header and the marker's token (compared in constant
 // time), or it is answered 403 with X-Cognate-Replay-Diff-Error before the app sees it.
 
@@ -42,6 +43,41 @@ const (
 	replayMarker    = ".cognate-diff-replay"
 	workdirMarker   = ".cognate-diff-workdir"
 )
+
+// replayHeaders and bridgeHeaders are the replay headers the harness sends and the bridge's own,
+// lowercased: a request that carries one of them is a replay request, checked below, and they
+// are removed before the app sees it. The connector's headers (X-Cognate-Route,
+// X-Cognate-Nonce, ...) aren't among them: they reach the route check. The shared vectors
+// (`headers`) pin both lists.
+var (
+	replayHeaders = []string{
+		"x-cognate-replay-config",
+		"x-cognate-replay-now",
+		"x-cognate-replay-http-fakes",
+		"x-cognate-replay-act-as",
+		"x-cognate-replay-acting-as",
+		"x-cognate-replay-reconnect",
+		"x-cognate-replay-token",
+		"x-cognate-replay-diff-error",
+		"x-cognate-replay-debug",
+	}
+	bridgeHeaders = []string{
+		"x-cognate-bridge-signature",
+		"x-cognate-bridge-nonce",
+		"x-cognate-bridge-timestamp",
+		"x-cognate-bridge-forward",
+		"x-cognate-bridge-download",
+		"x-cognate-bridge-schema",
+		"x-cognate-bridge-callback-id",
+	}
+)
+
+// replayHeader reports whether a header name is a replay or a bridge header.
+func replayHeader(name string) bool {
+	lower := strings.ToLower(name)
+
+	return slices.Contains(replayHeaders, lower) || slices.Contains(bridgeHeaders, lower)
+}
 
 // forwardingHeaders are PHP's ReplayGuard::FORWARDING_HEADERS. Laravel Go deletes the
 // X-Forwarded-* ones of a peer it doesn't trust before any middleware runs
@@ -182,7 +218,7 @@ func (m Replay) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	var ours []string
 	for name := range r.Header {
-		if strings.HasPrefix(strings.ToLower(name), "x-cognate-") {
+		if replayHeader(name) {
 			ours = append(ours, name)
 		}
 	}

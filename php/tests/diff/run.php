@@ -58,6 +58,19 @@ mkdir($app, 0777, true);
 file_put_contents($work.'/'.ReplayGuard::WORKDIR_MARKER, "cognate-diff-workdir\n");
 $token = ReplayGuard::writeMarker($app, $work);
 
+// The replay and bridge headers: only they make a request a replay request, never the
+// connector's own; the lists are the shared vectors'.
+$vectors = json_decode((string) file_get_contents(__DIR__.'/../fixtures/connector-vectors.json'), true);
+$lower = static fn (array $names): array => array_map('strtolower', $names);
+$check(ReplayGuard::REPLAY_HEADERS === $lower($vectors['headers']['replay']), 'headers: REPLAY_HEADERS is the shared vectors\' replay list');
+$check(ReplayGuard::BRIDGE_HEADERS === $lower($vectors['headers']['bridge']), 'headers: BRIDGE_HEADERS is the shared vectors\' bridge list');
+foreach (array_merge($vectors['headers']['replay'], $vectors['headers']['bridge']) as $name) {
+    $check(ReplayGuard::isReplayHeader($name), "headers: {$name} makes a replay request");
+}
+foreach ($vectors['headers']['connector'] as $name) {
+    $check(! ReplayGuard::isReplayHeader($name), "headers: the connector's {$name} doesn't");
+}
+
 // Process checks.
 $check(preg_match('/^[0-9a-f]{64}$/', $token) === 1, 'marker: a 64-hex token is written');
 $check(ReplayGuard::processProblem($app, '1', 'testing') === null, 'process: a marked copy with COGNATE_DIFF_REPLAY=1 is a replay copy');

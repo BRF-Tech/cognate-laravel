@@ -181,7 +181,7 @@ anything, and a request it matches goes to PHP.
 
 ### Matching
 
-1. Strip every client-supplied `X-Cognate-*` and `X-Cognate-*` header (in a differential-test
+1. Strip every client-supplied `X-Cognate-*` header (in a differential-test
    run, after the replay intake has checked and taken the replay's own). Take the client's
    address, scheme and host from the trusted web server only.
 2. A path with a `.` or `..` segment, plain or percent-encoded, is refused with `400`, as PHP's

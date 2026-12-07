@@ -347,7 +347,7 @@ func (c *Connector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for name := range r.Header {
 		lower := strings.ToLower(name)
-		if strings.HasPrefix(lower, "x-cognate-") || strings.HasPrefix(lower, headerPrefixLowercase) {
+		if strings.HasPrefix(lower, headerPrefixLowercase) {
 			delete(r.Header, name)
 		}
 	}

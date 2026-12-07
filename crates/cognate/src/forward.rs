@@ -302,8 +302,11 @@ pub(crate) async fn send(
     let connection = connection_listed(&parts.headers);
     let headers = std::mem::take(&mut parts.headers);
     for (name, value) in headers.iter() {
+        // The bridge's own and the replay's headers never reach the browser; the connector's
+        // directives (x-cognate-directive, ...) stay, the connector reads them.
         let drop = HOP_BY_HOP.contains(&name.as_str())
-            || name.as_str().starts_with("x-cognate-")
+            || name.as_str().starts_with("x-cognate-bridge-")
+            || name.as_str().starts_with("x-cognate-replay-")
             || connection.iter().any(|listed| listed == name.as_str());
         if !drop {
             parts.headers.append(name.clone(), value.clone());

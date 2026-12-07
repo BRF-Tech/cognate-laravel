@@ -5042,6 +5042,39 @@ mod cognate_tests {
     /// src/route_check.rs's own test carries a copy of the shared connector vectors' signing parts
     /// (an app can't read Phrust's fixtures): it must equal php/tests/fixtures/connector-vectors.json.
     #[test]
+    fn the_replay_shims_header_lists_are_the_shared_vectors() {
+        let template = include_str!("../../templates/laravel-rust-0.1/replay.rs");
+        let list = |name: &str| -> Vec<String> {
+            let start = template
+                .find(&format!("const {name}: &[&str] = &["))
+                .unwrap_or_else(|| panic!("no {name}"));
+            let rest = &template[start..];
+            let end = rest.find("];").unwrap();
+            rest[..end]
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .map(str::to_owned)
+                .collect()
+        };
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../php/tests/fixtures/connector-vectors.json"
+        );
+        let shared: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for (name, family) in [("REPLAY_HEADERS", "replay"), ("BRIDGE_HEADERS", "bridge")] {
+            let expected: Vec<String> = shared["headers"][family]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_ascii_lowercase())
+                .collect();
+            assert_eq!(list(name), expected, "{name}");
+        }
+    }
+
+    #[test]
     fn the_route_checks_copy_of_the_shared_vectors_is_current() {
         let template = include_str!("../../templates/laravel-rust-0.1/route_check.rs");
         let copy = template

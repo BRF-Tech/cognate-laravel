@@ -23,6 +23,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BRIDGE_FILE = "php/tests/fixtures/bridge-vectors.json"
 CONNECTOR_FILE = "php/tests/fixtures/connector-vectors.json"
 
+# The project's HTTP headers by who sends them. A replay guard (the generated apps' shims, the
+# connector's replay intake, PHP's ActAs) acts on the replay and the bridge headers only, never
+# on the connector's own: every suite checks its list against these.
+HEADERS = {
+    "replay": ["X-Cognate-Replay-Config", "X-Cognate-Replay-Now", "X-Cognate-Replay-Http-Fakes", "X-Cognate-Replay-Act-As", "X-Cognate-Replay-Acting-As", "X-Cognate-Replay-Reconnect", "X-Cognate-Replay-Token", "X-Cognate-Replay-Diff-Error", "X-Cognate-Replay-Debug"],
+    "bridge": ["X-Cognate-Bridge-Signature", "X-Cognate-Bridge-Nonce", "X-Cognate-Bridge-Timestamp", "X-Cognate-Bridge-Forward", "X-Cognate-Bridge-Download", "X-Cognate-Bridge-Schema", "X-Cognate-Bridge-Callback-Id"],
+    "connector": ["X-Cognate-Route", "X-Cognate-Nonce", "X-Cognate-Replayable", "X-Cognate-Directive", "X-Cognate-Directive-Signature", "X-Cognate-Served-By"],
+}
+
 # Public test values, never real keys: APP_KEY is the bytes 0x00..0x1f, the previous key the bytes
 # 0x20..0x3f.
 APP_KEY = "base64:" + base64.b64encode(bytes(range(0x00, 0x20))).decode()
@@ -446,9 +455,10 @@ def connector():
     ]
 
     document = {
-        "description": "The connector's shared test vectors (docs/connector.md). `signing`: the routing table's and the directives' signatures, computed with an implementation independent of the three suites. `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks last) and requests; `route` is the route Laravel 13's router matches (null: none, 404 or 405; absent: PHP refuses the request or reads it in a way no table can, so only the connector's answer is given), checked by the PHP suite against Laravel's router (also as a route:cache collection); `compiled` is what the table compiler writes for a route, checked by the Rust suite; `connector` is the connector's decision with every route owned by the generated app (a route ID, or php:<fallback>), checked by the Go suite. A route marked `shared` has a method, domain and URI another route has: the compiler marks both approximate.",
+        "description": "The connector's shared test vectors (docs/connector.md). `signing`: the routing table's and the directives' signatures, computed with an implementation independent of the three suites. `matching`: PHP routes as php-facts lists them (router order, domain routes first, fallbacks last) and requests; `route` is the route Laravel 13's router matches (null: none, 404 or 405; absent: PHP refuses the request or reads it in a way no table can, so only the connector's answer is given), checked by the PHP suite against Laravel's router (also as a route:cache collection); `compiled` is what the table compiler writes for a route, checked by the Rust suite; `connector` is the connector's decision with every route owned by the generated app (a route ID, or php:<fallback>), checked by the Go suite. A route marked `shared` has a method, domain and URI another route has: the compiler marks both approximate. `headers`: the project's HTTP headers by family, `replay` (the differential test's harness), `bridge` (the bridge's signing and transport) and `connector` (the connector's own); a replay guard acts on the first two only, checked by every suite.",
         "signing": signing,
         "matching": {"routes": routes, "requests": requests},
+        "headers": HEADERS,
     }
     return json.dumps(document, ensure_ascii=False, indent=4) + "\n"
 

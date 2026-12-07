@@ -24,9 +24,10 @@ use Throwable;
  *  - `X-Cognate-Replay-Token` must carry the token of this copy's `.cognate-diff-replay` marker.
  *
  * DiffServiceProvider registers this middleware only in a replay copy (see ReplayGuard for
- * the process checks); here every request that carries any `X-Cognate-*` header must also pass
+ * the process checks); here every request that carries a replay or bridge header
+ * (ReplayGuard::REPLAY_HEADERS, BRIDGE_HEADERS; never the connector's own) must also pass
  * the request checks (loopback peer, no forwarding header, the token), or it is answered 403
- * with `X-Cognate-Replay-Diff-Error` and never reaches the app. The `X-Cognate-*` headers are removed
+ * with `X-Cognate-Replay-Diff-Error` and never reaches the app. Those headers are removed
  * before the app sees the request.
  */
 final class ActAs
@@ -49,7 +50,7 @@ final class ActAs
     {
         $ours = [];
         foreach (array_keys($request->headers->all()) as $name) {
-            if (str_starts_with(strtolower((string) $name), 'x-cognate-')) {
+            if (ReplayGuard::isReplayHeader((string) $name)) {
                 $ours[] = strtolower((string) $name);
             }
         }
@@ -117,7 +118,7 @@ final class ActAs
     }
 
     /**
-     * A request to the bridge's own endpoints (`/_cognate-bridge/call`, ...): its `X-Cognate-*` headers
+     * A request to the bridge's own endpoints (`/_cognate-bridge/call`, ...): its replay and bridge headers
      * are the bridge's signature, which the bridge checks itself. A forwarded request never gets
      * here as one: ForwardedRequests runs first and hands on the browser's request, with the
      * replay headers the Rust app signed into its envelope.

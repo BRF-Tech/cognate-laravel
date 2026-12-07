@@ -27,6 +27,25 @@ const (
 	maxReplayText = 262144
 )
 
+// ReplayHeaders and BridgeHeaders are the replay headers the harness sends and the bridge's own:
+// only a request that carries one of them is a replay request. The connector's own headers
+// aren't among them. The shared vectors (`headers`) pin both lists.
+var (
+	ReplayHeaders = []string{"X-Cognate-Replay-Config", "X-Cognate-Replay-Now", "X-Cognate-Replay-Http-Fakes", "X-Cognate-Replay-Act-As", "X-Cognate-Replay-Acting-As", "X-Cognate-Replay-Reconnect", "X-Cognate-Replay-Token", "X-Cognate-Replay-Diff-Error", "X-Cognate-Replay-Debug"}
+	BridgeHeaders = []string{"X-Cognate-Bridge-Signature", "X-Cognate-Bridge-Nonce", "X-Cognate-Bridge-Timestamp", "X-Cognate-Bridge-Forward", "X-Cognate-Bridge-Download", "X-Cognate-Bridge-Schema", "X-Cognate-Bridge-Callback-Id"}
+)
+
+// replayHeader reports whether a header name is a replay or a bridge header.
+func replayHeader(name string) bool {
+	for _, known := range append(ReplayHeaders[:len(ReplayHeaders):len(ReplayHeaders)], BridgeHeaders...) {
+		if strings.EqualFold(name, known) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // forwardingHeaders say a proxy stands between the client and the app (the replay shims'
 // ReplayGuard::FORWARDING_HEADERS).
 var forwardingHeaders = []string{
@@ -75,13 +94,13 @@ func loadReplay(marker, appEnv string) (*replayIntake, error) {
 	return &replayIntake{token: content.Token}, nil
 }
 
-// take checks a request's replay headers and removes them: no X-Cognate-* header at all is no
-// replay; otherwise the peer must be loopback, with no forwarding header and the marker's token.
+// take checks a request's replay headers and removes them: no replay or bridge header at all is
+// no replay; otherwise the peer must be loopback, with no forwarding header and the marker's token.
 // The error is the refusal's reason (403 with X-Cognate-Replay-Diff-Error).
 func (ri *replayIntake) take(r *http.Request, p peer) (*bridge.ForwardReplay, error) {
 	ours := false
 	for name := range r.Header {
-		if strings.HasPrefix(strings.ToLower(name), "x-cognate-") {
+		if replayHeader(name) {
 			ours = true
 		}
 	}

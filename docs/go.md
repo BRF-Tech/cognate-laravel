@@ -174,7 +174,7 @@ Recommended, small; without it Phgo's tests restate the documented vectors.
 ### Not needed
 
 - **The differential harness**: a candidate is a URL, so `cargo cognate diff` judges a Go app as it
-  is. The replay shim's contract (`X-Cognate-*`) is implemented by the generated Go app.
+  is. The replay shim's contract (`X-Cognate-Replay-*`) is implemented by the generated Go app.
 - **The bridge's PHP package and protocol**: used as they are; the Go client speaks
   `cognate.bridge/1` and reads the same `COGNATE_BRIDGE_*` variables.
 

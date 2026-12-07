@@ -21,7 +21,8 @@ namespace Cognate\Diff;
  *     Workspace never copies these markers from a source tree, so a checkout of the user's
  *     app never has a valid one.
  *
- * Request (checked for every request that carries an `X-Cognate-*` header; a failure answers
+ * Request (checked for every request that carries a replay or bridge header, REPLAY_HEADERS and
+ * BRIDGE_HEADERS; a failure answers
  * 403 with `X-Cognate-Replay-Diff-Error`, nothing reaches the app):
  *  4. the TCP peer (REMOTE_ADDR, never the proxy-aware client IP) is a loopback address;
  *  5. no forwarding header is present (a reverse proxy on the same host makes every peer
@@ -80,6 +81,41 @@ final class ReplayGuard
     public const MAX_HTTP_FAKES = 100;
 
     public const ERROR_HEADER = 'X-Cognate-Replay-Diff-Error';
+
+    /**
+     * The replay headers the harness sends and the bridge's own, lowercased: only a request that
+     * carries one of them is a replay request. The connector's headers (X-Cognate-Route,
+     * X-Cognate-Nonce, ...) aren't among them. The shared vectors (`headers`) pin both lists.
+     */
+    public const REPLAY_HEADERS = [
+        'x-cognate-replay-config',
+        'x-cognate-replay-now',
+        'x-cognate-replay-http-fakes',
+        'x-cognate-replay-act-as',
+        'x-cognate-replay-acting-as',
+        'x-cognate-replay-reconnect',
+        'x-cognate-replay-token',
+        'x-cognate-replay-diff-error',
+        'x-cognate-replay-debug',
+    ];
+
+    public const BRIDGE_HEADERS = [
+        'x-cognate-bridge-signature',
+        'x-cognate-bridge-nonce',
+        'x-cognate-bridge-timestamp',
+        'x-cognate-bridge-forward',
+        'x-cognate-bridge-download',
+        'x-cognate-bridge-schema',
+        'x-cognate-bridge-callback-id',
+    ];
+
+    /** Whether a header name is a replay or a bridge header. */
+    public static function isReplayHeader(string $name): bool
+    {
+        $name = strtolower($name);
+
+        return in_array($name, self::REPLAY_HEADERS, true) || in_array($name, self::BRIDGE_HEADERS, true);
+    }
 
     /** Headers that mean a proxy forwarded the request: a loopback peer is then not the client. */
     public const FORWARDING_HEADERS = [
@@ -179,7 +215,7 @@ final class ReplayGuard
     }
 
     /**
-     * Request-level check, for a request that carries an `X-Cognate-*` header. Null when allowed.
+     * Request-level check, for a request that carries a replay or bridge header. Null when allowed.
      *
      * @param array<string, mixed> $server the request's server variables
      * @param array<string, mixed> $headers header names in lower case

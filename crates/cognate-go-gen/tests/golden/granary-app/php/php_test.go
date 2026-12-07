@@ -1304,3 +1304,18 @@ func TestMatchRunsTheRouteCheckOnTheRouteItMatched(t *testing.T) {
 		t.Errorf("a route check no route set up: %d, want 409", res.Status)
 	}
 }
+
+// TestOnlyTheReplayAndBridgeHeadersMakeAReplayRequest: the connector's headers reach the route
+// check; every replay and bridge header is the replay shim's.
+func TestOnlyTheReplayAndBridgeHeadersMakeAReplayRequest(t *testing.T) {
+	for _, name := range []string{"X-Cognate-Route", "X-Cognate-Nonce", "X-Cognate-Replayable", "X-Cognate-Directive", "X-Cognate-Directive-Signature", "X-Cognate-Served-By"} {
+		if replayHeader(name) {
+			t.Errorf("%s is taken for a replay header", name)
+		}
+	}
+	for _, name := range append(append([]string{}, replayHeaders...), bridgeHeaders...) {
+		if !replayHeader(name) || !replayHeader(strings.ToUpper(name)) {
+			t.Errorf("%s isn't taken for one", name)
+		}
+	}
+}

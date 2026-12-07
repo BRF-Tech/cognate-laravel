@@ -99,6 +99,7 @@ func TestForwardKeepsEverySetCookieAndStripsTheSignature(t *testing.T) {
 		header.Set("Connection", "X-Hop")
 		header.Set("X-Hop", "1")
 		header.Set("Content-Type", "text/html; charset=UTF-8")
+		header.Set("X-Cognate-Directive", "for-the-connector")
 		s.signForward(w, nonce, http.StatusFound)
 	}
 
@@ -113,6 +114,9 @@ func TestForwardKeepsEverySetCookieAndStripsTheSignature(t *testing.T) {
 	}
 	if cookies := answer.Header.Values("Set-Cookie"); len(cookies) != 3 || cookies[1] != "php_session=b%3D%3D; path=/; httponly; samesite=lax" {
 		t.Errorf("Set-Cookie %q", cookies)
+	}
+	if answer.Header.Get("X-Cognate-Directive") != "for-the-connector" {
+		t.Errorf("the connector's directive was dropped: %v", answer.Header)
 	}
 	for _, gone := range []string{HeaderSignature, "X-Cognate-Replay-Debug", "X-Hop", "Connection"} {
 		if answer.Header.Get(gone) != "" {
@@ -409,5 +413,31 @@ func TestTheTargetIsTheBrowsers(t *testing.T) {
 	request.RequestURI = "*"
 	if _, err := targetOf(request); !isRefused(err, 400) {
 		t.Errorf("*: %v", err)
+	}
+}
+
+// TestForwardDropsTheConnectorsHeaders: a forward to PHP never carries the connector's headers,
+// and its signature still verifies there (the stand-in answers only a signed request).
+func TestForwardDropsTheConnectorsHeaders(t *testing.T) {
+	s := newStandin(t, false)
+	client := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/admin"} })
+	connector := []string{"X-Cognate-Route", "X-Cognate-Nonce", "X-Cognate-Replayable", "X-Cognate-Directive", "X-Cognate-Directive-Signature", "X-Cognate-Served-By"}
+	request := browser("GET", "/admin/users", nil)
+	for _, name := range connector {
+		request.Header.Set(name, "x")
+	}
+	answer, err := client.Forward(context.Background(), request, visitor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(answer.Body)
+	answer.Body.Close()
+	if answer.Status != 200 || string(body) != "forwarded" {
+		t.Fatalf("%d %s", answer.Status, body)
+	}
+	for _, name := range connector {
+		if s.seen()[0].Header.Get(name) != "" {
+			t.Errorf("%s reached PHP", name)
+		}
 	}
 }

@@ -11,7 +11,8 @@
 //!    64-hex-digit `token`, `app` (this directory's real path) and `workspace` (a directory that
 //!    contains it and holds `.cognate-diff-workdir`).
 //!
-//! Then a request that carries any `X-Cognate-*` header must come from a loopback peer (the TCP
+//! Then a request that carries a replay or bridge header (`X-Cognate-Replay-*`, `X-Cognate-Bridge-*`;
+//! never the connector's own) must come from a loopback peer (the TCP
 //! peer, never a header), carry no forwarding header, and carry the marker's token in
 //! `X-Cognate-Replay-Token` (compared in constant time), or it is answered `403` with
 //! `X-Cognate-Replay-Diff-Error` and never reaches the app. The headers are removed before the app sees
@@ -58,6 +59,35 @@ const HTTP_FAKES: &str = "x-cognate-replay-http-fakes";
 const TOKEN: &str = "x-cognate-replay-token";
 const ERROR: &str = "x-cognate-replay-diff-error";
 const MARKER: &str = ".cognate-diff-replay";
+/// The replay headers the harness sends and the bridge's own: a request that carries one of them
+/// is a replay request, checked below, and they are removed before the app sees it. The
+/// connector's headers (`x-cognate-route`, `x-cognate-nonce`, ...) aren't among them: they reach the
+/// route check. Phrust's shared vectors (`headers`) pin both lists.
+const REPLAY_HEADERS: &[&str] = &[
+    "x-cognate-replay-config",
+    "x-cognate-replay-now",
+    "x-cognate-replay-http-fakes",
+    "x-cognate-replay-act-as",
+    "x-cognate-replay-acting-as",
+    "x-cognate-replay-reconnect",
+    "x-cognate-replay-token",
+    "x-cognate-replay-diff-error",
+    "x-cognate-replay-debug",
+];
+const BRIDGE_HEADERS: &[&str] = &[
+    "x-cognate-bridge-signature",
+    "x-cognate-bridge-nonce",
+    "x-cognate-bridge-timestamp",
+    "x-cognate-bridge-forward",
+    "x-cognate-bridge-download",
+    "x-cognate-bridge-schema",
+    "x-cognate-bridge-callback-id",
+];
+
+/// Whether a (lowercase) header name is a replay or a bridge header.
+fn replay_header(name: &str) -> bool {
+    REPLAY_HEADERS.contains(&name) || BRIDGE_HEADERS.contains(&name)
+}
 const WORKDIR_MARKER: &str = ".cognate-diff-workdir";
 
 /// The headers that say a proxy stands between the client and the app (PHP's
@@ -469,13 +499,13 @@ struct Replay {
     config_raw: Option<String>,
     reconnect: bool,
     token: String,
-    /// The `X-Cognate-*` headers to remove before the app sees the request.
+    /// The replay and bridge headers to remove before the app sees the request.
     ours: Vec<String>,
 }
 
 /// The replay checks, given the marker's token (`None`: not a replay copy). `Ok(None)`: the
-/// request goes on untouched (no replay copy, or no `X-Cognate-*` header); outside a replay copy
-/// every `X-Cognate-*` header, `X-Cognate-Replay-Now` included, is ignored. `Err`: refused.
+/// request goes on untouched (no replay copy, or no replay or bridge header); outside a replay copy
+/// every replay header, `X-Cognate-Replay-Now` included, is ignored. `Err`: refused.
 fn check(
     expected: Option<&str>,
     peer: Option<IpAddr>,
@@ -487,7 +517,7 @@ fn check(
     let ours: Vec<String> = headers
         .keys()
         .map(|name| name.as_str().to_owned())
-        .filter(|name| name.starts_with("x-cognate-"))
+        .filter(|name| replay_header(name))
         .collect();
     if ours.is_empty() {
         return Ok(None);
@@ -774,8 +804,31 @@ mod gate_tests {
         assert!(check(Some(TOKEN_VALUE), local(), &not_a_list).is_err());
         let not_base64 = headers(&[(TOKEN, TOKEN_VALUE), (HTTP_FAKES, "not base64!")]);
         assert!(check(Some(TOKEN_VALUE), local(), &not_base64).is_err());
-        // Outside a replay copy the header is ignored like every `X-Cognate-*` header.
+        // Outside a replay copy the header is ignored like every replay header.
         assert_eq!(check(None, local(), &h), Ok(None));
         assert!(!is_replay_copy());
+    }
+
+    /// Only the replay and the bridge headers make a request a replay request: a connector
+    /// header goes on untouched (here from a non-loopback peer, which a replay request isn't
+    /// allowed to be), each replay or bridge header is checked (and refused from there).
+    #[test]
+    fn only_the_replay_and_bridge_headers_make_a_replay_request() {
+        let peer = Some(IpAddr::from([10, 0, 0, 9]));
+        for name in [
+            "x-cognate-route",
+            "x-cognate-nonce",
+            "x-cognate-replayable",
+            "x-cognate-directive",
+            "x-cognate-directive-signature",
+            "x-cognate-served-by",
+        ] {
+            let h = headers(&[(name, "x")]);
+            assert!(matches!(check(Some(TOKEN_VALUE), peer, &h), Ok(None)), "{name}");
+        }
+        for name in REPLAY_HEADERS.iter().chain(BRIDGE_HEADERS).copied() {
+            let h = headers(&[(name, "x")]);
+            assert!(check(Some(TOKEN_VALUE), peer, &h).is_err(), "{name}");
+        }
     }
 }

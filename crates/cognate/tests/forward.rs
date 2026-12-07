@@ -93,6 +93,7 @@ impl Server {
                     .header("connection", "x-hop")
                     .header("x-hop", "1")
                     .header("location", "https://app.example.com/panel/next")
+                    .header("x-cognate-directive", "for-the-connector")
                     .header(protocol::HEADER_SIGNATURE, sign(201))
                     .body(full(
                         json!({
@@ -223,6 +224,7 @@ async fn forwarded_requests_carry_a_signed_envelope_and_come_back_whole() {
     assert_eq!(cookies.len(), 2, "every Set-Cookie comes back");
     assert_eq!(headers["location"], "https://app.example.com/panel/next");
     assert!(headers.get(protocol::HEADER_SIGNATURE).is_none());
+    assert_eq!(headers["x-cognate-directive"], "for-the-connector");
     assert!(headers.get("x-hop").is_none() && headers.get("connection").is_none());
 
     let echoed: Value = serde_json::from_slice(&body).unwrap();
@@ -422,4 +424,38 @@ async fn a_diff_replay_travels_in_the_signed_envelope_only_when_set() {
     let (_, _, echoed) = text(bridge.forward(plain).await.unwrap()).await;
     let echoed: Value = serde_json::from_slice(&echoed).unwrap();
     assert!(echoed["envelope"].get("replay").is_none());
+}
+
+/// The connector's headers never reach PHP on a forward (the bridge drops every `x-cognate-*`
+/// header of the browser's request and sends only its own), and the request still verifies there.
+#[tokio::test]
+async fn the_connectors_headers_are_dropped_on_a_forward() {
+    let (_, url) = server().await;
+    let bridge = bridge(&url);
+    let connector = [
+        "x-cognate-route",
+        "x-cognate-nonce",
+        "x-cognate-replayable",
+        "x-cognate-directive",
+        "x-cognate-directive-signature",
+        "x-cognate-served-by",
+    ];
+    let mut builder = request("POST", "/panel/echo");
+    for name in connector {
+        builder = builder.header(name, "x");
+    }
+    let (status, _, body) = text(bridge.forward(send(builder, body(b"hi"))).await.unwrap()).await;
+    // 201: the stand-in verified the signature.
+    assert_eq!(status, 201);
+    let echoed: Value = serde_json::from_slice(&body).unwrap();
+    let sent: Vec<&str> = echoed["headers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|name| name.as_str().unwrap())
+        .collect();
+    assert!(
+        !sent.iter().any(|name| connector.contains(name)),
+        "{sent:?}"
+    );
 }
