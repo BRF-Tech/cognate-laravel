@@ -24,16 +24,16 @@
 
 use std::path::PathBuf;
 
+use cognate::{
+    BridgeConfig, Callback, Callbacks, DispatchOptions, ForwardContexts, PhpBridge,
+    PhpBridgeServiceProvider, PhpUser,
+};
 use laravel::container::Inject;
 use laravel::db::{self, col};
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::Json;
 use laravel::routing::{Params, Router};
 use laravel::validation::Valid;
-use cognate::{
-    BridgeConfig, Callback, Callbacks, DispatchOptions, ForwardContexts, PhpBridge,
-    PhpBridgeServiceProvider, PhpUser,
-};
 use serde::Serialize;
 use serde_json::{Value, json};
 
