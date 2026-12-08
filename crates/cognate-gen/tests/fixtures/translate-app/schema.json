@@ -23,6 +23,7 @@
         {"name": "email", "type": "varchar", "nullable": false},
         {"name": "password", "type": "varchar", "nullable": false},
         {"name": "remember_token", "type": "varchar", "nullable": true},
+        {"name": "note", "type": "varchar", "nullable": true},
         {"name": "created_at", "type": "datetime", "nullable": true},
         {"name": "updated_at", "type": "datetime", "nullable": true}
       ],

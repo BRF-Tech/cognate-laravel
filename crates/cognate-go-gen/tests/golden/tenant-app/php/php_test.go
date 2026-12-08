@@ -6,9 +6,11 @@ package php
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -1744,5 +1747,147 @@ func TestAddingIsTheColumnPlusTheAmount(t *testing.T) {
 	}
 	if got := Adding("votes", int64(1)).SQL; got != `"votes" + ?` {
 		t.Errorf("SQL %q", got)
+	}
+}
+
+// The `encrypted` and `hashed` casts against what PHP wrote: compat/fixtures/php/encryption.json's
+// AES-256-CBC encryptString payloads and hashing.json's hashes (Laravel 13.45, PHP 8.4), with the
+// compatibility kit's keys (compat/keys.json: public, test-only, never an app's). Laravel Go's own
+// payloads and hashes PHP reads in the kit (compat/fixtures/go/*).
+const (
+	castsTestKey         = "base64:fJc24QRiVhWm492QXpl81piibYLM9nZ5gI3EtEYYwVg="
+	castsTestPreviousKey = "base64:1c3oEnFWJ0P2m4Lv/onJVxKb1fzYWXJhA9eQb3uEM7U="
+)
+
+var encryptedCastCases = []struct{ name, key, plaintext, payload string }{
+	{`aes-256-cbc/ascii`, `current`, `Hello from Laravel`, `eyJpdiI6InhIVFFZN21VWkdJTDIxNXhvZGRaSWc9PSIsInZhbHVlIjoidkt2UldkbitJTG1qODlLQjY1d2M3b3E5WUtGY0ZNNmJEa2QzeU81aS8yMD0iLCJtYWMiOiIwNzhjMDE0YTQyMWIzNzIyMWFkNTc3MGU5MTU5ZmViYjM3NTMwY2IzYzY0NDYwZmIxNDQxN2E3Zjg0Njg2NTFmIiwidGFnIjoiIn0=`},
+	{`aes-256-cbc/utf8`, `current`, `Türkçe: ğüşıöç İĞÜŞÖÇ, emoji 🚀`, `eyJpdiI6InVreEd3d0VBdjhLT3o4MUtyM1ZIU1E9PSIsInZhbHVlIjoicHJLVTRCY2JqWlZHMUdMcldaOHdmZS9nWE0yenpuYzVRMzhwcmw0TkM1amI2d3J0L0dTWnhEN0hxTjBmVGZRWSIsIm1hYyI6IjY2NWNlOWVjZjA5MzBkMDFkZjY4NjllMzk5NDFiNmEzYzM1OGNjZWIzNzRmMjJjNjhmYzU2OTk1MzVkODJhNzUiLCJ0YWciOiIifQ==`},
+	{`aes-256-cbc/empty`, `current`, ``, `eyJpdiI6ImhuTkFLV0dNT1p6MzVKM00vR0VxNFE9PSIsInZhbHVlIjoibnhpOVZ4VzVqcnBZNk9sRXlqRGcwdz09IiwibWFjIjoiZmE2OGMzZjM2NDMzZmEyODQ1NTI4NDFjYWYxZDdiN2Q1M2E5NTg0NzAxMDljMTU1Yjk2MGZlYjA0NTNkMDU3NyIsInRhZyI6IiJ9`},
+	{`aes-256-cbc/json-like`, `current`, `{"a":"b/c","d":[1,2]}`, `eyJpdiI6IlUzblY1V3RHdFRYNFBZR3pyQ0ZIMEE9PSIsInZhbHVlIjoidGpLMjJPZVR3eUhCQnNpc2dJa1hWcGtwbDg5QUVnY3dXVzZsdlc0RjlNUT0iLCJtYWMiOiIzODY2Y2Q2MmRkMzExYmM1ZTQ1MjkyMDc2MTEwMTJkOTdkMTI2Y2JjZjNhYmM0NjlmMTFlM2E5NTU5MDRlNzgwIiwidGFnIjoiIn0=`},
+	{`aes-256-cbc/rotated`, `previous`, `encrypted before the key rotation`, `eyJpdiI6IkVHZVg5MmVORG1QUzhUcUZYUGJBZUE9PSIsInZhbHVlIjoiZmZYQXZjcFJENkdJVmx0czUxMXFEUk91eHhpL0hmSFhJZ3E4KytLR2Rhb01qY2VSZldEeFRFNjUxcnN4R2ROYiIsIm1hYyI6IjRjNTBmNDUxNTQ3ZjNmMzkzZWE5ODU4OTYyZDU3OTMzMDE3ZTMxZmRlOTVhYzc0MGFmNWM0OTRjMWE1Yjg2NmQiLCJ0YWciOiIifQ==`},
+}
+var hashedCastCases = []struct{ name, algorithm, password, hash string }{
+	{`bcrypt-12`, `bcrypt`, `correct horse battery staple`, `$2y$12$LnYClrxx9hsB2v7UkQ0XFOO3YJUyRdUyrnIXdxAQXADihfC351hv.`},
+	{`bcrypt-12-unicode`, `bcrypt`, `Türkçe parola ğüşıöç`, `$2y$12$y3wh4IOgNz/eiPbFDhJPfOYbdkWiG0cXh5oyOpO/sokFah7.WfmEm`},
+	{`bcrypt-10`, `bcrypt`, `correct horse battery staple`, `$2y$10$wJcZAbyzooE31BWw3.I7AO1aQW/4ZNfk/PTuNnatyXxgcF3Um2522`},
+	{`argon2i`, `argon2i`, `correct horse battery staple`, `$argon2i$v=19$m=1024,t=2,p=2$a215d21SS0I3d0kyVmY1VA$JLW84RhcHOH2udODliMQQqRuWKiZ7h36stOo4T2eSNI`},
+	{`argon2id`, `argon2id`, `correct horse battery staple`, `$argon2id$v=19$m=1024,t=2,p=2$blcyc1BTSEIybVducEFHSQ$KsQu6/WSoe3EmjC0+v3A/G2FSXL1pu6yPRKgS2e1Ghs`},
+}
+
+// castsEncrypter is an app's encrypter with the kit's keys (APP_KEY, APP_PREVIOUS_KEYS), as
+// crypt.From gives Encrypt and Decrypt; castsHasher is BCRYPT_ROUNDS 12's, as hash.From gives
+// HashedCast.
+func castsEncrypter(t *testing.T) *crypt.Encrypter {
+	t.Helper()
+	e, err := crypt.New(castsTestKey, crypt.AES256CBC, castsTestPreviousKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return e
+}
+
+var castsHasher = hash.Hasher{Rounds: 12}
+
+// failsClosed reports whether err is the generated code's 501 (NotTranslatedHere).
+func failsClosed(err error) bool {
+	var e *Exception
+
+	return errors.As(err, &e) && slices.Contains(e.Classes, NotTranslatedClass)
+}
+
+func TestTheEncryptedCastReadsPHPsPayloadsAndItsOwn(t *testing.T) {
+	e := castsEncrypter(t)
+	for _, c := range encryptedCastCases {
+		got, err := decryptWith(e, c.payload)
+		if err != nil || got != c.plaintext {
+			t.Errorf("%s (%s key): %q, %v; want %q", c.name, c.key, got, err, c.plaintext)
+		}
+		payload := e.EncryptString(c.plaintext)
+		if payload == c.payload {
+			t.Errorf("%s: the same payload twice: no fresh IV", c.name)
+		}
+		if back, err := decryptWith(e, payload); err != nil || back != c.plaintext {
+			t.Errorf("%s: round trip %q, %v", c.name, back, err)
+		}
+	}
+	ctx := context.Background()
+	if got, err := DecryptOpt(ctx, nil); got != nil || err != nil {
+		t.Errorf("DecryptOpt(nil) = %v, %v", got, err)
+	}
+	if got, err := EncryptOpt(ctx, nil); got != nil || err != nil {
+		t.Errorf("EncryptOpt(nil) = %v, %v", got, err)
+	}
+	// A payload it can't open fails closed, not with a message PHP may word differently.
+	tampered := encryptedCastCases[0].payload[:40] + "x" + encryptedCastCases[0].payload[41:]
+	if _, err := decryptWith(e, tampered); !failsClosed(err) {
+		t.Errorf("a tampered payload: %v, want the 501", err)
+	}
+}
+
+func TestTheHashedCastKeepsWhatPHPHashedAndHashesTheRest(t *testing.T) {
+	runtime := func(err error, message string) bool {
+		var e *Exception
+
+		return errors.As(err, &e) && e.Message == message && slices.Contains(e.Classes, "RuntimeException")
+	}
+	for _, c := range hashedCastCases {
+		got, err := hashedCast(castsHasher, c.hash)
+		switch {
+		case c.algorithm == "bcrypt":
+			// A bcrypt hash at cost 12 or less: kept, and Laravel Go checks PHP's hash.
+			if err != nil || got != c.hash {
+				t.Errorf("%s: %q, %v; want it kept", c.name, got, err)
+			}
+			if !hash.Check(c.password, c.hash) {
+				t.Errorf("%s: hash.Check of PHP's hash failed", c.name)
+			}
+		default:
+			// Argon2: hashed, but not with the bcrypt hasher's configuration.
+			if !runtime(err, "Could not verify the hashed value's configuration.") {
+				t.Errorf("%s: %q, %v; want the RuntimeException", c.name, got, err)
+			}
+		}
+	}
+	over := "$2y$13$" + hashedCastCases[0].hash[7:]
+	if _, err := hashedCast(castsHasher, over); !runtime(err, "Could not verify the hashed value's configuration.") {
+		t.Errorf("a cost above BCRYPT_ROUNDS: %v", err)
+	}
+	plain := hashedCastCases[0].password
+	got, err := hashedCast(castsHasher, plain)
+	if err != nil || !strings.HasPrefix(got, "$2y$12$") || len(got) != 60 || !hash.Check(plain, got) {
+		t.Errorf("plain text: %q, %v; want a $2y$12$ hash of it", got, err)
+	}
+	if _, err := hashedCast(castsHasher, "a\x00b"); !runtime(err, "Bcrypt hashing not supported.") {
+		t.Errorf("a NUL byte: %v", err)
+	}
+	if _, err := hashedCast(castsHasher, strings.Repeat("a", 73)); !failsClosed(err) {
+		t.Errorf("73 bytes: %v, want the 501", err)
+	}
+	if got, err := HashedCastOpt(context.Background(), nil); got != nil || err != nil {
+		t.Errorf("HashedCastOpt(nil) = %v, %v", got, err)
+	}
+}
+
+func TestPasswordInfoReadsHashesLikePHP(t *testing.T) {
+	bcrypt := hashedCastCases[0].hash
+	for _, c := range []struct {
+		value string
+		algo  string
+		cost  int
+		ok    bool
+	}{
+		{bcrypt, "bcrypt", 12, true},
+		{"$2b$" + bcrypt[4:], "", 0, false},
+		{"$2a$" + bcrypt[4:], "", 0, false},
+		{bcrypt[:59], "", 0, false},
+		{"$argon2id$v=19$m=65536,t=4,p=1$c2FsdA$aGFzaA", "argon2id", -1, true},
+		{"quiet-please", "", 0, false},
+		{"$", "", 0, false},
+	} {
+		algo, cost, ok := PasswordInfo(c.value)
+		if algo != c.algo || cost != c.cost || ok != c.ok {
+			t.Errorf("PasswordInfo(%q) = %q, %d, %v; want %q, %d, %v", c.value, algo, cost, ok, c.algo, c.cost, c.ok)
+		}
 	}
 }

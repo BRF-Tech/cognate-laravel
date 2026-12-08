@@ -401,6 +401,67 @@ fn all_gaps_lists_every_statements_gap_and_changes_no_code() {
     assert!(gained > 0, "no fixture body has a gap after its first");
 }
 
+/// The Go runtime's `encrypted` and `hashed` cast tests (php/php_test.go's encryptedCastCases and
+/// hashedCastCases) read what PHP wrote: each row is the compatibility kit's own
+/// (compat/fixtures/php/encryption.json and hashing.json), so a refreshed kit can't leave a stale
+/// copy behind.
+#[test]
+fn the_go_runtimes_cast_vectors_are_the_kits() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let rows = |from: &str| -> Vec<Vec<String>> {
+        let start = template.find(from).expect(from);
+        let rest = &template[start + from.len()..];
+        rest[..rest.find("\n}").unwrap()]
+            .lines()
+            .map(|l| l.split('`').skip(1).step_by(2).map(str::to_owned).collect())
+            .collect()
+    };
+    let kit = |file: &str| -> serde_json::Value {
+        let path = cognate_dir().join("compat/fixtures/php").join(file);
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let encryption = kit("encryption.json");
+    let encrypted =
+        rows("var encryptedCastCases = []struct{ name, key, plaintext, payload string }{\n");
+    assert!(!encrypted.is_empty());
+    for row in &encrypted {
+        let case = encryption["strings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == row[0].as_str())
+            .unwrap_or_else(|| panic!("{} isn't in the kit", row[0]));
+        let want: Vec<String> = ["name", "key", "plaintext", "payload"]
+            .iter()
+            .map(|k| case[*k].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(
+            row, &want,
+            "copy compat/fixtures/php/encryption.json into php_test.go"
+        );
+    }
+    let hashing = kit("hashing.json");
+    let hashed =
+        rows("var hashedCastCases = []struct{ name, algorithm, password, hash string }{\n");
+    assert!(!hashed.is_empty());
+    for row in &hashed {
+        let case = hashing["hashes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == row[0].as_str())
+            .unwrap_or_else(|| panic!("{} isn't in the kit", row[0]));
+        let want: Vec<String> = ["name", "algorithm", "password", "hash"]
+            .iter()
+            .map(|k| case[*k].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(
+            row, &want,
+            "copy compat/fixtures/php/hashing.json into php_test.go"
+        );
+    }
+}
+
 /// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
 /// (php/tests/fixtures/csrf-rules.json).
 #[test]

@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 56,
+    "units": 60,
     "by_status": {
-      "generated": 51,
-      "partial": 5
+      "generated": 54,
+      "partial": 6
     },
     "by_kind": {
       "command": {
@@ -38,7 +38,7 @@
         "partial": 1
       },
       "handler": {
-        "generated": 17
+        "generated": 19
       },
       "job": {
         "generated": 1
@@ -51,13 +51,14 @@
         "generated": 1
       },
       "model": {
-        "generated": 2
+        "generated": 1,
+        "partial": 1
       },
       "policy": {
         "generated": 1
       },
       "route": {
-        "generated": 20
+        "generated": 22
       },
       "service": {
         "generated": 2
@@ -65,18 +66,18 @@
     }
   },
   "routes": {
-    "total": 20,
-    "registered": 20,
-    "complete": 20,
+    "total": 22,
+    "registered": 22,
+    "complete": 22,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 24,
-    "methods_translated": 22,
-    "expressions_total": 214,
-    "expressions_translated": 202,
+    "methods_total": 26,
+    "methods_translated": 24,
+    "expressions_total": 248,
+    "expressions_translated": 236,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -107,11 +108,22 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\User",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "`note` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/User.php",
+          "evidence": "`note` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        }
+      ],
       "file": "src/models/user.rs",
       "source": "app/Models/User.php",
       "details": {
-        "fields": 7,
+        "fields": 8,
         "relations": 0
       }
     },
@@ -378,6 +390,28 @@
     },
     {
       "kind": "route",
+      "id": "route:POST users/{name}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST users/{name}",
+        "php": "App\\Http\\Controllers\\UserController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST users/{user}/password/{password}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST users/{user}/password/{password}",
+        "php": "App\\Http\\Controllers\\UserController@password"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:PUT exports/{path}",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -442,6 +476,28 @@
       "details": {
         "expressions": 18,
         "expressions_translated": 18
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\UserController@password",
+      "status": "generated",
+      "file": "src/http/handlers/user_controller.rs",
+      "source": "app/Http/Controllers/UserController.php:25",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\UserController@store",
+      "status": "generated",
+      "file": "src/http/handlers/user_controller.rs",
+      "source": "app/Http/Controllers/UserController.php:13",
+      "details": {
+        "expressions": 25,
+        "expressions_translated": 25
       }
     },
     {
@@ -853,6 +909,12 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "encrypted cast",
+      "count": 1,
+      "first": "app/Models/User.php"
     },
     {
       "class": "not_yet",
