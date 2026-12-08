@@ -27,7 +27,7 @@ pub(crate) async fn run(
     cognate_arg_height: String,
     out: &mut crate::console_php::Out<'_>,
 ) -> laravel::Result<u8> {
-    out.line(None, &format!("beds before: {}", (Bed::query().count().await? as i64)));
+    out.line(None, &format!("beds before: {}", i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)));
     let north = { let cognate_f0 = "N-1".to_owned(); let cognate_v0 = "north".to_owned(); let cognate_v1 = 12_i64; let cognate_v2 = true; let (mut cognate_upserted, cognate_created) = match Bed::first_or_create(Bed::code.eq(cognate_f0.clone()), laravel::model::create!(Bed { zone: cognate_v0.clone(), capacity: cognate_v1.clone(), heated: cognate_v2.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if cognate_v0 != cognate_upserted.zone || cognate_v1 != cognate_upserted.capacity || cognate_v2 != cognate_upserted.heated { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Bed::query().filter(Bed::id.eq(cognate_upserted.id)) { zone: cognate_v0.clone(), capacity: cognate_v1.clone(), heated: cognate_v2.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.zone = cognate_v0; cognate_upserted.capacity = cognate_v1; cognate_upserted.heated = cognate_v2; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
     out.line(None, &format!("north bed {} holds {}", north.code.clone(), north.capacity));
     let height = crate::console_php::text_to_int(&cognate_arg_height.clone());
@@ -81,6 +81,6 @@ pub(crate) async fn run(
     out.line(None, &format!("south tallest: {}", match top.clone().map(|m| m.tag) { Some(value) => value, None => "nothing".to_owned() }));
     let best = crate::app_code::bed_tallest_seedling(north.clone()).await?;
     out.line(None, &format!("north tallest: {}", match best.clone().map(|m| m.tag) { Some(value) => value, None => "nothing".to_owned() }));
-    out.line(Some("info"), &format!("seedlings in the north bed: {}", (Seedling::query().filter(Seedling::bed_id.eq(north.id)).count().await? as i64)));
+    out.line(Some("info"), &format!("seedlings in the north bed: {}", i64::try_from(Seedling::query().filter(Seedling::bed_id.eq(north.id)).count().await?).unwrap_or(i64::MAX)));
     Ok(0)
 }

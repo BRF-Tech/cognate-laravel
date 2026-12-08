@@ -23,7 +23,7 @@ pub async fn board(Params(tenant): Params<String>) -> laravel::Result<Response> 
     };
     let (cognate_tenant, cognate_connection) = crate::bridge::tenant(&(found.clone()).id.to_string()).await?;
     return crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
-        return Ok(crate::php::redirect_response(format!("{}?notes={}", laravel::url::to(&format!("/v1/boards/{}", found.id.clone())), (Note::query().count().await? as i64)).to_string(), 302)?);
+        return Ok(crate::php::redirect_response(format!("{}?notes={}", laravel::url::to(&format!("/v1/boards/{}", found.id.clone())), i64::try_from(Note::query().count().await?).unwrap_or(i64::MAX)).to_string(), 302)?);
     })
     .await;
 }

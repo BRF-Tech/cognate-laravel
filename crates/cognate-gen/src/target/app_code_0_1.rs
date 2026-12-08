@@ -1391,7 +1391,9 @@ fn query(q: &AppQuery) -> String {
         QEnd::Get => format!("{s}.get().await?"),
         QEnd::First => format!("{s}.first().await?"),
         QEnd::FirstOrFail => found_or_missing(&format!("{s}.first().await?"), &q.class, false),
-        QEnd::Count => format!("({s}.count().await? as i64)"),
+        // PHP's int from the row count, as a call: it needs no parentheses wherever it stands (a
+        // guard's match arm, an argument), which rustc's `unused_parens` would flag.
+        QEnd::Count => format!("i64::try_from({s}.count().await?).unwrap_or(i64::MAX)"),
         QEnd::Exists => format!("{s}.exists().await?"),
         QEnd::Find(k, fail) => {
             let first = format!("{s}.filter({m}::id.eq({})).first().await?", top(k));
@@ -1403,14 +1405,14 @@ fn query(q: &AppQuery) -> String {
         }
         QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
         // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
-        QEnd::Delete => format!("({s}.delete().await? as i64)"),
+        QEnd::Delete => format!("i64::try_from({s}.delete().await?).unwrap_or(i64::MAX)"),
         QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
         QEnd::Update(sets) => {
             let mut values = "laravel::db::Values::new()".to_owned();
             for (f, v) in sets {
                 let _ = write!(values, ".set({m}::{f}.name(), {})", top(v));
             }
-            format!("({s}.update_values({values}).await? as i64)")
+            format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
         }
         QEnd::GetFields(fields) => {
             let parts: Vec<String> = fields

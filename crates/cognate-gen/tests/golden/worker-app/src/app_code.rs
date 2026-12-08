@@ -14,5 +14,5 @@ use crate::models::*;
 
 /// PHP: `App\Services\OrderStats::countOpen` (app/Services/OrderStats.php:10).
 pub async fn order_stats_count_open() -> laravel::Result<i64> {
-    return Ok(Order::query().filter(Order::status.eq("open".to_owned())).count().await? as i64);
+    return Ok(i64::try_from(Order::query().filter(Order::status.eq("open".to_owned())).count().await?).unwrap_or(i64::MAX));
 }

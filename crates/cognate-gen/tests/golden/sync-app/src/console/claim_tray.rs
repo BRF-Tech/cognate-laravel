@@ -52,6 +52,6 @@ pub(crate) async fn run(
         return Ok(1);
     };
     out.line(Some("info"), &format!("{} took {}", gardener.clone(), label.clone()));
-    out.line(None, &format!("trays still idle: {}", (Tray::query().filter(Tray::state.eq("idle".to_owned())).count().await? as i64)));
+    out.line(None, &format!("trays still idle: {}", i64::try_from(Tray::query().filter(Tray::state.eq("idle".to_owned())).count().await?).unwrap_or(i64::MAX)));
     Ok(0)
 }

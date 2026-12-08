@@ -17,7 +17,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(laravel::view::view("sky", serde_json::json!({ "count": ((Observation::query().count().await? as i64)) })).into_response())
+    Ok(laravel::view::view("sky", serde_json::json!({ "count": (i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@beacon` (app/Http/Controllers/SkyController.php:64).

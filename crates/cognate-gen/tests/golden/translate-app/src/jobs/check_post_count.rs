@@ -23,7 +23,7 @@ pub struct CheckPostCount {
 impl CheckPostCount {
     /// cognate: translated by rules from `handle()`.
     async fn handle(self) -> laravel::Result<()> {
-        let count = Post::query().filter(Post::published.eq(true)).count().await? as i64;
+        let count = i64::try_from(Post::query().filter(Post::published.eq(true)).count().await?).unwrap_or(i64::MAX);
         if count >= self.minimum {
             return Ok(());
         }

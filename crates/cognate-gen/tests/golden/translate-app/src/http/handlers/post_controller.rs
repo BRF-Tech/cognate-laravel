@@ -39,7 +39,7 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn stats() -> laravel::Result<Response> {
-    let count = Post::query().count().await? as i64;
+    let count = i64::try_from(Post::query().count().await?).unwrap_or(i64::MAX);
     let any = Post::query().exists().await?;
     Ok(Json(serde_json::json!({ "count": (count), "any": (any), "label": (if any { "some".to_owned() } else { "none".to_owned() }) })).into_response())
 }

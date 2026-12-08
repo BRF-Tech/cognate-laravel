@@ -18,7 +18,7 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn lookup(request: laravel::http::Request) -> laravel::Result<Response> {
     let number = crate::http::middleware::header(&request, "x-order-number");
-    let count = match number.clone() { Some(cognate_key0) => (Order::query().filter(Order::number.eq(cognate_key0.clone())).count().await? as i64), None => 0_i64 };
+    let count = match number.clone() { Some(cognate_key0) => i64::try_from(Order::query().filter(Order::number.eq(cognate_key0.clone())).count().await?).unwrap_or(i64::MAX), None => 0_i64 };
     let numbers = match number.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::number.eq(cognate_key0.clone())).pluck(Order::number).await?), None => serde_json::json!([]) };
     let order = match number.clone() { Some(cognate_key0) => match Order::query().filter(Order::number.eq(cognate_key0.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) };
     Ok(Json(serde_json::json!({ "count": (count), "numbers": (numbers.clone()), "total": (order.total) })).into_response())
@@ -79,7 +79,7 @@ pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     })
     .await?;
     let issued = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
-        return Ok(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await? as i64);
+        return Ok(i64::try_from(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await?).unwrap_or(i64::MAX));
     })
     .await?;
     crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, Some("billing"), "app/Http/Controllers/OrderController.php:43").await?;

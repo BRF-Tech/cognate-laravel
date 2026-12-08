@@ -36,8 +36,8 @@ pub(crate) async fn run(
         return Ok(1);
     };
     if cognate_arg_fresh {
-        let _ = Visit::query().delete().await? as i64;
-        let _ = Patron::query().delete().await? as i64;
+        let _ = i64::try_from(Visit::query().delete().await?).unwrap_or(i64::MAX);
+        let _ = i64::try_from(Patron::query().delete().await?).unwrap_or(i64::MAX);
         out.line(Some("warning"), "The register was emptied.");
     }
     let librarians = Librarian::query().filter(Librarian::active.eq(true)).get().await?;
