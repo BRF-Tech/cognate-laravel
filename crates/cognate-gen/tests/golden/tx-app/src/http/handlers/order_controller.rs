@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `GET|HEAD api/orders/lookup`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn lookup() -> laravel::Result<Response> {
+pub async fn lookup(request: laravel::http::Request) -> laravel::Result<Response> {
     let number = crate::http::middleware::header(&request, "x-order-number");
     let count = match number.clone() { Some(cognate_key0) => (Order::query().filter(Order::number.eq(cognate_key0.clone())).count().await? as i64), None => 0_i64 };
     let numbers = match number.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::number.eq(cognate_key0.clone())).pluck(Order::number).await?), None => serde_json::json!([]) };
@@ -38,7 +38,7 @@ pub async fn queue() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/orders/token`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn token() -> laravel::Result<Response> {
+pub async fn token(request: laravel::http::Request) -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "token": (crate::http::middleware::bearer_token(&request).is_some()) })).into_response())
 }
 
