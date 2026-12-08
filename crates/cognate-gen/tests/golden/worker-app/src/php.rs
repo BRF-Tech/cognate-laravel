@@ -299,7 +299,7 @@ pub fn json_int(v: Value) -> i64 {
             Some(i) => i,
             None => float_to_int(n.as_f64().unwrap_or(0.0)),
         },
-        Value::String(s) => text_to_int(&s),
+        Value::String(s) => string_to_int(s.as_bytes()),
         Value::Array(a) => i64::from(!a.is_empty()),
         Value::Object(o) => i64::from(!o.is_empty()),
     }
@@ -340,59 +340,6 @@ fn float_to_int(f: f64) -> i64 {
     let m = f.trunc() % 18_446_744_073_709_551_616.0;
     let m = if m < 0.0 { m + 18_446_744_073_709_551_616.0 } else { m };
     (m as u64) as i64
-}
-
-/// PHP 8's `(int)` of text: leading whitespace, then the longest numeric prefix (an integer, or
-/// a float with a fraction or an exponent, which is then truncated); 0 without one.
-fn text_to_int(s: &str) -> i64 {
-    let t = s.trim_start_matches([' ', '\t', '\n', '\r', '\x0B', '\x0C']);
-    let b = t.as_bytes();
-    let mut i = 0;
-    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
-        i += 1;
-    }
-    let digits_start = i;
-    while i < b.len() && b[i].is_ascii_digit() {
-        i += 1;
-    }
-    let mut is_float = false;
-    if i < b.len() && b[i] == b'.' {
-        let mut j = i + 1;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > i + 1 || i > digits_start {
-            is_float = j > i + 1;
-            i = j;
-        }
-    }
-    if i > digits_start && i < b.len() && (b[i] == b'e' || b[i] == b'E') {
-        let mut j = i + 1;
-        if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
-            j += 1;
-        }
-        let e_start = j;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > e_start {
-            is_float = true;
-            i = j;
-        }
-    }
-    let num = &t[..i];
-    if num.is_empty() || num == "+" || num == "-" {
-        return 0;
-    }
-    if is_float {
-        return float_to_int(num.parse::<f64>().unwrap_or(0.0));
-    }
-    // An integer that doesn't fit saturates, as `strtol` does.
-    match num.parse::<i64>() {
-        Ok(n) => n,
-        Err(_) if num.starts_with('-') => i64::MIN,
-        Err(_) => i64::MAX,
-    }
 }
 
 /// `$a + $b` on arrays: `$a`, then the keys of `$b` it doesn't have. Anything but two arrays
@@ -1866,6 +1813,8 @@ mod tests {
 
     #[test]
     fn int_casts_like_php() {
+        // PHP 8.4's (int) of each string: a number that doesn't fit an int saturates to the
+        // nearest end, written as an integer or as a float; an infinite one is 0.
         for (text, want) in [
             ("42", 42),
             ("  42abc", 42),
@@ -1876,7 +1825,34 @@ mod tests {
             ("", 0),
             ("+7", 7),
             (".5", 0),
+            ("9223372036854775807", i64::MAX),
             ("9223372036854775808", i64::MAX),
+            ("-9223372036854775808", i64::MIN),
+            ("-9223372036854775809", i64::MIN),
+            ("99999999999999999999abc", i64::MAX),
+            ("1e19", i64::MAX),
+            ("-1e19", i64::MIN),
+            ("1e30", i64::MAX),
+            ("-1e30", i64::MIN),
+            ("-1e19abc", i64::MIN),
+            ("9.2233720368547758e18", i64::MAX),
+            ("-9.2233720368547758e18", i64::MIN),
+            ("1e1000", 0),
+            ("-1e1000", 0),
+            (" 42 ", 42),
+            ("\t\n 42", 42),
+            ("-0.5", 0),
+            ("12.", 12),
+            ("-12.", -12),
+            ("1.5e3", 1500),
+            (" 1e5abc", 100_000),
+            ("12abc", 12),
+            ("0x1A", 0),
+            ("1_000", 1),
+            ("1e", 1),
+            ("-", 0),
+            (".", 0),
+            ("0000000000000000000001", 1),
         ] {
             assert_eq!(json_int(Value::String(text.into())), want, "{text}");
         }
@@ -1999,11 +1975,120 @@ mod tests {
         assert_eq!(super::input_integer(Some(json!(" 12abc")), 7), 12);
         assert_eq!(super::input_integer(Some(json!("1e3")), 7), 1000);
         assert_eq!(super::input_integer(Some(json!("-4.9")), 7), -4);
+        assert_eq!(super::input_integer(Some(json!("-1e30")), 7), i64::MIN);
+        assert_eq!(super::input_integer(Some(json!("1e30")), 7), i64::MAX);
+        assert_eq!(super::input_integer(Some(json!("12.")), 7), 12);
         assert_eq!(super::input_integer(Some(json!([null])), 7), 1);
         assert_eq!(super::input_integer(Some(json!(2.7)), 7), 2);
         assert_eq!(super::input_integer(Some(json!(true)), 7), 1);
     }
 }
+// ---------------------------------------------------------------------------------------------
+// Numeric strings
+// ---------------------------------------------------------------------------------------------
+
+/// A string's leading number as PHP reads it.
+pub enum Numeric {
+    Int(i64),
+    Float(f64),
+}
+
+/// The blanks PHP allows around a numeric string.
+fn php_blank(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\n' | b'\r' | b'\x0b' | b'\x0c')
+}
+
+/// The leading number of a string as PHP reads it (`_is_numeric_string_ex`,
+/// Zend/zend_operators.c): blanks, a sign, then digits with an optional fraction and exponent
+/// (`"12abc"` is 12, `"1e3"` is 1000.0, `"12."` is 12.0); an integer that doesn't fit an int is
+/// read as a float. With whether the whole string is that number (blanks around it allowed);
+/// `None` without one.
+pub fn numeric_prefix(s: &[u8]) -> Option<(Numeric, bool)> {
+    let mut i = 0;
+    while i < s.len() && php_blank(s[i]) {
+        i += 1;
+    }
+    let start = i;
+    if i < s.len() && (s[i] == b'+' || s[i] == b'-') {
+        i += 1;
+    }
+    let int_start = i;
+    while i < s.len() && s[i].is_ascii_digit() {
+        i += 1;
+    }
+    let mut is_float = false;
+    let int_digits = i - int_start;
+    let mut frac_digits = 0;
+    if i < s.len() && s[i] == b'.' {
+        let mut j = i + 1;
+        while j < s.len() && s[j].is_ascii_digit() {
+            j += 1;
+        }
+        frac_digits = j - i - 1;
+        if int_digits + frac_digits > 0 {
+            is_float = true;
+            i = j;
+        }
+    }
+    if int_digits + frac_digits == 0 {
+        return None;
+    }
+    if i < s.len() && (s[i] == b'e' || s[i] == b'E') {
+        let mut j = i + 1;
+        if j < s.len() && (s[j] == b'+' || s[j] == b'-') {
+            j += 1;
+        }
+        let exp_start = j;
+        while j < s.len() && s[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j > exp_start {
+            is_float = true;
+            i = j;
+        }
+    }
+    let text = std::str::from_utf8(&s[start..i]).ok()?;
+    let mut rest = i;
+    while rest < s.len() && php_blank(s[rest]) {
+        rest += 1;
+    }
+    let whole = rest == s.len();
+    if !is_float && let Ok(n) = text.parse::<i64>() {
+        return Some((Numeric::Int(n), whole));
+    }
+    text.parse::<f64>().ok().map(|f| (Numeric::Float(f), whole))
+}
+
+/// Whether a float fits an int (`ZEND_DOUBLE_FITS_LONG`): -2^63 up to, not including, 2^63.
+pub fn float_fits_int(f: f64) -> bool {
+    (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&f)
+}
+
+/// A float read from a string, as an int (`zend_dval_to_lval_cap`): out of range saturates to
+/// the nearest end, NaN and the infinities are 0. (A float that isn't text wraps instead.)
+pub fn float_to_int_cap(f: f64) -> i64 {
+    if !f.is_finite() {
+        0
+    } else if float_fits_int(f) {
+        f as i64
+    } else if f > 0.0 {
+        i64::MAX
+    } else {
+        i64::MIN
+    }
+}
+
+/// PHP's `(int)` of a string (`zval_get_long`): its leading number, 0 without one; a number
+/// that doesn't fit an int, written as an integer or as a float, saturates
+/// ([`float_to_int_cap`]).
+pub fn string_to_int(s: &[u8]) -> i64 {
+    match numeric_prefix(s) {
+        Some((Numeric::Int(i), _)) => i,
+        Some((Numeric::Float(f), _)) => float_to_int_cap(f),
+        None => 0,
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Float formatting
 // ---------------------------------------------------------------------------------------------

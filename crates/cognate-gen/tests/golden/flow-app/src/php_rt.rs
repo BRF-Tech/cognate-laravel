@@ -622,62 +622,13 @@ pub fn float_to_int(f: f64) -> i64 {
     (m as u64) as i64
 }
 
-/// The leading number of a string, as PHP reads it (`"12abc"` is 12, `"1e3"` is 1000.0).
-/// `(int or float, whole string numeric)`; `None` when there is no leading number.
+/// The leading number of a string, as PHP reads it ([`numeric_prefix`]): `(int or float, whole
+/// string numeric)`; `None` when there is no leading number.
 fn leading_number(s: &[u8]) -> Option<(Value, bool)> {
-    let mut i = 0;
-    while i < s.len() && matches!(s[i], b' ' | b'\t' | b'\n' | b'\r' | b'\x0b' | b'\x0c') {
-        i += 1;
-    }
-    let start = i;
-    if i < s.len() && (s[i] == b'+' || s[i] == b'-') {
-        i += 1;
-    }
-    let int_start = i;
-    while i < s.len() && s[i].is_ascii_digit() {
-        i += 1;
-    }
-    let mut is_float = false;
-    let int_digits = i - int_start;
-    let mut frac_digits = 0;
-    if i < s.len() && s[i] == b'.' {
-        let mut j = i + 1;
-        while j < s.len() && s[j].is_ascii_digit() {
-            j += 1;
-        }
-        frac_digits = j - i - 1;
-        if int_digits + frac_digits > 0 {
-            is_float = true;
-            i = j;
-        }
-    }
-    if int_digits + frac_digits == 0 {
-        return None;
-    }
-    if i < s.len() && (s[i] == b'e' || s[i] == b'E') {
-        let mut j = i + 1;
-        if j < s.len() && (s[j] == b'+' || s[j] == b'-') {
-            j += 1;
-        }
-        let exp_start = j;
-        while j < s.len() && s[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > exp_start {
-            is_float = true;
-            i = j;
-        }
-    }
-    let text = std::str::from_utf8(&s[start..i]).ok()?;
-    let mut rest = i;
-    while rest < s.len() && matches!(s[rest], b' ' | b'\t' | b'\n' | b'\r' | b'\x0b' | b'\x0c') {
-        rest += 1;
-    }
-    let whole = rest == s.len();
-    if !is_float && let Ok(n) = text.parse::<i64>() {
-        return Some((Value::Int(n), whole));
-    }
-    text.parse::<f64>().ok().map(|f| (Value::Float(f), whole))
+    numeric_prefix(s).map(|(n, whole)| match n {
+        Numeric::Int(i) => (Value::Int(i), whole),
+        Numeric::Float(f) => (Value::Float(f), whole),
+    })
 }
 
 /// Whether a string is numeric (`is_numeric`, and the test PHP 8 comparisons make).
@@ -695,11 +646,7 @@ pub fn to_int(v: &Value) -> i64 {
         Value::Bool(b) => i64::from(*b),
         Value::Int(i) => *i,
         Value::Float(f) => float_to_int(*f),
-        Value::Str(s) => match leading_number(s.as_bytes()) {
-            Some((Value::Int(i), _)) => i,
-            Some((Value::Float(f), _)) => float_to_int(f),
-            _ => 0,
-        },
+        Value::Str(s) => string_to_int(s.as_bytes()),
         Value::Array(a) => i64::from(!a.is_empty()),
         Value::Object(_) => 1,
     }
@@ -821,15 +768,17 @@ pub fn expect_obj<T: PhpObject + Clone>(v: &Value) -> Result<T> {
     }
 }
 
-/// Into an `int` slot without `strict_types`: numeric strings and integral floats convert.
+/// Into an `int` slot without `strict_types`: numeric strings and integral floats convert; a
+/// float, or a numeric string's float, that doesn't fit an int is PHP's `TypeError`
+/// (`zend_parse_arg_long_weak`, [`float_fits_int`]).
 pub fn coerce_int(v: Value) -> Result<i64> {
     match &v {
         Value::Int(i) => Ok(*i),
         Value::Bool(b) => Ok(i64::from(*b)),
-        Value::Float(f) if f.fract() == 0.0 && f.is_finite() => Ok(*f as i64),
+        Value::Float(f) if f.fract() == 0.0 && float_fits_int(*f) => Ok(*f as i64),
         Value::Str(s) => match numeric_str(s) {
             Some(Value::Int(i)) => Ok(i),
-            Some(Value::Float(f)) if f.fract() == 0.0 => Ok(f as i64),
+            Some(Value::Float(f)) if f.fract() == 0.0 && float_fits_int(f) => Ok(f as i64),
             _ => Err(type_mismatch("int", &v)),
         },
         _ => Err(type_mismatch("int", &v)),
@@ -862,6 +811,112 @@ pub fn coerce_bool(v: Value) -> Result<bool> {
         Value::Bool(b) => Ok(*b),
         Value::Int(_) | Value::Float(_) | Value::Str(_) => Ok(to_bool(&v)),
         _ => Err(type_mismatch("bool", &v)),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Numeric strings
+// ---------------------------------------------------------------------------------------------
+
+/// A string's leading number as PHP reads it.
+pub enum Numeric {
+    Int(i64),
+    Float(f64),
+}
+
+/// The blanks PHP allows around a numeric string.
+fn php_blank(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\n' | b'\r' | b'\x0b' | b'\x0c')
+}
+
+/// The leading number of a string as PHP reads it (`_is_numeric_string_ex`,
+/// Zend/zend_operators.c): blanks, a sign, then digits with an optional fraction and exponent
+/// (`"12abc"` is 12, `"1e3"` is 1000.0, `"12."` is 12.0); an integer that doesn't fit an int is
+/// read as a float. With whether the whole string is that number (blanks around it allowed);
+/// `None` without one.
+pub fn numeric_prefix(s: &[u8]) -> Option<(Numeric, bool)> {
+    let mut i = 0;
+    while i < s.len() && php_blank(s[i]) {
+        i += 1;
+    }
+    let start = i;
+    if i < s.len() && (s[i] == b'+' || s[i] == b'-') {
+        i += 1;
+    }
+    let int_start = i;
+    while i < s.len() && s[i].is_ascii_digit() {
+        i += 1;
+    }
+    let mut is_float = false;
+    let int_digits = i - int_start;
+    let mut frac_digits = 0;
+    if i < s.len() && s[i] == b'.' {
+        let mut j = i + 1;
+        while j < s.len() && s[j].is_ascii_digit() {
+            j += 1;
+        }
+        frac_digits = j - i - 1;
+        if int_digits + frac_digits > 0 {
+            is_float = true;
+            i = j;
+        }
+    }
+    if int_digits + frac_digits == 0 {
+        return None;
+    }
+    if i < s.len() && (s[i] == b'e' || s[i] == b'E') {
+        let mut j = i + 1;
+        if j < s.len() && (s[j] == b'+' || s[j] == b'-') {
+            j += 1;
+        }
+        let exp_start = j;
+        while j < s.len() && s[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j > exp_start {
+            is_float = true;
+            i = j;
+        }
+    }
+    let text = std::str::from_utf8(&s[start..i]).ok()?;
+    let mut rest = i;
+    while rest < s.len() && php_blank(s[rest]) {
+        rest += 1;
+    }
+    let whole = rest == s.len();
+    if !is_float && let Ok(n) = text.parse::<i64>() {
+        return Some((Numeric::Int(n), whole));
+    }
+    text.parse::<f64>().ok().map(|f| (Numeric::Float(f), whole))
+}
+
+/// Whether a float fits an int (`ZEND_DOUBLE_FITS_LONG`): -2^63 up to, not including, 2^63.
+pub fn float_fits_int(f: f64) -> bool {
+    (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&f)
+}
+
+/// A float read from a string, as an int (`zend_dval_to_lval_cap`): out of range saturates to
+/// the nearest end, NaN and the infinities are 0. (A float that isn't text wraps instead.)
+pub fn float_to_int_cap(f: f64) -> i64 {
+    if !f.is_finite() {
+        0
+    } else if float_fits_int(f) {
+        f as i64
+    } else if f > 0.0 {
+        i64::MAX
+    } else {
+        i64::MIN
+    }
+}
+
+/// PHP's `(int)` of a string (`zval_get_long`): its leading number, 0 without one; a number
+/// that doesn't fit an int, written as an integer or as a float, saturates
+/// ([`float_to_int_cap`]).
+pub fn string_to_int(s: &[u8]) -> i64 {
+    match numeric_prefix(s) {
+        Some((Numeric::Int(i), _)) => i,
+        Some((Numeric::Float(f), _)) => float_to_int_cap(f),
+        None => 0,
     }
 }
 
