@@ -1,0 +1,76 @@
+name: go
+
+# The Laravel Go target's golden apps (crates/cognate-go-gen/tests/golden/*), each built and tested
+# as the generator writes it, against go.laravel.com v0.2.0: gofmt, go vet, go build, the php
+# package's tests, the services runtime's tests under the race detector, and the boot test. The
+# golden files themselves are checked byte for byte by `cargo test` in the CI workflow. See
+# docs/go.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/cognate-go-gen/**'
+      - 'go/**'
+      - '.github/workflows/go.yml'
+  pull_request:
+    paths:
+      - 'crates/cognate-go-gen/**'
+      - 'go/**'
+      - '.github/workflows/go.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  golden-apps:
+    name: golden Go apps build and pass their tests (go.laravel.com v0.2.0)
+    runs-on: ubuntu-latest
+    steps:
+      # A golden app with the bridge requires github.com/brf-tech/cognate-laravel/go, and its
+      # go.mod carries the replace `--cognate-go-path` writes (=> ../../../../../go): it builds
+      # against this checkout's go/ module, from the checkout as it is.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Go target's build image pins Go 1.27.4 (docker/cognate-go-dev/Dockerfile).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: |
+            crates/cognate-go-gen/tests/golden/*/go.sum
+            go/go.sum
+      # Per app: gofmt -l lists nothing, go vet and go build pass; then the php package's tests and
+      # the services runtime's (phprt, where the app has services) under the race detector, the
+      # route table's where the app has one, and TestTheAppStarts (main_test.go: the app starts
+      # and answers PHP's 404). The tests run only once the app builds; every app is checked, and
+      # the step fails at the end.
+      - name: gofmt, go vet, go build and the tests of every golden app
+        env:
+          GOFLAGS: -mod=readonly
+        run: |
+          failed=""
+          for app in crates/cognate-go-gen/tests/golden/*/; do
+            name=$(basename "$app")
+            echo "::group::$name"
+            ok=1
+            unformatted=$(gofmt -l "$app") || ok=0
+            if [ -n "$unformatted" ]; then
+              echo "::error::$name: gofmt -l lists $unformatted"
+              ok=0
+            fi
+            (cd "$app" && go vet ./...) || ok=0
+            (cd "$app" && go build -gcflags=-e ./...) || ok=0
+            if [ "$ok" = 1 ]; then
+              pkgs=""
+              if [ -d "$app/php" ]; then pkgs="$pkgs ./php/"; fi
+              if [ -d "$app/phprt" ]; then pkgs="$pkgs ./phprt/"; fi
+              if [ -n "$pkgs" ]; then (cd "$app" && CGO_ENABLED=1 go test -race -count=1 $pkgs) || ok=0; fi
+              if [ -f "$app/routes/routes_test.go" ]; then (cd "$app" && go test -count=1 ./routes/) || ok=0; fi
+              (cd "$app" && go test -count=1 -run TestTheAppStarts .) || ok=0
+            fi
+            echo "::endgroup::"
+            if [ "$ok" = 1 ]; then echo "$name: clean"; else echo "::error::$name failed"; failed="$failed $name"; fi
+          done
+          if [ -n "$failed" ]; then
+            echo "failed:$failed"
+            exit 1
+          fi
