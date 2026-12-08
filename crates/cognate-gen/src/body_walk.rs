@@ -209,7 +209,11 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::Not(x) => each_call(x, f),
         E::Field(of, _, _) => each_call(of, f),
         E::InputField(of, _, _) => each_call(of, f),
-        E::FindOrFail { model: _, key } => each_call(key, f),
+        E::FindOrFail {
+            model: _,
+            class: _,
+            key,
+        } => each_call(key, f),
         E::Find { model: _, key } => each_call(key, f),
         E::Bind {
             model: _,
@@ -219,6 +223,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::All { model: _ } => {}
         E::Query {
             model: _,
+            class: _,
             filters,
             order: _,
             limit: _,
@@ -550,6 +555,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
 fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
     let AppQuery {
         model: _,
+        class: _,
         connection: _,
         filters,
         groups,
@@ -560,6 +566,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         with_rust: _,
         end,
         guards,
+        find_key,
     } = q;
     each_call_in_filters(filters, f);
     for group in groups {
@@ -579,6 +586,9 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         QEnd::PluckList(_) => {}
     }
     for (_, x, _) in guards {
+        each_call(x, f);
+    }
+    if let Some((x, _)) = find_key {
         each_call(x, f);
     }
 }
@@ -983,7 +993,11 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             each_call_in_list(on_updated, f);
             each_call_in_opt(changes, f);
         }
-        AppS::Refresh { var: _, model: _ } => {}
+        AppS::Refresh {
+            var: _,
+            model: _,
+            class: _,
+        } => {}
         AppS::LetCreated {
             name: _,
             value,

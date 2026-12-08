@@ -91,7 +91,7 @@ pub async fn retire(Params(case): Params<String>) -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn rebatch(Params(code): Params<String>) -> laravel::Result<Response> {
     let settings = serde_json::json!({ "batch": (false) });
-    let mut glaze = Glaze::query().filter(Glaze::code.eq(code.clone())).first_or_fail().await?;
+    let mut glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
     {
         let cognate_v0 = crate::php::bind_opt_text(crate::errors::json_get(&settings.clone(), "batch", true)?)?;
         let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
@@ -109,7 +109,7 @@ pub async fn rebatch(Params(code): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn refire(Params(code): Params<String>) -> laravel::Result<Response> {
     let settings = serde_json::json!({ "cone": (false) });
-    let mut glaze = Glaze::query().filter(Glaze::code.eq(code.clone())).first_or_fail().await?;
+    let mut glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
     {
         let cognate_v0 = crate::php::to_i32(crate::php::bind_int(crate::errors::json_get(&settings.clone(), "cone", true)?)?)?;
         let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));

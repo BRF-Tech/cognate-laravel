@@ -2199,6 +2199,22 @@ in `src/errors.rs`, `php.RaisedAsPHP` on the Go target); it never falls through 
 (a foreign error, a modelled 22P02 `QueryException`, an app exception); the foreign path is
 tested there and in the emitted code (the goldens), not end to end yet.
 
+**A model that isn't found.** `findOrFail($key)`, `firstOrFail()` and `refresh()` that find no row
+raise Eloquent's `ModelNotFoundException` as PHP does (`Exception::model_not_found` in
+`src/errors.rs`), not laravel-rust's `ModelNotFound`, whose text isn't PHP's. Its message is
+`ModelNotFoundException::setModel`'s (Laravel 13.45 `ModelNotFoundException.php:36-51`):
+`No query results for model [App\Models\Packet]`, then a space and the ids joined with `, `, or
+`.` without ids. `Builder::findOrFail` (`Builder.php:658-683`) passes the key as the app gave it,
+so the generated code binds it once before the query takes it in its column's form and prints it
+as given (`crate::php::model_ids`: route text `09` stays `09`, `true` is `1`, `false` and `""`
+leave a trailing space); `null` (`findOrFail(null)`, a null filter value on a NOT NULL column)
+and `firstOrFail()` have no ids. A `catch` sees that exception and its message, and uncaught it is
+Laravel's 404 with the same text, the body PHP answers. A list of keys answers 501 before the
+query. The Go target raises the same (`php.ModelNotFound`, `php.QueryFindOrFail` with the key as
+given). Both runtimes' tests carry the messages PHP wrote
+([`php/tests/fixtures/model-not-found.json`](../php/tests/fixtures/model-not-found.json), the
+example app's `ModelNotFoundTest`).
+
 **Model events and observers.** A write runs the observers PHP runs, in PHP's order (Laravel 13
 `Model::save`, `performInsert`, `performUpdate`, `incrementOrDecrement`): `create()` fires
 `saving`, `creating`, then `created`, `saved`; `update([...])` and `save()` fire `saving`,
@@ -2288,7 +2304,8 @@ differs from its original (the value before the first change since the model was
 the changed ones and `updated_at`. Columns are compared by the change check above (v0.10 adds
 `array`/`json` casts and asks a `boolean` cast of an uncast boolean column on SQLite and MySQL);
 other types, `encrypted` columns, and a `save()` in another block than the changes are gaps.
-`refresh()` reads the model again by its key (a missing row is PHP's `ModelNotFoundException`).
+`refresh()` reads the model again by its key (a missing row is PHP's `ModelNotFoundException`,
+without ids; see "A model that isn't found").
 
 **Eloquent's `Model` in a signature** (v0.8). A parameter typed
 `Illuminate\Database\Eloquent\Model` (an observer registered on several models, a helper that

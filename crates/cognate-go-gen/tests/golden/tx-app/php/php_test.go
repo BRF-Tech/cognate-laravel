@@ -1652,3 +1652,73 @@ func TestRaisedAsPHPIsTheGeneratedCatchsGuard(t *testing.T) {
 		t.Errorf("the 501 is caught as %v", e.Classes)
 	}
 }
+
+// php/tests/fixtures/model-not-found.json, which PHP wrote (the example app's ModelNotFoundTest):
+// what Eloquent throws when findOrFail($key), firstOrFail() or refresh() finds no row, as (call,
+// model class, the key's PHP type, the key, message).
+var modelNotFoundCases = []struct{ call, class, kind, key, message string }{
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `int`, `9`, `No query results for model [Tests\Feature\MissingPacket] 9`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `int`, `-9`, `No query results for model [Tests\Feature\MissingPacket] -9`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, `9`, `No query results for model [Tests\Feature\MissingPacket] 9`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, `09`, `No query results for model [Tests\Feature\MissingPacket] 09`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, ` 9`, `No query results for model [Tests\Feature\MissingPacket]  9`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, `9 `, `No query results for model [Tests\Feature\MissingPacket] 9 `},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, `+9`, `No query results for model [Tests\Feature\MissingPacket] +9`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, `abc`, `No query results for model [Tests\Feature\MissingPacket] abc`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `string`, ``, `No query results for model [Tests\Feature\MissingPacket] `},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `null`, ``, `No query results for model [Tests\Feature\MissingPacket].`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `bool`, `true`, `No query results for model [Tests\Feature\MissingPacket] 1`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `bool`, `false`, `No query results for model [Tests\Feature\MissingPacket] `},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `float`, `9.5`, `No query results for model [Tests\Feature\MissingPacket] 9.5`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `float`, `0.30000000000000004`, `No query results for model [Tests\Feature\MissingPacket] 0.3`},
+	{`findOrFail`, `Tests\Feature\MissingPacket`, `float`, `1.0e+25`, `No query results for model [Tests\Feature\MissingPacket] 1.0E+25`},
+	{`findOrFail`, `Tests\Feature\MissingLabel`, `string`, `abc`, `No query results for model [Tests\Feature\MissingLabel] abc`},
+	{`findOrFail`, `Tests\Feature\MissingLabel`, `string`, `05`, `No query results for model [Tests\Feature\MissingLabel] 05`},
+	{`findOrFail`, `Tests\Feature\MissingLabel`, `int`, `5`, `No query results for model [Tests\Feature\MissingLabel] 5`},
+	{`firstOrFail`, `Tests\Feature\MissingPacket`, `null`, ``, `No query results for model [Tests\Feature\MissingPacket].`},
+	{`refresh`, `Tests\Feature\MissingPacket`, `null`, ``, `No query results for model [Tests\Feature\MissingPacket].`},
+}
+
+// Each case's exception, as the generated code raises it (ModelNotFound with the key as the app
+// gave it; none for firstOrFail() and refresh()): PHP's message, and a catch of
+// ModelNotFoundException takes it, the null key's included.
+func TestAMissingModelIsPHPsModelNotFoundException(t *testing.T) {
+	for _, c := range modelNotFoundCases {
+		var key any
+		switch c.kind {
+		case "int", "float":
+			n := json.Number(c.key)
+			if c.kind == "int" {
+				i, err := n.Int64()
+				if err != nil {
+					t.Fatal(err)
+				}
+				key = i
+			} else {
+				f, err := n.Float64()
+				if err != nil {
+					t.Fatal(err)
+				}
+				key = f
+			}
+		case "string":
+			key = c.key
+		case "bool":
+			key = c.key == "true"
+		case "null":
+			key = nil
+		default:
+			t.Fatalf("a key of type %s", c.kind)
+		}
+		if c.call != "findOrFail" {
+			key = nil
+		}
+		e := Caught(ModelNotFound(c.class, key))
+		if e.Message != c.message {
+			t.Errorf("%s(%s %q): %q, want %q", c.call, c.kind, c.key, e.Message, c.message)
+		}
+		if !e.InstanceOf(`Illuminate\Database\Eloquent\ModelNotFoundException`) {
+			t.Errorf("%s(%s %q): %v, want ModelNotFoundException", c.call, c.kind, c.key, e.Classes)
+		}
+	}
+}

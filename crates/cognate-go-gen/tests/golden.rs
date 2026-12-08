@@ -249,6 +249,39 @@ fn the_route_checks_copy_of_the_shared_vectors_is_current() {
     );
 }
 
+/// The Go runtime's ModelNotFoundException table (php/php_test.go's modelNotFoundCases) is the
+/// shared one PHP wrote (php/tests/fixtures/model-not-found.json).
+#[test]
+fn the_go_runtimes_model_not_found_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let from = "var modelNotFoundCases = []struct{ call, class, kind, key, message string }{\n";
+    let start = template.find(from).expect("modelNotFoundCases");
+    let rest = &template[start + from.len()..];
+    let rows: Vec<Vec<String>> = rest[..rest.find("\n}").unwrap()]
+        .lines()
+        .map(|l| l.split('`').skip(1).step_by(2).map(str::to_owned).collect())
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/model-not-found.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let shared: Vec<Vec<String>> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            ["call", "class", "key_kind", "key", "message"]
+                .iter()
+                .map(|k| c[*k].as_str().unwrap().to_owned())
+                .collect()
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/model-not-found.json into php_test.go"
+    );
+}
+
 /// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
 /// (php/tests/fixtures/csrf-rules.json).
 #[test]

@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, QEnd};
+use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
 use cognate_gen::body::{Body, E, HParam, QueryEnd, S, Ty};
@@ -2209,7 +2209,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.Find[models.{model}](r, {})", bare(k)));
                 (t, Ty::OptModel(model.clone()))
             }
-            E::FindOrFail { model, key } => {
+            E::FindOrFail { model, key, .. } => {
                 let class = self.model(model)?.class.clone();
                 let (k, _) = self.expr(key)?;
                 self.uses("app/php");
@@ -2247,6 +2247,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 order,
                 limit,
                 terminal,
+                ..
             } => self.query(model, filters, order, *limit, terminal)?,
             E::Load {
                 model,
@@ -4568,12 +4569,24 @@ impl<'a, 'c> Gen<'a, 'c> {
                 (t, Ty::Model(model))
             }
             QEnd::Find(key, fail) => {
+                // `findOrFail($key)`: the key as the app gave it, held once; the query takes it in
+                // its column's form, `ModelNotFoundException` prints it as given.
+                let given = match &q.find_key {
+                    Some((x, _)) => {
+                        let (code, ty) = self.expr(x)?;
+                        let held = self.hold(bare(code));
+                        self.narrow(FIND_KEY, ty, held.clone());
+                        Some(held)
+                    }
+                    None => None,
+                };
                 let (k, _) = self.expr(key)?;
                 self.uses("app/php");
                 if *fail {
+                    let k = bare(k);
                     let t = self.fallible(format!(
-                        "php.QueryFindOrFail(r, {b}, {}, {})",
-                        bare(k),
+                        "php.QueryFindOrFail(r, {b}, {k}, {}, {})",
+                        given.unwrap_or_else(|| k.clone()),
                         quote(&class)
                     ));
                     if !with.is_empty() {

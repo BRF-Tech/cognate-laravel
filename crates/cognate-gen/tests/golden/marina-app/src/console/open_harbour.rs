@@ -87,7 +87,7 @@ pub(crate) async fn run(
             }
         }
     }
-    let mut boat = Hull::query().filter(Hull::name.eq("Dunlin".to_owned())).first_or_fail().await?;
+    let mut boat = match Hull::query().filter(Hull::name.eq("Dunlin".to_owned())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Hull", Vec::new())) };
     let cognate_was_boat_rig = boat.rig.clone();
     boat.rig = "ketch".to_owned();
     let cognate_d0 = boat.rig != cognate_was_boat_rig;

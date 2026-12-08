@@ -45,7 +45,7 @@ pub mod walk;
 #[path = "body_worker.rs"]
 pub mod worker;
 
-pub use app::{AppCtx, AppE, AppFn, AppQuery, AppS, ColTy, FnParam, QEnd};
+pub use app::{AppCtx, AppE, AppFn, AppQuery, AppS, ColTy, FIND_KEY, FnParam, QEnd};
 
 #[path = "body_adapters.rs"]
 pub mod adapters;
@@ -517,9 +517,11 @@ pub enum E {
     Field(Box<E>, String, Ty),
     /// An input field read: (object, field, type).
     InputField(Box<E>, String, Ty),
-    /// `Model::find_or_fail(key)`.
+    /// `Model::findOrFail(key)`: the model, or Eloquent's `ModelNotFoundException` for `class`
+    /// with the key as given.
     FindOrFail {
         model: String,
+        class: String,
         key: Box<E>,
     },
     /// `Model::find(key)`.
@@ -539,9 +541,11 @@ pub enum E {
         model: String,
     },
     /// A query on a model: filters `(field, operator, value)`, ordering `(field, descending)`,
-    /// a limit and what it returns.
+    /// a limit and what it returns. `class` is the model's PHP class (`firstOrFail()`'s
+    /// `ModelNotFoundException`).
     Query {
         model: String,
+        class: String,
         filters: Vec<(String, &'static str, E)>,
         order: Vec<(String, bool)>,
         limit: Option<i64>,
@@ -5210,6 +5214,7 @@ impl T<'_, '_> {
                             Some((
                                 E::FindOrFail {
                                     model: model.clone(),
+                                    class: class.clone(),
                                     key: Box::new(k),
                                 },
                                 Ty::Model(model),
@@ -5590,7 +5595,8 @@ impl T<'_, '_> {
     }
 
     /// `Note::query()->where(..)->orderBy(..)->get()` as (model, links), if it is a model query.
-    fn query_chain<'e>(&self, e: &'e Expr) -> Option<(String, QueryLinks<'e>)> {
+    /// A query chain's model struct, its PHP class and its links, in order.
+    fn query_chain<'e>(&self, e: &'e Expr) -> Option<(String, String, QueryLinks<'e>)> {
         let mut links = Vec::new();
         let mut cur = e;
         loop {
@@ -5622,7 +5628,7 @@ impl T<'_, '_> {
                                 || QUERY_ENDS.contains(m)
                         })
                     {
-                        return Some((model, links));
+                        return Some((model, class.clone(), links));
                     }
                     return None;
                 }
@@ -5632,7 +5638,7 @@ impl T<'_, '_> {
     }
 
     fn query(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
-        let (model, links) = self.query_chain(e)?;
+        let (model, class, links) = self.query_chain(e)?;
         let fields = self.ctx.fields.get(&model).cloned().unwrap_or_default();
         let field = |t: &mut Self, col: &Expr| -> Option<String> {
             let Expr::Str(c) = col else {
@@ -5789,6 +5795,7 @@ impl T<'_, '_> {
         };
         let query = E::Query {
             model,
+            class,
             filters,
             order,
             limit,

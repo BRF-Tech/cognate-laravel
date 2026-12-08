@@ -2544,6 +2544,72 @@ fn the_csrf_check_follows_the_recorded_laravel_major() {
     }
 }
 
+/// php/tests/fixtures/model-not-found.json's cases, which PHP wrote: (call, model class, the
+/// key's PHP type, the key, message).
+fn shared_model_not_found() -> Vec<Vec<String>> {
+    let path = root().join("../../php/tests/fixtures/model-not-found.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            ["call", "class", "key_kind", "key", "message"]
+                .iter()
+                .map(|k| c[*k].as_str().unwrap().to_owned())
+                .collect()
+        })
+        .collect()
+}
+
+/// The Rust runtime's ModelNotFoundException table (src/errors.rs's test) is the shared one PHP
+/// wrote.
+#[test]
+fn the_rust_runtimes_model_not_found_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/errors.rs");
+    let rows = template_rows(
+        template,
+        "const MODEL_NOT_FOUND_CASES: &[(&str, &str, &str, &str, &str)] = &[\n",
+        "    ];",
+    );
+    assert!(!rows.is_empty());
+    assert_eq!(
+        rows,
+        shared_model_not_found(),
+        "copy php/tests/fixtures/model-not-found.json into errors.rs"
+    );
+}
+
+/// `findOrFail($id)` of a route's text on an integer key, translated: the key is bound once as
+/// the app gave it and its ids computed before the query takes it as an integer, and no row is
+/// PHP's `ModelNotFoundException` with those ids (`"09"` stays `"09"`), not Laravel Rust's
+/// `first_or_fail`.
+#[test]
+fn find_or_fail_prints_the_key_as_the_app_gave_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("granary-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let controller = app.join("app/Http/Controllers/TryController.php");
+    let text = std::fs::read_to_string(&controller).unwrap();
+    let exact = "    public function exact(int $id): JsonResponse";
+    assert!(text.contains(exact), "{text}");
+    std::fs::write(
+        &controller,
+        text.replace(exact, "    public function exact(string $id): JsonResponse"),
+    )
+    .unwrap();
+    opts.app_dir = app;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let handlers = file_of(&generated, "src/http/handlers/try_controller.rs").unwrap();
+    assert!(
+        handlers.contains("let packet = { let cognate_find_key = id.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(crate::php::text_int_key(cognate_find_key.clone())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Packet\", cognate_find_ids)) } };"),
+        "{handlers}"
+    );
+    assert!(!handlers.contains("first_or_fail"), "{handlers}");
+}
+
 /// A copy of a fixture app's sources (its `vendor/` left out).
 fn copy_app(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();

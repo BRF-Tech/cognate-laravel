@@ -29,26 +29,27 @@ func TryControllerAborted(r *web.Request, params []string) *web.Response {
 		if id > int64(100) {
 			return php.HTTP(403, "Too far.")
 		}
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_109 != nil {
-		cognate_go2 := php.Caught(cognate_error_109)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("Symfony\\Component\\HttpKernel\\Exception\\HttpException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_109)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("Symfony\\Component\\HttpKernel\\Exception\\HttpException") {
+			e := cognate_go3
 			_ = e
-			cognate_go3, err := php.ExceptionMessage(e)
+			cognate_go4, err := php.ExceptionMessage(e)
 			if err != nil {
 				return web.Fail(err)
 			}
-			return php.JSONResponse(php.Object{{Key: "caught", Value: "http"}, {Key: "message", Value: cognate_go3}}, 418)
+			return php.JSONResponse(php.Object{{Key: "caught", Value: "http"}, {Key: "message", Value: cognate_go4}}, 418)
 		}
-		if cognate_go2.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
-			e := cognate_go2
+		if cognate_go3.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+			e := cognate_go3
 			_ = e
 			return php.JSONResponse(php.Object{{Key: "caught", Value: "model"}}, 404)
 		}
@@ -71,23 +72,24 @@ func TryControllerAnything(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_138 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_138 != nil {
-		cognate_go2 := php.Caught(cognate_error_138)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("Throwable") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_138)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("Throwable") {
+			e := cognate_go3
 			_ = e
-			cognate_go3, err := php.ExceptionMessage(e)
+			cognate_go4, err := php.ExceptionMessage(e)
 			if err != nil {
 				return web.Fail(err)
 			}
-			return php.JSONResponse(php.Object{{Key: "caught", Value: "throwable"}, {Key: "message", Value: cognate_go3}}, 404)
+			return php.JSONResponse(php.Object{{Key: "caught", Value: "throwable"}, {Key: "message", Value: cognate_go4}}, 404)
 		}
 		return web.Fail(cognate_error_138)
 	}
@@ -121,17 +123,18 @@ func TryControllerExact(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_21 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_21 != nil {
-		cognate_go2 := php.Caught(cognate_error_21)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_21)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+			e := cognate_go3
 			_ = e
 			return php.JSONResponse(php.Object{{Key: "missing", Value: id}}, 404)
 		}
@@ -154,23 +157,24 @@ func TryControllerMulti(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_61 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_61 != nil {
-		cognate_go2 := php.Caught(cognate_error_61)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("InvalidArgumentException") || cognate_go2.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_61)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("InvalidArgumentException") || cognate_go3.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+			e := cognate_go3
 			_ = e
-			cognate_go3, err := php.ExceptionMessage(e)
+			cognate_go4, err := php.ExceptionMessage(e)
 			if err != nil {
 				return web.Fail(err)
 			}
-			return php.JSONResponse(php.Object{{Key: "caught", Value: "either"}, {Key: "message", Value: cognate_go3}}, 404)
+			return php.JSONResponse(php.Object{{Key: "caught", Value: "either"}, {Key: "message", Value: cognate_go4}}, 404)
 		}
 		return web.Fail(cognate_error_61)
 	}
@@ -191,30 +195,31 @@ func TryControllerOrder(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_45 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_45 != nil {
-		cognate_go2 := php.Caught(cognate_error_45)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("InvalidArgumentException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_45)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("InvalidArgumentException") {
+			e := cognate_go3
 			_ = e
 			return php.JSONResponse(php.Object{{Key: "caught", Value: "invalid"}}, 400)
 		}
-		if !php.RaisedAsPHP(cognate_go2) {
+		if !php.RaisedAsPHP(cognate_go3) {
 			return web.Fail(php.NotTranslatedHere("a catch of an error the generated code doesn't raise as PHP's"))
 		}
-		if cognate_go2.InstanceOf("RuntimeException") {
-			e := cognate_go2
+		if cognate_go3.InstanceOf("RuntimeException") {
+			e := cognate_go3
 			_ = e
 			return php.JSONResponse(php.Object{{Key: "caught", Value: "runtime"}}, 409)
 		}
-		if cognate_go2.InstanceOf("Throwable") {
-			e := cognate_go2
+		if cognate_go3.InstanceOf("Throwable") {
+			e := cognate_go3
 			_ = e
 			return php.JSONResponse(php.Object{{Key: "caught", Value: "throwable"}}, 500)
 		}
@@ -237,26 +242,27 @@ func TryControllerParent(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_33 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_33 != nil {
-		cognate_go2 := php.Caught(cognate_error_33)
-		_ = cognate_go2
-		if !php.RaisedAsPHP(cognate_go2) {
+		cognate_go3 := php.Caught(cognate_error_33)
+		_ = cognate_go3
+		if !php.RaisedAsPHP(cognate_go3) {
 			return web.Fail(php.NotTranslatedHere("a catch of an error the generated code doesn't raise as PHP's"))
 		}
-		if cognate_go2.InstanceOf("RuntimeException") {
-			e := cognate_go2
+		if cognate_go3.InstanceOf("RuntimeException") {
+			e := cognate_go3
 			_ = e
-			cognate_go3, err := php.ExceptionMessage(e)
+			cognate_go4, err := php.ExceptionMessage(e)
 			if err != nil {
 				return web.Fail(err)
 			}
-			return php.JSONResponse(php.Object{{Key: "caught", Value: "runtime"}, {Key: "message", Value: cognate_go3}}, 409)
+			return php.JSONResponse(php.Object{{Key: "caught", Value: "runtime"}, {Key: "message", Value: cognate_go4}}, 409)
 		}
 		return web.Fail(cognate_error_33)
 	}
@@ -277,17 +283,18 @@ func TryControllerReplace(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_97 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_97 != nil {
-		cognate_go2 := php.Caught(cognate_error_97)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_97)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+			e := cognate_go3
 			_ = e
 			return web.Fail(&php.Exception{Classes: []string{"RuntimeException", "Exception", "Throwable"}, Message: "The packet is gone."})
 		}
@@ -310,17 +317,18 @@ func TryControllerRethrow(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_85 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_85 != nil {
-		cognate_go2 := php.Caught(cognate_error_85)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_85)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+			e := cognate_go3
 			_ = e
 			return web.Fail(cognate_error_85)
 		}
@@ -343,17 +351,18 @@ func TryControllerUncaught(r *web.Request, params []string) *web.Response {
 	var packet models.Packet
 	_ = packet
 	if cognate_error_73 := func() error {
-		cognate_go1, err := php.QueryFindOrFail(r, model.Query[models.Packet](), id, "App\\Models\\Packet")
+		cognate_go1 := id
+		cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Packet](), cognate_go1, cognate_go1, "App\\Models\\Packet")
 		if err != nil {
 			return err
 		}
-		packet = cognate_go1
+		packet = cognate_go2
 		return nil
 	}(); cognate_error_73 != nil {
-		cognate_go2 := php.Caught(cognate_error_73)
-		_ = cognate_go2
-		if cognate_go2.InstanceOf("InvalidArgumentException") {
-			e := cognate_go2
+		cognate_go3 := php.Caught(cognate_error_73)
+		_ = cognate_go3
+		if cognate_go3.InstanceOf("InvalidArgumentException") {
+			e := cognate_go3
 			_ = e
 			return php.JSONResponse(php.Object{{Key: "caught", Value: "invalid"}}, 400)
 		}

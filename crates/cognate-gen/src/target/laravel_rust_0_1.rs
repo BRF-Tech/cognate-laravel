@@ -4248,7 +4248,13 @@ fn expr(e: &E) -> String {
                 format!("{base}.{f}.clone()")
             }
         }
-        E::FindOrFail { model, key } => format!("{model}::find_or_fail({}).await?", expr(key)),
+        // `findOrFail($key)`: the key bound once as given, Eloquent's `ModelNotFoundException`
+        // with its ids when no row has it (`crate::php::model_ids`).
+        E::FindOrFail { model, class, key } => format!(
+            "{{ let cognate_find_key = {}; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match {model}::find(cognate_find_key).await? {{ Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found({}, cognate_find_ids)) }} }}",
+            top(key),
+            lit(class)
+        ),
         E::Find { model, key } => format!("{model}::find({}).await?", expr(key)),
         E::Bind { model, class, key } => {
             let k = expr(key);
@@ -4260,6 +4266,7 @@ fn expr(e: &E) -> String {
         E::All { model } => format!("{model}::all().await?"),
         E::Query {
             model,
+            class,
             filters,
             order,
             limit,
@@ -4292,7 +4299,10 @@ fn expr(e: &E) -> String {
                     )
                 }
                 QueryEnd::First => format!("{q}.first().await?"),
-                QueryEnd::FirstOrFail => format!("{q}.first_or_fail().await?"),
+                QueryEnd::FirstOrFail => format!(
+                    "match {q}.first().await? {{ Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found({}, Vec::new())) }}",
+                    lit(class)
+                ),
                 QueryEnd::Count => format!("({q}.count().await? as i64)"),
                 QueryEnd::Exists => format!("{q}.exists().await?"),
             }
@@ -5100,6 +5110,35 @@ mod cognate_tests {
                 "route_header": signing["route_header"],
             }),
             "python3 tools/vectors/generate.py --write"
+        );
+    }
+
+    /// The handler rules' `Model::findOrFail($key)` and a query's `firstOrFail()`: Eloquent's
+    /// `ModelNotFoundException` as PHP raises it (`Exception::model_not_found`), with the key as
+    /// given (bound once) or without ids, not laravel-rust's `ModelNotFound`, whose text isn't
+    /// PHP's.
+    #[test]
+    fn find_or_fail_and_first_or_fail_raise_phps_model_not_found_exception() {
+        let find = E::FindOrFail {
+            model: "Note".to_owned(),
+            class: "App\\Models\\Note".to_owned(),
+            key: Box::new(E::Var("note".to_owned(), Ty::Int)),
+        };
+        assert_eq!(
+            expr(&find),
+            "{ let cognate_find_key = note; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Note::find(cognate_find_key).await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Note\", cognate_find_ids)) } }"
+        );
+        let first = E::Query {
+            model: "Note".to_owned(),
+            class: "App\\Models\\Note".to_owned(),
+            filters: Vec::new(),
+            order: Vec::new(),
+            limit: None,
+            terminal: QueryEnd::FirstOrFail,
+        };
+        assert_eq!(
+            expr(&first),
+            "match Note::query().first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Note\", Vec::new())) }"
         );
     }
 }

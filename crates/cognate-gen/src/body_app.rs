@@ -878,6 +878,9 @@ pub struct ColTy {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AppQuery {
     pub model: String,
+    /// The model's PHP class: `ModelNotFoundException`'s message names it when `findOrFail()` or
+    /// `firstOrFail()` finds no row.
+    pub class: String,
     /// A named connection (`Model::on('x')`, a model pinned to a connection).
     pub connection: Option<String>,
     /// `(field, op, value)`; `is_null`/`is_not_null` take no value (`E::Null`), `is_in` /
@@ -899,7 +902,14 @@ pub struct AppQuery {
     /// Optional values a filter compares with a NOT NULL column: (binding, value). PHP's
     /// `where($col, null)` matches no row there, so the query runs only when each is there.
     pub guards: Vec<(String, E, Ty)>,
+    /// `findOrFail($key)`: the key as the app gave it, bound once as [`FIND_KEY`] before the
+    /// query. The query's key is that binding in its column's form; `ModelNotFoundException`
+    /// prints the key as given (`setModel($class, $key)`: `"09"` stays `"09"`).
+    pub find_key: Option<(E, Ty)>,
 }
+
+/// The binding of `findOrFail()`'s key as the app gave it ([`AppQuery::find_key`]).
+pub const FIND_KEY: &str = "cognate_find_key";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum QEnd {
@@ -988,8 +998,13 @@ pub enum AppS {
         /// `cognate_changes` after the update, with a flag per compared field.
         changes: Option<E>,
     },
-    /// `$m->refresh()`: the model read again by its key.
-    Refresh { var: String, model: String },
+    /// `$m->refresh()`: the model read again by its key (PHP's `firstOrFail()`, so a row that is
+    /// gone is `ModelNotFoundException` for `class`, without a key).
+    Refresh {
+        var: String,
+        model: String,
+        class: String,
+    },
     /// `$x = Model::create(..)` / `firstOrCreate(..)` / a query, where the body reads
     /// `$x->wasRecentlyCreated`: the model and whether this call created it.
     LetCreated {
@@ -6516,6 +6531,7 @@ impl T<'_, '_> {
         let m = app.model(&model)?.clone();
         let mut q = AppQuery {
             model: model.clone(),
+            class: m.class.clone(),
             connection: connection.or_else(|| self.pinned_connection(&m.class)),
             filters: base,
             groups: Vec::new(),
@@ -6526,6 +6542,7 @@ impl T<'_, '_> {
             with_rust: Vec::new(),
             end: QEnd::Get,
             guards: Vec::new(),
+            find_key: None,
         };
         for (col, desc) in relation_order {
             let Some(f) = m.fields.iter().find(|f| column_of(f) == col) else {
@@ -6668,6 +6685,7 @@ impl T<'_, '_> {
             }
             let mut q = AppQuery {
                 model: m.name.clone(),
+                class: m.class.clone(),
                 connection: None,
                 filters: Vec::new(),
                 groups: Vec::new(),
@@ -6678,6 +6696,7 @@ impl T<'_, '_> {
                 with_rust: Vec::new(),
                 end: QEnd::Get,
                 guards: Vec::new(),
+                find_key: None,
             };
             let (mut ended, mut create, mut ty) = (false, None, Ty::Models(m.name.clone()));
             self.query_link(
@@ -6851,13 +6870,13 @@ impl T<'_, '_> {
                 }
             }
         };
-        let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr| -> Option<E> {
-            let (x, xt) = t.expr(line, v)?;
+        // A value in a filter's column's form (`x` of type `xt`, already translated).
+        let to_column = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
             let want = match &f.ty {
                 FieldType::Timestamp | FieldType::DateTime => Ty::Time,
                 ft => field_ty(ft)?,
             };
-            let (x, from_opt) = match &xt {
+            let (x, from_opt) = match xt {
                 a if *a == want => (x, false),
                 Ty::Opt(inner) if **inner == want => (x, true),
                 // A route parameter or input text used as an integer key: PostgreSQL's integer
@@ -6900,6 +6919,10 @@ impl T<'_, '_> {
                     encrypted: false,
                 },
             })))
+        };
+        let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr| -> Option<E> {
+            let (x, xt) = t.expr(line, v)?;
+            to_column(t, f, x, &xt)
         };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {
             match v {
@@ -7143,7 +7166,16 @@ impl T<'_, '_> {
             }
             ("find" | "findOrFail", 1) if last => {
                 let f = m.fields.iter().find(|f| f.name == "id" || f.key)?.clone();
-                let v = filter_value(self, &f, pos(0)?)?;
+                let v = if meth == "findOrFail" {
+                    // `ModelNotFoundException` prints the key as the app gave it: bound once
+                    // (`FIND_KEY`), the query takes it in its column's form.
+                    let (x, xt) = self.expr(line, pos(0)?)?;
+                    let v = to_column(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt)?;
+                    q.find_key = Some((x, xt));
+                    v
+                } else {
+                    filter_value(self, &f, pos(0)?)?
+                };
                 let v = guard(q, &f, v);
                 q.end = QEnd::Find(v, meth == "findOrFail");
                 *ty = if meth == "find" {

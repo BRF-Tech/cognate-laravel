@@ -50,6 +50,17 @@ pub const MODEL_NOT_FOUND: &[&str] = &[
     "Throwable",
 ];
 
+/// `ModelNotFoundException::setModel($model, $ids)`'s message (Laravel 13.45
+/// `Database/Eloquent/ModelNotFoundException.php:36-51`): `No query results for model [X]`,
+/// then a space and the ids joined with `, ` (`implode`), or `.` when there are none.
+pub fn model_not_found_message(class: &str, ids: &[String]) -> String {
+    if ids.is_empty() {
+        format!("No query results for model [{class}].")
+    } else {
+        format!("No query results for model [{class}] {}", ids.join(", "))
+    }
+}
+
 /// A PHP exception: its class and every class and interface it extends or implements (for
 /// `instanceof`), its message, and what its class adds.
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +95,21 @@ impl Exception {
             classes,
             message: message.into(),
             status: Some(status),
+            props: Vec::new(),
+            errors: serde_json::Value::Null,
+        }
+        .raise()
+    }
+
+    /// Eloquent's `ModelNotFoundException` for `class`, raised as PHP's (a 404 when no catch takes
+    /// it): what `findOrFail($id)` throws for a key that matches no row (`ids`: PHP's text of
+    /// the key as the app gave it, `crate::php::model_ids`; none for `null`), and
+    /// `firstOrFail()` or `refresh()` for no row at all (no ids).
+    pub fn model_not_found(class: &str, ids: Vec<String>) -> laravel::Error {
+        Self {
+            classes: MODEL_NOT_FOUND,
+            message: model_not_found_message(class, &ids),
+            status: None,
             props: Vec::new(),
             errors: serde_json::Value::Null,
         }
@@ -143,13 +169,9 @@ impl Exception {
                 .iter()
                 .find(|(rust, _)| *rust == missing.model)
                 .map_or(missing.model, |(_, php)| *php);
-            let message = match &missing.key {
-                Some(key) => format!("No query results for model [{class}] {key}"),
-                None => format!("No query results for model [{class}]."),
-            };
             return Self {
                 classes: MODEL_NOT_FOUND,
-                message,
+                message: model_not_found_message(class, missing.key.as_slice()),
                 status: None,
                 props: Vec::new(),
                 errors: serde_json::Value::Null,
@@ -864,6 +886,104 @@ mod framework_class_tests {
         let caught = Exception::caught(&refused, &[]);
         assert!(!caught.is("Throwable") && !caught.is(RT), "{:?}", caught.classes);
         assert_eq!(refused.status().as_u16(), 501);
+    }
+}
+
+#[cfg(test)]
+mod model_not_found_tests {
+    use super::*;
+
+    /// php/tests/fixtures/model-not-found.json, which PHP wrote (the example app's
+    /// `ModelNotFoundTest`): what Eloquent throws when `findOrFail($key)`, `firstOrFail()` or
+    /// `refresh()` finds no row, as (call, model class, the key's PHP type, the key, message).
+    const MODEL_NOT_FOUND_CASES: &[(&str, &str, &str, &str, &str)] = &[
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"int", r"9", r"No query results for model [Tests\Feature\MissingPacket] 9"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"int", r"-9", r"No query results for model [Tests\Feature\MissingPacket] -9"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r"9", r"No query results for model [Tests\Feature\MissingPacket] 9"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r"09", r"No query results for model [Tests\Feature\MissingPacket] 09"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r" 9", r"No query results for model [Tests\Feature\MissingPacket]  9"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r"9 ", r"No query results for model [Tests\Feature\MissingPacket] 9 "),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r"+9", r"No query results for model [Tests\Feature\MissingPacket] +9"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r"abc", r"No query results for model [Tests\Feature\MissingPacket] abc"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"string", r"", r"No query results for model [Tests\Feature\MissingPacket] "),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"null", r"", r"No query results for model [Tests\Feature\MissingPacket]."),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"bool", r"true", r"No query results for model [Tests\Feature\MissingPacket] 1"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"bool", r"false", r"No query results for model [Tests\Feature\MissingPacket] "),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"float", r"9.5", r"No query results for model [Tests\Feature\MissingPacket] 9.5"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"float", r"0.30000000000000004", r"No query results for model [Tests\Feature\MissingPacket] 0.3"),
+        (r"findOrFail", r"Tests\Feature\MissingPacket", r"float", r"1.0e+25", r"No query results for model [Tests\Feature\MissingPacket] 1.0E+25"),
+        (r"findOrFail", r"Tests\Feature\MissingLabel", r"string", r"abc", r"No query results for model [Tests\Feature\MissingLabel] abc"),
+        (r"findOrFail", r"Tests\Feature\MissingLabel", r"string", r"05", r"No query results for model [Tests\Feature\MissingLabel] 05"),
+        (r"findOrFail", r"Tests\Feature\MissingLabel", r"int", r"5", r"No query results for model [Tests\Feature\MissingLabel] 5"),
+        (r"firstOrFail", r"Tests\Feature\MissingPacket", r"null", r"", r"No query results for model [Tests\Feature\MissingPacket]."),
+        (r"refresh", r"Tests\Feature\MissingPacket", r"null", r"", r"No query results for model [Tests\Feature\MissingPacket]."),
+    ];
+
+    /// Each case's exception, as the generated code raises it (`Exception::model_not_found` with
+    /// `crate::php::model_ids` of the key as the app gave it; no ids for `firstOrFail()` and
+    /// `refresh()`): PHP's message; a 404 whose text (what Laravel Rust renders when nothing
+    /// catches it) is that message; a catch of `ModelNotFoundException` takes it, the `null`
+    /// key's included; the render callbacks see Laravel's `NotFoundHttpException` with it.
+    #[test]
+    fn a_missing_model_is_phps_model_not_found_exception() {
+        for &(call, class, kind, key, message) in MODEL_NOT_FOUND_CASES {
+            let value = match kind {
+                "int" => serde_json::Value::from(key.parse::<i64>().unwrap()),
+                "string" => serde_json::Value::from(key),
+                "null" => serde_json::Value::Null,
+                "bool" => serde_json::Value::Bool(key == "true"),
+                "float" => serde_json::Value::from(key.parse::<f64>().unwrap()),
+                other => panic!("a key of type {other}"),
+            };
+            let ids = if call == "findOrFail" {
+                crate::php::model_ids(&value)
+            } else {
+                Vec::new()
+            };
+            match kind {
+                "int" => assert_eq!(crate::php::model_ids(&key.parse::<i64>().unwrap()), ids),
+                "string" => {
+                    assert_eq!(crate::php::model_ids(&key.to_owned()), ids);
+                    assert_eq!(crate::php::model_ids(&Some(key.to_owned())), ids);
+                }
+                "null" => assert_eq!(crate::php::model_ids(&None::<i64>), ids),
+                _ => {}
+            }
+            let case = format!("{call}({kind} {key:?})");
+            assert_eq!(model_not_found_message(class, &ids), message, "{case}");
+            let error = Exception::model_not_found(class, ids);
+            assert_eq!(error.status().as_u16(), 404, "{case}");
+            assert_eq!(error.to_string(), message, "{case}");
+            let caught = Exception::caught(&error, &[]);
+            assert!(
+                caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException"),
+                "{case}"
+            );
+            assert_eq!(caught.message, message, "{case}");
+            let seen = Exception::of(&error);
+            assert_eq!(seen.classes, NOT_FOUND_HTTP_EXCEPTION, "{case}");
+            assert_eq!((seen.message.as_str(), seen.status), (message, Some(404)), "{case}");
+        }
+    }
+
+    /// Laravel Rust's own `ModelNotFound` (a model's `find_or_fail`), as a catch sees it: the same
+    /// message, with the PHP class of the model.
+    #[test]
+    fn laravel_rusts_model_not_found_has_phps_message() {
+        let models = [("Packet", "App\\Models\\Packet")];
+        for (key, message) in [
+            (Some("9"), "No query results for model [App\\Models\\Packet] 9"),
+            (None, "No query results for model [App\\Models\\Packet]."),
+        ] {
+            let missing = laravel::Error::new(
+                404,
+                laravel::model::ModelNotFound {
+                    model: "Packet",
+                    key: key.map(str::to_owned),
+                },
+            );
+            assert_eq!(Exception::caught(&missing, &models).message, message);
+        }
     }
 }
 
