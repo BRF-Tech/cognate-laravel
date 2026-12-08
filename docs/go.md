@@ -560,7 +560,9 @@ handler, `phprt.NotTranslated` in a service, `php.FailClosed` in a middleware) f
 
 A body stops at its first such construct, so by default the report names only that one: the
 statements after it may hold more. `cargo cognate-go generate --all-gaps` lists every
-statement's gap of a handler's, middleware's or app function's own body. The generated code is
+statement's gap of a handler's, middleware's or app function's own body, and of the closures in it
+(a `DB::transaction()` or tenant `run()` callback, a `try` block), whose gaps join their
+statement's. The generated code is
 the same (the body still fails closed at its first gap); only `cognate/report.json` lists more,
 for measuring which gaps to close first. A statement still counts once, at its first gap.
 Cognate's own gaps (a body it doesn't translate) are listed per statement either way.
