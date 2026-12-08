@@ -13,3 +13,4 @@ Route::get('orders/queue', [OrderController::class, 'queue']);
 Route::get('orders/lookup', [OrderController::class, 'lookup']);
 Route::get('orders/token', [OrderController::class, 'token']);
 Route::get('orders/{order}/parent', [OrderController::class, 'parent']);
+Route::get('orders/{order}/reload', [OrderController::class, 'reload']);
