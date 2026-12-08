@@ -197,6 +197,35 @@ func ValidOrigin(r *web.Request, allowSameSite bool) bool {
 	return site == "same-origin" || allowSameSite && site == "same-site"
 }
 
+// CSRFStep is what PHP's CSRF middleware decides before the token, for a request that isn't
+// reading or excepted: CSRFPass (it goes on without a token), CSRFOriginMismatch (originOnly
+// refuses it, OriginMismatchException, a 403) or CSRFToken (the token decides, tokensMatch).
+type CSRFStep int
+
+const (
+	CSRFPass CSRFStep = iota
+	CSRFOriginMismatch
+	CSRFToken
+)
+
+// CSRFStepOf is Laravel 13's origin step (hasValidOrigin, PreventRequestForgery.php:143-160):
+// Sec-Fetch-Site same-origin passes, same-site with allowSameSite, and originOnly refuses the
+// rest. Laravel 12's VerifyCsrfToken::handle (VerifyCsrfToken.php:79-95) has no such step, nor
+// does an app whose Laravel major php-facts doesn't record (originCheck false): the token
+// decides.
+func CSRFStepOf(secFetchSite string, originCheck, originOnly, allowSameSite bool) CSRFStep {
+	switch {
+	case !originCheck:
+		return CSRFToken
+	case secFetchSite == "same-origin", allowSameSite && secFetchSite == "same-site":
+		return CSRFPass
+	case originOnly:
+		return CSRFOriginMismatch
+	}
+
+	return CSRFToken
+}
+
 // RequestToken is PreventRequestForgery::getTokenFromRequest(): `$request->input('_token') ?:
 // $request->header('X-CSRF-TOKEN')`, and when that is falsy, the X-XSRF-TOKEN header decrypted
 // (XSRFHeaderToken). The value may be something else than text (an array `_token`), which

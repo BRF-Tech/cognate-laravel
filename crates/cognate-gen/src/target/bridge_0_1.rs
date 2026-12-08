@@ -29,6 +29,7 @@ pub fn php_session_module(app: &App) -> String {
     );
     let c = &app.csrf;
     s.push_str("\n/// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):\n");
+    let _ = writeln!(s, "/// {}.", c.rules);
     if c.evidence.is_empty() && c.unread.is_empty() {
         s.push_str("/// Laravel's defaults (the app's code changes nothing).\n");
     }
@@ -49,6 +50,7 @@ pub fn php_session_module(app: &App) -> String {
     let _ = writeln!(s, "    except: &[{}],", strings(&c.except));
     let _ = writeln!(s, "    origin_only: {},", c.origin_only);
     let _ = writeln!(s, "    allow_same_site: {},", c.allow_same_site);
+    let _ = writeln!(s, "    origin_check: {},", c.origin_check);
     let _ = writeln!(s, "    add_http_cookie: {},", c.add_http_cookie);
     s.push_str("    excluded: &[");
     for x in &c.excluded_routes {

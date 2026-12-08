@@ -2395,3 +2395,168 @@ fn excluded_middleware_from_old_facts_is_reviewed_and_checked() {
         2
     );
 }
+
+/// The rows of the shared CSRF table (php/tests/fixtures/csrf-rules.json) as the runtimes' tests
+/// carry them: (configuration, method, Sec-Fetch-Site or "", token, Laravel 12 or "-",
+/// Laravel 13).
+fn shared_csrf_rules() -> Vec<[String; 6]> {
+    let path = root().join("../../php/tests/fixtures/csrf-rules.json");
+    let rules: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value, none: &str| v.as_str().unwrap_or(none).to_owned();
+    rules["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            [
+                text(&c["config"], ""),
+                text(&c["method"], ""),
+                text(&c["sec_fetch_site"], ""),
+                text(&c["token"], ""),
+                text(&c["laravel12"], "-"),
+                text(&c["laravel13"], "-"),
+            ]
+        })
+        .collect()
+}
+
+/// The quoted values of each row of a table in a template (`("a", "b"),` or `{"a", "b"},`),
+/// between two lines.
+fn template_rows(template: &str, from: &str, to: &str) -> Vec<Vec<String>> {
+    let start = template.find(from).unwrap_or_else(|| panic!("no {from}"));
+    let rest = &template[start + from.len()..];
+    let end = rest.find(to).unwrap_or_else(|| panic!("no {to}"));
+    rest[..end]
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.split('"').skip(1).step_by(2).map(str::to_owned).collect())
+        .collect()
+}
+
+/// The Rust runtime's CSRF table (src/php_session.rs's test) is the shared one PHP wrote.
+#[test]
+fn the_rust_runtimes_csrf_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/php_session.rs");
+    let rows = template_rows(
+        template,
+        "const CSRF_RULES: &[(&str, &str, &str, &str, &str, &str)] = &[\n",
+        "    ];",
+    );
+    let shared: Vec<Vec<String>> = shared_csrf_rules().into_iter().map(Vec::from).collect();
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/csrf-rules.json into php_session.rs"
+    );
+}
+
+/// The CSRF check follows the installed Laravel major php-facts records (`generator.laravel`):
+/// Laravel 13 takes PreventRequestForgery's origin step, Laravel 12 checks the token only
+/// (VerifyCsrfToken), and so does an app whose major isn't recorded, or is one the generator
+/// has no rules for (it fails closed). An `originOnly` configuration can't be checked without
+/// the origin step: unread there, a review entry, and the `web` group answers 501.
+#[test]
+fn the_csrf_check_follows_the_recorded_laravel_major() {
+    let base: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("tests/fixtures/observatory-app/php-facts.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let generate = |version: Option<&str>, origin_only: bool| -> (String, bool) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        match version {
+            Some(v) => facts["generator"]["laravel"] = v.into(),
+            None => {
+                facts["generator"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("laravel");
+            }
+        }
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options("observatory-app");
+        opts.php_facts = path;
+        if origin_only {
+            let app = dir.path().join("app");
+            copy_app(&opts.app_dir, &app);
+            let boot = app.join("bootstrap/app.php");
+            let text = std::fs::read_to_string(&boot).unwrap();
+            assert!(text.contains("allowSameSite: true"), "{text}");
+            std::fs::write(
+                &boot,
+                text.replace("allowSameSite: true", "originOnly: true"),
+            )
+            .unwrap();
+            opts.app_dir = app;
+        }
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let module = file_of(&generated, "src/php_session.rs").unwrap();
+        let reviewed = generated.report.review.iter().any(|r| r.kind == "csrf");
+        (module, reviewed)
+    };
+
+    let (module, reviewed) = generate(Some("13.45.0"), false);
+    assert!(module.contains("    origin_check: true,"), "{module}");
+    assert!(
+        module.contains("/// php-facts records Laravel 13.45.0: PreventRequestForgery's rules")
+    );
+    assert!(!reviewed);
+
+    for version in ["12.75.0", "v12.75.0"] {
+        let (module, reviewed) = generate(Some(version), false);
+        assert!(
+            module.contains("    origin_check: false,"),
+            "{version}: {module}"
+        );
+        assert!(module.contains(&format!(
+            "/// php-facts records Laravel {version}: VerifyCsrfToken's rules"
+        )));
+        assert!(!reviewed, "{version}");
+    }
+
+    let (module, _) = generate(Some("14.0.0"), false);
+    assert!(module.contains("    origin_check: false,"), "{module}");
+    assert!(module.contains("a major the generator has no CSRF rules for"));
+
+    let (module, reviewed) = generate(None, false);
+    assert!(module.contains("    origin_check: false,"), "{module}");
+    assert!(module.contains("/// php-facts records no Laravel version (`generator.laravel`): the token only (it fails closed)."));
+    assert!(!reviewed);
+
+    // originOnly: checked on Laravel 13, unread (501, a review entry) without it.
+    let (module, reviewed) = generate(Some("13.45.0"), true);
+    assert!(
+        module.contains("    origin_only: true,") && module.contains("    unread: None,"),
+        "{module}"
+    );
+    assert!(!reviewed);
+    for version in [None, Some("12.75.0")] {
+        let (module, reviewed) = generate(version, true);
+        assert!(
+            module.contains(
+                "    unread: Some(\"`originOnly`: Laravel 13's PreventRequestForgery option"
+            ),
+            "{version:?}: {module}"
+        );
+        assert!(reviewed, "{version:?}");
+    }
+}
+
+/// A copy of a fixture app's sources (its `vendor/` left out).
+fn copy_app(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let name = entry.file_name();
+        if name == "vendor" || name == "node_modules" {
+            continue;
+        }
+        let target = to.join(&name);
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), &target).unwrap();
+        }
+    }
+}

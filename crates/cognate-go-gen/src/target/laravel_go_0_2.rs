@@ -798,6 +798,9 @@ fn csrf_literal(app: &App) -> String {
         let list: Vec<String> = c.except.iter().map(|e| quote(e)).collect();
         fields.push(format!("Except: []string{{{}}}", list.join(", ")));
     }
+    if c.origin_check {
+        fields.push("OriginCheck: true".to_owned());
+    }
     if c.origin_only {
         fields.push("OriginOnly: true".to_owned());
     }
@@ -1829,10 +1832,12 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
     // PHP's session and CSRF check on the web routes, where PHP's web group runs them.
     let csrf = if php_sessions(app) && !app.routes.web.is_empty() {
         // The app's CSRF configuration as Cognate read it from its code (ir::CsrfConfig):
-        // the except list, originOnly, allowSameSite; none when the app took the middleware out
-        // of its web group; every web request refused (501) while part of it couldn't be read.
+        // the except list, originOnly, allowSameSite, and whether its Laravel major takes the
+        // origin step (Laravel 13 only, from php-facts); none when the app took the middleware
+        // out of its web group; every web request refused (501) while part of it couldn't be read.
         s.push_str("\t// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after\n\t// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every\n\t// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken\n\t// (laravel.go:1013) is the only middleware taken out of its web group.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n\tm.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})\n");
         if app.csrf.class.is_some() {
+            let _ = writeln!(s, "\t// {}.", app.csrf.rules);
             for e in &app.csrf.evidence {
                 let _ = writeln!(s, "\t// {e}");
             }

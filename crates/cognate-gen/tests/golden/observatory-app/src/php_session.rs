@@ -65,6 +65,9 @@ pub struct PhpCsrf {
     pub except: &'static [&'static str],
     pub origin_only: bool,
     pub allow_same_site: bool,
+    /// Laravel 13's origin step (`hasValidOrigin`): false for Laravel 12's `VerifyCsrfToken`, and
+    /// for an app whose Laravel major php-facts doesn't record (the token only).
+    pub origin_check: bool,
     /// `$addHttpCookie`.
     pub add_http_cookie: bool,
     /// The routes that leave it out: their PHP methods, domain and Laravel Rust URI.
@@ -189,8 +192,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     Ok(response)
 }
 
-/// PHP's CSRF middleware (`PreventRequestForgery::handle`, :95-112) for a request this app
-/// answers; appended to the `web` group in `src/app.rs`, after [`php_session`].
+/// PHP's CSRF middleware, as the app's Laravel major runs it (Laravel 13
+/// `PreventRequestForgery::handle`, :95-112; Laravel 12 `VerifyCsrfToken::handle`,
+/// `VerifyCsrfToken.php:79-95`), for a request this app answers; appended to the `web` group in
+/// `src/app.rs`, after [`php_session`].
 #[middleware]
 pub async fn php_csrf(mut request: Request, next: Next) -> laravel::Result<Response> {
     let Some(state) = request.extension::<PhpSession>().cloned() else {
@@ -210,14 +215,28 @@ pub async fn php_csrf(mut request: Request, next: Next) -> laravel::Result<Respo
         return Ok(next.run(request).await);
     }
     let reading = matches!(*request.method(), Method::HEAD | Method::GET | Method::OPTIONS);
-    let passes = reading
-        || crate::replay::is_replay_copy()
-        || in_except(&request)
-        || has_valid_origin(&request)?
-        || match &state.token {
+    let step = if reading || crate::replay::is_replay_copy() || in_except(&request) {
+        CsrfStep::Pass
+    } else {
+        csrf_step(
+            request
+                .headers()
+                .get("sec-fetch-site")
+                .map(HeaderValue::as_bytes),
+            &CSRF,
+        )
+    };
+    let passes = match step {
+        CsrfStep::Pass => true,
+        // OriginMismatchException, rendered as a 403 HttpException (`prepareException`).
+        CsrfStep::OriginMismatch => {
+            return Err(crate::errors::Exception::http(403, "Origin mismatch."));
+        }
+        CsrfStep::Token => match &state.token {
             Some(token) => tokens_match(&mut request, token).await?,
             None => return Err(no_session_store()),
-        };
+        },
+    };
     if !passes {
         // TokenMismatchException, which the exception handler renders as an HttpException
         // (Foundation/Exceptions/Handler.php `prepareException`).
@@ -276,18 +295,31 @@ fn in_except(request: &Request) -> bool {
     })
 }
 
-/// `hasValidOrigin` (:143-160).
-fn has_valid_origin(request: &Request) -> laravel::Result<bool> {
-    match request
-        .headers()
-        .get("sec-fetch-site")
-        .map(HeaderValue::as_bytes)
-    {
-        Some(b"same-origin") => Ok(true),
-        Some(b"same-site") if CSRF.allow_same_site => Ok(true),
-        // OriginMismatchException, rendered as a 403 HttpException (`prepareException`).
-        _ if CSRF.origin_only => Err(crate::errors::Exception::http(403, "Origin mismatch.")),
-        _ => Ok(false),
+/// What PHP's CSRF middleware decides before the token, for a request that isn't reading or
+/// excepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CsrfStep {
+    /// The request goes on without a token.
+    Pass,
+    /// `originOnly` refuses it: `OriginMismatchException`, a 403.
+    OriginMismatch,
+    /// The token decides (`tokensMatch`).
+    Token,
+}
+
+/// Laravel 13's origin step (`hasValidOrigin`, :143-160): `Sec-Fetch-Site: same-origin` passes,
+/// `same-site` with `allowSameSite`, and `originOnly` refuses the rest. Laravel 12's
+/// `VerifyCsrfToken::handle` has no such step, nor does an app whose Laravel major php-facts
+/// doesn't record (`origin_check: false`): the token decides.
+fn csrf_step(sec_fetch_site: Option<&[u8]>, csrf: &PhpCsrf) -> CsrfStep {
+    if !csrf.origin_check {
+        return CsrfStep::Token;
+    }
+    match sec_fetch_site {
+        Some(b"same-origin") => CsrfStep::Pass,
+        Some(b"same-site") if csrf.allow_same_site => CsrfStep::Pass,
+        _ if csrf.origin_only => CsrfStep::OriginMismatch,
+        _ => CsrfStep::Token,
     }
 }
 
@@ -832,6 +864,129 @@ fn gmdate(at: i64) -> String {
 mod php_session_tests {
     use super::*;
 
+    /// The shared CSRF rules (php/tests/fixtures/csrf-rules.json: PHP's own answers, Laravel 12's
+    /// VerifyCsrfToken and Laravel 13's PreventRequestForgery): (configuration, method,
+    /// Sec-Fetch-Site, token, Laravel 12, Laravel 13); "" for a header not sent, "-" where
+    /// Laravel 12 has no such configuration. The generator's tests check this copy against the
+    /// file.
+    const CSRF_RULES: &[(&str, &str, &str, &str, &str, &str)] = &[
+        ("default", "GET", "", "none", "pass", "pass"),
+        ("default", "GET", "same-origin", "none", "pass", "pass"),
+        ("default", "GET", "same-site", "none", "pass", "pass"),
+        ("default", "GET", "cross-site", "none", "pass", "pass"),
+        ("default", "GET", "none", "none", "pass", "pass"),
+        ("default", "POST", "", "none", "419", "419"),
+        ("default", "POST", "", "valid", "pass", "pass"),
+        ("default", "POST", "", "wrong", "419", "419"),
+        ("default", "POST", "same-origin", "none", "419", "pass"),
+        ("default", "POST", "same-origin", "valid", "pass", "pass"),
+        ("default", "POST", "same-origin", "wrong", "419", "pass"),
+        ("default", "POST", "same-site", "none", "419", "419"),
+        ("default", "POST", "same-site", "valid", "pass", "pass"),
+        ("default", "POST", "same-site", "wrong", "419", "419"),
+        ("default", "POST", "cross-site", "none", "419", "419"),
+        ("default", "POST", "cross-site", "valid", "pass", "pass"),
+        ("default", "POST", "cross-site", "wrong", "419", "419"),
+        ("default", "POST", "none", "none", "419", "419"),
+        ("default", "POST", "none", "valid", "pass", "pass"),
+        ("default", "POST", "none", "wrong", "419", "419"),
+        ("allow_same_site", "GET", "", "none", "-", "pass"),
+        ("allow_same_site", "GET", "same-origin", "none", "-", "pass"),
+        ("allow_same_site", "GET", "same-site", "none", "-", "pass"),
+        ("allow_same_site", "GET", "cross-site", "none", "-", "pass"),
+        ("allow_same_site", "GET", "none", "none", "-", "pass"),
+        ("allow_same_site", "POST", "", "none", "-", "419"),
+        ("allow_same_site", "POST", "", "valid", "-", "pass"),
+        ("allow_same_site", "POST", "", "wrong", "-", "419"),
+        ("allow_same_site", "POST", "same-origin", "none", "-", "pass"),
+        ("allow_same_site", "POST", "same-origin", "valid", "-", "pass"),
+        ("allow_same_site", "POST", "same-origin", "wrong", "-", "pass"),
+        ("allow_same_site", "POST", "same-site", "none", "-", "pass"),
+        ("allow_same_site", "POST", "same-site", "valid", "-", "pass"),
+        ("allow_same_site", "POST", "same-site", "wrong", "-", "pass"),
+        ("allow_same_site", "POST", "cross-site", "none", "-", "419"),
+        ("allow_same_site", "POST", "cross-site", "valid", "-", "pass"),
+        ("allow_same_site", "POST", "cross-site", "wrong", "-", "419"),
+        ("allow_same_site", "POST", "none", "none", "-", "419"),
+        ("allow_same_site", "POST", "none", "valid", "-", "pass"),
+        ("allow_same_site", "POST", "none", "wrong", "-", "419"),
+        ("origin_only", "GET", "", "none", "-", "pass"),
+        ("origin_only", "GET", "same-origin", "none", "-", "pass"),
+        ("origin_only", "GET", "same-site", "none", "-", "pass"),
+        ("origin_only", "GET", "cross-site", "none", "-", "pass"),
+        ("origin_only", "GET", "none", "none", "-", "pass"),
+        ("origin_only", "POST", "", "none", "-", "403"),
+        ("origin_only", "POST", "", "valid", "-", "403"),
+        ("origin_only", "POST", "", "wrong", "-", "403"),
+        ("origin_only", "POST", "same-origin", "none", "-", "pass"),
+        ("origin_only", "POST", "same-origin", "valid", "-", "pass"),
+        ("origin_only", "POST", "same-origin", "wrong", "-", "pass"),
+        ("origin_only", "POST", "same-site", "none", "-", "403"),
+        ("origin_only", "POST", "same-site", "valid", "-", "403"),
+        ("origin_only", "POST", "same-site", "wrong", "-", "403"),
+        ("origin_only", "POST", "cross-site", "none", "-", "403"),
+        ("origin_only", "POST", "cross-site", "valid", "-", "403"),
+        ("origin_only", "POST", "cross-site", "wrong", "-", "403"),
+        ("origin_only", "POST", "none", "none", "-", "403"),
+        ("origin_only", "POST", "none", "valid", "-", "403"),
+        ("origin_only", "POST", "none", "wrong", "-", "403"),
+        ("origin_only_allow_same_site", "GET", "", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "GET", "same-origin", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "GET", "same-site", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "GET", "cross-site", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "GET", "none", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "", "none", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "", "valid", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "", "wrong", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "same-origin", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "same-origin", "valid", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "same-origin", "wrong", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "same-site", "none", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "same-site", "valid", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "same-site", "wrong", "-", "pass"),
+        ("origin_only_allow_same_site", "POST", "cross-site", "none", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "cross-site", "valid", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "cross-site", "wrong", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "none", "none", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "none", "valid", "-", "403"),
+        ("origin_only_allow_same_site", "POST", "none", "wrong", "-", "403"),
+    ];
+
+    /// The check answers each case of the shared table as the app's own major does: Laravel 13
+    /// with the origin step (`origin_check: true`), Laravel 12 with the token only.
+    #[test]
+    fn the_csrf_check_answers_as_each_laravel_major() {
+        for &(config, method, site, token, laravel12, laravel13) in CSRF_RULES {
+            for (major, want) in [(12, laravel12), (13, laravel13)] {
+                if want == "-" {
+                    continue;
+                }
+                let csrf = PhpCsrf {
+                    class: Some("Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery"),
+                    except: &[],
+                    origin_only: config.starts_with("origin_only"),
+                    allow_same_site: config.contains("allow_same_site"),
+                    origin_check: major == 13,
+                    add_http_cookie: true,
+                    excluded: &[],
+                    unread: None,
+                };
+                let step = if method == "GET" {
+                    CsrfStep::Pass
+                } else {
+                    csrf_step((!site.is_empty()).then_some(site.as_bytes()), &csrf)
+                };
+                let got = match step {
+                    CsrfStep::Pass => "pass",
+                    CsrfStep::OriginMismatch => "403",
+                    CsrfStep::Token if token == "valid" => "pass",
+                    CsrfStep::Token => "419",
+                };
+                assert_eq!(got, want, "Laravel {major}: {config} {method} {site:?} token {token}");
+            }
+        }
+    }
+
     fn touched(consumed: bool, pending: bool) -> cognate::SessionTouched {
         cognate::SessionTouched {
             flash_consumed: consumed,
@@ -964,6 +1119,7 @@ mod php_session_tests {
 }
 
 /// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):
+/// php-facts records Laravel 13.45.0: PreventRequestForgery's rules (a `Sec-Fetch-Site` that says same-origin passes before the token, PreventRequestForgery.php:143-160).
 /// - bootstrap/app.php:15: preventRequestForgery(except: ['hooks/*'], originOnly: false, allowSameSite: true)
 /// - route POST feeds/telescope: withoutMiddleware(`PreventRequestForgery`)
 /// - route POST mirror: withoutMiddleware(`PreventRequestForgery`)
@@ -973,6 +1129,7 @@ pub const CSRF: PhpCsrf = PhpCsrf {
     except: &["hooks/*"],
     origin_only: false,
     allow_same_site: true,
+    origin_check: true,
     add_http_cookie: true,
     excluded: &[
         // POST feeds/telescope

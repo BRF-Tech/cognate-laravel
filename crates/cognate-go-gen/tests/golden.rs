@@ -248,3 +248,101 @@ fn the_route_checks_copy_of_the_shared_vectors_is_current() {
         "python3 tools/vectors/generate.py --write"
     );
 }
+
+/// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
+/// (php/tests/fixtures/csrf-rules.json).
+#[test]
+fn the_go_runtimes_csrf_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let from =
+        "var csrfRules = []struct{ config, method, site, token, laravel12, laravel13 string }{\n";
+    let start = template.find(from).expect("csrfRules");
+    let rest = &template[start + from.len()..];
+    let rows: Vec<Vec<String>> = rest[..rest.find("\n}").unwrap()]
+        .lines()
+        .map(|l| l.split('"').skip(1).step_by(2).map(str::to_owned).collect())
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/csrf-rules.json");
+    let rules: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value, none: &str| v.as_str().unwrap_or(none).to_owned();
+    let shared: Vec<Vec<String>> = rules["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            vec![
+                text(&c["config"], ""),
+                text(&c["method"], ""),
+                text(&c["sec_fetch_site"], ""),
+                text(&c["token"], ""),
+                text(&c["laravel12"], "-"),
+                text(&c["laravel13"], "-"),
+            ]
+        })
+        .collect();
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/csrf-rules.json into php_test.go"
+    );
+}
+
+/// The web group's PreventRequestForgery takes Laravel 13's origin step only when php-facts
+/// records Laravel 13; Laravel 12 and an unrecorded major get the token only.
+#[test]
+fn the_go_csrf_check_follows_the_recorded_laravel_major() {
+    let fixture = "translate-app";
+    let facts_path = options(fixture).php_facts;
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&facts_path).unwrap()).unwrap();
+    let app_go = |version: Option<&str>| -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        match version {
+            Some(v) => facts["generator"]["laravel"] = v.into(),
+            None => {
+                facts["generator"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("laravel");
+            }
+        }
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options(fixture);
+        opts.php_facts = path;
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+        let generated = cognate_go_gen::render(analysis, &target);
+        generated
+            .files
+            .iter()
+            .find(|f| f.path == "bootstrap/app.go")
+            .map(|f| f.contents.clone())
+            .expect("bootstrap/app.go")
+    };
+    let app = app_go(Some("13.45.0"));
+    assert!(
+        app.contains("bridgeapp.PreventRequestForgery{OriginCheck: true}"),
+        "{app}"
+    );
+    assert!(app.contains("// php-facts records Laravel 13.45.0: PreventRequestForgery's rules"));
+    for (version, why) in [
+        (
+            Some("12.75.0"),
+            "// php-facts records Laravel 12.75.0: VerifyCsrfToken's rules",
+        ),
+        (
+            None,
+            "// php-facts records no Laravel version (`generator.laravel`): the token only",
+        ),
+    ] {
+        let app = app_go(version);
+        assert!(
+            app.contains("bridgeapp.PhpSession{}, bridgeapp.PreventRequestForgery{})"),
+            "{version:?}: {app}"
+        );
+        assert!(app.contains(why), "{version:?}");
+    }
+}

@@ -240,7 +240,8 @@ ignored by readers: fields may be added within `cognate.php-facts/1`, none are r
 ```text
 schema          "cognate.php-facts/1"
 generated_at    UTC, ISO 8601
-generator       {package, version, php, phpstan, larastan, laravel}   versions from the copy's vendor
+generator       {package, version, php, phpstan, larastan, laravel}   versions from the copy's vendor;
+                                                                     laravel: which major's CSRF rules the generated check takes
 app_root        the app directory as given (absolute)
 types
   summary       {functions, params, params_mixed, returns, returns_mixed, properties, properties_mixed}

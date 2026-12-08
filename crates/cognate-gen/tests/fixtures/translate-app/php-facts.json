@@ -1,7 +1,7 @@
 {
     "schema": "cognate.php-facts/1",
     "generated_at": "2026-12-02T00:00:00Z",
-    "generator": {"package": "brf-tech/cognate-laravel", "version": "0.0.1"},
+    "generator": {"package": "brf-tech/cognate-laravel", "version": "0.0.1", "laravel": "13.45.0"},
     "app_root": "crates/cognate-gen/tests/fixtures/translate-app/app",
     "types": {"models": [{"class": "App\\Models\\Post", "file": "app/Models/Post.php", "line": 7, "abstract": false}, {"class": "App\\Models\\User", "file": "app/Models/User.php", "line": 7, "abstract": false}]},
     "laravel": {

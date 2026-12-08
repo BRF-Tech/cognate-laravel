@@ -79,8 +79,9 @@ pub struct App {
 
 /// The `web` group's CSRF middleware as the PHP app configures it, read from its code with
 /// `file:line` evidence (`csrf.rs`). A target that answers the `web` group's requests itself checks
-/// each one the way Laravel 13's `PreventRequestForgery::handle` does with it
-/// (`Foundation/Http/Middleware/PreventRequestForgery.php:95-112`).
+/// each one the way the app's own Laravel major does with it: Laravel 13's
+/// `PreventRequestForgery::handle` (`Foundation/Http/Middleware/PreventRequestForgery.php:95-112`),
+/// Laravel 12's `VerifyCsrfToken::handle` (`VerifyCsrfToken.php:79-95`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CsrfConfig {
     /// The middleware the `web` group runs: Laravel's `PreventRequestForgery` (the default), an
@@ -94,6 +95,14 @@ pub struct CsrfConfig {
     pub origin_only: bool,
     /// `preventRequestForgery(allowSameSite: true)`: `Sec-Fetch-Site: same-site` passes too.
     pub allow_same_site: bool,
+    /// Laravel 13's origin step (`hasValidOrigin`, `PreventRequestForgery.php:143-160`): a request
+    /// whose `Sec-Fetch-Site` says `same-origin` (or `same-site` with `allow_same_site`) passes
+    /// without a token, and `origin_only` refuses the others. True only when php-facts records
+    /// Laravel 13 (`generator.laravel`); Laravel 12's `VerifyCsrfToken` has no such step, and
+    /// an app whose major php-facts doesn't record gets the token only (it fails closed).
+    pub origin_check: bool,
+    /// Which major's rules the check takes and why (`csrf.rs`), for the generated comment.
+    pub rules: String,
     /// `$addHttpCookie`: false in an app class that sends no `XSRF-TOKEN` cookie.
     pub add_http_cookie: bool,
     /// The `web` routes that leave the middleware out (`->withoutMiddleware(..)`).

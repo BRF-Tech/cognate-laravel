@@ -82,6 +82,14 @@ jobs:
         working-directory: examples/medialibrary/php
         run: vendor/bin/phpunit
 
+      # The installed major's column of php/tests/fixtures/csrf-rules.json, checked against the
+      # installed Laravel's own CSRF middleware (the generated checks take the same column).
+      - name: The shared CSRF rules on Laravel ${{ matrix.laravel }}
+        working-directory: examples/medialibrary/php
+        run: |
+          php artisan --version
+          vendor/bin/phpunit --filter CsrfRulesTest --testdox
+
       - name: The schema fixture is up to date
         working-directory: examples/medialibrary/php
         run: |

@@ -1,0 +1,650 @@
+{
+    "format": "cognate.csrf-rules/1",
+    "about": "The web group's CSRF middleware, per Laravel major: what Laravel 12's VerifyCsrfToken::handle (VerifyCsrfToken.php:79-95: the token only) and Laravel 13's PreventRequestForgery::handle (PreventRequestForgery.php:95-112: Sec-Fetch-Site first, hasValidOrigin :143-160, then the token) answer to each request: pass, 419 (TokenMismatchException) or 403 (OriginMismatchException); null where the major has no such configuration. `config` is the class's static configuration (allowSameSite(), useOriginOnly(), Laravel 13 only); `sec_fetch_site` the header (null: not sent); `token` the request's `_token` against the session's (none, valid, wrong). Written and checked by examples/medialibrary/php/tests/Feature/CsrfRulesTest.php on each major; the Rust runtime (php_session.rs) and the Go runtime (php_test.go) carry the same table.",
+    "produced": {
+        "laravel13": "13.45.0",
+        "laravel12": "12.75.0"
+    },
+    "cases": [
+        {
+            "config": "default",
+            "method": "GET",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "GET",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "GET",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "GET",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "GET",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "valid",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "wrong",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": "419",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "valid",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "wrong",
+            "laravel12": "419",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "valid",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "wrong",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "valid",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "wrong",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "valid",
+            "laravel12": "pass",
+            "laravel13": "pass"
+        },
+        {
+            "config": "default",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "wrong",
+            "laravel12": "419",
+            "laravel13": "419"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "419"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "419"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "419"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "419"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "419"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "419"
+        },
+        {
+            "config": "origin_only",
+            "method": "GET",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "GET",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "GET",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "GET",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "GET",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "GET",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": null,
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-origin",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "same-site",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "pass"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "cross-site",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "none",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "valid",
+            "laravel12": null,
+            "laravel13": "403"
+        },
+        {
+            "config": "origin_only_allow_same_site",
+            "method": "POST",
+            "sec_fetch_site": "none",
+            "token": "wrong",
+            "laravel12": null,
+            "laravel13": "403"
+        }
+    ]
+}
