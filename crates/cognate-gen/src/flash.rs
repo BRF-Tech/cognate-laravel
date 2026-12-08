@@ -117,6 +117,7 @@ impl Analysis<'_, '_> {
                     Some(d) => d
                         .candidates
                         .iter()
+                        .filter(|c| c.not_here.is_none())
                         .map(|c| (c.module.clone(), c.function.clone()))
                         .collect(),
                     None => {

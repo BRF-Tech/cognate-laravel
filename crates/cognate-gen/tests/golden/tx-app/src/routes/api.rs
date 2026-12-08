@@ -18,18 +18,20 @@ pub fn routes(route: &mut Router) {
     route.get("/orders/queue", handlers::order_controller::queue);
     // GET|HEAD api/orders/token
     route.get("/orders/token", handlers::order_controller::token);
-    // POST api/orders/{number}/reopen
-    route.post("/orders/{number}/reopen", handlers::order_controller::reopen);
+    // POST api/orders/{number}/{total}, api/orders/{number}/reopen
+    route.post("/orders/{number}/reopen", handlers::dispatch::dispatch_orders_number_reopen);
     // POST api/orders/{number}/{total}
     route.post("/orders/{number}/{total}", handlers::order_controller::store);
-    // POST api/orders/{order}/bill
-    route.post("/orders/{order}/bill", handlers::order_controller::bill);
-    // POST api/orders/{order}/confirm
-    route.post("/orders/{order}/confirm", handlers::order_controller::confirm);
+    // POST api/orders/{number}/{total}, api/orders/{order}/bill
+    route.post("/orders/{order}/bill", handlers::dispatch::dispatch_orders_order_bill);
+    // POST api/orders/{number}/{total}, api/orders/{order}/confirm
+    route.post("/orders/{order}/confirm", handlers::dispatch::dispatch_orders_order_confirm);
     // GET|HEAD api/orders/{order}/parent
     route.get("/orders/{order}/parent", handlers::order_controller::parent);
-    // POST api/orders/{order}/revise
-    route.post("/orders/{order}/revise", handlers::order_controller::revise);
-    // POST api/orders/{order}/ship
-    route.post("/orders/{order}/ship", handlers::order_controller::ship);
+    // POST api/orders/{number}/{total}
+    route.post("/orders/{order}/parent", handlers::dispatch::dispatch_orders_order_parent);
+    // POST api/orders/{number}/{total}, api/orders/{order}/revise
+    route.post("/orders/{order}/revise", handlers::dispatch::dispatch_orders_order_revise);
+    // POST api/orders/{number}/{total}, api/orders/{order}/ship
+    route.post("/orders/{order}/ship", handlers::dispatch::dispatch_orders_order_ship);
 }

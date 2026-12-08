@@ -156,18 +156,22 @@ an alias may hide a throttle (`throttleApi()` puts one in the `api` group), so i
 target's. Two routes php-facts lists with the same label but different domains stay PHP's as well:
 the report can't tell them apart.
 
-**Routes the target's router orders differently stay PHP's.** PHP tries routes in the order they
-were registered; laravel-rust's router (matchit) tries a literal segment before a parameter and a
-parameter before a wildcard, whatever the order. When a route registered earlier has a parameter
-(or a wildcard, or an optional parameter) where a later route has a more specific segment, and
-the rest of the two can still match one path, the connector would send that path to the earlier
-route's owner while the generated app may answer it with the later route's handler. Both routes
-of such a pair are PHP's (`rust-route-order` in the table), and a placement can't move them. The
-check fails closed: a parameter is taken to match any literal, a constraint the regex engine can't
-read covers the rest of the path, methods aren't compared (the generated app looks the path up
-first and answers `405` for a method its route lacks), and a route without a domain overlaps every
-domain. The table compiler writes tables for a generated Rust app only; a generated Go app's
-ordering comes with its own routing in step B.
+**Routes the generated app can't keep in PHP's order stay PHP's.** PHP tries routes in the order
+they were registered; laravel-rust's router (matchit) tries a literal segment before a parameter
+and a parameter before a wildcard, whatever the order. When a route registered earlier has a
+parameter (or a wildcard, or an optional parameter) where a later route has a more specific
+segment, and the rest of the two can still match one path, the generated Rust app gives the paths
+both match a dispatcher that tries the two in PHP's order (docs/generate.md, "PHP's order across
+patterns"), and both routes move like any other. Where a dispatcher can't express the pair
+(different middleware; an optional parameter, a wildcard, a constraint Rust can't read or text
+after a parameter in either route; a domain against none or another; parameters at one position
+with different text before them), the generated app answers both routes with 501, and the table
+keeps both on PHP (`rust-route-order`, with the reason); a placement can't move them. The
+generator and the table compiler decide by one rule (`route_order.rs`). The check fails closed: a
+parameter is taken to match any literal, a constraint the regex engine can't read covers the rest
+of the path, methods aren't compared, and a route without a domain overlaps every domain. The
+table compiler writes tables for a generated Rust app only; a generated Go app keeps PHP's order
+with its own routing.
 
 Each route's regex is built the way Symfony's `RouteCompiler` builds it (Laravel compiles every
 route with it): a parameter's regex is its `where()` constraint, or by default "anything but `/`

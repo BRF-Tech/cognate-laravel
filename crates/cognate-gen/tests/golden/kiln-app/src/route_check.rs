@@ -355,6 +355,8 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["POST"], "/api/glazes/retire/{case}", None, Owner::Route("POST api/glazes/retire/{case}")),
     (&["POST"], "/api/glazes/{code}/rebatch", None, Owner::Route("POST api/glazes/{code}/rebatch")),
     (&["POST"], "/api/glazes/{code}/refire", None, Owner::Route("POST api/glazes/{code}/refire")),
+    (&["POST"], "/api/glazes/retire/rebatch", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_glazes_retire_rebatch)),
+    (&["POST"], "/api/glazes/retire/refire", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_glazes_retire_refire)),
     (&["GET", "HEAD"], "/storage/{*path}", None, Owner::Route("GET|HEAD storage/{path}")),
     (&["PUT"], "/storage/{*path}", None, Owner::Route("PUT storage/{path}")),
 ];

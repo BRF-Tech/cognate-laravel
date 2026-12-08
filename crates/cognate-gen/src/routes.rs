@@ -21,6 +21,8 @@ pub struct Output {
     /// The `web` routes that may show PHP's flash (php-session-csrf, `flash.rs`).
     pub flash_readers: Vec<ir::FlashReader>,
     pub dispatchers: Vec<ir::Dispatcher>,
+    /// The Laravel Rust target's registration in PHP's order across patterns.
+    pub rust_order: ir::RustOrder,
     pub health: Option<ir::Health>,
     /// Converted views: (crate path, template).
     pub views: Vec<(String, String)>,
@@ -306,6 +308,7 @@ pub fn analyze(
     }
     let served = crate::disks::analyze(facts);
     let mut pending: Vec<Pending> = Vec::new();
+    let mut blockers: Vec<Blocker> = Vec::new();
     let mut health: Option<ir::Health> = None;
     let views = crate::view_files::Views::new(facts);
     let mut sorted: Vec<&PhpRoute> = facts.routes.iter().collect();
@@ -660,6 +663,13 @@ pub fn analyze(
                 evidence: why.clone(),
                 bridge: None,
             });
+            blockers.push(Blocker {
+                order: r.order,
+                label: label.clone(),
+                methods: route.methods.clone(),
+                rust: php_uri.to_rust(&r.wheres).ok(),
+                facts: crate::route_order::Facts::of(r),
+            });
             routes.unregistered.push((route, why));
             b.units.push(unit);
             continue;
@@ -722,13 +732,32 @@ pub fn analyze(
             order: r.order,
             unit: format!("route:{label}"),
             label,
+            facts: crate::route_order::Facts::of(r),
         });
     }
 
     // Register: one Laravel Rust route per pattern and method. PHP routes that share one, or
     // that need PHP's regex checked, go through a generated dispatcher that tries them in PHP's
     // order and answers 404, as the router does, when none matches.
-    let (registered, dispatchers, gaps) = dispatch(pending);
+    let (registered, dispatchers, gaps, _) = dispatch(pending.clone(), &blockers, false);
+    // The Laravel Rust target's own registration, in PHP's order across patterns.
+    let (order_registered, order_dispatchers, _, not_here) = dispatch(pending, &blockers, true);
+    // The routes registered before the analysis (Laravel's health page) come first in both.
+    let mut rust_order = ir::RustOrder {
+        web: routes.web.clone(),
+        api: routes.api.clone(),
+        plain: routes.plain.clone(),
+        dispatchers: order_dispatchers,
+        not_here,
+        ..Default::default()
+    };
+    for (group, route) in order_registered {
+        match group {
+            0 => rust_order.web.push(route),
+            1 => rust_order.api.push(route),
+            _ => rust_order.plain.push(route),
+        }
+    }
     for (unit_id, gap) in gaps {
         if let Some(u) = b.units.iter_mut().find(|u| u.id == unit_id) {
             u.gaps.push(gap);
@@ -779,10 +808,29 @@ pub fn analyze(
         },
         &views,
     );
+    // The same for the Laravel Rust target's own registration.
+    let order_routes = ir::Routes {
+        web: rust_order.web.clone(),
+        api: rust_order.api.clone(),
+        plain: rust_order.plain.clone(),
+        ..routes.clone()
+    };
+    rust_order.flash_readers = crate::flash::readers(
+        &crate::flash::Inputs {
+            routes: &order_routes,
+            dispatchers: &rust_order.dispatchers,
+            handlers: &handlers,
+            middleware: &middleware,
+            app_fns: &app_fns,
+            composers: &composers,
+        },
+        &views,
+    );
     let view_files = views.files();
     Output {
         routes,
         dispatchers,
+        rust_order,
         health,
         views: view_files,
         middleware,
@@ -952,6 +1000,7 @@ fn forward_prefixes(
 }
 
 /// A route ready to register, before the routes that share its pattern are known.
+#[derive(Clone)]
 struct Pending {
     /// 0 web, 1 api, 2 neither.
     group: u8,
@@ -960,9 +1009,38 @@ struct Pending {
     order: Option<usize>,
     unit: String,
     label: String,
+    /// What PHP's order against laravel-rust's router depends on (route_order.rs).
+    facts: crate::route_order::Facts,
+}
+
+/// A PHP route the generated app doesn't register (Laravel Rust can't express it): an earlier
+/// route that PHP would try before a later one the app does register.
+struct Blocker {
+    order: Option<usize>,
+    label: String,
+    methods: Vec<String>,
+    rust: Option<RustUri>,
+    facts: crate::route_order::Facts,
+}
+
+/// Where a dispatcher's candidate comes from: one of the app's routes, or a route it doesn't
+/// register (which answers 501 there).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Route(usize),
+    Blocked(usize),
 }
 
 type Registered = Vec<(u8, ir::Route)>;
+
+/// What [`dispatch`] gives: the routes to register, the dispatchers, the gaps by unit, and the
+/// route units the Rust target answers with 501 (unit, reason).
+type Dispatched = (
+    Registered,
+    Vec<ir::Dispatcher>,
+    Vec<(String, Gap)>,
+    Vec<(String, String)>,
+);
 
 /// (group, domain, path shape).
 type PathKey = (u8, Option<String>, String);
@@ -970,18 +1048,66 @@ type PathKey = (u8, Option<String>, String);
 /// Groups the routes by Laravel Rust pattern: a route whose pattern and methods no other route
 /// shares, and that needs no regex check, is registered as it is; the others go through a
 /// dispatcher, one per pattern and overlapping methods, which tries them in PHP's order.
-fn dispatch(pending: Vec<Pending>) -> (Registered, Vec<ir::Dispatcher>, Vec<(String, Gap)>) {
+///
+/// PHP's order across patterns (route_order.rs): where PHP tries a route `x` before a later route
+/// `y` that matchit would take first on a path both match, the paths both match get a pattern of
+/// their own, the two routes' intersection (or `y`'s pattern, when `x` covers all of it), whose
+/// dispatcher tries `x` and `y` in PHP's order. matchit takes that pattern before `y`'s and `x`'s,
+/// being more specific than both. Where a dispatcher can't express the pair, both routes answer
+/// 501 (not translated here); the last value lists them with the reason.
+fn dispatch(pending: Vec<Pending>, blockers: &[Blocker], in_php_order: bool) -> Dispatched {
+    let (injected, not_here) = if in_php_order {
+        order_pairs(&pending, blockers)
+    } else {
+        (Vec::new(), BTreeMap::new())
+    };
+    let keys_of: Vec<PathKey> = pending
+        .iter()
+        .map(|p| (p.group, p.route.domain.clone(), path_shape(&p.rust.uri)))
+        .collect();
+    // Foreign candidates by pattern, and the patterns the intersections add.
+    let mut foreign: BTreeMap<PathKey, Vec<Source>> = BTreeMap::new();
+    let mut added: Vec<(PathKey, String, usize)> = Vec::new();
+    for (y, source, uri) in &injected {
+        let key = (
+            pending[*y].group,
+            pending[*y].route.domain.clone(),
+            path_shape(uri),
+        );
+        let list = foreign.entry(key.clone()).or_default();
+        if !list.contains(source) {
+            list.push(*source);
+        }
+        if key != keys_of[*y] {
+            if !list.contains(&Source::Route(*y)) {
+                list.push(Source::Route(*y));
+            }
+            if !keys_of.contains(&key) && !added.iter().any(|(k, _, _)| *k == key) {
+                added.push((key, uri.clone(), *y));
+            }
+        }
+    }
+    let not_here_of = |i: usize| not_here.get(&i).cloned();
+    let not_here_units: Vec<(String, String)> = not_here
+        .iter()
+        .map(|(i, why)| (pending[*i].unit.clone(), why.clone()))
+        .collect();
+
     let mut keys: Vec<PathKey> = Vec::new();
     let mut by: BTreeMap<PathKey, Vec<(usize, Pending)>> = BTreeMap::new();
+    let originals: Vec<Pending> = pending.clone();
     for (i, p) in pending.into_iter().enumerate() {
         // Laravel Rust's router (matchit) rejects two routes whose parameters sit at the same
         // place under different names, or a parameter where another has a wildcard, whatever
         // their methods: they are one path.
-        let key = (p.group, p.route.domain.clone(), path_shape(&p.rust.uri));
+        let key = keys_of[i].clone();
         if !by.contains_key(&key) {
             keys.push(key.clone());
         }
         by.entry(key).or_default().push((i, p));
+    }
+    for (key, _, _) in &added {
+        keys.push(key.clone());
     }
     let mut registered = Vec::new();
     let mut dispatchers = Vec::new();
@@ -989,66 +1115,99 @@ fn dispatch(pending: Vec<Pending>) -> (Registered, Vec<ir::Dispatcher>, Vec<(Str
     let mut names = BTreeSet::new();
     for key in keys {
         let list = by.remove(&key).unwrap_or_default();
-        let same_uri = list.iter().all(|(_, p)| p.rust.uri == list[0].1.rust.uri);
-        let plain = list
-            .iter()
-            .all(|(_, p)| p.rust.checks.is_empty() && p.rust.bare.is_none());
-        let disjoint = list.iter().enumerate().all(|(i, (_, a))| {
-            list[i + 1..].iter().all(|(_, b)| {
-                method_set(&a.route.methods).is_disjoint(&method_set(&b.route.methods))
-            })
-        });
-        if same_uri && plain && disjoint {
-            for (_, p) in list {
-                registered.push((p.group, p.route));
-            }
-            continue;
-        }
-        let components = vec![canonical(list)];
-        for mut component in components {
-            component.sort_by_key(|(i, p)| (p.order.unwrap_or(usize::MAX), *i));
-            let first = &component[0].1;
-            let function = names::unique(
-                names::ident(&format!("dispatch_{}", names::snake(&first.rust.uri))),
-                &mut names,
-            );
-            let mut methods: BTreeSet<String> = BTreeSet::new();
-            for (_, p) in &component {
-                methods.extend(p.route.methods.iter().cloned());
-            }
-            let check_method = component
+        let sources = foreign.remove(&key).unwrap_or_default();
+        let own_not_here = list.iter().any(|(i, _)| not_here.contains_key(i));
+        if !list.is_empty() && sources.is_empty() && !own_not_here {
+            let same_uri = list.iter().all(|(_, p)| p.rust.uri == list[0].1.rust.uri);
+            let plain = list
                 .iter()
-                .any(|(_, p)| method_set(&p.route.methods) != method_set(&first.route.methods));
-            let middleware = first.route.middleware.clone();
-            let mut candidates = Vec::new();
-            for (_, p) in &component {
-                if p.route.middleware != middleware {
-                    gaps.push((
-                        p.unit.clone(),
-                        Gap {
-                            class: GapClass::NotYet,
-                            construct: "routes on one pattern with different middleware".to_owned(),
-                            location: None,
-                            evidence: format!(
-                                "`{}` shares its Laravel Rust pattern `{}` with `{}`, whose middleware the dispatcher runs; Laravel Rust attaches middleware to the registered route",
-                                p.label, first.rust.uri, first.label
-                            ),
-                            bridge: None,
-                        },
-                    ));
+                .all(|(_, p)| p.rust.checks.is_empty() && p.rust.bare.is_none());
+            let disjoint = list.iter().enumerate().all(|(i, (_, a))| {
+                list[i + 1..].iter().all(|(_, b)| {
+                    method_set(&a.route.methods).is_disjoint(&method_set(&b.route.methods))
+                })
+            });
+            if same_uri && plain && disjoint {
+                for (_, p) in list {
+                    registered.push((p.group, p.route));
                 }
-                match &p.route.target {
-                    RouteTarget::Handler { module, function } if module != REDIRECTS_MODULE => {
-                        candidates.push(ir::DispatchCandidate {
-                            php_route: p.label.clone(),
-                            methods: p.route.methods.clone(),
-                            checks: p.rust.checks.clone(),
-                            params: p.rust.params.clone(),
-                            module: module.clone(),
-                            function: function.clone(),
-                        })
-                    }
-                    _ => gaps.push((
+                continue;
+            }
+        }
+        // The pattern: the own routes' canonical URI, or the intersection's.
+        let component = if list.is_empty() {
+            Vec::new()
+        } else {
+            canonical(list)
+        };
+        let (uri, group, domain, php_first, first_order, first_label, middleware, bare_uri) =
+            match component.first() {
+                Some((_, first)) => (
+                    first.rust.uri.clone(),
+                    first.group,
+                    first.route.domain.clone(),
+                    first.route.php_uri.clone(),
+                    first.order,
+                    first.label.clone(),
+                    first.route.middleware.clone(),
+                    first.rust.bare.clone(),
+                ),
+                None => {
+                    let (_, uri, y) = added
+                        .iter()
+                        .find(|(k, _, _)| *k == key)
+                        .cloned()
+                        .unwrap_or_default();
+                    let o = &originals[y];
+                    (
+                        uri,
+                        key.0,
+                        key.1.clone(),
+                        o.route.php_uri.clone(),
+                        o.order,
+                        o.label.clone(),
+                        o.route.middleware.clone(),
+                        None,
+                    )
+                }
+            };
+        // Every candidate, in PHP's order: (order, own route's index, candidate, own and plain).
+        let mut candidates: Vec<(Option<usize>, usize, ir::DispatchCandidate, Option<usize>)> =
+            Vec::new();
+        for (i, p) in &component {
+            if p.route.middleware != middleware {
+                gaps.push((
+                    p.unit.clone(),
+                    Gap {
+                        class: GapClass::NotYet,
+                        construct: "routes on one pattern with different middleware".to_owned(),
+                        location: None,
+                        evidence: format!(
+                            "`{}` shares its Laravel Rust pattern `{}` with `{}`, whose middleware the dispatcher runs; Laravel Rust attaches middleware to the registered route",
+                            p.label, uri, first_label
+                        ),
+                        bridge: None,
+                    },
+                ));
+            }
+            let candidate = match (&p.route.target, not_here_of(*i)) {
+                (_, Some(why)) => {
+                    Some(not_here_candidate(&p.label, &p.route.methods, &p.rust, why))
+                }
+                (RouteTarget::Handler { module, function }, None) if module != REDIRECTS_MODULE => {
+                    Some(ir::DispatchCandidate {
+                        php_route: p.label.clone(),
+                        methods: p.route.methods.clone(),
+                        checks: p.rust.checks.clone(),
+                        params: p.rust.params.clone(),
+                        module: module.clone(),
+                        function: function.clone(),
+                        constants: Vec::new(),
+                        not_here: None,
+                    })
+                }
+                _ => {
+                    gaps.push((
                         p.unit.clone(),
                         Gap {
                             class: GapClass::NotYet,
@@ -1057,59 +1216,465 @@ fn dispatch(pending: Vec<Pending>) -> (Registered, Vec<ir::Dispatcher>, Vec<(Str
                             evidence: format!("`{}` needs PHP's regex checked", p.label),
                             bridge: None,
                         },
-                    )),
+                    ));
+                    None
+                }
+            };
+            if let Some(c) = candidate {
+                let plain_own =
+                    (p.rust.checks.is_empty() && not_here_of(*i).is_none()).then_some(*i);
+                candidates.push((p.order, *i, c, plain_own));
+            }
+        }
+        for source in &sources {
+            let (order, index, candidate) = match source {
+                Source::Route(x) => {
+                    if component.iter().any(|(i, _)| i == x) {
+                        continue;
+                    }
+                    let o = &originals[*x];
+                    let why = not_here_of(*x).or_else(|| match &o.route.target {
+                        RouteTarget::Handler { module, .. } if module != REDIRECTS_MODULE => None,
+                        _ => Some(format!(
+                            "`{}` is a redirect route, which a dispatcher can't run",
+                            o.label
+                        )),
+                    });
+                    let (module, function) = match &o.route.target {
+                        RouteTarget::Handler { module, function } => {
+                            (module.clone(), function.clone())
+                        }
+                        RouteTarget::Dispatch { function } => (String::new(), function.clone()),
+                    };
+                    (
+                        o.order,
+                        *x,
+                        foreign_candidate(
+                            &o.label,
+                            &o.route.methods,
+                            &o.rust,
+                            &module,
+                            &function,
+                            &uri,
+                            why,
+                        ),
+                    )
+                }
+                Source::Blocked(b) => {
+                    let blocker = &blockers[*b];
+                    let why = format!(
+                        "PHP tries `{}` first on these paths, and the generated app doesn't register it",
+                        blocker.label
+                    );
+                    let candidate = blocker.rust.as_ref().and_then(|rust| {
+                        foreign_candidate(
+                            &blocker.label,
+                            &blocker.methods,
+                            rust,
+                            "",
+                            "",
+                            &uri,
+                            Some(why),
+                        )
+                    });
+                    (blocker.order, usize::MAX, candidate)
+                }
+            };
+            if let Some(c) = candidate {
+                candidates.push((order, index, c, None));
+            }
+        }
+        if candidates.is_empty() {
+            continue;
+        }
+        candidates.sort_by_key(|(order, i, _, _)| (order.unwrap_or(usize::MAX), *i));
+
+        // Per method: a method only one plain own route takes on this pattern is registered on
+        // that route itself (it keeps every extractor its handler reads); the dispatcher takes
+        // the methods several candidates share, or that a foreign or 501 candidate takes.
+        let mut units: Vec<Vec<String>> = Vec::new();
+        for (_, _, c, _) in &candidates {
+            for m in &c.methods {
+                let unit = method_unit(m);
+                if !units.contains(&unit) {
+                    units.push(unit);
                 }
             }
-            let mut php_uris: Vec<String> = component
-                .iter()
-                .map(|(_, p)| p.route.php_uri.clone())
-                .collect();
-            php_uris.dedup();
-            let bare_uri = first.rust.bare.clone();
-            if let Some(bare) = &bare_uri {
-                registered.push((
-                    first.group,
-                    ir::Route {
-                        methods: methods.iter().cloned().collect(),
-                        uri: bare.clone(),
-                        php_uri: first.route.php_uri.clone(),
-                        domain: first.route.domain.clone(),
-                        name: None,
-                        middleware: middleware.clone(),
-                        target: RouteTarget::Dispatch {
-                            function: format!("{function}_bare"),
-                        },
-                        php_action: "dispatcher (without the optional parameter)".to_owned(),
-                        order: first.order,
-                    },
-                ));
+        }
+        let mut direct: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        let mut shared: Vec<String> = Vec::new();
+        for unit in &units {
+            let takers: Vec<&(Option<usize>, usize, ir::DispatchCandidate, Option<usize>)> =
+                candidates
+                    .iter()
+                    .filter(|(_, _, c, _)| c.methods.iter().any(|m| unit.contains(m)))
+                    .collect();
+            let own_direct = match takers.as_slice() {
+                [(_, _, _, Some(i))] => component
+                    .iter()
+                    .find(|(j, _)| j == i)
+                    .filter(|(_, p)| {
+                        p.rust.uri == uri
+                            && p.rust.bare.is_none()
+                            && p.route.middleware == middleware
+                    })
+                    .map(|_| *i),
+                _ => None,
+            };
+            match own_direct.filter(|_| !sources.is_empty() || own_not_here) {
+                Some(i) => direct.entry(i).or_default().extend(unit.iter().cloned()),
+                None => shared.extend(unit.iter().cloned()),
             }
+        }
+        for (i, p) in &component {
+            if let Some(methods) = direct.get(i) {
+                let mut route = p.route.clone();
+                route.uri = uri.clone();
+                route.methods = p
+                    .route
+                    .methods
+                    .iter()
+                    .filter(|m| methods.contains(m))
+                    .cloned()
+                    .collect();
+                registered.push((group, route));
+            }
+        }
+        if shared.is_empty() {
+            continue;
+        }
+        let candidates: Vec<ir::DispatchCandidate> = candidates
+            .into_iter()
+            .filter(|(_, _, c, _)| c.methods.iter().any(|m| shared.contains(m)))
+            .map(|(_, _, c, _)| c)
+            .collect();
+        let function = names::unique(
+            names::ident(&format!("dispatch_{}", names::snake(&uri))),
+            &mut names,
+        );
+        let mut method_list: BTreeSet<String> = BTreeSet::new();
+        for c in &candidates {
+            for m in &c.methods {
+                if shared.contains(m) {
+                    method_list.insert(m.clone());
+                }
+            }
+        }
+        let methods: Vec<String> = method_list.into_iter().collect();
+        let check_method = candidates
+            .iter()
+            .any(|c| method_set(&c.methods) != method_set(&candidates[0].methods))
+            || candidates
+                .iter()
+                .any(|c| c.methods.iter().any(|m| !shared.contains(m)));
+        let mut php_uris: Vec<String> = candidates
+            .iter()
+            .map(|c| {
+                c.php_route
+                    .split_once(' ')
+                    .map_or(c.php_route.as_str(), |(_, u)| u)
+                    .to_owned()
+            })
+            .collect();
+        php_uris.dedup();
+        let _ = php_first;
+        if let Some(bare) = &bare_uri {
             registered.push((
-                first.group,
+                group,
                 ir::Route {
-                    methods: methods.into_iter().collect(),
-                    uri: first.rust.uri.clone(),
-                    php_uri: php_uris.join(", "),
-                    domain: first.route.domain.clone(),
+                    methods: methods.clone(),
+                    uri: bare.clone(),
+                    php_uri: php_uris.first().cloned().unwrap_or_default(),
+                    domain: domain.clone(),
                     name: None,
-                    middleware,
+                    middleware: middleware.clone(),
                     target: RouteTarget::Dispatch {
-                        function: function.clone(),
+                        function: format!("{function}_bare"),
                     },
-                    php_action: "dispatcher".to_owned(),
-                    order: first.order,
+                    php_action: "dispatcher (without the optional parameter)".to_owned(),
+                    order: first_order,
                 },
             ));
-            dispatchers.push(ir::Dispatcher {
-                function,
-                uri: first.rust.uri.clone(),
-                candidates,
-                check_method,
-                bare_uri,
-            });
+        }
+        registered.push((
+            group,
+            ir::Route {
+                methods,
+                uri: uri.clone(),
+                php_uri: php_uris.join(", "),
+                domain,
+                name: None,
+                middleware,
+                target: RouteTarget::Dispatch {
+                    function: function.clone(),
+                },
+                php_action: "dispatcher".to_owned(),
+                order: first_order,
+            },
+        ));
+        dispatchers.push(ir::Dispatcher {
+            function,
+            uri,
+            candidates,
+            check_method,
+            bare_uri,
+        });
+    }
+    (registered, dispatchers, gaps, not_here_units)
+}
+
+/// The methods Laravel Rust registers together: `GET` with `HEAD`, any other alone.
+fn method_unit(m: &str) -> Vec<String> {
+    match m {
+        "GET" | "HEAD" => vec!["GET".to_owned(), "HEAD".to_owned()],
+        other => vec![other.to_owned()],
+    }
+}
+
+/// The pairs of routes PHP orders differently from matchit (route_order.rs), `x` registered
+/// before `y`: where a dispatcher keeps PHP's order, `x` joins the dispatcher of the paths both
+/// match (`y`'s index, `x`, and that pattern: their intersection); where it can't, both routes
+/// answer 501, with the reason. An earlier route the app doesn't register joins as a 501
+/// candidate.
+#[allow(clippy::type_complexity)]
+fn order_pairs(
+    pending: &[Pending],
+    blockers: &[Blocker],
+) -> (Vec<(usize, Source, String)>, BTreeMap<usize, String>) {
+    use crate::route_order::{order_disagrees, order_resolution};
+    let mut injected = Vec::new();
+    let mut not_here: BTreeMap<usize, String> = BTreeMap::new();
+    let before = |a: Option<usize>, b: Option<usize>| matches!((a, b), (Some(a), Some(b)) if a < b);
+    for (x, px) in pending.iter().enumerate() {
+        for (y, py) in pending.iter().enumerate() {
+            if !before(px.order, py.order) || !order_disagrees(&px.facts.shape, &py.facts.shape) {
+                continue;
+            }
+            match order_resolution(&px.facts, &py.facts) {
+                Ok(()) => match intersection(&px.rust.uri, &py.rust.uri) {
+                    Some(uri) => injected.push((y, Source::Route(x), uri)),
+                    None => continue,
+                },
+                Err(cause) => {
+                    not_here.entry(x).or_insert_with(|| format!(
+                        "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: {cause}",
+                        px.label, py.label
+                    ));
+                    not_here.entry(y).or_insert_with(|| format!(
+                        "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: {cause}",
+                        px.label, py.label
+                    ));
+                }
+            }
         }
     }
-    (registered, dispatchers, gaps)
+    for (b, blocker) in blockers.iter().enumerate() {
+        for (y, py) in pending.iter().enumerate() {
+            if !before(blocker.order, py.order)
+                || !order_disagrees(&blocker.facts.shape, &py.facts.shape)
+            {
+                continue;
+            }
+            let uri = match (order_resolution(&blocker.facts, &py.facts), &blocker.rust) {
+                (Ok(()), Some(rust)) => intersection(&rust.uri, &py.rust.uri),
+                _ => None,
+            };
+            match uri {
+                Some(uri) => injected.push((y, Source::Blocked(b), uri)),
+                None => {
+                    not_here.entry(y).or_insert_with(|| format!(
+                        "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and the generated app doesn't register `{}`",
+                        blocker.label, py.label, blocker.label
+                    ));
+                }
+            }
+        }
+    }
+    (injected, not_here)
+}
+
+/// A Laravel Rust pattern's segment, for the intersections and the foreign candidates: text, a
+/// parameter with the text before it, or a wildcard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PatSeg {
+    Text(String),
+    Param { prefix: String, name: String },
+    Rest(String),
+}
+
+fn pattern_segments(uri: &str) -> Vec<PatSeg> {
+    uri.trim_start_matches('/')
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(|s| match s.find('{') {
+            None => PatSeg::Text(s.to_owned()),
+            Some(i) => {
+                let inner = s[i + 1..].trim_end_matches('}').trim_end_matches('?');
+                match inner.strip_prefix('*') {
+                    Some(name) => PatSeg::Rest(name.to_owned()),
+                    None => PatSeg::Param {
+                        prefix: s[..i].to_owned(),
+                        name: inner.to_owned(),
+                    },
+                }
+            }
+        })
+        .collect()
+}
+
+/// The pattern of the paths two plain patterns both match: per segment the more specific (text
+/// over a parameter; `y`'s parameter where both have one), or `None` when no path matches both.
+fn intersection(x: &str, y: &str) -> Option<String> {
+    let (xs, ys) = (pattern_segments(x), pattern_segments(y));
+    if xs.len() != ys.len() {
+        return None;
+    }
+    let mut out = String::new();
+    for (a, b) in xs.iter().zip(&ys) {
+        out.push('/');
+        match (a, b) {
+            (PatSeg::Text(t), PatSeg::Text(u)) if t == u => out.push_str(t),
+            (PatSeg::Text(_), PatSeg::Text(_)) => return None,
+            (PatSeg::Text(t), PatSeg::Param { prefix, .. })
+            | (PatSeg::Param { prefix, .. }, PatSeg::Text(t)) => {
+                if !t.starts_with(prefix.as_str()) || t.len() == prefix.len() {
+                    return None;
+                }
+                out.push_str(t);
+            }
+            (PatSeg::Param { prefix: p, .. }, PatSeg::Param { prefix: q, name }) if p == q => {
+                out.push_str(&format!("{q}{{{name}}}"));
+            }
+            _ => return None,
+        }
+    }
+    if out.is_empty() {
+        out.push('/');
+    }
+    Some(out)
+}
+
+/// A candidate that answers 501 (not translated here) on the paths its route matches: the
+/// route's own checks, its PHP route for the route check.
+fn not_here_candidate(
+    label: &str,
+    methods: &[String],
+    rust: &RustUri,
+    why: String,
+) -> ir::DispatchCandidate {
+    ir::DispatchCandidate {
+        php_route: label.to_owned(),
+        methods: methods.to_vec(),
+        checks: rust.checks.clone(),
+        params: rust.params.clone(),
+        module: String::new(),
+        function: String::new(),
+        constants: Vec::new(),
+        not_here: Some(why),
+    }
+}
+
+/// Another pattern's route as a candidate on `uri`: its segments laid over the pattern's. Where
+/// the pattern has text and the route a parameter, the parameter's value is that text (checked
+/// against the route's constraint here: no match, no candidate); where the pattern has a
+/// parameter and the route text, a check that the value is that text; where both have a
+/// parameter, the route's own check on the pattern's parameter. `None` when no path matches
+/// both. `why`: the candidate answers 501 with it.
+fn foreign_candidate(
+    label: &str,
+    methods: &[String],
+    rust: &RustUri,
+    module: &str,
+    function: &str,
+    uri: &str,
+    why: Option<String>,
+) -> Option<ir::DispatchCandidate> {
+    let (xs, cs) = (pattern_segments(&rust.uri), pattern_segments(uri));
+    if xs.len() != cs.len() || rust.bare.is_some() {
+        return None;
+    }
+    let check_of = |name: &str| {
+        rust.checks
+            .iter()
+            .find(|(p, _)| p == name)
+            .map(|(_, r)| r.clone())
+    };
+    let mut checks: Vec<(String, String)> = Vec::new();
+    // The route's Laravel Rust parameter -> the pattern's parameter, or a constant value.
+    let mut mapped: BTreeMap<String, Result<String, String>> = BTreeMap::new();
+    for (x, c) in xs.iter().zip(&cs) {
+        match (x, c) {
+            (PatSeg::Text(t), PatSeg::Text(u)) => {
+                if t != u {
+                    return None;
+                }
+            }
+            (PatSeg::Text(t), PatSeg::Param { prefix, name }) => {
+                let rest = t.strip_prefix(prefix.as_str())?;
+                checks.push((name.clone(), format!("(?s)^{}$", regex::escape(rest))));
+            }
+            (PatSeg::Text(t), PatSeg::Rest(name)) => {
+                checks.push((name.clone(), format!("(?s)^{}$", regex::escape(t))));
+            }
+            (PatSeg::Param { prefix, name }, PatSeg::Text(u)) => {
+                let value = u.strip_prefix(prefix.as_str()).filter(|v| !v.is_empty())?;
+                if let Some(re) = check_of(name)
+                    && !regex::Regex::new(&re).ok()?.is_match(value)
+                {
+                    return None;
+                }
+                mapped.insert(name.clone(), Err(value.to_owned()));
+            }
+            (
+                PatSeg::Param { prefix: p, name },
+                PatSeg::Param {
+                    prefix: q,
+                    name: cn,
+                },
+            ) => {
+                if p != q {
+                    return None;
+                }
+                if let Some(re) = check_of(name) {
+                    checks.push((cn.clone(), re));
+                }
+                mapped.insert(name.clone(), Ok(cn.clone()));
+            }
+            (PatSeg::Param { prefix, name }, PatSeg::Rest(cn)) => {
+                if !prefix.is_empty() {
+                    return None;
+                }
+                checks.push((
+                    cn.clone(),
+                    check_of(name).unwrap_or_else(|| "(?s)^[^/]+$".to_owned()),
+                ));
+                mapped.insert(name.clone(), Ok(cn.clone()));
+            }
+            (PatSeg::Rest(_), _) => return None,
+        }
+    }
+    let mut params = Vec::new();
+    let mut constants = Vec::new();
+    for (php, lr, capture) in &rust.params {
+        match mapped.get(lr) {
+            Some(Ok(cn)) => params.push((php.clone(), cn.clone(), *capture)),
+            Some(Err(value)) => {
+                constants.push((php.clone(), value.clone()));
+                params.push((php.clone(), String::new(), false));
+            }
+            None => return None,
+        }
+    }
+    Some(ir::DispatchCandidate {
+        php_route: label.to_owned(),
+        methods: methods.to_vec(),
+        checks,
+        params,
+        module: module.to_owned(),
+        function: function.to_owned(),
+        constants,
+        not_here: why,
+    })
 }
 
 /// A Laravel Rust URI with its parameters unnamed: `/a/{}/b`.
@@ -2552,6 +3117,23 @@ mod php_order_tests {
         }
     }
 
+    fn php_route(r: &R, order: usize) -> PhpRoute {
+        PhpRoute {
+            domain: None,
+            methods: r.methods.iter().map(|m| (*m).to_owned()).collect(),
+            uri: r.uri.to_owned(),
+            name: None,
+            action: "Closure".to_owned(),
+            middleware: r.middleware.iter().map(|m| (*m).to_owned()).collect(),
+            path: None,
+            wheres: wheres(r),
+            order: Some(order),
+            excluded_middleware: None,
+            scheme: None,
+            middleware_expanded: None,
+        }
+    }
+
     fn pending(routes: &[R]) -> Vec<Pending> {
         routes
             .iter()
@@ -2582,6 +3164,7 @@ mod php_order_tests {
                     order: Some(order),
                     unit: format!("route:{}", label(r)),
                     label: label(r),
+                    facts: crate::route_order::Facts::of(&php_route(r, order)),
                 }
             })
             .collect()
@@ -2639,7 +3222,7 @@ mod php_order_tests {
             }
             let here = |f: &dyn Fn(&Seg<'a>) -> bool| -> Vec<(&'a str, Vec<Seg<'a>>)> {
                 uris.iter()
-                    .filter(|(_, s)| s.get(at).is_some_and(|x| f(x)))
+                    .filter(|(_, s)| s.get(at).is_some_and(f))
                     .map(|(u, _)| (*u, segs(u)))
                     .collect()
             };
@@ -2688,9 +3271,10 @@ mod php_order_tests {
 
     /// The generated app: the pattern matchit picks; a 405 with the pattern's methods when none of
     /// its routes takes the method; then the route's handler, or its dispatcher's candidates in
-    /// order (method, then each check); the dispatcher's 404 when none matches.
+    /// order (method, then each check; a 501 candidate answers 501); when none matches, the
+    /// dispatcher's 405 with the methods of the candidates that match the path, else its 404.
     fn rust(routes: &[R], method: &str, path: &str) -> Answer {
-        let (registered, dispatchers, _) = dispatch(pending(routes));
+        let (registered, dispatchers, _, _) = dispatch(pending(routes), &[], true);
         let mut uris: Vec<&str> = registered.iter().map(|(_, r)| r.uri.as_str()).collect();
         uris.sort_unstable();
         uris.dedup();
@@ -2720,20 +3304,35 @@ mod php_order_tests {
                     .iter()
                     .find(|d| &d.function == function)
                     .unwrap();
+                let fits = |c: &ir::DispatchCandidate| {
+                    c.checks.iter().all(|(param, re)| {
+                        regex::Regex::new(re)
+                            .unwrap()
+                            .is_match(params.get(param).map_or("", String::as_str))
+                    })
+                };
                 for c in &d.candidates {
                     if d.check_method && !takes(&c.methods) {
                         continue;
                     }
-                    let fits = c.checks.iter().all(|(param, re)| {
-                        regex::Regex::new(re)
-                            .unwrap()
-                            .is_match(params.get(param).map_or("", String::as_str))
-                    });
-                    if fits {
-                        return Answer::Route(c.php_route.clone());
+                    if fits(c) {
+                        return match c.not_here {
+                            Some(_) => Answer::NotHere,
+                            None => Answer::Route(c.php_route.clone()),
+                        };
                     }
                 }
-                Answer::NotFound
+                let mut methods = BTreeSet::new();
+                if d.check_method {
+                    for c in d.candidates.iter().filter(|c| fits(c)) {
+                        methods.extend(method_set(&c.methods));
+                    }
+                }
+                if methods.is_empty() {
+                    Answer::NotFound
+                } else {
+                    allowed(&methods)
+                }
             }
         }
     }

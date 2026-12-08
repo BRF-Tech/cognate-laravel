@@ -2641,6 +2641,179 @@ fn a_handler_that_reads_a_header_or_the_bearer_token_takes_the_request() {
     );
 }
 
+/// The routes the generated app answers with 501 because it can't keep PHP's order for them
+/// (their report units carry the route-order gap), and the routes the connector's table keeps on
+/// PHP for that reason (`rust-route-order`): one rule decides both (route_order.rs).
+fn order_501_and_order_pinned(
+    generated: &cognate_gen::Generated,
+    php_facts: &Path,
+) -> (
+    std::collections::BTreeSet<String>,
+    std::collections::BTreeSet<String>,
+) {
+    let report = serde_json::to_value(&generated.report).unwrap();
+    let not_here = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|u| {
+            u["gaps"].as_array().is_some_and(|gaps| {
+                gaps.iter().any(|g| {
+                    g["construct"].as_str()
+                        == Some("a route PHP orders differently from Laravel Rust's router")
+                })
+            })
+        })
+        .filter_map(|u| u["id"].as_str()?.strip_prefix("route:").map(str::to_owned))
+        .collect();
+    let routes = cognate_gen::facts::load_routes(php_facts).unwrap();
+    // php-facts from before the router stage have no order: no table, and no order to keep.
+    let mut ordered: Vec<&cognate_gen::facts::PhpRoute> =
+        routes.iter().filter(|r| r.order.is_some()).collect();
+    if ordered.len() != routes.len() {
+        ordered.clear();
+    }
+    ordered.sort_by_key(|r| r.order);
+    // A route the generated app doesn't register at all is PHP's anyway.
+    let kept: std::collections::BTreeSet<String> = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|u| u["status"].as_str() == Some("kept-in-PHP"))
+        .filter_map(|u| u["id"].as_str()?.strip_prefix("route:").map(str::to_owned))
+        .collect();
+    let pinned = cognate_gen::connector::order_pinned(&ordered, "rust")
+        .into_keys()
+        .filter(|id| !kept.contains(id))
+        .collect();
+    (not_here, pinned)
+}
+
+/// The routes the generated app answers with 501 for PHP's order are exactly the routes the
+/// connector keeps on PHP for it, in every fixture app.
+#[test]
+fn the_generator_and_the_connector_agree_on_the_route_pairs_php_orders_differently() {
+    for fixture in FIXTURES {
+        let opts = options(fixture);
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let (not_here, pinned) = order_501_and_order_pinned(&generated, &opts.php_facts);
+        assert_eq!(not_here, pinned, "{fixture}");
+    }
+}
+
+/// PHP's order across Laravel Rust patterns, generated end to end on a copy of a fixture app with
+/// three route pairs added (the try/catch fixture's actions on new URIs, after its own routes):
+/// - `labels/{id}` before `labels/new`: PHP never reaches the literal route, so the literal's
+///   pattern gets a dispatcher whose first candidate is the parameter route;
+/// - `shelves/{id}/top` before `shelves/archive/{id}`: the paths both match (`shelves/archive/top`)
+///   get a pattern of their own, whose dispatcher tries the first route (its parameter given the
+///   text `archive`), then the second;
+/// - `racks/{id}` (behind `auth`) before `racks/fresh`: different middleware, which a dispatcher
+///   can't express, so both answer 501, and the connector keeps both on PHP.
+#[test]
+fn routes_php_orders_differently_from_matchit_are_dispatched_in_php_s_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("granary-app");
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    let next = routes.len();
+    let added = [
+        ("api/labels/{id}", "order", &["api"][..]),
+        ("api/labels/new", "database", &["api"][..]),
+        ("api/shelves/{id}/top", "exact", &["api"][..]),
+        ("api/shelves/archive/{id}", "parent", &["api"][..]),
+        ("api/racks/{id}", "multi", &["api", "auth"][..]),
+        ("api/racks/fresh", "database", &["api"][..]),
+    ];
+    for (k, (uri, action, middleware)) in added.iter().enumerate() {
+        routes.push(serde_json::json!({
+            "domain": null,
+            "method": "GET|HEAD",
+            "uri": uri,
+            "name": null,
+            "action": format!("App\\Http\\Controllers\\TryController@{action}"),
+            "middleware": middleware,
+            "path": null,
+            "wheres": {},
+            "order": next + k,
+        }));
+    }
+    let path = dir.path().join("php-facts.json");
+    std::fs::write(&path, facts.to_string()).unwrap();
+    opts.php_facts = path;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+
+    let api = file_of(&generated, "src/routes/api.rs").unwrap();
+    let dispatch = file_of(&generated, "src/http/handlers/dispatch.rs").unwrap();
+    // labels: the literal's pattern is a dispatcher; its first candidate, the parameter route,
+    // matches whatever the pattern matches.
+    assert!(
+        api.contains("route.get(\"/labels/new\", handlers::dispatch::dispatch_labels_new);"),
+        "{api}"
+    );
+    assert!(
+        api.contains("route.get(\"/labels/{id}\", handlers::try_controller::order);"),
+        "{api}"
+    );
+    assert!(
+        dispatch.contains("/// The PHP route `dispatch_labels_new` answers a request with (`GET|HEAD api/labels/{id}`, then `GET|HEAD api/labels/new`), or none."),
+        "{dispatch}"
+    );
+    // shelves: the intersection, a pattern of its own; both routes keep theirs.
+    assert!(
+        api.contains(
+            "route.get(\"/shelves/archive/top\", handlers::dispatch::dispatch_shelves_archive_top);"
+        ),
+        "{api}"
+    );
+    assert!(
+        api.contains("route.get(\"/shelves/{id}/top\", handlers::try_controller::exact);"),
+        "{api}"
+    );
+    assert!(
+        api.contains("route.get(\"/shelves/archive/{id}\", handlers::try_controller::parent);"),
+        "{api}"
+    );
+    assert!(
+        dispatch.contains(
+            "(`GET|HEAD api/shelves/{id}/top`, then `GET|HEAD api/shelves/archive/{id}`)"
+        ),
+        "{dispatch}"
+    );
+    assert!(dispatch.contains("\"archive\""), "{dispatch}");
+    // racks: both 501, both kept on PHP by the connector.
+    assert_eq!(
+        dispatch.matches("// cognate: not translated here: PHP tries `GET|HEAD api/racks/{id}` before `GET|HEAD api/racks/fresh`").count(),
+        2,
+        "{dispatch}"
+    );
+    let (not_here, pinned) = order_501_and_order_pinned(&generated, &opts.php_facts);
+    let both: std::collections::BTreeSet<String> =
+        ["GET|HEAD api/racks/{id}", "GET|HEAD api/racks/fresh"]
+            .map(str::to_owned)
+            .into();
+    let racks: Vec<String> = generated
+        .report
+        .units
+        .iter()
+        .filter(|u| u.id.contains("racks"))
+        .map(|u| {
+            format!(
+                "{} {:?} {:?}",
+                u.id,
+                u.status,
+                u.gaps
+                    .iter()
+                    .map(|g| g.construct.clone())
+                    .collect::<Vec<_>>()
+            )
+        })
+        .collect();
+    assert_eq!(not_here, both, "{racks:?}");
+    assert_eq!(pinned, both);
+}
+
 /// A copy of a fixture app's sources (its `vendor/` left out).
 fn copy_app(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
