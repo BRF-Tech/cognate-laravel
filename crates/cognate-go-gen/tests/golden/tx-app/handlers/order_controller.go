@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/php"
 	"app/phprt"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -16,11 +17,54 @@ import (
 //
 // Routes: `GET|HEAD api/orders/lookup`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query that runs only when optional values are there: Order
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerLookup(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	number := php.Header(r, "x-order-number")
+	_ = number
+	cognate_go1 := number
+	var cognate_go4 int64
+	if cognate_go1 != nil {
+		cognate_go2 := *cognate_go1
+		_ = cognate_go2
+		cognate_go3, err := php.Count(r, model.Query[models.Order]().Where("number", "=", cognate_go2))
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go4 = cognate_go3
+	}
+	count := cognate_go4
+	_ = count
+	cognate_go5 := number
+	var cognate_go8 any
+	if cognate_go5 != nil {
+		cognate_go6 := *cognate_go5
+		_ = cognate_go6
+		cognate_go7, err := php.Pluck(r, model.Query[models.Order]().Where("number", "=", cognate_go6), "number")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go8 = cognate_go7
+	} else {
+		cognate_go8 = []any{}
+	}
+	var numbers any = cognate_go8
+	_ = numbers
+	cognate_go9 := number
+	var cognate_go12 models.Order
+	if cognate_go9 != nil {
+		cognate_go10 := *cognate_go9
+		_ = cognate_go10
+		cognate_go11, err := php.FirstOrFail(r, model.Query[models.Order]().Where("number", "=", cognate_go10), "App\\Models\\Order")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go12 = cognate_go11
+	} else {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", nil))
+	}
+	order := cognate_go12
+	_ = order
+	return php.JSONResponse(php.Object{{Key: "count", Value: count}, {Key: "numbers", Value: numbers}, {Key: "total", Value: order.Total}}, 200)
 }
 
 // OrderControllerQueue is PHP's `App\Http\Controllers\OrderController@queue` (app/Http/Controllers/OrderController.php:72).
@@ -83,6 +127,109 @@ func OrderControllerBill(r *web.Request, params []string) *web.Response {
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerConfirm(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
+}
+
+// OrderControllerParent is PHP's `App\Http\Controllers\OrderController@parent` (app/Http/Controllers/OrderController.php:99).
+//
+// Routes: `GET|HEAD api/orders/{order}/parent`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func OrderControllerParent(r *web.Request, params []string) *web.Response {
+	order_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
+	}
+	_ = order_key
+	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go1
+	_ = order
+	cognate_go2 := order.ParentId
+	var cognate_go5 bool
+	if cognate_go2 != nil {
+		cognate_go3 := *cognate_go2
+		_ = cognate_go3
+		cognate_go4, err := model.Query[models.Order]().Where("id", "=", cognate_go3).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go5 = cognate_go4
+	}
+	exists := cognate_go5
+	_ = exists
+	cognate_go6 := order.ParentId
+	var cognate_go9 any
+	if cognate_go6 != nil {
+		cognate_go7 := *cognate_go6
+		_ = cognate_go7
+		cognate_go8, err := php.Pluck(r, model.Query[models.Order]().Where("id", "=", cognate_go7), "total")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go9 = cognate_go8
+	} else {
+		cognate_go9 = []any{}
+	}
+	var totals any = cognate_go9
+	_ = totals
+	cognate_go10 := order.ParentId
+	var cognate_go13 models.Order
+	if cognate_go10 != nil {
+		cognate_go11 := *cognate_go10
+		_ = cognate_go11
+		cognate_go12, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", cognate_go11), "App\\Models\\Order")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go13 = cognate_go12
+	} else {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", nil))
+	}
+	first := cognate_go13
+	_ = first
+	cognate_go14 := order.ParentId
+	cognate_go15 := cognate_go14
+	var cognate_go20 models.Order
+	if cognate_go15 != nil {
+		cognate_go16 := *cognate_go15
+		_ = cognate_go16
+		cognate_go17 := *cognate_go14
+		_ = cognate_go17
+		cognate_go18 := cognate_go17
+		cognate_go19, err := php.QueryFindOrFail(r, model.Query[models.Order](), cognate_go16, cognate_go18, "App\\Models\\Order")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go20 = cognate_go19
+	} else {
+		var cognate_go21 any
+		if cognate_go14 != nil {
+			cognate_go21 = *cognate_go14
+		}
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", cognate_go21))
+	}
+	parent := cognate_go20
+	_ = parent
+	cognate_go22 := order.ID
+	cognate_go23 := order.ParentId
+	var cognate_go27 models.Order
+	if cognate_go23 != nil {
+		cognate_go24 := *cognate_go23
+		_ = cognate_go24
+		cognate_go25 := cognate_go22
+		cognate_go26, err := php.QueryFindOrFail(r, model.Query[models.Order]().Where("id", "=", cognate_go24), cognate_go25, cognate_go25, "App\\Models\\Order")
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_go27 = cognate_go26
+	} else {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", cognate_go22))
+	}
+	again := cognate_go27
+	_ = again
+	return php.JSONResponse(php.Object{{Key: "exists", Value: exists}, {Key: "totals", Value: totals}, {Key: "first", Value: first.Total}, {Key: "parent", Value: parent.Number}, {Key: "again", Value: again.Number}}, 200)
 }
 
 // OrderControllerRevise is PHP's `App\Http\Controllers\OrderController@revise` (app/Http/Controllers/OrderController.php:48).

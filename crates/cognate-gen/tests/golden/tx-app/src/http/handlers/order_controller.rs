@@ -113,6 +113,24 @@ pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response
     Ok(Json(serde_json::json!({ "status": (order.status.clone()) })).into_response())
 }
 
+/// PHP: `App\Http\Controllers\OrderController@parent` (app/Http/Controllers/OrderController.php:99).
+///
+/// Routes: `GET|HEAD api/orders/{order}/parent`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response> {
+    let order = match Order::find(order_key).await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+    };
+    let exists = match order.parent_id.clone() { Some(cognate_key0) => Order::query().filter(Order::id.eq(cognate_key0)).exists().await?, None => false };
+    let totals = match order.parent_id.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::id.eq(cognate_key0)).pluck(Order::total).await?), None => serde_json::json!([]) };
+    let first = match order.parent_id.clone() { Some(cognate_key0) => match Order::query().filter(Order::id.eq(cognate_key0)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) };
+    let parent = { let cognate_find_key = order.parent_id.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match cognate_find_key.clone() { Some(cognate_key0) => match Order::query().filter(Order::id.eq(cognate_key0)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) } };
+    let again = { let cognate_find_key = order.id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match order.parent_id.clone() { Some(cognate_key0) => match Order::query().filter(Order::id.eq(cognate_key0)).filter(Order::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) } };
+    Ok(Json(serde_json::json!({ "exists": (exists), "totals": (totals.clone()), "first": (first.total), "parent": (parent.number.clone()), "again": (again.number.clone()) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\OrderController@revise` (app/Http/Controllers/OrderController.php:48).
 ///
 /// Routes: `POST api/orders/{order}/revise`.

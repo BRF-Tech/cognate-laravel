@@ -17,6 +17,7 @@ type Order struct {
 	Total            int64      `db:"total"`
 	Status           string     `db:"status"`
 	Revision         int64      `db:"revision,default"`
+	ParentId         *int64     `db:"parent_id"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	Invoices         []Invoice  `model:"has_many,foreign_key=order_id,local_key=id"`
@@ -46,6 +47,7 @@ func (m Order) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "total", Value: m.Total})
 	out = append(out, php.Pair{Key: "status", Value: m.Status})
 	out = append(out, php.Pair{Key: "revision", Value: m.Revision})
+	out = append(out, php.Pair{Key: "parent_id", Value: m.ParentId})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 	for _, name := range m.cognate_goLoaded {

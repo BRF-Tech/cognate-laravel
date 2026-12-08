@@ -26,6 +26,8 @@ pub fn routes(route: &mut Router) {
     route.post("/orders/{order}/bill", handlers::order_controller::bill);
     // POST api/orders/{order}/confirm
     route.post("/orders/{order}/confirm", handlers::order_controller::confirm);
+    // GET|HEAD api/orders/{order}/parent
+    route.get("/orders/{order}/parent", handlers::order_controller::parent);
     // POST api/orders/{order}/revise
     route.post("/orders/{order}/revise", handlers::order_controller::revise);
     // POST api/orders/{order}/ship

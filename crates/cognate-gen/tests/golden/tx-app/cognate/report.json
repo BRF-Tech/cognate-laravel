@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 31,
+    "units": 33,
     "by_status": {
-      "generated": 23,
+      "generated": 25,
       "partial": 8
     },
     "by_kind": {
@@ -41,7 +41,7 @@
         "partial": 1
       },
       "handler": {
-        "generated": 7,
+        "generated": 8,
         "partial": 2
       },
       "job": {
@@ -54,7 +54,7 @@
         "generated": 2
       },
       "route": {
-        "generated": 7,
+        "generated": 8,
         "partial": 2
       },
       "service": {
@@ -63,9 +63,9 @@
     }
   },
   "routes": {
-    "total": 9,
-    "registered": 9,
-    "complete": 7,
+    "total": 10,
+    "registered": 10,
+    "complete": 8,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1
@@ -73,10 +73,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 19,
-    "methods_translated": 15,
-    "expressions_total": 292,
-    "expressions_translated": 238
+    "methods_total": 20,
+    "methods_translated": 16,
+    "expressions_total": 350,
+    "expressions_translated": 296
   },
   "units": [
     {
@@ -97,7 +97,7 @@
       "file": "src/models/order.rs",
       "source": "app/Models/Order.php",
       "details": {
-        "fields": 7,
+        "fields": 8,
         "relations": 1
       }
     },
@@ -154,6 +154,18 @@
         "body": "translated",
         "diff_key": "GET api/orders/token",
         "php": "App\\Http\\Controllers\\OrderController@token"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/orders/{order}/parent",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/OrderController.php:99",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/orders/{order}/parent",
+        "php": "App\\Http\\Controllers\\OrderController@parent"
       }
     },
     {
@@ -265,6 +277,17 @@
       "details": {
         "expressions": 35,
         "expressions_translated": 35
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@parent",
+      "status": "generated",
+      "file": "src/http/handlers/order_controller.rs",
+      "source": "app/Http/Controllers/OrderController.php:99",
+      "details": {
+        "expressions": 58,
+        "expressions_translated": 58
       }
     },
     {

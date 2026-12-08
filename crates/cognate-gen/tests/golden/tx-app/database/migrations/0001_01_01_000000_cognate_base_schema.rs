@@ -26,6 +26,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("total");
             table.string("status");
             table.big_integer("revision").default("0");
+            table.big_integer("parent_id").nullable();
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
             table.unique(["number"]).name("orders_number_unique");

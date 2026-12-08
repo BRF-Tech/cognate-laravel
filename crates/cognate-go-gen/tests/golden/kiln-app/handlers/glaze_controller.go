@@ -40,7 +40,7 @@ func GlazeControllerByBatch(r *web.Request, params []string) *web.Response {
 // Routes: `GET|HEAD api/glazes/by-cone/{case}`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a query that runs only when optional values are there: Glaze
+// - the PHP runtime operation `json_index` (AppE::Php): [Json, Json]
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func GlazeControllerByCone(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

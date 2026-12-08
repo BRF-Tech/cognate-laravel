@@ -353,6 +353,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["POST"], "/api/orders/{number}/{total}", None, Owner::Route("POST api/orders/{number}/{total}")),
     (&["POST"], "/api/orders/{order}/bill", None, Owner::Route("POST api/orders/{order}/bill")),
     (&["POST"], "/api/orders/{order}/confirm", None, Owner::Route("POST api/orders/{order}/confirm")),
+    (&["GET", "HEAD"], "/api/orders/{order}/parent", None, Owner::Route("GET|HEAD api/orders/{order}/parent")),
     (&["POST"], "/api/orders/{order}/revise", None, Owner::Route("POST api/orders/{order}/revise")),
     (&["POST"], "/api/orders/{order}/ship", None, Owner::Route("POST api/orders/{order}/ship")),
 ];

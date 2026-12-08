@@ -16,6 +16,7 @@ pub struct Order {
     pub status: String,
     #[default]
     pub revision: i64,
+    pub parent_id: Option<i64>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 
