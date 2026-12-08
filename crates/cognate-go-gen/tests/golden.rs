@@ -462,6 +462,33 @@ fn the_go_runtimes_cast_vectors_are_the_kits() {
     }
 }
 
+/// `--all-gaps` goes past a failed statement inside a closure too: tx-app's
+/// OrderController@confirm runs a `DB::transaction()` callback whose two statements (the order's
+/// write and the job dispatched after it) both have a gap. Without the flag the report names the
+/// first; with it, both, the first one first.
+#[test]
+fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
+    let gaps = |all_gaps: bool| -> Vec<String> {
+        let out = outputs_with("tx-app", all_gaps);
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == "handler:App\\Http\\Controllers\\OrderController@confirm")
+            .expect("the confirm handler's unit")["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|g| format!("{} | {}", g["construct"], g["evidence"]))
+            .collect()
+    };
+    let (plain, all) = (gaps(false), gaps(true));
+    assert_eq!(plain.len(), 1, "{plain:?}");
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(all[0], plain[0]);
+}
+
 /// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
 /// (php/tests/fixtures/csrf-rules.json).
 #[test]

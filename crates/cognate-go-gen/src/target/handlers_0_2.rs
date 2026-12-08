@@ -33,13 +33,16 @@ pub(super) struct Unsupported {
 }
 
 impl Unsupported {
-    /// This gap and the body's later ones (`also`), in order.
+    /// This gap and the body's later ones (`also`, and theirs: a closure's own later gaps), in
+    /// order.
     pub fn all(&self) -> Vec<Unsupported> {
         let mut out = vec![Unsupported {
             also: Vec::new(),
             ..self.clone()
         }];
-        out.extend(self.also.iter().cloned());
+        for a in &self.also {
+            out.extend(a.all());
+        }
         out
     }
 }
@@ -593,8 +596,8 @@ struct Gen<'a, 'c> {
     /// The body writes the PHP app's session (`S::SessionWrite`): the handler queues the
     /// writes on `cognate_goSession` and sends them with its response.
     session: bool,
-    /// `--all-gaps`, in a handler's, middleware's or app function's own body (never in a
-    /// closure's or a probe's, whose gap is their statement's).
+    /// `--all-gaps`, in a handler's, middleware's or app function's own body and in the
+    /// closures rendered in it (`sub`): a statement it can't render is passed, its gap kept.
     all_gaps: bool,
     /// The gaps of the statements it went past (`all_gaps`).
     passed: Vec<Unsupported>,
@@ -625,12 +628,14 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// A body's result with the gaps of the statements it went past (`all_gaps`): the first gap
     /// is the error, the later ones its `also`. Without them, the result as it is.
     fn with_passed<T>(&mut self, r: R<T>) -> R<T> {
-        let mut gaps = std::mem::take(&mut self.passed);
-        if gaps.is_empty() {
+        let passed = std::mem::take(&mut self.passed);
+        if passed.is_empty() {
             return r;
         }
+        // A closure's statement can carry its body's later gaps (`also`): one flat list.
+        let mut gaps: Vec<Unsupported> = passed.iter().flat_map(Unsupported::all).collect();
         if let Err(e) = r {
-            gaps.push(e);
+            gaps.extend(e.all());
         }
         let mut first = gaps.remove(0);
         first.also = gaps;
@@ -697,7 +702,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         matches!(self.mode, Mode::Handler | Mode::Middleware)
     }
 
-    /// A body rendered on its own (a closure's), with this one's variables in scope.
+    /// A body rendered on its own (a closure's), with this one's variables in scope. With
+    /// `--all-gaps` it goes past a statement it can't render as its enclosing body does; the
+    /// closure's statement then fails with every gap of the closure (`with_passed`).
     fn sub(&self, mode: Mode) -> Gen<'a, 'c> {
         let mut g = Gen::new(self.cx);
         g.scopes = self.scopes.clone();
@@ -705,6 +712,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         g.tmp = self.tmp;
         g.depth = self.depth + 1;
         g.mode = mode;
+        g.all_gaps = self.all_gaps;
         g
     }
 
@@ -785,7 +793,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.uses("go.laravel.com/web");
         sub.line("r := r.WithContext(ctx)");
         sub.line("_ = r");
-        sub.stmts(body)?;
+        let rendered = sub.stmts(body);
+        sub.with_passed(rendered)?;
         if falls_through || !terminates(body) {
             match &zero {
                 Some(z) => sub.line(&format!("return {z}, nil")),
@@ -918,7 +927,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             sub.fn_top = true;
             sub.fn_response = *ret == Ty::Response;
         }
-        sub.stmts(body)?;
+        let rendered = sub.stmts(body);
+        sub.with_passed(rendered)?;
         if falls_through || !terminates(body) {
             sub.line(&format!("return {zero}, nil"));
         }
@@ -976,7 +986,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             self.declare(name, ty.clone());
         }
         let mut sub = self.sub(Mode::Function { zero: None });
-        sub.stmts(&t.body)?;
+        let rendered = sub.stmts(&t.body);
+        sub.with_passed(rendered)?;
         if !terminates(&t.body) {
             sub.line("return nil");
         }
