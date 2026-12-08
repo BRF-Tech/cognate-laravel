@@ -600,6 +600,49 @@ pub fn json_text(v: Value) -> String {
     }
 }
 
+/// A key `findOrFail($key)` takes, as `ModelNotFoundException::setModel` prints it: see
+/// [`model_ids`].
+pub trait ModelIds {
+    fn model_ids(&self) -> Vec<String>;
+}
+
+impl ModelIds for i64 {
+    fn model_ids(&self) -> Vec<String> {
+        vec![self.to_string()]
+    }
+}
+
+impl ModelIds for String {
+    fn model_ids(&self) -> Vec<String> {
+        vec![self.clone()]
+    }
+}
+
+/// An array value: `null` has no id, any other scalar its `(string)` ([`json_text`]: `true` is
+/// `"1"`, `false` `""`). An array never gets here: `where_opt_*` answers 501 for it first.
+impl ModelIds for Value {
+    fn model_ids(&self) -> Vec<String> {
+        match self {
+            Value::Null => Vec::new(),
+            other => vec![json_text(other.clone())],
+        }
+    }
+}
+
+impl<T: ModelIds> ModelIds for Option<T> {
+    fn model_ids(&self) -> Vec<String> {
+        self.as_ref().map_or_else(Vec::new, ModelIds::model_ids)
+    }
+}
+
+/// The ids `ModelNotFoundException::setModel($class, $key)` prints for a `findOrFail($key)` that
+/// found no row (Laravel 13.45 `Database/Eloquent/Builder.php:658-683`): `Arr::wrap($key)`, the
+/// key as the app gave it, before its column's conversion (`"09"` stays `"09"`); none for
+/// `null`. [`crate::errors::model_not_found_message`] joins them.
+pub fn model_ids(key: &impl ModelIds) -> Vec<String> {
+    key.model_ids()
+}
+
 /// A float as PHP prints it with `precision=14` (`echo`, string conversion): php_rt's
 /// `float_to_string`, which the generator copies into this file (see the end).
 pub fn float_text(f: f64) -> String {

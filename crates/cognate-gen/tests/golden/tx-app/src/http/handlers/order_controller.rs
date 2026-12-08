@@ -110,7 +110,7 @@ pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response>
         laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: order.status.clone(), revision: order.revision.clone(), updated_at: cognate_now.clone() }).await?;
         order.updated_at = cognate_now;
     }
-    order.clone_from(&Order::query().filter(Order::id.eq(order.id)).first_or_fail().await?);
+    order.clone_from(&match Order::query().filter(Order::id.eq(order.id)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) });
     Ok(Json(serde_json::json!({ "status": (order.status.clone()), "revision": (order.revision) })).into_response())
 }
 

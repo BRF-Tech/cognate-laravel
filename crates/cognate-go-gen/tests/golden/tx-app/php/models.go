@@ -460,15 +460,17 @@ func QueryFind[T any](ctx context.Context, q *model.Builder[T], key any) (*T, er
 	return &m, nil
 }
 
-// QueryFindOrFail is a query's findOrFail($key): the model, or ModelNotFoundException.
-func QueryFindOrFail[T any](ctx context.Context, q *model.Builder[T], key any, class string) (T, error) {
+// QueryFindOrFail is a query's findOrFail($key): the model, or ModelNotFoundException. key is
+// in its column's form, given is the key as the app gave it, which the exception prints
+// (Builder::findOrFail passes $id to setModel as it came: "09" stays "09").
+func QueryFindOrFail[T any](ctx context.Context, q *model.Builder[T], key, given any, class string) (T, error) {
 	var zero T
 	m, err := QueryFind(ctx, q, key)
 	if err != nil {
 		return zero, err
 	}
 	if m == nil {
-		return zero, ModelNotFound(class, key)
+		return zero, ModelNotFound(class, given)
 	}
 
 	return *m, nil

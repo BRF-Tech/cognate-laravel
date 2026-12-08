@@ -22,7 +22,7 @@ pub async fn aborted(Params(id): Params<i64>) -> laravel::Result<Response> {
         if id > 100_i64 {
             return Err(crate::errors::Exception::http(403, "Too far.".to_owned()));
         }
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -54,7 +54,7 @@ pub async fn aborted(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn anything(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -94,7 +94,7 @@ pub async fn database() -> laravel::Result<Response> {
 pub async fn exact(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -121,7 +121,7 @@ pub async fn exact(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn multi(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -148,7 +148,7 @@ pub async fn multi(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn order(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -188,7 +188,7 @@ pub async fn order(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn parent(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -218,7 +218,7 @@ pub async fn parent(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn replace(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -245,7 +245,7 @@ pub async fn replace(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn rethrow(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await
@@ -272,7 +272,7 @@ pub async fn rethrow(Params(id): Params<i64>) -> laravel::Result<Response> {
 pub async fn uncaught(Params(id): Params<i64>) -> laravel::Result<Response> {
     #[allow(unused_mut)]
     let (mut packet,) = match async {
-        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
         Ok::<_, laravel::Error>((packet,))
     }
     .await

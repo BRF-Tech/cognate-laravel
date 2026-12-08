@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 
 use super::{HEADER, expr, json, own_stmts, rust_ty, stmt, top};
-use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, QEnd, Ty};
+use crate::body::{AppE, AppFn, AppQuery, AppS, ColTy, E, FIND_KEY, QEnd, Ty};
 use crate::ir::{App, FieldType, RelationKind};
 use crate::names::{self, string_literal as lit};
 
@@ -314,11 +314,13 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
         } => super::upsert::fill(s, var, model, sets, touch, on_updated, changes, &ind),
         AppS::DraftNew(d) => super::upsert::draft_new(s, d, &ind),
         AppS::DraftSave(d) => super::upsert::draft_save(s, d, &ind),
-        AppS::Refresh { var, model } => {
+        AppS::Refresh { var, model, class } => {
             let v = names::ident(var);
+            let first = format!("{model}::query().filter({model}::id.eq({v}.id)).first().await?");
             let _ = writeln!(
                 s,
-                "{ind}{v}.clone_from(&{model}::query().filter({model}::id.eq({v}.id)).first_or_fail().await?);"
+                "{ind}{v}.clone_from(&{});",
+                found_or_missing(&first, class, false)
             );
         }
         AppS::LetCreated {
@@ -1388,15 +1390,15 @@ fn query(q: &AppQuery) -> String {
     let run = match &q.end {
         QEnd::Get => format!("{s}.get().await?"),
         QEnd::First => format!("{s}.first().await?"),
-        QEnd::FirstOrFail => format!("{s}.first_or_fail().await?"),
+        QEnd::FirstOrFail => found_or_missing(&format!("{s}.first().await?"), &q.class, false),
         QEnd::Count => format!("({s}.count().await? as i64)"),
         QEnd::Exists => format!("{s}.exists().await?"),
         QEnd::Find(k, fail) => {
-            let key = top(k);
+            let first = format!("{s}.filter({m}::id.eq({})).first().await?", top(k));
             if *fail {
-                format!("{s}.filter({m}::id.eq({key})).first_or_fail().await?")
+                found_or_missing(&first, &q.class, q.find_key.is_some())
             } else {
-                format!("{s}.filter({m}::id.eq({key})).first().await?")
+                first
             }
         }
         QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
@@ -1432,9 +1434,10 @@ fn query(q: &AppQuery) -> String {
             QEnd::Pluck(_) | QEnd::GetFields(_) => "serde_json::json!([])".to_owned(),
             QEnd::Delete | QEnd::Update(_) => "0_i64".to_owned(),
             QEnd::PluckList(_) => "Vec::new()".to_owned(),
-            // PHP's `findOrFail(null)`: no row, its 404.
+            // PHP's `findOrFail(null)`, or `where($col, null)->firstOrFail()`: no row, its
+            // `ModelNotFoundException` without a key.
             QEnd::FirstOrFail | QEnd::Find(_, true) => {
-                "return Err(crate::errors::Exception::http(404, String::new()))".to_owned()
+                format!("return Err({})", missing(&q.class, q.find_key.is_some()))
             }
         };
         run = format!(
@@ -1442,7 +1445,7 @@ fn query(q: &AppQuery) -> String {
             expr(value)
         );
     }
-    match &q.connection {
+    let run = match &q.connection {
         None => run,
         Some(c) => {
             let conn = match c.strip_prefix("config:") {
@@ -1453,7 +1456,41 @@ fn query(q: &AppQuery) -> String {
                 "laravel::db::using_connection({conn}, async {{ Ok::<_, laravel::Error>({run}) }}).await?"
             )
         }
+    };
+    // `findOrFail($key)`: the key as the app gave it, evaluated once, and the ids
+    // `ModelNotFoundException::setModel` prints for it.
+    match &q.find_key {
+        Some((key, _)) => format!(
+            "{{ let {FIND_KEY} = {}; let cognate_find_ids = crate::php::model_ids(&{FIND_KEY}); {run} }}",
+            top(key)
+        ),
+        None => run,
     }
+}
+
+/// A query's `firstOrFail()` or `findOrFail()` (`first`, the query's `first()`): the model, or
+/// Eloquent's `ModelNotFoundException` for `class` (Laravel's `Builder::firstOrFail` and
+/// `findOrFail`), as PHP raises it: a catch sees it with PHP's message, and uncaught it is
+/// Laravel's 404 with that message.
+fn found_or_missing(first: &str, class: &str, keyed: bool) -> String {
+    format!(
+        "match {first} {{ Some(cognate_found) => cognate_found, None => return Err({}) }}",
+        missing(class, keyed)
+    )
+}
+
+/// `ModelNotFoundException` for `class`: with `findOrFail()`'s ids (`cognate_find_ids`, bound with
+/// the key) or, for `firstOrFail()`, none.
+fn missing(class: &str, keyed: bool) -> String {
+    let ids = if keyed {
+        "cognate_find_ids"
+    } else {
+        "Vec::new()"
+    };
+    format!(
+        "crate::errors::Exception::model_not_found({}, {ids})",
+        lit(class)
+    )
 }
 
 #[allow(dead_code)]
@@ -1481,4 +1518,139 @@ fn exception_new(new: &crate::exceptions::ExcNew) -> String {
             .map_or_else(|| "String::new()".to_owned(), value),
         props.join(", ")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn packets(end: QEnd, guards: Vec<(String, E, Ty)>, find_key: Option<(E, Ty)>) -> AppQuery {
+        AppQuery {
+            model: "Packet".to_owned(),
+            class: "App\\Models\\Packet".to_owned(),
+            connection: None,
+            filters: Vec::new(),
+            groups: Vec::new(),
+            order: Vec::new(),
+            limit: None,
+            lock: None,
+            with: Vec::new(),
+            with_rust: Vec::new(),
+            end,
+            guards,
+            find_key,
+        }
+    }
+
+    fn id_column(value: E, from_opt: bool) -> E {
+        E::App(Box::new(AppE::Column {
+            value: Box::new(value),
+            col: ColTy {
+                ty: FieldType::I64,
+                nullable: false,
+                from_opt,
+                encrypted: false,
+            },
+        }))
+    }
+
+    const MISSING: &str =
+        "return Err(crate::errors::Exception::model_not_found(\"App\\\\Models\\\\Packet\", ";
+
+    /// `findOrFail($id)` with route text: the key is bound once as the app gave it, and its ids
+    /// computed, before the query takes it as an integer; no row is PHP's
+    /// `ModelNotFoundException` with those ids ("09" stays "09").
+    #[test]
+    fn find_or_fail_prints_the_key_as_the_app_gave_it() {
+        let key = id_column(
+            E::App(Box::new(AppE::Php {
+                op: "text_int_key",
+                args: vec![E::Var(FIND_KEY.to_owned(), Ty::Str)],
+            })),
+            false,
+        );
+        let q = packets(
+            QEnd::Find(key, true),
+            Vec::new(),
+            Some((E::Var("id".to_owned(), Ty::Str), Ty::Str)),
+        );
+        let code = query(&q);
+        assert!(
+            code.starts_with("{ let cognate_find_key = id.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(crate::php::text_int_key(cognate_find_key.clone())?)).first().await? { Some(cognate_found) => cognate_found, None => "),
+            "{code}"
+        );
+        assert!(
+            code.ends_with(&format!("{MISSING}cognate_find_ids)) }} }}")),
+            "{code}"
+        );
+        assert!(!code.contains("first_or_fail"), "{code}");
+    }
+
+    /// `findOrFail($key)` of an optional key: null is PHP's `findOrFail(null)`, the same
+    /// `ModelNotFoundException`, without ids (`model_ids` of `None`), which a catch of
+    /// `ModelNotFoundException` takes; before, it was an `HttpException` with no message.
+    #[test]
+    fn find_or_fail_of_null_is_model_not_found_without_a_key() {
+        let key = id_column(E::Var("cognate_key0".to_owned(), Ty::Int), false);
+        let guard = (
+            "cognate_key0".to_owned(),
+            E::Var(FIND_KEY.to_owned(), Ty::Opt(Box::new(Ty::Int))),
+            Ty::Int,
+        );
+        let q = packets(
+            QEnd::Find(key, true),
+            vec![guard],
+            Some((
+                E::Var("id".to_owned(), Ty::Opt(Box::new(Ty::Int))),
+                Ty::Opt(Box::new(Ty::Int)),
+            )),
+        );
+        let code = query(&q);
+        assert!(
+            code.contains(&format!(
+                "None => {MISSING}cognate_find_ids)) }}, None => {MISSING}cognate_find_ids)) }} }}"
+            )),
+            "{code}"
+        );
+        assert!(!code.contains("Exception::http(404"), "{code}");
+    }
+
+    /// `firstOrFail()`, also when a filter's value is null (no row matches it), and `refresh()`:
+    /// `ModelNotFoundException` without ids.
+    #[test]
+    fn first_or_fail_and_refresh_are_model_not_found_without_a_key() {
+        let mut q = packets(QEnd::FirstOrFail, Vec::new(), None);
+        assert_eq!(
+            query(&q),
+            format!(
+                "match Packet::query().first().await? {{ Some(cognate_found) => cognate_found, None => {MISSING}Vec::new())) }}"
+            )
+        );
+        q.guards.push((
+            "cognate_key0".to_owned(),
+            E::Var("code".to_owned(), Ty::Opt(Box::new(Ty::Str))),
+            Ty::Str,
+        ));
+        assert!(
+            query(&q).ends_with(&format!("None => {MISSING}Vec::new())) }}")),
+            "{}",
+            query(&q)
+        );
+        let mut s = String::new();
+        app_stmt(
+            &mut s,
+            &AppS::Refresh {
+                var: "packet".to_owned(),
+                model: "Packet".to_owned(),
+                class: "App\\Models\\Packet".to_owned(),
+            },
+            0,
+        );
+        assert_eq!(
+            s.trim(),
+            format!(
+                "packet.clone_from(&match Packet::query().filter(Packet::id.eq(packet.id)).first().await? {{ Some(cognate_found) => cognate_found, None => {MISSING}Vec::new())) }});"
+            )
+        );
+    }
 }

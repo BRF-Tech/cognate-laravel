@@ -1,0 +1,149 @@
+{
+    "format": "cognate.model-not-found/1",
+    "about": "Eloquent's ModelNotFoundException when findOrFail($key), firstOrFail() or refresh() finds no row: Builder::findOrFail passes the key to ModelNotFoundException::setModel($model, $ids) as the app gave it (Builder.php:658-683), and the message is \"No query results for model [X]\", then a space and implode(', ', $ids), or \".\" without ids (ModelNotFoundException.php:36-51). `key_kind` is the key's PHP type and `key` its text (a float as json_encode writes it; null and the keyless calls \"\"). Written and checked by examples/medialibrary/php/tests/Feature/ModelNotFoundTest.php; the Rust runtime (errors.rs) and the Go runtime (php/php_test.go) carry the same table.",
+    "produced": {
+        "laravel": "13.45.0"
+    },
+    "cases": [
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "int",
+            "key": "9",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 9"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "int",
+            "key": "-9",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] -9"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": "9",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 9"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": "09",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 09"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": " 9",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket]  9"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": "9 ",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 9 "
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": "+9",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] +9"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": "abc",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] abc"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "string",
+            "key": "",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] "
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "null",
+            "key": "",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket]."
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "bool",
+            "key": "true",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 1"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "bool",
+            "key": "false",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] "
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "float",
+            "key": "9.5",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 9.5"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "float",
+            "key": "0.30000000000000004",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 0.3"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "float",
+            "key": "1.0e+25",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket] 1.0E+25"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingLabel",
+            "key_kind": "string",
+            "key": "abc",
+            "message": "No query results for model [Tests\\Feature\\MissingLabel] abc"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingLabel",
+            "key_kind": "string",
+            "key": "05",
+            "message": "No query results for model [Tests\\Feature\\MissingLabel] 05"
+        },
+        {
+            "call": "findOrFail",
+            "class": "Tests\\Feature\\MissingLabel",
+            "key_kind": "int",
+            "key": "5",
+            "message": "No query results for model [Tests\\Feature\\MissingLabel] 5"
+        },
+        {
+            "call": "firstOrFail",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "null",
+            "key": "",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket]."
+        },
+        {
+            "call": "refresh",
+            "class": "Tests\\Feature\\MissingPacket",
+            "key_kind": "null",
+            "key": "",
+            "message": "No query results for model [Tests\\Feature\\MissingPacket]."
+        }
+    ]
+}

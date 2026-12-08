@@ -31,5 +31,5 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(visit): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let _ = crate::app_code::desk_controller_require_scope(&mut request, "read".to_owned()).await?;
-    Ok(Json(serde_json::json!(crate::app_code::admit_controller_summary(Visit::query().filter(Visit::id.eq(crate::php::text_int_key(visit.clone())?)).first_or_fail().await?).await?)).into_response())
+    Ok(Json(serde_json::json!(crate::app_code::admit_controller_summary({ let cognate_find_key = visit.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Visit::query().filter(Visit::id.eq(crate::php::text_int_key(cognate_find_key.clone())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Visit", cognate_find_ids)) } }).await?)).into_response())
 }

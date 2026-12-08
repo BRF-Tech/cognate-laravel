@@ -1214,11 +1214,13 @@ impl T<'_, '_> {
                 Some(if method == "save" {
                     self.save(line, var, &model)
                 } else {
+                    let class = self.ctx.app?.model(&model)?.class.clone();
                     self.pending.remove(var);
                     self.changes.kinds.remove(var);
                     Some(vec![S::App(Box::new(AppS::Refresh {
                         var: var.clone(),
                         model,
+                        class,
                     }))])
                 })
             }
