@@ -90,4 +90,20 @@ class OrderController
     {
         return response()->json(['token' => $request->bearerToken() !== null]);
     }
+
+    /**
+     * The order's parent. Without one, parent_id is null, and where() with null matches no row of
+     * a NOT NULL column: none exists, no totals, and a 404 from firstOrFail() and findOrFail(null)
+     * (ModelNotFoundException without a key), or from findOrFail($order->id) (with that key).
+     */
+    public function parent(Order $order): JsonResponse
+    {
+        $exists = Order::query()->where('id', $order->parent_id)->exists();
+        $totals = Order::query()->where('id', $order->parent_id)->pluck('total')->all();
+        $first = Order::query()->where('id', $order->parent_id)->firstOrFail();
+        $parent = Order::query()->findOrFail($order->parent_id);
+        $again = Order::query()->where('id', $order->parent_id)->findOrFail($order->id);
+
+        return response()->json(['exists' => $exists, 'totals' => $totals, 'first' => $first->total, 'parent' => $parent->number, 'again' => $again->number]);
+    }
 }

@@ -20,7 +20,7 @@ var All = []db.Migration{
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"invoices\" (\"id\" integer primary key autoincrement not null, \"order_id\" integer not null, \"amount\" integer not null, \"created_at\" datetime, \"updated_at\" datetime, foreign key (\"order_id\") references \"orders\" (\"id\") on delete cascade on update no action)",
-		"create table \"orders\" (\"id\" integer primary key autoincrement not null, \"number\" varchar not null, \"total\" integer not null, \"status\" varchar not null, \"revision\" integer not null default '0', \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"orders\" (\"id\" integer primary key autoincrement not null, \"number\" varchar not null, \"total\" integer not null, \"status\" varchar not null, \"revision\" integer not null default '0', \"parent_id\" integer, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create unique index \"orders_number_unique\" on \"orders\" (\"number\")",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {

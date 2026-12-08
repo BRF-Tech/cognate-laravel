@@ -131,6 +131,18 @@
         ],
         "path": "app/Http/Controllers/OrderController.php:89",
         "order": 8
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/orders/{order}/parent",
+        "name": null,
+        "action": "App\\Http\\Controllers\\OrderController@parent",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/OrderController.php:99",
+        "order": 9
       }
     ],
     "models": [
@@ -277,6 +289,18 @@
               "hidden": false,
               "appended": null,
               "cast": "integer"
+            },
+            {
+              "name": "parent_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
             },
             {
               "name": "created_at",

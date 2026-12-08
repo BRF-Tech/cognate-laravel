@@ -282,6 +282,63 @@ fn the_go_runtimes_model_not_found_table_is_the_shared_one() {
     );
 }
 
+/// firstOrFail()/findOrFail() behind a null guard (tx-app's OrderController@parent): where no row
+/// can match, the generated code throws the ModelNotFoundException the query's own no-row path
+/// throws. php.ModelNotFound gives the shared table's messages (php_test.go's modelNotFoundCases,
+/// checked above against php/tests/fixtures/model-not-found.json):
+/// - firstOrFail(): no key (the table's keyless rows);
+/// - findOrFail(null), an optional key that is null: no key either (the table's `null` row), so
+///   the key goes as nil when it is null;
+/// - findOrFail($order->id) behind another null guard: the key as the app gave it (the table's
+///   `int` rows).
+#[test]
+fn a_null_guard_throws_the_tables_model_not_found() {
+    let table =
+        std::fs::read_to_string(cognate_dir().join("php/tests/fixtures/model-not-found.json"))
+            .unwrap();
+    let table: serde_json::Value = serde_json::from_str(&table).unwrap();
+    let row = |kind: &str| {
+        table["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["call"] == "findOrFail" && c["key_kind"] == kind)
+            .map(|c| c["message"].as_str().unwrap().to_owned())
+            .unwrap()
+    };
+    assert!(row("null").ends_with("].") && row("int").ends_with("] 9"));
+
+    let files = outputs("tx-app");
+    let handlers = &files["handlers/order_controller.go"];
+    let start = handlers
+        .find("func OrderControllerParent(")
+        .expect("parent rendered");
+    let body = &handlers[start..start + handlers[start..].find("\n}\n").unwrap()];
+    assert!(!body.contains("NotTranslated"), "{body}");
+    assert!(!body.contains("php.HTTP(404"), "{body}");
+    let call = "php.ModelNotFound(\"App\\\\Models\\\\Order\", ";
+    let args: Vec<&str> = body
+        .match_indices(call)
+        .map(|(i, _)| {
+            let rest = &body[i + call.len()..];
+            &rest[..rest.find(')').unwrap()]
+        })
+        // Not the route binding's own 404 for a parameter that isn't a key.
+        .filter(|arg| *arg != "params[0]")
+        .collect();
+    assert_eq!(args.len(), 3, "{body}");
+    // firstOrFail(): keyless.
+    assert_eq!(args[0], "nil", "{body}");
+    // findOrFail(null): the optional key, nil when it is null.
+    let key = args[1];
+    assert!(body.contains(&format!("var {key} any")), "{body}");
+    assert!(body.contains(&format!("\t{key} = *")), "{body}");
+    // findOrFail($order->id): the key as given, bound before the query.
+    let given = args[2];
+    assert!(given.starts_with("cognate_go"), "{body}");
+    assert!(body.contains(&format!("{given} := order.ID")), "{body}");
+}
+
 /// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
 /// (php/tests/fixtures/csrf-rules.json).
 #[test]

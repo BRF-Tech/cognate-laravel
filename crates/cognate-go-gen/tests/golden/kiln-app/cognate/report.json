@@ -133,9 +133,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a query that runs only when optional values are there",
+          "construct": "laravel-go-0.2: the PHP runtime operation `json_index` (AppE::Php)",
           "location": "app/Http/Controllers/GlazeController.php:73",
-          "evidence": "Glaze"
+          "evidence": "[Json, Json]"
         }
       ],
       "file": "routes/api.go",
@@ -312,9 +312,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a query that runs only when optional values are there",
+          "construct": "laravel-go-0.2: the PHP runtime operation `json_index` (AppE::Php)",
           "location": "app/Http/Controllers/GlazeController.php:73",
-          "evidence": "Glaze"
+          "evidence": "[Json, Json]"
         }
       ],
       "file": "handlers/glaze_controller.go",
@@ -509,14 +509,8 @@
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: the PHP runtime operation `json_index` (AppE::Php)",
-      "count": 10,
+      "count": 12,
       "first": "app/Http/Controllers/GlazeController.php:39"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: a query that runs only when optional values are there",
-      "count": 2,
-      "first": "app/Http/Controllers/GlazeController.php:73"
     },
     {
       "class": "not_yet",
