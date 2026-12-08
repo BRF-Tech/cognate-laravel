@@ -34,6 +34,9 @@ OPTIONS:
     --diff <FILE>          A cognate.diff/1 report (cargo cognate diff) with this app as the
                            candidate: the report then says, per route, whether a recorded request
                            ran it and passed (diff_coverage)
+    --all-gaps             List every statement's gap of a body the Go target can't render in the
+                           report, not only the first (for measuring which gaps to close first).
+                           The generated code is the same: the body still fails closed
     -h, --help             Print this message
 
 Exit codes: 0 written, 1 failed, 2 bad arguments.
@@ -52,6 +55,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut cognate_go_path: Option<String> = None;
     let mut decisions: Option<PathBuf> = None;
     let mut diff: Option<PathBuf> = None;
+    let mut all_gaps = false;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (flag, inline) = match arg.split_once('=') {
@@ -77,6 +81,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 "--cognate-go-path" => cognate_go_path = Some(value(flag)?),
                 "--decisions" => decisions = Some(PathBuf::from(value(flag)?)),
                 "--diff" => diff = Some(PathBuf::from(value(flag)?)),
+                "--all-gaps" if inline.is_none() => all_gaps = true,
                 other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
                 other => {
                     if app_dir.is_some() {
@@ -161,7 +166,7 @@ pub fn main(args: &[String]) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let target = LaravelGo02::new(cognate_go_path);
+    let target = LaravelGo02::new(cognate_go_path).with_all_gaps(all_gaps);
     let generated = cognate_go_gen::render(analysis, &target);
     if let Err(e) = cognate_gen::write(&generated, &app_dir, &out) {
         eprintln!("error: {e}");

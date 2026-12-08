@@ -182,6 +182,9 @@ pub struct LaravelGo02 {
     /// Where the generated go.mod takes the Go target's Go module from (`--cognate-go-path`), when the app
     /// uses the bridge.
     pub cognate_go_path: Option<String>,
+    /// `--all-gaps`: the report lists every statement's gap of a body the target can't render,
+    /// not only the first. The generated code is the same.
+    pub all_gaps: bool,
     notes: Recorder,
 }
 
@@ -189,8 +192,15 @@ impl LaravelGo02 {
     pub fn new(cognate_go_path: Option<String>) -> Self {
         Self {
             cognate_go_path,
+            all_gaps: false,
             notes: Recorder::default(),
         }
+    }
+
+    /// The same target with `--all-gaps` on or off.
+    pub fn with_all_gaps(mut self, all_gaps: bool) -> Self {
+        self.all_gaps = all_gaps;
+        self
     }
 
     /// What the last `render` found that the report should say.
@@ -350,6 +360,7 @@ impl Target for LaravelGo02 {
                 views: &converted,
                 inputs: &rendered_inputs,
                 functions: &sigs,
+                all_gaps: self.all_gaps,
             };
             let mut dropped = Vec::new();
             for f in &app.app_fns {
@@ -373,13 +384,16 @@ impl Target for LaravelGo02 {
             views: &converted,
             inputs: &rendered_inputs,
             functions: &sigs,
+            all_gaps: self.all_gaps,
         };
         let mut fn_code = Vec::new();
         for f in &app.app_fns {
             let unit = format!("function:{}", f.key);
             match fn_failed.get(&f.rust) {
                 Some(e) => {
-                    n.gap(&unit, handlers::gap_of(e, Some(f.source.clone())));
+                    for g in e.all() {
+                        n.gap(&unit, handlers::gap_of(&g, Some(f.source.clone())));
+                    }
                     if e.services {
                         n.services(&unit, &e.construct, Some(f.source.clone()));
                     }
@@ -628,8 +642,14 @@ impl Target for LaravelGo02 {
                     mw_code.push(r);
                 }
                 Err(e) => {
-                    let gap = handlers::gap_of(&e, m.source.clone());
-                    n.gap(&unit, gap.clone());
+                    let gaps: Vec<Gap> = e
+                        .all()
+                        .iter()
+                        .map(|g| handlers::gap_of(g, m.source.clone()))
+                        .collect();
+                    for g in &gaps {
+                        n.gap(&unit, g.clone());
+                    }
                     if e.services {
                         n.services(&unit, &e.construct, m.source.clone());
                     }
@@ -638,7 +658,7 @@ impl Target for LaravelGo02 {
                         Mw {
                             go: None,
                             params: false,
-                            gaps: vec![gap],
+                            gaps,
                         },
                     );
                 }

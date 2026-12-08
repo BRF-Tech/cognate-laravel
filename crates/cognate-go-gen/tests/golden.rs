@@ -81,10 +81,16 @@ fn options(fixture: &str) -> Options {
 
 /// Every generated file, plus the report, by path.
 fn outputs(fixture: &str) -> BTreeMap<String, String> {
+    outputs_with(fixture, false)
+}
+
+/// The same, with `--all-gaps` on or off.
+fn outputs_with(fixture: &str, all_gaps: bool) -> BTreeMap<String, String> {
     let options = options(fixture);
     let (facts, db) = cognate_gen::load(&options).expect("load");
     let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
-    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()))
+        .with_all_gaps(all_gaps);
     let generated = cognate_go_gen::render(analysis, &target);
     let mut out: BTreeMap<String, String> = generated
         .files
@@ -337,6 +343,62 @@ fn a_null_guard_throws_the_tables_model_not_found() {
     let given = args[2];
     assert!(given.starts_with("cognate_go"), "{body}");
     assert!(body.contains(&format!("{given} := order.ID")), "{body}");
+}
+
+/// `--all-gaps` (`LaravelGo02::with_all_gaps`) changes the report only:
+/// - every generated file is byte for byte the same as without it;
+/// - each unit's gaps start with the ones it had without it, in the same order;
+/// - a body that fails closed at a statement goes on past it, so the gaps of its later statements
+///   are listed too.
+#[test]
+fn all_gaps_lists_every_statements_gap_and_changes_no_code() {
+    let mut gained = 0;
+    for fixture in FIXTURES {
+        let plain = outputs_with(fixture, false);
+        let all = outputs_with(fixture, true);
+        let code = |o: &BTreeMap<String, String>| {
+            o.iter()
+                .filter(|(p, _)| p.as_str() != "cognate/report.json")
+                .map(|(p, c)| (p.clone(), c.clone()))
+                .collect::<BTreeMap<_, _>>()
+        };
+        assert_eq!(code(&plain), code(&all), "{fixture}: the code differs");
+        let units = |o: &BTreeMap<String, String>| -> BTreeMap<String, Vec<String>> {
+            let report: serde_json::Value =
+                serde_json::from_str(&o["cognate/report.json"]).unwrap();
+            report["units"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|u| {
+                    let gaps = u["gaps"]
+                        .as_array()
+                        .map(|g| {
+                            g.iter()
+                                .map(|x| format!("{} | {}", x["construct"], x["evidence"]))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    (u["id"].as_str().unwrap().to_owned(), gaps)
+                })
+                .collect()
+        };
+        let (plain, all) = (units(&plain), units(&all));
+        assert_eq!(
+            plain.keys().collect::<Vec<_>>(),
+            all.keys().collect::<Vec<_>>(),
+            "{fixture}: the units differ"
+        );
+        for (id, gaps) in &plain {
+            let more = &all[id];
+            assert!(
+                more.len() >= gaps.len() && more[..gaps.len()] == gaps[..],
+                "{fixture} {id}: {gaps:?} is not the start of {more:?}"
+            );
+            gained += more.len() - gaps.len();
+        }
+    }
+    assert!(gained > 0, "no fixture body has a gap after its first");
 }
 
 /// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
