@@ -556,7 +556,16 @@ guard)`, `Client.AuthUser` with the request's cookies and a replay's act-as on t
 
 A construct the target doesn't render makes its unit `partial` with a `not_yet` gap naming it,
 a review entry (`kind: target_gap`), and the code answers 501 (`php.NotTranslated()` in a
-handler, `phprt.NotTranslated` in a service, `php.FailClosed` in a middleware) from there:
+handler, `phprt.NotTranslated` in a service, `php.FailClosed` in a middleware) from there.
+
+A body stops at its first such construct, so by default the report names only that one: the
+statements after it may hold more. `cargo cognate-go generate --all-gaps` lists every
+statement's gap of a handler's, middleware's or app function's own body. The generated code is
+the same (the body still fails closed at its first gap); only `cognate/report.json` lists more,
+for measuring which gaps to close first. A statement still counts once, at its first gap.
+Cognate's own gaps (a body it doesn't translate) are listed per statement either way.
+
+The constructs the target doesn't render yet:
 
 - app-level rules (`body_app`) beyond those rendered: `save()` and field writes on a model an
   app function is passed (`FnParam.by_ref`, `AppE::RefMut`), upserts, Carbon arithmetic

@@ -27,6 +27,21 @@ pub(super) struct Unsupported {
     pub evidence: String,
     /// It needs the services layer (pending Cognate R2).
     pub services: bool,
+    /// With `--all-gaps`: the gaps of the body's later statements, which the report lists too.
+    /// The code is the same either way: the body fails closed at its first gap.
+    pub also: Vec<Unsupported>,
+}
+
+impl Unsupported {
+    /// This gap and the body's later ones (`also`), in order.
+    pub fn all(&self) -> Vec<Unsupported> {
+        let mut out = vec![Unsupported {
+            also: Vec::new(),
+            ..self.clone()
+        }];
+        out.extend(self.also.iter().cloned());
+        out
+    }
 }
 
 type R<T> = Result<T, Unsupported>;
@@ -36,6 +51,7 @@ fn unsupported<T>(construct: impl Into<String>, evidence: impl Into<String>) -> 
         construct: construct.into(),
         evidence: evidence.into(),
         services: false,
+        also: Vec::new(),
     })
 }
 
@@ -48,6 +64,9 @@ pub(super) struct Ctx<'a> {
     pub inputs: &'a BTreeSet<String>,
     /// The app's own functions the target renders (`app_fns`), by their Rust name.
     pub functions: &'a BTreeMap<String, FnSig>,
+    /// `--all-gaps`: a body goes on past a statement it can't render, so the report lists every
+    /// statement's gap, not only the first (the code still fails closed at the first).
+    pub all_gaps: bool,
 }
 
 /// An app function's Go side: its name and what it returns (`Ty::Null`: nothing).
@@ -143,7 +162,9 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
         }
         Body::Translated(t) => {
             let mut b = Gen::new(cx);
-            match b.translated(t) {
+            b.all_gaps = cx.all_gaps;
+            let result = b.translated(t);
+            match b.with_passed(result) {
                 Ok(body) => {
                     match &t.cut {
                         None => doc.push_str(
@@ -183,7 +204,7 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     Rendered {
                         code: stub(&mut doc, &reasons, &mut imports),
                         imports,
-                        failed: vec![e],
+                        failed: e.all(),
                     }
                 }
             }
@@ -275,7 +296,10 @@ pub(super) fn app_function(
         }
     };
     g.mode = Mode::Function { zero: zero.clone() };
-    g.stmts(stmts)?;
+    g.all_gaps = cx.all_gaps;
+    let body = g.stmts(stmts);
+    g.all_gaps = false;
+    g.with_passed(body)?;
     // Cognate's `AppFn::tenant` decides whether the function returns the request; the body
     // rendered here must agree (it started a tenant, or called a function that may).
     if g.tenant != sig.tenant {
@@ -366,7 +390,10 @@ pub(super) fn middleware(
         g.line(&format!("_ = {v}"));
         g.declare(param, Ty::Str);
     }
-    g.stmts(stmts)?;
+    g.all_gaps = cx.all_gaps;
+    let body = g.stmts(stmts);
+    g.all_gaps = false;
+    g.with_passed(body)?;
     if !terminates(stmts) {
         return unsupported(
             "a middleware body that doesn't end in `$next` or a response",
@@ -460,6 +487,7 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
                     construct: "an object of this kind".to_owned(),
                     evidence: why,
                     services: false,
+                    also: Vec::new(),
                 })?
         }
         other => return unsupported("a value of this type", format!("{other:?}")),
@@ -565,6 +593,11 @@ struct Gen<'a, 'c> {
     /// The body writes the PHP app's session (`S::SessionWrite`): the handler queues the
     /// writes on `cognate_goSession` and sends them with its response.
     session: bool,
+    /// `--all-gaps`, in a handler's, middleware's or app function's own body (never in a
+    /// closure's or a probe's, whose gap is their statement's).
+    all_gaps: bool,
+    /// The gaps of the statements it went past (`all_gaps`).
+    passed: Vec<Unsupported>,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -584,7 +617,24 @@ impl<'a, 'c> Gen<'a, 'c> {
             tenant: false,
             after_init: false,
             session: false,
+            all_gaps: false,
+            passed: Vec::new(),
         }
+    }
+
+    /// A body's result with the gaps of the statements it went past (`all_gaps`): the first gap
+    /// is the error, the later ones its `also`. Without them, the result as it is.
+    fn with_passed<T>(&mut self, r: R<T>) -> R<T> {
+        let mut gaps = std::mem::take(&mut self.passed);
+        if gaps.is_empty() {
+            return r;
+        }
+        if let Err(e) = r {
+            gaps.push(e);
+        }
+        let mut first = gaps.remove(0);
+        first.also = gaps;
+        Err(first)
     }
 
     /// Why a call of a function that may start a tenant isn't rendered here (the app-fn-tenant fix's rule,
@@ -1618,7 +1668,25 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     fn stmts(&mut self, stmts: &[S]) -> R<()> {
         for s in stmts {
-            self.stmt(s)?;
+            // With `--all-gaps`, a statement it can't render leaves the body as it was before it
+            // (its lines, depth and scopes) and the body goes on, for the report.
+            let (out, depth, scopes, aliases) = (
+                self.out.len(),
+                self.depth,
+                self.scopes.len(),
+                self.aliases.len(),
+            );
+            if let Err(e) = self.stmt(s) {
+                if !self.all_gaps {
+                    return Err(e);
+                }
+                self.out.truncate(out);
+                self.depth = depth;
+                self.scopes.truncate(scopes);
+                self.aliases.truncate(aliases);
+                self.passed.push(e);
+                continue;
+            }
             // the app-fn-tenant fix: a call that may start a tenant, anywhere in a statement other than as its
             // whole value, can't carry the tenant to the code after it. Cognate's typed walk counts
             // such calls at any depth of the statement (`body::walk::tenant_calls`).
@@ -2748,6 +2816,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         construct: "an object of this kind".to_owned(),
                         evidence: why,
                         services: false,
+                        also: Vec::new(),
                     })?;
                     let make = if *booted {
                         format!("services.{}_CognateBooted(rt)", class.name)
@@ -3978,11 +4047,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             construct: "an island the Laravel Go target can't print".to_owned(),
             evidence: why,
             services: false,
+            also: Vec::new(),
         })?;
         let go = p.t(&value.ty).map_err(|why| Unsupported {
             construct: "an island of this type".to_owned(),
             evidence: why,
             services: false,
+            also: Vec::new(),
         })?;
         self.imports.extend(std::mem::take(&mut p.imports));
         let ty = match (back, &value.ty) {
@@ -4048,6 +4119,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             construct: "an island the Laravel Go target can't print".to_owned(),
             evidence: why,
             services: false,
+            also: Vec::new(),
         })?;
         self.imports.extend(std::mem::take(&mut p.imports));
         let outer = "\t".repeat(self.depth);
