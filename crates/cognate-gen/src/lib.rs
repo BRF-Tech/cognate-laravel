@@ -42,6 +42,7 @@ pub mod php_ir;
 pub mod report;
 pub mod resolve;
 pub mod review;
+pub mod route_order;
 pub mod routes;
 pub mod schema;
 pub mod services;
@@ -160,10 +161,59 @@ pub fn generate_with(
     facts: facts::Facts,
     db: schema::DbSchema,
 ) -> Result<Generated> {
-    Ok(render(
-        analyze(options, facts, db)?,
-        &target::default_target(),
-    ))
+    let analysis = analyze(options, facts, db)?;
+    let not_here = analysis.app.rust_order.not_here.clone();
+    let mut generated = render(analysis, &target::default_target());
+    route_order_notes(&mut generated, &not_here);
+    Ok(generated)
+}
+
+/// The routes the Laravel Rust target answers with 501 because it can't keep PHP's order for
+/// them (`routes.rs`, "PHP's order across patterns"): a gap on each route's unit and a review
+/// entry, in the report and `cognate/review.json`. Only this target's: Laravel Go keeps PHP's
+/// order with its own routing.
+fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
+    if not_here.is_empty() {
+        return;
+    }
+    let report = &mut generated.report;
+    for (unit_id, why) in not_here {
+        let Some(u) = report.units.iter_mut().find(|u| &u.id == unit_id) else {
+            continue;
+        };
+        if u.status == Status::Generated {
+            u.status = Status::Partial;
+        }
+        u.gaps.push(report::Gap {
+            class: report::GapClass::NoEquivalent,
+            construct: "a route PHP orders differently from Laravel Rust's router".to_owned(),
+            location: None,
+            evidence: why.clone(),
+            bridge: None,
+        });
+        report.review.push(report::Review {
+            unit: unit_id.clone(),
+            kind: "route-order".to_owned(),
+            question: "Which handler answers the paths this route shares with the route PHP orders differently?".to_owned(),
+            found: vec![why.clone()],
+            why: "the generated app answers this route with 501 (not translated here): it can't keep PHP's order for the pair, and either handler could be the wrong one".to_owned(),
+            proposed: serde_json::Value::Null,
+            options: vec![
+                "serve the route from PHP: the connector keeps both routes of the pair there".to_owned(),
+            ],
+            owner_fix: vec![
+                "register the more specific route first, or give both routes the same middleware and domain, and no optional parameter, wildcard or text after a parameter".to_owned(),
+            ],
+        });
+    }
+    report.review.sort_by(|a, c| a.unit.cmp(&c.unit));
+    report.finish();
+    generated.files.retain(|f| f.path != "cognate/review.json");
+    generated.files.push(OutFile {
+        path: "cognate/review.json".to_owned(),
+        contents: review::file(&report.review),
+    });
+    generated.files.sort_by(|a, b| a.path.cmp(&b.path));
 }
 
 /// Writes an analysis as one target's code: the target's files, then `cognate/review.json`, and
@@ -541,6 +591,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         handlers: r.handlers,
         inputs: r.inputs,
         dispatchers: r.dispatchers,
+        rust_order: r.rust_order,
         health: r.health,
         views,
         jobs: jobs.jobs,

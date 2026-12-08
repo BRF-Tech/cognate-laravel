@@ -3,6 +3,7 @@
 
 //! Handlers, one module per PHP controller (closures in `closures`).
 
+pub mod dispatch;
 pub mod glaze_controller;
 pub mod storage;
 

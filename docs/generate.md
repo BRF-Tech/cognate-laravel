@@ -319,6 +319,27 @@ constraint). So:
 - A constraint that allows `/` (`->where('path', '.*')`) becomes Laravel Rust's wildcard
   `{*path}`; an optional one (`horizon/{view?}` with `(.*)`) is registered twice, with and without
   the wildcard, since `{*path}` needs a character.
+- **PHP's order across patterns.** laravel-rust's router (matchit) tries a literal segment before
+  a parameter and a parameter before a wildcard, whatever the order the routes were registered
+  in. Where PHP tries a route before a later one that matchit would take first on a path both
+  match (`labels/{label}` before `labels/new`; `shelves/{shelf}/top` before
+  `shelves/archive/{kind}`, on `shelves/archive/top`), the paths both match get a dispatcher of
+  their own: their intersection (`/shelves/archive/top`), or the later route's pattern when the
+  earlier one covers all of it (`/labels/new`). matchit takes it before either route's pattern,
+  and it tries the routes in PHP's order: the earlier route's parameter takes the text of the
+  pattern (`shelf` is `archive`), checked against its constraint. A method only one plain route
+  takes on that pattern stays registered on that route. When no candidate takes the method but
+  some match the path, the dispatcher answers PHP's 405, with `Allow` from those
+  (`RouteCollection::checkForAlternateVerbs`, in `Router::$verbs` order).
+- A pair a dispatcher can't express answers **501 for both routes** (not translated here, a gap
+  on each and a review entry), never the later route's handler for the earlier route's path:
+  different middleware (laravel-rust attaches middleware to the registered route), an optional
+  parameter, a wildcard, a constraint Rust can't read, or text after a parameter in either route,
+  a domain against none or another, or parameters at one position with different text before
+  them. An earlier route the app doesn't register (its URI can't be expressed) is a 501 candidate
+  on the paths it shares with a later one. The connector keeps exactly those pairs on PHP: one
+  rule decides both (`route_order.rs` `order_resolution`), and a test checks the generated report
+  against the connector's table for every fixture app.
 
 A route stays out of the router only when Laravel Rust can't express its URI even so, and the
 report names the rule: an optional parameter before a required segment, a wildcard constraint
@@ -3260,6 +3281,10 @@ differential test covers behaviour, on the same requests.
   one of Laravel's own lines (`auth.failed`) prints its key.
 - Routes that share a Laravel Rust pattern but have different middleware: the dispatcher runs
   the first route's middleware (a gap on the others).
+- A dispatcher passes a candidate its route parameters and the locale only: a handler that reads
+  the request (its body, a validated input) answers 501 there. A route PHP orders differently
+  from matchit is a candidate only on the paths it shares with the other route, and a method only
+  it takes there stays registered on it.
 - Sessions aren't shared with PHP. In the differential test the replay shim logs the act-as
   user in (above), so a route behind `auth` gives its real answer; in production, a user logged
   in to PHP is a guest to the Rust app's own `auth` routes until they use `PhpUser`.

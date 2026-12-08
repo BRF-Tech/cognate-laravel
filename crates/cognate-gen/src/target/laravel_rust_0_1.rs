@@ -48,6 +48,8 @@ impl Target for LaravelRust01 {
     }
 
     fn render(&self, app: &App) -> Vec<OutFile> {
+        // PHP's order across patterns: this target's own registration (routes.rs).
+        let app = &app.in_php_order();
         let mut out = Vec::new();
         let mut add = |path: &str, contents: String| {
             out.push(OutFile {
@@ -2852,7 +2854,13 @@ fn dispatch_module(app: &App) -> String {
                 ));
             }
             // The handler's arguments.
-            let call = candidate_call(app, c, n, false);
+            let call = match &c.not_here {
+                Some(why) => format!(
+                    "        // cognate: not translated here: {}\n        return Err(laravel::abort(501));\n",
+                    why.replace('\n', " ")
+                ),
+                None => candidate_call(app, c, n, false),
+            };
             let mut line = String::from("    if ");
             let mut parts: Vec<String> = vec![format!(
                 "chosen == Some({})",
@@ -2890,6 +2898,7 @@ fn dispatch_module(app: &App) -> String {
             s.push_str("    }\n");
         }
         if !unconditional {
+            s.push_str(&not_allowed(d));
             s.push_str("    Err(laravel::abort(404))\n}\n");
         }
         if let Some(bare) = &d.bare_uri {
@@ -2926,6 +2935,61 @@ fn dispatch_module(app: &App) -> String {
     s
 }
 
+/// PHP's 405 when no candidate takes the request's method but some match its path
+/// (`RouteCollection::checkForAlternateVerbs`): `Allow` lists their methods in `Router::$verbs`
+/// order, joined with `, ` as Symfony's `MethodNotAllowedHttpException` writes them. Only a
+/// dispatcher whose candidates take different methods can get there.
+fn not_allowed(d: &crate::ir::Dispatcher) -> String {
+    const VERBS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+    if !d.check_method {
+        return String::new();
+    }
+    let mut s = String::from(
+        "    // No candidate takes the method: PHP's 405 when one matches the path.\n    let mut allow = [false; 7];\n",
+    );
+    for (k, c) in d.candidates.iter().enumerate() {
+        let n = k + 1;
+        let mut on: Vec<usize> = Vec::new();
+        for m in &c.methods {
+            if let Some(i) = VERBS.iter().position(|v| v == m) {
+                on.push(i);
+            }
+            if m == "GET" {
+                on.push(1);
+            }
+        }
+        on.sort_unstable();
+        on.dedup();
+        if on.is_empty() {
+            continue;
+        }
+        let sets: Vec<String> = on.iter().map(|i| format!("allow[{i}] = true;")).collect();
+        let conds: Vec<String> = c
+            .checks
+            .iter()
+            .map(|(param, _)| {
+                format!(
+                    "C{n}_{}.is_match(segment(&segments, {}))",
+                    names::ident(param).to_ascii_uppercase(),
+                    lit(param)
+                )
+            })
+            .collect();
+        if conds.is_empty() {
+            let _ = writeln!(s, "    {}", sets.join(" "));
+        } else {
+            let _ = writeln!(
+                s,
+                "    if {} {{\n        {}\n    }}",
+                conds.join(" && "),
+                sets.join(" ")
+            );
+        }
+    }
+    s.push_str("    let allowed: Vec<&str> = [\"GET\", \"HEAD\", \"POST\", \"PUT\", \"PATCH\", \"DELETE\", \"OPTIONS\"]\n        .into_iter()\n        .zip(allow)\n        .filter_map(|(m, on)| on.then_some(m))\n        .collect();\n    if !allowed.is_empty() {\n        return Err(laravel::abort(405).with_header(\"allow\", allowed.join(\", \")));\n    }\n");
+    s
+}
+
 /// The candidate's handler takes the request's locale.
 fn candidate_needs_locale(app: &App, c: &DispatchCandidate) -> bool {
     app.handlers
@@ -2949,6 +3013,9 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
     let value = |php: &str| -> String {
         if absent {
             return "\"\"".to_owned();
+        }
+        if let Some((_, value)) = c.constants.iter().find(|(p, _)| p == php) {
+            return lit(value);
         }
         match c.params.iter().find(|(p, _, _)| p == php) {
             Some((p, rust, true)) => format!(
@@ -4991,6 +5058,8 @@ mod cognate_tests {
             params: Vec::new(),
             module: "closures".to_owned(),
             function: "x".to_owned(),
+            constants: Vec::new(),
+            not_here: None,
         }
     }
 

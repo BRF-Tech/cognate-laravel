@@ -29,6 +29,8 @@ pub struct App {
     /// Route dispatchers: one Laravel Rust route standing for PHP routes it can't register as
     /// they are (`{component}.js`, `where()` constraints, several PHP routes on one pattern).
     pub dispatchers: Vec<Dispatcher>,
+    /// The Laravel Rust target's registration in PHP's order across patterns.
+    pub rust_order: RustOrder,
     /// Laravel's health route (`/up`), when the app has it.
     pub health: Option<Health>,
     /// Blade views converted to MiniJinja: (crate path, template).
@@ -75,6 +77,20 @@ pub struct App {
     pub csrf: CsrfConfig,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
+}
+
+impl App {
+    /// The app as the Laravel Rust target registers its routes: [`App::rust_order`]'s route lists
+    /// and dispatchers in place of the plain ones.
+    pub fn in_php_order(&self) -> App {
+        let mut app = self.clone();
+        app.routes.web = self.rust_order.web.clone();
+        app.routes.api = self.rust_order.api.clone();
+        app.routes.plain = self.rust_order.plain.clone();
+        app.dispatchers = self.rust_order.dispatchers.clone();
+        app.flash_readers = self.rust_order.flash_readers.clone();
+        app
+    }
 }
 
 /// The `web` group's CSRF middleware as the PHP app configures it, read from its code with
@@ -471,6 +487,12 @@ pub struct DispatchCandidate {
     /// The handler it runs.
     pub module: String,
     pub function: String,
+    /// PHP parameters whose value is text of the pattern (a route of another pattern laid over
+    /// this one, where this one has text and the route a parameter): (PHP name, value).
+    pub constants: Vec<(String, String)>,
+    /// The candidate answers 501 (not translated here) when it matches, for this reason: PHP
+    /// would answer with a route the generated app can't run here.
+    pub not_here: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -698,6 +720,22 @@ pub struct Routes {
     pub health: Option<String>,
     /// Routes Laravel Rust can't register, with the reason (written as comments).
     pub unregistered: Vec<(Route, String)>,
+}
+
+/// The Laravel Rust target's registration in PHP's order across patterns (`routes.rs`, "PHP's
+/// order across patterns"): its route lists and dispatchers, which it renders in place of
+/// [`App::routes`]'s and [`App::dispatchers`]. A target with a router of its own (Laravel Go)
+/// keeps PHP's order its own way and reads the plain registration.
+#[derive(Debug, Clone, Default)]
+pub struct RustOrder {
+    pub web: Vec<Route>,
+    pub api: Vec<Route>,
+    pub plain: Vec<Route>,
+    pub dispatchers: Vec<Dispatcher>,
+    /// The route units the Rust target answers with 501 (not translated here): (unit, reason).
+    pub not_here: Vec<(String, String)>,
+    /// [`App::flash_readers`] for this registration.
+    pub flash_readers: Vec<FlashReader>,
 }
 
 /// A `web` route the Rust app answers that may show what PHP flashed for the request (php-session-csrf,

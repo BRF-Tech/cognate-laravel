@@ -30,4 +30,8 @@ pub fn routes(route: &mut Router) {
     route.post("/glazes/{code}/rebatch", handlers::glaze_controller::rebatch);
     // POST api/glazes/{code}/refire
     route.post("/glazes/{code}/refire", handlers::glaze_controller::refire);
+    // POST api/glazes/{code}/rebatch, api/glazes/retire/{case}
+    route.post("/glazes/retire/rebatch", handlers::dispatch::dispatch_glazes_retire_rebatch);
+    // POST api/glazes/{code}/refire, api/glazes/retire/{case}
+    route.post("/glazes/retire/refire", handlers::dispatch::dispatch_glazes_retire_refire);
 }
