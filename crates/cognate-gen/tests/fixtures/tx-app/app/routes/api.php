@@ -12,3 +12,4 @@ Route::post('orders/{number}/reopen', [OrderController::class, 'reopen']);
 Route::get('orders/queue', [OrderController::class, 'queue']);
 Route::get('orders/lookup', [OrderController::class, 'lookup']);
 Route::get('orders/token', [OrderController::class, 'token']);
+Route::get('orders/{order}/parent', [OrderController::class, 'parent']);

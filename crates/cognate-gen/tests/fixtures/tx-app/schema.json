@@ -82,6 +82,11 @@
           "default": "'0'"
         },
         {
+          "name": "parent_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
           "name": "created_at",
           "type": "datetime",
           "nullable": true
