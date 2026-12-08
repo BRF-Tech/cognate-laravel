@@ -1535,6 +1535,43 @@ fn the_render_callback_and_a_service_calling_middleware_are_translated() {
     assert!(mw.contains("crate::bridge::tenant("), "{mw}");
 }
 
+/// Every fixture app answers an error a JSON request ends with by the body PHP's handler sends
+/// (`prepareJsonResponse`: `src/errors.rs`'s `error_json`, through the error handler `src/app.rs`
+/// registers), whether or not it has error pages; only an app whose `withExceptions` changes how
+/// errors render in a way that isn't translated keeps Laravel Rust's own JSON.
+#[test]
+fn every_app_answers_an_error_with_phps_json() {
+    let mut checked = 0;
+    for fixture in FIXTURES {
+        let generated = cognate_gen::generate(&options(fixture)).unwrap();
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "error_pages")
+            .expect("the error pages' unit");
+        if unit
+            .reasons
+            .iter()
+            .any(|r| r.contains("changes how errors render"))
+        {
+            continue;
+        }
+        let app = file_of(&generated, "src/app.rs").unwrap();
+        let errors = file_of(&generated, "src/errors.rs").unwrap();
+        assert!(
+            app.contains("errors.respond(crate::errors::respond);"),
+            "{fixture}: {app}"
+        );
+        assert!(
+            errors.contains("    if let Some(json) = error_json(&e, &response, request) {\n"),
+            "{fixture}"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
 #[test]
 fn laravels_error_pages_are_converted() {
     let generated = cognate_gen::generate(&options("errors-app")).unwrap();
@@ -2583,6 +2620,73 @@ fn the_rust_runtimes_model_not_found_table_is_the_shared_one() {
         rows,
         shared_model_not_found(),
         "copy php/tests/fixtures/model-not-found.json into errors.rs"
+    );
+}
+
+/// A text as a string literal both the Rust and the Go tables write it in: `"`, `\` and a newline
+/// escaped; the table's texts are ASCII (PHP escaped everything past it).
+fn table_literal(s: &str) -> String {
+    assert!(s.is_ascii(), "{s:?}");
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// php/tests/fixtures/error-json.json's cases, which PHP wrote, as (case, the handler's render,
+/// status, `Content-Type`, `Cache-Control`, body) in table literals.
+fn shared_error_json() -> Vec<(String, String, u64, String, String, String)> {
+    let path = root().join("../../php/tests/fixtures/error-json.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            (
+                table_literal(c["name"].as_str().unwrap()),
+                table_literal(c["render"].as_str().unwrap()),
+                c["status"].as_u64().unwrap(),
+                table_literal(c["content_type"].as_str().unwrap_or("")),
+                table_literal(c["cache_control"].as_str().unwrap_or("")),
+                table_literal(c["body"].as_str().unwrap()),
+            )
+        })
+        .collect()
+}
+
+/// The Rust runtime's error JSON table (src/errors.rs's `error_json_tests`) is the shared one PHP
+/// wrote.
+#[test]
+fn the_rust_runtimes_error_json_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/errors.rs");
+    let from = "const ERROR_JSON_CASES: &[(&str, &str, u16, &str, &str, &str)] = &[\n";
+    let start = template.find(from).expect("ERROR_JSON_CASES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+        .lines()
+        .collect();
+    let shared: Vec<String> = shared_error_json()
+        .into_iter()
+        .map(
+            |(name, render, status, content_type, cache_control, body)| {
+                format!(
+                    "        ({name}, {render}, {status}, {content_type}, {cache_control}, {body}),"
+                )
+            },
+        )
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/error-json.json into errors.rs"
     );
 }
 

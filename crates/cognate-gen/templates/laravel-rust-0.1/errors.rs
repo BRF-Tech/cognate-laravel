@@ -983,3 +983,45 @@ mod model_not_found_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod error_json_tests {
+    use super::*;
+
+    /// php/tests/fixtures/error-json.json, which PHP wrote (the example app's `ErrorJsonTest`):
+    /// what Laravel's exception handler sends, with `APP_DEBUG` off, for an error a JSON request
+    /// ends with, as (case, the handler's render, status, `Content-Type`, `Cache-Control`, body).
+    pub(super) const ERROR_JSON_CASES: &[(&str, &str, u16, &str, &str, &str)] = &[
+        ("abort 403 with a message", "prepareJsonResponse", 403, "application/json", "no-cache, private", "{\n    \"message\": \"Eri\\u015fim yok: /y\\u00f6netim/ayarlar \\ud83e\\uded6\"\n}"),
+        ("abort 404 without a message", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"\"\n}"),
+        ("abort 418 with quotes and a backslash", "prepareJsonResponse", 418, "application/json", "no-cache, private", "{\n    \"message\": \"\\u00c7ay/kahve \\\"demli\\\" \\\\ \\u2615\"\n}"),
+        ("abort 500 with a message", "prepareJsonResponse", 500, "application/json", "no-cache, private", "{\n    \"message\": \"\\u0130\\u00e7/hata\"\n}"),
+        ("abort 503 with a message", "prepareJsonResponse", 503, "application/json", "no-cache, private", "{\n    \"message\": \"Bak\\u0131m/\\u00e7al\\u0131\\u015fma\"\n}"),
+        ("a model that is not found", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"No query results for model [App\\\\Models\\\\\\u00dcr\\u00fcn] a/\\u00e7\"\n}"),
+        ("the router 404, an encoded path", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"The route error-json/yok/%C3%BC/x could not be found.\"\n}"),
+        ("the router 404, a raw UTF-8 path", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"The route error-json/yok/\\u00fc/x could not be found.\"\n}"),
+        ("the router 405, a raw UTF-8 path", "prepareJsonResponse", 405, "application/json", "no-cache, private", "{\n    \"message\": \"The POST method is not supported for route error-json/\\u00e7ay/1. Supported methods: GET, HEAD.\"\n}"),
+        ("the production 500", "prepareJsonResponse", 500, "application/json", "no-cache, private", "{\n    \"message\": \"Server Error\"\n}"),
+        ("a validation error", "invalidJson", 422, "application/json", "no-cache, private", "{\"message\":\"The ad\\/soyad field is required.\",\"errors\":{\"ad\\/soyad\":[\"The ad\\/soyad field is required.\"]}}"),
+        ("an unauthenticated request", "unauthenticated", 401, "application/json", "no-cache, private", "{\"message\":\"Oturum\\/\\u015f a\\u00e7\\u0131lmad\\u0131\"}"),
+    ];
+
+    /// Every body `prepareJsonResponse` sent is PHP's `json_encode` of `['message' => ...]` with
+    /// its flags, byte for byte: the indent, `/`, `"`, `\` and characters past ASCII (a surrogate
+    /// pair's included).
+    #[test]
+    fn prepare_json_response_bodies_are_phps_bytes() {
+        for &(name, render, _, _, _, body) in ERROR_JSON_CASES {
+            if render != "prepareJsonResponse" {
+                continue;
+            }
+            let message = serde_json::from_str::<serde_json::Value>(body).unwrap()["message"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            // `JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES` (ext/json `php_json.h`: 128 and 64).
+            let encoded = crate::php::php_json_encode_flags(&serde_json::json!({ "message": message }), 128 | 64);
+            assert_eq!(encoded, body, "{name}");
+        }
+    }
+}

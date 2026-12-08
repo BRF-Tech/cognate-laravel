@@ -255,6 +255,59 @@ fn the_route_checks_copy_of_the_shared_vectors_is_current() {
     );
 }
 
+/// A text as a Go string literal, as php_test.go's error JSON table writes it: `"`, `\` and a
+/// newline escaped; the table's texts are ASCII (PHP escaped everything past it).
+fn go_literal(s: &str) -> String {
+    assert!(s.is_ascii(), "{s:?}");
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The Go runtime's error JSON table (php/php_test.go's errorJSONCases) is the shared one PHP
+/// wrote (php/tests/fixtures/error-json.json).
+#[test]
+fn the_go_runtimes_error_json_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let from = "\tbody                      string\n}{\n";
+    let start = template.find(from).expect("errorJSONCases") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
+        .lines()
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/error-json.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let shared: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "\t{{{}, {}, {}, {}, {}, {}}},",
+                go_literal(c["name"].as_str().unwrap()),
+                go_literal(c["render"].as_str().unwrap()),
+                c["status"].as_u64().unwrap(),
+                go_literal(c["content_type"].as_str().unwrap_or("")),
+                go_literal(c["cache_control"].as_str().unwrap_or("")),
+                go_literal(c["body"].as_str().unwrap())
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/error-json.json into php_test.go"
+    );
+}
+
 /// The Go runtime's ModelNotFoundException table (php/php_test.go's modelNotFoundCases) is the
 /// shared one PHP wrote (php/tests/fixtures/model-not-found.json).
 #[test]
