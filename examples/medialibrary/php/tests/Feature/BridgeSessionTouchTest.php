@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Encryption\Encrypter;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +41,10 @@ class BridgeSessionTouchTest extends TestCase
 
     protected function tearDown(): void
     {
-        PreventRequestForgery::flushState();
+        $csrf = self::csrfMiddleware();
+        if (method_exists($csrf, 'flushState')) {
+            $csrf::flushState();
+        }
         Carbon::setTestNow();
 
         parent::tearDown();
@@ -242,7 +244,8 @@ class BridgeSessionTouchTest extends TestCase
 
     public function test_the_cookie_settings_are_the_apps_and_the_csrf_configuration_stays_in_php(): void
     {
-        PreventRequestForgery::except(['webhooks/*']);
+        $csrf = self::csrfMiddleware();
+        $csrf::except(['webhooks/*']);
         config(['session.same_site' => 'strict', 'session.secure' => true, 'session.domain' => '.example.test', 'session.expire_on_close' => true]);
 
         $response = $this->touchRaw(['cookies' => new \stdClass])->assertOk();
@@ -264,8 +267,41 @@ class BridgeSessionTouchTest extends TestCase
         // from this answer.
         $this->assertStringNotContainsString('webhooks', (string) $response->getContent());
 
-        // `originOnly` sends no XSRF-TOKEN (shouldAddXsrfTokenCookie).
-        PreventRequestForgery::useOriginOnly(true);
+        // `originOnly` (Laravel 13) sends no XSRF-TOKEN (shouldAddXsrfTokenCookie).
+        if (method_exists($csrf, 'useOriginOnly')) {
+            $csrf::useOriginOnly(true);
+            $this->assertFalse($this->touch(new \stdClass)['xsrf']);
+        }
+    }
+
+    public function test_on_laravel_12_the_web_groups_validate_csrf_token_adds_xsrf_token(): void
+    {
+        if (self::laravelMajor() !== 12) {
+            $this->markTestSkipped('Laravel 12 only.');
+        }
+
+        $this->assertContains('Illuminate\Foundation\Http\Middleware\ValidateCsrfToken', $this->webGroup());
+        $this->assertTrue($this->touch(new \stdClass)['xsrf']);
+    }
+
+    public function test_on_laravel_13_the_web_groups_prevent_request_forgery_adds_xsrf_token(): void
+    {
+        if (self::laravelMajor() !== 13) {
+            $this->markTestSkipped('Laravel 13 only.');
+        }
+
+        $this->assertContains('Illuminate\Foundation\Http\Middleware\PreventRequestForgery', $this->webGroup());
+        $this->assertTrue($this->touch(new \stdClass)['xsrf']);
+    }
+
+    public function test_a_csrf_middleware_that_sets_no_cookie_is_reported(): void
+    {
+        // The app's subclass with `$addHttpCookie = false`, on either version.
+        $csrf = self::csrfMiddleware();
+        $middleware = $this->app->make($csrf);
+        (fn () => $this->addHttpCookie = false)->call($middleware);
+        $this->app->instance($csrf, $middleware);
+
         $this->assertFalse($this->touch(new \stdClass)['xsrf']);
     }
 
@@ -325,6 +361,35 @@ class BridgeSessionTouchTest extends TestCase
      * @param  array{url: string, route: string|null}|null  $previous
      * @return array{id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool}
      */
+    /**
+     * The installed Laravel's CSRF middleware: Laravel 13's PreventRequestForgery, Laravel 12's
+     * ValidateCsrfToken (named as text, so the other version's class is never loaded).
+     *
+     * @return class-string
+     */
+    private static function csrfMiddleware(): string
+    {
+        return class_exists('Illuminate\Foundation\Http\Middleware\PreventRequestForgery')
+            ? 'Illuminate\Foundation\Http\Middleware\PreventRequestForgery'
+            : 'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken';
+    }
+
+    private static function laravelMajor(): int
+    {
+        return (int) explode('.', app()->version())[0];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function webGroup(): array
+    {
+        return array_values(array_filter(
+            (array) (app('router')->getMiddlewareGroups()['web'] ?? []),
+            'is_string',
+        ));
+    }
+
     private function touch(array|\stdClass $cookies, ?array $previous = null): array
     {
         return $this->touchRaw(['cookies' => $cookies, 'previous' => $previous])->assertOk()->json('result');

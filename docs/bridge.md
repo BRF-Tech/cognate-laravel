@@ -999,7 +999,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   `Store::save()`: the database handler's `last_activity`, the file handler's file.
 - **What comes back.** The ID and the token (40 ASCII letters and digits, checked by the client),
   whether the session is new, the session cookie's settings from `config('session')`, and whether
-  the `web` group's CSRF middleware sends `XSRF-TOKEN`. The CSRF middleware's own configuration
+  the `web` group's CSRF middleware sends `XSRF-TOKEN` (its `shouldAddXsrfTokenCookie()`; the
+  middleware is Laravel 13's `PreventRequestForgery` or Laravel 12's `ValidateCsrfToken` or
+  `VerifyCsrfToken`, or the app's subclass of one). The CSRF middleware's own configuration
   (excluded paths, `originOnly`, `allowSameSite`) stays in PHP: the generator reads it from the
   app's code. No session attribute leaves PHP (a test asserts the exact key set, and that a
   stored value, the login key and `_previous` aren't in the answer).
