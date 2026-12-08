@@ -68,4 +68,9 @@ class OrderController
 
         return response()->noContent();
     }
+
+    public function queue(): JsonResponse
+    {
+        return response()->json(['connection' => config('queue.default')]);
+    }
 }

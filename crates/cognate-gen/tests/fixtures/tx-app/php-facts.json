@@ -95,6 +95,18 @@
         ],
         "path": "app/Http/Controllers/OrderController.php:65",
         "order": 5
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/orders/queue",
+        "name": null,
+        "action": "App\\Http\\Controllers\\OrderController@queue",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/OrderController.php:72",
+        "order": 6
       }
     ],
     "models": [

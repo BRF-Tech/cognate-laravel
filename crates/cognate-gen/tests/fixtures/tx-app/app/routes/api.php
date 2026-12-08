@@ -9,3 +9,4 @@ Route::post('orders/{order}/bill', [OrderController::class, 'bill']);
 Route::post('orders/{order}/ship', [OrderController::class, 'ship']);
 Route::post('orders/{order}/revise', [OrderController::class, 'revise']);
 Route::post('orders/{number}/reopen', [OrderController::class, 'reopen']);
+Route::get('orders/queue', [OrderController::class, 'queue']);
