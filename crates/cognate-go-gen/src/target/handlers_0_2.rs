@@ -1287,6 +1287,109 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(())
     }
 
+    /// A write to a model variable (Cognate's `AppS::Write`): `$model->update([...])` where
+    /// every value and `updated_at` are written (Eloquent's `fill()->save()` when the change
+    /// check can't run), and `increment()` / `decrement()` (`+=` and `-=`; `+=?` and `-=?` on a
+    /// nullable column). The columns go through a keyed query, then the model variable takes the
+    /// same values, as the Rust target's `keyed_update` does (Cognate's laravel_rust_0_1.rs). A
+    /// value is the one `column()` writes (php.DBTime for a time), and the model holds a time as
+    /// Eloquent reads it back (php.FromDB). An increment adds in the database (`"column" + n`,
+    /// so NULL stays NULL, as Laravel's query does) and on the model (PHP's `null + n` is `n`).
+    /// The observers run after it (Cognate's separate statements).
+    fn write(&mut self, var: &str, model: &str, sets: &[(String, &'static str, E)]) -> R<()> {
+        let m = self.model(model)?;
+        if !m.fields.iter().any(|f| f.name == "id" || f.key) {
+            return unsupported("a write to a model without a key", model.to_owned());
+        }
+        match self.lookup(var) {
+            Some(Ty::Model(x)) if x == model => {}
+            other => {
+                return unsupported(
+                    "a write to a model variable that may be null",
+                    format!("{other:?}"),
+                );
+            }
+        }
+        let target = self.go_name(var);
+        let key = m
+            .fields
+            .iter()
+            .find(|f| f.name == "id" || f.key)
+            .map(|f| model_column(m, &f.name))
+            .unwrap_or_else(|| "id".to_owned());
+        // (column, Go field, the value held, a time column)
+        let mut values: Vec<(String, String, String, bool)> = Vec::new();
+        // (column, Go field, operator, the amount held)
+        let mut arith: Vec<(String, String, &'static str, String)> = Vec::new();
+        for (f, op, v) in sets {
+            let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
+                return unsupported("a model field the IR doesn't list", f.clone());
+            };
+            if !matches!(*op, "=" | "+=" | "-=" | "+=?" | "-=?") {
+                return unsupported("a model write of this operator", format!("{f} {op}"));
+            }
+            let (code, _) = self.expr(v)?;
+            let held = self.hold(bare(code));
+            if *op == "=" {
+                let time = matches!(
+                    field.ty,
+                    FieldType::Timestamp | FieldType::DateTime | FieldType::Date
+                );
+                values.push((model_column(m, f), model_field(m, f), held, time));
+            } else {
+                arith.push((model_column(m, f), model_field(m, f), *op, held));
+            }
+        }
+        self.uses("go.laravel.com/model");
+        self.uses("go.laravel.com/db");
+        self.uses("app/models");
+        self.uses("app/php");
+        let mut columns: Vec<String> = values
+            .iter()
+            .map(|(col, _, held, _)| format!("{}: {held}", quote(col)))
+            .collect();
+        for (col, _, op, held) in &arith {
+            let sign = if op.starts_with('-') { "-" } else { "" };
+            columns.push(format!(
+                "{}: php.Adding({}, {sign}{held})",
+                quote(col),
+                quote(col)
+            ));
+        }
+        if !columns.is_empty() {
+            let t = self.temp();
+            self.line(&format!(
+                "{t}, err := model.Query[models.{model}]().Where({}, \"=\", {target}.ID).Update(r, db.Values{{{}}})",
+                quote(&key),
+                columns.join(", ")
+            ));
+            self.line("if err != nil {");
+            self.depth += 1;
+            self.fail_line("err");
+            self.depth -= 1;
+            self.line("}");
+            self.line(&format!("_ = {t}"));
+        }
+        for (_, field, held, time) in &values {
+            if *time {
+                self.line(&format!("{target}.{field} = php.FromDB({held})"));
+            } else {
+                self.line(&format!("{target}.{field} = {held}"));
+            }
+        }
+        for (_, field, op, held) in &arith {
+            let sign = if op.starts_with('+') { "+" } else { "-" };
+            if op.ends_with('?') {
+                self.line(&format!(
+                    "{target}.{field} = php.Ptr(php.Deref({target}.{field}) {sign} {held})"
+                ));
+            } else {
+                self.line(&format!("{target}.{field} {sign}= {held}"));
+            }
+        }
+        Ok(())
+    }
+
     fn line(&mut self, text: &str) {
         for _ in 0..self.depth {
             self.out.push('\t');
@@ -1914,6 +2017,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 },
                 AppS::SetRequestLocale(e) => self.set_locale(e)?,
                 AppS::Try(t) => self.try_stmt(t)?,
+                AppS::Write { var, model, sets } => self.write(var, model, sets)?,
                 // tenancy()->initialize() where the app-level rules translate it: as the
                 // middleware's (the rest of the body runs in the tenant).
                 AppS::InTenant { tenant, body } => self.stmt(&S::InTenant {

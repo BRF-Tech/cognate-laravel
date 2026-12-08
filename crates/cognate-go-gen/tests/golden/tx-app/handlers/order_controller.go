@@ -48,7 +48,7 @@ func OrderControllerStore(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/orders/{order}/bill`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a call of an app function the target doesn't render: invoice_observer_created
+// - an app-level statement (body_app): AppS::Dispatch
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerBill(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
