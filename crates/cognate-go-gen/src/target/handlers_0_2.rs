@@ -4555,10 +4555,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             return self.central(&E::App(Box::new(AppE::Query(Box::new(central)))));
         }
         if !q.guards.is_empty() {
-            return unsupported(
-                "a query that runs only when optional values are there",
-                q.model.clone(),
-            );
+            return self.guarded_query(q);
         }
         let m = self.model(&q.model)?;
         let class = m.class.clone();
@@ -4752,6 +4749,143 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
         })
+    }
+
+    /// A query whose filters compare optional values with NOT NULL columns (Cognate's
+    /// `AppQuery::guards`). PHP's `where($col, null)` matches no row there, so the query runs
+    /// only when every value is there, each bound unwrapped to its name. Otherwise the result is
+    /// what the query would give without a row: no rows (an empty list), null, 0, false, `[]`;
+    /// for firstOrFail()/findOrFail() Eloquent's ModelNotFoundException, as the query's own
+    /// no-row path (php.FirstOrFail, php.QueryFindOrFail) throws it: keyless for firstOrFail()
+    /// and findOrFail(null), with the key as the app gave it otherwise. findOrFail()'s key is
+    /// bound first (`FIND_KEY`), as the Rust target binds it: a guard can be that key itself.
+    fn guarded_query(&mut self, q: &AppQuery) -> R<(String, Ty)> {
+        let mut inner = q.clone();
+        inner.guards.clear();
+        // findOrFail($key): the key as the app gave it, held once.
+        let mut given = None;
+        if let Some((x, xt)) = &q.find_key {
+            let (code, ty) = self.expr(x)?;
+            if &ty != xt {
+                return unsupported(
+                    "findOrFail() with a key of another type than Cognate gave it",
+                    format!("{ty:?} for {xt:?}"),
+                );
+            }
+            let gk = self.hold(bare(code));
+            self.narrow(FIND_KEY, ty.clone(), gk.clone());
+            given = Some((gk, ty));
+        }
+        let mut held = Vec::new();
+        for (binding, value, ty) in &q.guards {
+            let (code, vt) = self.expr(value)?;
+            if is_handle(ty) || vt != Ty::Opt(Box::new(ty.clone())) {
+                return unsupported(
+                    "an optional value of another type compared in a query",
+                    format!("{vt:?} for {ty:?}"),
+                );
+            }
+            let h = self.hold(bare(code));
+            held.push((binding.clone(), h, ty.clone()));
+        }
+        // The key itself optional: a guard holds it, so it is there in the query's branch.
+        if let Some((_, Ty::Opt(_))) = &given {
+            let guarded = q
+                .guards
+                .iter()
+                .any(|(_, v, _)| matches!(v, E::Var(name, _) if name == FIND_KEY));
+            if !guarded {
+                return unsupported(
+                    "findOrFail() of an optional key without its guard",
+                    q.model.clone(),
+                );
+            }
+        }
+        // The query, rendered inside the branch where every value is there.
+        let outer_out = std::mem::take(&mut self.out);
+        self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        for (binding, h, ty) in &held {
+            let v = self.temp();
+            self.line(&format!("{v} := *{h}"));
+            self.line(&format!("_ = {v}"));
+            self.narrow(binding, ty.clone(), v);
+        }
+        if let Some((gk, ty)) = &given {
+            // The query takes the key bound above, unwrapped where it was optional.
+            let ty = match ty {
+                Ty::Opt(t) => {
+                    let v = self.temp();
+                    self.line(&format!("{v} := *{gk}"));
+                    self.line(&format!("_ = {v}"));
+                    self.narrow(FIND_KEY, (**t).clone(), v);
+                    (**t).clone()
+                }
+                t => t.clone(),
+            };
+            inner.find_key = Some((E::Var(FIND_KEY.to_owned(), ty.clone()), ty));
+        }
+        let res = self.app_query(&inner);
+        self.pop_scope();
+        let body = std::mem::replace(&mut self.out, outer_out);
+        self.depth -= 1;
+        let (code, ty) = res?;
+        let go = self.typ(&ty)?;
+        let t = self.temp();
+        let cond: Vec<String> = held.iter().map(|(_, h, _)| format!("{h} != nil")).collect();
+        self.line(&format!("var {t} {go}"));
+        self.line(&format!("if {} {{", cond.join(" && ")));
+        self.out.push_str(&body);
+        self.depth += 1;
+        self.line(&format!("{t} = {}", bare(code)));
+        self.depth -= 1;
+        let class = self.model(&q.model)?.class.clone();
+        match &q.end {
+            QEnd::FirstOrFail | QEnd::Find(_, true) => {
+                self.line("} else {");
+                self.depth += 1;
+                let key = match (&q.end, &given) {
+                    (QEnd::FirstOrFail, _) => "nil".to_owned(),
+                    // findOrFail(null) is keyless: an optional key goes as nil when it is null.
+                    (_, Some((gk, Ty::Opt(_)))) => {
+                        let k = self.temp();
+                        self.line(&format!("var {k} any"));
+                        self.line(&format!("if {gk} != nil {{"));
+                        self.depth += 1;
+                        self.line(&format!("{k} = *{gk}"));
+                        self.depth -= 1;
+                        self.line("}");
+                        k
+                    }
+                    (_, Some((gk, _))) => gk.clone(),
+                    (_, None) => {
+                        return unsupported(
+                            "findOrFail() without its key as given",
+                            q.model.clone(),
+                        );
+                    }
+                };
+                self.uses("app/php");
+                self.fail_line(&format!("php.ModelNotFound({}, {key})", quote(&class)));
+                self.depth -= 1;
+            }
+            // A JSON list: PHP's empty array; no rows: an empty list, not a nil one.
+            QEnd::Pluck(_) | QEnd::GetFields(_) | QEnd::Get => {
+                let empty = if matches!(q.end, QEnd::Get) {
+                    format!("{go}{{}}")
+                } else {
+                    "[]any{}".to_owned()
+                };
+                self.line("} else {");
+                self.depth += 1;
+                self.line(&format!("{t} = {empty}"));
+                self.depth -= 1;
+            }
+            // The zero value is the empty one: nil, 0, false.
+            _ => {}
+        }
+        self.line("}");
+        Ok((t, ty))
     }
 
     fn query(
