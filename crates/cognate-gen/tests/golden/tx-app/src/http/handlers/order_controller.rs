@@ -11,6 +11,15 @@ use laravel::prelude::*;
 use super::PHP_WHITESPACE;
 use crate::models::*;
 
+/// PHP: `App\Http\Controllers\OrderController@queue` (app/Http/Controllers/OrderController.php:72).
+///
+/// Routes: `GET|HEAD api/orders/queue`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn queue() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!({ "connection": (crate::php::config_json("queue.default".to_owned())) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\OrderController@reopen` (app/Http/Controllers/OrderController.php:58).
 ///
 /// Routes: `POST api/orders/{number}/reopen`.

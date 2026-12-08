@@ -12,6 +12,8 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
+    // GET|HEAD api/orders/queue
+    route.get("/orders/queue", handlers::order_controller::queue);
     // POST api/orders/{number}/reopen
     route.post("/orders/{number}/reopen", handlers::order_controller::reopen);
     // POST api/orders/{number}/{total}
