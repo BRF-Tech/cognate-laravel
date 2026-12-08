@@ -6,6 +6,15 @@
 //! order, and an exception no `catch` takes goes on up unchanged. The variables the block
 //! declares come out of it as PHP leaves them for the code after the statement.
 //!
+//! A `catch` names PHP's own exception classes, the app's, or the framework classes both targets'
+//! runtimes raise and tell apart (`exceptions::FRAMEWORK_CATCHABLE`: a model that wasn't found,
+//! `abort()`'s, the database errors the runtimes model, a failed validation, a missing login).
+//! An error the generated code didn't raise as PHP's (a database error the runtime doesn't
+//! model, which PHP raises as a `QueryException`) answers `501` at the first `catch` that names
+//! `QueryException`, `PDOException` or `RuntimeException` (`exceptions::FOREIGN_SENSITIVE`),
+//! where PHP would or might catch it; `catch (Exception)` and `catch (Throwable)` take it, as
+//! PHP's do.
+//!
 //! Only the shapes whose control flow is PHP's in Rust as well are translated: no `finally`, no
 //! `return`, `break` or `continue` inside the `try` block, and every `catch` ends by throwing or
 //! returning (then the variables the block declares are set wherever the code goes on).
@@ -43,6 +52,10 @@ pub struct CatchS {
     pub classes: Vec<String>,
     pub var: Option<String>,
     pub body: Vec<S>,
+    /// The catch names one of [`crate::exceptions::FOREIGN_SENSITIVE`]: an error the generated
+    /// code didn't raise as PHP's answers `501` here, before the classes are tested (the catches
+    /// run in PHP's order, so it never falls through to a later one).
+    pub foreign_fails_closed: bool,
 }
 
 /// An exception as a value.
@@ -71,6 +84,15 @@ pub fn exception_chain(facts: &crate::facts::Facts, class: &str) -> Option<Vec<S
     crate::exceptions::app_exception(facts, class)
         .ok()
         .map(|e| e.classes)
+}
+
+/// The class chain of an exception class a `catch` may name: PHP's own, the app's, or one of the
+/// framework's ([`crate::exceptions::FRAMEWORK_CATCHABLE`], which `new` can't build).
+pub fn catchable_chain(facts: &crate::facts::Facts, class: &str) -> Option<Vec<String>> {
+    exception_chain(facts, class).or_else(|| {
+        crate::exceptions::framework_catchable(class)
+            .map(|chain| chain.iter().map(|c| (*c).to_owned()).collect())
+    })
 }
 
 /// Whether a statement list leaves the enclosing block early (outside closures).
@@ -168,13 +190,19 @@ impl T<'_, '_> {
             for class in &c.classes {
                 let class = class.trim_start_matches('\\').to_owned();
                 if !matches!(class.as_str(), "Throwable" | "Exception" | "Error")
-                    && exception_chain(facts, &class).is_none()
+                    && catchable_chain(facts, &class).is_none()
                 {
+                    let why = if class.starts_with("Illuminate\\") || class.starts_with("Symfony\\")
+                    {
+                        ": not one of the framework classes the runtimes tell apart"
+                    } else {
+                        ""
+                    };
                     self.gap(
                         line,
                         GapClass::NotYet,
                         "catch of a class that isn't one of PHP's or the app's exceptions",
-                        format!("`{class}`"),
+                        format!("`{class}`{why}"),
                     );
                     return Some(None);
                 }
@@ -226,10 +254,16 @@ impl T<'_, '_> {
                 self.vars = after;
                 return Some(None);
             };
+            let foreign_fails_closed = classes.iter().any(|class| {
+                crate::exceptions::FOREIGN_SENSITIVE
+                    .iter()
+                    .any(|s| s.eq_ignore_ascii_case(class))
+            });
             out.push(CatchS {
                 classes,
                 var: c.var.as_ref().map(|v| names::ident(v)),
                 body: cb,
+                foreign_fails_closed,
             });
         }
         self.vars = after;
@@ -530,6 +564,6 @@ impl T<'_, '_> {
         let Some(app) = self.ctx.app else {
             return false;
         };
-        exception_chain(app.facts, from).is_some_and(|c| c.iter().any(|x| x == to))
+        catchable_chain(app.facts, from).is_some_and(|c| c.iter().any(|x| x == to))
     }
 }

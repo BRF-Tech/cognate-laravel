@@ -15,13 +15,35 @@ use crate::models::*;
 ///
 /// Routes: `GET|HEAD api/try/aborted/{id}`.
 ///
-/// cognate: body not translated (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
-/// - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:109: `Symfony\Component\HttpKernel\Exception\HttpException`
-/// - undefined variable at app/Http/Controllers/TryController.php:120: `$packet`
-/// - undefined variable at app/Http/Controllers/TryController.php:120: `$packet`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn aborted() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn aborted(Params(id): Params<i64>) -> laravel::Result<Response> {
+    #[allow(unused_mut)]
+    let (mut packet,) = match async {
+        if id > 100_i64 {
+            return Err(crate::errors::Exception::http(403, "Too far.".to_owned()));
+        }
+        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        Ok::<_, laravel::Error>((packet,))
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_109) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_109, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if cognate_caught.is("Symfony\\Component\\HttpKernel\\Exception\\HttpException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Ok(Json(serde_json::json!({ "caught": ("http".to_owned()), "message": ((e.clone()).message.clone()) })).with_status(418));
+            }
+            if cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Ok(Json(serde_json::json!({ "caught": ("model".to_owned()) })).with_status(404));
+            }
+            return Err(cognate_error_109);
+        }
+    };
+    Ok(Json(serde_json::json!({ "code": (packet.code.clone()) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@anything` (app/Http/Controllers/TryController.php:136).
@@ -55,8 +77,8 @@ pub async fn anything(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/try/database`.
 ///
-/// cognate: body not translated (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
-/// - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:126: `Illuminate\Database\QueryException`
+/// cognate: body not translated (not translated yet: query value of another type than its column).
+/// - query value of another type than its column at app/Http/Controllers/TryController.php:127: `id`: Opt(Str)
 /// - undefined variable at app/Http/Controllers/TryController.php:132: `$packet`
 /// - undefined variable at app/Http/Controllers/TryController.php:132: `$packet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -68,26 +90,54 @@ pub async fn database() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/try/exact/{id}`.
 ///
-/// cognate: body not translated (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
-/// - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:21: `Illuminate\Database\Eloquent\ModelNotFoundException`
-/// - undefined variable at app/Http/Controllers/TryController.php:27: `$packet`
-/// - undefined variable at app/Http/Controllers/TryController.php:27: `$packet`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn exact() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn exact(Params(id): Params<i64>) -> laravel::Result<Response> {
+    #[allow(unused_mut)]
+    let (mut packet,) = match async {
+        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        Ok::<_, laravel::Error>((packet,))
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_21) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_21, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Ok(Json(serde_json::json!({ "missing": (id) })).with_status(404));
+            }
+            return Err(cognate_error_21);
+        }
+    };
+    Ok(Json(serde_json::json!({ "code": (packet.code.clone()) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@multi` (app/Http/Controllers/TryController.php:59).
 ///
 /// Routes: `GET|HEAD api/try/multi/{id}`.
 ///
-/// cognate: body not translated (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
-/// - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:61: `Illuminate\Database\Eloquent\ModelNotFoundException`
-/// - undefined variable at app/Http/Controllers/TryController.php:67: `$packet`
-/// - undefined variable at app/Http/Controllers/TryController.php:67: `$packet`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn multi() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn multi(Params(id): Params<i64>) -> laravel::Result<Response> {
+    #[allow(unused_mut)]
+    let (mut packet,) = match async {
+        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        Ok::<_, laravel::Error>((packet,))
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_61) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_61, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if cognate_caught.is("InvalidArgumentException") || cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Ok(Json(serde_json::json!({ "caught": ("either".to_owned()), "message": ((e.clone()).message.clone()) })).with_status(404));
+            }
+            return Err(cognate_error_61);
+        }
+    };
+    Ok(Json(serde_json::json!({ "code": (packet.code.clone()) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@order` (app/Http/Controllers/TryController.php:43).
@@ -110,6 +160,9 @@ pub async fn order(Params(id): Params<i64>) -> laravel::Result<Response> {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
                 return Ok(Json(serde_json::json!({ "caught": ("invalid".to_owned()) })).with_status(400));
+            }
+            if !crate::errors::Exception::raised_as_php(&cognate_error_45, &cognate_caught) {
+                return Err(crate::errors::Exception::not_raised_as_php());
             }
             if cognate_caught.is("RuntimeException") {
                 #[allow(unused_variables)]
@@ -143,6 +196,9 @@ pub async fn parent(Params(id): Params<i64>) -> laravel::Result<Response> {
         Ok(cognate_value) => cognate_value,
         Err(cognate_error_33) => {
             let cognate_caught = crate::errors::Exception::caught(&cognate_error_33, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if !crate::errors::Exception::raised_as_php(&cognate_error_33, &cognate_caught) {
+                return Err(crate::errors::Exception::not_raised_as_php());
+            }
             if cognate_caught.is("RuntimeException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
@@ -158,26 +214,54 @@ pub async fn parent(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/try/replace/{id}`.
 ///
-/// cognate: body not translated (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
-/// - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:97: `Illuminate\Database\Eloquent\ModelNotFoundException`
-/// - undefined variable at app/Http/Controllers/TryController.php:103: `$packet`
-/// - undefined variable at app/Http/Controllers/TryController.php:103: `$packet`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn replace() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn replace(Params(id): Params<i64>) -> laravel::Result<Response> {
+    #[allow(unused_mut)]
+    let (mut packet,) = match async {
+        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        Ok::<_, laravel::Error>((packet,))
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_97) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_97, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Err(crate::errors::Exception::app(&["RuntimeException", "Exception", "Throwable"], "The packet is gone.".to_owned(), vec![]));
+            }
+            return Err(cognate_error_97);
+        }
+    };
+    Ok(Json(serde_json::json!({ "code": (packet.code.clone()) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@rethrow` (app/Http/Controllers/TryController.php:83).
 ///
 /// Routes: `GET|HEAD api/try/rethrow/{id}`.
 ///
-/// cognate: body not translated (not translated yet: catch of a class that isn't one of PHP's or the app's exceptions).
-/// - catch of a class that isn't one of PHP's or the app's exceptions at app/Http/Controllers/TryController.php:85: `Illuminate\Database\Eloquent\ModelNotFoundException`
-/// - undefined variable at app/Http/Controllers/TryController.php:91: `$packet`
-/// - undefined variable at app/Http/Controllers/TryController.php:91: `$packet`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn rethrow() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn rethrow(Params(id): Params<i64>) -> laravel::Result<Response> {
+    #[allow(unused_mut)]
+    let (mut packet,) = match async {
+        let packet = Packet::query().filter(Packet::id.eq(id)).first_or_fail().await?;
+        Ok::<_, laravel::Error>((packet,))
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_85) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_85, &[("Member", "App\\Models\\Member"), ("Packet", "App\\Models\\Packet")]);
+            if cognate_caught.is("Illuminate\\Database\\Eloquent\\ModelNotFoundException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Err(cognate_error_85);
+            }
+            return Err(cognate_error_85);
+        }
+    };
+    Ok(Json(serde_json::json!({ "code": (packet.code.clone()) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TryController@uncaught` (app/Http/Controllers/TryController.php:71).

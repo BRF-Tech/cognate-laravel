@@ -924,6 +924,7 @@ fn each_call_in_try(t: &TryS, f: &mut OnCall<'_>) {
             classes: _,
             var: _,
             body,
+            foreign_fails_closed: _,
         } = c;
         each_call_in_stmts(body, f);
     }

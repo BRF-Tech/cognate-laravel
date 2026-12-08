@@ -2179,9 +2179,25 @@ too: `new X(..)` of PHP's exceptions (`RuntimeException`, `InvalidArgumentExcept
 app's with any arguments the body rules translate, a function that returns one,
 `$e->getMessage()`, the app class's getters and `$e instanceof X`. A translated service's
 exception keeps PHP's class chain (`RuntimeException` is caught as one, `TypeError` isn't an
-`Exception`), and Cognate's own `NotTranslated` extends nothing a `catch` names. An error the
-framework raises other than a missing model (a failed query, say) is caught as Laravel Rust
-reports it: its class is `Exception`, not PHP's `QueryException`.
+`Exception`), and Cognate's own `NotTranslated` extends nothing a `catch` names.
+
+A `catch` may name PHP's exceptions, the app's, and the framework classes both targets' runtimes
+raise and tell apart (`exceptions.rs` `FRAMEWORK_CATCHABLE`, with Laravel 13's and Symfony's
+chains): `ModelNotFoundException` and `RecordsNotFoundException` (a model that wasn't found),
+`HttpException`, `NotFoundHttpException` and `HttpExceptionInterface` (`abort()`),
+`QueryException` and `PDOException` (the database errors the runtime raises as PHP's: a value a
+column can't hold, text bound to an integer column), `ValidationException` and
+`AuthenticationException`. Catch only: `new` of one stays a gap. A catch of another framework
+class (`UniqueConstraintViolationException`, `AuthorizationException`, ...) stays a gap: no
+runtime raises it. An error the generated code didn't raise as PHP's (a database error the
+runtime doesn't model, which PHP raises as a `QueryException`) answers `501` at the first
+`catch` that names `QueryException`, `PDOException` or `RuntimeException`, where PHP would or
+might catch it, before that catch's classes are tested (the guard is `Exception::raised_as_php`
+in `src/errors.rs`, `php.RaisedAsPHP` on the Go target); it never falls through to a later
+`catch`. `catch (Exception)` and `catch (Throwable)` take it, as PHP's do. Tests: `src/errors.rs`
+`caught_tells_the_framework_classes_apart` and `raised_as_php_is_the_generated_catchs_guard`
+(a foreign error, a modelled 22P02 `QueryException`, an app exception); the foreign path is
+tested there and in the emitted code (the goldens), not end to end yet.
 
 **Model events and observers.** A write runs the observers PHP runs, in PHP's order (Laravel 13
 `Model::save`, `performInsert`, `performUpdate`, `incrementOrDecrement`): `create()` fires

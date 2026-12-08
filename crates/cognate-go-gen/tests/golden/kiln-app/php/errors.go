@@ -200,6 +200,16 @@ func Caught(err error) *Exception {
 	return &Exception{Classes: ErrorClasses, Message: "Server Error", Cause: err}
 }
 
+// RaisedAsPHP reports whether the generated code raised a caught error as PHP's exception (its
+// own Exception, a model that wasn't found, an HTTP error): false for an error it didn't raise as
+// one, such as a database error the runtime doesn't model, whose class in PHP (QueryException)
+// the generated code can't tell. A catch that names QueryException, PDOException or
+// RuntimeException answers 501 for such an error before its own test (Cognate's body_try.rs);
+// Exception and Throwable take it, as PHP's do.
+func RaisedAsPHP(e *Exception) bool {
+	return e.Cause == nil
+}
+
 // ExceptionMessage is $e->getMessage() of a caught exception: the message PHP's exception
 // carries. An error the generated code doesn't raise as PHP's (Caught's "Server Error" around a
 // Go error, such as the database's, whose PHP message would be the driver's text) fails closed

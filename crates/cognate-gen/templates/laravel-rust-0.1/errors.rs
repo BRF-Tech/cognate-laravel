@@ -155,6 +155,31 @@ impl Exception {
         Self::of(error)
     }
 
+    /// Whether the generated code raised `error` (which `caught` gave) as PHP's exception: its
+    /// own `Exception`, or one `caught` classifies by its kind (a model that wasn't found, a
+    /// failed validation, an HTTP status). False for an error it didn't raise as one, such as a
+    /// database error the runtime doesn't model, whose class in PHP (`QueryException`) the
+    /// generated code can't tell: `caught` gives it only `Exception` and `Throwable`. A catch that
+    /// names `QueryException`, `PDOException` or `RuntimeException` answers 501 for such an error
+    /// before its own test (Cognate's `body_try.rs`); `Exception` and `Throwable` take it, as
+    /// PHP's do.
+    pub fn raised_as_php(error: &laravel::Error, caught: &Exception) -> bool {
+        error.downcast_ref::<Exception>().is_some() || caught.classes != ERROR
+    }
+
+    /// The 501 of a catch that can't tell whether PHP would take an error
+    /// ([`Exception::raised_as_php`]): Cognate's `NotTranslated`, which no catch names.
+    pub fn not_raised_as_php() -> laravel::Error {
+        Self {
+            classes: &["Cognate\\NotTranslated"],
+            message: "a catch of an error the generated code doesn't raise as PHP's".to_owned(),
+            status: Some(501),
+            props: Vec::new(),
+            errors: serde_json::Value::Null,
+        }
+        .raise()
+    }
+
     /// `$e instanceof $class`.
     pub fn is(&self, class: &str) -> bool {
         self.classes.iter().any(|c| c.eq_ignore_ascii_case(class))
@@ -682,5 +707,159 @@ pub fn json_key_int(value: &serde_json::Value) -> Option<i64> {
         serde_json::Value::String(s) => s.trim().parse().ok(),
         serde_json::Value::Bool(b) => Some(i64::from(*b)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod framework_class_tests {
+    use super::*;
+
+    const MNF: &str = "Illuminate\\Database\\Eloquent\\ModelNotFoundException";
+    const RNF: &str = "Illuminate\\Database\\RecordsNotFoundException";
+    const HE: &str = "Symfony\\Component\\HttpKernel\\Exception\\HttpException";
+    const NFHE: &str = "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException";
+    const HEI: &str = "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface";
+    const QE: &str = "Illuminate\\Database\\QueryException";
+    const PDO: &str = "PDOException";
+    const VE: &str = "Illuminate\\Validation\\ValidationException";
+    const AE: &str = "Illuminate\\Auth\\AuthenticationException";
+    const RT: &str = "RuntimeException";
+
+    /// The framework classes a catch may name (Cognate's `exceptions.rs` `FRAMEWORK_CATCHABLE`):
+    /// what `Exception::caught` gives for each error that raises one is that class and its
+    /// parents, PHP's chain, and none of the others. An error the generated code didn't raise as
+    /// PHP's (a database driver's) is only `Exception` and `Throwable`, and
+    /// `Exception::raised_as_php` (the generated catch's guard) is false for it alone.
+    #[test]
+    fn caught_tells_the_framework_classes_apart() {
+        let every = [MNF, RNF, HE, NFHE, HEI, QE, PDO, VE, AE, RT, "Exception", "Throwable"];
+        let cases: Vec<(&str, laravel::Error, Vec<&str>, bool)> = vec![
+            (
+                "findOrFail",
+                laravel::Error::new(
+                    404,
+                    laravel::model::ModelNotFound {
+                        model: "Packet",
+                        key: Some("9".to_owned()),
+                    },
+                ),
+                vec![MNF, RNF, RT, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "abort(403)",
+                Exception::http(403, "Too far."),
+                vec![HE, HEI, RT, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "abort(404)",
+                Exception::http(404, ""),
+                vec![NFHE, HE, HEI, RT, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "Laravel Rust's 404",
+                laravel::abort(404),
+                vec![NFHE, HE, HEI, RT, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "a database error the runtime models",
+                Exception::app(
+                    &[QE, PDO, RT, "Exception", "Throwable"],
+                    "SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: \"abc\"",
+                    Vec::new(),
+                ),
+                vec![QE, PDO, RT, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "a failed validation",
+                laravel::Error::new(
+                    422,
+                    laravel::validation::InvalidInput::new()
+                        .with("code", "The code field is required."),
+                ),
+                vec![VE, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "a missing login",
+                laravel::abort(401),
+                vec![AE, "Exception", "Throwable"],
+                false,
+            ),
+            (
+                "an error the generated code didn't raise as PHP's",
+                laravel::Error::msg("connection reset by peer"),
+                vec!["Exception", "Throwable"],
+                true,
+            ),
+        ];
+        for (name, error, is, foreign) in cases {
+            let e = Exception::caught(&error, &[("Packet", "App\\Models\\Packet")]);
+            for class in every {
+                assert_eq!(e.is(class), is.contains(&class), "{name}: instanceof {class}");
+            }
+            assert_eq!(
+                Exception::raised_as_php(&error, &e),
+                !foreign,
+                "{name}: raised as PHP's"
+            );
+        }
+        let missing = laravel::Error::new(
+            404,
+            laravel::model::ModelNotFound {
+                model: "Packet",
+                key: Some("9".to_owned()),
+            },
+        );
+        assert_eq!(
+            Exception::caught(&missing, &[("Packet", "App\\Models\\Packet")]).message,
+            "No query results for model [App\\Models\\Packet] 9"
+        );
+    }
+
+    /// The guard a generated catch of `QueryException`, `PDOException` or `RuntimeException` runs
+    /// before its own test: `raised_as_php` is false for an error the generated code didn't raise
+    /// as PHP's (the 501), true for a database error the runtime models (the catch takes it as
+    /// PHP's does) and for an app exception.
+    #[test]
+    fn raised_as_php_is_the_generated_catchs_guard() {
+        let cases: Vec<(&str, laravel::Error, bool)> = vec![
+            (
+                "an error Laravel Rust reports (a database driver's)",
+                laravel::Error::msg("connection reset by peer"),
+                false,
+            ),
+            (
+                "a database error the runtime models (22P02)",
+                Exception::app(
+                    &[QE, PDO, RT, "Exception", "Throwable"],
+                    "SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: \"abc\"",
+                    Vec::new(),
+                ),
+                true,
+            ),
+            (
+                "an app exception",
+                Exception::app(
+                    &["App\\Exceptions\\PacketGone", RT, "Exception", "Throwable"],
+                    "The packet is gone.",
+                    Vec::new(),
+                ),
+                true,
+            ),
+        ];
+        for (name, error, want) in cases {
+            let caught = Exception::caught(&error, &[]);
+            assert_eq!(Exception::raised_as_php(&error, &caught), want, "{name}");
+        }
+        // The 501 it answers is an error no catch takes.
+        let refused = Exception::not_raised_as_php();
+        let caught = Exception::caught(&refused, &[]);
+        assert!(!caught.is("Throwable") && !caught.is(RT), "{:?}", caught.classes);
+        assert_eq!(refused.status().as_u16(), 501);
     }
 }

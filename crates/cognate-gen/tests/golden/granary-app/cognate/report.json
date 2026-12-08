@@ -26,8 +26,8 @@
   "summary": {
     "units": 29,
     "by_status": {
-      "generated": 16,
-      "partial": 13
+      "generated": 26,
+      "partial": 3
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 6,
-        "partial": 6
+        "generated": 11,
+        "partial": 1
       },
       "migration": {
         "generated": 1
@@ -47,26 +47,26 @@
         "generated": 2
       },
       "route": {
-        "generated": 6,
-        "partial": 6
+        "generated": 11,
+        "partial": 1
       }
     }
   },
   "routes": {
     "total": 12,
     "registered": 12,
-    "complete": 6,
+    "complete": 11,
     "body_only": 0,
     "stub_categories": {
-      "not translated yet: catch of a class that isn't one of PHP's or the app's exceptions": 6
+      "not translated yet: query value of another type than its column": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 10,
-    "methods_translated": 4,
+    "methods_translated": 9,
     "expressions_total": 204,
-    "expressions_translated": 86
+    "expressions_translated": 182
   },
   "units": [
     {
@@ -104,13 +104,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/try/aborted/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/try/aborted/{id}",
         "php": "App\\Http\\Controllers\\TryController@aborted"
       }
@@ -143,13 +140,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/try/exact/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/try/exact/{id}",
         "php": "App\\Http\\Controllers\\TryController@exact"
       }
@@ -157,13 +151,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/try/multi/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/try/multi/{id}",
         "php": "App\\Http\\Controllers\\TryController@multi"
       }
@@ -193,13 +184,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/try/replace/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/try/replace/{id}",
         "php": "App\\Http\\Controllers\\TryController@replace"
       }
@@ -207,13 +195,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/try/rethrow/{id}",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET api/try/rethrow/{id}",
         "php": "App\\Http\\Controllers\\TryController@rethrow"
       }
@@ -256,35 +241,12 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TryController@aborted",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: catch of a class that isn't one of PHP's or the app's exceptions"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-          "location": "app/Http/Controllers/TryController.php:109",
-          "evidence": "`Symfony\\Component\\HttpKernel\\Exception\\HttpException`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:120",
-          "evidence": "`$packet`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:120",
-          "evidence": "`$packet`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/try_controller.rs",
       "source": "app/Http/Controllers/TryController.php:107",
       "details": {
         "expressions": 32,
-        "expressions_translated": 0
+        "expressions_translated": 32
       }
     },
     {
@@ -303,14 +265,14 @@
       "id": "handler:App\\Http\\Controllers\\TryController@database",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: catch of a class that isn't one of PHP's or the app's exceptions"
+        "501 stub: not translated yet: query value of another type than its column"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-          "location": "app/Http/Controllers/TryController.php:126",
-          "evidence": "`Illuminate\\Database\\QueryException`"
+          "construct": "query value of another type than its column",
+          "location": "app/Http/Controllers/TryController.php:127",
+          "evidence": "`id`: Opt(Str)"
         },
         {
           "class": "not_yet",
@@ -335,69 +297,23 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TryController@exact",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: catch of a class that isn't one of PHP's or the app's exceptions"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-          "location": "app/Http/Controllers/TryController.php:21",
-          "evidence": "`Illuminate\\Database\\Eloquent\\ModelNotFoundException`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:27",
-          "evidence": "`$packet`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:27",
-          "evidence": "`$packet`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/try_controller.rs",
       "source": "app/Http/Controllers/TryController.php:19",
       "details": {
         "expressions": 17,
-        "expressions_translated": 0
+        "expressions_translated": 17
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TryController@multi",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: catch of a class that isn't one of PHP's or the app's exceptions"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-          "location": "app/Http/Controllers/TryController.php:61",
-          "evidence": "`Illuminate\\Database\\Eloquent\\ModelNotFoundException`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:67",
-          "evidence": "`$packet`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:67",
-          "evidence": "`$packet`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/try_controller.rs",
       "source": "app/Http/Controllers/TryController.php:59",
       "details": {
         "expressions": 20,
-        "expressions_translated": 0
+        "expressions_translated": 20
       }
     },
     {
@@ -425,69 +341,23 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TryController@replace",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: catch of a class that isn't one of PHP's or the app's exceptions"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-          "location": "app/Http/Controllers/TryController.php:97",
-          "evidence": "`Illuminate\\Database\\Eloquent\\ModelNotFoundException`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:103",
-          "evidence": "`$packet`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:103",
-          "evidence": "`$packet`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/try_controller.rs",
       "source": "app/Http/Controllers/TryController.php:95",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 14
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TryController@rethrow",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: catch of a class that isn't one of PHP's or the app's exceptions"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-          "location": "app/Http/Controllers/TryController.php:85",
-          "evidence": "`Illuminate\\Database\\Eloquent\\ModelNotFoundException`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:91",
-          "evidence": "`$packet`"
-        },
-        {
-          "class": "not_yet",
-          "construct": "undefined variable",
-          "location": "app/Http/Controllers/TryController.php:91",
-          "evidence": "`$packet`"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/try_controller.rs",
       "source": "app/Http/Controllers/TryController.php:83",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 13
       }
     },
     {
@@ -588,20 +458,20 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 12,
-      "first": "app/Http/Controllers/TryController.php:120"
-    },
-    {
-      "class": "not_yet",
-      "construct": "catch of a class that isn't one of PHP's or the app's exceptions",
-      "count": 6,
-      "first": "app/Http/Controllers/TryController.php:109"
+      "count": 2,
+      "first": "app/Http/Controllers/TryController.php:132"
     },
     {
       "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "query value of another type than its column",
+      "count": 1,
+      "first": "app/Http/Controllers/TryController.php:127"
     }
   ],
   "bridge": {

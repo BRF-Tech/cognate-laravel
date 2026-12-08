@@ -937,16 +937,33 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
-        let err = self.temp();
+        // The error goes by the IR's name for it (`TryS::error`): `throw $e` of a caught
+        // exception (AppE::Rethrow) returns it as it came.
+        let err = local(&t.error);
         self.line(&format!("if {err} := func() error {{"));
         self.out.push_str(&sub.out);
         self.line(&format!("}}(); {err} != nil {{"));
         self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        self.declare(&t.error, Ty::Exc("Throwable".to_owned()));
         self.uses("app/php");
         let caught = self.temp();
         self.line(&format!("{caught} := php.Caught({err})"));
         self.line(&format!("_ = {caught}"));
         for c in &t.catches {
+            if c.foreign_fails_closed {
+                // An error the generated code didn't raise as PHP's (php.RaisedAsPHP: a database
+                // error the runtime doesn't model) may be what this catch names in PHP: 501
+                // (Cognate's body_try.rs), an error no catch takes.
+                self.line(&format!("if !php.RaisedAsPHP({caught}) {{"));
+                self.depth += 1;
+                self.fail_line(&format!(
+                    "php.NotTranslatedHere({})",
+                    quote("a catch of an error the generated code doesn't raise as PHP's")
+                ));
+                self.depth -= 1;
+                self.line("}");
+            }
             let cond: Vec<String> = c
                 .classes
                 .iter()
@@ -964,9 +981,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             let body = self.stmts(&c.body);
             self.pop_scope();
             self.depth -= 1;
-            body?;
+            if let Err(e) = body {
+                self.pop_scope();
+                return Err(e);
+            }
             self.line("}");
         }
+        self.pop_scope();
         self.fail_line(&err);
         self.depth -= 1;
         self.line("}");

@@ -497,6 +497,15 @@ fn try_stmt(s: &mut String, t: &crate::body::try_::TryS, depth: usize) {
         models.join(", ")
     );
     for c in &t.catches {
+        if c.foreign_fails_closed {
+            // An error the generated code didn't raise as PHP's (`Exception::raised_as_php`: a
+            // database error the runtime doesn't model) may be what this catch names in PHP: 501
+            // (`body_try.rs`), as an error no catch takes.
+            let _ = writeln!(
+                s,
+                "{ind}        if !crate::errors::Exception::raised_as_php(&{err}, &cognate_caught) {{\n{ind}            return Err(crate::errors::Exception::not_raised_as_php());\n{ind}        }}"
+            );
+        }
         let cond: Vec<String> = c
             .classes
             .iter()
