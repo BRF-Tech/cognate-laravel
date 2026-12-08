@@ -4,11 +4,14 @@
 package routes
 
 import (
+	"app/handlers"
+	"app/php"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 )
 
 // API registers the routes in PHP's `api` group (stateless, under the API prefix).
 func API(route *routing.Router, _ *config.Config) {
-	_ = route
+	// GET|HEAD api/orders/queue (App\Http\Controllers\OrderController@queue)
+	route.Get("/orders/queue", php.Params(handlers.OrderControllerQueue))
 }

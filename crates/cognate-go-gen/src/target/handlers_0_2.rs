@@ -3017,10 +3017,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 ("php.Ptr(r.IP())".to_owned(), Ty::Opt(Box::new(Ty::Str)))
             }
+            // `config('file.key')` in a handler or an app function: the services' config, read for
+            // this request (its Rt, as phprt.CatchIn(r, ..) gives the services), so a replayed
+            // request's keys apply here as they do in the services.
             ("config_json", [Ty::Str]) if !self.cx.app.services.is_empty() => {
                 self.uses("app/phprt");
                 (
-                    format!("phprt.ToJSON(phprt.Config({}, nil))", code(0)),
+                    format!(
+                        "phprt.ToJSON(phprt.Config(phprt.NewRt(r), {}, nil))",
+                        code(0)
+                    ),
                     Ty::Json,
                 )
             }

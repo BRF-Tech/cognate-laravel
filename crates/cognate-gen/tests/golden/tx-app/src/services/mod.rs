@@ -18,6 +18,7 @@ pub use services::*;
 pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
+    push(&mut tree, &["queue", "default"], php_env("QUEUE_CONNECTION", crate::php_rt::Value::Str(crate::php_rt::Str::from("database"))));
     config_array(tree)
 }
 

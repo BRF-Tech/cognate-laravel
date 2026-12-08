@@ -11,6 +11,7 @@ func init() {
 // config/*.php sets it.
 func buildAppConfig() *Array {
 	c := NewArray()
+	c = c.Put("queue", NewArray().Put("default", Env("QUEUE_CONNECTION", "database")))
 
 	return c
 }

@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 25,
+    "units": 27,
     "by_status": {
-      "generated": 4,
+      "generated": 6,
       "partial": 21
     },
     "by_kind": {
@@ -40,6 +40,7 @@
         "partial": 4
       },
       "handler": {
+        "generated": 1,
         "partial": 6
       },
       "job": {
@@ -52,6 +53,7 @@
         "generated": 2
       },
       "route": {
+        "generated": 1,
         "partial": 6
       },
       "service": {
@@ -60,9 +62,9 @@
     }
   },
   "routes": {
-    "total": 6,
-    "registered": 6,
-    "complete": 4,
+    "total": 7,
+    "registered": 7,
+    "complete": 5,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1
@@ -70,10 +72,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 16,
-    "methods_translated": 12,
-    "expressions_total": 243,
-    "expressions_translated": 189
+    "methods_total": 17,
+    "methods_translated": 13,
+    "expressions_total": 249,
+    "expressions_translated": 195
   },
   "units": [
     {
@@ -123,6 +125,18 @@
         }
       ],
       "source": "config/queue.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/orders/queue",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/OrderController.php:72",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/orders/queue",
+        "php": "App\\Http\\Controllers\\OrderController@queue"
+      }
     },
     {
       "kind": "route",
@@ -278,6 +292,17 @@
       "details": {
         "expressions": 18,
         "expressions_translated": 18
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@queue",
+      "status": "generated",
+      "file": "handlers/order_controller.go",
+      "source": "app/Http/Controllers/OrderController.php:72",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
       }
     },
     {

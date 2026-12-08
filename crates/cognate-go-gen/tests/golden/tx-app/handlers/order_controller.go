@@ -8,8 +8,18 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"app/phprt"
 	"go.laravel.com/web"
 )
+
+// OrderControllerQueue is PHP's `App\Http\Controllers\OrderController@queue` (app/Http/Controllers/OrderController.php:72).
+//
+// Routes: `GET|HEAD api/orders/queue`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func OrderControllerQueue(r *web.Request, params []string) *web.Response {
+	return php.JSONResponse(php.Object{{Key: "connection", Value: phprt.ToJSON(phprt.Config(phprt.NewRt(r), "queue.default", nil))}}, 200)
+}
 
 // OrderControllerReopen is PHP's `App\Http\Controllers\OrderController@reopen` (app/Http/Controllers/OrderController.php:58).
 //
