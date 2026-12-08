@@ -20,7 +20,7 @@ var All = []db.Migration{
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"posts\" (\"id\" integer primary key autoincrement not null, \"title\" varchar not null, \"published\" tinyint(1) not null default '0', \"created_at\" datetime, \"updated_at\" datetime)",
-		"create table \"users\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"email\" varchar not null, \"password\" varchar not null, \"remember_token\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"users\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"email\" varchar not null, \"password\" varchar not null, \"remember_token\" varchar, \"note\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create unique index \"users_email_unique\" on \"users\" (\"email\")",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {

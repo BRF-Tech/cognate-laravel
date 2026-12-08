@@ -10,6 +10,8 @@ use laravel::time::Timestamp;
 use super::*;
 
 /// `App\Models\User` (table `users`).
+///
+/// `note` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
 #[model(table = "users", morph = "App\\Models\\User")]
 #[derive(laravel::auth::Authenticatable)]
 pub struct User {
@@ -20,6 +22,8 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    #[serde(skip)]
+    pub note: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }

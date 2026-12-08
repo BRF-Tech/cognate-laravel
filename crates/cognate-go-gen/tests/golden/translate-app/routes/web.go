@@ -38,4 +38,8 @@ func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/posts/{post}", php.Params(handlers.PostControllerShow, "post"))
 	// GET|HEAD tr/{name} (Closure (routes/web.php:23))
 	route.Get("/tr/{name}", php.Params(handlers.ClosuresGetTrName, "name"))
+	// POST users/{name} (App\Http\Controllers\UserController@store)
+	route.Post("/users/{name}", php.Params(handlers.UserControllerStore, "name"))
+	// POST users/{user}/password/{password} (App\Http\Controllers\UserController@password)
+	route.Post("/users/{user}/password/{password}", php.Params(handlers.UserControllerPassword, "user", "password"))
 }

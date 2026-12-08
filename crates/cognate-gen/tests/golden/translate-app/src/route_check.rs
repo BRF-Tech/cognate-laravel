@@ -359,6 +359,8 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/posts/stats", None, Owner::Route("GET|HEAD posts/stats")),
     (&["GET", "HEAD"], "/posts/{post}", None, Owner::Route("GET|HEAD posts/{post}")),
     (&["GET", "HEAD"], "/tr/{name}", None, Owner::Route("GET|HEAD tr/{name}")),
+    (&["POST"], "/users/{name}", None, Owner::Route("POST users/{name}")),
+    (&["POST"], "/users/{user}/password/{password}", None, Owner::Route("POST users/{user}/password/{password}")),
     (&["GET", "HEAD"], "/up", None, Owner::Route("GET|HEAD up")),
     (&["GET", "HEAD"], "/exports/{*path}", None, Owner::Route("GET|HEAD exports/{path}")),
     (&["PUT"], "/exports/{*path}", None, Owner::Route("PUT exports/{path}")),

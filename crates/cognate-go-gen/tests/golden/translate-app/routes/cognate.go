@@ -20,6 +20,8 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/posts/stats", Domain: "", PHP: "GET|HEAD posts/stats"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/posts/{post}", Domain: "", PHP: "GET|HEAD posts/{post}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/tr/{name}", Domain: "", PHP: "GET|HEAD tr/{name}"},
+	{Methods: []string{"POST"}, URI: "/users/{name}", Domain: "", PHP: "POST users/{name}"},
+	{Methods: []string{"POST"}, URI: "/users/{user}/password/{password}", Domain: "", PHP: "POST users/{user}/password/{password}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/up", Domain: "", PHP: "GET|HEAD up"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/exports/{path...}", Domain: "", PHP: "GET|HEAD exports/{path}"},
 	{Methods: []string{"PUT"}, URI: "/exports/{path...}", Domain: "", PHP: "PUT exports/{path}"},

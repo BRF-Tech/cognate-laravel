@@ -38,4 +38,8 @@ pub fn routes(route: &mut Router) {
     route.get("/posts/{post}", handlers::post_controller::show);
     // GET|HEAD tr/{name}
     route.get("/tr/{name}", handlers::closures::get_tr_name);
+    // POST users/{name}
+    route.post("/users/{name}", handlers::user_controller::store);
+    // POST users/{user}/password/{password}
+    route.post("/users/{user}/password/{password}", handlers::user_controller::password);
 }

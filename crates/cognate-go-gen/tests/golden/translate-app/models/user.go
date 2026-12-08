@@ -11,12 +11,15 @@ import (
 )
 
 // User is `App\Models\User` (table `users`).
+//
+// `note` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
 type User struct {
 	ID               int64      `db:"id"`
 	Name             string     `db:"name"`
 	Email            string     `db:"email"`
 	Password         string     `db:"password"`
 	RememberToken    *string    `db:"remember_token"`
+	Note             *string    `db:"note"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
