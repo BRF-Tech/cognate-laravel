@@ -80,6 +80,7 @@ const (
 	JSONHexApos              = 4
 	JSONHexQuot              = 8
 	JSONUnescapedSlashes     = 64
+	JSONPrettyPrint          = 128
 	JSONUnescapedUnicode     = 256
 	JSONPreserveZeroFraction = 1024
 	JSONUnescapedLineTerms   = 2048
@@ -90,15 +91,37 @@ const (
 // JSONEncode is PHP's json_encode($v, $flags) for the flags above (ext/json json_encoder.c):
 // `/` and characters past ASCII escaped unless the flags say otherwise, `\uXXXX` in lower-case
 // hex as UTF-16, floats as serialize_precision=-1 writes them (`1.0` is `1`), an empty array
-// as `[]`. Laravel's JsonResponse passes no flags.
+// as `[]`. Laravel's JsonResponse passes no flags. JSONPrettyPrint puts each element of a
+// non-empty array or object on its own line, indented four spaces a level, with a space after a
+// key's `:` (php_json_pretty_print_char and php_json_pretty_print_indent); an empty one stays
+// `[]`.
 func JSONEncode(v any, flags int) string {
 	var b strings.Builder
-	encodeValue(&b, v, flags)
+	encodeValue(&b, v, flags, 0)
 
 	return b.String()
 }
 
-func encodeValue(b *strings.Builder, v any, flags int) {
+// prettyLine is, under JSONPrettyPrint, a new line and the indent of depth levels.
+func prettyLine(b *strings.Builder, flags, depth int) {
+	if flags&JSONPrettyPrint == 0 {
+		return
+	}
+	b.WriteByte('\n')
+	for range depth {
+		b.WriteString("    ")
+	}
+}
+
+// prettyColon is a key's `:`, with a space after it under JSONPrettyPrint.
+func prettyColon(b *strings.Builder, flags int) {
+	b.WriteByte(':')
+	if flags&JSONPrettyPrint != 0 {
+		b.WriteByte(' ')
+	}
+}
+
+func encodeValue(b *strings.Builder, v any, flags, depth int) {
 	if v == nil {
 		b.WriteString("null")
 		return
@@ -109,7 +132,7 @@ func encodeValue(b *strings.Builder, v any, flags int) {
 			return
 		}
 		if _, ok := v.(Arrayable); !ok {
-			encodeValue(b, rv.Elem().Interface(), flags)
+			encodeValue(b, rv.Elem().Interface(), flags, depth)
 			return
 		}
 	}
@@ -154,10 +177,12 @@ func encodeValue(b *strings.Builder, v any, flags int) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
+			prettyLine(b, flags, depth+1)
 			encodeString(b, p.Key, flags)
-			b.WriteByte(':')
-			encodeValue(b, p.Value, flags)
+			prettyColon(b, flags)
+			encodeValue(b, p.Value, flags, depth+1)
 		}
+		prettyLine(b, flags, depth)
 		b.WriteByte('}')
 	case []any:
 		b.WriteByte('[')
@@ -165,19 +190,23 @@ func encodeValue(b *strings.Builder, v any, flags int) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			encodeValue(b, item, flags)
+			prettyLine(b, flags, depth+1)
+			encodeValue(b, item, flags, depth+1)
+		}
+		if len(v) > 0 {
+			prettyLine(b, flags, depth)
 		}
 		b.WriteByte(']')
 	case Arrayable:
-		encodeValue(b, v.PHPArray(), flags)
+		encodeValue(b, v.PHPArray(), flags, depth)
 	default:
-		encodeReflected(b, reflect.ValueOf(v), flags)
+		encodeReflected(b, reflect.ValueOf(v), flags, depth)
 	}
 }
 
 // encodeReflected writes a slice as a list and a map with string keys as an object, its keys
 // sorted (a Go map has no order to keep). Anything else is null.
-func encodeReflected(b *strings.Builder, rv reflect.Value, flags int) {
+func encodeReflected(b *strings.Builder, rv reflect.Value, flags, depth int) {
 	switch rv.Kind() {
 	case reflect.Slice, reflect.Array:
 		if rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() == reflect.Uint8 {
@@ -189,7 +218,11 @@ func encodeReflected(b *strings.Builder, rv reflect.Value, flags int) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			encodeValue(b, rv.Index(i).Interface(), flags)
+			prettyLine(b, flags, depth+1)
+			encodeValue(b, rv.Index(i).Interface(), flags, depth+1)
+		}
+		if rv.Len() > 0 {
+			prettyLine(b, flags, depth)
 		}
 		b.WriteByte(']')
 	case reflect.Map:
@@ -211,17 +244,19 @@ func encodeReflected(b *strings.Builder, rv reflect.Value, flags int) {
 			if i > 0 {
 				b.WriteByte(',')
 			}
+			prettyLine(b, flags, depth+1)
 			encodeString(b, k, flags)
-			b.WriteByte(':')
-			encodeValue(b, rv.MapIndex(reflect.ValueOf(k).Convert(rv.Type().Key())).Interface(), flags)
+			prettyColon(b, flags)
+			encodeValue(b, rv.MapIndex(reflect.ValueOf(k).Convert(rv.Type().Key())).Interface(), flags, depth+1)
 		}
+		prettyLine(b, flags, depth)
 		b.WriteByte('}')
 	case reflect.String:
 		encodeString(b, rv.String(), flags)
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		b.WriteString(strconv.FormatInt(rv.Int(), 10))
 	case reflect.Bool:
-		encodeValue(b, rv.Bool(), flags)
+		encodeValue(b, rv.Bool(), flags, depth)
 	default:
 		b.WriteString("null")
 	}

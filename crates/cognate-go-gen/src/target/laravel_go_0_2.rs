@@ -281,7 +281,12 @@ impl Target for LaravelGo02 {
             );
         }
         // The app's withExceptions callbacks (error_ir): asked before Laravel's rendering.
-        let json_when = app.error_pages.as_ref().and_then(|p| p.json_when.as_ref());
+        // Read with the error pages, as before the Rust target's JSON step needed it without them.
+        let json_when = app
+            .error_pages
+            .as_ref()
+            .and(app.error_json.as_ref())
+            .and_then(|j| j.json_when.as_ref());
         if app.error_render.is_some() || json_when.is_some() {
             add(
                 "php/error_callbacks.go",
@@ -1731,8 +1736,13 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
                 );
             }
         }
-        if !pages.renders_itself.is_empty() {
-            let list: Vec<String> = pages.renders_itself.iter().map(|c| quote(c)).collect();
+        let renders_itself = app
+            .error_json
+            .as_ref()
+            .map(|j| j.renders_itself.as_slice())
+            .unwrap_or_default();
+        if !renders_itself.is_empty() {
+            let list: Vec<String> = renders_itself.iter().map(|c| quote(c)).collect();
             let _ = writeln!(s, "\tphp.RendersItself = []string{{{}}}", list.join(", "));
         }
     }

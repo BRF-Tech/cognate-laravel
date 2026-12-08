@@ -886,6 +886,27 @@ mod framework_class_tests {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The JSON PHP's exception handler sends
+// ---------------------------------------------------------------------------------------------
+
+/// `Handler::prepareJsonResponse`'s `json_encode` flags (Laravel 13.45
+/// `Foundation/Exceptions/Handler.php:1120-1128`): `JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES`,
+/// a four-space indent, `/` as it is, characters past ASCII as `\uXXXX`.
+pub const ERROR_JSON_FLAGS: i64 = crate::php::JSON_PRETTY_PRINT | crate::php::JSON_UNESCAPED_SLASHES;
+
+/// The status and the body `prepareJsonResponse` sends for the PHP view of an error, with
+/// `APP_DEBUG` off: `convertExceptionToArray` (`:1136-1147`) is `['message' => ...]`, an HTTP
+/// exception's message with its status, else "Server Error" with a `500`.
+pub fn error_json_body(e: &Exception) -> (u16, String) {
+    let (status, message) = match e.status {
+        Some(status) => (status, e.message.as_str()),
+        None => (500, "Server Error"),
+    };
+    let body = crate::php::php_json_encode_flags(&serde_json::json!({ "message": message }), ERROR_JSON_FLAGS);
+    (status, body)
+}
+
 #[cfg(test)]
 mod model_not_found_tests {
     use super::*;
@@ -1006,6 +1027,14 @@ mod error_json_tests {
         ("an unauthenticated request", "unauthenticated", 401, "application/json", "no-cache, private", "{\"message\":\"Oturum\\/\\u015f a\\u00e7\\u0131lmad\\u0131\"}"),
     ];
 
+    fn case(name: &str) -> (u16, &'static str) {
+        let (_, _, status, _, _, body) = ERROR_JSON_CASES
+            .iter()
+            .find(|c| c.0 == name)
+            .unwrap_or_else(|| panic!("no case {name:?}"));
+        (*status, body)
+    }
+
     /// Every body `prepareJsonResponse` sent is PHP's `json_encode` of `['message' => ...]` with
     /// its flags, byte for byte: the indent, `/`, `"`, `\` and characters past ASCII (a surrogate
     /// pair's included).
@@ -1023,5 +1052,28 @@ mod error_json_tests {
             let encoded = crate::php::php_json_encode_flags(&serde_json::json!({ "message": message }), 128 | 64);
             assert_eq!(encoded, body, "{name}");
         }
+    }
+
+    /// The errors the generated code raises (`abort()`, a model that isn't found, any other error)
+    /// answer PHP's status and bytes.
+    #[test]
+    fn the_generated_codes_errors_answer_phps_json() {
+        let raised = [
+            ("abort 403 with a message", Exception::http(403, "Erişim yok: /yönetim/ayarlar 🫖")),
+            ("abort 404 without a message", Exception::http(404, String::new())),
+            ("abort 418 with quotes and a backslash", Exception::http(418, "Çay/kahve \"demli\" \\ ☕")),
+            ("abort 500 with a message", Exception::http(500, "İç/hata")),
+            ("abort 503 with a message", Exception::http(503, "Bakım/çalışma")),
+            (
+                "a model that is not found",
+                Exception::model_not_found("App\\Models\\Ürün", vec!["a/ç".to_owned()]),
+            ),
+            ("the production 500", laravel::Error::msg("gizli/ş")),
+        ];
+        for (name, error) in raised {
+            let (status, body) = case(name);
+            assert_eq!(error_json_body(&Exception::of(&error)), (status, body.to_owned()), "{name}");
+        }
+        assert_eq!(ERROR_JSON_FLAGS, 128 | 64);
     }
 }

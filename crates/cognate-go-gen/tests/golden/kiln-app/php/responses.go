@@ -22,6 +22,25 @@ func JSONResponse(data any, status int) *web.Response {
 	return res
 }
 
+// ErrorJSONFlags are Handler::prepareJsonResponse's json_encode flags (Laravel 13.45
+// Foundation/Exceptions/Handler.php:1120-1128), which every error the handler renders as JSON
+// goes through but a validation error and an unauthenticated request: their own renders
+// (invalidJson :910-916, unauthenticated :854-858) use response()->json() without flags, as
+// JSONResponse does.
+const ErrorJSONFlags = JSONPrettyPrint | JSONUnescapedSlashes
+
+// ErrorJSONResponse is prepareJsonResponse's response: response()->json($data, $status, [],
+// ErrorJSONFlags), four-space indent, `/` as it is, characters past ASCII escaped, with
+// Symfony's Cache-Control for a response without cache headers.
+func ErrorJSONResponse(data any, status int) *web.Response {
+	res := web.Text(JSONEncode(data, ErrorJSONFlags))
+	res.Status = status
+	res.Header.Set("Content-Type", "application/json")
+	res.Header.Set("Cache-Control", "no-cache, private")
+
+	return res
+}
+
 // HTMLResponse is response($html, $status): text/html with Symfony's lower-case charset.
 func HTMLResponse(html string, status int) *web.Response {
 	res := web.HTML(html)

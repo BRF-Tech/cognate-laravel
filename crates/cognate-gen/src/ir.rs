@@ -55,6 +55,9 @@ pub struct App {
     pub error_render: Option<Vec<crate::error_ir::RenderCallback>>,
     /// Laravel's HTML error pages (`page` in `src/errors.rs`), when PHP's rules can be followed.
     pub error_pages: Option<ErrorPages>,
+    /// The JSON PHP's exception handler sends for an error (`prepareJsonResponse`), or `None`
+    /// when bootstrap/app.php changes how errors render in a way that isn't translated.
+    pub error_json: Option<ErrorJson>,
     /// The config values translated services read with `config()`: key -> where it comes from.
     pub php_config: Vec<(String, PhpConfigValue)>,
     /// The app's queue connections, when a translated body dispatches a job (`src/queueing.rs`).
@@ -187,13 +190,21 @@ pub struct ErrorPages {
     /// sections; the layout's last newline, which MiniJinja drops), or `None` when PHP has the
     /// view but it isn't converted (the app then keeps Laravel Rust's page for that status).
     pub views: Vec<(String, Option<(String, String)>)>,
+    /// The views translate in the request's locale (the app has language files).
+    pub lang: bool,
+}
+
+/// How PHP's exception handler decides on JSON for an error, and which errors it leaves to their
+/// own `render()`: what the generated error handler needs to send `prepareJsonResponse`'s body
+/// (and, with [`ErrorPages`], to pick the page).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ErrorJson {
     /// The app's `shouldRenderJsonWhen` callback, translated, or `None` for Laravel's default
     /// (`$request->expectsJson()`).
     pub json_when: Option<crate::error_ir::JsonWhenFn>,
-    /// App exception classes with their own `render()`: PHP answers what it returns, never a page.
+    /// App exception classes with their own `render()`: PHP answers what it returns, never
+    /// Laravel's page or JSON.
     pub renders_itself: Vec<String>,
-    /// The views translate in the request's locale (the app has language files).
-    pub lang: bool,
 }
 
 /// Where a config value the services read comes from (`config/<file>.php`).

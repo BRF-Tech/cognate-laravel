@@ -42,6 +42,7 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         // The app's `withExceptions` render callbacks (bootstrap/app.php), then
+        // the JSON PHP's exception handler sends, then
         // Laravel's HTML error pages (src/errors.rs).
         .with_errors(|errors, _| {
             errors.respond(crate::errors::respond);
