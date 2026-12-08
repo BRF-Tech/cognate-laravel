@@ -20,7 +20,7 @@ pub async fn herbarium_controller_open_shelf(mut herbarium: String) -> laravel::
     };
     let (cognate_tenant, cognate_connection) = crate::bridge::tenant(&(found.clone()).id.to_string()).await?;
     return crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
-        return Ok(Json(serde_json::json!({ "herbarium": (found.id.clone()), "specimens": ((Specimen::query().count().await? as i64)) })).into_response());
+        return Ok(Json(serde_json::json!({ "herbarium": (found.id.clone()), "specimens": (i64::try_from(Specimen::query().count().await?).unwrap_or(i64::MAX)) })).into_response());
     })
     .await;
 }

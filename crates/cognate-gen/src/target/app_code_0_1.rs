@@ -1391,7 +1391,9 @@ fn query(q: &AppQuery) -> String {
         QEnd::Get => format!("{s}.get().await?"),
         QEnd::First => format!("{s}.first().await?"),
         QEnd::FirstOrFail => found_or_missing(&format!("{s}.first().await?"), &q.class, false),
-        QEnd::Count => format!("({s}.count().await? as i64)"),
+        // PHP's int from the row count, as a call: it needs no parentheses wherever it stands (a
+        // guard's match arm, an argument), which rustc's `unused_parens` would flag.
+        QEnd::Count => format!("i64::try_from({s}.count().await?).unwrap_or(i64::MAX)"),
         QEnd::Exists => format!("{s}.exists().await?"),
         QEnd::Find(k, fail) => {
             let first = format!("{s}.filter({m}::id.eq({})).first().await?", top(k));
@@ -1403,14 +1405,14 @@ fn query(q: &AppQuery) -> String {
         }
         QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
         // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
-        QEnd::Delete => format!("({s}.delete().await? as i64)"),
+        QEnd::Delete => format!("i64::try_from({s}.delete().await?).unwrap_or(i64::MAX)"),
         QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
         QEnd::Update(sets) => {
             let mut values = "laravel::db::Values::new()".to_owned();
             for (f, v) in sets {
                 let _ = write!(values, ".set({m}::{f}.name(), {})", top(v));
             }
-            format!("({s}.update_values({values}).await? as i64)")
+            format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
         }
         QEnd::GetFields(fields) => {
             let parts: Vec<String> = fields
@@ -1613,6 +1615,28 @@ mod tests {
             "{code}"
         );
         assert!(!code.contains("Exception::http(404"), "{code}");
+    }
+
+    /// `count()` behind a guard (a nullable value compared with a NOT NULL column): the match arm
+    /// holds a call, not a parenthesized cast, which `unused_parens` flags there and fails a
+    /// build with warnings denied.
+    #[test]
+    fn a_guarded_count_has_no_parentheses_in_its_match_arm() {
+        let mut q = packets(QEnd::Count, Vec::new(), None);
+        q.filters.push((
+            "id".to_owned(),
+            "eq",
+            id_column(E::Var("cognate_key0".to_owned(), Ty::Int), false),
+        ));
+        q.guards.push((
+            "cognate_key0".to_owned(),
+            E::Var("parent_id".to_owned(), Ty::Opt(Box::new(Ty::Int))),
+            Ty::Int,
+        ));
+        assert_eq!(
+            query(&q),
+            "match parent_id.clone() { Some(cognate_key0) => i64::try_from(Packet::query().filter(Packet::id.eq(cognate_key0)).count().await?).unwrap_or(i64::MAX), None => 0_i64 }"
+        );
     }
 
     /// `firstOrFail()`, also when a filter's value is null (no row matches it), and `refresh()`:

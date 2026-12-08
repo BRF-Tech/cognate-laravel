@@ -17,7 +17,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn summary() -> laravel::Result<Response> {
-    let heated = Bed::query().filter(Bed::heated.eq(true)).count().await? as i64;
+    let heated = i64::try_from(Bed::query().filter(Bed::heated.eq(true)).count().await?).unwrap_or(i64::MAX);
     let busy = Tray::query().filter(Tray::state.eq("busy".to_owned())).shared_lock().exists().await?;
-    Ok(Json(serde_json::json!({ "beds": ((Bed::query().count().await? as i64)), "heated": (heated), "busy": (busy) })).into_response())
+    Ok(Json(serde_json::json!({ "beds": (i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)), "heated": (heated), "busy": (busy) })).into_response())
 }

@@ -20,7 +20,7 @@ pub struct IssueInvoice {
 impl IssueInvoice {
     /// cognate: translated by rules from `handle()`.
     async fn handle(self) -> laravel::Result<()> {
-        let issued = Invoice::query().filter(Invoice::order_id.eq(self.order_id)).count().await? as i64;
+        let issued = i64::try_from(Invoice::query().filter(Invoice::order_id.eq(self.order_id)).count().await?).unwrap_or(i64::MAX);
         if issued > 0_i64 {
             return Ok(());
         }

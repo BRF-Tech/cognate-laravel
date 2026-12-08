@@ -2363,11 +2363,15 @@ impl<'c, 'a> T<'c, 'a> {
     /// `$request->...` in a handler or a middleware.
     fn request_call(&mut self, line: u32, method: &str, args: &[php::Arg]) -> Option<(E, Ty)> {
         match (method, args.len()) {
+            // Both read the request: a handler takes it (`needs_request`).
             ("header", 1) => match Expr::positional(args, 0) {
-                Some(Expr::Str(name)) => Some((
-                    E::Header(name.to_ascii_lowercase()),
-                    Ty::Opt(Box::new(Ty::Str)),
-                )),
+                Some(Expr::Str(name)) => {
+                    self.needs_request = true;
+                    Some((
+                        E::Header(name.to_ascii_lowercase()),
+                        Ty::Opt(Box::new(Ty::Str)),
+                    ))
+                }
                 _ => {
                     self.gap(
                         line,
@@ -2378,7 +2382,10 @@ impl<'c, 'a> T<'c, 'a> {
                     None
                 }
             },
-            ("bearerToken", 0) => Some((E::BearerToken, Ty::Opt(Box::new(Ty::Str)))),
+            ("bearerToken", 0) => {
+                self.needs_request = true;
+                Some((E::BearerToken, Ty::Opt(Box::new(Ty::Str))))
+            }
             ("input", 1) if self.ctx.mode == Mode::Middleware => match Expr::positional(args, 0) {
                 Some(Expr::Str(key)) if !key.contains('.') && !key.contains('*') => {
                     self.uses.input = true;

@@ -30,6 +30,6 @@ pub(crate) async fn run(
     cognate_arg_published: bool,
     out: &mut crate::console_php::Out<'_>,
 ) -> laravel::Result<u8> {
-    out.line(Some("info"), &format!("Posts: {}", (Post::query().count().await? as i64)));
+    out.line(Some("info"), &format!("Posts: {}", i64::try_from(Post::query().count().await?).unwrap_or(i64::MAX)));
     Ok(0)
 }

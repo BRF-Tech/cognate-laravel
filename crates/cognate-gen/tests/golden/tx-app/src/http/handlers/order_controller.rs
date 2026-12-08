@@ -11,6 +11,19 @@ use laravel::prelude::*;
 use super::PHP_WHITESPACE;
 use crate::models::*;
 
+/// PHP: `App\Http\Controllers\OrderController@lookup` (app/Http/Controllers/OrderController.php:78).
+///
+/// Routes: `GET|HEAD api/orders/lookup`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn lookup(request: laravel::http::Request) -> laravel::Result<Response> {
+    let number = crate::http::middleware::header(&request, "x-order-number");
+    let count = match number.clone() { Some(cognate_key0) => i64::try_from(Order::query().filter(Order::number.eq(cognate_key0.clone())).count().await?).unwrap_or(i64::MAX), None => 0_i64 };
+    let numbers = match number.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::number.eq(cognate_key0.clone())).pluck(Order::number).await?), None => serde_json::json!([]) };
+    let order = match number.clone() { Some(cognate_key0) => match Order::query().filter(Order::number.eq(cognate_key0.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) };
+    Ok(Json(serde_json::json!({ "count": (count), "numbers": (numbers.clone()), "total": (order.total) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\OrderController@queue` (app/Http/Controllers/OrderController.php:72).
 ///
 /// Routes: `GET|HEAD api/orders/queue`.
@@ -18,6 +31,15 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn queue() -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "connection": (crate::php::config_json("queue.default".to_owned())) })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\OrderController@token` (app/Http/Controllers/OrderController.php:89).
+///
+/// Routes: `GET|HEAD api/orders/token`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn token(request: laravel::http::Request) -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!({ "token": (crate::http::middleware::bearer_token(&request).is_some()) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@reopen` (app/Http/Controllers/OrderController.php:58).
@@ -57,7 +79,7 @@ pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     })
     .await?;
     let issued = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
-        return Ok(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await? as i64);
+        return Ok(i64::try_from(Invoice::query().filter(Invoice::order_id.eq(order.id)).count().await?).unwrap_or(i64::MAX));
     })
     .await?;
     crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, Some("billing"), "app/Http/Controllers/OrderController.php:43").await?;

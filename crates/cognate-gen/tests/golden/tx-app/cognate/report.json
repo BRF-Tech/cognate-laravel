@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 27,
+    "units": 31,
     "by_status": {
-      "generated": 19,
+      "generated": 23,
       "partial": 8
     },
     "by_kind": {
@@ -41,7 +41,7 @@
         "partial": 1
       },
       "handler": {
-        "generated": 5,
+        "generated": 7,
         "partial": 2
       },
       "job": {
@@ -54,7 +54,7 @@
         "generated": 2
       },
       "route": {
-        "generated": 5,
+        "generated": 7,
         "partial": 2
       },
       "service": {
@@ -63,9 +63,9 @@
     }
   },
   "routes": {
-    "total": 7,
-    "registered": 7,
-    "complete": 5,
+    "total": 9,
+    "registered": 9,
+    "complete": 7,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1
@@ -73,10 +73,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 17,
-    "methods_translated": 13,
-    "expressions_total": 249,
-    "expressions_translated": 195
+    "methods_total": 19,
+    "methods_translated": 15,
+    "expressions_total": 292,
+    "expressions_translated": 238
   },
   "units": [
     {
@@ -122,6 +122,18 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/orders/lookup",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/OrderController.php:78",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/orders/lookup",
+        "php": "App\\Http\\Controllers\\OrderController@lookup"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/orders/queue",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -130,6 +142,18 @@
         "body": "translated",
         "diff_key": "GET api/orders/queue",
         "php": "App\\Http\\Controllers\\OrderController@queue"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/orders/token",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/OrderController.php:89",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/orders/token",
+        "php": "App\\Http\\Controllers\\OrderController@token"
       }
     },
     {
@@ -234,6 +258,17 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@lookup",
+      "status": "generated",
+      "file": "src/http/handlers/order_controller.rs",
+      "source": "app/Http/Controllers/OrderController.php:78",
+      "details": {
+        "expressions": 35,
+        "expressions_translated": 35
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\OrderController@queue",
       "status": "generated",
       "file": "src/http/handlers/order_controller.rs",
@@ -309,6 +344,17 @@
       "details": {
         "expressions": 17,
         "expressions_translated": 17
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@token",
+      "status": "generated",
+      "file": "src/http/handlers/order_controller.rs",
+      "source": "app/Http/Controllers/OrderController.php:89",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8
       }
     },
     {
