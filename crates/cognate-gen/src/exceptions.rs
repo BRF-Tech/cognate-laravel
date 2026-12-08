@@ -114,6 +114,117 @@ pub(crate) const BUILTIN: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The framework's exception classes a `catch` may name, with their chains, nearest first
+/// (Laravel 13 and Symfony's classes: `Illuminate/Database/Eloquent/ModelNotFoundException.php`,
+/// `Illuminate/Database/RecordsNotFoundException.php`, `Illuminate/Database/QueryException.php`,
+/// `Symfony/Component/HttpKernel/Exception/HttpException.php` and its `NotFoundHttpException`,
+/// `Illuminate/Validation/ValidationException.php`, `Illuminate/Auth/AuthenticationException.php`;
+/// `PDOException` is ext/pdo's). Catch-only: `new` of one stays a gap. Only the classes both
+/// targets' runtimes raise and tell apart are here (the Go target's `php/errors.go` and
+/// `php/models.go`, the Rust target's `errors.rs` and `php.rs`): a model that wasn't found
+/// (`findOrFail()`), `abort()`, the database errors they model (an error they don't model is
+/// [`FOREIGN_SENSITIVE`]'s case), a failed validation and a missing login. Not here, since no
+/// runtime raises them: `UniqueConstraintViolationException`, `MultipleRecordsFoundException`,
+/// `AuthorizationException`, `TokenMismatchException`, `AccessDeniedHttpException` and the
+/// router's `MethodNotAllowedHttpException` (the Rust runtime has no chain for it).
+pub(crate) const FRAMEWORK_CATCHABLE: &[(&str, &[&str])] = &[
+    (
+        "Illuminate\\Database\\Eloquent\\ModelNotFoundException",
+        &[
+            "Illuminate\\Database\\Eloquent\\ModelNotFoundException",
+            "Illuminate\\Database\\RecordsNotFoundException",
+            "RuntimeException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+    (
+        "Illuminate\\Database\\RecordsNotFoundException",
+        &[
+            "Illuminate\\Database\\RecordsNotFoundException",
+            "RuntimeException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+    (
+        "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+        &[
+            "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+            "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface",
+            "RuntimeException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+    (
+        "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+        &[
+            "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+            "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+            "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface",
+            "RuntimeException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+    (
+        "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface",
+        &[
+            "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface",
+            "Throwable",
+        ],
+    ),
+    (
+        "Illuminate\\Database\\QueryException",
+        &[
+            "Illuminate\\Database\\QueryException",
+            "PDOException",
+            "RuntimeException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+    (
+        "PDOException",
+        &["PDOException", "RuntimeException", "Exception", "Throwable"],
+    ),
+    (
+        "Illuminate\\Validation\\ValidationException",
+        &[
+            "Illuminate\\Validation\\ValidationException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+    (
+        "Illuminate\\Auth\\AuthenticationException",
+        &[
+            "Illuminate\\Auth\\AuthenticationException",
+            "Exception",
+            "Throwable",
+        ],
+    ),
+];
+
+/// The classes whose `catch` takes an error the generated code didn't raise as PHP's (a database
+/// error the runtime doesn't model: PHP's `QueryException`) only to answer `501`: PHP would or
+/// might catch it there, and the generated code can't tell. `Exception` and `Throwable` catch it
+/// as PHP does.
+pub(crate) const FOREIGN_SENSITIVE: &[&str] = &[
+    "Illuminate\\Database\\QueryException",
+    "PDOException",
+    "RuntimeException",
+];
+
+/// A framework class a `catch` may name: its chain (see [`FRAMEWORK_CATCHABLE`]).
+pub fn framework_catchable(class: &str) -> Option<&'static [&'static str]> {
+    FRAMEWORK_CATCHABLE
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(class))
+        .map(|(_, chain)| *chain)
+}
+
 /// An app exception class: its class chain and how its constructor fills it.
 #[derive(Debug, Clone)]
 pub struct AppException {
