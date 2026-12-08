@@ -3280,6 +3280,18 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.RandomHex({})", code(0)));
                 (t, Ty::Str)
             }
+            // Reading an `encrypted` cast: Crypt::decryptString() with the app key (a payload it
+            // can't open fails closed, php/casts.go).
+            ("decrypt", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.Decrypt(r, {})", code(0)));
+                (t, Ty::Str)
+            }
+            ("decrypt_opt", [Ty::Opt(v)]) if **v == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DecryptOpt(r, {})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
             _ => {
                 return unsupported(
                     format!("the PHP runtime operation `{op}` (AppE::Php)"),
@@ -3291,10 +3303,14 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     /// A value converted into a column's type before a write (`AppE::Column`, Cognate's
     /// `column`): 2- and 4-byte integers checked against their range and UUIDs against their
-    /// form (the database's errors in PHP), times without their fraction; a value for a
-    /// nullable column as a pointer.
+    /// form (the database's errors in PHP), times without their fraction; text into an
+    /// `encrypted` cast encrypted (`php.Encrypt`) and into a `hashed` one hashed
+    /// (`php.HashedCast`), as the Rust target writes them; a value for a nullable column as a
+    /// pointer.
     fn column(&mut self, value: &E, col: &ColTy) -> R<(String, Ty)> {
-        if col.encrypted || col.ty == FieldType::PasswordHash {
+        // The `encrypted` cast of another type than text (`encrypted:array`, ...) isn't
+        // rendered: PHP serializes it first.
+        if col.encrypted && col.ty != FieldType::Text {
             return unsupported(
                 "a write to an encrypted or hashed column",
                 format!("{:?}", col.ty),
@@ -3317,6 +3333,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let out = match col.ty {
+                FieldType::Text if col.encrypted => {
+                    self.fallible(format!("php.EncryptOpt(r, {code})"))
+                }
+                FieldType::PasswordHash => self.fallible(format!("php.HashedCastOpt(r, {code})")),
                 FieldType::I32 => self.fallible(format!("php.OptToI32({code})")),
                 FieldType::I16 => self.fallible(format!("php.OptToI16({code})")),
                 FieldType::Uuid => self.fallible(format!("php.OptToUUID({code})")),
@@ -3334,6 +3354,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             );
         }
         let out = match col.ty {
+            FieldType::Text if col.encrypted => self.fallible(format!("php.Encrypt(r, {code})")),
+            FieldType::PasswordHash => self.fallible(format!("php.HashedCast(r, {code})")),
             FieldType::I32 => self.fallible(format!("php.ToI32({code})")),
             FieldType::I16 => self.fallible(format!("php.ToI16({code})")),
             FieldType::Uuid => self.fallible(format!("php.ToUUID({code})")),
