@@ -2463,3 +2463,376 @@ fn find_redirect(sources: &[RedirectSource], uri: &str) -> Option<RedirectSource
         _ => None,
     }
 }
+
+/// PHP tries routes in registration order and the first that matches answers; laravel-rust's
+/// router (matchit) takes a literal segment before a parameter and a parameter before a wildcard,
+/// whatever the order. These tests compare, request by request, what PHP answers (each route's
+/// regex as Symfony compiles it, `connector::compile`) with what the generated app answers (the
+/// registered patterns as matchit picks them, then the generated dispatcher's candidates).
+#[cfg(test)]
+mod php_order_tests {
+    use super::*;
+
+    /// A route of a synthetic app, in PHP's order: methods, PHP URI, `where()`s, middleware.
+    struct R {
+        methods: &'static [&'static str],
+        uri: &'static str,
+        wheres: &'static [(&'static str, &'static str)],
+        middleware: &'static [&'static str],
+    }
+
+    const fn get(uri: &'static str) -> R {
+        R {
+            methods: &["GET", "HEAD"],
+            uri,
+            wheres: &[],
+            middleware: &[],
+        }
+    }
+
+    const fn post(uri: &'static str) -> R {
+        R {
+            methods: &["POST"],
+            uri,
+            wheres: &[],
+            middleware: &[],
+        }
+    }
+
+    fn label(r: &R) -> String {
+        format!("{} {}", r.methods.join("|"), r.uri)
+    }
+
+    fn wheres(r: &R) -> BTreeMap<String, String> {
+        r.wheres
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    }
+
+    /// What answers a request.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    enum Answer {
+        Route(String),
+        NotFound,
+        NotAllowed(Vec<String>),
+        /// 501: a route the generated app doesn't answer here.
+        NotHere,
+    }
+
+    fn allowed(methods: &BTreeSet<String>) -> Answer {
+        Answer::NotAllowed(methods.iter().cloned().collect())
+    }
+
+    /// PHP: the first route, in order, whose regex matches the path and that takes the method;
+    /// else a 405 with every matching route's methods (`RouteCollection::match`'s alternate-verb
+    /// check), else a 404.
+    fn php(routes: &[R], method: &str, path: &str) -> Answer {
+        let mut methods = BTreeSet::new();
+        for r in routes {
+            let compiled = crate::connector::compile(r.uri, None, &wheres(r));
+            assert!(
+                compiled.approx.is_empty(),
+                "{}: {:?}",
+                r.uri,
+                compiled.approx
+            );
+            if !regex::Regex::new(&compiled.regex).unwrap().is_match(path) {
+                continue;
+            }
+            if r.methods.contains(&method) {
+                return Answer::Route(label(r));
+            }
+            methods.extend(r.methods.iter().map(|m| (*m).to_owned()));
+        }
+        if methods.is_empty() {
+            Answer::NotFound
+        } else {
+            allowed(&methods)
+        }
+    }
+
+    fn pending(routes: &[R]) -> Vec<Pending> {
+        routes
+            .iter()
+            .enumerate()
+            .map(|(order, r)| {
+                let rust = PhpUri::parse(r.uri).to_rust(&wheres(r)).unwrap();
+                Pending {
+                    group: 2,
+                    route: ir::Route {
+                        methods: r.methods.iter().map(|m| (*m).to_owned()).collect(),
+                        uri: rust.uri.clone(),
+                        php_uri: r.uri.to_owned(),
+                        domain: None,
+                        name: None,
+                        middleware: r
+                            .middleware
+                            .iter()
+                            .map(|m| MiddlewareRef::Stub((*m).to_owned()))
+                            .collect(),
+                        target: RouteTarget::Handler {
+                            module: "routes".to_owned(),
+                            function: format!("route_{order}"),
+                        },
+                        php_action: label(r),
+                        order: Some(order),
+                    },
+                    rust,
+                    order: Some(order),
+                    unit: format!("route:{}", label(r)),
+                    label: label(r),
+                }
+            })
+            .collect()
+    }
+
+    /// A Laravel Rust pattern's segment.
+    enum Seg<'a> {
+        Text(&'a str),
+        Param { prefix: &'a str, name: &'a str },
+        Rest(&'a str),
+    }
+
+    fn segs(uri: &str) -> Vec<Seg<'_>> {
+        uri.trim_start_matches('/')
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .map(|s| match s.find('{') {
+                None => Seg::Text(s),
+                Some(i) => {
+                    let inner = s[i + 1..].trim_end_matches('}').trim_end_matches('?');
+                    match inner.strip_prefix('*') {
+                        Some(name) => Seg::Rest(name),
+                        None => Seg::Param {
+                            prefix: &s[..i],
+                            name: inner,
+                        },
+                    }
+                }
+            })
+            .collect()
+    }
+
+    /// matchit 0.8's pick among the registered patterns for a path: per segment a literal first,
+    /// then a parameter (the longer static prefix first), then a wildcard, backtracking to a
+    /// skipped one when the rest doesn't match. The pattern and its parameters' values.
+    fn matchit<'a>(uris: &[&'a str], path: &str) -> Option<(&'a str, BTreeMap<String, String>)> {
+        let parts: Vec<&str> = path
+            .trim_start_matches('/')
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .collect();
+        fn walk<'a>(
+            uris: &[(&'a str, Vec<Seg<'a>>)],
+            parts: &[&str],
+            at: usize,
+            params: &mut BTreeMap<String, String>,
+        ) -> Option<&'a str> {
+            let ends: Vec<&&'a str> = uris
+                .iter()
+                .filter(|(_, s)| s.len() == at)
+                .map(|(u, _)| u)
+                .collect();
+            if at == parts.len() {
+                return ends.first().map(|u| **u);
+            }
+            let here = |f: &dyn Fn(&Seg<'a>) -> bool| -> Vec<(&'a str, Vec<Seg<'a>>)> {
+                uris.iter()
+                    .filter(|(_, s)| s.get(at).is_some_and(|x| f(x)))
+                    .map(|(u, _)| (*u, segs(u)))
+                    .collect()
+            };
+            let texts = here(&|s| matches!(s, Seg::Text(t) if *t == parts[at]));
+            if !texts.is_empty()
+                && let Some(u) = walk(&texts, parts, at + 1, params)
+            {
+                return Some(u);
+            }
+            let mut prefixes: Vec<&str> = uris
+                .iter()
+                .filter_map(|(_, s)| match s.get(at) {
+                    Some(Seg::Param { prefix, .. }) => Some(*prefix),
+                    _ => None,
+                })
+                .collect();
+            prefixes.sort_by_key(|p| std::cmp::Reverse(p.len()));
+            prefixes.dedup();
+            for prefix in prefixes {
+                let Some(value) = parts[at].strip_prefix(prefix).filter(|v| !v.is_empty()) else {
+                    continue;
+                };
+                let with = here(&|s| matches!(s, Seg::Param { prefix: p, .. } if *p == prefix));
+                let mut inner = params.clone();
+                if let Some(u) = walk(&with, parts, at + 1, &mut inner) {
+                    if let Some(Seg::Param { name, .. }) = segs(u).get(at) {
+                        inner.insert((*name).to_owned(), value.to_owned());
+                    }
+                    *params = inner;
+                    return Some(u);
+                }
+            }
+            let rest = here(&|s| matches!(s, Seg::Rest(_)));
+            if let Some((u, s)) = rest.first() {
+                if let Some(Seg::Rest(name)) = s.get(at) {
+                    params.insert((*name).to_owned(), parts[at..].join("/"));
+                }
+                return Some(u);
+            }
+            None
+        }
+        let all: Vec<(&'a str, Vec<Seg<'a>>)> = uris.iter().map(|u| (*u, segs(u))).collect();
+        let mut params = BTreeMap::new();
+        walk(&all, &parts, 0, &mut params).map(|u| (u, params))
+    }
+
+    /// The generated app: the pattern matchit picks; a 405 with the pattern's methods when none of
+    /// its routes takes the method; then the route's handler, or its dispatcher's candidates in
+    /// order (method, then each check); the dispatcher's 404 when none matches.
+    fn rust(routes: &[R], method: &str, path: &str) -> Answer {
+        let (registered, dispatchers, _) = dispatch(pending(routes));
+        let mut uris: Vec<&str> = registered.iter().map(|(_, r)| r.uri.as_str()).collect();
+        uris.sort_unstable();
+        uris.dedup();
+        let Some((uri, params)) = matchit(&uris, path) else {
+            return Answer::NotFound;
+        };
+        let on: Vec<&ir::Route> = registered
+            .iter()
+            .map(|(_, r)| r)
+            .filter(|r| r.uri == uri)
+            .collect();
+        let takes = |methods: &[String]| {
+            let set = method_set(methods);
+            set.contains(method)
+        };
+        let Some(route) = on.iter().find(|r| takes(&r.methods)) else {
+            let mut methods = BTreeSet::new();
+            for r in &on {
+                methods.extend(method_set(&r.methods));
+            }
+            return allowed(&methods);
+        };
+        match &route.target {
+            RouteTarget::Handler { .. } => Answer::Route(route.php_action.clone()),
+            RouteTarget::Dispatch { function } => {
+                let d = dispatchers
+                    .iter()
+                    .find(|d| &d.function == function)
+                    .unwrap();
+                for c in &d.candidates {
+                    if d.check_method && !takes(&c.methods) {
+                        continue;
+                    }
+                    let fits = c.checks.iter().all(|(param, re)| {
+                        regex::Regex::new(re)
+                            .unwrap()
+                            .is_match(params.get(param).map_or("", String::as_str))
+                    });
+                    if fits {
+                        return Answer::Route(c.php_route.clone());
+                    }
+                }
+                Answer::NotFound
+            }
+        }
+    }
+
+    fn route(r: &R) -> Answer {
+        Answer::Route(label(r))
+    }
+
+    /// `labels/{label}` before `labels/new`: PHP gives `/labels/new` to the parameter route, and
+    /// `labels/new` is never reached; matchit takes the literal.
+    #[test]
+    fn a_literal_registered_after_a_parameter_is_shadowed_as_in_php() {
+        let routes = [get("labels/{label}"), get("labels/new")];
+        assert_eq!(php(&routes, "GET", "/labels/new"), route(&routes[0]));
+        assert_eq!(rust(&routes, "GET", "/labels/new"), route(&routes[0]));
+        assert_eq!(rust(&routes, "GET", "/labels/7"), route(&routes[0]));
+    }
+
+    /// `shelves/{shelf}/top` before `shelves/archive/{what}`: `/shelves/archive/top` is the first
+    /// route's in PHP, the rest of `shelves/archive/*` the second's.
+    #[test]
+    fn a_partly_shadowed_literal_answers_as_in_php() {
+        let routes = [get("shelves/{shelf}/top"), get("shelves/archive/{what}")];
+        for path in [
+            "/shelves/archive/top",
+            "/shelves/archive/old",
+            "/shelves/9/top",
+        ] {
+            assert_eq!(
+                rust(&routes, "GET", path),
+                php(&routes, "GET", path),
+                "{path}"
+            );
+        }
+    }
+
+    /// The literal route takes another method: PHP answers `GET /labels/new` with the parameter
+    /// route and `POST` with the literal one; another method is a 405 listing both.
+    #[test]
+    fn a_shadowing_route_of_another_method_answers_as_in_php() {
+        let routes = [get("labels/{label}"), post("labels/new")];
+        for (method, path) in [
+            ("GET", "/labels/new"),
+            ("HEAD", "/labels/new"),
+            ("POST", "/labels/new"),
+            ("PUT", "/labels/new"),
+            ("POST", "/labels/7"),
+        ] {
+            assert_eq!(
+                rust(&routes, method, path),
+                php(&routes, method, path),
+                "{method} {path}"
+            );
+        }
+    }
+
+    /// A constraint the literal doesn't meet: no overlap, both routers agree, nothing changes.
+    #[test]
+    fn a_constraint_the_literal_fails_leaves_the_literal_route_alone() {
+        let routes = [
+            R {
+                wheres: &[("label", "[0-9]+")],
+                ..get("labels/{label}")
+            },
+            get("labels/new"),
+        ];
+        for path in ["/labels/new", "/labels/7", "/labels/x"] {
+            assert_eq!(
+                rust(&routes, "GET", path),
+                php(&routes, "GET", path),
+                "{path}"
+            );
+        }
+    }
+
+    /// Two routes PHP orders differently from matchit with different middleware: a dispatcher
+    /// can't run one route's middleware for the other, so both answer 501 (not translated here),
+    /// never the later route's handler for the earlier route's request.
+    #[test]
+    fn a_pair_the_dispatcher_cant_express_answers_501_for_both() {
+        let routes = [
+            R {
+                middleware: &["auth"],
+                ..get("labels/{label}")
+            },
+            get("labels/new"),
+        ];
+        for path in ["/labels/new", "/labels/7"] {
+            assert_eq!(rust(&routes, "GET", path), Answer::NotHere, "{path}");
+        }
+        let routes = [
+            R {
+                wheres: &[("path", ".*")],
+                ..get("files/{path}")
+            },
+            get("files/new"),
+        ];
+        for path in ["/files/new", "/files/a/b"] {
+            assert_eq!(rust(&routes, "GET", path), Answer::NotHere, "{path}");
+        }
+    }
+}
