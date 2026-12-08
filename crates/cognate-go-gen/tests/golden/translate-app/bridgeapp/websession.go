@@ -130,23 +130,27 @@ func sessionConfig(c bridge.SessionConfig) php.SessionConfig {
 	}
 }
 
-// PreventRequestForgery is Laravel 13's Illuminate\Foundation\Http\Middleware\
-// PreventRequestForgery::handle (PreventRequestForgery.php:95-112) against the PHP session's
-// token, in place of Laravel Go's ValidateCSRFToken (go.laravel.com middleware/csrf.go:53-70,
-// in the web group at laravel.go:1013), which checks and sends the Go app's own token. A
-// reading request (php.IsReading), an excepted path (php.InExceptArray), a same-origin
-// browser request (php.ValidOrigin) or a token that matches (php.RequestToken,
-// php.TokensMatch) goes on, and its response gets XSRF-TOKEN (addCookieToResponse, unless the
+// PreventRequestForgery is the PHP app's CSRF middleware as its Laravel major runs it (Laravel
+// 13's Illuminate\Foundation\Http\Middleware\PreventRequestForgery::handle,
+// PreventRequestForgery.php:95-112; Laravel 12's VerifyCsrfToken::handle,
+// VerifyCsrfToken.php:79-95) against the PHP session's token, in place of Laravel Go's
+// ValidateCSRFToken (go.laravel.com middleware/csrf.go:53-70, in the web group at
+// laravel.go:1013), which checks and sends the Go app's own token. A reading request
+// (php.IsReading), an excepted path (php.InExceptArray), on Laravel 13 a same-origin browser
+// request (php.CSRFStepOf), or a token that matches (php.RequestToken, php.TokensMatch) goes on, and its response gets XSRF-TOKEN (addCookieToResponse, unless the
 // app turned the cookie off or checks origins only). Else OriginOnly refuses with 403 and the
 // token check with 419 ("CSRF token mismatch.", Laravel's TokenMismatchException): that answer
 // keeps PHP's session cookie (PhpSession) and carries no XSRF-TOKEN.
 //
 // The fields are the app's configuration as Cognate read it from its code: Except the excluded
 // paths (getExcludedPaths), OriginOnly and AllowSameSite preventRequestForgery()'s arguments;
-// Unread says part of it couldn't be read, and then every request is refused (501) rather
-// than checked another way.
+// OriginCheck says the app's Laravel major takes the origin step (Laravel 13; php-facts records
+// the major, and without it the token decides, as on Laravel 12: php.CSRFStepOf); Unread says
+// part of it couldn't be read, and then every request is refused (501) rather than checked
+// another way.
 type PreventRequestForgery struct {
 	Except        []string
+	OriginCheck   bool
 	OriginOnly    bool
 	AllowSameSite bool
 	Unread        bool
@@ -157,7 +161,11 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 	if m.Unread {
 		return php.NotTranslated()
 	}
-	passes := php.IsReading(r) || php.InExceptArray(r, m.Except) || php.ValidOrigin(r, m.AllowSameSite)
+	step := php.CSRFPass
+	if !php.IsReading(r) && !php.InExceptArray(r, m.Except) {
+		step = php.CSRFStepOf(r.Header.Get("Sec-Fetch-Site"), m.OriginCheck, m.OriginOnly, m.AllowSameSite)
+	}
+	passes := step == php.CSRFPass
 	touched, ok := touchedSession(r)
 	if !ok || touched.Config == nil {
 		// $request->session() without a session store: Laravel's RuntimeException, a 500,
@@ -169,7 +177,7 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 		return web.Fail(php.Thrown("Session store not set on request.", "RuntimeException", "Exception", "Throwable"))
 	}
 	if !passes {
-		if m.OriginOnly {
+		if step == php.CSRFOriginMismatch {
 			return web.Fail(php.HTTP(http.StatusForbidden, "Origin mismatch."))
 		}
 		encrypter, err := crypt.From(r)

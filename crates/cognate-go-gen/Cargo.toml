@@ -15,3 +15,7 @@ categories.workspace = true
 cognate-gen.workspace = true
 # The Go target's own review entries and the review file it rewrites.
 serde_json.workspace = true
+
+[dev-dependencies]
+# A temporary php-facts file per test case (tests/golden.rs).
+tempfile = "3"

@@ -791,10 +791,13 @@ place of laravel-rust's `PreventRequestForgery`, which checks the Rust session's
   response gets PHP's session cookie, an error page included (`next.run` gives the rendered
   error). A session write that gave the session another ID (`regenerate()`, `migrate()`) is
   touched once more for the new token, and its cookie is the one sent.
-- **`php_csrf`**: Laravel 13.45's `PreventRequestForgery::handle` (`:95-112`): a reading method
-  (`GET`, `HEAD`, `OPTIONS`), an excluded path (`Str::is` against the decoded path and the full
-  URL), `Sec-Fetch-Site: same-origin` (or `same-site` with `allowSameSite`), or a token that
-  matches the session's: `_token` from the input (the body, then the query string, after
+- **`php_csrf`**: the app's own Laravel major's CSRF middleware, as php-facts records the
+  installed `laravel/framework` (`generator.laravel`; see below): Laravel 13.45's
+  `PreventRequestForgery::handle` (`:95-112`) or Laravel 12.75's `VerifyCsrfToken::handle`
+  (`VerifyCsrfToken.php:79-95`). A reading method (`GET`, `HEAD`, `OPTIONS`), an excluded path
+  (`Str::is` against the decoded path and the full URL), on Laravel 13 only `Sec-Fetch-Site:
+  same-origin` (or `same-site` with `allowSameSite`; `hasValidOrigin`, `:143-160`), or a token
+  that matches the session's: `_token` from the input (the body, then the query string, after
   TrimStrings and ConvertEmptyStringsToNull), else `X-CSRF-TOKEN`, else `X-XSRF-TOKEN` decrypted
   with its first 41 characters cut unchecked (`CookieValuePrefix::remove`), PHP's truthiness at
   each step, compared in constant time. Otherwise `419 CSRF token mismatch.` (`403 Origin
@@ -825,6 +828,17 @@ code computes, a call inside a condition, a static call in a service provider or
 an app class that overrides a method is never guessed: a `csrf` review entry (`csrf:web`) lists
 what was found, and the generated check answers `501` on the `web` group until the code owner
 writes the configuration literally.
+
+**Which major's rules.** The check is generated from the Laravel major php-facts records, never
+guessed. On Laravel 13 a `POST` whose `Sec-Fetch-Site` says `same-origin` passes without a token;
+Laravel 12's `VerifyCsrfToken` has no such step and answers it `419`. Those two cases (no token, a
+wrong one) are the only ones of the shared table where the majors differ:
+[`php/tests/fixtures/csrf-rules.json`](../php/tests/fixtures/csrf-rules.json), 80 requests,
+written and checked by PHP itself on both majors (the example app's `CsrfRulesTest`, which the
+`bridge` workflow runs on Laravel 12 and 13), and carried by both runtimes' tests. php-facts that
+record no version, or a major the generator has no rules for, get the token only: the check fails
+closed and never takes the origin step. An `originOnly` configuration can't be honoured without
+that step, so there it is unread (a `csrf` review entry, `501`).
 
 **Older php-facts** don't record the excluded middleware. A `withoutMiddleware()` in
 the route files that may name the CSRF middleware is then a `csrf` review entry too, but the check

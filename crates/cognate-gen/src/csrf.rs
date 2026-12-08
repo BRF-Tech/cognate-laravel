@@ -1,8 +1,18 @@
 //! The `web` group's CSRF middleware as the PHP app configures it: read from the app's code
 //! with `file:line` evidence, like the app's global middleware (`routes.rs`, `global_middleware`).
-//! Both targets check a request of the `web` group the way Laravel 13's
-//! `PreventRequestForgery::handle` does (`Foundation/Http/Middleware/PreventRequestForgery.php:95-112`)
-//! with what this module reads into [`ir::CsrfConfig`].
+//! Both targets check a request of the `web` group the way the app's own Laravel major does, with
+//! what this module reads into [`ir::CsrfConfig`]. The major comes from php-facts
+//! (`generator.laravel`, the installed `laravel/framework`), never from a guess:
+//! - Laravel 13: `PreventRequestForgery::handle`
+//!   (`Foundation/Http/Middleware/PreventRequestForgery.php:95-112`): a reading request, an
+//!   excluded path, then the origin step (`hasValidOrigin`, `:143-160`: `Sec-Fetch-Site:
+//!   same-origin` passes, `same-site` with `allowSameSite`, `originOnly` refuses the rest with
+//!   `403`), then the token (`tokensMatch`, `:168-175`);
+//! - Laravel 12: `VerifyCsrfToken::handle` (`Foundation/Http/Middleware/VerifyCsrfToken.php:79-95`):
+//!   a reading request, an excluded path, then the token; no origin step;
+//! - any other major, or none recorded: the token only, as Laravel 12 (fails closed: never the
+//!   origin step). An `originOnly` configuration can't be checked without the origin step, so it
+//!   is unread there (the `web` group answers 501).
 //!
 //! What is read, in the order PHP applies it:
 //! - `bootstrap/app.php`'s `withMiddleware` closures, statement by statement:
@@ -73,11 +83,19 @@ pub fn analyze(facts: &Facts) -> Read {
     };
     r.bootstrap();
     r.elsewhere();
+    let (origin_check, rules) = rules_of(facts);
+    if !origin_check && r.origin_only {
+        r.unread.push(format!(
+            "`originOnly`: Laravel 13's PreventRequestForgery option, and {rules}: the check can't take PHP's origin-only rule without the origin step"
+        ));
+    }
     let mut config = CsrfConfig {
         class: r.class.clone(),
         except: Vec::new(),
         origin_only: r.origin_only,
         allow_same_site: r.allow_same_site,
+        origin_check,
+        rules,
         add_http_cookie: true,
         excluded_routes: Vec::new(),
         evidence: Vec::new(),
@@ -97,6 +115,49 @@ pub fn analyze(facts: &Facts) -> Read {
     config.checked_anyway = r.checked_anyway;
     config.checked_routes = r.checked_routes;
     Read { config, excluded }
+}
+
+/// The installed Laravel's major, from php-facts' `generator.laravel` (`13.45.0`, `v12.75.0`):
+/// `None` when php-facts doesn't record one or it doesn't start with a number.
+pub fn laravel_major(facts: &Facts) -> Option<u64> {
+    let version = facts.laravel_version.as_deref()?;
+    let digits: String = version
+        .trim_start_matches(['v', 'V'])
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    digits.parse().ok()
+}
+
+/// Whether the check takes Laravel 13's origin step, and why: the comment the generated check
+/// carries.
+fn rules_of(facts: &Facts) -> (bool, String) {
+    let version = facts.laravel_version.as_deref().unwrap_or("");
+    match laravel_major(facts) {
+        Some(13) => (
+            true,
+            format!(
+                "php-facts records Laravel {version}: PreventRequestForgery's rules (a `Sec-Fetch-Site` that says same-origin passes before the token, PreventRequestForgery.php:143-160)"
+            ),
+        ),
+        Some(12) => (
+            false,
+            format!(
+                "php-facts records Laravel {version}: VerifyCsrfToken's rules (the token only, VerifyCsrfToken.php:79-95)"
+            ),
+        ),
+        Some(_) => (
+            false,
+            format!(
+                "php-facts records Laravel {version}, a major the generator has no CSRF rules for: the token only (it fails closed)"
+            ),
+        ),
+        None => (
+            false,
+            "php-facts records no Laravel version (`generator.laravel`): the token only (it fails closed)"
+                .to_owned(),
+        ),
+    }
 }
 
 /// The review entry for a configuration the generator couldn't read or prove, when there is one.
@@ -120,7 +181,7 @@ pub fn review(config: &CsrfConfig) -> Option<Review> {
         )
     } else {
         (
-            "The generated app checks the CSRF token as Laravel 13's PreventRequestForgery does, with the excluded paths, `originOnly` and `allowSameSite` read from the code; a value the code computes, a call in a condition or an app class that changes the middleware's methods can't be read, and guessing would let a forged request through or refuse a good one. Until then the `web` group answers 501.".to_owned(),
+            "The generated app checks the CSRF token as the app's Laravel major does (Laravel 13's PreventRequestForgery, Laravel 12's VerifyCsrfToken; the major from php-facts), with the excluded paths, `originOnly` and `allowSameSite` read from the code; a value the code computes, a call in a condition or an app class that changes the middleware's methods can't be read, and guessing would let a forged request through or refuse a good one. Until then the `web` group answers 501.".to_owned(),
             vec![
                 format!("(i) {fix}"),
                 "(ii) forward the routes to the PHP app whole (http_forward)".to_owned(),

@@ -635,6 +635,119 @@ func csrfRequest(method, target, contentType, body string, header map[string]str
 	return web.NewRequest(hr)
 }
 
+// The shared CSRF rules (php/tests/fixtures/csrf-rules.json: PHP's own answers, Laravel 12's
+// VerifyCsrfToken and Laravel 13's PreventRequestForgery): configuration, method,
+// Sec-Fetch-Site ("" not sent), token, then Laravel 12's and Laravel 13's answer ("-" where
+// Laravel 12 has no such configuration). The generator's tests check this copy against the file.
+var csrfRules = []struct{ config, method, site, token, laravel12, laravel13 string }{
+	{"default", "GET", "", "none", "pass", "pass"},
+	{"default", "GET", "same-origin", "none", "pass", "pass"},
+	{"default", "GET", "same-site", "none", "pass", "pass"},
+	{"default", "GET", "cross-site", "none", "pass", "pass"},
+	{"default", "GET", "none", "none", "pass", "pass"},
+	{"default", "POST", "", "none", "419", "419"},
+	{"default", "POST", "", "valid", "pass", "pass"},
+	{"default", "POST", "", "wrong", "419", "419"},
+	{"default", "POST", "same-origin", "none", "419", "pass"},
+	{"default", "POST", "same-origin", "valid", "pass", "pass"},
+	{"default", "POST", "same-origin", "wrong", "419", "pass"},
+	{"default", "POST", "same-site", "none", "419", "419"},
+	{"default", "POST", "same-site", "valid", "pass", "pass"},
+	{"default", "POST", "same-site", "wrong", "419", "419"},
+	{"default", "POST", "cross-site", "none", "419", "419"},
+	{"default", "POST", "cross-site", "valid", "pass", "pass"},
+	{"default", "POST", "cross-site", "wrong", "419", "419"},
+	{"default", "POST", "none", "none", "419", "419"},
+	{"default", "POST", "none", "valid", "pass", "pass"},
+	{"default", "POST", "none", "wrong", "419", "419"},
+	{"allow_same_site", "GET", "", "none", "-", "pass"},
+	{"allow_same_site", "GET", "same-origin", "none", "-", "pass"},
+	{"allow_same_site", "GET", "same-site", "none", "-", "pass"},
+	{"allow_same_site", "GET", "cross-site", "none", "-", "pass"},
+	{"allow_same_site", "GET", "none", "none", "-", "pass"},
+	{"allow_same_site", "POST", "", "none", "-", "419"},
+	{"allow_same_site", "POST", "", "valid", "-", "pass"},
+	{"allow_same_site", "POST", "", "wrong", "-", "419"},
+	{"allow_same_site", "POST", "same-origin", "none", "-", "pass"},
+	{"allow_same_site", "POST", "same-origin", "valid", "-", "pass"},
+	{"allow_same_site", "POST", "same-origin", "wrong", "-", "pass"},
+	{"allow_same_site", "POST", "same-site", "none", "-", "pass"},
+	{"allow_same_site", "POST", "same-site", "valid", "-", "pass"},
+	{"allow_same_site", "POST", "same-site", "wrong", "-", "pass"},
+	{"allow_same_site", "POST", "cross-site", "none", "-", "419"},
+	{"allow_same_site", "POST", "cross-site", "valid", "-", "pass"},
+	{"allow_same_site", "POST", "cross-site", "wrong", "-", "419"},
+	{"allow_same_site", "POST", "none", "none", "-", "419"},
+	{"allow_same_site", "POST", "none", "valid", "-", "pass"},
+	{"allow_same_site", "POST", "none", "wrong", "-", "419"},
+	{"origin_only", "GET", "", "none", "-", "pass"},
+	{"origin_only", "GET", "same-origin", "none", "-", "pass"},
+	{"origin_only", "GET", "same-site", "none", "-", "pass"},
+	{"origin_only", "GET", "cross-site", "none", "-", "pass"},
+	{"origin_only", "GET", "none", "none", "-", "pass"},
+	{"origin_only", "POST", "", "none", "-", "403"},
+	{"origin_only", "POST", "", "valid", "-", "403"},
+	{"origin_only", "POST", "", "wrong", "-", "403"},
+	{"origin_only", "POST", "same-origin", "none", "-", "pass"},
+	{"origin_only", "POST", "same-origin", "valid", "-", "pass"},
+	{"origin_only", "POST", "same-origin", "wrong", "-", "pass"},
+	{"origin_only", "POST", "same-site", "none", "-", "403"},
+	{"origin_only", "POST", "same-site", "valid", "-", "403"},
+	{"origin_only", "POST", "same-site", "wrong", "-", "403"},
+	{"origin_only", "POST", "cross-site", "none", "-", "403"},
+	{"origin_only", "POST", "cross-site", "valid", "-", "403"},
+	{"origin_only", "POST", "cross-site", "wrong", "-", "403"},
+	{"origin_only", "POST", "none", "none", "-", "403"},
+	{"origin_only", "POST", "none", "valid", "-", "403"},
+	{"origin_only", "POST", "none", "wrong", "-", "403"},
+	{"origin_only_allow_same_site", "GET", "", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "GET", "same-origin", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "GET", "same-site", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "GET", "cross-site", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "GET", "none", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "", "none", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "", "valid", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "", "wrong", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "same-origin", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "same-origin", "valid", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "same-origin", "wrong", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "same-site", "none", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "same-site", "valid", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "same-site", "wrong", "-", "pass"},
+	{"origin_only_allow_same_site", "POST", "cross-site", "none", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "cross-site", "valid", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "cross-site", "wrong", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "none", "none", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "none", "valid", "-", "403"},
+	{"origin_only_allow_same_site", "POST", "none", "wrong", "-", "403"},
+}
+
+// The check answers each case of the shared table as the app's own major does: Laravel 13 with
+// the origin step (originCheck), Laravel 12 with the token only.
+func TestTheCSRFCheckAnswersAsEachLaravelMajor(t *testing.T) {
+	for _, c := range csrfRules {
+		for _, m := range []struct {
+			major int
+			want  string
+		}{{12, c.laravel12}, {13, c.laravel13}} {
+			if m.want == "-" {
+				continue
+			}
+			step := CSRFPass
+			if c.method != "GET" {
+				step = CSRFStepOf(c.site, m.major == 13, strings.HasPrefix(c.config, "origin_only"), strings.Contains(c.config, "allow_same_site"))
+			}
+			got := map[CSRFStep]string{CSRFPass: "pass", CSRFOriginMismatch: "403", CSRFToken: "419"}[step]
+			if step == CSRFToken && c.token == "valid" {
+				got = "pass"
+			}
+			if got != m.want {
+				t.Errorf("Laravel %d: %s %s %q token %s = %s; want %s", m.major, c.config, c.method, c.site, c.token, got, m.want)
+			}
+		}
+	}
+}
+
 func TestPreventRequestForgeryLikePHP(t *testing.T) {
 	for method, reading := range map[string]bool{"GET": true, "HEAD": true, "OPTIONS": true, "POST": false, "PUT": false, "DELETE": false} {
 		if got := IsReading(csrfRequest(method, "/", "", "", nil)); got != reading {

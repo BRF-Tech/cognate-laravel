@@ -152,6 +152,9 @@ pub struct Facts {
     pub app_dir: PathBuf,
     pub php_facts_schema: String,
     pub php_facts_generated_at: Option<String>,
+    /// The version of `laravel/framework` the facts were taken with (`generator.laravel`,
+    /// `FactsCommand`'s installed versions); `None` when php-facts doesn't record one.
+    pub laravel_version: Option<String>,
     pub routes: Vec<PhpRoute>,
     pub models: Vec<PhpModel>,
     /// The app's own service providers the PHP app loaded, in registration order
@@ -319,6 +322,7 @@ impl Facts {
             app_dir: app_dir.to_path_buf(),
             php_facts_schema: schema,
             php_facts_generated_at: string(&facts["generated_at"]),
+            laravel_version: string(&facts["generator"]["laravel"]),
             providers: facts["laravel"]["providers"].as_array().map(|a| {
                 a.iter()
                     .filter_map(|v| v.as_str().map(|s| s.trim_start_matches('\\').to_owned()))
