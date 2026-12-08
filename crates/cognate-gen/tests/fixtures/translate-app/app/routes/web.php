@@ -26,3 +26,5 @@ Route::get('/tr/{name}', function (string $name) {
     return __('messages.welcome', ['name' => $name]).' '.trans_choice('messages.items', 2);
 });
 Route::get('/hi/{who}', fn (string $who) => redirect()->route('hello', ['name' => $who.' & co/x']));
+Route::post('/users/{name}', [\App\Http\Controllers\UserController::class, 'store']);
+Route::post('/users/{user}/password/{password}', [\App\Http\Controllers\UserController::class, 'password']);

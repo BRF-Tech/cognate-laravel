@@ -19,6 +19,8 @@
             {"domain": null, "method": "GET|HEAD", "uri": "nested", "name": null, "action": "Closure", "middleware": ["web"], "path": "routes/web.php:22"},
             {"domain": null, "method": "GET|HEAD", "uri": "tr/{name}", "name": null, "action": "Closure", "middleware": ["web"], "path": "routes/web.php:23"},
             {"domain": null, "method": "GET|HEAD", "uri": "hi/{who}", "name": null, "action": "Closure", "middleware": ["web"], "path": "routes/web.php:28"},
+            {"domain": null, "method": "POST", "uri": "users/{name}", "name": null, "action": "App\\Http\\Controllers\\UserController@store", "middleware": ["web"], "path": null},
+            {"domain": null, "method": "POST", "uri": "users/{user}/password/{password}", "name": null, "action": "App\\Http\\Controllers\\UserController@password", "middleware": ["web"], "path": null},
             {"domain": null, "method": "GET|HEAD", "uri": "up", "name": null, "action": "Closure", "middleware": [], "path": "vendor/laravel/framework/src/Illuminate/Foundation/Configuration/ApplicationBuilder.php:221"},
             {"domain": null, "method": "POST", "uri": "livewire-0a1b2c3d/update", "name": "livewire.update", "action": "Livewire\\Mechanisms\\HandleRequests\\HandleRequests@handleUpdate", "middleware": ["web", "Livewire\\Mechanisms\\HandleRequests\\RequireLivewireHeaders"], "path": null},
             {"domain": null, "method": "GET|HEAD", "uri": "livewire-0a1b2c3d/js/{component}.js", "name": null, "action": "Closure", "middleware": [], "path": "vendor/livewire/livewire/src/Features/SupportJsModules/SupportJsModules.php:23"},
@@ -56,6 +58,7 @@
                         {"name": "email", "type": "varchar", "increments": false, "nullable": false, "default": null, "unique": true, "fillable": true, "hidden": false, "appended": null, "cast": null},
                         {"name": "password", "type": "varchar", "increments": false, "nullable": false, "default": null, "unique": false, "fillable": true, "hidden": true, "appended": null, "cast": "hashed"},
                         {"name": "remember_token", "type": "varchar", "increments": false, "nullable": true, "default": null, "unique": false, "fillable": false, "hidden": true, "appended": null, "cast": null},
+                        {"name": "note", "type": "varchar", "increments": false, "nullable": true, "default": null, "unique": false, "fillable": true, "hidden": false, "appended": null, "cast": "encrypted"},
                         {"name": "created_at", "type": "datetime", "increments": false, "nullable": true, "default": null, "unique": false, "fillable": false, "hidden": false, "appended": null, "cast": "datetime"},
                         {"name": "updated_at", "type": "datetime", "increments": false, "nullable": true, "default": null, "unique": false, "fillable": false, "hidden": false, "appended": null, "cast": "datetime"}
                     ],
