@@ -466,12 +466,25 @@ prepareException, so a model that wasn't found is still Eloquent's). The catches
 order, each by `InstanceOf` over the exception's class chain (`templates/php/errors.go:85`); the
 first that matches runs; an error no catch takes, and a catch that ends without leaving, are
 thrown on. `finally` isn't in Cognate's IR (Cognate doesn't translate it), so it can't appear.
+The error goes by the IR's name for it, so `throw $e` of the caught exception returns it as it
+came and Laravel's rendering sees what PHP's does.
 
-Not yet covered by a golden test. The design's condition (each case a golden test with
-PHP-made expectations) is open: the one fixture with a `try` in a handler (events-app) still
-fails closed on an app function that writes a model it is passed and on an exception value built
-from a caught one (`AppE::Exc`). Cognate's services rules translate no `try` (a services method
-with one stays a gap), so `AppS::Try` in the body rules is the only `try` the Go target sees.
+A catch may name the framework classes Cognate's table lists (see `docs/generate.md`,
+"`try`/`catch`"): `php.Caught` gives each its chain (`ModelNotFoundClasses`, `HTTPExceptionClasses`
+and `NotFoundHTTPExceptionClasses`, `QueryException`, `ValidationExceptionClasses`,
+`AuthenticationClasses`). An error the generated code didn't raise as PHP's is `php.Caught`'s
+`Exception` with its `Cause` set, and `php.RaisedAsPHP` is false for it; a catch naming
+`QueryException`, `PDOException` or `RuntimeException` calls that guard before its own test and
+answers `php.NotTranslatedHere` (501), and `catch (Exception)` or `catch (Throwable)` takes it.
+Tests: `templates/php/php_test.go` `TestCaughtTellsTheFrameworkClassesApart` (each class against
+every error that raises one, and the foreign error) and `TestRaisedAsPHPIsTheGeneratedCatchsGuard`
+(the guard itself: a plain Go error, a modelled 22P02 `QueryException`, an app exception). The
+foreign path is tested at that level and in the emitted code (the goldens), not end to end yet.
+
+Golden coverage: granary-app's `TryController` (a catch of PHP's, the framework's and several
+classes in order, a rethrow, a replacement, `abort()` inside the block, a database error).
+Cognate's services rules translate no `try` (a services method with one stays a gap), so
+`AppS::Try` in the body rules is the only `try` the Go target sees.
 
 ### Arrays as values
 
