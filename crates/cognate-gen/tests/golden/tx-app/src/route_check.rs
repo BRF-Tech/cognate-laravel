@@ -355,6 +355,8 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["POST"], "/api/orders/{order}/confirm", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_orders_order_confirm)),
     (&["GET", "HEAD"], "/api/orders/{order}/parent", None, Owner::Route("GET|HEAD api/orders/{order}/parent")),
     (&["POST"], "/api/orders/{order}/parent", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_orders_order_parent)),
+    (&["GET", "HEAD"], "/api/orders/{order}/reload", None, Owner::Route("GET|HEAD api/orders/{order}/reload")),
+    (&["POST"], "/api/orders/{order}/reload", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_orders_order_reload)),
     (&["POST"], "/api/orders/{order}/revise", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_orders_order_revise)),
     (&["POST"], "/api/orders/{order}/ship", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_orders_order_ship)),
 ];

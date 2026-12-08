@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 33,
+    "units": 35,
     "by_status": {
-      "generated": 25,
+      "generated": 27,
       "partial": 8
     },
     "by_kind": {
@@ -41,7 +41,7 @@
         "partial": 1
       },
       "handler": {
-        "generated": 8,
+        "generated": 9,
         "partial": 2
       },
       "job": {
@@ -54,7 +54,7 @@
         "generated": 2
       },
       "route": {
-        "generated": 8,
+        "generated": 9,
         "partial": 2
       },
       "service": {
@@ -63,9 +63,9 @@
     }
   },
   "routes": {
-    "total": 10,
-    "registered": 10,
-    "complete": 8,
+    "total": 11,
+    "registered": 11,
+    "complete": 9,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1
@@ -73,10 +73,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 20,
-    "methods_translated": 16,
-    "expressions_total": 350,
-    "expressions_translated": 296
+    "methods_total": 21,
+    "methods_translated": 17,
+    "expressions_total": 364,
+    "expressions_translated": 310
   },
   "units": [
     {
@@ -166,6 +166,18 @@
         "body": "translated",
         "diff_key": "GET api/orders/{order}/parent",
         "php": "App\\Http\\Controllers\\OrderController@parent"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/orders/{order}/reload",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/OrderController.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/orders/{order}/reload",
+        "php": "App\\Http\\Controllers\\OrderController@reload"
       }
     },
     {
@@ -299,6 +311,17 @@
       "details": {
         "expressions": 6,
         "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@reload",
+      "status": "generated",
+      "file": "src/http/handlers/order_controller.rs",
+      "source": "app/Http/Controllers/OrderController.php:111",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14
       }
     },
     {

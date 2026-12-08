@@ -30,6 +30,10 @@ pub fn routes(route: &mut Router) {
     route.get("/orders/{order}/parent", handlers::order_controller::parent);
     // POST api/orders/{number}/{total}
     route.post("/orders/{order}/parent", handlers::dispatch::dispatch_orders_order_parent);
+    // GET|HEAD api/orders/{order}/reload
+    route.get("/orders/{order}/reload", handlers::order_controller::reload);
+    // POST api/orders/{number}/{total}
+    route.post("/orders/{order}/reload", handlers::dispatch::dispatch_orders_order_reload);
     // POST api/orders/{number}/{total}, api/orders/{order}/revise
     route.post("/orders/{order}/revise", handlers::dispatch::dispatch_orders_order_revise);
     // POST api/orders/{number}/{total}, api/orders/{order}/ship

@@ -232,6 +232,37 @@ func OrderControllerParent(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "exists", Value: exists}, {Key: "totals", Value: totals}, {Key: "first", Value: first.Total}, {Key: "parent", Value: parent.Number}, {Key: "again", Value: again.Number}}, 200)
 }
 
+// OrderControllerReload is PHP's `App\Http\Controllers\OrderController@reload` (app/Http/Controllers/OrderController.php:111).
+//
+// Routes: `GET|HEAD api/orders/{order}/reload`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func OrderControllerReload(r *web.Request, params []string) *web.Response {
+	order_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
+	}
+	_ = order_key
+	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go1
+	_ = order
+	cognate_go2, err := php.Find[models.Order](r, (order).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	copy_ := cognate_go2
+	_ = copy_
+	cognate_go3, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order = cognate_go3
+	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "copy", Value: copy_}}, 200)
+}
+
 // OrderControllerRevise is PHP's `App\Http\Controllers\OrderController@revise` (app/Http/Controllers/OrderController.php:48).
 //
 // Routes: `POST api/orders/{order}/revise`.
