@@ -901,32 +901,78 @@ fn errors_rs(app: &App) -> String {
         s.push_str(ERRORS_PHP_RT);
         s.push_str(&php_classes_fn());
     }
-    match (&app.error_render, &app.error_pages) {
-        (None, None) => {}
-        (render, pages) => {
-            s.push_str("\n/// The error handler's last word (`with_errors` in `src/app.rs`): ");
-            s.push_str(match (render, pages) {
-                (Some(_), Some(_)) => "the app's render callbacks\n/// see the PHP view of the error and answer first; then Laravel's HTML error page, as PHP\n/// renders it.\n",
-                (Some(_), None) => "the app's render callbacks\n/// see the PHP view of the error, and answer instead of Laravel Rust when they answer.\n",
-                _ => "Laravel's HTML error page, as PHP\n/// renders it, for the PHP view of the error.\n",
-            });
-            s.push_str("pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let e = Exception::of(error);\n");
-            if render.is_some() {
-                s.push_str("    if let Some(response) = render(&e, request) {\n        return response;\n    }\n");
-            }
-            if pages.is_some() {
-                s.push_str("    page(&e, response, request)\n}\n\n");
-            } else {
-                s.push_str("    let _ = request;\n    response\n}\n\n");
-            }
-            if let Some(render) = render {
-                s.push_str(&error_callbacks::render(render));
-            }
-            if let Some(pages) = pages {
-                s.push_str(&error_pages(pages));
-            }
-        }
+    if app.error_render.is_none() && app.error_json.is_none() {
+        return s;
     }
+    let render = &app.error_render;
+    let json = &app.error_json;
+    let pages = &app.error_pages;
+    s.push_str(
+        "\n/// The error handler's last word (`with_errors` in `src/app.rs`), in PHP's order:\n",
+    );
+    if render.is_some() {
+        s.push_str(
+            "/// - the app's render callbacks see the PHP view of the error and answer first;\n",
+        );
+    }
+    if json.is_some() {
+        s.push_str(
+            "/// - a request PHP answers with JSON gets the body `prepareJsonResponse` sends;\n",
+        );
+    }
+    if pages.is_some() {
+        s.push_str("/// - any other gets Laravel's HTML error page, as PHP renders it;\n");
+    }
+    s.push_str("/// - else Laravel Rust's response stays.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let e = Exception::of(error);\n");
+    if render.is_some() {
+        s.push_str(
+            "    if let Some(response) = render(&e, request) {\n        return response;\n    }\n",
+        );
+    }
+    if json.is_some() {
+        s.push_str("    if let Some(json) = error_json(&e, &response, request) {\n        return json;\n    }\n");
+    }
+    if pages.is_some() {
+        s.push_str("    page(&e, response, request)\n}\n\n");
+    } else if json.is_some() {
+        s.push_str("    response\n}\n\n");
+    } else {
+        s.push_str("    let _ = request;\n    response\n}\n\n");
+    }
+    if let Some(render) = render {
+        s.push_str(&error_callbacks::render(render));
+    }
+    if let Some(json) = json {
+        s.push_str(&error_json(json));
+    }
+    if let Some(pages) = pages {
+        s.push_str(&error_pages(pages));
+    }
+    s
+}
+
+/// The JSON part of `src/errors.rs`: the classes that render themselves, `should_render_json` and
+/// `error_json` (with the table PHP wrote for it), which the error pages use too.
+fn error_json(json: &ErrorJson) -> String {
+    let mut s = String::from(
+        "\n/// The app's exception classes with their own `render()`: PHP answers what it returns.\nconst RENDERS_ITSELF: &[&str] = &[",
+    );
+    for (i, class) in json.renders_itself.iter().enumerate() {
+        if i > 0 {
+            s.push_str(", ");
+        }
+        s.push_str(&lit(class));
+    }
+    s.push_str("];\n\n");
+    match &json.json_when {
+        Some(callback) => s.push_str(&error_callbacks::should_render_json(callback)),
+        None => s.push_str(
+            "/// `Handler::shouldReturnJson` (Laravel 13.45 `Foundation/Exceptions/Handler.php:925-930`)\n/// without a `shouldRenderJsonWhen` callback: `$request->expectsJson()`.\npub fn should_render_json(_e: &Exception, request: &Request) -> bool {\n    expects_json(request)\n}\n",
+        ),
+    }
+    s.push_str(include_str!(
+        "../../templates/laravel-rust-0.1/error_json.rs"
+    ));
     s
 }
 
@@ -951,20 +997,7 @@ fn error_pages(pages: &ErrorPages) -> String {
             }
         }
     }
-    s.push_str("];\n\n/// The app's exception classes with their own `render()`: PHP answers what it returns.\nconst RENDERS_ITSELF: &[&str] = &[");
-    for (i, class) in pages.renders_itself.iter().enumerate() {
-        if i > 0 {
-            s.push_str(", ");
-        }
-        s.push_str(&lit(class));
-    }
-    s.push_str("];\n\n");
-    match &pages.json_when {
-        Some(callback) => s.push_str(&error_callbacks::should_render_json(callback)),
-        None => s.push_str(
-            "/// `Handler::shouldReturnJson` (Laravel 13.45 `Foundation/Exceptions/Handler.php:925-930`)\n/// without a `shouldRenderJsonWhen` callback: `$request->expectsJson()`.\npub fn should_render_json(_e: &Exception, request: &Request) -> bool {\n    expects_json(request)\n}\n",
-        ),
-    }
+    s.push_str("];\n");
     let locale = if pages.lang {
         "        \"cognate::locale\": crate::lang::locale(request).as_str(),\n"
     } else {
@@ -1029,21 +1062,26 @@ fn app_rs(app: &App) -> String {
             "\n        .with_middleware(|middleware, _| {\n            middleware.append(crate::request_context::scope);\n        })",
         );
     }
-    match (app.error_render.is_some(), app.error_pages.is_some()) {
-        (false, false) => {}
-        (render, pages) => {
-            let what = match (render, pages) {
-                (true, true) => {
-                    "The app's `withExceptions` render callbacks (bootstrap/app.php), then\n        // Laravel's HTML error pages (src/errors.rs)."
-                }
-                (true, false) => "The app's `withExceptions` render callbacks (bootstrap/app.php).",
-                _ => "Laravel's HTML error pages (src/errors.rs).",
-            };
-            let _ = write!(
-                s,
-                "\n        // {what}\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})"
-            );
+    if app.error_render.is_some() || app.error_json.is_some() {
+        let mut parts = Vec::new();
+        if app.error_render.is_some() {
+            parts.push("The app's `withExceptions` render callbacks (bootstrap/app.php)");
         }
+        if app.error_json.is_some() {
+            parts.push(if parts.is_empty() {
+                "The JSON PHP's exception handler sends"
+            } else {
+                "the JSON PHP's exception handler sends"
+            });
+        }
+        if app.error_pages.is_some() {
+            parts.push("Laravel's HTML error pages");
+        }
+        let _ = write!(
+            s,
+            "\n        // {} (src/errors.rs).\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})",
+            parts.join(", then\n        // ")
+        );
     }
     if app.bridge.is_used() {
         s.push_str(

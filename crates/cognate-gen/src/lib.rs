@@ -605,6 +605,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         services: svc.modules,
         error_render: exc.render,
         error_pages: pages.pages,
+        error_json: pages.json,
         php_config: config::php_config(
             &facts,
             &svc.config_keys

@@ -978,7 +978,26 @@ translated by Laravel's and Symfony's rules (the `Accept` header parsed and orde
 `AcceptHeader` does). The `shouldRenderJsonWhen` callback (`fn (Request $request) =>
 $request->is('api/*') || $request->expectsJson()` in Laravel 13's skeleton) is translated by the
 same rules into a tree the target prints as `should_render_json`, which decides between Laravel's HTML error page (below) and
-Laravel Rust's own JSON.
+[the JSON PHP's handler sends](#json-error-bodies).
+
+### JSON error bodies
+
+PHP answers an error on a request that wants JSON (`shouldReturnJson`, above) with
+`prepareJsonResponse` (Laravel 13.45 `Illuminate/Foundation/Exceptions/Handler.php:1120-1128`):
+`convertExceptionToArray` (1136-1147) encoded with `JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES`.
+With `APP_DEBUG` off that is `{"message": ...}`, the message of an HTTP exception (an `abort()`, a
+model that isn't found, the router's 404 and 405) with its status, or "Server Error" with a `500`
+for any other error, indented four spaces, with `/` as it is and characters past ASCII as
+`\uXXXX`. Every generated app's error handler (`respond` in `src/errors.rs`, registered in
+`src/app.rs`) sends those bytes (`error_json`), with the response's status and headers,
+`Content-Type: application/json` and Symfony's `Cache-Control: no-cache, private`. As in PHP,
+it leaves alone a validation error and an unauthenticated request (their own `response()->json()`),
+an exception class with its own `render()`, and what the app's render callbacks answer. With
+`APP_DEBUG` on PHP adds the class, the file, the line and the trace, and the app keeps Laravel
+Rust's JSON. An app whose `withExceptions` changes rendering in a way that isn't translated keeps
+Laravel Rust's JSON too. `php/tests/fixtures/error-json.json` is what PHP sent for each kind of
+error (written and checked on Laravel 13 and 12 by the example app's `ErrorJsonTest`), and both
+runtimes' tests check their bytes against it.
 
 ### HTML error pages
 
@@ -991,7 +1010,7 @@ generated app answers with the same page. The rules, from Laravel 13.45's
   `ValidationException` their own way (a redirect, a `401`); any other error goes on to
   `renderExceptionResponse` (840-845);
 - JSON when `shouldReturnJson` (925-930) says so: the app's `shouldRenderJsonWhen` callback, or
-  `$request->expectsJson()`. Laravel Rust's own JSON stays there;
+  `$request->expectsJson()`. That is [the JSON PHP's handler sends](#json-error-bodies);
 - otherwise `prepareResponse` (952-965): an HTTP exception renders its view whatever `APP_DEBUG`
   says; any other error becomes an `HttpException(500)` when `APP_DEBUG` is off (on, PHP shows its
   debug page, and the app keeps Laravel Rust's);
@@ -1081,6 +1100,11 @@ router's message. Every error page also carries PHP's `Cache-Control: no-cache, 
 responses the page doesn't make (the two `200`s, `/` and `/notes/1`, and the JSON errors) lack
 it, as Laravel Rust's responses do. All of the Rust app's responses, the pages included, carry
 Laravel Rust's `X-Frame-Options` and `X-Content-Type-Options` (see [Served disks](#served-disks)).
+
+Since this measurement, the error handler also sends the JSON PHP's handler sends
+([JSON error bodies](#json-error-bodies)), after asking `should_render_json` for every error: the
+JSON row's bodies are equal byte for byte, and `GET /api/missing` answers JSON, with Laravel Rust's
+router's `Not Found` as its message.
 
 ## Replay: the generated app as a diff candidate
 
@@ -3272,11 +3296,11 @@ differential test covers behaviour, on the same requests.
 - Error responses ([HTML error pages](#html-error-pages)): a status with no `errors::` view
   (`405`, `422`, `501`, ... when the app has no `4xx`/`5xx` view) gets Symfony's
   `HtmlErrorRenderer` page in PHP and Laravel Rust's page in the Rust app; so does an error view
-  PHP fails to render. JSON error bodies are Laravel Rust's own (`{"message": ...}` with its
-  messages; PHP's `prepareJsonResponse`, Handler.php:1120-1147, isn't generated), and a path no
-  route matches is HTML in the Rust app where PHP's `shouldRenderJsonWhen` says JSON. Laravel
-  Rust's own `405` prints `Method Not Allowed` where PHP's router names the method and the route,
-  and its `Allow` is `GET,HEAD` (the error handler never sees it). With `APP_DEBUG` on, a non-HTTP
+  PHP fails to render. The JSON of a validation error and of an unauthenticated request is
+  Laravel Rust's own (serde's, with `/` and characters past ASCII as they are, where PHP's
+  `response()->json()` escapes them). Laravel Rust's own `404` says `Not Found` and its own `405`
+  `Method Not Allowed`, where PHP's router names the route (and the method), and the `405`'s
+  `Allow` is `GET,HEAD` (the error handler never sees it). With `APP_DEBUG` on, a non-HTTP
   error shows each framework's own debug page. Without language files, a `403` message that names
   one of Laravel's own lines (`auth.failed`) prints its key.
 - Routes that share a Laravel Rust pattern but have different middleware: the dispatcher runs

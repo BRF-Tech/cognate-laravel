@@ -1657,6 +1657,108 @@ func TestRaisedAsPHPIsTheGeneratedCatchsGuard(t *testing.T) {
 	}
 }
 
+// php/tests/fixtures/error-json.json, which PHP wrote (the example app's ErrorJsonTest): the
+// bytes Laravel's exception handler sends, with APP_DEBUG off, for an error a JSON request ends
+// with, as (case, the handler's render, status, Content-Type, Cache-Control, body).
+var errorJSONCases = []struct {
+	name, render              string
+	status                    int
+	contentType, cacheControl string
+	body                      string
+}{
+	{"abort 403 with a message", "prepareJsonResponse", 403, "application/json", "no-cache, private", "{\n    \"message\": \"Eri\\u015fim yok: /y\\u00f6netim/ayarlar \\ud83e\\uded6\"\n}"},
+	{"abort 404 without a message", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"\"\n}"},
+	{"abort 418 with quotes and a backslash", "prepareJsonResponse", 418, "application/json", "no-cache, private", "{\n    \"message\": \"\\u00c7ay/kahve \\\"demli\\\" \\\\ \\u2615\"\n}"},
+	{"abort 500 with a message", "prepareJsonResponse", 500, "application/json", "no-cache, private", "{\n    \"message\": \"\\u0130\\u00e7/hata\"\n}"},
+	{"abort 503 with a message", "prepareJsonResponse", 503, "application/json", "no-cache, private", "{\n    \"message\": \"Bak\\u0131m/\\u00e7al\\u0131\\u015fma\"\n}"},
+	{"a model that is not found", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"No query results for model [App\\\\Models\\\\\\u00dcr\\u00fcn] a/\\u00e7\"\n}"},
+	{"the router 404, an encoded path", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"The route error-json/yok/%C3%BC/x could not be found.\"\n}"},
+	{"the router 404, a raw UTF-8 path", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"The route error-json/yok/\\u00fc/x could not be found.\"\n}"},
+	{"the router 405, a raw UTF-8 path", "prepareJsonResponse", 405, "application/json", "no-cache, private", "{\n    \"message\": \"The POST method is not supported for route error-json/\\u00e7ay/1. Supported methods: GET, HEAD.\"\n}"},
+	{"the production 500", "prepareJsonResponse", 500, "application/json", "no-cache, private", "{\n    \"message\": \"Server Error\"\n}"},
+	{"a validation error", "invalidJson", 422, "application/json", "no-cache, private", "{\"message\":\"The ad\\/soyad field is required.\",\"errors\":{\"ad\\/soyad\":[\"The ad\\/soyad field is required.\"]}}"},
+	{"an unauthenticated request", "unauthenticated", 401, "application/json", "no-cache, private", "{\"message\":\"Oturum\\/\\u015f a\\u00e7\\u0131lmad\\u0131\"}"},
+}
+
+func errorJSONCase(t *testing.T, name string) (int, string, string) {
+	t.Helper()
+	for _, c := range errorJSONCases {
+		if c.name == name {
+			return c.status, c.body, c.cacheControl
+		}
+	}
+	t.Fatalf("no case %q", name)
+
+	return 0, "", ""
+}
+
+// Every body prepareJsonResponse sent is what Render sends for an HTTP exception with its message
+// on a JSON request, byte for byte (the indent, `/`, `"`, `\` and characters past ASCII, a
+// surrogate pair's included); the validation error's and the unauthenticated request's,
+// response()->json() without flags, are JSONResponse's.
+func TestErrorJSONBodiesArePHPsBytes(t *testing.T) {
+	for _, c := range errorJSONCases {
+		var decoded map[string]any
+		if err := json.Unmarshal([]byte(c.body), &decoded); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var res *web.Response
+		switch c.render {
+		case "prepareJsonResponse":
+			hr := httptest.NewRequest("GET", "/error-json", nil)
+			hr.Header.Set("Accept", "application/json")
+			res = Render(web.NewRequest(hr), HTTP(c.status, decoded["message"].(string)))
+		case "unauthenticated":
+			res = JSONResponse(Object{{Key: "message", Value: decoded["message"]}}, c.status)
+		case "invalidJson":
+			errs := Object{}
+			for field, messages := range decoded["errors"].(map[string]any) {
+				errs = append(errs, Pair{Key: field, Value: messages})
+			}
+			res = JSONResponse(Object{{Key: "message", Value: decoded["message"]}, {Key: "errors", Value: errs}}, c.status)
+		default:
+			t.Fatalf("%s: render %q", c.name, c.render)
+		}
+		if got := string(res.Body); got != c.body || res.Status != c.status {
+			t.Errorf("%s: %d %q, PHP sends %d %q", c.name, res.Status, got, c.status, c.body)
+		}
+	}
+}
+
+// The errors the generated code raises (abort(), a model that isn't found, any other error)
+// answer PHP's status and bytes through Render on a JSON request.
+func TestTheGeneratedCodesErrorsAnswerPHPsJSON(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+	}{
+		{"abort 403 with a message", HTTP(403, "Erişim yok: /yönetim/ayarlar 🫖")},
+		{"abort 404 without a message", HTTP(404, "")},
+		{"abort 418 with quotes and a backslash", HTTP(418, `Çay/kahve "demli" \ ☕`)},
+		{"abort 500 with a message", HTTP(500, "İç/hata")},
+		{"abort 503 with a message", HTTP(503, "Bakım/çalışma")},
+		{"a model that is not found", ModelNotFound(`App\Models\Ürün`, "a/ç")},
+		{"the production 500", errors.New("gizli/ş")},
+	} {
+		status, body, cacheControl := errorJSONCase(t, c.name)
+		hr := httptest.NewRequest("GET", "/error-json", nil)
+		hr.Header.Set("Accept", "application/json")
+		res := Render(web.NewRequest(hr), c.err)
+		if res == nil {
+			t.Fatalf("%s: no response", c.name)
+		}
+		if got := string(res.Body); got != body || res.Status != status {
+			t.Errorf("%s: %d %q, PHP sends %d %q", c.name, res.Status, got, status, body)
+		}
+		if ct := res.Header.Get("Content-Type"); ct != "application/json" {
+			t.Errorf("%s: Content-Type %q", c.name, ct)
+		}
+		if cc := res.Header.Get("Cache-Control"); cc != cacheControl {
+			t.Errorf("%s: Cache-Control %q, PHP sends %q", c.name, cc, cacheControl)
+		}
+	}
+}
+
 // php/tests/fixtures/model-not-found.json, which PHP wrote (the example app's ModelNotFoundTest):
 // what Eloquent throws when findOrFail($key), firstOrFail() or refresh() finds no row, as (call,
 // model class, the key's PHP type, the key, message).

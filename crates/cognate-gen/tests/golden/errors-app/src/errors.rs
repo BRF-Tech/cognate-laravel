@@ -889,6 +889,27 @@ mod framework_class_tests {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The JSON PHP's exception handler sends
+// ---------------------------------------------------------------------------------------------
+
+/// `Handler::prepareJsonResponse`'s `json_encode` flags (Laravel 13.45
+/// `Foundation/Exceptions/Handler.php:1120-1128`): `JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES`,
+/// a four-space indent, `/` as it is, characters past ASCII as `\uXXXX`.
+pub const ERROR_JSON_FLAGS: i64 = crate::php::JSON_PRETTY_PRINT | crate::php::JSON_UNESCAPED_SLASHES;
+
+/// The status and the body `prepareJsonResponse` sends for the PHP view of an error, with
+/// `APP_DEBUG` off: `convertExceptionToArray` (`:1136-1147`) is `['message' => ...]`, an HTTP
+/// exception's message with its status, else "Server Error" with a `500`.
+pub fn error_json_body(e: &Exception) -> (u16, String) {
+    let (status, message) = match e.status {
+        Some(status) => (status, e.message.as_str()),
+        None => (500, "Server Error"),
+    };
+    let body = crate::php::php_json_encode_flags(&serde_json::json!({ "message": message }), ERROR_JSON_FLAGS);
+    (status, body)
+}
+
 #[cfg(test)]
 mod model_not_found_tests {
     use super::*;
@@ -987,13 +1008,188 @@ mod model_not_found_tests {
     }
 }
 
-/// The error handler's last word (`with_errors` in `src/app.rs`): Laravel's HTML error page, as PHP
-/// renders it, for the PHP view of the error.
+#[cfg(test)]
+mod error_json_tests {
+    use super::*;
+
+    /// php/tests/fixtures/error-json.json, which PHP wrote (the example app's `ErrorJsonTest`):
+    /// what Laravel's exception handler sends, with `APP_DEBUG` off, for an error a JSON request
+    /// ends with, as (case, the handler's render, status, `Content-Type`, `Cache-Control`, body).
+    pub(super) const ERROR_JSON_CASES: &[(&str, &str, u16, &str, &str, &str)] = &[
+        ("abort 403 with a message", "prepareJsonResponse", 403, "application/json", "no-cache, private", "{\n    \"message\": \"Eri\\u015fim yok: /y\\u00f6netim/ayarlar \\ud83e\\uded6\"\n}"),
+        ("abort 404 without a message", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"\"\n}"),
+        ("abort 418 with quotes and a backslash", "prepareJsonResponse", 418, "application/json", "no-cache, private", "{\n    \"message\": \"\\u00c7ay/kahve \\\"demli\\\" \\\\ \\u2615\"\n}"),
+        ("abort 500 with a message", "prepareJsonResponse", 500, "application/json", "no-cache, private", "{\n    \"message\": \"\\u0130\\u00e7/hata\"\n}"),
+        ("abort 503 with a message", "prepareJsonResponse", 503, "application/json", "no-cache, private", "{\n    \"message\": \"Bak\\u0131m/\\u00e7al\\u0131\\u015fma\"\n}"),
+        ("a model that is not found", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"No query results for model [App\\\\Models\\\\\\u00dcr\\u00fcn] a/\\u00e7\"\n}"),
+        ("the router 404, an encoded path", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"The route error-json/yok/%C3%BC/x could not be found.\"\n}"),
+        ("the router 404, a raw UTF-8 path", "prepareJsonResponse", 404, "application/json", "no-cache, private", "{\n    \"message\": \"The route error-json/yok/\\u00fc/x could not be found.\"\n}"),
+        ("the router 405, a raw UTF-8 path", "prepareJsonResponse", 405, "application/json", "no-cache, private", "{\n    \"message\": \"The POST method is not supported for route error-json/\\u00e7ay/1. Supported methods: GET, HEAD.\"\n}"),
+        ("the production 500", "prepareJsonResponse", 500, "application/json", "no-cache, private", "{\n    \"message\": \"Server Error\"\n}"),
+        ("a validation error", "invalidJson", 422, "application/json", "no-cache, private", "{\"message\":\"The ad\\/soyad field is required.\",\"errors\":{\"ad\\/soyad\":[\"The ad\\/soyad field is required.\"]}}"),
+        ("an unauthenticated request", "unauthenticated", 401, "application/json", "no-cache, private", "{\"message\":\"Oturum\\/\\u015f a\\u00e7\\u0131lmad\\u0131\"}"),
+    ];
+
+    fn case(name: &str) -> (u16, &'static str) {
+        let (_, _, status, _, _, body) = ERROR_JSON_CASES
+            .iter()
+            .find(|c| c.0 == name)
+            .unwrap_or_else(|| panic!("no case {name:?}"));
+        (*status, body)
+    }
+
+    /// Every body `prepareJsonResponse` sent is PHP's `json_encode` of `['message' => ...]` with
+    /// its flags, byte for byte: the indent, `/`, `"`, `\` and characters past ASCII (a surrogate
+    /// pair's included).
+    #[test]
+    fn prepare_json_response_bodies_are_phps_bytes() {
+        for &(name, render, _, _, _, body) in ERROR_JSON_CASES {
+            if render != "prepareJsonResponse" {
+                continue;
+            }
+            let message = serde_json::from_str::<serde_json::Value>(body).unwrap()["message"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            // `JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES` (ext/json `php_json.h`: 128 and 64).
+            let encoded = crate::php::php_json_encode_flags(&serde_json::json!({ "message": message }), 128 | 64);
+            assert_eq!(encoded, body, "{name}");
+        }
+    }
+
+    /// The errors the generated code raises (`abort()`, a model that isn't found, any other error)
+    /// answer PHP's status and bytes.
+    #[test]
+    fn the_generated_codes_errors_answer_phps_json() {
+        let raised = [
+            ("abort 403 with a message", Exception::http(403, "Erişim yok: /yönetim/ayarlar 🫖")),
+            ("abort 404 without a message", Exception::http(404, String::new())),
+            ("abort 418 with quotes and a backslash", Exception::http(418, "Çay/kahve \"demli\" \\ ☕")),
+            ("abort 500 with a message", Exception::http(500, "İç/hata")),
+            ("abort 503 with a message", Exception::http(503, "Bakım/çalışma")),
+            (
+                "a model that is not found",
+                Exception::model_not_found("App\\Models\\Ürün", vec!["a/ç".to_owned()]),
+            ),
+            ("the production 500", laravel::Error::msg("gizli/ş")),
+        ];
+        for (name, error) in raised {
+            let (status, body) = case(name);
+            assert_eq!(error_json_body(&Exception::of(&error)), (status, body.to_owned()), "{name}");
+        }
+        assert_eq!(ERROR_JSON_FLAGS, 128 | 64);
+    }
+}
+
+/// The error handler's last word (`with_errors` in `src/app.rs`), in PHP's order:
+/// - a request PHP answers with JSON gets the body `prepareJsonResponse` sends;
+/// - any other gets Laravel's HTML error page, as PHP renders it;
+/// - else Laravel Rust's response stays.
 pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {
     let e = Exception::of(error);
+    if let Some(json) = error_json(&e, &response, request) {
+        return json;
+    }
     page(&e, response, request)
 }
 
+
+/// The app's exception classes with their own `render()`: PHP answers what it returns.
+const RENDERS_ITSELF: &[&str] = &[];
+
+/// `Handler::shouldReturnJson` (Laravel 13.45 `Foundation/Exceptions/Handler.php:925-930`):
+/// the app's `shouldRenderJsonWhen` callback (bootstrap/app.php), translated.
+pub fn should_render_json(e: &Exception, request: &Request) -> bool {
+    let _ = (e, request);
+    request_is(request, &["api/*"]) || expects_json(request)
+}
+
+/// PHP's JSON for an error its handler renders itself (`render`, `:705-733`, then
+/// `renderExceptionResponse`, `:840-845`), when `shouldReturnJson` (`:925-930`) says JSON: not a
+/// validation error or an unauthenticated request (their own `response()->json()`), not an
+/// exception class with its own `render()`, and not with `APP_DEBUG` on (PHP adds the class, the
+/// file, the line and the trace, which aren't reproduced; Laravel Rust's JSON stays). The response
+/// keeps its status and headers (an HTTP exception's, such as a 405's `Allow`); an error Laravel
+/// Rust answers with another status than PHP's keeps Laravel Rust's response.
+fn error_json(e: &Exception, response: &Response, request: &Request) -> Option<Response> {
+    if e.is(VALIDATION_EXCEPTION[0])
+        || e.is(AUTHENTICATION_EXCEPTION[0])
+        || RENDERS_ITSELF.iter().any(|class| e.is(class))
+        || !should_render_json(e, request)
+        || app_debug()
+    {
+        return None;
+    }
+    let (status, body) = error_json_body(e);
+    if response.status().as_u16() != status {
+        return None;
+    }
+    let mut json = Response::new(body).with_status(response.status());
+    for (header, value) in response.headers() {
+        if header != laravel::http::header::CONTENT_TYPE
+            && header != laravel::http::header::CONTENT_LENGTH
+        {
+            json.headers_mut().append(header.clone(), value.clone());
+        }
+    }
+    let headers = json.headers_mut();
+    headers.insert(
+        laravel::http::header::CONTENT_TYPE,
+        laravel::http::HeaderValue::from_static("application/json"),
+    );
+    // What Symfony sends for a response without cache headers (`ResponseHeaderBag`).
+    if !headers.contains_key(laravel::http::header::CACHE_CONTROL) {
+        headers.insert(
+            laravel::http::header::CACHE_CONTROL,
+            laravel::http::HeaderValue::from_static("no-cache, private"),
+        );
+    }
+    Some(json)
+}
+
+#[cfg(test)]
+mod error_json_headers_tests {
+    use super::*;
+
+    /// Errors the generated code raises, answered on a JSON request: PHP's status, body,
+    /// `Content-Type` and `Cache-Control` (php/tests/fixtures/error-json.json), whatever
+    /// Laravel Rust's response had.
+    #[test]
+    fn error_json_answers_phps_headers() {
+        let request = Request::from_http(
+            laravel::axum::http::Request::builder()
+                .uri("/error-json")
+                .header("accept", "application/json")
+                .body(laravel::axum::body::Body::empty())
+                .unwrap(),
+        );
+        let raised = [
+            ("abort 404 without a message", Exception::http(404, String::new())),
+            ("abort 403 with a message", Exception::http(403, "Erişim yok: /yönetim/ayarlar 🫖")),
+            ("the production 500", laravel::Error::msg("gizli/ş")),
+        ];
+        for (name, error) in raised {
+            let &(_, _, status, content_type, cache_control, body) = super::error_json_tests::ERROR_JSON_CASES
+                .iter()
+                .find(|c| c.0 == name)
+                .expect(name);
+            let laravel_rusts = Response::new("{}".to_owned())
+                .with_status(laravel::http::StatusCode::from_u16(status).unwrap());
+            let json = error_json(&Exception::of(&error), &laravel_rusts, &request).expect(name);
+            let header = |h| {
+                json.headers()
+                    .get(h)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned()
+            };
+            assert_eq!(json.status().as_u16(), status, "{name}");
+            assert_eq!(header(laravel::http::header::CONTENT_TYPE), content_type, "{name}");
+            assert_eq!(header(laravel::http::header::CACHE_CONTROL), cache_control, "{name}");
+            let _ = body;
+        }
+    }
+}
 
 /// The `errors::` views PHP looks up (`Handler::getHttpExceptionView`), by name, with the text
 /// Blade prints before and after the converted page; `None`: PHP has the view, but it isn't
@@ -1009,16 +1205,6 @@ const ERROR_VIEWS: &[(&str, Option<(&str, &str)>)] = &[
     ("500", Some(("\n\n", "\n"))),
     ("503", Some(("\n\n", "\n"))),
 ];
-
-/// The app's exception classes with their own `render()`: PHP answers what it returns.
-const RENDERS_ITSELF: &[&str] = &[];
-
-/// `Handler::shouldReturnJson` (Laravel 13.45 `Foundation/Exceptions/Handler.php:925-930`):
-/// the app's `shouldRenderJsonWhen` callback (bootstrap/app.php), translated.
-pub fn should_render_json(e: &Exception, request: &Request) -> bool {
-    let _ = (e, request);
-    request_is(request, &["api/*"]) || expects_json(request)
-}
 
 // ---------------------------------------------------------------------------------------------
 // Laravel's HTML error pages

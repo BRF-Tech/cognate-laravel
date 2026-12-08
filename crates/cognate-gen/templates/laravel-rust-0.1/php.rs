@@ -1196,6 +1196,7 @@ pub const JSON_HEX_AMP: i64 = 2;
 pub const JSON_HEX_APOS: i64 = 4;
 pub const JSON_HEX_QUOT: i64 = 8;
 pub const JSON_UNESCAPED_SLASHES: i64 = 64;
+pub const JSON_PRETTY_PRINT: i64 = 128;
 pub const JSON_UNESCAPED_UNICODE: i64 = 256;
 pub const JSON_PRESERVE_ZERO_FRACTION: i64 = 1024;
 pub const JSON_UNESCAPED_LINE_TERMINATORS: i64 = 2048;
@@ -1212,15 +1213,28 @@ pub const JSON_JS: i64 = JSON_BLADE | JSON_UNESCAPED_UNICODE;
 /// `JSON_UNESCAPED_UNICODE` (U+2028 and U+2029 stay escaped without
 /// `JSON_UNESCAPED_LINE_TERMINATORS`); floats as [`float_repr`] writes them, `.0` added to one
 /// without a `.` under `JSON_PRESERVE_ZERO_FRACTION`. A Rust string is valid UTF-8, so
-/// `JSON_INVALID_UTF8_*` change nothing. Other flags (`JSON_PRETTY_PRINT`, `JSON_FORCE_OBJECT`,
-/// `JSON_NUMERIC_CHECK`) aren't followed: the generator never passes them.
+/// `JSON_INVALID_UTF8_*` change nothing. `JSON_PRETTY_PRINT` puts each element of a non-empty
+/// array or object on its own line, indented four spaces a level, with a space after a key's `:`
+/// (`php_json_pretty_print_char` and `php_json_pretty_print_indent`); an empty one stays `[]` or
+/// `{}`. Other flags (`JSON_FORCE_OBJECT`, `JSON_NUMERIC_CHECK`) aren't followed: the generator
+/// never passes them.
 pub fn php_json_encode_flags(v: &Value, flags: i64) -> String {
     let mut out = String::new();
-    json_encode_value(v, flags, &mut out);
+    json_encode_value(v, flags, 0, &mut out);
     out
 }
 
-fn json_encode_value(v: &Value, flags: i64, out: &mut String) {
+/// Under `JSON_PRETTY_PRINT`, a new line and the indent of `depth` levels.
+fn json_pretty_line(flags: i64, depth: usize, out: &mut String) {
+    if flags & JSON_PRETTY_PRINT != 0 {
+        out.push('\n');
+        for _ in 0..depth {
+            out.push_str("    ");
+        }
+    }
+}
+
+fn json_encode_value(v: &Value, flags: i64, depth: usize, out: &mut String) {
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -1243,7 +1257,11 @@ fn json_encode_value(v: &Value, flags: i64, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
-                json_encode_value(x, flags, out);
+                json_pretty_line(flags, depth + 1, out);
+                json_encode_value(x, flags, depth + 1, out);
+            }
+            if !items.is_empty() {
+                json_pretty_line(flags, depth, out);
             }
             out.push(']');
         }
@@ -1253,9 +1271,16 @@ fn json_encode_value(v: &Value, flags: i64, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
+                json_pretty_line(flags, depth + 1, out);
                 json_encode_text(k, flags, out);
                 out.push(':');
-                json_encode_value(x, flags, out);
+                if flags & JSON_PRETTY_PRINT != 0 {
+                    out.push(' ');
+                }
+                json_encode_value(x, flags, depth + 1, out);
+            }
+            if !map.is_empty() {
+                json_pretty_line(flags, depth, out);
             }
             out.push('}');
         }

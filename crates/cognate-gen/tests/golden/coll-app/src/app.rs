@@ -44,6 +44,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.append(crate::request_context::scope);
         })
+        // The JSON PHP's exception handler sends, then
         // Laravel's HTML error pages (src/errors.rs).
         .with_errors(|errors, _| {
             errors.respond(crate::errors::respond);

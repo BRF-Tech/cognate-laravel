@@ -41,7 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::blade::{self, Converted};
 use crate::exceptions::{JsonWhen, Output as Exceptions};
 use crate::facts::Facts;
-use crate::ir::ErrorPages;
+use crate::ir::{ErrorJson, ErrorPages};
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 use crate::view_files::Views;
 
@@ -111,10 +111,28 @@ pub struct Output {
     /// views extend or include are in it too, under `resources/views/`.
     pub views: Vec<(String, String)>,
     pub unit: Unit,
+    /// `None`: bootstrap/app.php changes how errors render in a way that isn't translated, and
+    /// the app keeps Laravel Rust's own JSON too.
+    pub json: Option<ErrorJson>,
 }
 
-/// Converts the error views PHP would render, by Laravel's rules.
+/// Converts the error views PHP would render, by Laravel's rules, and says how the handler
+/// decides on JSON (which doesn't depend on the views).
 pub fn analyze(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
+    let json = exceptions.pages_blocked.is_empty().then(|| ErrorJson {
+        json_when: match &exceptions.json_when {
+            JsonWhen::Translated(callback) => Some(callback.clone()),
+            _ => None,
+        },
+        renders_itself: renders_itself(facts),
+    });
+    Output {
+        json,
+        ..pages(facts, lang, exceptions)
+    }
+}
+
+fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
     let unit = Unit::new(Kind::ErrorPages, "error_pages", Status::Generated).file("src/errors.rs");
     let blocked = |mut unit: Unit, gaps: Vec<Gap>, why: &str| {
         unit.status = Status::Partial;
@@ -123,6 +141,7 @@ pub fn analyze(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
             pages: None,
             views: Vec::new(),
             unit: unit.reason(format!("Laravel Rust's own error pages are kept: {why}")),
+            json: None,
         }
     };
     if !exceptions.pages_blocked.is_empty() {
@@ -273,20 +292,14 @@ pub fn analyze(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
             views: Vec::new(),
             unit: unit
                 .reason("no error view was converted: Laravel Rust's own error pages are kept"),
+            json: None,
         };
     }
     Output {
-        pages: Some(ErrorPages {
-            views: pages,
-            json_when: match &exceptions.json_when {
-                JsonWhen::Translated(callback) => Some(callback.clone()),
-                _ => None,
-            },
-            renders_itself,
-            lang,
-        }),
+        pages: Some(ErrorPages { views: pages, lang }),
         views,
         unit,
+        json: None,
     }
 }
 

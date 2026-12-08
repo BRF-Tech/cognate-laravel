@@ -1,0 +1,141 @@
+{
+    "format": "cognate.error-json/1",
+    "about": "The bytes Laravel's exception handler sends, with APP_DEBUG off, for an error a JSON request (Accept: application/json) ends with: status, Allow, Content-Type, Cache-Control (Symfony's \"no-cache, private\" for a response without cache headers) and the body. `render` is the handler's path: prepareJsonResponse (every HTTP exception, a model that isn't found after prepareException, the router's 404 and 405, and any other error as \"Server Error\") encodes convertExceptionToArray($e) with JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES (four-space indent, `/` as it is, characters past ASCII as \\uXXXX); invalidJson (a validation error) and unauthenticated use response()->json() without flags (`/` as \\/). Written and checked by examples/medialibrary/php/tests/Feature/ErrorJsonTest.php; the Rust runtime (errors.rs) and the Go runtime (php/php_test.go) carry the same table.",
+    "produced": {
+        "laravel": "13.45.0"
+    },
+    "cases": [
+        {
+            "name": "abort 403 with a message",
+            "method": "GET",
+            "path": "/error-json/abort-403",
+            "render": "prepareJsonResponse",
+            "status": 403,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"Eri\\u015fim yok: /y\\u00f6netim/ayarlar \\ud83e\\uded6\"\n}"
+        },
+        {
+            "name": "abort 404 without a message",
+            "method": "GET",
+            "path": "/error-json/abort-404",
+            "render": "prepareJsonResponse",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"\"\n}"
+        },
+        {
+            "name": "abort 418 with quotes and a backslash",
+            "method": "GET",
+            "path": "/error-json/abort-418",
+            "render": "prepareJsonResponse",
+            "status": 418,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"\\u00c7ay/kahve \\\"demli\\\" \\\\ \\u2615\"\n}"
+        },
+        {
+            "name": "abort 500 with a message",
+            "method": "GET",
+            "path": "/error-json/abort-500",
+            "render": "prepareJsonResponse",
+            "status": 500,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"\\u0130\\u00e7/hata\"\n}"
+        },
+        {
+            "name": "abort 503 with a message",
+            "method": "GET",
+            "path": "/error-json/abort-503",
+            "render": "prepareJsonResponse",
+            "status": 503,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"Bak\\u0131m/\\u00e7al\\u0131\\u015fma\"\n}"
+        },
+        {
+            "name": "a model that is not found",
+            "method": "GET",
+            "path": "/error-json/model",
+            "render": "prepareJsonResponse",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\\\u00dcr\\u00fcn] a/\\u00e7\"\n}"
+        },
+        {
+            "name": "the router 404, an encoded path",
+            "method": "GET",
+            "path": "/error-json/yok/%C3%BC/x",
+            "render": "prepareJsonResponse",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"The route error-json/yok/%C3%BC/x could not be found.\"\n}"
+        },
+        {
+            "name": "the router 404, a raw UTF-8 path",
+            "method": "GET",
+            "path": "/error-json/yok/ü/x",
+            "render": "prepareJsonResponse",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"The route error-json/yok/\\u00fc/x could not be found.\"\n}"
+        },
+        {
+            "name": "the router 405, a raw UTF-8 path",
+            "method": "POST",
+            "path": "/error-json/çay/1",
+            "render": "prepareJsonResponse",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"The POST method is not supported for route error-json/\\u00e7ay/1. Supported methods: GET, HEAD.\"\n}"
+        },
+        {
+            "name": "the production 500",
+            "method": "GET",
+            "path": "/error-json/server",
+            "render": "prepareJsonResponse",
+            "status": 500,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\n    \"message\": \"Server Error\"\n}"
+        },
+        {
+            "name": "a validation error",
+            "method": "POST",
+            "path": "/error-json/validate",
+            "render": "invalidJson",
+            "status": 422,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\"message\":\"The ad\\/soyad field is required.\",\"errors\":{\"ad\\/soyad\":[\"The ad\\/soyad field is required.\"]}}"
+        },
+        {
+            "name": "an unauthenticated request",
+            "method": "GET",
+            "path": "/error-json/guest",
+            "render": "unauthenticated",
+            "status": 401,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "body": "{\"message\":\"Oturum\\/\\u015f a\\u00e7\\u0131lmad\\u0131\"}"
+        }
+    ]
+}

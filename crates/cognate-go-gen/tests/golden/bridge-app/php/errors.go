@@ -290,8 +290,10 @@ var (
 // Render is Laravel's exception handler for the PHP view of an error (Laravel 13.45
 // Foundation/Exceptions/Handler.php: render 705-733, unauthenticated, invalid,
 // renderExceptionResponse 840-845, prepareResponse 952-965), registered as Laravel Go's
-// Errors.Render so every error answers PHP's envelope: JSON through PHP's json_encode, HTML
-// through the converted `errors::` views. APP_DEBUG's detailed pages aren't reproduced.
+// Errors.Render so every error answers PHP's envelope: JSON through PHP's json_encode with the
+// handler's flags (ErrorJSONResponse; JSONResponse for a validation error and an
+// unauthenticated request), HTML through the converted `errors::` views. APP_DEBUG's detailed
+// pages aren't reproduced.
 func Render(r *web.Request, err error) *web.Response {
 	e := Of(r, err)
 	if e.InstanceOf(NotTranslatedClass) {
@@ -325,7 +327,7 @@ func Render(r *web.Request, err error) *web.Response {
 	}
 	var res *web.Response
 	if ShouldRenderJSON(r, e) {
-		res = JSONResponse(Object{{Key: "message", Value: message}}, status)
+		res = ErrorJSONResponse(Object{{Key: "message", Value: message}}, status)
 	} else if page, ok := errorPage(r, e, status); ok {
 		res = page
 	} else {
@@ -365,8 +367,11 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	}
 	// Blade's engine left-trims every view it renders (PhpEngine::evaluatePath).
 	page := strings.TrimLeft(view.Before+html+view.After, PHPWhitespace)
+	res := HTMLResponse(page, status)
+	// Symfony's Cache-Control for a response without cache headers.
+	res.Header.Set("Cache-Control", "no-cache, private")
 
-	return HTMLResponse(page, status), true
+	return res, true
 }
 
 // previousURL is UrlGenerator::previous(): the Referer, else the root.
