@@ -12,6 +12,17 @@ import (
 	"go.laravel.com/web"
 )
 
+// OrderControllerLookup is PHP's `App\Http\Controllers\OrderController@lookup` (app/Http/Controllers/OrderController.php:78).
+//
+// Routes: `GET|HEAD api/orders/lookup`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a query that runs only when optional values are there: Order
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func OrderControllerLookup(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
 // OrderControllerQueue is PHP's `App\Http\Controllers\OrderController@queue` (app/Http/Controllers/OrderController.php:72).
 //
 // Routes: `GET|HEAD api/orders/queue`.
@@ -19,6 +30,15 @@ import (
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerQueue(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "connection", Value: phprt.ToJSON(phprt.Config(phprt.NewRt(r), "queue.default", nil))}}, 200)
+}
+
+// OrderControllerToken is PHP's `App\Http\Controllers\OrderController@token` (app/Http/Controllers/OrderController.php:89).
+//
+// Routes: `GET|HEAD api/orders/token`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func OrderControllerToken(r *web.Request, params []string) *web.Response {
+	return php.JSONResponse(php.Object{{Key: "token", Value: php.BearerToken(r) != nil}}, 200)
 }
 
 // OrderControllerReopen is PHP's `App\Http\Controllers\OrderController@reopen` (app/Http/Controllers/OrderController.php:58).

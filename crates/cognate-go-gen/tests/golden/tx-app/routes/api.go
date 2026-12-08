@@ -12,6 +12,10 @@ import (
 
 // API registers the routes in PHP's `api` group (stateless, under the API prefix).
 func API(route *routing.Router, _ *config.Config) {
+	// GET|HEAD api/orders/lookup (App\Http\Controllers\OrderController@lookup)
+	route.Get("/orders/lookup", php.Params(handlers.OrderControllerLookup))
 	// GET|HEAD api/orders/queue (App\Http\Controllers\OrderController@queue)
 	route.Get("/orders/queue", php.Params(handlers.OrderControllerQueue))
+	// GET|HEAD api/orders/token (App\Http\Controllers\OrderController@token)
+	route.Get("/orders/token", php.Params(handlers.OrderControllerToken))
 }

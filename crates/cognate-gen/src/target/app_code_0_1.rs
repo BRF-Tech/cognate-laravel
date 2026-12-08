@@ -1615,6 +1615,28 @@ mod tests {
         assert!(!code.contains("Exception::http(404"), "{code}");
     }
 
+    /// `count()` behind a guard (a nullable value compared with a NOT NULL column): the match arm
+    /// holds a call, not a parenthesized cast, which `unused_parens` flags there and fails a
+    /// build with warnings denied.
+    #[test]
+    fn a_guarded_count_has_no_parentheses_in_its_match_arm() {
+        let mut q = packets(QEnd::Count, Vec::new(), None);
+        q.filters.push((
+            "id".to_owned(),
+            "eq",
+            id_column(E::Var("cognate_key0".to_owned(), Ty::Int), false),
+        ));
+        q.guards.push((
+            "cognate_key0".to_owned(),
+            E::Var("parent_id".to_owned(), Ty::Opt(Box::new(Ty::Int))),
+            Ty::Int,
+        ));
+        assert_eq!(
+            query(&q),
+            "match parent_id.clone() { Some(cognate_key0) => i64::try_from(Packet::query().filter(Packet::id.eq(cognate_key0)).count().await?).unwrap_or(i64::MAX), None => 0_i64 }"
+        );
+    }
+
     /// `firstOrFail()`, also when a filter's value is null (no row matches it), and `refresh()`:
     /// `ModelNotFoundException` without ids.
     #[test]

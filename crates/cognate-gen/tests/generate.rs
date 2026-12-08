@@ -677,7 +677,7 @@ fn the_sync_fixture_is_translated_in_full() {
         "if cognate_exists_roof {",
         "crate::php::json_identical(&roof.settings, &cognate_was_roof_settings)",
         "Some(cognate_of) => crate::app_code::bed_tallest_seedling(",
-        "(Bed::query().count().await? as i64)",
+        "i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)",
     ] {
         assert!(sync.contains(part), "{part}\n{sync}");
     }
@@ -746,7 +746,10 @@ fn the_console_fixtures_are_translated_in_full() {
         assert!(room.contains(part), "{part}\n{room}");
     }
     let register = file_of(&generated, "src/console/fill_register.rs").expect("a command");
-    for part in ["crate::php::random_pick(&", ".delete().await? as i64"] {
+    for part in [
+        "crate::php::random_pick(&",
+        ".delete().await?).unwrap_or(i64::MAX)",
+    ] {
         assert!(register.contains(part), "{part}\n{register}");
     }
     let functions = file_of(&generated, "src/app_code.rs").expect("the app's functions");
@@ -2608,6 +2611,33 @@ fn find_or_fail_prints_the_key_as_the_app_gave_it() {
         "{handlers}"
     );
     assert!(!handlers.contains("first_or_fail"), "{handlers}");
+}
+
+/// A handler that reads a request header (`$request->header()`) or the bearer token
+/// (`$request->bearerToken()`) takes the request. Without it the generated crate didn't build:
+/// the body reads `request`, which the handler's signature didn't have.
+#[test]
+fn a_handler_that_reads_a_header_or_the_bearer_token_takes_the_request() {
+    let generated = cognate_gen::generate(&options("tx-app")).expect("generate");
+    let handlers = file_of(&generated, "src/http/handlers/order_controller.rs").unwrap();
+    for f in ["lookup", "token"] {
+        let at = handlers
+            .find(&format!("pub async fn {f}("))
+            .unwrap_or_else(|| panic!("{f}: {handlers}"));
+        let signature = &handlers[at..at + handlers[at..].find('{').unwrap()];
+        assert!(
+            signature.contains("request: laravel::http::Request"),
+            "{signature}"
+        );
+    }
+    assert!(
+        handlers.contains("crate::http::middleware::header(&request, \"x-order-number\")"),
+        "{handlers}"
+    );
+    assert!(
+        handlers.contains("crate::http::middleware::bearer_token(&request)"),
+        "{handlers}"
+    );
 }
 
 /// A copy of a fixture app's sources (its `vendor/` left out).

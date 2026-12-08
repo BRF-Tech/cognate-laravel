@@ -107,6 +107,30 @@
         ],
         "path": "app/Http/Controllers/OrderController.php:72",
         "order": 6
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/orders/lookup",
+        "name": null,
+        "action": "App\\Http\\Controllers\\OrderController@lookup",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/OrderController.php:78",
+        "order": 7
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/orders/token",
+        "name": null,
+        "action": "App\\Http\\Controllers\\OrderController@token",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/OrderController.php:89",
+        "order": 8
       }
     ],
     "models": [

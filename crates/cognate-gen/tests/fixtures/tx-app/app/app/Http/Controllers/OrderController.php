@@ -73,4 +73,21 @@ class OrderController
     {
         return response()->json(['connection' => config('queue.default')]);
     }
+
+    /** The orders an `X-Order-Number` header names: how many, their numbers, and the first one's total. */
+    public function lookup(\Illuminate\Http\Request $request): JsonResponse
+    {
+        $number = $request->header('X-Order-Number');
+        $count = Order::where('number', $number)->count();
+        $numbers = Order::where('number', $number)->pluck('number')->all();
+        $order = Order::where('number', $number)->firstOrFail();
+
+        return response()->json(['count' => $count, 'numbers' => $numbers, 'total' => $order->total]);
+    }
+
+    /** Whether the request carries a bearer token. */
+    public function token(\Illuminate\Http\Request $request): JsonResponse
+    {
+        return response()->json(['token' => $request->bearerToken() !== null]);
+    }
 }

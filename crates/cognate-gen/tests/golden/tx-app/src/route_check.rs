@@ -346,7 +346,9 @@ mod cognate_tests {
 
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
+    (&["GET", "HEAD"], "/api/orders/lookup", None, Owner::Route("GET|HEAD api/orders/lookup")),
     (&["GET", "HEAD"], "/api/orders/queue", None, Owner::Route("GET|HEAD api/orders/queue")),
+    (&["GET", "HEAD"], "/api/orders/token", None, Owner::Route("GET|HEAD api/orders/token")),
     (&["POST"], "/api/orders/{number}/reopen", None, Owner::Route("POST api/orders/{number}/reopen")),
     (&["POST"], "/api/orders/{number}/{total}", None, Owner::Route("POST api/orders/{number}/{total}")),
     (&["POST"], "/api/orders/{order}/bill", None, Owner::Route("POST api/orders/{order}/bill")),
