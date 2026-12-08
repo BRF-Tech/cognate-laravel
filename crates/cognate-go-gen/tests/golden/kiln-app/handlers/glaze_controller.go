@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -107,11 +108,40 @@ func GlazeControllerRetire(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/glazes/{code}/rebatch`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Write
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func GlazeControllerRebatch(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	var settings any = php.Object{{Key: "batch", Value: false}}
+	_ = settings
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Glaze]().Where("code", "=", code), "App\\Models\\Glaze")
+	if err != nil {
+		return web.Fail(err)
+	}
+	glaze := cognate_go1
+	_ = glaze
+	cognate_go2, err := php.JSONGet(settings, "batch", true)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3, err := php.BindOptText(cognate_go2)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4 := cognate_go3
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := model.Query[models.Glaze]().Where("id", "=", glaze.ID).Update(r, db.Values{"batch": cognate_go4, "updated_at": cognate_go5})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go6
+	glaze.Batch = cognate_go4
+	glaze.UpdatedAt = php.FromDB(cognate_go5)
+	cognate_go7, err := php.Count(r, model.Query[models.Glaze]().Where("batch", "=", "0"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "zero", Value: cognate_go7}}, 200)
 }
 
 // GlazeControllerRefire is PHP's `App\Http\Controllers\GlazeController@refire` (app/Http/Controllers/GlazeController.php:83).
@@ -119,7 +149,7 @@ func GlazeControllerRebatch(r *web.Request, params []string) *web.Response {
 // Routes: `POST api/glazes/{code}/refire`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Write
+// - the PHP runtime operation `bind_int` (AppE::Php): [Json]
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func GlazeControllerRefire(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

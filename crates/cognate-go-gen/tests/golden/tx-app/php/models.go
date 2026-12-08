@@ -123,6 +123,14 @@ func OptDBTime(t *time.Time) *time.Time {
 	return &out
 }
 
+// Adding is increment()'s value in the row's update: the column plus by (`"column" + ?`, as
+// Laravel's query writes it: the wrapped column and the amount), so a NULL column stays NULL in
+// the database. A decrement adds -by. Both of the Go target's databases (PostgreSQL, SQLite)
+// quote a column with double quotes.
+func Adding[N int16 | int32 | int64](column string, by N) db.Expr {
+	return db.Raw(`"`+column+`" + ?`, by)
+}
+
 // Create is Model::create([...]): Eloquent inserts the columns it was given and the
 // timestamps (stamps, one time for both), and the stored row is read back.
 func Create[T any](ctx context.Context, table string, values db.Values, stamps []string) (T, error) {

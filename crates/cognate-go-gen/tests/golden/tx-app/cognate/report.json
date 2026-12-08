@@ -23,8 +23,8 @@
   "summary": {
     "units": 27,
     "by_status": {
-      "generated": 6,
-      "partial": 21
+      "generated": 7,
+      "partial": 20
     },
     "by_kind": {
       "config": {
@@ -37,7 +37,8 @@
         "generated": 1
       },
       "function": {
-        "partial": 4
+        "generated": 1,
+        "partial": 3
       },
       "handler": {
         "generated": 1,
@@ -188,9 +189,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
           "location": "app/Http/Controllers/OrderController.php:34",
-          "evidence": "invoice_observer_created"
+          "evidence": "AppS::Dispatch"
         }
       ],
       "file": "routes/api.go",
@@ -263,9 +264,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "construct": "laravel-go-0.2: an app-level statement (body_app)",
           "location": "app/Http/Controllers/OrderController.php:34",
-          "evidence": "invoice_observer_created"
+          "evidence": "AppS::Dispatch"
         }
       ],
       "file": "handlers/order_controller.go",
@@ -470,15 +471,8 @@
     {
       "kind": "function",
       "id": "function:App\\Observers\\InvoiceObserver::created",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
-          "location": "app/Observers/InvoiceObserver.php:11",
-          "evidence": "AppS::Write"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Observers/InvoiceObserver.php:11",
       "details": {
         "expressions": 11,
@@ -601,13 +595,13 @@
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: an app-level statement (body_app)",
-      "count": 6,
-      "first": "app/Http/Controllers/OrderController.php:24"
+      "count": 7,
+      "first": "app/Http/Controllers/OrderController.php:34"
     },
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-      "count": 5,
+      "count": 3,
       "first": "app/Http/Controllers/OrderController.php:58"
     },
     {

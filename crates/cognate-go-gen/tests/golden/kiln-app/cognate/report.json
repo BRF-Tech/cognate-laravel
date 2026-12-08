@@ -26,8 +26,8 @@
   "summary": {
     "units": 26,
     "by_status": {
-      "generated": 9,
-      "partial": 17
+      "generated": 11,
+      "partial": 15
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 3,
-        "partial": 8
+        "generated": 4,
+        "partial": 7
       },
       "migration": {
         "generated": 1
@@ -47,8 +47,8 @@
         "generated": 1
       },
       "route": {
-        "generated": 3,
-        "partial": 8
+        "generated": 4,
+        "partial": 7
       }
     }
   },
@@ -228,15 +228,7 @@
     {
       "kind": "route",
       "id": "route:POST api/glazes/{code}/rebatch",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/GlazeController.php:93",
-          "evidence": "AppS::Write"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
         "body": "translated",
@@ -251,9 +243,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.2: the PHP runtime operation `bind_int` (AppE::Php)",
           "location": "app/Http/Controllers/GlazeController.php:83",
-          "evidence": "AppS::Write"
+          "evidence": "[Json]"
         }
       ],
       "file": "routes/api.go",
@@ -384,15 +376,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\GlazeController@rebatch",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/GlazeController.php:93",
-          "evidence": "AppS::Write"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/glaze_controller.go",
       "source": "app/Http/Controllers/GlazeController.php:93",
       "details": {
@@ -407,9 +391,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.2: the PHP runtime operation `bind_int` (AppE::Php)",
           "location": "app/Http/Controllers/GlazeController.php:83",
-          "evidence": "AppS::Write"
+          "evidence": "[Json]"
         }
       ],
       "file": "handlers/glaze_controller.go",
@@ -530,15 +514,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: an app-level statement (body_app)",
-      "count": 4,
-      "first": "app/Http/Controllers/GlazeController.php:93"
-    },
-    {
-      "class": "not_yet",
       "construct": "laravel-go-0.2: a query that runs only when optional values are there",
       "count": 2,
       "first": "app/Http/Controllers/GlazeController.php:73"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: the PHP runtime operation `bind_int` (AppE::Php)",
+      "count": 2,
+      "first": "app/Http/Controllers/GlazeController.php:83"
     },
     {
       "class": "not_yet",

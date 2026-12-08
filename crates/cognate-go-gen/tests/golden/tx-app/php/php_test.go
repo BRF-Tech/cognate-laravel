@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/cookie"
 	"go.laravel.com/crypt"
+	"go.laravel.com/db"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -1720,5 +1721,28 @@ func TestAMissingModelIsPHPsModelNotFoundException(t *testing.T) {
 		if !e.InstanceOf(`Illuminate\Database\Eloquent\ModelNotFoundException`) {
 			t.Errorf("%s(%s %q): %v, want ModelNotFoundException", c.call, c.kind, c.key, e.Classes)
 		}
+	}
+}
+
+// increment() and decrement() of a model write the column plus the amount, as Laravel's query
+// does (`"votes" + ?`; a decrement adds the negated amount), so NULL stays NULL in the database.
+func TestAddingIsTheColumnPlusTheAmount(t *testing.T) {
+	for _, c := range []struct {
+		expr db.Expr
+		by   any
+	}{
+		{Adding("votes", int64(2)), int64(2)},
+		{Adding("stock", int32(-3)), int32(-3)},
+		{Adding("rank", int16(1)), int16(1)},
+	} {
+		if !strings.HasSuffix(c.expr.SQL, `" + ?`) || !strings.HasPrefix(c.expr.SQL, `"`) {
+			t.Errorf("SQL %q, want \"column\" + ?", c.expr.SQL)
+		}
+		if len(c.expr.Args) != 1 || c.expr.Args[0] != c.by {
+			t.Errorf("%q: args %v, want [%v]", c.expr.SQL, c.expr.Args, c.by)
+		}
+	}
+	if got := Adding("votes", int64(1)).SQL; got != `"votes" + ?` {
+		t.Errorf("SQL %q", got)
 	}
 }
