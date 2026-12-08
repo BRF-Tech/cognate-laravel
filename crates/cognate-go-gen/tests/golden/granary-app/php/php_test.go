@@ -1550,3 +1550,82 @@ func TestAFlashReaderIsItsPHPRoute(t *testing.T) {
 		}
 	}
 }
+
+// The framework classes a catch may name (Cognate's exceptions.rs FRAMEWORK_CATCHABLE): what
+// Caught gives for each error that raises one is that class and its parents, PHP's chain, and
+// none of the others. An error the generated code didn't raise as PHP's (a database driver's) is
+// only Exception and Throwable, and RaisedAsPHP (the generated catch's guard) is false for it
+// alone.
+func TestCaughtTellsTheFrameworkClassesApart(t *testing.T) {
+	const (
+		mnf  = `Illuminate\Database\Eloquent\ModelNotFoundException`
+		rnf  = `Illuminate\Database\RecordsNotFoundException`
+		he   = `Symfony\Component\HttpKernel\Exception\HttpException`
+		nfhe = `Symfony\Component\HttpKernel\Exception\NotFoundHttpException`
+		hei  = `Symfony\Component\HttpKernel\Exception\HttpExceptionInterface`
+		qe   = `Illuminate\Database\QueryException`
+		pdo  = "PDOException"
+		ve   = `Illuminate\Validation\ValidationException`
+		ae   = `Illuminate\Auth\AuthenticationException`
+		rt   = "RuntimeException"
+	)
+	every := []string{mnf, rnf, he, nfhe, hei, qe, pdo, ve, ae, rt, "Exception", "Throwable"}
+	cases := []struct {
+		name    string
+		err     error
+		is      []string
+		foreign bool
+	}{
+		{"findOrFail", ModelNotFound(`App\Models\Packet`, int64(9)), []string{mnf, rnf, rt, "Exception", "Throwable"}, false},
+		{"abort(403)", HTTP(http.StatusForbidden, "Too far."), []string{he, hei, rt, "Exception", "Throwable"}, false},
+		{"abort(404)", HTTP(http.StatusNotFound, ""), []string{nfhe, he, hei, rt, "Exception", "Throwable"}, false},
+		{"Laravel Go's 404", &web.Error{Status: http.StatusNotFound}, []string{nfhe, he, hei, rt, "Exception", "Throwable"}, false},
+		{"a database error the runtime models", Thrown(`SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "abc"`, QueryException...), []string{qe, pdo, rt, "Exception", "Throwable"}, false},
+		{"a failed validation", Validation(nil), []string{ve, "Exception", "Throwable"}, false},
+		{"a missing login", Unauthenticated(), []string{ae, "Exception", "Throwable"}, false},
+		{"an error the generated code didn't raise as PHP's", context.DeadlineExceeded, []string{"Exception", "Throwable"}, true},
+	}
+	for _, c := range cases {
+		e := Caught(c.err)
+		for _, class := range every {
+			want := false
+			for _, x := range c.is {
+				want = want || x == class
+			}
+			if got := e.InstanceOf(class); got != want {
+				t.Errorf("%s: instanceof %s = %v, want %v", c.name, class, got, want)
+			}
+		}
+		if RaisedAsPHP(e) == c.foreign {
+			t.Errorf("%s: RaisedAsPHP %v, want %v", c.name, RaisedAsPHP(e), !c.foreign)
+		}
+	}
+	if e := Caught(ModelNotFound(`App\Models\Packet`, int64(9))); e.Message != `No query results for model [App\Models\Packet] 9` {
+		t.Errorf("findOrFail's message %q", e.Message)
+	}
+}
+
+// The guard a generated catch of QueryException, PDOException or RuntimeException runs before its
+// own test: RaisedAsPHP is false for an error the generated code didn't raise as PHP's (the 501),
+// true for a database error the runtime models (the catch takes it as PHP's does) and for an app
+// exception.
+func TestRaisedAsPHPIsTheGeneratedCatchsGuard(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"a plain Go error (a database driver's)", context.DeadlineExceeded, false},
+		{"a database error the runtime models (22P02)", Thrown(`SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "abc"`, QueryException...), true},
+		{"an app exception", Thrown("The packet is gone.", `App\Exceptions\PacketGone`, "RuntimeException", "Exception", "Throwable"), true},
+	}
+	for _, c := range cases {
+		if got := RaisedAsPHP(Caught(c.err)); got != c.want {
+			t.Errorf("%s: RaisedAsPHP = %v, want %v", c.name, got, c.want)
+		}
+	}
+	// The 501 it answers is an error no catch takes.
+	if e := Caught(NotTranslatedHere("a catch of an error the generated code doesn't raise as PHP's")); e.InstanceOf("Throwable") || e.InstanceOf("RuntimeException") {
+		t.Errorf("the 501 is caught as %v", e.Classes)
+	}
+}
