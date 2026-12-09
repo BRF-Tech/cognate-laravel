@@ -12,14 +12,35 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
+    route.domain("{account}.params.test").group(|route| {
+        // GET|HEAD params/host/{id}
+        route.get("/params/host/{id}", handlers::params_controller::host)
+            .middleware(crate::route_check::route_check);
+    });
+
+    // GET|HEAD params/swap/{a}/{b}
+    route.get("/params/swap/{a}/{b}", handlers::params_controller::swap)
+        .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/anchors/{anchor}, route-methods/anchors/{word}
     route.get("/route-methods/anchors/{anchor}", handlers::dispatch::dispatch_route_methods_anchors_anchor)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/badges/{badge?}
+    route.get("/route-methods/badges/{badge?}", handlers::defaults_controller::badge)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/charts/{map?}
+    route.get("/route-methods/charts/{map?}", handlers::defaults_controller::chart)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/docks/{dock}/{berth?}
+    route.get("/route-methods/docks/{dock}/{berth?}", handlers::defaults_controller::dock)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/hooks/{hook}/tie
     route.get("/route-methods/hooks/{hook}/tie", handlers::dispatch::dispatch_route_methods_hooks_hook_tie)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/hooks/{hook}/{knot}
     route.get("/route-methods/hooks/{hook}/{knot}", handlers::dispatch::dispatch_route_methods_hooks_hook_knot)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/kinds/{kind?}
+    route.get("/route-methods/kinds/{kind?}", handlers::defaults_controller::kind)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/kites (name: kites.index)
     route.get("/route-methods/kites", handlers::kite_controller::index)
@@ -45,6 +66,9 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/kites/{kite}/edit (name: kites.edit)
     route.get("/route-methods/kites/{kite}/edit", handlers::kite_controller::edit)
         .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/lanes/{lane?}
+    route.get("/route-methods/lanes/{lane}", handlers::dispatch::dispatch_route_methods_lanes_lane)
+        .middleware(crate::route_check::route_check);
     // POST route-methods/maps/new
     route.post("/route-methods/maps/new", handlers::map_controller::store)
         .middleware(crate::route_check::route_check);
@@ -56,6 +80,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/notes/{note}
     route.get("/route-methods/notes/{*note}", handlers::dispatch::dispatch_route_methods_notes_note)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/pages/{page?}
+    route.get("/route-methods/pages/{page?}", handlers::defaults_controller::page)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/pins/{pin}
     route.get("/route-methods/pins/{pin}", handlers::dispatch::dispatch_route_methods_pins_pin)
@@ -78,6 +105,12 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/reels/{reel}/{step}
     route.get("/route-methods/reels/{reel}/{step}", handlers::reel_controller::step)
         .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/seas/{map?}
+    route.get("/route-methods/seas/{map?}", handlers::defaults_controller::chart)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/shelves/{shelf?}
+    route.get("/route-methods/shelves/{shelf?}", handlers::defaults_controller::shelf)
+        .middleware(crate::route_check::route_check);
     // POST route-methods/spools/new
     route.post("/route-methods/spools/new", handlers::spool_controller::store)
         .middleware(crate::route_check::route_check);
@@ -87,6 +120,9 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/tags/{tag}
     route.get("/route-methods/tags/{tag}", handlers::dispatch::dispatch_route_methods_tags_tag)
         .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/trails/{from?}/{to?}
+    route.get("/route-methods/trails/{from?}/{to?}", handlers::defaults_controller::trail)
+        .middleware(crate::route_check::route_check);
     // DELETE|OPTIONS|PATCH|POST|PUT route-methods/anchors/{anchor}, route-methods/anchors/{word}
     route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/anchors/{anchor}", handlers::dispatch::dispatch_route_methods_anchors_anchor)
         .middleware(crate::route_check::route_check);
@@ -95,6 +131,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::route_check::route_check);
     // DELETE|OPTIONS|PATCH|POST|PUT route-methods/hooks/{hook}/{knot}
     route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/hooks/{hook}/{knot}", handlers::dispatch::dispatch_route_methods_hooks_hook_knot)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/lanes/{lane?}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/lanes/{lane}", handlers::dispatch::dispatch_route_methods_lanes_lane)
         .middleware(crate::route_check::route_check);
     // DELETE|OPTIONS|PATCH|POST|PUT route-methods/notes/{note}
     route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/notes/{*note}", handlers::dispatch::dispatch_route_methods_notes_note)

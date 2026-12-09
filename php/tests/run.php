@@ -214,6 +214,7 @@ if (is_array($facts)) {
         }
     }
     $check(($legacy['wheres']['id'] ?? null) === '[0-9]+' && $ordered === count($facts['laravel']['routes']), 'golden: every route carries its router order, and whereNumber() its constraint');
+    $check(($legacy['defaults'] ?? null) === [['source', 'legacy'], ['id', '0']], "golden: a route's defaults() come in the order the route set them");
     $expandedWeb = $expandedApi = null;
     foreach ($facts['laravel']['routes'] as $route) {
         if (in_array('web', $route['middleware'] ?? [], true)) {

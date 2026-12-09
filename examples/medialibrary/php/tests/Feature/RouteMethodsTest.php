@@ -74,6 +74,7 @@ class RouteMethodsTest extends TestCase
         ['GET', '/route-methods/maps/new'],
         ['POST', '/route-methods/maps/new'],
         ['GET', '/route-methods/maps/x'],
+        ['GET', '/route-methods/maps'],
         // A `\d` constraint: Laravel compiles route regexes with the u modifier, under which PCRE's
         // `\d` takes any Unicode digit (ARABIC-INDIC DIGIT THREE here), not a letter.
         ['GET', '/route-methods/tags/7'],
@@ -94,6 +95,27 @@ class RouteMethodsTest extends TestCase
         ['GET', '/route-methods/anchors/new'],
         // A trailing `$` stripped where text follows the parameter in its segment.
         ['GET', '/route-methods/plies/ab-cd'],
+        // Optional parameters left out: the handler gets the route's default (`defaults()`), or
+        // else nothing for that parameter, and PHP gives it the parameter's own default.
+        ['GET', '/route-methods/kinds'],
+        ['GET', '/route-methods/kinds/x'],
+        ['GET', '/route-methods/pages'],
+        ['GET', '/route-methods/pages/3'],
+        ['GET', '/route-methods/shelves'],
+        ['GET', '/route-methods/shelves/low'],
+        ['GET', '/route-methods/trails'],
+        ['GET', '/route-methods/trails/a'],
+        ['GET', '/route-methods/trails/a/b'],
+        ['GET', '/route-methods/docks/1'],
+        ['GET', '/route-methods/docks/1/2'],
+        ['GET', '/route-methods/lanes'],
+        ['GET', '/route-methods/lanes/5'],
+        ['GET', '/route-methods/lanes/abc'],
+        ['GET', '/route-methods/badges'],
+        ['GET', '/route-methods/badges/x'],
+        ['GET', '/route-methods/charts'],
+        ['GET', '/route-methods/seas'],
+        ['GET', '/route-methods/seas/x'],
     ];
 
     protected function setUp(): void
@@ -120,6 +142,16 @@ class RouteMethodsTest extends TestCase
         Route::get(self::PREFIX.'anchors/{anchor}', $answer)->where('anchor', '^\d+$|^new$');
         Route::get(self::PREFIX.'anchors/{word}', $answer);
         Route::get(self::PREFIX.'plies/{ply}-{fold}', $answer)->where('ply', '[a-z]+$');
+        $defaults = RouteMethodsDefaultsController::class;
+        Route::get(self::PREFIX.'kinds/{kind?}', [$defaults, 'kind']);
+        Route::get(self::PREFIX.'pages/{page?}', [$defaults, 'page']);
+        Route::get(self::PREFIX.'shelves/{shelf?}', [$defaults, 'shelf'])->defaults('shelf', 'top');
+        Route::get(self::PREFIX.'trails/{from?}/{to?}', [$defaults, 'trail']);
+        Route::get(self::PREFIX.'docks/{dock}/{berth?}', [$defaults, 'dock']);
+        Route::get(self::PREFIX.'lanes/{lane?}', [$defaults, 'lane'])->where('lane', '[0-9]+');
+        Route::get(self::PREFIX.'badges/{badge?}', [$defaults, 'badge']);
+        Route::get(self::PREFIX.'charts/{map?}', [$defaults, 'chart']);
+        Route::get(self::PREFIX.'seas/{map?}', [$defaults, 'chart'])->defaults('map', 'sea');
     }
 
     /**
@@ -155,7 +187,7 @@ class RouteMethodsTest extends TestCase
         $routes = [];
         foreach (app('router')->getRoutes()->getRoutes() as $route) {
             if (str_starts_with($route->uri(), self::PREFIX)) {
-                $routes[] = ['methods' => $route->methods(), 'uri' => $route->uri(), 'name' => $route->getName(), 'wheres' => (object) $route->wheres];
+                $routes[] = ['methods' => $route->methods(), 'uri' => $route->uri(), 'name' => $route->getName(), 'wheres' => (object) $route->wheres, 'defaults' => (object) $route->defaults];
             }
         }
         $cases = [];
@@ -166,7 +198,7 @@ class RouteMethodsTest extends TestCase
         if (getenv('COGNATE_ROUTE_METHODS_WRITE') === '1') {
             $table = [
                 'format' => 'cognate.route-methods/1',
-                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. `routes` are registered in this order (the kites routes by Route::resource); each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent). Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
+                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. The kinds, pages, shelves, trails, docks, lanes and badges routes check optional parameters left out: the handler gets the route\'s default (defaults()), or else no value for that parameter, and then the PHP parameter\'s own default. The charts and seas routes share one action, and only seas has a route default. `routes` are registered in this order (the kites routes by Route::resource), with their where() constraints and defaults; each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent), except the routes of RouteMethodsDefaultsController, which answer with the values their handlers get. Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
                 'produced' => ['laravel'.$major => app()->version()],
                 'routes' => $routes,
                 'cases' => $cases,
@@ -197,7 +229,7 @@ class RouteMethodsTest extends TestCase
             $route = null;
         }
         $body = (string) $response->getContent();
-        if ($route !== null && $method !== 'HEAD') {
+        if ($route !== null && $method !== 'HEAD' && $route->getControllerClass() !== RouteMethodsDefaultsController::class) {
             $this->assertSame(self::answerOf($route), $body, "$method $path");
         }
 
@@ -211,6 +243,53 @@ class RouteMethodsTest extends TestCase
             'route' => $route === null ? null : self::idOf($route),
             'body' => $body,
         ];
+    }
+}
+
+/**
+ * The optional parameter routes' controller: each action answers with its route's ID and the
+ * values its parameters get. The routes-app fixture's DefaultsController has the same methods.
+ */
+class RouteMethodsDefaultsController extends Controller
+{
+    public function kind(string $kind = 'all'): string
+    {
+        return 'route GET|HEAD route-methods/kinds/{kind?} kind='.$kind;
+    }
+
+    public function page(int $page = 1): string
+    {
+        return 'route GET|HEAD route-methods/pages/{page?} page='.$page;
+    }
+
+    public function shelf(?string $shelf = null): string
+    {
+        return 'route GET|HEAD route-methods/shelves/{shelf?} shelf='.$shelf;
+    }
+
+    public function trail(?string $from = null, ?string $to = null): string
+    {
+        return 'route GET|HEAD route-methods/trails/{from?}/{to?} from='.$from.' to='.$to;
+    }
+
+    public function dock(string $dock, ?string $berth = null): string
+    {
+        return 'route GET|HEAD route-methods/docks/{dock}/{berth?} dock='.$dock.' berth='.$berth;
+    }
+
+    public function lane(?string $lane = null): string
+    {
+        return 'route GET|HEAD route-methods/lanes/{lane?} lane='.$lane;
+    }
+
+    public function badge(?string $badge = null): string
+    {
+        return 'route GET|HEAD route-methods/badges/{badge?} badge='.($badge ?? 'none');
+    }
+
+    public function chart(?string $map = null): string
+    {
+        return 'map='.$map;
     }
 }
 

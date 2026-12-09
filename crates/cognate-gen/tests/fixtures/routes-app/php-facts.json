@@ -21,6 +21,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/QuillController.php:7",
         "wheres": {},
+        "defaults": [],
         "order": 0
       },
       {
@@ -32,6 +33,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/QuillController.php:12",
         "wheres": {},
+        "defaults": [],
         "order": 1
       },
       {
@@ -43,6 +45,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:7",
         "wheres": {},
+        "defaults": [],
         "order": 2
       },
       {
@@ -54,6 +57,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:12",
         "wheres": {},
+        "defaults": [],
         "order": 3
       },
       {
@@ -65,6 +69,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:17",
         "wheres": {},
+        "defaults": [],
         "order": 4
       },
       {
@@ -76,6 +81,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:22",
         "wheres": {},
+        "defaults": [],
         "order": 5
       },
       {
@@ -87,6 +93,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:27",
         "wheres": {},
+        "defaults": [],
         "order": 6
       },
       {
@@ -98,6 +105,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:32",
         "wheres": {},
+        "defaults": [],
         "order": 7
       },
       {
@@ -109,6 +117,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/KiteController.php:37",
         "wheres": {},
+        "defaults": [],
         "order": 8
       },
       {
@@ -120,6 +129,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/SpoolController.php:7",
         "wheres": {},
+        "defaults": [],
         "order": 9
       },
       {
@@ -133,6 +143,7 @@
         "wheres": {
           "spool": "[0-9]+"
         },
+        "defaults": [],
         "order": 10
       },
       {
@@ -146,6 +157,7 @@
         "wheres": {
           "reel": "[0-9]+"
         },
+        "defaults": [],
         "order": 11
       },
       {
@@ -157,6 +169,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/ReelController.php:12",
         "wheres": {},
+        "defaults": [],
         "order": 12
       },
       {
@@ -170,6 +183,7 @@
         "wheres": {
           "hook": "[0-9]+"
         },
+        "defaults": [],
         "order": 13
       },
       {
@@ -183,6 +197,7 @@
         "wheres": {
           "knot": "[0-9]+"
         },
+        "defaults": [],
         "order": 14
       },
       {
@@ -194,6 +209,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/MapController.php:7",
         "wheres": {},
+        "defaults": [],
         "order": 15
       },
       {
@@ -205,6 +221,7 @@
         "middleware": [],
         "path": "app/Http/Controllers/MapController.php:12",
         "wheres": {},
+        "defaults": [],
         "order": 16
       },
       {
@@ -218,6 +235,7 @@
         "wheres": {
           "tag": "\\d+"
         },
+        "defaults": [],
         "order": 17
       },
       {
@@ -231,6 +249,7 @@
         "wheres": {
           "note": ".*"
         },
+        "defaults": [],
         "order": 18
       },
       {
@@ -244,6 +263,7 @@
         "wheres": {
           "pin": "[0-9]+"
         },
+        "defaults": [],
         "order": 19
       },
       {
@@ -258,6 +278,7 @@
           "pin": "[0-9]+",
           "anchor": "^\\d+$|^new$"
         },
+        "defaults": [],
         "order": 20
       },
       {
@@ -271,6 +292,7 @@
         "wheres": {
           "pin": "[0-9]+"
         },
+        "defaults": [],
         "order": 21
       },
       {
@@ -285,7 +307,173 @@
           "pin": "[0-9]+",
           "ply": "[a-z]+$"
         },
+        "defaults": [],
         "order": 22
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/kinds/{kind?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@kind",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:7",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 23
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/pages/{page?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@page",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:12",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 24
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/shelves/{shelf?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@shelf",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:17",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [
+          [
+            "shelf",
+            "top"
+          ]
+        ],
+        "order": 25
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/trails/{from?}/{to?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@trail",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:22",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 26
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/docks/{dock}/{berth?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@dock",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:27",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 27
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/lanes/{lane?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@lane",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:32",
+        "wheres": {
+          "pin": "[0-9]+",
+          "lane": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 28
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/badges/{badge?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@badge",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:37",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 29
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/charts/{map?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@chart",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:42",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 30
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/seas/{map?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@chart",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:42",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [
+          [
+            "map",
+            "sea"
+          ]
+        ],
+        "order": 31
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "params/swap/{a}/{b}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParamsController@swap",
+        "middleware": [],
+        "path": "app/Http/Controllers/ParamsController.php:8",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 32
+      },
+      {
+        "domain": "{account}.params.test",
+        "method": "GET|HEAD",
+        "uri": "params/host/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParamsController@host",
+        "middleware": [],
+        "path": "app/Http/Controllers/ParamsController.php:13",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 33
       }
     ],
     "models": []

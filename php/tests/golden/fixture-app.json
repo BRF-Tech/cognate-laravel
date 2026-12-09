@@ -1340,6 +1340,7 @@
                 "order": 1,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1363,6 +1364,7 @@
                 "order": 0,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
@@ -1384,6 +1386,16 @@
                 "order": 5,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [
+                    [
+                        "source",
+                        "legacy"
+                    ],
+                    [
+                        "id",
+                        "0"
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1407,6 +1419,7 @@
                 "order": 2,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1431,6 +1444,7 @@
                 "order": 4,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1455,6 +1469,7 @@
                 "order": 3,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1478,6 +1493,7 @@
                 "order": 6,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": []
             },
             {
@@ -1494,6 +1510,7 @@
                 "order": 7,
                 "excluded_middleware": [],
                 "scheme": null,
+                "defaults": [],
                 "middleware_expanded": []
             }
         ],

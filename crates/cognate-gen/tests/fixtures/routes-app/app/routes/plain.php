@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\AnchorController;
+use App\Http\Controllers\DefaultsController;
 use App\Http\Controllers\HookController;
 use App\Http\Controllers\KiteController;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\NoteController;
+use App\Http\Controllers\ParamsController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\PlyController;
 use App\Http\Controllers\QuillController;
@@ -32,3 +34,16 @@ Route::get('route-methods/pins/{pin}', [PinController::class, 'show']);
 Route::get('route-methods/anchors/{anchor}', [AnchorController::class, 'show'])->where('anchor', '^\d+$|^new$');
 Route::get('route-methods/anchors/{word}', [AnchorController::class, 'word']);
 Route::get('route-methods/plies/{ply}-{fold}', [PlyController::class, 'show'])->where('ply', '[a-z]+$');
+Route::get('route-methods/kinds/{kind?}', [DefaultsController::class, 'kind']);
+Route::get('route-methods/pages/{page?}', [DefaultsController::class, 'page']);
+Route::get('route-methods/shelves/{shelf?}', [DefaultsController::class, 'shelf'])->defaults('shelf', 'top');
+Route::get('route-methods/trails/{from?}/{to?}', [DefaultsController::class, 'trail']);
+Route::get('route-methods/docks/{dock}/{berth?}', [DefaultsController::class, 'dock']);
+Route::get('route-methods/lanes/{lane?}', [DefaultsController::class, 'lane'])->where('lane', '[0-9]+');
+Route::get('route-methods/badges/{badge?}', [DefaultsController::class, 'badge']);
+Route::get('route-methods/charts/{map?}', [DefaultsController::class, 'chart']);
+Route::get('route-methods/seas/{map?}', [DefaultsController::class, 'chart'])->defaults('map', 'sea');
+
+// Outside the table: handlers whose parameters PHP passes by position, not by name.
+Route::get('params/swap/{a}/{b}', [ParamsController::class, 'swap']);
+Route::domain('{account}.params.test')->get('params/host/{id}', [ParamsController::class, 'host']);

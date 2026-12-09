@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 49,
+    "units": 70,
     "by_status": {
-      "generated": 46,
+      "generated": 67,
       "partial": 3
     },
     "by_kind": {
@@ -34,30 +34,30 @@
         "generated": 1
       },
       "handler": {
-        "generated": 23
+        "generated": 33
       },
       "migration": {
         "generated": 1
       },
       "route": {
-        "generated": 21,
+        "generated": 32,
         "partial": 2
       }
     }
   },
   "routes": {
-    "total": 23,
-    "registered": 23,
-    "complete": 23,
+    "total": 34,
+    "registered": 34,
+    "complete": 34,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 23,
-    "methods_translated": 23,
-    "expressions_total": 69,
-    "expressions_translated": 69
+    "methods_total": 33,
+    "methods_translated": 33,
+    "expressions_total": 113,
+    "expressions_translated": 113
   },
   "units": [
     {
@@ -80,6 +80,30 @@
         "body": "translated",
         "diff_key": "DELETE route-methods/kites/{kite}",
         "php": "App\\Http\\Controllers\\KiteController@destroy"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD params/host/{id}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/ParamsController.php:13",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET params/host/{id}",
+        "php": "App\\Http\\Controllers\\ParamsController@host"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD params/swap/{a}/{b}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/ParamsController.php:8",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET params/swap/{a}/{b}",
+        "php": "App\\Http\\Controllers\\ParamsController@swap"
       }
     },
     {
@@ -123,6 +147,42 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD route-methods/badges/{badge?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:37",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/badges/{badge?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@badge"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/charts/{map?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:42",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/charts/{map?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@chart"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/docks/{dock}/{berth?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/docks/{dock}/{berth?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@dock"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD route-methods/hooks/{hook}/tie",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -145,6 +205,18 @@
         "diff_key": "GET route-methods/hooks/{hook}/{knot}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\HookController@knot"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/kinds/{kind?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/kinds/{kind?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@kind"
       }
     },
     {
@@ -197,6 +269,19 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD route-methods/lanes/{lane?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:32",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/lanes/{lane?}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\DefaultsController@lane"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD route-methods/maps/{map?}",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -218,6 +303,18 @@
         "diff_key": "GET route-methods/notes/{note}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\NoteController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/pages/{page?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/pages/{page?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@page"
       }
     },
     {
@@ -285,6 +382,30 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD route-methods/seas/{map?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:42",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/seas/{map?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@chart"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/shelves/{shelf?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/shelves/{shelf?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@shelf"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD route-methods/spools/{spool}",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -307,6 +428,18 @@
         "diff_key": "GET route-methods/tags/{tag}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\TagController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/trails/{from?}/{to?}",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:22",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/trails/{from?}/{to?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@trail"
       }
     },
     {
@@ -389,6 +522,94 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@badge",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:37",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@chart",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:42",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@dock",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:27",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@kind",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@lane",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:32",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@page",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:12",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@shelf",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:17",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@trail",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:22",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
       }
     },
     {
@@ -521,6 +742,28 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParamsController@host",
+      "status": "generated",
+      "file": "src/http/handlers/params_controller.rs",
+      "source": "app/Http/Controllers/ParamsController.php:13",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ParamsController@swap",
+      "status": "generated",
+      "file": "src/http/handlers/params_controller.rs",
+      "source": "app/Http/Controllers/ParamsController.php:8",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
       }
     },
     {
