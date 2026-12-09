@@ -254,6 +254,10 @@ func Of(r *web.Request, err error) *Exception {
 				return slices.Index(verbs, a) - slices.Index(verbs, b)
 			})
 			message := fmt.Sprintf("The %s method is not supported for route %s. Supported methods: %s.", r.Method, Path(r), strings.Join(allowed, ", "))
+			// Laravel Go renders a 405 without an errors:: view itself, with the error's headers.
+			if e.Header != nil {
+				e.Header.Set("Allow", strings.Join(allowed, ", "))
+			}
 			return &Exception{Classes: MethodNotAllowedClasses, Message: message, Status: http.StatusMethodNotAllowed, Header: http.Header{"Allow": {strings.Join(allowed, ", ")}}}
 		}
 		if e.Status >= 400 && e.Status < 600 {
@@ -277,6 +281,9 @@ type ErrorView struct {
 var (
 	// ErrorViews are the converted `errors::` views by name (`404`, `4xx`, ...).
 	ErrorViews = map[string]ErrorView{}
+	// RefusedViews are the `errors::` views whose page depends on the app's Laravel major, which
+	// the generator has no copy of (the report's error_pages unit): they answer 501.
+	RefusedViews []string
 	// RendersItself lists the app's exception classes with their own render().
 	RendersItself []string
 	// LoginURL is the path of the app's `login` route; empty when it has none, and PHP's
@@ -302,6 +309,8 @@ func Render(r *web.Request, err error) *web.Response {
 		e = &Exception{Classes: []string{NotTranslatedClass}, Message: "Not Implemented", Status: http.StatusNotImplemented}
 	} else if RenderCallback != nil {
 		if res := RenderCallback(r, e); res != nil {
+			renderedAs(r, err, false)
+
 			return res
 		}
 	}
@@ -328,9 +337,14 @@ func Render(r *web.Request, err error) *web.Response {
 	var res *web.Response
 	if ShouldRenderJSON(r, e) {
 		res = ErrorJSONResponse(Object{{Key: "message", Value: message}}, status)
+		renderedAs(r, err, false)
 	} else if page, ok := errorPage(r, e, status); ok {
 		res = page
+		renderedAs(r, err, true)
 	} else {
+		// Laravel Go's own page, where PHP renders Symfony's: a page too.
+		renderedAs(r, err, true)
+
 		return nil
 	}
 	for name, values := range e.Header {
@@ -342,6 +356,26 @@ func Render(r *web.Request, err error) *web.Response {
 	return res
 }
 
+// renderedAs records how PHP's handler renders err, for the route claim's cache headers
+// (routeCacheHeaders): a page (prepareResponse, whose toIlluminateResponse makes the page's
+// computed Cache-Control its own), or else, for a router miss, a response nothing prepares: PHP's
+// router throws it before any route runs (Router::dispatchToRoute calls findRoute before
+// runRoute, whose prepareResponse prepares a route's response), so the JSON prepareJsonResponse
+// sends and a render callback's response go out without HTTP/1.0's Pragma and Expires.
+func renderedAs(r *web.Request, err error, page bool) {
+	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
+		h.page, h.unprepared = page, routerMiss(err) && !page
+	}
+}
+
+// routerMiss is an error PHP's router throws itself: Laravel Go's router's (or a Match's) 404 or
+// 405, which Of gives PHP's NotFoundHttpException or MethodNotAllowedHttpException.
+func routerMiss(err error) bool {
+	e, ok := errors.AsType[*web.Error](err)
+
+	return ok && e.Err == nil && (e.Status == http.StatusNotFound || e.Status == http.StatusMethodNotAllowed)
+}
+
 // errorPage renders getHttpExceptionView: `errors::<status>`, else `errors::<d>xx`.
 func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	for _, class := range RendersItself {
@@ -351,11 +385,16 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	}
 	name := fmt.Sprint(status)
 	view, ok := ErrorViews[name]
-	if !ok {
+	if !ok && !slices.Contains(RefusedViews, name) {
 		name = fmt.Sprintf("%dxx", status/100)
-		if view, ok = ErrorViews[name]; !ok {
-			return nil, false
-		}
+		view, ok = ErrorViews[name]
+	}
+	if slices.Contains(RefusedViews, name) {
+		// Not translated here: the app's Laravel major decides PHP's page.
+		return HTMLResponse("", http.StatusNotImplemented), true
+	}
+	if !ok {
+		return nil, false
 	}
 	data := Object{
 		{Key: "errors", Value: Object{}},
@@ -367,7 +406,7 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	}
 	// Blade's engine left-trims every view it renders (PhpEngine::evaluatePath).
 	page := strings.TrimLeft(view.Before+html+view.After, PHPWhitespace)
-	// Its cache headers come from RouteClaim (PrepareCacheHeaders).
+	// Its cache headers come from RouteClaim (PageCacheControl, PrepareCacheHeaders).
 	return HTMLResponse(page, status), true
 }
 

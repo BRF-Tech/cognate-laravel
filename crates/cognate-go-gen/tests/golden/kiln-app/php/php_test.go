@@ -1667,45 +1667,48 @@ var cacheControlCases = []struct {
 	protocol  string
 	https     bool
 	userAgent string
+	errorPage bool
 	status    int
 	cache     string
 	pragma    string
 	expires   string
 }{
-	{"a page", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"JSON", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"a redirect", [][2]string{}, "HTTP/1.1", false, "", 302, "no-cache, private", "", ""},
-	{"no content", [][2]string{}, "HTTP/1.1", false, "", 204, "no-cache, private", "", ""},
-	{"a HEAD request", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"a validation error", [][2]string{}, "HTTP/1.1", false, "", 422, "no-cache, private", "", ""},
-	{"an unauthenticated request", [][2]string{}, "HTTP/1.1", false, "", 401, "no-cache, private", "", ""},
-	{"abort(404), HTML", [][2]string{}, "HTTP/1.1", false, "", 404, "no-cache, private", "", ""},
-	{"own Cache-Control 0", [][2]string{{"Cache-Control", "public, max-age=60"}}, "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""},
-	{"own Cache-Control 1", [][2]string{{"Cache-Control", "max-age=60"}}, "HTTP/1.1", false, "", 200, "max-age=60, private", "", ""},
-	{"own Cache-Control 2", [][2]string{{"Cache-Control", "s-maxage=60"}}, "HTTP/1.1", false, "", 200, "s-maxage=60", "", ""},
-	{"own Cache-Control 3", [][2]string{{"Cache-Control", "no-store"}}, "HTTP/1.1", false, "", 200, "no-store, private", "", ""},
-	{"own Cache-Control 4", [][2]string{{"Cache-Control", "private"}}, "HTTP/1.1", false, "", 200, "private", "", ""},
-	{"own Cache-Control 5", [][2]string{{"Cache-Control", "no-cache"}}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"own Cache-Control 6", [][2]string{{"Cache-Control", "public"}}, "HTTP/1.1", false, "", 200, "public", "", ""},
-	{"own Cache-Control 7", [][2]string{{"Cache-Control", "MAX-AGE=60, Public"}}, "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""},
-	{"own Cache-Control 8", [][2]string{{"Cache-Control", "must-revalidate, max-age=0"}}, "HTTP/1.1", false, "", 200, "max-age=0, must-revalidate, private", "", ""},
-	{"own Cache-Control 9", [][2]string{{"Cache-Control", "max-age=60, s-maxage=120"}}, "HTTP/1.1", false, "", 200, "max-age=60, s-maxage=120", "", ""},
-	{"own Cache-Control 10", [][2]string{{"Cache-Control", "no-cache=\"Set-Cookie\", max-age=0"}}, "HTTP/1.1", false, "", 200, "max-age=0, no-cache=Set-Cookie, private", "", ""},
-	{"own Cache-Control 11", [][2]string{{"Cache-Control", "  max-age = 60 ,  no-transform  "}}, "HTTP/1.1", false, "", 200, "max-age=60, no-transform, private", "", ""},
-	{"own Cache-Control 12", [][2]string{{"Cache-Control", "max-age=60, max-age=120"}}, "HTTP/1.1", false, "", 200, "max-age=120, private", "", ""},
-	{"own Cache-Control 13", [][2]string{{"Cache-Control", ""}}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"Expires", [][2]string{{"Expires", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", 200, "private, must-revalidate", "", "Thu, 01 Jan 2099 00:00:00 GMT"},
-	{"Last-Modified", [][2]string{{"Last-Modified", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", 200, "private, must-revalidate", "", ""},
-	{"ETag", [][2]string{{"ETag", "\"v1\""}}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"max-age and Expires", [][2]string{{"Cache-Control", "max-age=60"}, {"Expires", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", 200, "max-age=60, private", "", "Thu, 01 Jan 2099 00:00:00 GMT"},
-	{"a cookie", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"the session cookie", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
-	{"HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", 200, "private, must-revalidate", "no-cache", "-1"},
-	{"HTTP/1.0 with own max-age", [][2]string{{"Cache-Control", "max-age=60"}}, "HTTP/1.0", false, "", 200, "max-age=60, private", "", ""},
-	{"HTTP/1.0 with own no-cache", [][2]string{{"Cache-Control", "no-cache"}}, "HTTP/1.0", false, "", 200, "no-cache, private", "no-cache", "-1"},
-	{"an attachment for MSIE 8 over HTTP", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", false, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "no-cache, private", "", ""},
-	{"an attachment for MSIE 8 over HTTPS", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", true, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "", "", ""},
-	{"an attachment for MSIE 9 over HTTPS", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", true, "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", 200, "no-cache, private", "", ""},
+	{"a page", [][2]string{}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"JSON", [][2]string{}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"a redirect", [][2]string{}, "HTTP/1.1", false, "", false, 302, "no-cache, private", "", ""},
+	{"no content", [][2]string{}, "HTTP/1.1", false, "", false, 204, "no-cache, private", "", ""},
+	{"a HEAD request", [][2]string{}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"a validation error", [][2]string{}, "HTTP/1.1", false, "", false, 422, "no-cache, private", "", ""},
+	{"an unauthenticated request", [][2]string{}, "HTTP/1.1", false, "", false, 401, "no-cache, private", "", ""},
+	{"abort(404), HTML", [][2]string{}, "HTTP/1.1", false, "", true, 404, "no-cache, private", "", ""},
+	{"own Cache-Control 0", [][2]string{{"Cache-Control", "public, max-age=60"}}, "HTTP/1.1", false, "", false, 200, "max-age=60, public", "", ""},
+	{"own Cache-Control 1", [][2]string{{"Cache-Control", "max-age=60"}}, "HTTP/1.1", false, "", false, 200, "max-age=60, private", "", ""},
+	{"own Cache-Control 2", [][2]string{{"Cache-Control", "s-maxage=60"}}, "HTTP/1.1", false, "", false, 200, "s-maxage=60", "", ""},
+	{"own Cache-Control 3", [][2]string{{"Cache-Control", "no-store"}}, "HTTP/1.1", false, "", false, 200, "no-store, private", "", ""},
+	{"own Cache-Control 4", [][2]string{{"Cache-Control", "private"}}, "HTTP/1.1", false, "", false, 200, "private", "", ""},
+	{"own Cache-Control 5", [][2]string{{"Cache-Control", "no-cache"}}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"own Cache-Control 6", [][2]string{{"Cache-Control", "public"}}, "HTTP/1.1", false, "", false, 200, "public", "", ""},
+	{"own Cache-Control 7", [][2]string{{"Cache-Control", "MAX-AGE=60, Public"}}, "HTTP/1.1", false, "", false, 200, "max-age=60, public", "", ""},
+	{"own Cache-Control 8", [][2]string{{"Cache-Control", "must-revalidate, max-age=0"}}, "HTTP/1.1", false, "", false, 200, "max-age=0, must-revalidate, private", "", ""},
+	{"own Cache-Control 9", [][2]string{{"Cache-Control", "max-age=60, s-maxage=120"}}, "HTTP/1.1", false, "", false, 200, "max-age=60, s-maxage=120", "", ""},
+	{"own Cache-Control 10", [][2]string{{"Cache-Control", "no-cache=\"Set-Cookie\", max-age=0"}}, "HTTP/1.1", false, "", false, 200, "max-age=0, no-cache=Set-Cookie, private", "", ""},
+	{"own Cache-Control 11", [][2]string{{"Cache-Control", "  max-age = 60 ,  no-transform  "}}, "HTTP/1.1", false, "", false, 200, "max-age=60, no-transform, private", "", ""},
+	{"own Cache-Control 12", [][2]string{{"Cache-Control", "max-age=60, max-age=120"}}, "HTTP/1.1", false, "", false, 200, "max-age=120, private", "", ""},
+	{"own Cache-Control 13", [][2]string{{"Cache-Control", ""}}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"Expires", [][2]string{{"Expires", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", false, 200, "private, must-revalidate", "", "Thu, 01 Jan 2099 00:00:00 GMT"},
+	{"Last-Modified", [][2]string{{"Last-Modified", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", false, 200, "private, must-revalidate", "", ""},
+	{"ETag", [][2]string{{"ETag", "\"v1\""}}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"max-age and Expires", [][2]string{{"Cache-Control", "max-age=60"}, {"Expires", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", false, 200, "max-age=60, private", "", "Thu, 01 Jan 2099 00:00:00 GMT"},
+	{"a cookie", [][2]string{}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"the session cookie", [][2]string{}, "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""},
+	{"HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", false, 200, "private, must-revalidate", "no-cache", "-1"},
+	{"HTTP/1.0 with own max-age", [][2]string{{"Cache-Control", "max-age=60"}}, "HTTP/1.0", false, "", false, 200, "max-age=60, private", "", ""},
+	{"HTTP/1.0 with own no-cache", [][2]string{{"Cache-Control", "no-cache"}}, "HTTP/1.0", false, "", false, 200, "no-cache, private", "no-cache", "-1"},
+	{"an attachment for MSIE 8 over HTTP", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", false, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", false, 200, "no-cache, private", "", ""},
+	{"an attachment for MSIE 8 over HTTPS", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", true, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", false, 200, "", "", ""},
+	{"an attachment for MSIE 9 over HTTPS", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", true, "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", false, 200, "no-cache, private", "", ""},
+	{"abort(404), HTML, HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", true, 404, "no-cache, private", "no-cache", "-1"},
+	{"abort(404), JSON, HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"},
 }
 
 // Each case's response through the route claim and the route check, as the generated bootstrap
@@ -1724,6 +1727,13 @@ func TestTheCacheHeadersArePHPs(t *testing.T) {
 		}
 		res := RouteClaim(web.NewRequest(hr), func(r *web.Request) *web.Response {
 			return RouteCheck(r, func(r *web.Request) *web.Response {
+				if c.errorPage {
+					if res := Render(r, HTTP(c.status, "")); res != nil {
+						return res
+					}
+					// Laravel Go's own page, where the app has no errors:: view.
+					return HTMLResponse("x", c.status)
+				}
 				res := HTMLResponse("x", c.status)
 				for _, h := range c.sets {
 					res.Header.Set(h[0], h[1])
@@ -1735,6 +1745,112 @@ func TestTheCacheHeadersArePHPs(t *testing.T) {
 		got := [3]string{res.Header.Get("Cache-Control"), res.Header.Get("Pragma"), res.Header.Get("Expires")}
 		if want := [3]string{c.cache, c.pragma, c.expires}; got != want {
 			t.Errorf("%s: %q, PHP sends %q", c.name, got, want)
+		}
+	}
+}
+
+// php/tests/fixtures/router-errors.json, which PHP wrote (the example app's RouterErrorsTest):
+// what Laravel answers, with APP_DEBUG off, a request no route takes, as (method, path, Accept,
+// protocol, status, Allow ("": none), Content-Type, Cache-Control, Pragma, Expires, the JSON body
+// ("" for HTML), the HTML page's <title> ("" for JSON)).
+var routerErrorsCases = []struct {
+	method, path, accept, protocol string
+	status                         int
+	allow, contentType             string
+	cacheControl, pragma, expires  string
+	body, htmlTitle                string
+}{
+	{"GET", "/router-errors/missing", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""},
+	{"GET", "/router-errors/missing", "html", "HTTP/1.1", 404, "", "text/html; charset=utf-8", "no-cache, private", "", "", "", "Not Found"},
+	{"POST", "/router-errors/missing", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""},
+	{"GET", "/router-errors/missing/", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""},
+	{"GET", "/router-errors/items", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/items could not be found.\"\n}", ""},
+	{"GET", "/router-errors/a%20b", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/a%20b could not be found.\"\n}", ""},
+	{"GET", "/router-errors/caf%C3%A9", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/caf%C3%A9 could not be found.\"\n}", ""},
+	{"POST", "/router-errors/items/5", "json", "HTTP/1.1", 405, "GET, HEAD, PUT, DELETE", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The POST method is not supported for route router-errors/items/5. Supported methods: GET, HEAD, PUT, DELETE.\"\n}", ""},
+	{"POST", "/router-errors/items/5", "html", "HTTP/1.1", 405, "GET, HEAD, PUT, DELETE", "text/html; charset=utf-8", "no-cache, private", "", "", "", "An Error Occurred: Method Not Allowed"},
+	{"PATCH", "/router-errors/items/new", "json", "HTTP/1.1", 405, "GET, HEAD, POST, PUT, DELETE", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The PATCH method is not supported for route router-errors/items/new. Supported methods: GET, HEAD, POST, PUT, DELETE.\"\n}", ""},
+	{"GET", "/router-errors/notes", "json", "HTTP/1.1", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The GET method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""},
+	{"GET", "/router-errors/notes", "html", "HTTP/1.1", 405, "POST, PATCH", "text/html; charset=utf-8", "no-cache, private", "", "", "", "An Error Occurred: Method Not Allowed"},
+	{"DELETE", "/router-errors/notes", "json", "HTTP/1.1", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The DELETE method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""},
+	{"HEAD", "/router-errors/notes", "json", "HTTP/1.1", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The HEAD method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""},
+	{"PUT", "/router-errors/only-get", "json", "HTTP/1.1", 405, "GET, HEAD", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The PUT method is not supported for route router-errors/only-get. Supported methods: GET, HEAD.\"\n}", ""},
+	{"PUT", "/router-errors/only-get", "html", "HTTP/1.1", 405, "GET, HEAD", "text/html; charset=utf-8", "no-cache, private", "", "", "", "An Error Occurred: Method Not Allowed"},
+	{"OPTIONS", "/router-errors/notes", "json", "HTTP/1.1", 200, "POST,PATCH", "text/html; charset=utf-8", "no-cache, private", "", "", "", ""},
+	{"OPTIONS", "/router-errors/items/5", "html", "HTTP/1.1", 200, "GET,HEAD,PUT,DELETE", "text/html; charset=utf-8", "no-cache, private", "", "", "", ""},
+	{"GET", "/router-errors/missing", "json", "HTTP/1.0", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""},
+	{"GET", "/router-errors/missing", "html", "HTTP/1.0", 404, "", "text/html; charset=utf-8", "no-cache, private", "no-cache", "-1", "", "Not Found"},
+	{"GET", "/router-errors/notes", "json", "HTTP/1.0", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The GET method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""},
+	{"GET", "/router-errors/notes", "html", "HTTP/1.0", 405, "POST, PATCH", "text/html; charset=utf-8", "no-cache, private", "no-cache", "-1", "", "An Error Occurred: Method Not Allowed"},
+	{"OPTIONS", "/router-errors/notes", "json", "HTTP/1.0", 200, "POST,PATCH", "text/html; charset=utf-8", "private, must-revalidate", "no-cache", "-1", "", ""},
+}
+
+// Each answer from the methods Laravel Go's router lists (sorted, as it sorts them), through the
+// route claim: a 404 or 405 rendered by Render (status, Allow in Router::$verbs order, the JSON
+// body byte for byte; an HTML 405's Allow on the error Laravel Go renders itself), an OPTIONS
+// request's 200 (Allow joined by ",", PHP's Content-Type, no body); and each answer's cache
+// headers on both protocols.
+func TestTheRoutersAnswersArePHPs(t *testing.T) {
+	for _, c := range routerErrorsCases {
+		name := c.method + " " + c.path + " " + c.accept + " " + c.protocol
+		hr := httptest.NewRequest(c.method, c.path, nil)
+		if c.protocol == "HTTP/1.0" {
+			hr.Proto, hr.ProtoMajor, hr.ProtoMinor = "HTTP/1.0", 1, 0
+		}
+		if c.accept == "json" {
+			hr.Header.Set("Accept", "application/json")
+		} else {
+			hr.Header.Set("Accept", "text/html")
+		}
+		r := web.NewRequest(hr)
+		var methods []string
+		for _, m := range strings.Split(c.allow, ",") {
+			if m = strings.TrimSpace(m); m != "" {
+				methods = append(methods, m)
+			}
+		}
+		slices.Sort(methods)
+		router := strings.Join(methods, ", ")
+		var res *web.Response
+		switch {
+		case c.method == http.MethodOptions:
+			res = RouteClaim(r, func(*web.Request) *web.Response {
+				return web.NoContent().WithStatus(http.StatusOK).WithHeader("Allow", router)
+			})
+			if res.Status != c.status || res.Header.Get("Allow") != c.allow || res.Header.Get("Content-Type") != c.contentType || len(res.Body) != 0 {
+				t.Errorf("%s: %d %q %q %q, PHP sends %d %q %q", name, res.Status, res.Header.Get("Allow"), res.Header.Get("Content-Type"), res.Body, c.status, c.allow, c.contentType)
+			}
+		case c.accept == "json":
+			err := &web.Error{Status: c.status}
+			if c.status == http.StatusMethodNotAllowed {
+				err.Header = http.Header{"Allow": {router}}
+			}
+			res = RouteClaim(r, func(r *web.Request) *web.Response { return Render(r, err) })
+			if res == nil {
+				t.Fatalf("%s: no response", name)
+			}
+			if string(res.Body) != c.body || res.Status != c.status || res.Header.Get("Allow") != c.allow || res.Header.Get("Content-Type") != c.contentType {
+				t.Errorf("%s: %d %q %q, PHP sends %d %q %q", name, res.Status, res.Header.Get("Allow"), res.Body, c.status, c.allow, c.body)
+			}
+		default:
+			err := &web.Error{Status: c.status}
+			if c.status == http.StatusMethodNotAllowed {
+				err.Header = http.Header{"Allow": {router}}
+			}
+			res = RouteClaim(r, func(r *web.Request) *web.Response {
+				if res := Render(r, err); res != nil {
+					return res
+				}
+				// Laravel Go's own page, where the app has no errors:: view.
+				return HTMLResponse("x", c.status)
+			})
+			if got := err.Header.Get("Allow"); got != c.allow {
+				t.Errorf("%s: Allow %q, PHP sends %q", name, got, c.allow)
+			}
+		}
+		got := [3]string{res.Header.Get("Cache-Control"), res.Header.Get("Pragma"), res.Header.Get("Expires")}
+		if want := [3]string{c.cacheControl, c.pragma, c.expires}; got != want {
+			t.Errorf("%s: cache headers %q, PHP sends %q", name, got, want)
 		}
 	}
 }

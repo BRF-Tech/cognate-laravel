@@ -159,10 +159,33 @@ func methodNotAllowed(r *web.Request, allowed []string) *web.Response {
 		}
 	}
 	if r.Method == http.MethodOptions {
-		return web.NoContent().WithStatus(http.StatusOK).WithHeader("Allow", strings.Join(others, ","))
+		// new Response('', 200, ['Allow' => ...]), which Symfony sends as text/html; charset=utf-8.
+		return web.NoContent().WithStatus(http.StatusOK).WithHeader("Allow", strings.Join(others, ",")).WithHeader("Content-Type", "text/html; charset=utf-8")
 	}
 
 	return web.Fail(&web.Error{Status: http.StatusMethodNotAllowed, Header: http.Header{"Allow": {strings.Join(others, ", ")}}})
+}
+
+// routerOptions is PHP's answer to an OPTIONS request whose path routes take with other
+// methods only, where Laravel Go's router answered it (routing/table.go:377-385: a 200 with Allow
+// sorted and joined by ", "): methodNotAllowed's. Any other response stays.
+func routerOptions(r *web.Request, res *web.Response) *web.Response {
+	if r.Method != http.MethodOptions || res == nil || res.Status != http.StatusOK || len(res.Body) != 0 {
+		return res
+	}
+	var allowed []string
+	for _, v := range res.Header.Values("Allow") {
+		for _, m := range strings.Split(v, ",") {
+			if m = strings.TrimSpace(m); m != "" {
+				allowed = append(allowed, m)
+			}
+		}
+	}
+	if len(allowed) == 0 {
+		return res
+	}
+
+	return methodNotAllowed(r, allowed)
 }
 
 // matchPaths matches an escaped request path against a route's paths.

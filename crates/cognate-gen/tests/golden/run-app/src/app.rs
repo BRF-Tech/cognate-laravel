@@ -49,10 +49,4 @@ pub fn configure() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(crate::bridge::provider());
         })
-        // The converted Blade views print through PHP's rules (see src/views.rs).
-        .with_views(|views, _| {
-            views.minijinja(crate::views::register);
-            // Laravel's error views (`errors::404`, ...), converted.
-            views.namespace("errors", "resources/errors");
-        })
 }

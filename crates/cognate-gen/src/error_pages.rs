@@ -21,8 +21,13 @@
 //!
 //! The views are Laravel's (`401`, `402`, `403`, `404`, `419`, `429`, `500` and `503` extend
 //! `minimal`; `layout` is there for apps), read from the app's `vendor/` or, without one, from the
-//! copy of Laravel 13.45's in `templates/laravel/errors/` (MIT, laravel/framework), and the app's
-//! own `resources/views/errors/*.blade.php`, which come first. Each is converted to MiniJinja
+//! copy of the major php-facts records (`generator.laravel`, [`bundle`]): Laravel 13.45's in
+//! `templates/laravel/errors/`, and for Laravel 12 the same views with Laravel 12.76's
+//! `minimal.blade.php` (`templates/laravel/errors/12/`), the one error view 12.76 and 13.45 don't
+//! share (four class attributes) (MIT, laravel/framework). Without `vendor/` and without a major
+//! the generator has a copy of, PHP's page for a view that differs between majors can't be known:
+//! those pages answer 501 (`ErrorPages::refused`). The app's
+//! own `resources/views/errors/*.blade.php` come first. Each is converted to MiniJinja
 //! (`blade::convert_error_view`) and written to `resources/errors/`, which the generated app
 //! registers as its `errors` view namespace (laravel-rust 0.1.4 `ViewConfig::namespace`,
 //! laravel-rust-http `src/view/config.rs:46-69`), away from Laravel Rust's own `errors.<status>`
@@ -102,6 +107,54 @@ const BUNDLED: &[(&str, &str)] = &[
     ),
 ];
 
+/// Laravel 12.76's error views where they differ from Laravel 13.45's (MIT, laravel/framework
+/// v12.76.0): `minimal.blade.php` only, whose `<body>`, main `<div>`, `<h1>` and message `<div>`
+/// classes differ (lines 19, 20, 23 and 27). Its sha256 and 13.45's are pinned by
+/// `the_bundled_views_are_laravels_own`.
+const BUNDLED_12: &[(&str, &str)] = &[(
+    "minimal",
+    include_str!("../templates/laravel/errors/12/minimal.blade.php"),
+)];
+
+/// The gap of an error view whose bytes depend on the Laravel major, for an app whose major the
+/// generator has no copy of.
+const UNPROVEN_MAJOR: &str = "Laravel's error view of a Laravel major the generator has no copy of";
+
+/// The copy of Laravel's error views an app without `vendor/` gets, by the major php-facts
+/// records.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Bundle {
+    /// Laravel 13.45's views.
+    Laravel13,
+    /// Laravel 13.45's views with Laravel 12.76's [`BUNDLED_12`].
+    Laravel12,
+    /// No copy is proven for the app: a page whose view differs between majors answers 501, with
+    /// why.
+    Unproven(String),
+}
+
+/// The bundle by php-facts' major: 13 and 12 have their copies; another major, or none, gets
+/// none ([`without_a_major`]).
+fn bundle(facts: &Facts) -> Bundle {
+    let version = facts.laravel_version.as_deref().unwrap_or("");
+    match crate::csrf::laravel_major(facts) {
+        Some(13) => Bundle::Laravel13,
+        Some(12) => Bundle::Laravel12,
+        Some(_) => Bundle::Unproven(format!(
+            "php-facts records Laravel {version}, a major the generator has no copy of Laravel's error views for"
+        )),
+        None => without_a_major(),
+    }
+}
+
+/// php-facts records no Laravel major (`generator.laravel`): the pages that depend on it answer
+/// 501. (Returning `Bundle::Laravel13` here would give such an app Laravel 13.45's pages.)
+fn without_a_major() -> Bundle {
+    Bundle::Unproven(
+        "php-facts records no Laravel version (`generator.laravel`); generate php-facts again with php/bin/cognate-facts, which records it".to_owned(),
+    )
+}
+
 /// What the error pages became.
 #[derive(Debug)]
 pub struct Output {
@@ -160,6 +213,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
     }
 
     let vendor = facts.app_dir.join(VENDOR_VIEWS).is_dir();
+    let bundle = (!vendor).then(|| bundle(facts));
     let mut names: BTreeSet<String> = if vendor {
         blade_names(facts, VENDOR_VIEWS)
     } else {
@@ -172,6 +226,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
     let mut walk = Walk {
         facts,
         vendor,
+        bundle: bundle.clone(),
         lang,
         converted: BTreeMap::new(),
         views: Views::new(facts),
@@ -180,9 +235,13 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
     let mut pages = Vec::new();
     let mut origins = BTreeMap::new();
     let mut converted = Vec::new();
+    let mut refused = Vec::new();
     for name in &entries {
         let mut seen = BTreeSet::new();
         let mut view_gaps = walk.chain_gaps(name, &mut seen);
+        if view_gaps.iter().any(|g| g.construct == UNPROVEN_MAJOR) {
+            refused.push(name.clone());
+        }
         let frame = if view_gaps.is_empty() {
             match walk.frame(name) {
                 Ok(frame) => Some(frame),
@@ -247,9 +306,13 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
     }
 
     // The templates: every `errors::` view converted without a gap, and the app's own views
-    // they use.
+    // they use; not a view only a refused page uses.
+    let unproven = matches!(bundle, Some(Bundle::Unproven(_)));
     let mut views = Vec::new();
     for (name, c) in &walk.converted {
+        if refused.contains(name) || (unproven && BUNDLED_12.iter().any(|(n, _)| n == name)) {
+            continue;
+        }
         if let Some((_, c)) = c
             && c.gaps.is_empty()
         {
@@ -272,10 +335,20 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         .detail("json_when", json)
         .reason(format!(
             "Laravel's error views come from {}; the app's `resources/views/errors` overrides come first",
-            if vendor {
-                format!("the app's `{VENDOR_VIEWS}`")
-            } else {
-                "Laravel 13.45's copy (no vendor/ directory to read the app's)".to_owned()
+            match &bundle {
+                None => format!("the app's `{VENDOR_VIEWS}`"),
+                Some(Bundle::Laravel13) => format!(
+                    "Laravel 13.45's copy, for the Laravel {} php-facts records (no vendor/ directory to read the app's)",
+                    facts.laravel_version.as_deref().unwrap_or("")
+                ),
+                Some(Bundle::Laravel12) => format!(
+                    "Laravel 13.45's copy with Laravel 12.76's `minimal.blade.php`, for the Laravel {} php-facts records (no vendor/ directory to read the app's)",
+                    facts.laravel_version.as_deref().unwrap_or("")
+                ),
+                Some(Bundle::Unproven(why)) => format!(
+                    "Laravel 13.45's copy for the views Laravel 12 and 13 share (no vendor/ directory to read the app's); {why}, so the pages that extend `minimal` ({}) answer 501",
+                    refused.join(", ")
+                ),
             }
         ))
         .reason("the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`".to_owned());
@@ -286,7 +359,7 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         unit.status = Status::Partial;
     }
     unit.gaps = gaps;
-    if converted.is_empty() {
+    if converted.is_empty() && refused.is_empty() {
         return Output {
             pages: None,
             views: Vec::new(),
@@ -296,7 +369,11 @@ fn pages(facts: &Facts, lang: bool, exceptions: &Exceptions) -> Output {
         };
     }
     Output {
-        pages: Some(ErrorPages { views: pages, lang }),
+        pages: Some(ErrorPages {
+            views: pages,
+            lang,
+            refused,
+        }),
         views,
         unit,
         json: None,
@@ -351,6 +428,8 @@ fn view_paths_gap(facts: &Facts) -> Option<Gap> {
 struct Walk<'f> {
     facts: &'f Facts,
     vendor: bool,
+    /// The bundled copy, for an app without `vendor/`.
+    bundle: Option<Bundle>,
     lang: bool,
     /// `errors::` views by name: (where it comes from, converted), `None` when PHP has no such
     /// view.
@@ -374,6 +453,13 @@ impl Walk<'_> {
             std::fs::read_to_string(self.facts.app_dir.join(&file))
                 .ok()
                 .map(|text| (file, text))
+        } else if self.bundle == Some(Bundle::Laravel12)
+            && let Some((n, text)) = BUNDLED_12.iter().find(|(n, _)| *n == name)
+        {
+            Some((
+                format!("templates/laravel/errors/12/{n}.blade.php"),
+                (*text).to_owned(),
+            ))
         } else {
             BUNDLED.iter().find(|(n, _)| *n == name).map(|(n, text)| {
                 (
@@ -415,6 +501,21 @@ impl Walk<'_> {
                 bridge: None,
             })
             .collect();
+        // Laravel's own view (not the app's override) where Laravel 12's and 13's differ.
+        if let Some(Bundle::Unproven(why)) = &self.bundle
+            && origin.starts_with("templates/laravel/errors/")
+            && BUNDLED_12.iter().any(|(n, _)| *n == name)
+        {
+            gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: UNPROVEN_MAJOR.to_owned(),
+                location: Some(origin.clone()),
+                evidence: format!(
+                    "Laravel 12.76's and 13.45's `{name}.blade.php` differ, so PHP's page depends on the app's Laravel major: {why}. The page answers 501"
+                ),
+                bridge: None,
+            });
+        }
         for v in &c.views {
             if let Some(n) = v.strip_prefix("errors::") {
                 gaps.extend(self.chain_gaps(n, seen));
@@ -689,6 +790,30 @@ mod tests {
         assert!(minimal.template.contains(
             "                        {% block code %}{% endblock %}                    </h1>"
         ));
+    }
+
+    /// The bundled views are Laravel's own, byte for byte: 13.45's `minimal.blade.php`
+    /// (laravel/framework v13.45.0) and 12.76's (v12.76.0). A new copy changes these.
+    #[test]
+    fn the_bundled_views_are_laravels_own() {
+        use sha2::Digest as _;
+        let sha = |text: &str| {
+            sha2::Sha256::digest(text.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        };
+        let minimal = BUNDLED.iter().find(|(n, _)| *n == "minimal").unwrap().1;
+        assert_eq!(
+            sha(minimal),
+            "62228df05aa2bfc488be577807e83c743d4726de50b22f896c2cf3a018db8990"
+        );
+        assert_eq!(
+            sha(BUNDLED_12[0].1),
+            "683b6181bc548cbb7c6815d950ee3d30d2b00621b6570ca765ea8d15082a9560"
+        );
+        // Laravel 12's views are 13's but for these.
+        assert_eq!(BUNDLED_12.len(), 1);
     }
 
     #[test]

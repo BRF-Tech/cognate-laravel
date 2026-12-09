@@ -32,6 +32,17 @@ pub const NOT_FOUND_HTTP_EXCEPTION: &[&str] = &[
     "Throwable",
 ];
 
+/// Symfony's `MethodNotAllowedHttpException`, which Laravel's router throws for a path whose routes
+/// take other methods.
+pub const METHOD_NOT_ALLOWED_HTTP_EXCEPTION: &[&str] = &[
+    "Symfony\\Component\\HttpKernel\\Exception\\MethodNotAllowedHttpException",
+    "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+    "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface",
+    "RuntimeException",
+    "Exception",
+    "Throwable",
+];
+
 /// Laravel's `ValidationException`.
 pub const VALIDATION_EXCEPTION: &[&str] = &["Illuminate\\Validation\\ValidationException", "Exception", "Throwable"];
 
@@ -240,6 +251,15 @@ impl Exception {
     /// `getStatusCode()` of an `HttpException`.
     pub fn status_code(&self) -> i64 {
         i64::from(self.status.unwrap_or(500))
+    }
+
+    /// [`Exception::of`] with the request: PHP's router's own answer
+    /// (`crate::route_check::RouterMiss`) names the request's method and path in its message.
+    pub fn of_request(error: &laravel::Error, request: &Request) -> Self {
+        if let Some(miss) = error.downcast_ref::<crate::route_check::RouterMiss>() {
+            return miss.exception(request.method().as_str(), request.uri().path());
+        }
+        Self::of(error)
     }
 
     /// The PHP view of the error a request ended with, as the app's render callbacks get it:
@@ -1148,15 +1168,19 @@ fn php_classes(class: &str) -> &'static [&'static str] {
 /// - a request PHP answers with JSON gets the body `prepareJsonResponse` sends;
 /// - any other gets Laravel's HTML error page, as PHP renders it;
 /// - else Laravel Rust's response stays.
+///
+/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):
+/// PHP prepares only the page it renders for one.
 pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {
-    let e = Exception::of(error);
+    let e = Exception::of_request(error, request);
     if let Some(response) = render(&e, request) {
-        return response;
+        return crate::route_check::miss_cache_headers(error, request, false, response);
     }
     if let Some(json) = error_json(&e, &response, request) {
-        return json;
+        return crate::route_check::miss_cache_headers(error, request, false, json);
     }
-    page(&e, response, request)
+    let page = page_headers(&e, request, page(&e, response, request));
+    crate::route_check::miss_cache_headers(error, request, true, page)
 }
 
 /// The app's `withExceptions` render callbacks (`bootstrap/app.php`), translated, in
@@ -1224,13 +1248,30 @@ fn error_json(e: &Exception, response: &Response, request: &Request) -> Option<R
             json.headers_mut().append(header.clone(), value.clone());
         }
     }
-    // Its cache headers come from the route claim (`src/route_check.rs`), through the error's
-    // placeholder.
+    // Its cache headers come from the route claim (`src/route_check.rs`), or for a router miss
+    // from `respond` (`crate::route_check::miss_cache_headers`).
     json.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("application/json"),
     );
     Some(json)
+}
+
+/// The headers of the page PHP's handler renders for an error it answers no other way
+/// (`prepareResponse`, `:952-965`: not a validation error, an unauthenticated request, an
+/// exception class with its own `render()` or a request PHP answers with JSON):
+/// `toIlluminateResponse` makes the page's computed `Cache-Control` its own
+/// (`crate::php::page_cache_control`). The route claim, or `respond` for a router miss, computes
+/// the response's from it.
+fn page_headers(e: &Exception, request: &Request, mut response: Response) -> Response {
+    let page = !(e.is(VALIDATION_EXCEPTION[0])
+        || e.is(AUTHENTICATION_EXCEPTION[0])
+        || RENDERS_ITSELF.iter().any(|class| e.is(class))
+        || should_render_json(e, request));
+    if page {
+        crate::php::page_cache_control(response.headers_mut());
+    }
+    response
 }
 
 #[cfg(test)]
@@ -1289,15 +1330,19 @@ mod error_json_headers_tests {
 /// Blade prints before and after the converted page; `None`: PHP has the view, but it isn't
 /// converted (see the report's `error_pages` unit).
 const ERROR_VIEWS: &[(&str, Option<(&str, &str)>)] = &[
-    ("401", Some(("\n\n", "\n"))),
-    ("402", Some(("\n\n", "\n"))),
-    ("403", Some(("\n\n", "\n"))),
-    ("404", Some(("\n\n", "\n"))),
-    ("419", Some(("\n\n", "\n"))),
-    ("429", Some(("\n\n", "\n"))),
-    ("500", Some(("\n\n", "\n"))),
-    ("503", Some(("\n\n", "\n"))),
+    ("401", None),
+    ("402", None),
+    ("403", None),
+    ("404", None),
+    ("419", None),
+    ("429", None),
+    ("500", None),
+    ("503", None),
 ];
+
+/// The `errors::` views whose page depends on the app's Laravel major, which the generator
+/// has no copy of (see the report's `error_pages` unit): they answer 501.
+const REFUSED_VIEWS: &[&str] = &["401", "402", "403", "404", "419", "429", "500", "503"];
 
 // ---------------------------------------------------------------------------------------------
 // Laravel's HTML error pages
@@ -1349,6 +1394,16 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
         .iter()
         .find(|(name, _)| *name == code)
         .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))?;
+    if REFUSED_VIEWS.contains(name) {
+        // Not translated here: the app's Laravel major decides PHP's page.
+        let mut refused =
+            Response::new(String::new()).with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);
+        refused.headers_mut().insert(
+            laravel::http::header::CONTENT_TYPE,
+            laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),
+        );
+        return Some(refused);
+    }
     // `None`: PHP has the view, but it isn't converted (the report's `error_pages` unit).
     let (before, after) = (*frame)?;
     let data = serde_json::json!({
@@ -1374,7 +1429,7 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
         }
     }
     // What Symfony sends: `prepare()` adds the charset in lower case. Its cache headers come from
-    // the route claim (`src/route_check.rs`), through the error's placeholder.
+    // `respond` (`page_headers`) and the route claim (`src/route_check.rs`).
     page.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),

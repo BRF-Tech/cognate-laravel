@@ -46,12 +46,4 @@ pub fn configure() -> ApplicationBuilder {
         .with_errors(|errors, _| {
             errors.respond(crate::errors::respond);
         })
-        // The converted Blade views print through PHP's rules (see src/views.rs).
-        .with_views(|views, _| {
-            views.minijinja(crate::views::register);
-            // `__()`, `trans_choice()` and the locale in views (see src/lang/mod.rs).
-            views.minijinja(crate::lang::register);
-            // Laravel's error views (`errors::404`, ...), converted.
-            views.namespace("errors", "resources/errors");
-        })
 }

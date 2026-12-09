@@ -780,7 +780,11 @@ impl Target for LaravelGo02 {
             add("routes/flash.go", flash_routes(app));
         }
 
-        add("main_test.go", boot_test_go());
+        let refuses_404 = app
+            .error_pages
+            .as_ref()
+            .is_some_and(|p| p.refused.iter().any(|n| n == "404"));
+        add("main_test.go", boot_test_go(refuses_404));
         add(
             "bootstrap/app.go",
             bootstrap(
@@ -1594,9 +1598,21 @@ fn route_file(
 /// router, middleware and services) and one request served in-process, to a path no route
 /// answers. A route table Go's ServeMux refuses (laravel.go:446-448), or any other startup
 /// problem, fails this test, not the app's start.
-fn boot_test_go() -> String {
-    format!(
+fn boot_test_go(refuses_404: bool) -> String {
+    let test = format!(
         "{HEADER}\npackage main\n\nimport (\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"testing\"\n\n\tlaravel \"go.laravel.com\"\n\n\t\"app/bootstrap\"\n)\n\n// TestTheAppStarts builds the app as main does and serves one request to a path no route\n// answers: PHP's 404.\nfunc TestTheAppStarts(t *testing.T) {{\n\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t// An app with the bridge needs its address to start; no request here reaches it.\n\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\tapp, err := laravel.New(bootstrap.Options())\n\tif err != nil {{\n\t\tt.Fatal(err)\n\t}}\n\tdefer app.Close()\n\tres := httptest.NewRecorder()\n\tapp.ServeHTTP(res, httptest.NewRequest(http.MethodGet, \"/cognate-go-boot-check\", nil))\n\tif res.Code != http.StatusNotFound {{\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 404\\n%s\", res.Code, res.Body)\n\t}}\n}}\n"
+    );
+    if !refuses_404 {
+        return test;
+    }
+    // The app refuses Laravel's 404 page (no copy of its Laravel major's): PHP's 404 is a 501.
+    test.replace(
+        "// answers: PHP's 404.\n",
+        "// answers: PHP's 404, a 501 here: the app refuses Laravel's 404 page (the generator has no\n// copy of its Laravel major's: the report's error_pages unit).\n",
+    )
+    .replace(
+        "\tif res.Code != http.StatusNotFound {\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 404\\n%s\", res.Code, res.Body)\n\t}\n",
+        "\tif res.Code != http.StatusNotImplemented {\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 501\\n%s\", res.Code, res.Body)\n\t}\n",
     )
 }
 
@@ -1774,6 +1790,10 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
                     quote(after)
                 );
             }
+        }
+        if !pages.refused.is_empty() {
+            let list: Vec<String> = pages.refused.iter().map(|n| quote(n)).collect();
+            let _ = writeln!(s, "\tphp.RefusedViews = []string{{{}}}", list.join(", "));
         }
         let renders_itself = app
             .error_json

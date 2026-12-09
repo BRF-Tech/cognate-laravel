@@ -94,8 +94,10 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
 }
 
 /// The global half: behind the connector, a request that names no route, before routing; then
-/// a request that names a route but met no route check. Every response a route answered, and
-/// Laravel Rust's router's own answers, get PHP's cache headers here ([`cache_headers`]).
+/// a request that names a route but met no route check. A request no route check met that Laravel
+/// Rust's router answered itself gets PHP's router's answer instead ([`router_answer`]). Every
+/// response a route answered, and the router's `OPTIONS` answers, get PHP's cache headers here
+/// ([`cache_headers`]); a router miss gets them from the error handler ([`miss_cache_headers`]).
 #[middleware]
 pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Response> {
     let claim = claim(&request);
@@ -109,62 +111,278 @@ pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Respon
         return answer(&nonce, "", "");
     }
     let (request, facts) = request_facts(request);
+    let path = request.uri().path().to_owned();
     let mut response = next.run(request).await;
     let checked = response.extensions_mut().remove::<Checked>().is_some();
-    if !checked && let Some(expected) = claim {
-        return answer(&nonce, &expected, "");
+    if !checked {
+        if let Some(expected) = claim {
+            return answer(&nonce, &expected, "");
+        }
+        // A router miss is an error the error handler renders after this middleware, with
+        // PHP's cache headers (`miss_cache_headers`).
+        response = router_answer(&facts, &path, response)?;
     }
     cache_headers(&facts, checked, &mut response);
     Ok(response)
 }
 
 /// What PHP's `Response::prepare` reads of the request: the HTTP version, HTTPS and the
-/// `User-Agent`. The version is only on the request as http has it.
-struct RequestFacts {
-    method: String,
-    http10: bool,
-    secure: bool,
-    user_agent: String,
+/// `User-Agent`. The version is only on the request as http has it, so the route claim leaves the
+/// facts on the request (an extension) for the error handler ([`miss_cache_headers`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestFacts {
+    pub method: String,
+    pub http10: bool,
+    pub secure: bool,
+    pub user_agent: String,
 }
 
 fn request_facts(request: Request) -> (Request, RequestFacts) {
     let secure = request.is_secure();
     let user_agent = request.header("user-agent").unwrap_or("").to_owned();
     let method = request.method().as_str().to_owned();
-    let http = request.into_http();
+    let mut http = request.into_http();
     let http10 = http.version() == laravel::axum::http::Version::HTTP_10;
-    (
-        Request::from_http(http),
-        RequestFacts {
-            method,
-            http10,
-            secure,
-            user_agent,
-        },
-    )
+    let facts = RequestFacts {
+        method,
+        http10,
+        secure,
+        user_agent,
+    };
+    http.extensions_mut().insert(facts.clone());
+    (Request::from_http(http), facts)
 }
 
 /// PHP's cache headers (`crate::php::php_cache_headers`), once per response: every response a
-/// route answered (an error's placeholder too, whose headers the error handler's response
-/// takes), and Laravel Rust's router's own answers (a `404`, a `405`, an `OPTIONS` answer with
-/// `Allow`) that carry no `Cache-Control` yet. Anything else (a file from `public/`, which a web
-/// server sends without PHP, or PHP's own answer to a forwarded path) stays.
+/// route answered (an error's too, which the error handler rendered before), and the router's
+/// `OPTIONS` answer ([`router_answer`]) that carries no `Cache-Control` yet. A response the error
+/// handler gave them already (a router miss, [`miss_cache_headers`]) keeps them, and anything
+/// else (a file from `public/`, which a web server sends without PHP, or PHP's own answer to a
+/// forwarded path) stays.
 fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
-    let status = response.status().as_u16();
+    if response.extensions_mut().remove::<CacheHeadersDone>().is_some() {
+        return;
+    }
     let headers = response.headers();
-    let routers = matches!(status, 404 | 405)
-        || (facts.method == "OPTIONS"
-            && status == 200
-            && headers.contains_key(laravel::http::header::ALLOW));
-    if checked
-        || (routers && !headers.contains_key(laravel::http::header::CACHE_CONTROL))
-    {
+    let options = facts.method == "OPTIONS"
+        && response.status().as_u16() == 200
+        && headers.contains_key(laravel::http::header::ALLOW);
+    if checked || (options && !headers.contains_key(laravel::http::header::CACHE_CONTROL)) {
         crate::php::php_cache_headers(
             response.headers_mut(),
             facts.http10,
             facts.secure,
             &facts.user_agent,
         );
+    }
+}
+
+/// Laravel 13's `Router::$verbs` (`Routing/Router.php:136`): the order PHP lists the methods a
+/// path's routes take in. Laravel 12's has no `QUERY`, which no route of a Laravel 12 app takes.
+pub const VERBS: [&str; 8] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "QUERY"];
+
+/// PHP's router's own answer where no route takes the request (Laravel 13.45
+/// `Routing/RouteCollection.php` `match`, `Routing/AbstractRouteCollection.php`
+/// `checkForAlternateVerbs`, `getRouteForMethods` and `requestMethodNotAllowed`): no route matches
+/// the path, a `NotFoundHttpException`; routes match it but none takes the method, a
+/// `MethodNotAllowedHttpException` with the methods they take. The error handler gives it its
+/// message, which names the request's method and path (`Exception::of_request`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouterMiss {
+    /// The methods routes matching the path take, in [`VERBS`] order; none for a `404`.
+    pub allowed: Vec<&'static str>,
+    /// The request's facts, on an answer of the route claim's ([`router_answer`]): the error
+    /// handler renders it after the route claim, for a request without them.
+    pub facts: Option<RequestFacts>,
+}
+
+impl std::fmt::Display for RouterMiss {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.allowed.is_empty() {
+            "Not Found"
+        } else {
+            "Method Not Allowed"
+        })
+    }
+}
+
+impl std::error::Error for RouterMiss {}
+
+impl RouterMiss {
+    /// The exception PHP's router throws for a request with this method and path: "The route
+    /// {path} could not be found.", or "The {method} method is not supported for route {path}.
+    /// Supported methods: {methods}." with the methods joined by `, ` (`sprintf` in
+    /// `RouteCollection::match` and `requestMethodNotAllowed`), where `{path}` is
+    /// [`php_path`].
+    pub fn exception(&self, method: &str, path: &str) -> crate::errors::Exception {
+        let path = php_path(path);
+        let (classes, message, status) = if self.allowed.is_empty() {
+            (
+                crate::errors::NOT_FOUND_HTTP_EXCEPTION,
+                format!("The route {path} could not be found."),
+                404,
+            )
+        } else {
+            (
+                crate::errors::METHOD_NOT_ALLOWED_HTTP_EXCEPTION,
+                format!(
+                    "The {method} method is not supported for route {path}. Supported methods: {}.",
+                    self.allowed.join(", ")
+                ),
+                405,
+            )
+        };
+        crate::errors::Exception {
+            classes,
+            message,
+            status: Some(status),
+            props: Vec::new(),
+            errors: serde_json::Value::Null,
+        }
+    }
+}
+
+/// `NotFoundHttpException`: no route matches the request's path.
+pub fn not_found() -> laravel::Error {
+    miss(Vec::new(), None)
+}
+
+/// `MethodNotAllowedHttpException`: routes match the path but take other `methods` (in any
+/// order). Its `Allow` header is them in [`VERBS`] order, joined by `, `
+/// (`MethodNotAllowedHttpException::__construct`).
+pub fn not_allowed(methods: &[&str]) -> laravel::Error {
+    miss(php_order(methods), None)
+}
+
+/// The router's exception where routes matching the path take `allowed`; none
+/// (`checkForAlternateVerbs` found none) is the path's `NotFoundHttpException`.
+fn miss(allowed: Vec<&'static str>, facts: Option<RequestFacts>) -> laravel::Error {
+    if allowed.is_empty() {
+        return laravel::Error::new(404, RouterMiss { allowed, facts });
+    }
+    let allow = allowed.join(", ");
+    laravel::Error::new(405, RouterMiss { allowed, facts }).with_header("allow", allow)
+}
+
+/// What PHP answers a request whose path routes match with other `methods`
+/// (`getRouteForMethods`): an `OPTIONS` request a `200` with them in `Allow`, any other method the
+/// `405`. The request's own method is left out (`checkForAlternateVerbs` asks every other verb).
+pub fn methods_elsewhere(method: &str, methods: &[&str]) -> laravel::Result<Response> {
+    methods_elsewhere_for(method, methods, None)
+}
+
+/// [`methods_elsewhere`], with the request's facts on the error.
+fn methods_elsewhere_for(
+    method: &str,
+    methods: &[&str],
+    facts: Option<&RequestFacts>,
+) -> laravel::Result<Response> {
+    let others: Vec<&str> = methods.iter().copied().filter(|m| *m != method).collect();
+    if method == "OPTIONS" && !php_order(&others).is_empty() {
+        return Ok(options_response(&others));
+    }
+    Err(miss(php_order(&others), facts.cloned()))
+}
+
+/// The error handler's response to a router miss, which has PHP's cache headers already
+/// ([`miss_cache_headers`]): the route claim leaves them.
+#[derive(Debug, Clone, Copy)]
+pub struct CacheHeadersDone;
+
+/// PHP's cache headers on the error handler's response to a router miss ([`RouterMiss`]), once.
+/// PHP's router throws it before any route runs (`Router::dispatchToRoute` calls `findRoute`
+/// before `runRoute`, whose `prepareResponse` prepares a route's response), so only the handler's
+/// `prepareResponse` (an error page: `prepared`) prepares the response; the JSON
+/// `prepareJsonResponse` sends and a render callback's response go out unprepared, without
+/// HTTP/1.0's `Pragma` and `Expires`. The request's facts are the error's (an answer of the route
+/// claim's, which the error handler renders after it) or else the request's (a dispatcher's).
+/// The route claim leaves the response alone after this ([`CacheHeadersDone`]). Any other
+/// error's response stays.
+pub fn miss_cache_headers(
+    error: &laravel::Error,
+    request: &Request,
+    prepared: bool,
+    mut response: Response,
+) -> Response {
+    let Some(miss) = error.downcast_ref::<RouterMiss>() else {
+        return response;
+    };
+    let http10 = miss
+        .facts
+        .as_ref()
+        .or_else(|| request.extension::<RequestFacts>())
+        .is_some_and(|facts| facts.http10);
+    crate::php::php_cache_headers(
+        response.headers_mut(),
+        prepared && http10,
+        request.is_secure(),
+        request.header("user-agent").unwrap_or(""),
+    );
+    response.extensions_mut().insert(CacheHeadersDone);
+    response
+}
+
+/// The methods in [`VERBS`] order, each once; one that isn't a verb PHP routes by is left out.
+fn php_order(methods: &[&str]) -> Vec<&'static str> {
+    VERBS
+        .into_iter()
+        .filter(|verb| methods.iter().any(|m| m.eq_ignore_ascii_case(verb)))
+        .collect()
+}
+
+/// PHP's `200` to an `OPTIONS` request routes take with other methods only:
+/// `new Response('', 200, ['Allow' => implode(',', $methods)])`, which Symfony sends as
+/// `text/html; charset=utf-8`. Its cache headers are every response's ([`cache_headers`]).
+fn options_response(methods: &[&str]) -> Response {
+    let mut response = Response::new(String::new());
+    let headers = response.headers_mut();
+    if let Ok(allow) = HeaderValue::from_str(&php_order(methods).join(",")) {
+        headers.insert(laravel::http::header::ALLOW, allow);
+    }
+    headers.insert(
+        laravel::http::header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    response
+}
+
+/// `$request->path()`: the path as the request sent it (`getPathInfo()`, not decoded), without its
+/// leading and trailing `/`; the root is `/`.
+pub fn php_path(path: &str) -> String {
+    let path = path.trim_matches('/');
+    if path.is_empty() {
+        "/".to_owned()
+    } else {
+        path.to_owned()
+    }
+}
+
+/// A response no route check met: one of Laravel Rust's router's own answers gets PHP's router's
+/// instead. A `404` is [`not_found`], unless the bridge forwards the path to PHP, which answers it
+/// itself ([`forwarded`]); a `405` is [`not_allowed`] with the methods of Laravel Rust's `Allow`;
+/// an `OPTIONS` request's `200` with an `Allow` is PHP's ([`methods_elsewhere`]). Anything else
+/// (the health page, a file from `public/`, a forwarded answer) stays. An error carries the
+/// request's `facts` for its cache headers ([`miss_cache_headers`]).
+fn router_answer(facts: &RequestFacts, path: &str, response: Response) -> laravel::Result<Response> {
+    let method = facts.method.as_str();
+    let status = response.status().as_u16();
+    let allow: Vec<String> = response
+        .headers()
+        .get_all(laravel::http::header::ALLOW)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .map(|m| m.trim().to_ascii_uppercase())
+        .filter(|m| !m.is_empty())
+        .collect();
+    let methods: Vec<&str> = allow.iter().map(String::as_str).collect();
+    match status {
+        404 if !forwarded(path, true) => Err(miss(Vec::new(), Some(facts.clone()))),
+        405 if !forwarded(path, false) => methods_elsewhere_for(method, &methods, Some(facts)),
+        200 if method == "OPTIONS" && !methods.is_empty() && !forwarded(path, false) => {
+            methods_elsewhere_for(method, &methods, Some(facts))
+        }
+        _ => Ok(response),
     }
 }
 
@@ -396,6 +614,191 @@ mod cognate_tests {
     }
 }
 
+#[cfg(test)]
+pub(crate) mod router_errors_tests {
+    use super::*;
+
+    /// php/tests/fixtures/router-errors.json, which PHP wrote (the example app's `RouterErrorsTest`):
+    /// what Laravel answers, with `APP_DEBUG` off, a request no route takes, as (method, path,
+    /// `Accept`, protocol, status, `Allow` (`""`: none), `Content-Type`, `Cache-Control`, `Pragma`,
+    /// `Expires`, the JSON body (`""` for HTML), the HTML page's `<title>` (`""` for JSON)). The
+    /// routes, in PHP's order: `GET`
+    /// `router-errors/items/{item}`, `POST` `router-errors/items/new`, `PUT` and `DELETE`
+    /// `router-errors/items/{item}`, `PATCH` and `POST` `router-errors/notes`, `GET`
+    /// `router-errors/only-get`.
+    #[allow(clippy::type_complexity)]
+    pub(crate) const ROUTER_ERRORS_CASES: &[(&str, &str, &str, &str, u16, &str, &str, &str, &str, &str, &str, &str)] = &[
+        ("GET", "/router-errors/missing", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""),
+        ("GET", "/router-errors/missing", "html", "HTTP/1.1", 404, "", "text/html; charset=utf-8", "no-cache, private", "", "", "", "Not Found"),
+        ("POST", "/router-errors/missing", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""),
+        ("GET", "/router-errors/missing/", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""),
+        ("GET", "/router-errors/items", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/items could not be found.\"\n}", ""),
+        ("GET", "/router-errors/a%20b", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/a%20b could not be found.\"\n}", ""),
+        ("GET", "/router-errors/caf%C3%A9", "json", "HTTP/1.1", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/caf%C3%A9 could not be found.\"\n}", ""),
+        ("POST", "/router-errors/items/5", "json", "HTTP/1.1", 405, "GET, HEAD, PUT, DELETE", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The POST method is not supported for route router-errors/items/5. Supported methods: GET, HEAD, PUT, DELETE.\"\n}", ""),
+        ("POST", "/router-errors/items/5", "html", "HTTP/1.1", 405, "GET, HEAD, PUT, DELETE", "text/html; charset=utf-8", "no-cache, private", "", "", "", "An Error Occurred: Method Not Allowed"),
+        ("PATCH", "/router-errors/items/new", "json", "HTTP/1.1", 405, "GET, HEAD, POST, PUT, DELETE", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The PATCH method is not supported for route router-errors/items/new. Supported methods: GET, HEAD, POST, PUT, DELETE.\"\n}", ""),
+        ("GET", "/router-errors/notes", "json", "HTTP/1.1", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The GET method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""),
+        ("GET", "/router-errors/notes", "html", "HTTP/1.1", 405, "POST, PATCH", "text/html; charset=utf-8", "no-cache, private", "", "", "", "An Error Occurred: Method Not Allowed"),
+        ("DELETE", "/router-errors/notes", "json", "HTTP/1.1", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The DELETE method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""),
+        ("HEAD", "/router-errors/notes", "json", "HTTP/1.1", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The HEAD method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""),
+        ("PUT", "/router-errors/only-get", "json", "HTTP/1.1", 405, "GET, HEAD", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The PUT method is not supported for route router-errors/only-get. Supported methods: GET, HEAD.\"\n}", ""),
+        ("PUT", "/router-errors/only-get", "html", "HTTP/1.1", 405, "GET, HEAD", "text/html; charset=utf-8", "no-cache, private", "", "", "", "An Error Occurred: Method Not Allowed"),
+        ("OPTIONS", "/router-errors/notes", "json", "HTTP/1.1", 200, "POST,PATCH", "text/html; charset=utf-8", "no-cache, private", "", "", "", ""),
+        ("OPTIONS", "/router-errors/items/5", "html", "HTTP/1.1", 200, "GET,HEAD,PUT,DELETE", "text/html; charset=utf-8", "no-cache, private", "", "", "", ""),
+        ("GET", "/router-errors/missing", "json", "HTTP/1.0", 404, "", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}", ""),
+        ("GET", "/router-errors/missing", "html", "HTTP/1.0", 404, "", "text/html; charset=utf-8", "no-cache, private", "no-cache", "-1", "", "Not Found"),
+        ("GET", "/router-errors/notes", "json", "HTTP/1.0", 405, "POST, PATCH", "application/json", "no-cache, private", "", "", "{\n    \"message\": \"The GET method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}", ""),
+        ("GET", "/router-errors/notes", "html", "HTTP/1.0", 405, "POST, PATCH", "text/html; charset=utf-8", "no-cache, private", "no-cache", "-1", "", "An Error Occurred: Method Not Allowed"),
+        ("OPTIONS", "/router-errors/notes", "json", "HTTP/1.0", 200, "POST,PATCH", "text/html; charset=utf-8", "private, must-revalidate", "no-cache", "-1", "", ""),
+    ];
+
+    /// Each answer from the methods Laravel Rust's router lists (sorted, as it sorts them): the
+    /// status, `Allow` in `Router::$verbs` order and PHP's JSON body; an `OPTIONS` request's `200`
+    /// with `Allow` joined by `,`, PHP's `Content-Type` and no body.
+    #[test]
+    fn the_routers_answers_are_phps() {
+        for &(method, path, accept, _, status, allow, content_type, _, _, _, body, _) in
+            ROUTER_ERRORS_CASES
+        {
+            let case = format!("{method} {path} {accept}");
+            let mut methods: Vec<&str> = allow
+                .split(',')
+                .map(str::trim)
+                .filter(|m| !m.is_empty())
+                .collect();
+            methods.sort_unstable();
+            let answer = if status == 404 {
+                Err(not_found())
+            } else {
+                methods_elsewhere(method, &methods)
+            };
+            match answer {
+                Ok(response) => {
+                    let header = |name| {
+                        response
+                            .headers()
+                            .get(name)
+                            .and_then(|v| v.to_str().ok())
+                            .unwrap_or("")
+                            .to_owned()
+                    };
+                    assert_eq!(response.status().as_u16(), status, "{case}");
+                    assert_eq!(header(laravel::http::header::ALLOW), allow, "{case}");
+                    assert_eq!(header(laravel::http::header::CONTENT_TYPE), content_type, "{case}");
+                    assert!(body.is_empty(), "{case}");
+                }
+                Err(error) => {
+                    assert_eq!(error.status().as_u16(), status, "{case}");
+                    let miss = error.downcast_ref::<RouterMiss>().expect("the router's answer");
+                    assert_eq!(miss.allowed.join(", "), allow, "{case}");
+                    if accept == "json" {
+                        let e = miss.exception(method, path);
+                        assert_eq!(
+                            crate::errors::error_json_body(&e),
+                            (status, body.to_owned()),
+                            "{case}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// A `405` with no other method left is the path's `404` (`checkForAlternateVerbs` found
+    /// none), and so is an `OPTIONS` request's.
+    #[test]
+    fn no_other_method_is_the_404() {
+        for method in ["GET", "OPTIONS"] {
+            let error = methods_elsewhere(method, &[method]).unwrap_err();
+            assert_eq!(error.status().as_u16(), 404, "{method}");
+        }
+        assert_eq!(php_path("/"), "/");
+        assert_eq!(php_path("//a/b/"), "a/b");
+    }
+
+    /// Each answer's cache headers, on both protocols, for an answer of the route claim's (the
+    /// request's facts on the error, [`router_answer`]) and of a dispatcher's (the facts on the
+    /// request): a miss the error handler answers with JSON goes out unprepared, an error page
+    /// takes its computed `Cache-Control` as its own (`crate::php::page_cache_control`) and is
+    /// prepared ([`miss_cache_headers`], as `respond` in `src/errors.rs` calls it); an `OPTIONS`
+    /// answer gets every response's ([`cache_headers`]).
+    #[test]
+    fn the_routers_answers_have_phps_cache_headers() {
+        for &(method, path, accept, protocol, status, allow, _, cache_control, pragma, expires, _, _) in
+            ROUTER_ERRORS_CASES
+        {
+            if forwarded(path, status == 404) {
+                continue;
+            }
+            let facts = RequestFacts {
+                method: method.to_owned(),
+                http10: protocol == "HTTP/1.0",
+                secure: false,
+                user_agent: String::new(),
+            };
+            let mut methods: Vec<&str> = allow
+                .split(',')
+                .map(str::trim)
+                .filter(|m| !m.is_empty())
+                .collect();
+            methods.sort_unstable();
+            for dispatcher in [false, true] {
+                let case = format!("{method} {path} {accept} {protocol} dispatcher={dispatcher}");
+                let mut http = laravel::axum::http::Request::builder()
+                    .method(method)
+                    .uri(path)
+                    .body(laravel::axum::body::Body::empty())
+                    .unwrap();
+                let answer = if dispatcher {
+                    http.extensions_mut().insert(facts.clone());
+                    if status == 404 {
+                        Err(not_found())
+                    } else {
+                        methods_elsewhere(method, &methods)
+                    }
+                } else {
+                    // Laravel Rust's router's own answer, `Allow` sorted.
+                    let own = if method == "OPTIONS" { 200 } else { status };
+                    let mut response = Response::new(String::new())
+                        .with_status(laravel::http::StatusCode::from_u16(own).unwrap());
+                    if !methods.is_empty() {
+                        response.headers_mut().insert(
+                            laravel::http::header::ALLOW,
+                            HeaderValue::from_str(&methods.join(", ")).unwrap(),
+                        );
+                    }
+                    router_answer(&facts, path, response)
+                };
+                let request = Request::from_http(http);
+                let mut response = match answer {
+                    Ok(response) => response,
+                    Err(error) if accept == "json" => {
+                        miss_cache_headers(&error, &request, false, Response::new(String::new()))
+                    }
+                    Err(error) => {
+                        let mut page = Response::new(String::new());
+                        crate::php::page_cache_control(page.headers_mut());
+                        miss_cache_headers(&error, &request, true, page)
+                    }
+                };
+                cache_headers(&facts, dispatcher, &mut response);
+                let header = |name| {
+                    response
+                        .headers()
+                        .get(name)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_owned()
+                };
+                assert_eq!(header(laravel::http::header::CACHE_CONTROL), cache_control, "{case}");
+                assert_eq!(header(laravel::http::header::PRAGMA), pragma, "{case}");
+                assert_eq!(header(laravel::http::header::EXPIRES), expires, "{case}");
+            }
+        }
+    }
+}
+
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/", None, Owner::Route("GET|HEAD /")),
@@ -420,3 +823,8 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/storage/{*path}", None, Owner::Route("GET|HEAD storage/{path}")),
     (&["PUT"], "/storage/{*path}", None, Owner::Route("PUT storage/{path}")),
 ];
+
+/// The app forwards no path to PHP (it has no bridge).
+pub(crate) fn forwarded(_path: &str, _unrouted: bool) -> bool {
+    false
+}

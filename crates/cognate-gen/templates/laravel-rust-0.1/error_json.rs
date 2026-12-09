@@ -27,13 +27,30 @@ fn error_json(e: &Exception, response: &Response, request: &Request) -> Option<R
             json.headers_mut().append(header.clone(), value.clone());
         }
     }
-    // Its cache headers come from the route claim (`src/route_check.rs`), through the error's
-    // placeholder.
+    // Its cache headers come from the route claim (`src/route_check.rs`), or for a router miss
+    // from `respond` (`crate::route_check::miss_cache_headers`).
     json.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("application/json"),
     );
     Some(json)
+}
+
+/// The headers of the page PHP's handler renders for an error it answers no other way
+/// (`prepareResponse`, `:952-965`: not a validation error, an unauthenticated request, an
+/// exception class with its own `render()` or a request PHP answers with JSON):
+/// `toIlluminateResponse` makes the page's computed `Cache-Control` its own
+/// (`crate::php::page_cache_control`). The route claim, or `respond` for a router miss, computes
+/// the response's from it.
+fn page_headers(e: &Exception, request: &Request, mut response: Response) -> Response {
+    let page = !(e.is(VALIDATION_EXCEPTION[0])
+        || e.is(AUTHENTICATION_EXCEPTION[0])
+        || RENDERS_ITSELF.iter().any(|class| e.is(class))
+        || should_render_json(e, request));
+    if page {
+        crate::php::page_cache_control(response.headers_mut());
+    }
+    response
 }
 
 #[cfg(test)]

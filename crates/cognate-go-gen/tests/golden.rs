@@ -298,12 +298,13 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
                 .map(|(k, v)| format!("{{{}, {}}}", go_literal(k), text(v)))
                 .collect();
             format!(
-                "\t{{{}, [][2]string{{{}}}, {}, {}, {}, {}, {}, {}, {}}},",
+                "\t{{{}, [][2]string{{{}}}, {}, {}, {}, {}, {}, {}, {}, {}}},",
                 text(&c["name"]),
                 sets.join(", "),
                 text(&c["protocol"]),
                 c["https"].as_bool().unwrap(),
                 text(&c["user_agent"]),
+                c["error_page"].as_bool().unwrap(),
                 c["status"].as_u64().unwrap(),
                 text(&c["cache_control"]),
                 text(&c["pragma"]),
@@ -315,6 +316,49 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
     assert_eq!(
         rows, shared,
         "copy php/tests/fixtures/cache-control.json into php_test.go"
+    );
+}
+
+/// The Go runtime's router errors table (php/php_test.go's routerErrorsCases) is the shared one
+/// PHP wrote (php/tests/fixtures/router-errors.json).
+#[test]
+fn the_go_runtimes_router_errors_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let from = "\tbody, htmlTitle                string\n}{\n";
+    let start = template.find(from).expect("routerErrorsCases") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
+        .lines()
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/router-errors.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value| go_literal(v.as_str().unwrap_or(""));
+    let shared: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "\t{{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}}},",
+                text(&c["method"]),
+                text(&c["path"]),
+                text(&c["accept"]),
+                text(&c["protocol"]),
+                c["status"].as_u64().unwrap(),
+                text(&c["allow"]),
+                text(&c["content_type"]),
+                text(&c["cache_control"]),
+                text(&c["pragma"]),
+                text(&c["expires"]),
+                text(&c["body"]),
+                text(&c["html_title"])
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/router-errors.json into php_test.go"
     );
 }
 
@@ -747,5 +791,79 @@ fn the_go_csrf_check_follows_the_recorded_laravel_major() {
             "{version:?}: {app}"
         );
         assert!(app.contains(why), "{version:?}");
+    }
+}
+
+/// Laravel's error pages for an app without `vendor/`, on the Go target: the copy of the major
+/// php-facts records (Laravel 12's `minimal` page differs from 13's in its classes); with another
+/// major, or none, the pages that extend `minimal` answer 501 (`php.RefusedViews`).
+#[test]
+fn the_error_pages_are_the_recorded_laravel_majors() {
+    let fixture = "kiln-app";
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(options(fixture).php_facts).unwrap())
+            .unwrap();
+    let files = |version: Option<&str>| -> BTreeMap<String, String> {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        match version {
+            Some(v) => facts["generator"]["laravel"] = v.into(),
+            None => {
+                facts["generator"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("laravel");
+            }
+        }
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options(fixture);
+        opts.php_facts = path;
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+        cognate_go_gen::render(analysis, &target)
+            .files
+            .iter()
+            .map(|f| (f.path.clone(), f.contents.clone()))
+            .collect()
+    };
+    for (version, body, not) in [
+        (
+            "13.45.0",
+            "<body class=\"antialiased bg-white text-black\">",
+            "<body class=\"antialiased\">",
+        ),
+        (
+            "12.76.0",
+            "<body class=\"antialiased\">",
+            "<body class=\"antialiased bg-white text-black\">",
+        ),
+    ] {
+        let out = files(Some(version));
+        let minimal = out.get("resources/errors/minimal.tmpl").expect(version);
+        assert!(minimal.contains(body), "{version}: {minimal}");
+        assert!(!minimal.contains(not), "{version}: {minimal}");
+        let app = &out["bootstrap/app.go"];
+        assert!(
+            app.contains(
+                "\tphp.ErrorViews[\"404\"] = php.ErrorView{Before: \"\\n\\n\", After: \"\\n\"}"
+            ),
+            "{version}: {app}"
+        );
+        assert!(!app.contains("RefusedViews"), "{version}");
+    }
+    for version in [None, Some("11.48.0")] {
+        let out = files(version);
+        assert!(
+            !out.contains_key("resources/errors/minimal.tmpl"),
+            "{version:?}"
+        );
+        let app = &out["bootstrap/app.go"];
+        assert!(
+            app.contains("\tphp.RefusedViews = []string{\"401\", \"402\", \"403\", \"404\", \"419\", \"429\", \"500\", \"503\"}"),
+            "{version:?}: {app}"
+        );
+        assert!(!app.contains("php.ErrorViews[\"404\"]"), "{version:?}");
     }
 }

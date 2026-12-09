@@ -1,0 +1,377 @@
+{
+    "format": "cognate.router-errors/1",
+    "about": "What Laravel answers, with APP_DEBUG off, when no route matches a request's path (RouteCollection::match: NotFoundHttpException \"The route {path} could not be found.\", where {path} is $request->path()) or when routes match the path but none takes the method (AbstractRouteCollection::checkForAlternateVerbs lists the methods that do, in Router::$verbs order; requestMethodNotAllowed throws MethodNotAllowedHttpException \"The {method} method is not supported for route {path}. Supported methods: {methods joined with ', '}.\", whose Allow header is the same list; an OPTIONS request gets a 200 with Allow joined with ',' and an empty body). `routes` are registered in order; each case is a request (`accept` json: Accept application/json, html: text/html; `protocol` the request's SERVER_PROTOCOL) and the answer: status, Allow (null: none), Content-Type, the cache headers (Cache-Control, Pragma and Expires; null: none), and the body (JSON: as sent; HTML: its <title>, and its sha256 per Laravel major, as each major renders it: Laravel 12's and 13's minimal.blade.php differ). Written and checked by examples/medialibrary/php/tests/Feature/RouterErrorsTest.php; the Rust runtime (route_check.rs) and the Go runtime (php/php_test.go) carry the same table.",
+    "produced": {
+        "laravel12": "12.76.0",
+        "laravel13": "13.45.0"
+    },
+    "routes": [
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "router-errors/items/{item}"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "router-errors/items/new"
+        },
+        {
+            "methods": [
+                "PUT"
+            ],
+            "uri": "router-errors/items/{item}"
+        },
+        {
+            "methods": [
+                "DELETE"
+            ],
+            "uri": "router-errors/items/{item}"
+        },
+        {
+            "methods": [
+                "PATCH"
+            ],
+            "uri": "router-errors/notes"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "router-errors/notes"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "router-errors/only-get"
+        }
+    ],
+    "cases": [
+        {
+            "method": "GET",
+            "path": "/router-errors/missing",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/missing",
+            "accept": "html",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "html_title": "Not Found",
+            "html_sha256": {
+                "laravel12": "4722756f20c96946c20728e1ce9025d0ad541f11c0b421bec3ecce5ca6d8ae87",
+                "laravel13": "9ab203220eceaba031c9aa41b4b2d9aa6709c751b43bee4c084f7b41200364cf"
+            }
+        },
+        {
+            "method": "POST",
+            "path": "/router-errors/missing",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/missing/",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/items",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/items could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/a%20b",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/a%20b could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/caf%C3%A9",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/caf%C3%A9 could not be found.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/router-errors/items/5",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "GET, HEAD, PUT, DELETE",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The POST method is not supported for route router-errors/items/5. Supported methods: GET, HEAD, PUT, DELETE.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/router-errors/items/5",
+            "accept": "html",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "GET, HEAD, PUT, DELETE",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "html_title": "An Error Occurred: Method Not Allowed",
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
+        },
+        {
+            "method": "PATCH",
+            "path": "/router-errors/items/new",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "GET, HEAD, POST, PUT, DELETE",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The PATCH method is not supported for route router-errors/items/new. Supported methods: GET, HEAD, POST, PUT, DELETE.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/notes",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "POST, PATCH",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The GET method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/notes",
+            "accept": "html",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "POST, PATCH",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "html_title": "An Error Occurred: Method Not Allowed",
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
+        },
+        {
+            "method": "DELETE",
+            "path": "/router-errors/notes",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "POST, PATCH",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The DELETE method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}"
+        },
+        {
+            "method": "HEAD",
+            "path": "/router-errors/notes",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "POST, PATCH",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The HEAD method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}"
+        },
+        {
+            "method": "PUT",
+            "path": "/router-errors/only-get",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The PUT method is not supported for route router-errors/only-get. Supported methods: GET, HEAD.\"\n}"
+        },
+        {
+            "method": "PUT",
+            "path": "/router-errors/only-get",
+            "accept": "html",
+            "protocol": "HTTP/1.1",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "html_title": "An Error Occurred: Method Not Allowed",
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
+        },
+        {
+            "method": "OPTIONS",
+            "path": "/router-errors/notes",
+            "accept": "json",
+            "protocol": "HTTP/1.1",
+            "status": 200,
+            "allow": "POST,PATCH",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": ""
+        },
+        {
+            "method": "OPTIONS",
+            "path": "/router-errors/items/5",
+            "accept": "html",
+            "protocol": "HTTP/1.1",
+            "status": 200,
+            "allow": "GET,HEAD,PUT,DELETE",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": ""
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/missing",
+            "accept": "json",
+            "protocol": "HTTP/1.0",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The route router-errors/missing could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/missing",
+            "accept": "html",
+            "protocol": "HTTP/1.0",
+            "status": 404,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": "no-cache",
+            "expires": "-1",
+            "html_title": "Not Found",
+            "html_sha256": {
+                "laravel12": "4722756f20c96946c20728e1ce9025d0ad541f11c0b421bec3ecce5ca6d8ae87",
+                "laravel13": "9ab203220eceaba031c9aa41b4b2d9aa6709c751b43bee4c084f7b41200364cf"
+            }
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/notes",
+            "accept": "json",
+            "protocol": "HTTP/1.0",
+            "status": 405,
+            "allow": "POST, PATCH",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "body": "{\n    \"message\": \"The GET method is not supported for route router-errors/notes. Supported methods: POST, PATCH.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/router-errors/notes",
+            "accept": "html",
+            "protocol": "HTTP/1.0",
+            "status": 405,
+            "allow": "POST, PATCH",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "pragma": "no-cache",
+            "expires": "-1",
+            "html_title": "An Error Occurred: Method Not Allowed",
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
+        },
+        {
+            "method": "OPTIONS",
+            "path": "/router-errors/notes",
+            "accept": "json",
+            "protocol": "HTTP/1.0",
+            "status": 200,
+            "allow": "POST,PATCH",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "private, must-revalidate",
+            "pragma": "no-cache",
+            "expires": "-1",
+            "body": ""
+        }
+    ]
+}

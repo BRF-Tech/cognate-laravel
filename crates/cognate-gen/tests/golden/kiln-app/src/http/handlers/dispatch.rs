@@ -40,7 +40,7 @@ pub async fn dispatch_glazes_retire_rebatch() -> laravel::Result<Response> {
         let p1 = "rebatch".to_owned();
         return super::glaze_controller::retire(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_glazes_retire_refire` answers a request with (`POST api/glazes/{code}/refire`, then `POST api/glazes/retire/{case}`), or none.
@@ -63,5 +63,5 @@ pub async fn dispatch_glazes_retire_refire() -> laravel::Result<Response> {
         let p1 = "refire".to_owned();
         return super::glaze_controller::retire(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }

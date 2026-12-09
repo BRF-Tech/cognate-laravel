@@ -192,6 +192,9 @@ pub struct ErrorPages {
     pub views: Vec<(String, Option<(String, String)>)>,
     /// The views translate in the request's locale (the app has language files).
     pub lang: bool,
+    /// The views whose page PHP renders with bytes that depend on the app's Laravel major, where
+    /// the generator has no copy of that major's views (no `vendor/`): their pages answer 501.
+    pub refused: Vec<String>,
 }
 
 /// How PHP's exception handler decides on JSON for an error, and which errors it leaves to their

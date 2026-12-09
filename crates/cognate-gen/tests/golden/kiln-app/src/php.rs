@@ -1677,6 +1677,16 @@ pub fn php_cache_headers(
     }
 }
 
+/// The cache headers of an error page PHP's exception handler renders (`prepareResponse`):
+/// `toIlluminateResponse` copies the page's headers into a new response, the `Cache-Control` its
+/// first header bag computed among them, which from then on is the response's own. So a page's
+/// value is computed twice, as PHP computes it: this, then [`php_cache_headers`] for the response
+/// (where on HTTP/1.0 a page keeps `no-cache, private` and any other response gets
+/// `private, must-revalidate`).
+pub fn page_cache_control(headers: &mut laravel::http::HeaderMap) {
+    php_cache_headers(headers, false, false, "");
+}
+
 /// `computeCacheControlValue` for the app's own `Cache-Control` (`""` when it set none) and
 /// whether `Last-Modified` or `Expires` is set: without a directive, `no-cache, private`, or
 /// `private, must-revalidate` when dated; with directives, them sorted by name and joined by
@@ -2264,57 +2274,62 @@ pub(crate) mod cache_control_tests {
 
     /// php/tests/fixtures/cache-control.json, which PHP wrote (the example app's
     /// `CacheControlTest`): the cache headers Laravel sends, as (case, the headers the app set,
-    /// the request's protocol, HTTPS, its `User-Agent`, status, `Cache-Control`, `Pragma`,
-    /// `Expires`; `""`: none).
+    /// the request's protocol, HTTPS, its `User-Agent`, whether the exception handler rendered an
+    /// error page, status, `Cache-Control`, `Pragma`, `Expires`; `""`: none).
     #[allow(clippy::type_complexity)]
-    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, u16, &str, &str, &str)] = &[
-        ("a page", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("JSON", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("a redirect", &[], "HTTP/1.1", false, "", 302, "no-cache, private", "", ""),
-        ("no content", &[], "HTTP/1.1", false, "", 204, "no-cache, private", "", ""),
-        ("a HEAD request", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("a validation error", &[], "HTTP/1.1", false, "", 422, "no-cache, private", "", ""),
-        ("an unauthenticated request", &[], "HTTP/1.1", false, "", 401, "no-cache, private", "", ""),
-        ("abort(404), HTML", &[], "HTTP/1.1", false, "", 404, "no-cache, private", "", ""),
-        ("own Cache-Control 0", &[("Cache-Control", "public, max-age=60")], "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""),
-        ("own Cache-Control 1", &[("Cache-Control", "max-age=60")], "HTTP/1.1", false, "", 200, "max-age=60, private", "", ""),
-        ("own Cache-Control 2", &[("Cache-Control", "s-maxage=60")], "HTTP/1.1", false, "", 200, "s-maxage=60", "", ""),
-        ("own Cache-Control 3", &[("Cache-Control", "no-store")], "HTTP/1.1", false, "", 200, "no-store, private", "", ""),
-        ("own Cache-Control 4", &[("Cache-Control", "private")], "HTTP/1.1", false, "", 200, "private", "", ""),
-        ("own Cache-Control 5", &[("Cache-Control", "no-cache")], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("own Cache-Control 6", &[("Cache-Control", "public")], "HTTP/1.1", false, "", 200, "public", "", ""),
-        ("own Cache-Control 7", &[("Cache-Control", "MAX-AGE=60, Public")], "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""),
-        ("own Cache-Control 8", &[("Cache-Control", "must-revalidate, max-age=0")], "HTTP/1.1", false, "", 200, "max-age=0, must-revalidate, private", "", ""),
-        ("own Cache-Control 9", &[("Cache-Control", "max-age=60, s-maxage=120")], "HTTP/1.1", false, "", 200, "max-age=60, s-maxage=120", "", ""),
-        ("own Cache-Control 10", &[("Cache-Control", "no-cache=\"Set-Cookie\", max-age=0")], "HTTP/1.1", false, "", 200, "max-age=0, no-cache=Set-Cookie, private", "", ""),
-        ("own Cache-Control 11", &[("Cache-Control", "  max-age = 60 ,  no-transform  ")], "HTTP/1.1", false, "", 200, "max-age=60, no-transform, private", "", ""),
-        ("own Cache-Control 12", &[("Cache-Control", "max-age=60, max-age=120")], "HTTP/1.1", false, "", 200, "max-age=120, private", "", ""),
-        ("own Cache-Control 13", &[("Cache-Control", "")], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("Expires", &[("Expires", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", 200, "private, must-revalidate", "", "Thu, 01 Jan 2099 00:00:00 GMT"),
-        ("Last-Modified", &[("Last-Modified", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", 200, "private, must-revalidate", "", ""),
-        ("ETag", &[("ETag", "\"v1\"")], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("max-age and Expires", &[("Cache-Control", "max-age=60"), ("Expires", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", 200, "max-age=60, private", "", "Thu, 01 Jan 2099 00:00:00 GMT"),
-        ("a cookie", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("the session cookie", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
-        ("HTTP/1.0", &[], "HTTP/1.0", false, "", 200, "private, must-revalidate", "no-cache", "-1"),
-        ("HTTP/1.0 with own max-age", &[("Cache-Control", "max-age=60")], "HTTP/1.0", false, "", 200, "max-age=60, private", "", ""),
-        ("HTTP/1.0 with own no-cache", &[("Cache-Control", "no-cache")], "HTTP/1.0", false, "", 200, "no-cache, private", "no-cache", "-1"),
-        ("an attachment for MSIE 8 over HTTP", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", false, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "no-cache, private", "", ""),
-        ("an attachment for MSIE 8 over HTTPS", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", true, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "", "", ""),
-        ("an attachment for MSIE 9 over HTTPS", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", true, "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", 200, "no-cache, private", "", ""),
+    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, bool, u16, &str, &str, &str)] = &[
+        ("a page", &[], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("JSON", &[], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("a redirect", &[], "HTTP/1.1", false, "", false, 302, "no-cache, private", "", ""),
+        ("no content", &[], "HTTP/1.1", false, "", false, 204, "no-cache, private", "", ""),
+        ("a HEAD request", &[], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("a validation error", &[], "HTTP/1.1", false, "", false, 422, "no-cache, private", "", ""),
+        ("an unauthenticated request", &[], "HTTP/1.1", false, "", false, 401, "no-cache, private", "", ""),
+        ("abort(404), HTML", &[], "HTTP/1.1", false, "", true, 404, "no-cache, private", "", ""),
+        ("own Cache-Control 0", &[("Cache-Control", "public, max-age=60")], "HTTP/1.1", false, "", false, 200, "max-age=60, public", "", ""),
+        ("own Cache-Control 1", &[("Cache-Control", "max-age=60")], "HTTP/1.1", false, "", false, 200, "max-age=60, private", "", ""),
+        ("own Cache-Control 2", &[("Cache-Control", "s-maxage=60")], "HTTP/1.1", false, "", false, 200, "s-maxage=60", "", ""),
+        ("own Cache-Control 3", &[("Cache-Control", "no-store")], "HTTP/1.1", false, "", false, 200, "no-store, private", "", ""),
+        ("own Cache-Control 4", &[("Cache-Control", "private")], "HTTP/1.1", false, "", false, 200, "private", "", ""),
+        ("own Cache-Control 5", &[("Cache-Control", "no-cache")], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("own Cache-Control 6", &[("Cache-Control", "public")], "HTTP/1.1", false, "", false, 200, "public", "", ""),
+        ("own Cache-Control 7", &[("Cache-Control", "MAX-AGE=60, Public")], "HTTP/1.1", false, "", false, 200, "max-age=60, public", "", ""),
+        ("own Cache-Control 8", &[("Cache-Control", "must-revalidate, max-age=0")], "HTTP/1.1", false, "", false, 200, "max-age=0, must-revalidate, private", "", ""),
+        ("own Cache-Control 9", &[("Cache-Control", "max-age=60, s-maxage=120")], "HTTP/1.1", false, "", false, 200, "max-age=60, s-maxage=120", "", ""),
+        ("own Cache-Control 10", &[("Cache-Control", "no-cache=\"Set-Cookie\", max-age=0")], "HTTP/1.1", false, "", false, 200, "max-age=0, no-cache=Set-Cookie, private", "", ""),
+        ("own Cache-Control 11", &[("Cache-Control", "  max-age = 60 ,  no-transform  ")], "HTTP/1.1", false, "", false, 200, "max-age=60, no-transform, private", "", ""),
+        ("own Cache-Control 12", &[("Cache-Control", "max-age=60, max-age=120")], "HTTP/1.1", false, "", false, 200, "max-age=120, private", "", ""),
+        ("own Cache-Control 13", &[("Cache-Control", "")], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("Expires", &[("Expires", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", false, 200, "private, must-revalidate", "", "Thu, 01 Jan 2099 00:00:00 GMT"),
+        ("Last-Modified", &[("Last-Modified", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", false, 200, "private, must-revalidate", "", ""),
+        ("ETag", &[("ETag", "\"v1\"")], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("max-age and Expires", &[("Cache-Control", "max-age=60"), ("Expires", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", false, 200, "max-age=60, private", "", "Thu, 01 Jan 2099 00:00:00 GMT"),
+        ("a cookie", &[], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("the session cookie", &[], "HTTP/1.1", false, "", false, 200, "no-cache, private", "", ""),
+        ("HTTP/1.0", &[], "HTTP/1.0", false, "", false, 200, "private, must-revalidate", "no-cache", "-1"),
+        ("HTTP/1.0 with own max-age", &[("Cache-Control", "max-age=60")], "HTTP/1.0", false, "", false, 200, "max-age=60, private", "", ""),
+        ("HTTP/1.0 with own no-cache", &[("Cache-Control", "no-cache")], "HTTP/1.0", false, "", false, 200, "no-cache, private", "no-cache", "-1"),
+        ("an attachment for MSIE 8 over HTTP", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", false, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", false, 200, "no-cache, private", "", ""),
+        ("an attachment for MSIE 8 over HTTPS", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", true, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", false, 200, "", "", ""),
+        ("an attachment for MSIE 9 over HTTPS", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", true, "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", false, 200, "no-cache, private", "", ""),
+        ("abort(404), HTML, HTTP/1.0", &[], "HTTP/1.0", false, "", true, 404, "no-cache, private", "no-cache", "-1"),
+        ("abort(404), JSON, HTTP/1.0", &[], "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"),
     ];
 
     /// Each case's headers from what the app set: [`php_cache_headers`] gives PHP's
-    /// `Cache-Control`, `Pragma` and `Expires`.
+    /// `Cache-Control`, `Pragma` and `Expires`, after [`page_cache_control`] for an error page.
     #[test]
     fn the_cache_headers_are_phps() {
-        for &(name, sets, protocol, https, user_agent, _, cache_control, pragma, expires) in CACHE_CONTROL_CASES {
+        for &(name, sets, protocol, https, user_agent, error_page, _, cache_control, pragma, expires) in CACHE_CONTROL_CASES {
             let mut headers = laravel::http::HeaderMap::new();
             for &(header, value) in sets {
                 headers.insert(
                     laravel::http::header::HeaderName::from_bytes(header.as_bytes()).unwrap(),
                     laravel::http::HeaderValue::from_str(value).unwrap(),
                 );
+            }
+            if error_page {
+                page_cache_control(&mut headers);
             }
             php_cache_headers(&mut headers, protocol == "HTTP/1.0", https, user_agent);
             let header = |h: &str| {
