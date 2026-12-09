@@ -363,6 +363,9 @@ impl Target for LaravelGo02 {
             })
             .collect();
         let mut fn_failed: BTreeMap<String, handlers::Unsupported> = BTreeMap::new();
+        // Every function's signature, before any is dropped (`--all-gaps` renders a dropped one
+        // again below).
+        let all_sigs = sigs.clone();
         loop {
             let cx = Ctx {
                 app,
@@ -386,6 +389,42 @@ impl Target for LaravelGo02 {
             for (name, e) in dropped {
                 sigs.remove(&name);
                 fn_failed.insert(name, e);
+            }
+        }
+        // `--all-gaps`: a function's gaps were recorded in the round it was dropped, when the
+        // functions dropped with it still rendered; its calls of them gave no gap. Rendered once
+        // more against the final set (and itself), it lists those calls too, after its own gaps.
+        // Report only: the code uses `sigs` as it is.
+        if self.all_gaps {
+            for f in &app.app_fns {
+                let (Some(first), Some(sig)) = (fn_failed.get(&f.rust), all_sigs.get(&f.rust))
+                else {
+                    continue;
+                };
+                let mut with_self = sigs.clone();
+                with_self.insert(f.rust.clone(), sig.clone());
+                let cx = Ctx {
+                    app,
+                    views: &converted,
+                    inputs: &rendered_inputs,
+                    functions: &with_self,
+                    all_gaps: true,
+                };
+                let Err(again) = handlers::app_function(&cx, f) else {
+                    continue;
+                };
+                let mut gaps = first.all();
+                for g in again.all() {
+                    if !gaps
+                        .iter()
+                        .any(|x| x.construct == g.construct && x.evidence == g.evidence)
+                    {
+                        gaps.push(g);
+                    }
+                }
+                let mut merged = gaps.remove(0);
+                merged.also = gaps;
+                fn_failed.insert(f.rust.clone(), merged);
             }
         }
         let cx = Ctx {
