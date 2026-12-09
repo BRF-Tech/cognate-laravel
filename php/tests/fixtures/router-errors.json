@@ -1,8 +1,9 @@
 {
     "format": "cognate.router-errors/1",
-    "about": "What Laravel answers, with APP_DEBUG off, when no route matches a request's path (RouteCollection::match: NotFoundHttpException \"The route {path} could not be found.\", where {path} is $request->path()) or when routes match the path but none takes the method (AbstractRouteCollection::checkForAlternateVerbs lists the methods that do, in Router::$verbs order; requestMethodNotAllowed throws MethodNotAllowedHttpException \"The {method} method is not supported for route {path}. Supported methods: {methods joined with ', '}.\", whose Allow header is the same list; an OPTIONS request gets a 200 with Allow joined with ',' and an empty body). `routes` are registered in order; each case is a request (`accept` json: Accept application/json, html: text/html; `protocol` the request's SERVER_PROTOCOL) and the answer: status, Allow (null: none), Content-Type, the cache headers (Cache-Control, Pragma and Expires; null: none), and the body (JSON: as sent; HTML: its <title> and sha256). Written and checked by examples/medialibrary/php/tests/Feature/RouterErrorsTest.php; the Rust runtime (route_check.rs) and the Go runtime (php/php_test.go) carry the same table.",
+    "about": "What Laravel answers, with APP_DEBUG off, when no route matches a request's path (RouteCollection::match: NotFoundHttpException \"The route {path} could not be found.\", where {path} is $request->path()) or when routes match the path but none takes the method (AbstractRouteCollection::checkForAlternateVerbs lists the methods that do, in Router::$verbs order; requestMethodNotAllowed throws MethodNotAllowedHttpException \"The {method} method is not supported for route {path}. Supported methods: {methods joined with ', '}.\", whose Allow header is the same list; an OPTIONS request gets a 200 with Allow joined with ',' and an empty body). `routes` are registered in order; each case is a request (`accept` json: Accept application/json, html: text/html; `protocol` the request's SERVER_PROTOCOL) and the answer: status, Allow (null: none), Content-Type, the cache headers (Cache-Control, Pragma and Expires; null: none), and the body (JSON: as sent; HTML: its <title>, and its sha256 per Laravel major, as each major renders it: Laravel 12's and 13's minimal.blade.php differ). Written and checked by examples/medialibrary/php/tests/Feature/RouterErrorsTest.php; the Rust runtime (route_check.rs) and the Go runtime (php/php_test.go) carry the same table.",
     "produced": {
-        "laravel": "13.45.0"
+        "laravel12": "12.76.0",
+        "laravel13": "13.45.0"
     },
     "routes": [
         {
@@ -74,7 +75,10 @@
             "pragma": null,
             "expires": null,
             "html_title": "Not Found",
-            "html_sha256": "9ab203220eceaba031c9aa41b4b2d9aa6709c751b43bee4c084f7b41200364cf"
+            "html_sha256": {
+                "laravel12": "4722756f20c96946c20728e1ce9025d0ad541f11c0b421bec3ecce5ca6d8ae87",
+                "laravel13": "9ab203220eceaba031c9aa41b4b2d9aa6709c751b43bee4c084f7b41200364cf"
+            }
         },
         {
             "method": "POST",
@@ -166,7 +170,10 @@
             "pragma": null,
             "expires": null,
             "html_title": "An Error Occurred: Method Not Allowed",
-            "html_sha256": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
         },
         {
             "method": "PATCH",
@@ -206,7 +213,10 @@
             "pragma": null,
             "expires": null,
             "html_title": "An Error Occurred: Method Not Allowed",
-            "html_sha256": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
         },
         {
             "method": "DELETE",
@@ -259,7 +269,10 @@
             "pragma": null,
             "expires": null,
             "html_title": "An Error Occurred: Method Not Allowed",
-            "html_sha256": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
         },
         {
             "method": "OPTIONS",
@@ -312,7 +325,10 @@
             "pragma": "no-cache",
             "expires": "-1",
             "html_title": "Not Found",
-            "html_sha256": "9ab203220eceaba031c9aa41b4b2d9aa6709c751b43bee4c084f7b41200364cf"
+            "html_sha256": {
+                "laravel12": "4722756f20c96946c20728e1ce9025d0ad541f11c0b421bec3ecce5ca6d8ae87",
+                "laravel13": "9ab203220eceaba031c9aa41b4b2d9aa6709c751b43bee4c084f7b41200364cf"
+            }
         },
         {
             "method": "GET",
@@ -339,7 +355,10 @@
             "pragma": "no-cache",
             "expires": "-1",
             "html_title": "An Error Occurred: Method Not Allowed",
-            "html_sha256": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            "html_sha256": {
+                "laravel12": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5",
+                "laravel13": "2155d18adec13fec19324318c2223075a2eddbfdf4908407a6314fa6808a79a5"
+            }
         },
         {
             "method": "OPTIONS",

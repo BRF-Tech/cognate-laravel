@@ -1653,6 +1653,94 @@ fn laravels_error_pages_are_converted() {
     assert!(out.contains_key("resources/errors/minimal.html"));
 }
 
+/// Laravel's error pages for an app without `vendor/` are the copy of the major php-facts
+/// records: Laravel 13.45's views for 13, the same with Laravel 12.76's `minimal.blade.php` for 12
+/// (Laravel 12's pages differ from 13's in its classes: php/tests/fixtures/router-errors.json's
+/// page hashes per major). With another major, or none, the pages that extend `minimal` can't be
+/// known: they answer 501, and the report says why.
+#[test]
+fn the_error_pages_are_the_recorded_laravel_majors() {
+    let fixture = "kiln-app";
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(options(fixture).php_facts).unwrap())
+            .unwrap();
+    let generate = |version: Option<&str>| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        match version {
+            Some(v) => facts["generator"]["laravel"] = v.into(),
+            None => {
+                facts["generator"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("laravel");
+            }
+        }
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options(fixture);
+        opts.php_facts = path;
+        cognate_gen::generate(&opts).expect("generate")
+    };
+    for (version, body, not) in [
+        (
+            "13.45.0",
+            "<body class=\"antialiased bg-white text-black\">",
+            "<body class=\"antialiased\">",
+        ),
+        (
+            "12.76.0",
+            "<body class=\"antialiased\">",
+            "<body class=\"antialiased bg-white text-black\">",
+        ),
+    ] {
+        let generated = generate(Some(version));
+        let minimal = file_of(&generated, "resources/errors/minimal.html").expect(version);
+        assert!(minimal.contains(body), "{version}: {minimal}");
+        assert!(!minimal.contains(not), "{version}: {minimal}");
+        let errors = file_of(&generated, "src/errors.rs").unwrap();
+        assert!(
+            errors.contains("    (\"404\", Some((\"\\n\\n\", \"\\n\"))),"),
+            "{version}: {errors}"
+        );
+        assert!(!errors.contains("REFUSED_VIEWS"), "{version}");
+    }
+    for version in [None, Some("11.48.0")] {
+        let generated = generate(version);
+        assert!(
+            file_of(&generated, "resources/errors/minimal.html").is_none(),
+            "{version:?}"
+        );
+        let errors = file_of(&generated, "src/errors.rs").unwrap();
+        assert!(
+            errors.contains("const REFUSED_VIEWS: &[&str] = &[\"401\", \"402\", \"403\", \"404\", \"419\", \"429\", \"500\", \"503\"];"),
+            "{version:?}: {errors}"
+        );
+        assert!(errors.contains("    (\"404\", None),"), "{version:?}");
+        assert!(
+            errors.contains("    if REFUSED_VIEWS.contains(name) {"),
+            "{version:?}"
+        );
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "error_pages")
+            .expect("the error pages' unit");
+        assert!(
+            unit.gaps.iter().any(|g| g
+                .construct
+                .starts_with("Laravel's error view of a Laravel major")),
+            "{unit:#?}"
+        );
+        let why = match version {
+            None => "php-facts records no Laravel version",
+            Some(_) => "php-facts records Laravel 11.48.0",
+        };
+        assert!(format!("{unit:?}").contains(why), "{unit:#?}");
+    }
+}
+
 /// `--diff`: the diff-app fixture's `cognate.diff/1` (synthetic) gives the coverage classes. A
 /// route verified only by smoke requests is counted apart from one a test verified; a route
 /// whose only PASS refused what the test recorded counts on its error path; a FAIL wins; a route

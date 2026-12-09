@@ -793,3 +793,77 @@ fn the_go_csrf_check_follows_the_recorded_laravel_major() {
         assert!(app.contains(why), "{version:?}");
     }
 }
+
+/// Laravel's error pages for an app without `vendor/`, on the Go target: the copy of the major
+/// php-facts records (Laravel 12's `minimal` page differs from 13's in its classes); with another
+/// major, or none, the pages that extend `minimal` answer 501 (`php.RefusedViews`).
+#[test]
+fn the_error_pages_are_the_recorded_laravel_majors() {
+    let fixture = "kiln-app";
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(options(fixture).php_facts).unwrap())
+            .unwrap();
+    let files = |version: Option<&str>| -> BTreeMap<String, String> {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts = base.clone();
+        match version {
+            Some(v) => facts["generator"]["laravel"] = v.into(),
+            None => {
+                facts["generator"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("laravel");
+            }
+        }
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, facts.to_string()).unwrap();
+        let mut opts = options(fixture);
+        opts.php_facts = path;
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+        cognate_go_gen::render(analysis, &target)
+            .files
+            .iter()
+            .map(|f| (f.path.clone(), f.contents.clone()))
+            .collect()
+    };
+    for (version, body, not) in [
+        (
+            "13.45.0",
+            "<body class=\"antialiased bg-white text-black\">",
+            "<body class=\"antialiased\">",
+        ),
+        (
+            "12.76.0",
+            "<body class=\"antialiased\">",
+            "<body class=\"antialiased bg-white text-black\">",
+        ),
+    ] {
+        let out = files(Some(version));
+        let minimal = out.get("resources/errors/minimal.tmpl").expect(version);
+        assert!(minimal.contains(body), "{version}: {minimal}");
+        assert!(!minimal.contains(not), "{version}: {minimal}");
+        let app = &out["bootstrap/app.go"];
+        assert!(
+            app.contains(
+                "\tphp.ErrorViews[\"404\"] = php.ErrorView{Before: \"\\n\\n\", After: \"\\n\"}"
+            ),
+            "{version}: {app}"
+        );
+        assert!(!app.contains("RefusedViews"), "{version}");
+    }
+    for version in [None, Some("11.48.0")] {
+        let out = files(version);
+        assert!(
+            !out.contains_key("resources/errors/minimal.tmpl"),
+            "{version:?}"
+        );
+        let app = &out["bootstrap/app.go"];
+        assert!(
+            app.contains("\tphp.RefusedViews = []string{\"401\", \"402\", \"403\", \"404\", \"419\", \"429\", \"500\", \"503\"}"),
+            "{version:?}: {app}"
+        );
+        assert!(!app.contains("php.ErrorViews[\"404\"]"), "{version:?}");
+    }
+}
