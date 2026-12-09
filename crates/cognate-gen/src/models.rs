@@ -122,6 +122,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 relations: Vec::new(),
                 notes: Vec::new(),
                 authenticatable: false,
+                attributes_shown: !m.attributes.is_empty(),
             },
             gaps: Vec::new(),
         });

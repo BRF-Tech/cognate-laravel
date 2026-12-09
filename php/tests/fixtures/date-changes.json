@@ -1,0 +1,3914 @@
+{
+    "format": "cognate.date-changes/1",
+    "about": "Eloquent's change check and stored text of date columns, as the installed Laravel decides them (SQLite, which keeps the text it is given). `creates` = a value given to `create()`: the text PHP stored (`stored`), the `created_at`/`updated_at` it wrote, what a fresh model reads (`read_kind` = get_debug_type, `read` = a date as `Y-m-d\\TH:i:s.uP`) and serializes (`array` = toArray()[column]). `changes` = a row `create()` wrote with `start`, read back fresh, then `given` passed to `update([column => given])` (`op` update) or assigned and saved (`op` save, `dirty` = isDirty(column) after the assignment): `writes` = the UPDATE statements PHP ran, `stored_before`/`stored` = the column's text before and after, `updated_at_before`/`updated_at` the same for updated_at, `changes` = getChanges()'s keys. A value: `carbon` = Carbon::parse(value)->setTimezone(zone), `text` = the text itself, `null`, `read` = the attribute the fresh model read. `zone` = the app's zone (config app.timezone and date_default_timezone_set) for the case. The clock is frozen at `created` (in the case's zone) for the first write and at `changed` for the change. Written and checked by examples/medialibrary/php/tests/Feature/DateChangesTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the rows.",
+    "produced": {
+        "laravel_12": "12.76.0",
+        "laravel_13": "13.45.0"
+    },
+    "created": "2026-03-04 05:06:07.250000",
+    "changed": "2026-03-04 06:07:08.750000",
+    "columns": {
+        "c_datetime": "datetime",
+        "c_date": "date",
+        "c_immutable": "immutable_datetime",
+        "c_plain": null,
+        "created_at": null
+    },
+    "creates": [
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "a whole second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "999999 microseconds",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "ISO 8601 text with a fraction and Z",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 00:00:00",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "null",
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "stored": null,
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "null",
+            "read": null,
+            "array": null
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "a whole second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "999999 microseconds",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "ISO 8601 text with a fraction and Z",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 00:00:00",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_date",
+            "cast": "date",
+            "label": "null",
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "stored": null,
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "null",
+            "read": null,
+            "array": null
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "a whole second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Carbon\\CarbonImmutable",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Carbon\\CarbonImmutable",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "999999 microseconds",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Carbon\\CarbonImmutable",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Carbon\\CarbonImmutable",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "ISO 8601 text with a fraction and Z",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Carbon\\CarbonImmutable",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 00:00:00",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Carbon\\CarbonImmutable",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "null",
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "stored": null,
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "null",
+            "read": null,
+            "array": null
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a whole second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "999999 microseconds",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 text with a fraction and Z",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02T03:04:05.999999Z",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02T03:04:05.999999Z",
+            "array": "2026-01-02T03:04:05.999999Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02",
+            "array": "2026-01-02"
+        },
+        {
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "null",
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "stored": null,
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "null",
+            "read": null,
+            "array": null
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "a whole second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-01-02 03:04:05",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-01-02 03:04:05",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "999999 microseconds",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-01-02 03:04:05",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-01-02 03:04:05",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "ISO 8601 text with a fraction and Z",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-01-02 03:04:05",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 00:00:00",
+            "created_at": "2026-01-02 00:00:00",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T00:00:00.000000+00:00",
+            "array": "2026-01-02T00:00:00.000000Z"
+        },
+        {
+            "zone": "UTC",
+            "column": "created_at",
+            "cast": null,
+            "label": "null",
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "stored": null,
+            "created_at": null,
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "null",
+            "read": null,
+            "array": null
+        },
+        {
+            "zone": "Europe/Berlin",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "a Carbon in the app's zone, half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.500000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "zone": "Europe/Berlin",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "a Carbon in UTC, the same point in time",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T02:04:05.000000+01:00",
+            "array": "2026-01-02T01:04:05.000000Z"
+        },
+        {
+            "zone": "Europe/Berlin",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "ISO 8601 text with Z",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "zone": "Europe/Berlin",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "ISO 8601 text with an offset",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05+05:00"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in the app's zone, half a second",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.500000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in UTC, the same point in time",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "created_at": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "read_kind": "string",
+            "read": "2026-01-02 02:04:05",
+            "array": "2026-01-02 02:04:05"
+        }
+    ],
+    "changes": [
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_date",
+            "cast": "date",
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_date",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_immutable",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_immutable",
+            "cast": "immutable_datetime",
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02T03:04:05.500000Z",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02T03:04:05.500000Z",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_plain",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "c_plain",
+            "cast": null,
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same value",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same second, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same second, 999999 microseconds later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the next second",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:06.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:06",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the second before",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:04.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:04",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "null to a value",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": null,
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "a value to null",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "created_at",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "null to null",
+            "start": {
+                "kind": "null"
+            },
+            "given": {
+                "kind": "null"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": null,
+            "stored": null,
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same value as Y-m-d H:i:s text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the same second as ISO 8601 text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "midnight as Y-m-d text",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T00:00:00.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 00:00:00",
+            "stored": "2026-01-02 00:00:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "update",
+            "column": "created_at",
+            "cast": null,
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "UTC",
+            "op": "save",
+            "column": "created_at",
+            "cast": null,
+            "label": "the value the model read",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T03:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "given": {
+                "kind": "read"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "Europe/Berlin",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same wall time on both sides of the autumn fold",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-10-25T00:30:00.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-10-25T01:30:00.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-10-25 02:30:00",
+            "stored": "2026-10-25 02:30:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "Europe/Berlin",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same wall time on both sides of the autumn fold",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-10-25T00:30:00.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-10-25T01:30:00.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-10-25 02:30:00",
+            "stored": "2026-10-25 02:30:00",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "Europe/Berlin",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same point in time as a Carbon in UTC",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 02:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "Europe/Berlin",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same point in time as a Carbon in UTC",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.000000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "dirty": true,
+            "writes": 1,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 02:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 06:07:08",
+            "changes": [
+                "c_datetime",
+                "updated_at"
+            ]
+        },
+        {
+            "zone": "Europe/Berlin",
+            "op": "update",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second in the app's zone, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.500000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "dirty": null,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        },
+        {
+            "zone": "Europe/Berlin",
+            "op": "save",
+            "column": "c_datetime",
+            "cast": "datetime",
+            "label": "the same second in the app's zone, half a second later",
+            "start": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.000000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.500000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "dirty": false,
+            "writes": 0,
+            "stored_before": "2026-01-02 03:04:05",
+            "stored": "2026-01-02 03:04:05",
+            "updated_at_before": "2026-03-04 05:06:07",
+            "updated_at": "2026-03-04 05:06:07",
+            "changes": []
+        }
+    ]
+}

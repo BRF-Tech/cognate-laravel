@@ -47,6 +47,42 @@
       "primary_key": ["id"],
       "indexes": [],
       "foreign_keys": []
+    },
+    {
+      "name": "chronlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": false},
+        {"name": "jstamp", "type": "datetime", "nullable": true},
+        {"name": "kstamp", "type": "datetime", "nullable": false, "default": "CURRENT_TIMESTAMP"},
+        {"name": "wstamp", "type": "datetime", "nullable": true},
+        {"name": "pstamp", "type": "timestamp", "nullable": true},
+        {"name": "fstamp", "type": "datetime", "nullable": true},
+        {"name": "tstamp", "type": "datetime", "nullable": true},
+        {"name": "vstamp", "type": "datetime", "nullable": true},
+        {"name": "qday", "type": "datetime", "nullable": true},
+        {"name": "qrate", "type": "float", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "chronsets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": false},
+        {"name": "xstamp", "type": "datetime", "nullable": true},
+        {"name": "ystamp", "type": "datetime", "nullable": true},
+        {"name": "zstamp", "type": "datetimeoffset", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []

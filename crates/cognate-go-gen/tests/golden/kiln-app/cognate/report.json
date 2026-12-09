@@ -26,8 +26,8 @@
   "summary": {
     "units": 26,
     "by_status": {
-      "generated": 13,
-      "partial": 13
+      "generated": 9,
+      "partial": 17
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 5,
-        "partial": 6
+        "generated": 3,
+        "partial": 8
       },
       "migration": {
         "generated": 1
@@ -47,24 +47,26 @@
         "generated": 1
       },
       "route": {
-        "generated": 5,
-        "partial": 6
+        "generated": 3,
+        "partial": 8
       }
     }
   },
   "routes": {
     "total": 11,
     "registered": 11,
-    "complete": 11,
+    "complete": 9,
     "body_only": 0,
-    "stub_categories": {},
+    "stub_categories": {
+      "guard prefix": 2
+    },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 9,
-    "methods_translated": 9,
+    "methods_translated": 7,
     "expressions_total": 243,
-    "expressions_translated": 243
+    "expressions_translated": 229
   },
   "units": [
     {
@@ -228,10 +230,13 @@
     {
       "kind": "route",
       "id": "route:POST api/glazes/{code}/rebatch",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/glazes/{code}/rebatch",
         "php": "App\\Http\\Controllers\\GlazeController@rebatch"
       }
@@ -239,10 +244,13 @@
     {
       "kind": "route",
       "id": "route:POST api/glazes/{code}/refire",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/glazes/{code}/refire",
         "php": "App\\Http\\Controllers\\GlazeController@refire"
       }
@@ -368,23 +376,49 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\GlazeController@rebatch",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:97 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/GlazeController.php:97",
+          "evidence": "`Glaze::batch` (Text): written encrypted or in another type than its column's"
+        }
+      ],
       "file": "handlers/glaze_controller.go",
       "source": "app/Http/Controllers/GlazeController.php:93",
       "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:97",
+        "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 28
+        "expressions_translated": 21
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\GlazeController@refire",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:87 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/GlazeController.php:87",
+          "evidence": "`Glaze::cone` (I32): written encrypted or in another type than its column's"
+        }
+      ],
       "file": "handlers/glaze_controller.go",
       "source": "app/Http/Controllers/GlazeController.php:83",
       "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:87",
+        "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 28
+        "expressions_translated": 21
       }
     },
     {
@@ -495,6 +529,12 @@
       "construct": "laravel-go-0.2: the PHP runtime operation `json_index` (AppE::Php)",
       "count": 12,
       "first": "app/Http/Controllers/GlazeController.php:39"
+    },
+    {
+      "class": "not_yet",
+      "construct": "update() of a value whose change check isn't generated",
+      "count": 2,
+      "first": "app/Http/Controllers/GlazeController.php:97"
     },
     {
       "class": "not_yet",

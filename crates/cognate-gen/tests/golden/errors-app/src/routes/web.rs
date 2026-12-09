@@ -18,6 +18,100 @@ pub fn routes(route: &mut Router) {
     route.get("/boom", handlers::closures::get_boom);
     // GET|HEAD cards/{card}
     route.get("/cards/{card}", handlers::locker_controller::show_card);
+    // POST chronlets/upsert/created_at
+    route.post("/chronlets/upsert/created_at", handlers::chronlet_controller::upsert_created_at);
+    // POST chronlets/upsert/fstamp
+    route.post("/chronlets/upsert/fstamp", handlers::chronlet_controller::upsert_fstamp);
+    // POST chronlets/upsert/jstamp
+    route.post("/chronlets/upsert/jstamp", handlers::chronlet_controller::upsert_jstamp);
+    // POST chronlets/upsert/kstamp
+    route.post("/chronlets/upsert/kstamp", handlers::chronlet_controller::upsert_kstamp);
+    // POST chronlets/upsert/pstamp
+    route.post("/chronlets/upsert/pstamp", handlers::chronlet_controller::upsert_pstamp);
+    // POST chronlets/upsert/qday
+    route.post("/chronlets/upsert/qday", handlers::chronlet_controller::upsert_qday);
+    // POST chronlets/upsert/qrate
+    route.post("/chronlets/upsert/qrate", handlers::chronlet_controller::upsert_qrate);
+    // POST chronlets/upsert/tstamp
+    route.post("/chronlets/upsert/tstamp", handlers::chronlet_controller::upsert_tstamp);
+    // POST chronlets/upsert/vstamp
+    route.post("/chronlets/upsert/vstamp", handlers::chronlet_controller::upsert_vstamp);
+    // POST chronlets/upsert/wstamp
+    route.post("/chronlets/upsert/wstamp", handlers::chronlet_controller::upsert_wstamp);
+    // POST chronlets/{chronlet}/save-created_at
+    route.post("/chronlets/{chronlet}/save-created_at", handlers::chronlet_controller::save_created_at);
+    // POST chronlets/{chronlet}/save-fstamp
+    route.post("/chronlets/{chronlet}/save-fstamp", handlers::chronlet_controller::save_fstamp);
+    // POST chronlets/{chronlet}/save-jstamp
+    route.post("/chronlets/{chronlet}/save-jstamp", handlers::chronlet_controller::save_jstamp);
+    // POST chronlets/{chronlet}/save-jstamp-text
+    route.post("/chronlets/{chronlet}/save-jstamp-text", handlers::chronlet_controller::save_jstamp_text);
+    // POST chronlets/{chronlet}/save-kstamp
+    route.post("/chronlets/{chronlet}/save-kstamp", handlers::chronlet_controller::save_kstamp);
+    // POST chronlets/{chronlet}/save-pstamp
+    route.post("/chronlets/{chronlet}/save-pstamp", handlers::chronlet_controller::save_pstamp);
+    // POST chronlets/{chronlet}/save-qday
+    route.post("/chronlets/{chronlet}/save-qday", handlers::chronlet_controller::save_qday);
+    // POST chronlets/{chronlet}/save-qrate
+    route.post("/chronlets/{chronlet}/save-qrate", handlers::chronlet_controller::save_qrate);
+    // POST chronlets/{chronlet}/save-tstamp
+    route.post("/chronlets/{chronlet}/save-tstamp", handlers::chronlet_controller::save_tstamp);
+    // POST chronlets/{chronlet}/save-vstamp
+    route.post("/chronlets/{chronlet}/save-vstamp", handlers::chronlet_controller::save_vstamp);
+    // POST chronlets/{chronlet}/save-wstamp
+    route.post("/chronlets/{chronlet}/save-wstamp", handlers::chronlet_controller::save_wstamp);
+    // POST chronlets/{chronlet}/update-created_at
+    route.post("/chronlets/{chronlet}/update-created_at", handlers::chronlet_controller::update_created_at);
+    // POST chronlets/{chronlet}/update-fstamp
+    route.post("/chronlets/{chronlet}/update-fstamp", handlers::chronlet_controller::update_fstamp);
+    // POST chronlets/{chronlet}/update-jstamp
+    route.post("/chronlets/{chronlet}/update-jstamp", handlers::chronlet_controller::update_jstamp);
+    // POST chronlets/{chronlet}/update-jstamp-null
+    route.post("/chronlets/{chronlet}/update-jstamp-null", handlers::chronlet_controller::update_jstamp_null);
+    // POST chronlets/{chronlet}/update-jstamp-text
+    route.post("/chronlets/{chronlet}/update-jstamp-text", handlers::chronlet_controller::update_jstamp_text);
+    // POST chronlets/{chronlet}/update-kstamp
+    route.post("/chronlets/{chronlet}/update-kstamp", handlers::chronlet_controller::update_kstamp);
+    // POST chronlets/{chronlet}/update-label-jstamp
+    route.post("/chronlets/{chronlet}/update-label-jstamp", handlers::chronlet_controller::update_label_jstamp);
+    // POST chronlets/{chronlet}/update-label-qrate
+    route.post("/chronlets/{chronlet}/update-label-qrate", handlers::chronlet_controller::update_label_qrate);
+    // POST chronlets/{chronlet}/update-pstamp
+    route.post("/chronlets/{chronlet}/update-pstamp", handlers::chronlet_controller::update_pstamp);
+    // POST chronlets/{chronlet}/update-qday
+    route.post("/chronlets/{chronlet}/update-qday", handlers::chronlet_controller::update_qday);
+    // POST chronlets/{chronlet}/update-qrate
+    route.post("/chronlets/{chronlet}/update-qrate", handlers::chronlet_controller::update_qrate);
+    // POST chronlets/{chronlet}/update-tstamp
+    route.post("/chronlets/{chronlet}/update-tstamp", handlers::chronlet_controller::update_tstamp);
+    // POST chronlets/{chronlet}/update-vstamp
+    route.post("/chronlets/{chronlet}/update-vstamp", handlers::chronlet_controller::update_vstamp);
+    // POST chronlets/{chronlet}/update-wstamp
+    route.post("/chronlets/{chronlet}/update-wstamp", handlers::chronlet_controller::update_wstamp);
+    // POST chronsets/upsert/created-at
+    route.post("/chronsets/upsert/created-at", handlers::chronlet_controller::upsert_chronset_created_at);
+    // POST chronsets/upsert/xstamp
+    route.post("/chronsets/upsert/xstamp", handlers::chronlet_controller::upsert_xstamp);
+    // POST chronsets/upsert/ystamp
+    route.post("/chronsets/upsert/ystamp", handlers::chronlet_controller::upsert_ystamp);
+    // POST chronsets/upsert/zstamp
+    route.post("/chronsets/upsert/zstamp", handlers::chronlet_controller::upsert_zstamp);
+    // POST chronsets/{chronset}/save-created-at
+    route.post("/chronsets/{chronset}/save-created-at", handlers::chronlet_controller::save_chronset_created_at);
+    // POST chronsets/{chronset}/save-xstamp
+    route.post("/chronsets/{chronset}/save-xstamp", handlers::chronlet_controller::save_xstamp);
+    // POST chronsets/{chronset}/save-ystamp
+    route.post("/chronsets/{chronset}/save-ystamp", handlers::chronlet_controller::save_ystamp);
+    // POST chronsets/{chronset}/save-zstamp
+    route.post("/chronsets/{chronset}/save-zstamp", handlers::chronlet_controller::save_zstamp);
+    // POST chronsets/{chronset}/update-created-at
+    route.post("/chronsets/{chronset}/update-created-at", handlers::chronlet_controller::update_chronset_created_at);
+    // POST chronsets/{chronset}/update-xstamp
+    route.post("/chronsets/{chronset}/update-xstamp", handlers::chronlet_controller::update_xstamp);
+    // POST chronsets/{chronset}/update-ystamp
+    route.post("/chronsets/{chronset}/update-ystamp", handlers::chronlet_controller::update_ystamp);
+    // POST chronsets/{chronset}/update-zstamp
+    route.post("/chronsets/{chronset}/update-zstamp", handlers::chronlet_controller::update_zstamp);
     // GET|HEAD forbidden
     route.get("/forbidden", handlers::closures::get_forbidden);
     // GET|HEAD forbidden-plain

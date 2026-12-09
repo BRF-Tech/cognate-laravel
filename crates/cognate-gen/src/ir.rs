@@ -538,6 +538,9 @@ pub struct Model {
     /// The app's user model (config/auth.php), with a hashed `password`: it derives
     /// `Authenticatable` and the app registers the session guard with it.
     pub authenticatable: bool,
+    /// model:show reported attributes for the model. It reports none for a table it can't read
+    /// (a tenant's), and then no field has a `cast`; guards may read `Field::source_cast` instead.
+    pub attributes_shown: bool,
 }
 
 #[derive(Debug, Clone)]

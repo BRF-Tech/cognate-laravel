@@ -26,6 +26,18 @@
                 "file": "app/Models/Card.php",
                 "line": 8,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Chronlet",
+                "file": "app/Models/Chronlet.php",
+                "line": 13,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Chronset",
+                "file": "app/Models/Chronset.php",
+                "line": 15,
+                "abstract": false
             }
         ]
     },
@@ -1119,6 +1131,523 @@
                     "web"
                 ],
                 "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-jstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveJstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-jstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateJstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/jstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertJstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-kstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveKstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-kstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateKstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/kstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertKstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-wstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveWstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-wstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateWstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/wstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertWstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-pstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@savePstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-pstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updatePstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/pstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertPstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-fstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveFstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-fstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateFstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/fstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertFstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-tstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveTstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-tstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateTstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/tstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertTstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-vstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveVstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-vstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateVstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/vstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertVstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-qday",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveQday",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-qday",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateQday",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/qday",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertQday",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-qrate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveQrate",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-qrate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateQrate",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/qrate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertQrate",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-created_at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveCreatedAt",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-created_at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateCreatedAt",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/upsert/created_at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertCreatedAt",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-jstamp-null",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateJstampNull",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-jstamp-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateJstampText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/save-jstamp-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveJstampText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-label-jstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateLabelJstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronlets/{chronlet}/update-label-qrate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateLabelQrate",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/save-xstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveXstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/update-xstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateXstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/upsert/xstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertXstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/save-ystamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveYstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/update-ystamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateYstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/upsert/ystamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertYstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/save-zstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveZstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/update-zstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateZstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/upsert/zstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertZstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/save-created-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@saveChronsetCreatedAt",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/{chronset}/update-created-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@updateChronsetCreatedAt",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "chronsets/upsert/created-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@upsertChronsetCreatedAt",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
             }
         ],
         "models": [
@@ -1422,6 +1951,183 @@
                             "cast": "datetime"
                         }
                     ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Chronlet",
+                "raw": {
+                    "class": "App\\Models\\Chronlet",
+                    "database": "sqlite",
+                    "table": "chronlets",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "jstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "kstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "CURRENT_TIMESTAMP",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "immutable_datetime"
+                        },
+                        {
+                            "name": "wstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "pstamp",
+                            "type": "timestamp",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "fstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime:Y-m-d H:i"
+                        },
+                        {
+                            "name": "tstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "timestamp"
+                        },
+                        {
+                            "name": "vstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "qday",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "date"
+                        },
+                        {
+                            "name": "qrate",
+                            "type": "float",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "float"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Chronset",
+                "raw": {
+                    "class": "App\\Models\\Chronset",
+                    "database": "sqlite",
+                    "table": "chronsets",
+                    "attributes": [],
                     "relations": []
                 }
             }

@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 3,
+      "tables": 5,
       "views": 0
     }
   },
   "summary": {
-    "units": 202,
+    "units": 298,
     "by_status": {
-      "generated": 75,
-      "partial": 127
+      "generated": 104,
+      "partial": 194
     },
     "by_kind": {
       "config": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 34,
-        "partial": 62
+        "generated": 48,
+        "partial": 95
       },
       "lang": {
         "generated": 2
@@ -50,36 +50,39 @@
         "generated": 1
       },
       "model": {
-        "generated": 2,
-        "partial": 1
+        "generated": 3,
+        "partial": 2
       },
       "route": {
-        "generated": 34,
-        "partial": 62
+        "generated": 48,
+        "partial": 95
       }
     }
   },
   "routes": {
-    "total": 96,
-    "registered": 96,
-    "complete": 34,
+    "total": 143,
+    "registered": 143,
+    "complete": 48,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 23,
+      "guard prefix": 44,
       "not translated yet: pluck() of a column whose cast isn't modelled here yet": 6,
       "not translated yet: read of a column whose cast isn't modelled here yet": 6,
       "not translated yet: update() on a query of a column whose model write casts the value": 7,
       "not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet": 6,
+      "not translated yet: updateOrCreate() of a value whose change check isn't generated": 8,
       "not translated yet: updateOrCreate() of an `encrypted` column": 1,
+      "not translated yet: write of a column of an unsupported type": 1,
+      "not translated yet: write of a column the model doesn't map": 1,
       "not translated yet: write of a column whose cast isn't modelled here yet": 13
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 97,
-    "methods_translated": 35,
-    "expressions_total": 789,
-    "expressions_translated": 251
+    "methods_total": 144,
+    "methods_translated": 51,
+    "expressions_total": 1291,
+    "expressions_translated": 526
   },
   "lang": {
     "locales": [
@@ -99,6 +102,36 @@
       "status": "generated",
       "file": "src/models/card.rs",
       "source": "app/Models/Card.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Chronlet",
+      "status": "generated",
+      "file": "src/models/chronlet.rs",
+      "source": "app/Models/Chronlet.php",
+      "details": {
+        "fields": 13,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Chronset",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column type `datetimeoffset`",
+          "location": "app/Models/Chronset.php",
+          "evidence": "`chronsets.zstamp`: no mapping for this column type yet; the field is left out"
+        }
+      ],
+      "file": "src/models/chronset.rs",
+      "source": "app/Models/Chronset.php",
       "details": {
         "fields": 6,
         "relations": 0
@@ -172,7 +205,7 @@
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 3,
+        "tables": 5,
         "views": 0
       }
     },
@@ -744,6 +777,622 @@
         "body": "translated",
         "diff_key": "GET unavailable",
         "php": "Closure (routes/web.php:43)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/created_at",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/upsert/created_at",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertCreatedAt"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/fstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/fstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertFstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/jstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/upsert/jstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertJstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/kstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/upsert/kstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertKstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/pstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/pstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertPstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/qday",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/qday",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertQday"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/qrate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/qrate",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertQrate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/tstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/tstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertTstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/vstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/vstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertVstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/upsert/wstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/upsert/wstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertWstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-created_at",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/save-created_at",
+        "php": "App\\Http\\Controllers\\ChronletController@saveCreatedAt"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-fstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-fstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveFstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-jstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/save-jstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveJstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-jstamp-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-jstamp-text",
+        "php": "App\\Http\\Controllers\\ChronletController@saveJstampText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-kstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/save-kstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveKstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-pstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-pstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@savePstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-qday",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-qday",
+        "php": "App\\Http\\Controllers\\ChronletController@saveQday"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-qrate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-qrate",
+        "php": "App\\Http\\Controllers\\ChronletController@saveQrate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-tstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-tstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveTstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-vstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-vstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveVstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/save-wstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/save-wstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveWstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-created_at",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/update-created_at",
+        "php": "App\\Http\\Controllers\\ChronletController@updateCreatedAt"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-fstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-fstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateFstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-jstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/update-jstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateJstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-jstamp-null",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/update-jstamp-null",
+        "php": "App\\Http\\Controllers\\ChronletController@updateJstampNull"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-jstamp-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-jstamp-text",
+        "php": "App\\Http\\Controllers\\ChronletController@updateJstampText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-kstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/update-kstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateKstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-label-jstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronlets/{chronlet}/update-label-jstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateLabelJstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-label-qrate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-label-qrate",
+        "php": "App\\Http\\Controllers\\ChronletController@updateLabelQrate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-pstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-pstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updatePstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-qday",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-qday",
+        "php": "App\\Http\\Controllers\\ChronletController@updateQday"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-qrate",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-qrate",
+        "php": "App\\Http\\Controllers\\ChronletController@updateQrate"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-tstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-tstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateTstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-vstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-vstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateVstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronlets/{chronlet}/update-wstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronlets/{chronlet}/update-wstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateWstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/upsert/created-at",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/upsert/created-at",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertChronsetCreatedAt"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/upsert/xstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronsets/upsert/xstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertXstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/upsert/ystamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/upsert/ystamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertYstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/upsert/zstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/upsert/zstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@upsertZstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/save-created-at",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/{chronset}/save-created-at",
+        "php": "App\\Http\\Controllers\\ChronletController@saveChronsetCreatedAt"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/save-xstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronsets/{chronset}/save-xstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveXstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/save-ystamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/{chronset}/save-ystamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveYstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/save-zstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/{chronset}/save-zstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@saveZstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/update-created-at",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/{chronset}/update-created-at",
+        "php": "App\\Http\\Controllers\\ChronletController@updateChronsetCreatedAt"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/update-xstamp",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST chronsets/{chronset}/update-xstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateXstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/update-ystamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/{chronset}/update-ystamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateYstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST chronsets/{chronset}/update-zstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST chronsets/{chronset}/update-zstamp",
+        "php": "App\\Http\\Controllers\\ChronletController@updateZstamp"
       }
     },
     {
@@ -1451,6 +2100,1060 @@
       ],
       "file": "src/http/middleware/set_turkish.rs",
       "source": "app/Http/Middleware/SetTurkish.php:11"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveChronsetCreatedAt",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:341 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:341",
+          "evidence": "`Chronset::created_at` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:339",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:341",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveCreatedAt",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:215",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveFstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:107 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:107",
+          "evidence": "`Chronlet::fstamp` (Timestamp, cast `datetime:Y-m-d H:i`): a date cast with its own format; the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:105",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:107",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveJstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:17",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveJstampText",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text written to a date column in a form only strtotime() reads",
+          "location": "app/Http/Controllers/ChronletController.php:253",
+          "evidence": "`jstamp`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:251",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveKstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:39",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@savePstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:85 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:85",
+          "evidence": "`Chronlet::pstamp` (Timestamp): no date cast model:show reported: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:83",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:85",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveQday",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:173 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:173",
+          "evidence": "`Chronlet::qday` (Date, cast `date`): the change check `save()` runs isn't generated for this type yet"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:171",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:173",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveQrate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:195 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:195",
+          "evidence": "`Chronlet::qrate` (F64, cast `float`): the change check `save()` runs isn't generated for this type yet"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:193",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:195",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveTstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:129 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:129",
+          "evidence": "`Chronlet::tstamp` (Timestamp, cast `timestamp`): PHP compares the Unix timestamps; the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:127",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:129",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveVstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:151 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:151",
+          "evidence": "`Chronlet::vstamp` (Timestamp, cast `datetime`): the model's source declares `datetime:Y-m-d`, so model:show's cast is stale"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:149",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:151",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveWstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:63 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:63",
+          "evidence": "`Chronlet::wstamp` (Timestamp): its cast `datetime` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:61",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:63",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveXstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:273",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveYstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:297 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+          "location": "app/Http/Controllers/ChronletController.php:297",
+          "evidence": "`Chronset::ystamp` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:295",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:297",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@saveZstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:319 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/ChronletController.php:319",
+          "evidence": "`Chronset::zstamp`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:317",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:319",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateChronsetCreatedAt",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:349 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:349",
+          "evidence": "`Chronset::created_at` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:347",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:349",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateCreatedAt",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:223",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateFstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:115 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:115",
+          "evidence": "`Chronlet::fstamp` (Timestamp, cast `datetime:Y-m-d H:i`): a date cast with its own format; the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:113",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:115",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:25",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstampNull",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:237",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstampText",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text written to a date column in a form only strtotime() reads",
+          "location": "app/Http/Controllers/ChronletController.php:246",
+          "evidence": "`jstamp`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:244",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateKstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:47",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateLabelJstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:259",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateLabelQrate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:268 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:268",
+          "evidence": "`Chronlet::qrate` (F64, cast `float`): the change check `save()` runs isn't generated for this type yet"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:266",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:268",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updatePstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:93 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:93",
+          "evidence": "`Chronlet::pstamp` (Timestamp): no date cast model:show reported: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:91",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:93",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateQday",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:181 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column of an unsupported type",
+          "location": "app/Http/Controllers/ChronletController.php:181",
+          "evidence": "`Chronlet::qday`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->update()",
+          "location": "app/Http/Controllers/ChronletController.php:181",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:179",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:181",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateQrate",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:203 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:203",
+          "evidence": "`Chronlet::qrate` (F64, cast `float`): the change check `save()` runs isn't generated for this type yet"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:201",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:203",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateTstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:137 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:137",
+          "evidence": "`Chronlet::tstamp` (Timestamp, cast `timestamp`): PHP compares the Unix timestamps; the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:135",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:137",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateVstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:159 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:159",
+          "evidence": "`Chronlet::vstamp` (Timestamp, cast `datetime`): the model's source declares `datetime:Y-m-d`, so model:show's cast is stale"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:157",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:159",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateWstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:71 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:71",
+          "evidence": "`Chronlet::wstamp` (Timestamp): its cast `datetime` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:69",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:71",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateXstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:281",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateYstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:305 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:305",
+          "evidence": "`Chronset::ystamp` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:303",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:305",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@updateZstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ChronletController.php:327 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/ChronletController.php:327",
+          "evidence": "`Chronset::zstamp`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->update()",
+          "location": "app/Http/Controllers/ChronletController.php:327",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:325",
+      "details": {
+        "cut": "app/Http/Controllers/ChronletController.php:327",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertChronsetCreatedAt",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:356",
+          "evidence": "`Chronset::created_at` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:358",
+          "evidence": "`$chronset`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:358",
+          "evidence": "`$chronset`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:354",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertCreatedAt",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:230",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertFstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:122",
+          "evidence": "`Chronlet::fstamp` (Timestamp, cast `datetime:Y-m-d H:i`): a date cast with its own format; the change check isn't generated for it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:124",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:124",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:120",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertJstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:32",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertKstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:54",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertPstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:100",
+          "evidence": "`Chronlet::pstamp` (Timestamp): no date cast model:show reported: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:102",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:102",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:98",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertQday",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column of an unsupported type"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column of an unsupported type",
+          "location": "app/Http/Controllers/ChronletController.php:188",
+          "evidence": "`Chronlet::qday`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:190",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:190",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:186",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertQrate",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:210",
+          "evidence": "`Chronlet::qrate` (F64, cast `float`): the change check `save()` runs isn't generated for this type yet"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:212",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:212",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:208",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertTstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:144",
+          "evidence": "`Chronlet::tstamp` (Timestamp, cast `timestamp`): PHP compares the Unix timestamps; the change check isn't generated for it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:146",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:146",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:142",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertVstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:166",
+          "evidence": "`Chronlet::vstamp` (Timestamp, cast `datetime`): the model's source declares `datetime:Y-m-d`, so model:show's cast is stale"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:168",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:168",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:164",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertWstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:78",
+          "evidence": "`Chronlet::wstamp` (Timestamp): its cast `datetime` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:80",
+          "evidence": "`$chronlet`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:80",
+          "evidence": "`$chronlet`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:76",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertXstamp",
+      "status": "generated",
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:288",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertYstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "location": "app/Http/Controllers/ChronletController.php:312",
+          "evidence": "`Chronset::ystamp` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:314",
+          "evidence": "`$chronset`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:314",
+          "evidence": "`$chronset`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:310",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@upsertZstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column the model doesn't map"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/ChronletController.php:334",
+          "evidence": "`Chronset::zstamp`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:336",
+          "evidence": "`$chronset`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/ChronletController.php:336",
+          "evidence": "`$chronset`"
+        }
+      ],
+      "file": "src/http/handlers/chronlet_controller.rs",
+      "source": "app/Http/Controllers/ChronletController.php:332",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
     },
     {
       "kind": "handler",
@@ -3599,8 +5302,8 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 46,
-      "first": "app/Http/Controllers/LockerController.php:392"
+      "count": 66,
+      "first": "app/Http/Controllers/ChronletController.php:358"
     },
     {
       "class": "not_yet",
@@ -3613,6 +5316,24 @@
       "construct": "read of a column whose cast isn't modelled here yet",
       "count": 12,
       "first": "app/Http/Controllers/LockerController.php:380"
+    },
+    {
+      "class": "not_yet",
+      "construct": "attribute of a type `save()`'s change check doesn't compare yet",
+      "count": 9,
+      "first": "app/Http/Controllers/ChronletController.php:341"
+    },
+    {
+      "class": "not_yet",
+      "construct": "update() of a value whose change check isn't generated",
+      "count": 9,
+      "first": "app/Http/Controllers/ChronletController.php:349"
+    },
+    {
+      "class": "not_yet",
+      "construct": "updateOrCreate() of a value whose change check isn't generated",
+      "count": 8,
+      "first": "app/Http/Controllers/ChronletController.php:356"
     },
     {
       "class": "not_yet",
@@ -3652,9 +5373,33 @@
     },
     {
       "class": "not_yet",
+      "construct": "write of a column the model doesn't map",
+      "count": 3,
+      "first": "app/Http/Controllers/ChronletController.php:319"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->update()",
+      "count": 2,
+      "first": "app/Http/Controllers/ChronletController.php:181"
+    },
+    {
+      "class": "not_yet",
       "construct": "JSON of a model with a column whose cast isn't modelled here yet",
       "count": 2,
       "first": "app/Http/Controllers/LockerController.php:519"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text written to a date column in a form only strtotime() reads",
+      "count": 2,
+      "first": "app/Http/Controllers/ChronletController.php:253"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a column of an unsupported type",
+      "count": 2,
+      "first": "app/Http/Controllers/ChronletController.php:181"
     },
     {
       "class": "not_yet",
@@ -3673,6 +5418,12 @@
       "construct": "attribute set on an `encrypted` column",
       "count": 1,
       "first": "app/Http/Controllers/LockerController.php:91"
+    },
+    {
+      "class": "not_yet",
+      "construct": "column type `datetimeoffset`",
+      "count": 1,
+      "first": "app/Models/Chronset.php"
     },
     {
       "class": "not_yet",

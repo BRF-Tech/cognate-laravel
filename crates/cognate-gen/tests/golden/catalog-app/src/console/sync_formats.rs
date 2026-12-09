@@ -60,6 +60,14 @@ pub(crate) async fn run(
         let cognate_was_row_active = row.active.clone();
         #[allow(unused_mut, unused_variables, unused_assignments)]
         let mut cognate_set_row_active = false;
+        #[allow(unused_variables)]
+        let cognate_was_row_created_at = row.created_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_row_created_at = false;
+        #[allow(unused_variables)]
+        let cognate_was_row_updated_at = row.updated_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_row_updated_at = false;
         row.label = {
     let format = format.clone();
     #[allow(unused_parens)]

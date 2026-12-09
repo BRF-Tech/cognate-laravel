@@ -21,6 +21,33 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("chronlets", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("jstamp").nullable();
+            table.timestamp("kstamp").default(db::raw!("CURRENT_TIMESTAMP"));
+            table.timestamp("wstamp").nullable();
+            table.timestamp("pstamp").nullable();
+            table.timestamp("fstamp").nullable();
+            table.timestamp("tstamp").nullable();
+            table.timestamp("vstamp").nullable();
+            table.timestamp("qday").nullable();
+            table.double("qrate").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("chronsets", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("xstamp").nullable();
+            table.timestamp("ystamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("lockers", |table| {
             table.id();
             table.string("label");
@@ -44,5 +71,6 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("updated_at").nullable();
         })
         .await?;
+    tx.query(r#"ALTER TABLE "chronsets" ADD COLUMN "zstamp" datetimeoffset"#).statement().await?;
     Ok(())
 }

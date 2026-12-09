@@ -135,6 +135,18 @@ pub async fn stock(Params(name): Params<String>) -> laravel::Result<Response> {
     let cognate_was_shelf_labels = shelf.labels.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_shelf_labels = false;
+    #[allow(unused_variables)]
+    let cognate_was_shelf_opens_at = shelf.opens_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_shelf_opens_at = false;
+    #[allow(unused_variables)]
+    let cognate_was_shelf_created_at = shelf.created_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_shelf_created_at = false;
+    #[allow(unused_variables)]
+    let cognate_was_shelf_updated_at = shelf.updated_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_shelf_updated_at = false;
     shelf.labels = Some(serde_json::json!({ "en": (name.clone()), "path": ("a/b".to_owned()) }));
     cognate_set_shelf_labels = true;
     if !cognate_exists_shelf {

@@ -20,6 +20,8 @@ var All = []db.Migration{
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"cards\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"pin\" varchar, \"code\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"chronlets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"jstamp\" datetime, \"kstamp\" datetime not null default CURRENT_TIMESTAMP, \"wstamp\" datetime, \"pstamp\" timestamp, \"fstamp\" datetime, \"tstamp\" datetime, \"vstamp\" datetime, \"qday\" datetime, \"qrate\" float, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"chronsets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"xstamp\" datetime, \"ystamp\" datetime, \"zstamp\" datetimeoffset, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"lockers\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"secret\" varchar, \"tags\" text, \"jnote\" text, \"items\" text, \"shape\" text, \"vault\" text, \"bag\" text, \"pin\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"notes\" (\"id\" integer primary key autoincrement not null, \"title\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 	} {
