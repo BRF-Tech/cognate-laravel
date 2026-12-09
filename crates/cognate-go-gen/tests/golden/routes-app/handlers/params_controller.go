@@ -14,24 +14,20 @@ import (
 //
 // Routes: `GET|HEAD params/swap/{a}/{b}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameters that don't equal the route's by position).
+// - route parameters that don't equal the route's by position at app/Http/Controllers/ParamsController.php:8
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ParamsControllerSwap(r *web.Request, params []string) *web.Response {
-	a := params[0]
-	_ = a
-	b := params[1]
-	_ = b
-	cognate_go1 := "a=" + a + " b=" + b
-	return php.HTMLResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // ParamsControllerHost is PHP's `App\Http\Controllers\ParamsController@host` (app/Http/Controllers/ParamsController.php:13).
 //
 // Routes: `GET|HEAD params/host/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameters that don't equal the route's by position).
+// - route parameters that don't equal the route's by position at app/Http/Controllers/ParamsController.php:13
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ParamsControllerHost(r *web.Request, params []string) *web.Response {
-	id := params[0]
-	_ = id
-	cognate_go1 := "id=" + id
-	return php.HTMLResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }

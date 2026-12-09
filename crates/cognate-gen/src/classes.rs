@@ -142,6 +142,7 @@ pub fn analyze(
                 returns: None,
                 global: false,
                 tenant_routes: true,
+                host_params: Vec::new(),
             };
             let base = names::basename(&class.fqn).to_owned();
             let module = names::unique(names::ident(&base), &mut modules);

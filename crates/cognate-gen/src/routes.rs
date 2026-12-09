@@ -493,7 +493,7 @@ pub fn analyze(
             r.uri.clone()
         };
         let php_uri = PhpUri::parse(&stripped);
-        let uri_params: Vec<String> = php_uri.params();
+        let uri_params: Vec<String> = php_uri.params_marked();
         let rust_uri: Result<RustUri, String> = served.rust_uri(r, &php_uri);
         let uri = match &rust_uri {
             Ok(u) => u.uri.clone(),
@@ -1933,7 +1933,8 @@ fn path_shape(uri: &str) -> String {
 
 /// Gives the routes of one path shape one URI: the first route's parameter names, and a
 /// wildcard where any route has one; a route with a plain parameter there gets PHP's check that
-/// the value is one segment.
+/// the value is one segment. A parameter every route has optional (a trailing segment, uri.rs)
+/// stays optional: PHP's routes all match the path without it.
 fn canonical(mut list: Vec<(usize, Pending)>) -> Vec<(usize, Pending)> {
     list.sort_by_key(|(i, p)| (p.order.unwrap_or(usize::MAX), *i));
     let params = |uri: &str| -> Vec<(usize, String, bool)> {
@@ -1955,11 +1956,28 @@ fn canonical(mut list: Vec<(usize, Pending)>) -> Vec<(usize, Pending)> {
                 .any(|(_, p)| params(&p.rust.uri).iter().any(|(q, _, w)| q == pos && *w))
         })
         .collect();
+    let optional: Vec<bool> = first
+        .iter()
+        .map(|(pos, _, _)| {
+            list.iter().all(|(_, p)| {
+                p.rust
+                    .uri
+                    .split('/')
+                    .nth(*pos)
+                    .is_some_and(|seg| seg.ends_with("?}"))
+            })
+        })
+        .collect();
     let mut segments: Vec<String> = list[0].1.rust.uri.split('/').map(str::to_owned).collect();
-    for ((pos, name, _), w) in first.iter().zip(&wild) {
+    for (((pos, name, _), w), o) in first.iter().zip(&wild).zip(&optional) {
         let seg = &segments[*pos];
         let open = seg.find('{').unwrap_or(0);
-        segments[*pos] = format!("{}{{{}{name}}}", &seg[..open], if *w { "*" } else { "" });
+        segments[*pos] = format!(
+            "{}{{{}{name}{}}}",
+            &seg[..open],
+            if *w { "*" } else { "" },
+            if *o && !*w { "?" } else { "" }
+        );
     }
     let uri = segments.join("/");
     for (_, p) in &mut list {
@@ -2122,6 +2140,7 @@ fn translate_middleware(
         returns: None,
         global: mctx.global.contains(&class.to_owned()),
         tenant_routes: true,
+        host_params: Vec::new(),
     };
     let (result, counts, uses) = body::translate_middleware(&ctx, handle);
     Some((format!("{file}:{}", handle.line), result, counts, uses))
@@ -2485,11 +2504,31 @@ impl Builder {
         views: &crate::view_files::Views<'_>,
         app: &body::AppCtx<'_>,
     ) -> (String, String, bool) {
-        let key = if r.action == "Closure" {
+        let action = if r.action == "Closure" {
             format!("Closure@{}", r.path.clone().unwrap_or_else(|| r.label()))
         } else {
             r.action.clone()
         };
+        // The domain's parameters (`{account}.example.com`): PHP passes them before the path's.
+        let host_params: Vec<String> = r
+            .domain
+            .as_deref()
+            .unwrap_or("")
+            .split('{')
+            .skip(1)
+            .filter_map(|s| s.split_once('}'))
+            .map(|(n, _)| n.trim_end_matches('?').to_owned())
+            .collect();
+        // Another route of the same action shares its translation only with the same route
+        // parameters: the domain's and the path's (names, which are optional) and the same
+        // defaults(). The translation binds them by name where PHP passes them by position, so
+        // another list is translated again, for its own route (`body::translate`, `absent_of`).
+        let key = format!(
+            "{action}\u{1f}{}\u{1f}{}\u{1f}{}",
+            host_params.join("/"),
+            uri_params.join("/"),
+            serde_json::to_string(&r.defaults).unwrap_or_default()
+        );
         if let Some((m, f, ok)) = self.done.get(&key) {
             if let Some(module) = self.handlers.get_mut(m)
                 && let Some(h) = module.handlers.iter_mut().find(|h| &h.function == f)
@@ -2706,6 +2745,7 @@ impl Builder {
                         returns: None,
                         global: false,
                         tenant_routes: may_run_in_tenant(facts, &r.action, &r.path),
+                        host_params: host_params.clone(),
                     };
                     let input_ref = first_input
                         .as_ref()
@@ -2727,7 +2767,8 @@ impl Builder {
                     app.adapters
                         .scope
                         .replace(Some((format!("handler:{php_label}"), sessionless)));
-                    let (b, c) = body::translate(&ctx, &f, uri_params, input_ref);
+                    let (b, c) =
+                        body::translate(&ctx, &f, uri_params, r.defaults.as_deref(), input_ref);
                     app.adapters.scope.replace(None);
                     // `session_write`: the keys each kept write proves, for the PHP side's allow
                     // list and the report.
@@ -3383,6 +3424,7 @@ mod php_order_tests {
             excluded_middleware: None,
             scheme: None,
             middleware_expanded: None,
+            defaults: Some(Vec::new()),
         }
     }
 

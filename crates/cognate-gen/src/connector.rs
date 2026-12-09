@@ -1397,6 +1397,7 @@ mod tests {
             excluded_middleware: None,
             scheme: v["scheme"].as_str().map(str::to_owned),
             middleware_expanded: Some(Vec::new()),
+            defaults: Some(Vec::new()),
         }
     }
 
@@ -1505,6 +1506,7 @@ mod tests {
             excluded_middleware: None,
             scheme: None,
             middleware_expanded: Some(middleware.iter().map(|m| (*m).to_owned()).collect()),
+            defaults: Some(Vec::new()),
         }
     }
 

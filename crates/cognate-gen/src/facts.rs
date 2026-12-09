@@ -37,6 +37,10 @@ pub struct PhpRoute {
     /// The route's middleware with every group and alias resolved, as the router runs it
     /// (`Router::gatherRouteMiddleware`). `None` with php-facts files from before the field.
     pub middleware_expanded: Option<Vec<String>>,
+    /// The route's `defaults()`, in the order the route set them: (key, value), a value that
+    /// isn't a scalar or null as `{"type": ..}`. PHP passes them to the handler after the
+    /// parameters the path matched. `None` with php-facts files from before the field.
+    pub defaults: Option<Vec<(String, Value)>>,
 }
 
 impl PhpRoute {
@@ -223,6 +227,17 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
                     middleware_expanded: r["middleware_expanded"]
                         .as_array()
                         .map(|m| m.iter().filter_map(string).collect()),
+                    defaults: r["defaults"].as_array().map(|d| {
+                        d.iter()
+                            .filter_map(|pair| {
+                                let pair = pair.as_array()?;
+                                Some((
+                                    pair.first()?.as_str()?.to_owned(),
+                                    pair.get(1).cloned().unwrap_or(Value::Null),
+                                ))
+                            })
+                            .collect()
+                    }),
                 })
                 .collect::<Vec<_>>()
         })

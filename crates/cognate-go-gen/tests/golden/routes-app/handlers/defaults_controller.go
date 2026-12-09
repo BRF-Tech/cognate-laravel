@@ -16,21 +16,33 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerBadge(r *web.Request, params []string) *web.Response {
-	badge := params[0]
+	var badge *string
+	if params[0] != "" {
+		badge = php.Ptr(params[0])
+	}
 	_ = badge
-	cognate_go1 := "route GET|HEAD route-methods/badges/{badge?} badge=" + badge
-	return php.HTMLResponse(cognate_go1, 200)
+	var cognate_go1 string
+	if badge != nil {
+		cognate_go1 = *badge
+	} else {
+		cognate_go1 = "none"
+	}
+	cognate_go2 := "route GET|HEAD route-methods/badges/{badge?} badge=" + cognate_go1
+	return php.HTMLResponse(cognate_go2, 200)
 }
 
 // DefaultsControllerChart is PHP's `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
 //
-// Routes: `GET|HEAD route-methods/charts/{map?}`, `GET|HEAD route-methods/seas/{map?}`.
+// Routes: `GET|HEAD route-methods/charts/{map?}`.
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerChart(r *web.Request, params []string) *web.Response {
-	map_ := params[0]
+	var map_ *string
+	if params[0] != "" {
+		map_ = php.Ptr(params[0])
+	}
 	_ = map_
-	cognate_go1 := "map=" + map_
+	cognate_go1 := "map=" + php.Deref(map_)
 	return php.HTMLResponse(cognate_go1, 200)
 }
 
@@ -42,9 +54,12 @@ func DefaultsControllerChart(r *web.Request, params []string) *web.Response {
 func DefaultsControllerDock(r *web.Request, params []string) *web.Response {
 	dock := params[0]
 	_ = dock
-	berth := params[1]
+	var berth *string
+	if params[1] != "" {
+		berth = php.Ptr(params[1])
+	}
 	_ = berth
-	cognate_go1 := "route GET|HEAD route-methods/docks/{dock}/{berth?} dock=" + dock + " berth=" + berth
+	cognate_go1 := "route GET|HEAD route-methods/docks/{dock}/{berth?} dock=" + dock + " berth=" + php.Deref(berth)
 	return php.HTMLResponse(cognate_go1, 200)
 }
 
@@ -55,6 +70,9 @@ func DefaultsControllerDock(r *web.Request, params []string) *web.Response {
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerKind(r *web.Request, params []string) *web.Response {
 	kind := params[0]
+	if kind == "" {
+		kind = "all"
+	}
 	_ = kind
 	cognate_go1 := "route GET|HEAD route-methods/kinds/{kind?} kind=" + kind
 	return php.HTMLResponse(cognate_go1, 200)
@@ -66,9 +84,12 @@ func DefaultsControllerKind(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerLane(r *web.Request, params []string) *web.Response {
-	lane := params[0]
+	var lane *string
+	if params[0] != "" {
+		lane = php.Ptr(params[0])
+	}
 	_ = lane
-	cognate_go1 := "route GET|HEAD route-methods/lanes/{lane?} lane=" + lane
+	cognate_go1 := "route GET|HEAD route-methods/lanes/{lane?} lane=" + php.Deref(lane)
 	return php.HTMLResponse(cognate_go1, 200)
 }
 
@@ -78,12 +99,31 @@ func DefaultsControllerLane(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerPage(r *web.Request, params []string) *web.Response {
-	page, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	page := int64(1)
+	if params[0] != "" {
+		var ok bool
+		page, ok = php.ParamInt(params[0])
+		if !ok {
+			return php.Abort(404, "")
+		}
 	}
 	_ = page
 	cognate_go1 := "route GET|HEAD route-methods/pages/{page?} page=" + php.Str(page)
+	return php.HTMLResponse(cognate_go1, 200)
+}
+
+// DefaultsControllerChart2 is PHP's `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
+//
+// Routes: `GET|HEAD route-methods/seas/{map?}`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func DefaultsControllerChart2(r *web.Request, params []string) *web.Response {
+	map_ := params[0]
+	if map_ == "" {
+		map_ = "sea"
+	}
+	_ = map_
+	cognate_go1 := "map=" + map_
 	return php.HTMLResponse(cognate_go1, 200)
 }
 
@@ -94,6 +134,9 @@ func DefaultsControllerPage(r *web.Request, params []string) *web.Response {
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerShelf(r *web.Request, params []string) *web.Response {
 	shelf := params[0]
+	if shelf == "" {
+		shelf = "top"
+	}
 	_ = shelf
 	cognate_go1 := "route GET|HEAD route-methods/shelves/{shelf?} shelf=" + shelf
 	return php.HTMLResponse(cognate_go1, 200)
@@ -105,10 +148,16 @@ func DefaultsControllerShelf(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func DefaultsControllerTrail(r *web.Request, params []string) *web.Response {
-	from := params[0]
+	var from *string
+	if params[0] != "" {
+		from = php.Ptr(params[0])
+	}
 	_ = from
-	to := params[1]
+	var to *string
+	if params[1] != "" {
+		to = php.Ptr(params[1])
+	}
 	_ = to
-	cognate_go1 := "route GET|HEAD route-methods/trails/{from?}/{to?} from=" + from + " to=" + to
+	cognate_go1 := "route GET|HEAD route-methods/trails/{from?}/{to?} from=" + php.Deref(from) + " to=" + php.Deref(to)
 	return php.HTMLResponse(cognate_go1, 200)
 }

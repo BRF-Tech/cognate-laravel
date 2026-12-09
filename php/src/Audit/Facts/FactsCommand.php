@@ -501,6 +501,9 @@ final class FactsCommand
                 $route->order = $index[$key]->order;
                 $route->excluded_middleware = $index[$key]->excluded_middleware ?? [];
                 $route->scheme = $index[$key]->scheme ?? null;
+                if (isset($index[$key]->defaults)) {
+                    $route->defaults = $index[$key]->defaults;
+                }
                 if (isset($index[$key]->middleware_expanded)) {
                     $route->middleware_expanded = $index[$key]->middleware_expanded;
                 }

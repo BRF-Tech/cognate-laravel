@@ -15,16 +15,20 @@ use crate::models::*;
 ///
 /// Routes: `GET|HEAD params/swap/{a}/{b}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn swap(Params((a, b)): Params<(String, String)>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("a={} b={}", a.clone(), b.clone())).into_response())
+/// cognate: body not translated (not translated yet: route parameters that don't equal the route's by position).
+/// - route parameters that don't equal the route's by position at app/Http/Controllers/ParamsController.php:8: `$b` is the handler's route parameter 1, and PHP passes it the route's parameter 1, `{a}` (by position); the translation binds by name
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn swap() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\ParamsController@host` (app/Http/Controllers/ParamsController.php:13).
 ///
 /// Routes: `GET|HEAD params/host/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn host(Params(id): Params<String>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("id={}", id.clone())).into_response())
+/// cognate: body not translated (not translated yet: route parameters that don't equal the route's by position).
+/// - route parameters that don't equal the route's by position at app/Http/Controllers/ParamsController.php:13: `$id` is the handler's route parameter 1, and PHP passes it the route's parameter 1, `{account}` (by position, the domain's parameters first); the translation binds by name
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn host() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }

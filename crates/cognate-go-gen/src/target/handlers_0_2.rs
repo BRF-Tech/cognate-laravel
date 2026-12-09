@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use cognate_gen::body::app::{AppE, AppQuery, AppS, ColTy, FIND_KEY, QEnd};
 use cognate_gen::body::upsert::{Cmp, Upsert};
 use cognate_gen::body::walk;
-use cognate_gen::body::{Body, E, HParam, QueryEnd, S, Ty};
+use cognate_gen::body::{Absent, Body, E, HParam, QueryEnd, S, Ty};
 use cognate_gen::ir::{
     App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind,
 };
@@ -1922,14 +1922,58 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn param(&mut self, p: &HParam, stmts: &[S]) -> R<()> {
         match p {
             HParam::Params(list) => {
-                for (i, (var, ty)) in list.iter().enumerate() {
+                for (i, (var, ty, absent)) in list.iter().enumerate() {
                     let Some(var) = var else { continue };
                     let v = local(var);
-                    match ty {
-                        Ty::Str => {
+                    // Laravel Go gives an optional URI parameter the request leaves out as "".
+                    if let Absent::NotHere(why) = absent {
+                        self.uses("app/php");
+                        self.line(&format!("if params[{i}] == \"\" {{"));
+                        self.depth += 1;
+                        self.fail_line(&format!(
+                            "php.NotTranslatedHere({})",
+                            quote(&format!("the request without the route parameter: {why}"))
+                        ));
+                        self.depth -= 1;
+                        self.line("}");
+                    }
+                    match (ty, absent) {
+                        (Ty::Str, Absent::Text(text)) => {
+                            self.line(&format!("{v} := params[{i}]"));
+                            self.line(&format!("if {v} == \"\" {{"));
+                            self.depth += 1;
+                            self.line(&format!("{v} = {}", quote(text)));
+                            self.depth -= 1;
+                            self.line("}");
+                        }
+                        (Ty::Str, _) => {
                             self.line(&format!("{v} := params[{i}]"));
                         }
-                        Ty::Int => {
+                        (Ty::Int, Absent::Int(n)) => {
+                            self.uses("app/php");
+                            self.line(&format!("{v} := int64({n})"));
+                            self.line(&format!("if params[{i}] != \"\" {{"));
+                            self.depth += 1;
+                            self.line("var ok bool");
+                            self.line(&format!("{v}, ok = php.ParamInt(params[{i}])"));
+                            self.line("if !ok {");
+                            self.depth += 1;
+                            self.line("return php.Abort(404, \"\")");
+                            self.depth -= 1;
+                            self.line("}");
+                            self.depth -= 1;
+                            self.line("}");
+                        }
+                        (Ty::Opt(inner), Absent::Null) if **inner == Ty::Str => {
+                            self.uses("app/php");
+                            self.line(&format!("var {v} *string"));
+                            self.line(&format!("if params[{i}] != \"\" {{"));
+                            self.depth += 1;
+                            self.line(&format!("{v} = php.Ptr(params[{i}])"));
+                            self.depth -= 1;
+                            self.line("}");
+                        }
+                        (Ty::Int, _) => {
                             self.uses("app/php");
                             self.line(&format!("{v}, ok := php.ParamInt(params[{i}])"));
                             self.line("if !ok {");
@@ -1946,7 +1990,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                             self.depth -= 1;
                             self.line("}");
                         }
-                        other => {
+                        (other, _) => {
                             return unsupported(
                                 "a route parameter of this type",
                                 format!("{other:?}"),

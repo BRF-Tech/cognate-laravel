@@ -67,6 +67,22 @@ impl PhpUri {
             .collect()
     }
 
+    /// The parameters in URI order, an optional one ending in `?` (`body::translate`).
+    pub fn params_marked(&self) -> Vec<String> {
+        self.segments
+            .iter()
+            .flatten()
+            .filter_map(|p| match p {
+                Part::Param {
+                    name,
+                    optional: true,
+                } => Some(format!("{name}?")),
+                Part::Param { name, .. } => Some(name.clone()),
+                Part::Text(_) => None,
+            })
+            .collect()
+    }
+
     /// The text that follows part `part` of segment `segment`, as Symfony sees it: the rest of
     /// the pattern, from the character after the parameter.
     fn following(&self, segment: usize, part: usize) -> String {
@@ -433,6 +449,13 @@ mod tests {
         let r = rust("post-{id}", &[]);
         assert_eq!(r.uri, "/post-{id}");
         assert!(r.checks.is_empty());
+    }
+
+    #[test]
+    fn optional_parameters_are_marked_for_the_handler() {
+        let u = PhpUri::parse("docks/{dock}/{berth?}");
+        assert_eq!(u.params(), vec!["dock", "berth"]);
+        assert_eq!(u.params_marked(), vec!["dock", "berth?"]);
     }
 
     #[test]

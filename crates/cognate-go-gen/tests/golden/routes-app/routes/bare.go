@@ -51,7 +51,7 @@ func Bare(route *routing.Router, _ *config.Config) {
 	// GET|HEAD route-methods/quills/{quill} (App\Http\Controllers\QuillController@show)
 	route.Get("/route-methods/quills/{quill}", php.Params(handlers.QuillControllerShow, "quill")).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/seas/{map?} (App\Http\Controllers\DefaultsController@chart)
-	route.Get("/route-methods/seas/{map?}", php.Params(handlers.DefaultsControllerChart, "map")).Middleware(php.RouteCheck)
+	route.Get("/route-methods/seas/{map?}", php.Params(handlers.DefaultsControllerChart2, "map")).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/shelves/{shelf?} (App\Http\Controllers\DefaultsController@shelf)
 	route.Get("/route-methods/shelves/{shelf?}", php.Params(handlers.DefaultsControllerShelf, "shelf")).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/trails/{from?}/{to?} (App\Http\Controllers\DefaultsController@trail)
@@ -137,8 +137,9 @@ func Bare(route *routing.Router, _ *config.Config) {
 	{
 		match := php.Match(
 			// GET|HEAD route-methods/lanes/{lane?} (dispatcher)
-			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/lanes/{lane}"}, Checks: php.Checks("lane", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/lanes/{lane?}", Handler: php.Params(handlers.DefaultsControllerLane, "lane")},
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/lanes/{lane}", "/route-methods/lanes"}, Checks: php.Checks("lane", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/lanes/{lane?}", Handler: php.Params(handlers.DefaultsControllerLane, "lane")},
 		)
+		route.Any("/route-methods/lanes", php.Unrouted).Middleware(match)
 		route.Any("/route-methods/lanes/{cognate_go_2}", php.Unrouted).Middleware(match)
 	}
 }

@@ -22,7 +22,7 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/kites/{kite}", Domain: "", PHP: "GET|HEAD route-methods/kites/{kite}"},
 	{Methods: []string{"PUT", "PATCH"}, URI: "/route-methods/kites/{kite}", Domain: "", PHP: "PUT|PATCH route-methods/kites/{kite}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/kites/{kite}/edit", Domain: "", PHP: "GET|HEAD route-methods/kites/{kite}/edit"},
-	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/lanes/{lane}", Domain: "", PHP: "GET|HEAD route-methods/lanes/{lane?}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/lanes/{lane?}", Domain: "", PHP: "GET|HEAD route-methods/lanes/{lane?}"},
 	{Methods: []string{"POST"}, URI: "/route-methods/maps/new", Domain: "", PHP: "POST route-methods/maps/new"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/maps/{map?}", Domain: "", PHP: "GET|HEAD route-methods/maps/{map?}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/route-methods/notes/{note...}", Domain: "", PHP: "GET|HEAD route-methods/notes/{note}"},

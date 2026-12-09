@@ -9,16 +9,20 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   Eloquent attribute and relation reads with Larastan's types;
 - **routes** from `php artisan route:list --json`, with what `route:list` doesn't print: each
   route's `where()` constraints, the order the router tries it in, its scheme restriction
-  (`scheme`: `http` or `https` from the route's action, or null) and its middleware with every
-  group and alias resolved as the router runs it (`middleware_expanded`, from
-  `Router::gatherRouteMiddleware`: a throttle inside a group, such as the one `throttleApi()`
-  puts in the `api` group, shows only there), all read from the booted app's router by
-  `php/src/Audit/Facts/route-wheres.php`. The router knows the groups once the HTTP kernel is
-  built, so the script builds it (its constructor only: no request, no middleware); a route whose
-  list still names an unresolved group or alias gets no `middleware_expanded`, and when the
-  kernel can't be built no route gets it and the facts carry a warning. Facts from before these
-  fields load as before (the connector's table compiler then treats a route that names a group
-  or an alias as possibly throttled, [connector.md](connector.md)); the app's own service providers the
+  (`scheme`: `http` or `https` from the route's action, or null), its `defaults()` in the order
+  the route set them (`defaults`: `[key, value]` pairs, a value that isn't a scalar or null
+  written as `{"type": ..}`; the router passes them to the action after the path's parameters)
+  and its middleware with every group and alias resolved as the router runs it
+  (`middleware_expanded`, from `Router::gatherRouteMiddleware`: a throttle inside a group, such
+  as the one `throttleApi()` puts in the `api` group, shows only there), all read from the
+  booted app's router by `php/src/Audit/Facts/route-wheres.php`. The router knows the groups
+  once the HTTP kernel is built, so the script builds it (its constructor only: no request, no
+  middleware); a route whose list still names an unresolved group or alias gets no
+  `middleware_expanded`, and when the kernel can't be built no route gets it and the facts carry
+  a warning. Facts from before these fields load as before (the connector's table compiler then
+  treats a route that names a group or an alias as possibly throttled,
+  [connector.md](connector.md); the generator answers 501 on a request that leaves an optional
+  route parameter out, [generate.md](generate.md)); the app's own service providers the
   booted app loaded, in the order it registered them (`php/src/Audit/Facts/providers.php`), and
   the listeners the booted app's event dispatcher holds for each of the app's own event classes,
   in the order it calls them (`php/src/Audit/Facts/events.php`);

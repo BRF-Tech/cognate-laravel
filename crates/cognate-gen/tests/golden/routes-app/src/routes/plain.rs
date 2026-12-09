@@ -67,7 +67,7 @@ pub fn routes(route: &mut Router) {
     route.get("/route-methods/kites/{kite}/edit", handlers::kite_controller::edit)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/lanes/{lane?}
-    route.get("/route-methods/lanes/{lane}", handlers::dispatch::dispatch_route_methods_lanes_lane)
+    route.get("/route-methods/lanes/{lane?}", handlers::dispatch::dispatch_route_methods_lanes_lane)
         .middleware(crate::route_check::route_check);
     // POST route-methods/maps/new
     route.post("/route-methods/maps/new", handlers::map_controller::store)
@@ -106,7 +106,7 @@ pub fn routes(route: &mut Router) {
     route.get("/route-methods/reels/{reel}/{step}", handlers::reel_controller::step)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/seas/{map?}
-    route.get("/route-methods/seas/{map?}", handlers::defaults_controller::chart)
+    route.get("/route-methods/seas/{map?}", handlers::defaults_controller::chart_2)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/shelves/{shelf?}
     route.get("/route-methods/shelves/{shelf?}", handlers::defaults_controller::shelf)
@@ -133,7 +133,7 @@ pub fn routes(route: &mut Router) {
     route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/hooks/{hook}/{knot}", handlers::dispatch::dispatch_route_methods_hooks_hook_knot)
         .middleware(crate::route_check::route_check);
     // DELETE|OPTIONS|PATCH|POST|PUT route-methods/lanes/{lane?}
-    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/lanes/{lane}", handlers::dispatch::dispatch_route_methods_lanes_lane)
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/lanes/{lane?}", handlers::dispatch::dispatch_route_methods_lanes_lane)
         .middleware(crate::route_check::route_check);
     // DELETE|OPTIONS|PATCH|POST|PUT route-methods/notes/{note}
     route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/notes/{*note}", handlers::dispatch::dispatch_route_methods_notes_note)

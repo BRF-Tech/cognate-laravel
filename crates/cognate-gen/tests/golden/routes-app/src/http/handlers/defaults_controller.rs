@@ -16,17 +16,17 @@ use crate::models::*;
 /// Routes: `GET|HEAD route-methods/badges/{badge?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn badge(Params(badge): Params<String>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/badges/{{badge?}} badge={}", badge.clone())).into_response())
+pub async fn badge(Params(badge): Params<Option<String>>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/badges/{{badge?}} badge={}", match badge.clone() { Some(value) => value, None => "none".to_owned() })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
 ///
-/// Routes: `GET|HEAD route-methods/charts/{map?}`, `GET|HEAD route-methods/seas/{map?}`.
+/// Routes: `GET|HEAD route-methods/charts/{map?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn chart(Params(map): Params<String>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("map={}", map.clone())).into_response())
+pub async fn chart(Params(map): Params<Option<String>>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("map={}", crate::php::opt_text_or_empty(map.clone()))).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@dock` (app/Http/Controllers/DefaultsController.php:27).
@@ -34,8 +34,8 @@ pub async fn chart(Params(map): Params<String>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD route-methods/docks/{dock}/{berth?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn dock(Params((dock, berth)): Params<(String, String)>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/docks/{{dock}}/{{berth?}} dock={} berth={}", dock.clone(), berth.clone())).into_response())
+pub async fn dock(Params((dock, berth)): Params<(String, Option<String>)>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/docks/{{dock}}/{{berth?}} dock={} berth={}", dock.clone(), crate::php::opt_text_or_empty(berth.clone()))).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@kind` (app/Http/Controllers/DefaultsController.php:7).
@@ -43,7 +43,8 @@ pub async fn dock(Params((dock, berth)): Params<(String, String)>) -> laravel::R
 /// Routes: `GET|HEAD route-methods/kinds/{kind?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn kind(Params(kind): Params<String>) -> laravel::Result<Response> {
+pub async fn kind(Params(kind): Params<Option<String>>) -> laravel::Result<Response> {
+    let kind = kind.unwrap_or_else(|| "all".to_owned());
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/kinds/{{kind?}} kind={}", kind.clone())).into_response())
 }
 
@@ -52,8 +53,8 @@ pub async fn kind(Params(kind): Params<String>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD route-methods/lanes/{lane?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn lane(Params(lane): Params<String>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/lanes/{{lane?}} lane={}", lane.clone())).into_response())
+pub async fn lane(Params(lane): Params<Option<String>>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/lanes/{{lane?}} lane={}", crate::php::opt_text_or_empty(lane.clone()))).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@page` (app/Http/Controllers/DefaultsController.php:12).
@@ -61,8 +62,19 @@ pub async fn lane(Params(lane): Params<String>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD route-methods/pages/{page?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn page(Params(page): Params<i64>) -> laravel::Result<Response> {
+pub async fn page(Params(page): Params<Option<i64>>) -> laravel::Result<Response> {
+    let page = page.unwrap_or(1);
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/pages/{{page?}} page={}", page)).into_response())
+}
+
+/// PHP: `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
+///
+/// Routes: `GET|HEAD route-methods/seas/{map?}`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn chart_2(Params(map): Params<Option<String>>) -> laravel::Result<Response> {
+    let map = map.unwrap_or_else(|| "sea".to_owned());
+    Ok(laravel::view::Html::raw(format!("map={}", map.clone())).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@shelf` (app/Http/Controllers/DefaultsController.php:17).
@@ -70,7 +82,8 @@ pub async fn page(Params(page): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD route-methods/shelves/{shelf?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn shelf(Params(shelf): Params<String>) -> laravel::Result<Response> {
+pub async fn shelf(Params(shelf): Params<Option<String>>) -> laravel::Result<Response> {
+    let shelf = shelf.unwrap_or_else(|| "top".to_owned());
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/shelves/{{shelf?}} shelf={}", shelf.clone())).into_response())
 }
 
@@ -79,6 +92,6 @@ pub async fn shelf(Params(shelf): Params<String>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD route-methods/trails/{from?}/{to?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn trail(Params((from, to)): Params<(String, String)>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/trails/{{from?}}/{{to?}} from={} to={}", from.clone(), to.clone())).into_response())
+pub async fn trail(Params((from, to)): Params<(Option<String>, Option<String>)>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/trails/{{from?}}/{{to?}} from={} to={}", crate::php::opt_text_or_empty(from.clone()), crate::php::opt_text_or_empty(to.clone()))).into_response())
 }

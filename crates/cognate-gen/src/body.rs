@@ -237,9 +237,9 @@ pub struct Stub {
 /// A handler argument.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HParam {
-    /// Route parameters, in URI order: (variable, type). `None` for a parameter the body
-    /// doesn't use.
-    Params(Vec<(Option<String>, Ty)>),
+    /// Route parameters, in URI order: (variable, type, what the variable gets when the request
+    /// leaves its optional URI parameter out). `None` for a parameter the body doesn't use.
+    Params(Vec<(Option<String>, Ty, Absent)>),
     /// The request's locale (`crate::lang::Locale`), for `__()`, `trans_choice()`,
     /// `app()->getLocale()` and views that translate. `mutable` when the body calls
     /// `App::setLocale()`.
@@ -253,6 +253,151 @@ pub enum HParam {
     /// The request itself (last argument): the body reads its attributes, its input, or
     /// validates it where PHP does.
     Request,
+}
+
+/// What a handler's route parameter gets when the request leaves its URI parameter out
+/// (`{name?}`): see [`absent_of`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum Absent {
+    /// A required URI parameter: every request has it.
+    Required,
+    /// An optional URI parameter the handler doesn't read.
+    Unused,
+    /// This text: the route's `defaults()`, or the PHP parameter's own default.
+    Text(String),
+    /// This integer: an `int` parameter's own default, or its route default's text.
+    Int(i64),
+    /// PHP's `null`: the variable is optional (`Ty::Opt`).
+    Null,
+    /// Not translated: the request without the parameter answers 501, for this reason.
+    NotHere(String),
+}
+
+/// What the handler's parameter `p` gets when the request leaves its URI parameter out. PHP
+/// passes the route's parameters to the handler by position (`ControllerDispatcher`,
+/// `Route::parametersWithoutNulls()`): the values the path matched, in URI order, then the
+/// route's `defaults()` for the keys the path didn't give, in the order the route set them
+/// (`RouteParameterBinder::replaceDefaults`); a handler parameter past them gets its own default.
+/// That is the parameter's own value only when the route's defaults (past its required
+/// parameters) are its first optional parameters, in URI order, and the handler takes its route
+/// parameters in URI order: otherwise 501. `pos` is the URI parameter's position (`uri_params`
+/// end in `?` when optional), `at` the parameter's among the handler's route parameters;
+/// `defaults` are the route's, `None` when the php-facts file doesn't record them. `nulls`: a
+/// `null` default makes the variable optional (every read of it is one a `null` is translated
+/// for, `null_reads_translated`); otherwise that request answers 501.
+pub fn absent_of(
+    p: &php::Param,
+    pos: usize,
+    at: usize,
+    model: bool,
+    uri_params: &[String],
+    defaults: Option<&[(String, serde_json::Value)]>,
+    nulls: bool,
+) -> Absent {
+    if !uri_params.get(pos).is_some_and(|u| u.ends_with('?')) {
+        return Absent::Required;
+    }
+    let not_here = |why: &str| Absent::NotHere(why.to_owned());
+    if model {
+        return not_here("a model bound to an optional route parameter");
+    }
+    let Some(defaults) = defaults else {
+        return not_here("the php-facts file doesn't record the route's defaults()");
+    };
+    let required: Vec<&str> = uri_params
+        .iter()
+        .filter(|u| !u.ends_with('?'))
+        .map(String::as_str)
+        .collect();
+    let optional: Vec<&str> = uri_params
+        .iter()
+        .filter_map(|u| u.strip_suffix('?'))
+        .collect();
+    let passed: Vec<&str> = defaults
+        .iter()
+        .map(|(k, _)| k.as_str())
+        .filter(|k| !required.contains(k))
+        .collect();
+    if passed.len() > optional.len() || passed.iter().zip(&optional).any(|(a, b)| a != b) {
+        return not_here(
+            "the route's defaults() aren't its first optional parameters in URI order, and PHP passes them to the handler by position",
+        );
+    }
+    if at != pos {
+        return not_here(
+            "the handler doesn't take its route parameters in URI order, and PHP passes them by position",
+        );
+    }
+    let hint = p.hint.as_deref().unwrap_or("");
+    if let Some((_, value)) = defaults.iter().find(|(k, _)| *k == p.name) {
+        return match (value, hint) {
+            (serde_json::Value::String(s), "string" | "") => Absent::Text(s.clone()),
+            (serde_json::Value::String(s), "int") => match php_int(s) {
+                Some(n) => Absent::Int(n),
+                None => not_here("an `int` parameter whose route default isn't an integer's text"),
+            },
+            (serde_json::Value::Number(n), "int") => match n.as_i64() {
+                Some(n) => Absent::Int(n),
+                None => not_here("an `int` parameter whose route default isn't an integer"),
+            },
+            _ => not_here("a route default of another type than the parameter's"),
+        };
+    }
+    match (&p.default, hint) {
+        (None, _) => {
+            not_here("the PHP parameter has no default, so PHP's call of the handler fails")
+        }
+        (Some(Expr::Null), "string" | "") if nulls => Absent::Null,
+        (Some(Expr::Null), "string" | "") => {
+            not_here("the handler reads the parameter where a null value isn't translated")
+        }
+        (Some(Expr::Null), _) => not_here("a null default of a parameter that isn't text"),
+        (Some(Expr::Str(s)), "string" | "") => Absent::Text(s.clone()),
+        (Some(Expr::Int(n)), "int") => Absent::Int(*n),
+        _ => not_here("a default that isn't a literal of the parameter's type"),
+    }
+}
+
+/// An integer's text as PHP writes it (`0`, `-12`), as an integer.
+fn php_int(s: &str) -> Option<i64> {
+    let digits = s.strip_prefix('-').unwrap_or(s);
+    let canonical = s == "0"
+        || (!digits.is_empty()
+            && !digits.starts_with('0')
+            && digits.bytes().all(|b| b.is_ascii_digit()));
+    if canonical { s.parse().ok() } else { None }
+}
+
+/// Whether every read of the variable `$name` in `body` is one the translation of a `null`
+/// value covers: an operand of `.`, a part of an interpolation (both read `null` as empty), the
+/// left of `??`, or a side of `=== null` / `!== null`. Any other read, or a write, leaves the
+/// variable plain (and a request without the parameter answers 501).
+pub fn null_reads_translated(body: &[Stmt], name: &str) -> bool {
+    let is_var = |e: &Expr| matches!(e, Expr::Var(v) if v == name);
+    let (mut all, mut covered) = (0usize, 0usize);
+    for s in body {
+        php::visit_stmt(s, &mut |e| {
+            if is_var(e) {
+                all += 1;
+            }
+            match e {
+                Expr::Binary(BinOp::Concat, l, r) => {
+                    covered += usize::from(is_var(l)) + usize::from(is_var(r));
+                }
+                Expr::Interp(parts) => covered += parts.iter().filter(|p| is_var(p)).count(),
+                Expr::Binary(BinOp::Coalesce, l, _) => covered += usize::from(is_var(l)),
+                Expr::Binary(BinOp::Identical | BinOp::NotIdentical, l, r) => {
+                    if matches!(&**r, Expr::Null) {
+                        covered += usize::from(is_var(l));
+                    } else if matches!(&**l, Expr::Null) {
+                        covered += usize::from(is_var(r));
+                    }
+                }
+                _ => {}
+            }
+        });
+    }
+    all == covered
 }
 
 /// The raw attributes of a create: `(attribute, field, kind)` (`body_app.rs`).
@@ -760,6 +905,9 @@ pub struct Ctx<'a> {
     /// (`tenancy()->initialize()` in one of the app's middleware, or stancl's own): the body may
     /// run inside one.
     pub tenant_routes: bool,
+    /// The parameters of the handler's route's domain (`{account}.example.com`), which PHP passes
+    /// to the handler before the path's: none outside a route handler.
+    pub host_params: Vec<String>,
 }
 
 /// An input struct's fields as body types (request key -> type), for `$data['key']` reads.
@@ -895,6 +1043,9 @@ struct T<'c, 'a> {
     /// The variables that may join `consts` (`foldable_vars`): set once, at the body's top
     /// level. Any other variable keeps its run-time value, even when PHP sets it to a literal.
     foldable: std::collections::BTreeSet<String>,
+    /// The variables of optional route parameters that are `null` when the request leaves them
+    /// out (`Absent::Null`): `.` and interpolation read that `null` as empty, as PHP does.
+    route_nulls: std::collections::BTreeSet<String>,
     /// Nullable model fields the enclosing `if` checked against null (`$m->f !== null && ..`),
     /// as (variable, field): read as their value inside the branch (`field_null_checks`).
     narrowed_fields: std::collections::BTreeSet<(String, String)>,
@@ -1066,12 +1217,14 @@ pub(crate) fn stmt_addresses(body: &[Stmt]) -> std::collections::HashSet<usize> 
     out
 }
 
-/// Translates a handler: `uri_params` are the route's parameters in URI order; `input` is the
+/// Translates a handler: `uri_params` are the route's parameters in URI order (an optional one
+/// ends in `?`); `defaults` are the route's `defaults()` (`PhpRoute::defaults`); `input` is the
 /// generated input struct for the body's first `validate()` (module, name), if any.
 pub fn translate(
     ctx: &Ctx<'_>,
     f: &php::FunctionLike,
     uri_params: &[String],
+    defaults: Option<&[(String, serde_json::Value)]>,
     input: Option<(&str, &str, &ir::Input)>,
 ) -> (Body, Counts) {
     let mut t = T::new(ctx, BTreeMap::new());
@@ -1157,24 +1310,78 @@ pub fn translate(
                 }
             },
         };
-        route_vars.push((pos, p.name.clone(), ty, model));
+        route_vars.push((pos, p.name.clone(), ty, model, p));
+    }
+    // PHP binds the route parameters by position: past what the container injects (the
+    // request, a service), the handler's k-th parameter gets the k-th value of the route's list,
+    // the domain's parameters first and the path's after them (`RouteParameterBinder`). The
+    // translation binds by name, so it holds only under positional equality: each parameter has
+    // the name of the route parameter at its position, and none is variadic. A handler with
+    // fewer parameters than the route is held to it too (`$b` on `{a}/{b}` gets `{a}`'s value).
+    let hosts = ctx.host_params.len();
+    let named = |k: usize| -> String {
+        ctx.host_params
+            .iter()
+            .cloned()
+            .chain(
+                uri_params
+                    .iter()
+                    .map(|u| u.trim_end_matches('?').to_owned()),
+            )
+            .nth(k)
+            .map_or_else(|| "none".to_owned(), |n| format!("`{{{n}}}`"))
+    };
+    for (at, (pos, name, .., p)) in route_vars.iter().enumerate() {
+        if at != hosts + pos || p.variadic {
+            t.gap(
+                f.line,
+                GapClass::NotYet,
+                "route parameters that don't equal the route's by position",
+                format!(
+                    "`{}${name}` is the handler's route parameter {k}, and PHP passes it the route's parameter {k}, {} (by position{}{}); the translation binds by name",
+                    if p.variadic { "..." } else { "" },
+                    named(at),
+                    if hosts > 0 { ", the domain's parameters first" } else { "" },
+                    if p.variadic { ", the rest in an array" } else { "" },
+                    k = at + 1,
+                ),
+            );
+            break;
+        }
     }
     if !uri_params.is_empty() {
-        let mut list: Vec<(Option<String>, Ty)> =
-            uri_params.iter().map(|_| (None, Ty::Str)).collect();
-        for (pos, name, ty, model) in &route_vars {
+        let mut list: Vec<(Option<String>, Ty, Absent)> = uri_params
+            .iter()
+            .map(|u| {
+                let absent = if u.ends_with('?') {
+                    Absent::Unused
+                } else {
+                    Absent::Required
+                };
+                (None, Ty::Str, absent)
+            })
+            .collect();
+        for (at, (pos, name, ty, model, p)) in route_vars.iter().enumerate() {
             let var = if model.is_some() {
                 format!("{name}_key")
             } else {
                 name.clone()
             };
-            list[*pos] = (Some(var.clone()), ty.clone());
-            t.vars.insert(var, ty.clone());
+            let nulls = null_reads_translated(&f.body, name);
+            let absent = absent_of(p, *pos, at, model.is_some(), uri_params, defaults, nulls);
+            let ty = if absent == Absent::Null {
+                t.route_nulls.insert(names::ident(&var));
+                Ty::Opt(Box::new(ty.clone()))
+            } else {
+                ty.clone()
+            };
+            list[*pos] = (Some(var.clone()), ty.clone(), absent);
+            t.vars.insert(var, ty);
         }
         params.push(HParam::Params(list));
     }
     let mut prelude = Vec::new();
-    for (_, name, key_ty, model) in &route_vars {
+    for (_, name, key_ty, model, _) in &route_vars {
         if let Some(model) = model {
             prelude.push(S::Let {
                 name: name.clone(),
@@ -1844,6 +2051,26 @@ impl T<'_, '_> {
         }
         (v, ty)
     }
+
+    /// An operand of `.` or a part of an interpolation: JSON as its text (`json_as_text`), and
+    /// an optional route parameter's variable that is `null` without the parameter
+    /// (`route_nulls`) as PHP reads `null` there, empty.
+    fn text_operand(&self, v: E, ty: Ty) -> (E, Ty) {
+        let (v, ty) = self.json_as_text(v, ty);
+        if ty == Ty::Opt(Box::new(Ty::Str))
+            && self.ctx.app.is_some()
+            && matches!(&v, E::Var(name, _) if self.route_nulls.contains(name))
+        {
+            return (
+                E::App(Box::new(app::AppE::Php {
+                    op: "opt_text_or_empty",
+                    args: vec![v],
+                })),
+                Ty::Str,
+            );
+        }
+        (v, ty)
+    }
 }
 
 /// The variables a body may fold to a value known at translation time (`T::consts`): set by
@@ -2232,6 +2459,7 @@ impl<'c, 'a> T<'c, 'a> {
             self_class: None,
             consts: BTreeMap::new(),
             foldable: std::collections::BTreeSet::new(),
+            route_nulls: std::collections::BTreeSet::new(),
             narrowed_fields: std::collections::BTreeSet::new(),
             wrote: false,
             inherited_cut: None,
@@ -4921,7 +5149,7 @@ impl T<'_, '_> {
                 let mut out = Vec::new();
                 for p in parts {
                     let (v, ty) = self.expr(line, p)?;
-                    let (v, ty) = self.json_as_text(v, ty);
+                    let (v, ty) = self.text_operand(v, ty);
                     if !matches!(ty, Ty::Str | Ty::Int | Ty::Float) {
                         self.gap(
                             line,
@@ -4946,9 +5174,9 @@ impl T<'_, '_> {
             }
             Expr::Binary(BinOp::Concat, l, r) => {
                 let (lv, lt) = self.expr(line, l)?;
-                let (lv, lt) = self.json_as_text(lv, lt);
+                let (lv, lt) = self.text_operand(lv, lt);
                 let (rv, rt) = self.expr(line, r)?;
-                let (rv, rt) = self.json_as_text(rv, rt);
+                let (rv, rt) = self.text_operand(rv, rt);
                 if !matches!(lt, Ty::Str | Ty::Int) || !matches!(rt, Ty::Str | Ty::Int) {
                     self.gap(
                         line,
@@ -6094,6 +6322,7 @@ mod tests {
             returns: None,
             global: false,
             tenant_routes: false,
+            host_params: Vec::new(),
         }
     }
 
@@ -6128,7 +6357,7 @@ function f($n, $q) {
         let file = php::parse(b"<?php\nRoute::get('/', fn () => ['app' => 'diff-fixture']);\n");
         let f = file.closures()[0];
         let (s, n) = (BTreeMap::new(), BTreeMap::new());
-        let (body, counts) = translate(&ctx(&s, &n), f, &[], None);
+        let (body, counts) = translate(&ctx(&s, &n), f, &[], None, None);
         let Body::Translated(t) = body else {
             panic!("{body:?}")
         };
@@ -6137,12 +6366,266 @@ function f($n, $q) {
     }
 
     #[test]
+    fn absent_optional_route_parameters() {
+        let file = php::parse(
+            b"<?php
+function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x', int $n = 2, string $none, ?int $count = null, string $code = 7) {}
+",
+        );
+        let p = &file.functions[0].params;
+        let uri = |u: &[&str]| u.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+        let none: &[(String, serde_json::Value)] = &[];
+        let one = uri(&["x?"]);
+        let not_here = |a: Absent| matches!(a, Absent::NotHere(_));
+        // The handler's own defaults.
+        assert_eq!(
+            absent_of(&p[0], 0, 0, false, &one, Some(none), true),
+            Absent::Text("all".into())
+        );
+        assert_eq!(
+            absent_of(&p[1], 0, 0, false, &one, Some(none), true),
+            Absent::Int(1)
+        );
+        assert_eq!(
+            absent_of(&p[2], 0, 0, false, &one, Some(none), true),
+            Absent::Null
+        );
+        assert!(not_here(absent_of(
+            &p[2],
+            0,
+            0,
+            false,
+            &one,
+            Some(none),
+            false
+        )));
+        assert_eq!(
+            absent_of(&p[3], 0, 0, false, &one, Some(none), true),
+            Absent::Text("x".into())
+        );
+        assert!(not_here(absent_of(
+            &p[5],
+            0,
+            0,
+            false,
+            &one,
+            Some(none),
+            true
+        )));
+        assert!(not_here(absent_of(
+            &p[6],
+            0,
+            0,
+            false,
+            &one,
+            Some(none),
+            true
+        )));
+        assert!(not_here(absent_of(
+            &p[7],
+            0,
+            0,
+            false,
+            &one,
+            Some(none),
+            true
+        )));
+        // A required URI parameter, a model, facts without the route's defaults.
+        assert_eq!(
+            absent_of(&p[0], 0, 0, false, &uri(&["x", "y?"]), Some(none), true),
+            Absent::Required
+        );
+        assert!(not_here(absent_of(
+            &p[0],
+            0,
+            0,
+            true,
+            &one,
+            Some(none),
+            true
+        )));
+        assert!(not_here(absent_of(&p[0], 0, 0, false, &one, None, true)));
+        // The route's defaults: by position, so only when they are its first optional parameters.
+        let d = |pairs: &[(&str, serde_json::Value)]| -> Vec<(String, serde_json::Value)> {
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), v.clone()))
+                .collect()
+        };
+        let text = |s: &str| serde_json::Value::String(s.to_owned());
+        let kind = uri(&["kind?"]);
+        assert_eq!(
+            absent_of(
+                &p[0],
+                0,
+                0,
+                false,
+                &kind,
+                Some(&d(&[("kind", text("top"))])),
+                true
+            ),
+            Absent::Text("top".into())
+        );
+        assert!(not_here(absent_of(
+            &p[0],
+            0,
+            0,
+            false,
+            &kind,
+            Some(&d(&[("source", text("a"))])),
+            true
+        )));
+        assert_eq!(
+            absent_of(
+                &p[0],
+                1,
+                1,
+                false,
+                &uri(&["id", "kind?"]),
+                Some(&d(&[("id", text("0")), ("kind", text("b"))])),
+                true
+            ),
+            Absent::Text("b".into())
+        );
+        let page = uri(&["page?"]);
+        assert_eq!(
+            absent_of(
+                &p[1],
+                0,
+                0,
+                false,
+                &page,
+                Some(&d(&[("page", text("12"))])),
+                true
+            ),
+            Absent::Int(12)
+        );
+        assert_eq!(
+            absent_of(
+                &p[1],
+                0,
+                0,
+                false,
+                &page,
+                Some(&d(&[("page", serde_json::json!(5))])),
+                true
+            ),
+            Absent::Int(5)
+        );
+        assert!(not_here(absent_of(
+            &p[1],
+            0,
+            0,
+            false,
+            &page,
+            Some(&d(&[("page", text("07"))])),
+            true
+        )));
+        assert!(not_here(absent_of(
+            &p[1],
+            0,
+            0,
+            false,
+            &page,
+            Some(&d(&[("page", text("1.5"))])),
+            true
+        )));
+        // A handler that takes its route parameters in another order than the URI's.
+        assert!(not_here(absent_of(
+            &p[0],
+            1,
+            0,
+            false,
+            &uri(&["a?", "b?"]),
+            Some(none),
+            true
+        )));
+        assert_eq!(php_int("-12"), Some(-12));
+        assert_eq!(php_int("0"), Some(0));
+        assert_eq!(php_int("-0"), None);
+        assert_eq!(php_int(""), None);
+    }
+
+    #[test]
+    fn null_reads_a_translation_covers() {
+        let body = |src: &str| {
+            php::parse(format!("<?php\nfunction f($x) {{ {src} }}\n").as_bytes()).functions[0]
+                .body
+                .clone()
+        };
+        assert!(null_reads_translated(
+            &body("return 'a'.$x.' '.($x ?? 'n');"),
+            "x"
+        ));
+        assert!(null_reads_translated(&body("return \"a{$x}\";"), "x"));
+        assert!(null_reads_translated(
+            &body("if ($x === null) { return 'n'; } return 'a'.$x;"),
+            "x"
+        ));
+        assert!(null_reads_translated(&body("return 'none';"), "x"));
+        assert!(!null_reads_translated(&body("return strlen($x);"), "x"));
+        assert!(!null_reads_translated(
+            &body("$x = 'b'; return 'a'.$x;"),
+            "x"
+        ));
+        assert!(!null_reads_translated(&body("return $x;"), "x"));
+    }
+
+    #[test]
+    fn route_parameters_must_equal_the_routes_by_position() {
+        let mut s = BTreeMap::new();
+        s.insert("App\\Models\\Post".to_owned(), "Post".to_owned());
+        let n = BTreeMap::new();
+        let none: &[(String, serde_json::Value)] = &[];
+        let uri = |u: &[&str]| u.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+        let run = |c: &Ctx<'_>, src: &str, u: &[String]| {
+            let file = php::parse(format!("<?php\nRoute::get('x', {src});\n").as_bytes());
+            translate(c, file.closures()[0], u, Some(none), None).0
+        };
+        let gap = |b: &Body| match b {
+            Body::Stub(stub) => stub.gaps.iter().any(|g| {
+                g.construct == "route parameters that don't equal the route's by position"
+            }),
+            Body::Translated(_) => false,
+        };
+        let c = ctx(&s, &n);
+        let ab = uri(&["a", "b"]);
+        // Positional equality holds: translated.
+        let b = run(&c, "fn (string $a, string $b) => $a.$b", &ab);
+        assert!(matches!(b, Body::Translated(_)), "{b:?}");
+        // The request between two route parameters: the container injects it, the route's
+        // values go to the others in order.
+        let b = run(
+            &c,
+            "fn (string $a, \\Illuminate\\Http\\Request $r, string $b) => $a.$b",
+            &ab,
+        );
+        assert!(matches!(b, Body::Translated(_)), "{b:?}");
+        // Another order, fewer parameters than the route, a variadic one.
+        assert!(gap(&run(&c, "fn (string $b, string $a) => $a.$b", &ab)));
+        assert!(gap(&run(&c, "fn (string $b) => $b", &ab)));
+        assert!(gap(&run(&c, "fn (string $a, string ...$b) => $a", &ab)));
+        // A model-bound parameter out of order (`{a}/{post}` on `(Post $post, string $a)`).
+        assert!(gap(&run(
+            &c,
+            "fn (\\App\\Models\\Post $post, string $a) => $a",
+            &uri(&["a", "post"])
+        )));
+        // The domain's parameters come first: a handler with route parameters doesn't hold.
+        let mut h = ctx(&s, &n);
+        h.host_params = vec!["account".to_owned()];
+        assert!(gap(&run(&h, "fn (string $id) => $id", &uri(&["id"]))));
+        let b = run(&h, "fn () => 'x'", &uri(&["id"]));
+        assert!(matches!(b, Body::Translated(_)), "{b:?}");
+    }
+
+    #[test]
     fn view_without_an_app_is_a_gap() {
         let file =
             php::parse(b"<?php\nRoute::get('/', function () { return view('welcome'); });\n");
         let f = file.closures()[0];
         let (s, n) = (BTreeMap::new(), BTreeMap::new());
-        let (body, _) = translate(&ctx(&s, &n), f, &[], None);
+        let (body, _) = translate(&ctx(&s, &n), f, &[], None, None);
         let Body::Stub(stub) = body else { panic!() };
         assert_eq!(stub.gaps[0].construct, "Blade view");
     }

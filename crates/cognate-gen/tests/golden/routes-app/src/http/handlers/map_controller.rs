@@ -25,6 +25,6 @@ pub async fn store() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD route-methods/maps/{map?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(map): Params<String>) -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/maps/{{map?}} map={}", map.clone())).into_response())
+pub async fn show(Params(map): Params<Option<String>>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/maps/{{map?}} map={}", crate::php::opt_text_or_empty(map.clone()))).into_response())
 }

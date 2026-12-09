@@ -25,8 +25,11 @@ func MapControllerStore(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func MapControllerShow(r *web.Request, params []string) *web.Response {
-	map_ := params[0]
+	var map_ *string
+	if params[0] != "" {
+		map_ = php.Ptr(params[0])
+	}
 	_ = map_
-	cognate_go1 := "route GET|HEAD route-methods/maps/{map?} map=" + map_
+	cognate_go1 := "route GET|HEAD route-methods/maps/{map?} map=" + php.Deref(map_)
 	return php.HTMLResponse(cognate_go1, 200)
 }

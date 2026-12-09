@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 70,
+    "units": 71,
     "by_status": {
-      "generated": 67,
-      "partial": 3
+      "generated": 64,
+      "partial": 7
     },
     "by_kind": {
       "error_pages": {
@@ -34,30 +34,33 @@
         "generated": 1
       },
       "handler": {
-        "generated": 33
+        "generated": 32,
+        "partial": 2
       },
       "migration": {
         "generated": 1
       },
       "route": {
-        "generated": 32,
-        "partial": 2
+        "generated": 30,
+        "partial": 4
       }
     }
   },
   "routes": {
     "total": 34,
     "registered": 34,
-    "complete": 34,
+    "complete": 32,
     "body_only": 0,
-    "stub_categories": {},
+    "stub_categories": {
+      "not translated yet: route parameters that don't equal the route's by position": 2
+    },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 33,
-    "methods_translated": 33,
-    "expressions_total": 113,
-    "expressions_translated": 113
+    "methods_total": 34,
+    "methods_translated": 32,
+    "expressions_total": 116,
+    "expressions_translated": 116
   },
   "units": [
     {
@@ -85,11 +88,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD params/host/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/plain.rs",
       "source": "app/Http/Controllers/ParamsController.php:13",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET params/host/{id}",
         "php": "App\\Http\\Controllers\\ParamsController@host"
       }
@@ -97,11 +103,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD params/swap/{a}/{b}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/plain.rs",
       "source": "app/Http/Controllers/ParamsController.php:8",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET params/swap/{a}/{b}",
         "php": "App\\Http\\Controllers\\ParamsController@swap"
       }
@@ -548,6 +557,17 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@chart",
+      "status": "generated",
+      "file": "src/http/handlers/defaults_controller.rs",
+      "source": "app/Http/Controllers/DefaultsController.php:42",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\DefaultsController@dock",
       "status": "generated",
       "file": "src/http/handlers/defaults_controller.rs",
@@ -747,7 +767,18 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ParamsController@host",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: route parameters that don't equal the route's by position"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "route parameters that don't equal the route's by position",
+          "location": "app/Http/Controllers/ParamsController.php:13",
+          "evidence": "`$id` is the handler's route parameter 1, and PHP passes it the route's parameter 1, `{account}` (by position, the domain's parameters first); the translation binds by name"
+        }
+      ],
       "file": "src/http/handlers/params_controller.rs",
       "source": "app/Http/Controllers/ParamsController.php:13",
       "details": {
@@ -758,7 +789,18 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ParamsController@swap",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: route parameters that don't equal the route's by position"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "route parameters that don't equal the route's by position",
+          "location": "app/Http/Controllers/ParamsController.php:8",
+          "evidence": "`$b` is the handler's route parameter 1, and PHP passes it the route's parameter 1, `{a}` (by position); the translation binds by name"
+        }
+      ],
       "file": "src/http/handlers/params_controller.rs",
       "source": "app/Http/Controllers/ParamsController.php:8",
       "details": {
@@ -960,6 +1002,12 @@
       "construct": "a route PHP orders differently from Laravel Rust's router",
       "count": 2,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "route parameters that don't equal the route's by position",
+      "count": 2,
+      "first": "app/Http/Controllers/ParamsController.php:13"
     },
     {
       "class": "not_yet",
