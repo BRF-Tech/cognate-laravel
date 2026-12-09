@@ -472,6 +472,19 @@ impl T<'_, '_> {
         } else {
             "firstOrCreate"
         };
+        for a in args.iter().take(2) {
+            if let Expr::Array(items) = &a.value {
+                for item in items {
+                    if let Some(Expr::Str(k)) = &item.key
+                        && let Some((kind, label)) = self.secure_cast_of(m, k)
+                        && kind == crate::models::SecureCast::NotModelled
+                    {
+                        self.secure_gap(line, &format!("{name}()"), m, k, &label);
+                        return None;
+                    }
+                }
+            }
+        }
         let gap = |t: &mut Self, construct: &str, evidence: String| {
             t.gap(
                 line,
@@ -1121,6 +1134,12 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if let Some((kind, label)) = self.secure_cast_of(&m, column)
+            && kind == crate::models::SecureCast::NotModelled
+        {
+            self.secure_gap(line, "attribute set", &m, column, &label);
+            return None;
+        }
         if let Err(why) = self.compare_of(&m, &field) {
             self.gap(
                 line,

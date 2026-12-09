@@ -22,11 +22,15 @@ pub struct Safe {
     pub label: String,
     #[serde(skip)]
     pub secret: Option<String>,
+    #[serde(skip)]
     pub vault: Option<String>,
+    #[serde(skip)]
     pub bag: Option<String>,
     #[serde(skip)]
     pub doc: Option<serde_json::Value>,
+    #[serde(skip)]
     pub token: Option<String>,
+    #[serde(skip)]
     pub stash: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,

@@ -27,8 +27,8 @@
   "summary": {
     "units": 55,
     "by_status": {
-      "generated": 47,
-      "partial": 8
+      "generated": 31,
+      "partial": 24
     },
     "by_kind": {
       "config": {
@@ -42,8 +42,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 18,
-        "partial": 2
+        "generated": 10,
+        "partial": 10
       },
       "job": {
         "generated": 1
@@ -59,8 +59,8 @@
         "partial": 1
       },
       "route": {
-        "generated": 18,
-        "partial": 2
+        "generated": 10,
+        "partial": 10
       },
       "service": {
         "generated": 1
@@ -70,19 +70,21 @@
   "routes": {
     "total": 20,
     "registered": 20,
-    "complete": 18,
+    "complete": 10,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1,
-      "not translated yet: read of a hidden model field": 1
+      "not translated yet: JSON of a model with a column whose cast isn't modelled here yet": 1,
+      "not translated yet: read of a column whose cast isn't modelled here yet": 4,
+      "not translated yet: write of a column whose cast isn't modelled here yet": 4
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 26,
-    "methods_translated": 24,
+    "methods_translated": 16,
     "expressions_total": 384,
-    "expressions_translated": 377
+    "expressions_translated": 306
   },
   "units": [
     {
@@ -221,10 +223,13 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/safes/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/safes/{id}",
         "php": "App\\Http\\Controllers\\SafeController@show"
       }
@@ -232,10 +237,13 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/safes/{id}/read-bag",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/safes/{id}/read-bag",
         "php": "App\\Http\\Controllers\\SafeController@readBag"
       }
@@ -279,10 +287,13 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/safes/{id}/read-stash",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/safes/{id}/read-stash",
         "php": "App\\Http\\Controllers\\SafeController@readStash"
       }
@@ -301,10 +312,13 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/safes/{id}/read-vault",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/safes/{id}/read-vault",
         "php": "App\\Http\\Controllers\\SafeController@readVault"
       }
@@ -351,10 +365,13 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/safes/create/bag",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/safes/create/bag",
         "php": "App\\Http\\Controllers\\SafeController@createBag"
       }
@@ -362,10 +379,13 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/safes/create/doc",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/safes/create/doc",
         "php": "App\\Http\\Controllers\\SafeController@createDoc"
       }
@@ -395,10 +415,13 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/safes/create/stash",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/safes/create/stash",
         "php": "App\\Http\\Controllers\\SafeController@createStash"
       }
@@ -417,10 +440,13 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/safes/create/vault",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/safes/create/vault",
         "php": "App\\Http\\Controllers\\SafeController@createVault"
       }
@@ -542,23 +568,69 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@createBag",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:53",
+          "evidence": "`Safe::bag` (cast `AsEncryptedCollection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:55",
+          "evidence": "`$safe`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:55",
+          "evidence": "`$safe`"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:51",
       "details": {
         "expressions": 14,
-        "expressions_translated": 14
+        "expressions_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@createDoc",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:65",
+          "evidence": "`Safe::doc` (cast `encrypted`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:67",
+          "evidence": "`$safe`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:67",
+          "evidence": "`$safe`"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:63",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 0
       }
     },
     {
@@ -586,12 +658,35 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@createStash",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:89",
+          "evidence": "`Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:91",
+          "evidence": "`$safe`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:91",
+          "evidence": "`$safe`"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:87",
       "details": {
         "expressions": 14,
-        "expressions_translated": 14
+        "expressions_translated": 0
       }
     },
     {
@@ -608,23 +703,57 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@createVault",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:41",
+          "evidence": "`Safe::vault` (cast `AsEncryptedArrayObject`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:43",
+          "evidence": "`$safe`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/SafeController.php:43",
+          "evidence": "`$safe`"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:39",
       "details": {
         "expressions": 14,
-        "expressions_translated": 14
+        "expressions_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@readBag",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:48",
+          "evidence": "`Safe::bag` (cast `AsEncryptedCollection`)"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:46",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 0
       }
     },
     {
@@ -632,14 +761,14 @@
       "id": "handler:App\\Http\\Controllers\\SafeController@readDoc",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a hidden model field"
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "read of a hidden model field",
+          "construct": "read of a column whose cast isn't modelled here yet",
           "location": "app/Http/Controllers/SafeController.php:60",
-          "evidence": "`Safe::doc`"
+          "evidence": "`Safe::doc` (cast `encrypted`)"
         }
       ],
       "file": "src/http/handlers/safe_controller.rs",
@@ -674,12 +803,23 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@readStash",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:84",
+          "evidence": "`Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show)"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:82",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 0
       }
     },
     {
@@ -696,23 +836,45 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@readVault",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:36",
+          "evidence": "`Safe::vault` (cast `AsEncryptedArrayObject`)"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:34",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/SafeController.php:96",
+          "evidence": "`Safe::secret` (cast `encrypted`), `Safe::vault` (cast `AsEncryptedArrayObject`), `Safe::bag` (cast `AsEncryptedCollection`), `Safe::doc` (cast `encrypted`), `Safe::token` (cast `encrypted`, cast not confirmed by model:show), `Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show): PHP serializes the value its cast reads"
+        }
+      ],
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:94",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 0
       }
     },
     {
@@ -790,6 +952,24 @@
   "gaps": [
     {
       "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 8,
+      "first": "app/Http/Controllers/SafeController.php:55"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column whose cast isn't modelled here yet",
+      "count": 4,
+      "first": "app/Http/Controllers/SafeController.php:48"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a column whose cast isn't modelled here yet",
+      "count": 4,
+      "first": "app/Http/Controllers/SafeController.php:53"
+    },
+    {
+      "class": "not_yet",
       "construct": "encrypted cast",
       "count": 2,
       "first": "app/Models/Safe.php"
@@ -802,6 +982,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a column whose cast isn't modelled here yet",
+      "count": 1,
+      "first": "app/Http/Controllers/SafeController.php:96"
+    },
+    {
+      "class": "not_yet",
       "construct": "Laravel's error view of a Laravel major the generator has no copy of",
       "count": 1,
       "first": "templates/laravel/errors/minimal.blade.php"
@@ -811,12 +997,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "read of a hidden model field",
-      "count": 1,
-      "first": "app/Http/Controllers/SafeController.php:60"
     }
   ],
   "bridge": {

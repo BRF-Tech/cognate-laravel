@@ -188,6 +188,28 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 continue;
             };
             let mut hidden = attr.is_some_and(|a| a.hidden);
+            // A security cast's column stays out of JSON: PHP serializes the decrypted value,
+            // which the model doesn't hold; a `hashed` one (a `PasswordHash`, which laravel-rust
+            // never serializes) too. The JSON of a model whose such column PHP serializes fails
+            // closed (`T::secure_serialized`). The cast is php-facts', else the one the model's
+            // source declares.
+            let secure = cast
+                .clone()
+                .or_else(|| {
+                    p.source
+                        .as_deref()
+                        .and_then(|f| declared_cast(f, &p.model.class, &column.name, true))
+                })
+                .and_then(|c| secure_cast(&c));
+            if matches!(
+                secure,
+                Some(SecureCast::Encrypted | SecureCast::NotModelled)
+            ) {
+                hidden = true;
+            }
+            if ty == FieldType::PasswordHash {
+                hidden = true;
+            }
             if let Some(note) = note {
                 p.model.notes.push(note.clone());
                 if note.contains("encrypted") {
@@ -200,9 +222,6 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                         bridge: None,
                     });
                 }
-            }
-            if ty == FieldType::PasswordHash {
-                hidden = true;
             }
             let mut name = names::ident(&column.name);
             if RESERVED.contains(&name.as_str()) {
@@ -223,6 +242,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 key: key_column.as_deref() == Some(column.name.as_str()) && column.name != "id",
                 hidden,
                 doc: None,
+                cast,
                 name,
             });
         }
@@ -745,6 +765,85 @@ fn morph_map(facts: &Facts) -> Vec<(String, String)> {
 
 /// The Rust field type for a column, refined by the PHP cast. The note explains a cast that
 /// couldn't be honoured.
+/// A cast whose write Eloquent transforms for security.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SecureCast {
+    /// `encrypted`: `Crypt::encryptString()` on write, `decryptString()` on read.
+    Encrypted,
+    /// `hashed`: `Hash::make()` on write, unless the value is a hash already.
+    Hashed,
+    /// `encrypted:array|json|object|collection`, AsEncryptedArrayObject, AsEncryptedCollection:
+    /// not modelled yet, so every read and write of the column fails closed.
+    NotModelled,
+}
+
+/// The security cast `cast` is, if it is one (`encrypted:array`, a cast class's name, with or
+/// without its namespace and its `:` arguments).
+pub(crate) fn secure_cast(cast: &str) -> Option<SecureCast> {
+    let (head, arg) = match cast.split_once(':') {
+        Some((h, a)) => (h, Some(a)),
+        None => (cast, None),
+    };
+    let base = head
+        .rsplit('\\')
+        .next()
+        .unwrap_or(head)
+        .to_ascii_lowercase();
+    match (base.as_str(), arg) {
+        ("encrypted", None) => Some(SecureCast::Encrypted),
+        ("hashed", None) => Some(SecureCast::Hashed),
+        ("encrypted", Some(_)) | ("asencryptedarrayobject", _) | ("asencryptedcollection", _) => {
+            Some(SecureCast::NotModelled)
+        }
+        _ => None,
+    }
+}
+
+/// How a report names a cast: `encrypted:array`, `AsEncryptedCollection`.
+pub(crate) fn cast_label(cast: &str) -> String {
+    let (head, arg) = match cast.split_once(':') {
+        Some((h, a)) => (h, Some(a)),
+        None => (cast, None),
+    };
+    let base = head.rsplit('\\').next().unwrap_or(head);
+    match arg {
+        Some(a) if base.eq_ignore_ascii_case("encrypted") => format!("`{base}:{a}`"),
+        _ => format!("`{base}`"),
+    }
+}
+
+/// The cast `class`'s source declares for `column`: in the array its `casts()` method returns,
+/// else in its `$casts` property. A string value; with `classes`, a `Foo::class` value too, as
+/// the class's name.
+pub(crate) fn declared_cast(
+    file: &php::File,
+    class: &str,
+    column: &str,
+    classes: bool,
+) -> Option<String> {
+    let c = file.class(class)?;
+    let from_items = |items: &[php::ArrayItem]| -> Option<String> {
+        items.iter().find_map(|i| match (&i.key, &i.value) {
+            (Some(Expr::Str(k)), Expr::Str(v)) if k == column => Some(v.clone()),
+            (Some(Expr::Str(k)), Expr::ClassName(v)) if classes && k == column => Some(v.clone()),
+            _ => None,
+        })
+    };
+    if let Some(m) = c.method("casts")
+        && let Some(php::Stmt::Return(_, Some(Expr::Array(items)))) = m.body.last()
+        && let Some(v) = from_items(items)
+    {
+        return Some(v);
+    }
+    c.properties
+        .iter()
+        .find(|p| p.name == "casts")
+        .and_then(|p| match &p.default {
+            Some(Expr::Array(items)) => from_items(items),
+            _ => None,
+        })
+}
+
 fn field_type(
     driver: Driver,
     column: &Column,

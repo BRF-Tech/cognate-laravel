@@ -111,8 +111,11 @@ impl T<'_, '_> {
                     GapClass::NotYet,
                     "update() on a query of a column whose model write casts the value",
                     format!(
-                        "`{}::{col}`: `Builder::update()` binds the raw value, no cast runs",
-                        m.name
+                        "`{}::{col}`{}: `Builder::update()` binds the raw value, no cast runs",
+                        m.name,
+                        self.secure_cast_of(m, col)
+                            .map(|(_, label)| format!(" ({label})"))
+                            .unwrap_or_default()
                     ),
                 );
                 return None;

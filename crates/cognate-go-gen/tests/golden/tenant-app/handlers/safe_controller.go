@@ -17,31 +17,23 @@ import (
 //
 // Routes: `POST api/v1/safes/create/bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:53
+// - undefined variable at app/Http/Controllers/SafeController.php:55
+// - undefined variable at app/Http/Controllers/SafeController.php:55
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerCreateBag(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := cognate_go2
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Safe](r, "safes", db.Values{"label": cognate_go1, "bag": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	safe := cognate_go6
-	_ = safe
-	return php.JSONResponse(php.Object{{Key: "id", Value: safe.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerCreateDoc is PHP's `App\Http\Controllers\SafeController@createDoc` (app/Http/Controllers/SafeController.php:63).
 //
 // Routes: `POST api/v1/safes/create/doc`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to an encrypted or hashed column: Json
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:65
+// - undefined variable at app/Http/Controllers/SafeController.php:67
+// - undefined variable at app/Http/Controllers/SafeController.php:67
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerCreateDoc(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -92,23 +84,13 @@ func SafeControllerCreateSecret(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/safes/create/stash`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:89
+// - undefined variable at app/Http/Controllers/SafeController.php:91
+// - undefined variable at app/Http/Controllers/SafeController.php:91
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerCreateStash(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := cognate_go2
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Safe](r, "safes", db.Values{"label": cognate_go1, "stash": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	safe := cognate_go6
-	_ = safe
-	return php.JSONResponse(php.Object{{Key: "id", Value: safe.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerCreateToken is PHP's `App\Http\Controllers\SafeController@createToken` (app/Http/Controllers/SafeController.php:75).
@@ -138,69 +120,43 @@ func SafeControllerCreateToken(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/safes/create/vault`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:41
+// - undefined variable at app/Http/Controllers/SafeController.php:43
+// - undefined variable at app/Http/Controllers/SafeController.php:43
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerCreateVault(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := cognate_go2
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Safe](r, "safes", db.Values{"label": cognate_go1, "vault": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	safe := cognate_go6
-	_ = safe
-	return php.JSONResponse(php.Object{{Key: "id", Value: safe.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerShow is PHP's `App\Http\Controllers\SafeController@show` (app/Http/Controllers/SafeController.php:94).
 //
 // Routes: `GET|HEAD api/v1/safes/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column whose cast isn't modelled here yet).
+// - JSON of a model with a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:96
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerShow(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerReadBag is PHP's `App\Http\Controllers\SafeController@readBag` (app/Http/Controllers/SafeController.php:46).
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:48
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerReadBag(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2.Bag}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerReadDoc is PHP's `App\Http\Controllers\SafeController@readDoc` (app/Http/Controllers/SafeController.php:58).
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-doc`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a hidden model field).
-// - read of a hidden model field at app/Http/Controllers/SafeController.php:60
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:60
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerReadDoc(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -252,19 +208,11 @@ func SafeControllerReadSecret(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-stash`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:84
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerReadStash(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2.Stash}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerReadToken is PHP's `App\Http\Controllers\SafeController@readToken` (app/Http/Controllers/SafeController.php:70).
@@ -294,17 +242,9 @@ func SafeControllerReadToken(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-vault`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:36
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerReadVault(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2.Vault}}, 200)
+	return php.NotTranslated()
 }

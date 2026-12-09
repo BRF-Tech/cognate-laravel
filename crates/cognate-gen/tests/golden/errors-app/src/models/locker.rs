@@ -35,7 +35,9 @@ pub struct Locker {
     pub items: Option<String>,
     #[serde(skip)]
     pub shape: Option<String>,
+    #[serde(skip)]
     pub vault: Option<serde_json::Value>,
+    #[serde(skip)]
     pub bag: Option<String>,
     #[serde(skip)]
     pub pin: Option<PasswordHash>,

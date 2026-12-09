@@ -17,7 +17,8 @@ import (
 //
 // Routes: `GET|HEAD cards/{card}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:529` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerShowCard(r *web.Request, params []string) *web.Response {
 	card_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -30,149 +31,85 @@ func LockerControllerShowCard(r *web.Request, params []string) *web.Response {
 	}
 	card := cognate_go1
 	_ = card
-	return php.JSONResponse(card, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateBag is PHP's `App\Http\Controllers\LockerController@createBag` (app/Http/Controllers/LockerController.php:388).
 //
 // Routes: `POST lockers/create/bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:390
+// - undefined variable at app/Http/Controllers/LockerController.php:392
+// - undefined variable at app/Http/Controllers/LockerController.php:392
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateBag(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := cognate_go2
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "bag": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go6
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateBagText is PHP's `App\Http\Controllers\LockerController@createBagText` (app/Http/Controllers/LockerController.php:510).
 //
 // Routes: `POST lockers/create/bag-text`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:512
+// - undefined variable at app/Http/Controllers/LockerController.php:514
+// - undefined variable at app/Http/Controllers/LockerController.php:514
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateBagText(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2 := php.Ptr("a secret")
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "bag": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go5
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateItems is PHP's `App\Http\Controllers\LockerController@createItems` (app/Http/Controllers/LockerController.php:235).
 //
 // Routes: `POST lockers/create/items`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:237
+// - undefined variable at app/Http/Controllers/LockerController.php:239
+// - undefined variable at app/Http/Controllers/LockerController.php:239
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateItems(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "items": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go7
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateItemsText is PHP's `App\Http\Controllers\LockerController@createItemsText` (app/Http/Controllers/LockerController.php:489).
 //
 // Routes: `POST lockers/create/items-text`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:491
+// - undefined variable at app/Http/Controllers/LockerController.php:493
+// - undefined variable at app/Http/Controllers/LockerController.php:493
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateItemsText(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.Encrypt(r, "a secret")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.Ptr(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "items": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go6
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateJnote is PHP's `App\Http\Controllers\LockerController@createJnote` (app/Http/Controllers/LockerController.php:184).
 //
 // Routes: `POST lockers/create/jnote`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:186
+// - undefined variable at app/Http/Controllers/LockerController.php:188
+// - undefined variable at app/Http/Controllers/LockerController.php:188
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateJnote(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "jnote": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go7
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateJnoteText is PHP's `App\Http\Controllers\LockerController@createJnoteText` (app/Http/Controllers/LockerController.php:482).
 //
 // Routes: `POST lockers/create/jnote-text`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:484
+// - undefined variable at app/Http/Controllers/LockerController.php:486
+// - undefined variable at app/Http/Controllers/LockerController.php:486
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateJnoteText(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.Encrypt(r, "a secret")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.Ptr(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "jnote": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go6
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateLabel is PHP's `App\Http\Controllers\LockerController@createLabel` (app/Http/Controllers/LockerController.php:31).
@@ -243,108 +180,62 @@ func LockerControllerCreateSecret(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST lockers/create/shape`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:288
+// - undefined variable at app/Http/Controllers/LockerController.php:290
+// - undefined variable at app/Http/Controllers/LockerController.php:290
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateShape(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "shape": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go7
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateShapeText is PHP's `App\Http\Controllers\LockerController@createShapeText` (app/Http/Controllers/LockerController.php:496).
 //
 // Routes: `POST lockers/create/shape-text`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:498
+// - undefined variable at app/Http/Controllers/LockerController.php:500
+// - undefined variable at app/Http/Controllers/LockerController.php:500
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateShapeText(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.Encrypt(r, "a secret")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.Ptr(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "shape": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go6
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateTags is PHP's `App\Http\Controllers\LockerController@createTags` (app/Http/Controllers/LockerController.php:133).
 //
 // Routes: `POST lockers/create/tags`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:135
+// - undefined variable at app/Http/Controllers/LockerController.php:137
+// - undefined variable at app/Http/Controllers/LockerController.php:137
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateTags(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "tags": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go7
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateTagsText is PHP's `App\Http\Controllers\LockerController@createTagsText` (app/Http/Controllers/LockerController.php:475).
 //
 // Routes: `POST lockers/create/tags-text`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:477
+// - undefined variable at app/Http/Controllers/LockerController.php:479
+// - undefined variable at app/Http/Controllers/LockerController.php:479
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateTagsText(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.Encrypt(r, "a secret")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.Ptr(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Locker](r, "lockers", db.Values{"label": cognate_go1, "tags": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker := cognate_go6
-	_ = locker
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerCreateVault is PHP's `App\Http\Controllers\LockerController@createVault` (app/Http/Controllers/LockerController.php:337).
 //
 // Routes: `POST lockers/create/vault`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:339
+// - undefined variable at app/Http/Controllers/LockerController.php:341
+// - undefined variable at app/Http/Controllers/LockerController.php:341
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateVault(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -354,8 +245,10 @@ func LockerControllerCreateVault(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST lockers/create/vault-text`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:505
+// - undefined variable at app/Http/Controllers/LockerController.php:507
+// - undefined variable at app/Http/Controllers/LockerController.php:507
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerCreateVaultText(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -365,66 +258,33 @@ func LockerControllerCreateVaultText(r *web.Request, params []string) *web.Respo
 //
 // Routes: `GET|HEAD lockers/find/{id}/bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:380
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerFindBag(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Bag
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerFindItems is PHP's `App\Http\Controllers\LockerController@findItems` (app/Http/Controllers/LockerController.php:225).
 //
 // Routes: `GET|HEAD lockers/find/{id}/items`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:227
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerFindItems(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Items
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerFindJnote is PHP's `App\Http\Controllers\LockerController@findJnote` (app/Http/Controllers/LockerController.php:174).
 //
 // Routes: `GET|HEAD lockers/find/{id}/jnote`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:176
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerFindJnote(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Jnote
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerFindLabel is PHP's `App\Http\Controllers\LockerController@findLabel` (app/Http/Controllers/LockerController.php:21).
@@ -453,11 +313,22 @@ func LockerControllerFindLabel(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/find/{id}/pin`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a hidden model field).
-// - read of a hidden model field at app/Http/Controllers/LockerController.php:431
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerFindPin(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	id, ok := php.ParamInt(params[0])
+	if !ok {
+		return php.Abort(404, "")
+	}
+	_ = id
+	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_go2 *string
+	if cognate_go1 != nil {
+		cognate_go2 = cognate_go1.Pin
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
 }
 
 // LockerControllerFindSecret is PHP's `App\Http\Controllers\LockerController@findSecret` (app/Http/Controllers/LockerController.php:72).
@@ -479,112 +350,77 @@ func LockerControllerFindSecret(r *web.Request, params []string) *web.Response {
 	if cognate_go1 != nil {
 		cognate_go2 = cognate_go1.Secret
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	cognate_go3, err := php.DecryptOpt(r, cognate_go2)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
 }
 
 // LockerControllerFindShape is PHP's `App\Http\Controllers\LockerController@findShape` (app/Http/Controllers/LockerController.php:276).
 //
 // Routes: `GET|HEAD lockers/find/{id}/shape`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:278
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerFindShape(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Shape
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerFindTags is PHP's `App\Http\Controllers\LockerController@findTags` (app/Http/Controllers/LockerController.php:123).
 //
 // Routes: `GET|HEAD lockers/find/{id}/tags`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:125
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerFindTags(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Tags
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerFindVault is PHP's `App\Http\Controllers\LockerController@findVault` (app/Http/Controllers/LockerController.php:327).
 //
 // Routes: `GET|HEAD lockers/find/{id}/vault`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
+// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:329
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerFindVault(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
-	if err != nil {
-		return web.Fail(err)
-	}
-	var cognate_go2 any
-	if cognate_go1 != nil {
-		cognate_go2 = php.JSONColumnPtr(cognate_go1.Vault)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerPluckBag is PHP's `App\Http\Controllers\LockerController@pluckBag` (app/Http/Controllers/LockerController.php:383).
 //
 // Routes: `GET|HEAD lockers/pluck/bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a column whose cast isn't modelled here yet).
+// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:385
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerPluckBag(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "bag")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerPluckItems is PHP's `App\Http\Controllers\LockerController@pluckItems` (app/Http/Controllers/LockerController.php:230).
 //
 // Routes: `GET|HEAD lockers/pluck/items`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a column whose cast isn't modelled here yet).
+// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:232
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerPluckItems(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "items")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerPluckJnote is PHP's `App\Http\Controllers\LockerController@pluckJnote` (app/Http/Controllers/LockerController.php:179).
 //
 // Routes: `GET|HEAD lockers/pluck/jnote`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a column whose cast isn't modelled here yet).
+// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:181
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerPluckJnote(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "jnote")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerPluckLabel is PHP's `App\Http\Controllers\LockerController@pluckLabel` (app/Http/Controllers/LockerController.php:26).
@@ -619,7 +455,7 @@ func LockerControllerPluckPin(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerPluckSecret(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "secret")
+	cognate_go1, err := php.DecryptPluck(r, model.Query[models.Locker](), "secret")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -630,47 +466,41 @@ func LockerControllerPluckSecret(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD lockers/pluck/shape`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a column whose cast isn't modelled here yet).
+// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:283
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerPluckShape(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "shape")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerPluckTags is PHP's `App\Http\Controllers\LockerController@pluckTags` (app/Http/Controllers/LockerController.php:128).
 //
 // Routes: `GET|HEAD lockers/pluck/tags`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a column whose cast isn't modelled here yet).
+// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:130
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerPluckTags(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "tags")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerPluckVault is PHP's `App\Http\Controllers\LockerController@pluckVault` (app/Http/Controllers/LockerController.php:332).
 //
 // Routes: `GET|HEAD lockers/pluck/vault`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a column whose cast isn't modelled here yet).
+// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:334
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerPluckVault(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Locker](), "vault")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpsertBag is PHP's `App\Http\Controllers\LockerController@upsertBag` (app/Http/Controllers/LockerController.php:410).
 //
 // Routes: `POST lockers/upsert/bag`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value PHP keeps in another type than its column's).
-// - updateOrCreate() of a value PHP keeps in another type than its column's at app/Http/Controllers/LockerController.php:412
+// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet).
+// - updateOrCreate() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:412
 // - undefined variable at app/Http/Controllers/LockerController.php:414
 // - undefined variable at app/Http/Controllers/LockerController.php:414
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -682,8 +512,8 @@ func LockerControllerUpsertBag(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST lockers/upsert/items`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value PHP keeps in another type than its column's).
-// - updateOrCreate() of a value PHP keeps in another type than its column's at app/Http/Controllers/LockerController.php:259
+// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet).
+// - updateOrCreate() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:259
 // - undefined variable at app/Http/Controllers/LockerController.php:261
 // - undefined variable at app/Http/Controllers/LockerController.php:261
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -695,8 +525,8 @@ func LockerControllerUpsertItems(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST lockers/upsert/jnote`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value PHP keeps in another type than its column's).
-// - updateOrCreate() of a value PHP keeps in another type than its column's at app/Http/Controllers/LockerController.php:208
+// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet).
+// - updateOrCreate() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:208
 // - undefined variable at app/Http/Controllers/LockerController.php:210
 // - undefined variable at app/Http/Controllers/LockerController.php:210
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -777,8 +607,8 @@ func LockerControllerUpsertSecret(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST lockers/upsert/shape`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value PHP keeps in another type than its column's).
-// - updateOrCreate() of a value PHP keeps in another type than its column's at app/Http/Controllers/LockerController.php:310
+// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet).
+// - updateOrCreate() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:310
 // - undefined variable at app/Http/Controllers/LockerController.php:312
 // - undefined variable at app/Http/Controllers/LockerController.php:312
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -790,8 +620,8 @@ func LockerControllerUpsertShape(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST lockers/upsert/tags`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value PHP keeps in another type than its column's).
-// - updateOrCreate() of a value PHP keeps in another type than its column's at app/Http/Controllers/LockerController.php:157
+// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet).
+// - updateOrCreate() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:157
 // - undefined variable at app/Http/Controllers/LockerController.php:159
 // - undefined variable at app/Http/Controllers/LockerController.php:159
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -803,8 +633,8 @@ func LockerControllerUpsertTags(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST lockers/upsert/vault`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/LockerController.php:361
+// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet).
+// - updateOrCreate() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:361
 // - undefined variable at app/Http/Controllers/LockerController.php:363
 // - undefined variable at app/Http/Controllers/LockerController.php:363
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -816,8 +646,8 @@ func LockerControllerUpsertVault(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST lockers/{id}/query-update-bag`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query with a value of another type than the column's).
-// - update() on a query with a value of another type than the column's at app/Http/Controllers/LockerController.php:419
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
+// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:419
 // - undefined variable at app/Http/Controllers/LockerController.php:421
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LockerControllerQueryUpdateBag(r *web.Request, params []string) *web.Response {
@@ -923,7 +753,8 @@ func LockerControllerQueryUpdateVault(r *web.Request, params []string) *web.Resp
 //
 // Routes: `GET|HEAD lockers/{locker}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:519` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerShow(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -936,7 +767,7 @@ func LockerControllerShow(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	return php.JSONResponse(locker, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerShowArray is PHP's `App\Http\Controllers\LockerController@showArray` (app/Http/Controllers/LockerController.php:522).
@@ -964,7 +795,8 @@ func LockerControllerShowArray(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/{locker}/read-bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:375` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerReadBag(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -977,14 +809,15 @@ func LockerControllerReadBag(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	return php.JSONResponse(php.Object{{Key: "v", Value: locker.Bag}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerReadItems is PHP's `App\Http\Controllers\LockerController@readItems` (app/Http/Controllers/LockerController.php:220).
 //
 // Routes: `GET|HEAD lockers/{locker}/read-items`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:222` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerReadItems(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -997,18 +830,15 @@ func LockerControllerReadItems(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.DecryptOpt(r, locker.Items)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerReadJnote is PHP's `App\Http\Controllers\LockerController@readJnote` (app/Http/Controllers/LockerController.php:169).
 //
 // Routes: `GET|HEAD lockers/{locker}/read-jnote`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:171` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerReadJnote(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1021,11 +851,7 @@ func LockerControllerReadJnote(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.DecryptOpt(r, locker.Jnote)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerReadLabel is PHP's `App\Http\Controllers\LockerController@readLabel` (app/Http/Controllers/LockerController.php:16).
@@ -1052,8 +878,7 @@ func LockerControllerReadLabel(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/{locker}/read-pin`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:426` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerReadPin(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1066,7 +891,7 @@ func LockerControllerReadPin(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	return php.NotTranslated()
+	return php.JSONResponse(php.Object{{Key: "v", Value: locker.Pin}}, 200)
 }
 
 // LockerControllerReadSecret is PHP's `App\Http\Controllers\LockerController@readSecret` (app/Http/Controllers/LockerController.php:67).
@@ -1097,7 +922,8 @@ func LockerControllerReadSecret(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/{locker}/read-shape`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:273` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerReadShape(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1110,18 +936,15 @@ func LockerControllerReadShape(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.DecryptOpt(r, locker.Shape)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerReadTags is PHP's `App\Http\Controllers\LockerController@readTags` (app/Http/Controllers/LockerController.php:118).
 //
 // Routes: `GET|HEAD lockers/{locker}/read-tags`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:120` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerReadTags(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1134,18 +957,15 @@ func LockerControllerReadTags(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.DecryptOpt(r, locker.Tags)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerReadVault is PHP's `App\Http\Controllers\LockerController@readVault` (app/Http/Controllers/LockerController.php:322).
 //
 // Routes: `GET|HEAD lockers/{locker}/read-vault`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:324` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerReadVault(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1158,14 +978,15 @@ func LockerControllerReadVault(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	return php.JSONResponse(php.Object{{Key: "v", Value: php.JSONColumnPtr(locker.Vault)}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerSaveBag is PHP's `App\Http\Controllers\LockerController@saveBag` (app/Http/Controllers/LockerController.php:395).
 //
 // Routes: `POST lockers/{locker}/save-bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:397` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerSaveBag(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1178,23 +999,7 @@ func LockerControllerSaveBag(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2 := locker.Bag
-	_ = cognate_go2
-	cognate_go3, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	locker.Bag = cognate_go3
-	if php.PtrChanged(locker.Bag, cognate_go2) {
-		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"bag": locker.Bag, "updated_at": cognate_go4})
-		if err != nil {
-			return web.Fail(err)
-		}
-		_ = cognate_go5
-		locker.UpdatedAt = php.FromDB(cognate_go4)
-	}
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerSaveItems is PHP's `App\Http\Controllers\LockerController@saveItems` (app/Http/Controllers/LockerController.php:242).
@@ -1395,7 +1200,8 @@ func LockerControllerSaveVault(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST lockers/{locker}/update-bag`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:405` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateBag(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1408,27 +1214,15 @@ func LockerControllerUpdateBag(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := cognate_go2
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"bag": cognate_go3, "updated_at": cognate_go4})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go5
-	locker.Bag = cognate_go3
-	locker.UpdatedAt = php.FromDB(cognate_go4)
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpdateItems is PHP's `App\Http\Controllers\LockerController@updateItems` (app/Http/Controllers/LockerController.php:250).
 //
 // Routes: `POST lockers/{locker}/update-items`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:252` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateItems(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1441,31 +1235,15 @@ func LockerControllerUpdateItems(r *web.Request, params []string) *web.Response 
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"items": cognate_go4, "updated_at": cognate_go5})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	locker.Items = cognate_go4
-	locker.UpdatedAt = php.FromDB(cognate_go5)
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpdateJnote is PHP's `App\Http\Controllers\LockerController@updateJnote` (app/Http/Controllers/LockerController.php:199).
 //
 // Routes: `POST lockers/{locker}/update-jnote`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:201` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateJnote(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1478,24 +1256,7 @@ func LockerControllerUpdateJnote(r *web.Request, params []string) *web.Response 
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"jnote": cognate_go4, "updated_at": cognate_go5})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	locker.Jnote = cognate_go4
-	locker.UpdatedAt = php.FromDB(cognate_go5)
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpdateLabel is PHP's `App\Http\Controllers\LockerController@updateLabel` (app/Http/Controllers/LockerController.php:46).
@@ -1524,7 +1285,8 @@ func LockerControllerUpdatePin(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST lockers/{locker}/update-secret`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:99` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateSecret(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1537,27 +1299,15 @@ func LockerControllerUpdateSecret(r *web.Request, params []string) *web.Response
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.Encrypt(r, "a secret")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.Ptr(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"secret": cognate_go3, "updated_at": cognate_go4})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go5
-	locker.Secret = cognate_go3
-	locker.UpdatedAt = php.FromDB(cognate_go4)
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpdateShape is PHP's `App\Http\Controllers\LockerController@updateShape` (app/Http/Controllers/LockerController.php:301).
 //
 // Routes: `POST lockers/{locker}/update-shape`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:303` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateShape(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1570,31 +1320,15 @@ func LockerControllerUpdateShape(r *web.Request, params []string) *web.Response 
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"shape": cognate_go4, "updated_at": cognate_go5})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	locker.Shape = cognate_go4
-	locker.UpdatedAt = php.FromDB(cognate_go5)
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpdateTags is PHP's `App\Http\Controllers\LockerController@updateTags` (app/Http/Controllers/LockerController.php:148).
 //
 // Routes: `POST lockers/{locker}/update-tags`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:150` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateTags(r *web.Request, params []string) *web.Response {
 	locker_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -1607,33 +1341,26 @@ func LockerControllerUpdateTags(r *web.Request, params []string) *web.Response {
 	}
 	locker := cognate_go1
 	_ = locker
-	cognate_go2, err := php.BindOptText(php.Object{{Key: "a", Value: int64(1)}})
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.EncryptOpt(r, cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"tags": cognate_go4, "updated_at": cognate_go5})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	locker.Tags = cognate_go4
-	locker.UpdatedAt = php.FromDB(cognate_go5)
-	return php.JSONResponse(php.Object{{Key: "id", Value: locker.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // LockerControllerUpdateVault is PHP's `App\Http\Controllers\LockerController@updateVault` (app/Http/Controllers/LockerController.php:352).
 //
 // Routes: `POST lockers/{locker}/update-vault`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:354` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerUpdateVault(r *web.Request, params []string) *web.Response {
+	locker_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Locker", params[0]))
+	}
+	_ = locker_key
+	cognate_go1, err := php.Bind[models.Locker](r, locker_key, "App\\Models\\Locker")
+	if err != nil {
+		return web.Fail(err)
+	}
+	locker := cognate_go1
+	_ = locker
 	return php.NotTranslated()
 }

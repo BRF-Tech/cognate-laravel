@@ -470,6 +470,26 @@ pub fn decrypt_opt(v: Option<String>) -> laravel::Result<Option<String>> {
     v.map(decrypt).transpose()
 }
 
+/// `pluck()` of an `encrypted` column: Eloquent casts each value it plucks, so each one is
+/// decrypted ([`decrypt`]); null stays null.
+pub fn decrypt_each<T: Into<Option<String>>>(values: Vec<T>) -> laravel::Result<Vec<Option<String>>> {
+    values.into_iter().map(|v| decrypt_opt(v.into())).collect()
+}
+
+/// A `hashed` column read: the hash's text, which is what PHP reads and serializes.
+pub fn hash_text(h: laravel::hash::PasswordHash) -> String {
+    h.as_str().to_owned()
+}
+
+pub fn hash_text_opt(h: Option<laravel::hash::PasswordHash>) -> Option<String> {
+    h.map(hash_text)
+}
+
+/// `pluck()` of a `hashed` column: each hash's text; null stays null.
+pub fn hash_texts<T: Into<Option<laravel::hash::PasswordHash>>>(values: Vec<T>) -> Vec<Option<String>> {
+    values.into_iter().map(|v| hash_text_opt(v.into())).collect()
+}
+
 /// Text PHP binds to a `uuid` column: the database reads it as a UUID (PostgreSQL's input forms:
 /// hyphenated, plain, in braces, any case); text that isn't one is the database's error, PHP's
 /// `QueryException`.
@@ -1624,6 +1644,13 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
             }
         }
         None if value.contains('\0') => Err(error(RUNTIME, "Bcrypt hashing not supported.".to_owned())),
+        // PHP's bcrypt hashes a longer value by its first 72 bytes; laravel-rust refuses it (422),
+        // so the write fails closed instead of diverging.
+        None if value.len() > 72 => Err(error(
+            &["Cognate\\NotTranslated"],
+            "a value over 72 bytes for a `hashed` column: PHP's bcrypt hashes its first 72 bytes, the Rust hasher refuses it (see cognate/report.json)"
+                .to_owned(),
+        )),
         None => laravel::hash::make(value).await,
     }
 }

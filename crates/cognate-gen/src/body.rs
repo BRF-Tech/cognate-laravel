@@ -865,6 +865,10 @@ struct T<'c, 'a> {
     ctx: &'c Ctx<'a>,
     vars: BTreeMap<String, Ty>,
     gaps: Vec<Gap>,
+    /// Models made JSON while translating the current statement whose columns PHP serializes
+    /// through a security cast the model doesn't hold (`json()`, `T::secure_serialized`): the
+    /// statement fails closed (`T::stmt`).
+    json_gaps: std::cell::RefCell<Vec<String>>,
     input: Option<(String, String, String)>,
     /// Field name -> type of the validated input.
     input_fields: BTreeMap<String, Ty>,
@@ -2215,6 +2219,7 @@ impl<'c, 'a> T<'c, 'a> {
             ctx,
             vars,
             gaps: Vec::new(),
+            json_gaps: std::cell::RefCell::new(Vec::new()),
             input: None,
             input_fields: BTreeMap::new(),
             counts: Counts::default(),
@@ -2918,7 +2923,21 @@ impl T<'_, '_> {
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
         let calls = self.tenant_calls;
-        let out = self.stmt_rules(s)?;
+        let out = self.stmt_rules(s);
+        let serialized = std::mem::take(&mut *self.json_gaps.borrow_mut());
+        let out = out?;
+        if !serialized.is_empty() {
+            self.gap(
+                s.line(),
+                GapClass::NotYet,
+                "JSON of a model with a column whose cast isn't modelled here yet",
+                format!(
+                    "{}: PHP serializes the value its cast reads",
+                    serialized.join(", ")
+                ),
+            );
+            return None;
+        }
         // A rule that gave up after translating the call may have counted it once more: the
         // statement's translation decides.
         if self.tenant_calls == calls || (tenant_call_shape(&out) && walk::tenant_calls(&out) == 1)
@@ -4587,6 +4606,7 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        self.note_secure_json(ty);
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,

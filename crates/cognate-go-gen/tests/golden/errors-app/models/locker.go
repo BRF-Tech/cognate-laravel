@@ -59,8 +59,6 @@ func (m Locker) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
 	out = append(out, php.Pair{Key: "label", Value: m.Label})
-	out = append(out, php.Pair{Key: "vault", Value: php.JSONColumnPtr(m.Vault)})
-	out = append(out, php.Pair{Key: "bag", Value: m.Bag})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 

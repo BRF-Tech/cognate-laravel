@@ -15,20 +15,26 @@ use crate::models::*;
 ///
 /// Routes: `POST api/v1/safes/create/bag`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
+/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:53: `Safe::bag` (cast `AsEncryptedCollection`)
+/// - undefined variable at app/Http/Controllers/SafeController.php:55: `$safe`
+/// - undefined variable at app/Http/Controllers/SafeController.php:55: `$safe`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_bag() -> laravel::Result<Response> {
-    let safe = laravel::model::create!(Safe { label: "made".to_owned(), bag: crate::php::bind_opt_text(serde_json::json!({ "a": (1_i64) }))?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (safe.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createDoc` (app/Http/Controllers/SafeController.php:63).
 ///
 /// Routes: `POST api/v1/safes/create/doc`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
+/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:65: `Safe::doc` (cast `encrypted`)
+/// - undefined variable at app/Http/Controllers/SafeController.php:67: `$safe`
+/// - undefined variable at app/Http/Controllers/SafeController.php:67: `$safe`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_doc() -> laravel::Result<Response> {
-    let safe = laravel::model::create!(Safe { label: "made".to_owned(), doc: Some(serde_json::json!("a secret".to_owned())), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (safe.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createLabel` (app/Http/Controllers/SafeController.php:15).
@@ -55,10 +61,13 @@ pub async fn create_secret() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/safes/create/stash`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
+/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:89: `Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show)
+/// - undefined variable at app/Http/Controllers/SafeController.php:91: `$safe`
+/// - undefined variable at app/Http/Controllers/SafeController.php:91: `$safe`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_stash() -> laravel::Result<Response> {
-    let safe = laravel::model::create!(Safe { label: "made".to_owned(), stash: crate::php::bind_opt_text(serde_json::json!({ "a": (1_i64) }))?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (safe.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createToken` (app/Http/Controllers/SafeController.php:75).
@@ -75,36 +84,43 @@ pub async fn create_token() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/safes/create/vault`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
+/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:41: `Safe::vault` (cast `AsEncryptedArrayObject`)
+/// - undefined variable at app/Http/Controllers/SafeController.php:43: `$safe`
+/// - undefined variable at app/Http/Controllers/SafeController.php:43: `$safe`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_vault() -> laravel::Result<Response> {
-    let safe = laravel::model::create!(Safe { label: "made".to_owned(), vault: crate::php::bind_opt_text(serde_json::json!({ "a": (1_i64) }))?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (safe.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@show` (app/Http/Controllers/SafeController.php:94).
 ///
 /// Routes: `GET|HEAD api/v1/safes/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Safe::query().filter(Safe::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Safe", cognate_find_ids)) } })).into_response())
+/// cognate: body not translated (not translated yet: JSON of a model with a column whose cast isn't modelled here yet).
+/// - JSON of a model with a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:96: `Safe::secret` (cast `encrypted`), `Safe::vault` (cast `AsEncryptedArrayObject`), `Safe::bag` (cast `AsEncryptedCollection`), `Safe::doc` (cast `encrypted`), `Safe::token` (cast `encrypted`, cast not confirmed by model:show), `Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show): PHP serializes the value its cast reads
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn show() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readBag` (app/Http/Controllers/SafeController.php:46).
 ///
 /// Routes: `GET|HEAD api/v1/safes/{id}/read-bag`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn read_bag(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "v": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Safe::query().filter(Safe::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Safe", cognate_find_ids)) } }).bag.clone()) })).into_response())
+/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:48: `Safe::bag` (cast `AsEncryptedCollection`)
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn read_bag() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readDoc` (app/Http/Controllers/SafeController.php:58).
 ///
 /// Routes: `GET|HEAD api/v1/safes/{id}/read-doc`.
 ///
-/// cognate: body not translated (not translated yet: read of a hidden model field).
-/// - read of a hidden model field at app/Http/Controllers/SafeController.php:60: `Safe::doc`
+/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:60: `Safe::doc` (cast `encrypted`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn read_doc() -> laravel::Result<Response> {
     laravel::abort!(501);
@@ -132,9 +148,11 @@ pub async fn read_secret(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/safes/{id}/read-stash`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn read_stash(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "v": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Safe::query().filter(Safe::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Safe", cognate_find_ids)) } }).stash.clone()) })).into_response())
+/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:84: `Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show)
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn read_stash() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readToken` (app/Http/Controllers/SafeController.php:70).
@@ -150,7 +168,9 @@ pub async fn read_token(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/safes/{id}/read-vault`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn read_vault(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "v": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Safe::query().filter(Safe::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Safe", cognate_find_ids)) } }).vault.clone()) })).into_response())
+/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:36: `Safe::vault` (cast `AsEncryptedArrayObject`)
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn read_vault() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }

@@ -53,10 +53,6 @@ func (m Safe) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
 	out = append(out, php.Pair{Key: "label", Value: m.Label})
-	out = append(out, php.Pair{Key: "vault", Value: m.Vault})
-	out = append(out, php.Pair{Key: "bag", Value: m.Bag})
-	out = append(out, php.Pair{Key: "token", Value: m.Token})
-	out = append(out, php.Pair{Key: "stash", Value: m.Stash})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 
