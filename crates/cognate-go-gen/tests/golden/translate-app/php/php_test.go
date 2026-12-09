@@ -2079,3 +2079,69 @@ func TestPasswordInfoReadsHashesLikePHP(t *testing.T) {
 		}
 	}
 }
+
+// An array value bound to an integer column, as PHP binds it (Connection::prepareBindings(): a
+// bool as 1 or 0; then PDO sends an integer as one and anything else as text the database reads).
+func TestBindIntLikePHP(t *testing.T) {
+	for _, c := range []struct {
+		in   any
+		want int64
+		err  string
+	}{
+		{true, 1, ""},
+		{false, 0, ""},
+		{int64(7), 7, ""},
+		{float64(2), 2, ""},
+		{"12", 12, ""},
+		{" 12 ", 12, ""},
+		{float64(2.5), 0, `SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "2.5"`},
+		{"x", 0, `SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "x"`},
+		{[]any{}, 0, "Array to string conversion"},
+		{nil, 0, "SQLSTATE[23502]: Not null violation"},
+	} {
+		got, err := BindInt(c.in)
+		if c.err != "" {
+			if err == nil || err.Error() != c.err {
+				t.Errorf("BindInt(%#v) = %d, %v; want %q", c.in, got, err, c.err)
+			}
+			continue
+		}
+		if err != nil || got != c.want {
+			t.Errorf("BindInt(%#v) = %d, %v; want %d", c.in, got, err, c.want)
+		}
+	}
+	if got, err := BindOptInt(nil); got != nil || err != nil {
+		t.Errorf("BindOptInt(nil) = %v, %v; want SQL's NULL", got, err)
+	}
+}
+
+// save()'s change check (isDirty(), originalIsEquivalent()): a value against its original, null
+// against a value, and dates by fromDateTime(), in whole seconds.
+func TestSaveSeesAChangeAsEloquentDoes(t *testing.T) {
+	a, b := "a", "b"
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	later := at.Add(300 * time.Millisecond)
+	next := at.Add(time.Second)
+	for _, c := range []struct {
+		name string
+		got  bool
+		want bool
+	}{
+		{"the same integer", Changed(int64(1), int64(1)), false},
+		{"another integer", Changed(int64(1), int64(2)), true},
+		{"null and null", PtrChanged[string](nil, nil), false},
+		{"a value and null", PtrChanged(&a, nil), true},
+		{"null and a value", PtrChanged(nil, &a), true},
+		{"the same text", PtrChanged(&a, Ptr("a")), false},
+		{"other text", PtrChanged(&a, &b), true},
+		{"the same second", TimeChanged(later, at), false},
+		{"another second", TimeChanged(next, at), true},
+		{"null times", OptTimeChanged(nil, nil), false},
+		{"a time and null", OptTimeChanged(&at, nil), true},
+		{"the same second, nullable", OptTimeChanged(&later, &at), false},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: changed = %v, want %v", c.name, c.got, c.want)
+		}
+	}
+}
