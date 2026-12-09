@@ -588,6 +588,69 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     assert_eq!(all[0], plain[0]);
 }
 
+/// `--all-gaps` lists a failed function's calls of functions dropped in the same round. tx-app's
+/// `Checkout::reopen` calls `bump`, which the Go target can't render. As committed, `reopen`
+/// fails only through that call, a round later. Here a copy of the app makes `reopen` fail on its
+/// own too (a save before the call), so both are dropped in the first round, when the call
+/// itself still rendered. The report must still name the call, after `reopen`'s own gaps.
+#[test]
+fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
+    fn copy(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap().flatten() {
+            let path = entry.path();
+            let target = to.join(entry.file_name());
+            if path.is_dir() {
+                copy(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).unwrap();
+            }
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    let app = dir.path().join("app");
+    copy(&opts.app_dir, &app);
+    let checkout = app.join("app/Services/Checkout.php");
+    let text = std::fs::read_to_string(&checkout).unwrap();
+    let call = "        if (! $order->wasRecentlyCreated) {\n            $this->bump($order);";
+    assert!(text.contains(call), "{text}");
+    std::fs::write(
+        &checkout,
+        text.replace(
+            call,
+            &format!("        $order->status = 'reopened';\n        $order->save();\n{call}"),
+        ),
+    )
+    .unwrap();
+    opts.app_dir = app;
+    let gaps = |all_gaps: bool| -> Vec<(String, String)> {
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        let target = cognate_go_gen::LaravelGo02::new(None).with_all_gaps(all_gaps);
+        let generated = cognate_go_gen::render(analysis, &target);
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "function:App\\Services\\Checkout::reopen")
+            .expect("reopen's unit");
+        unit.gaps
+            .iter()
+            .map(|g| (g.construct.clone(), g.evidence.clone()))
+            .collect()
+    };
+    let call_gap = |g: &(String, String)| {
+        g.0.ends_with("a call of an app function the target doesn't render")
+            && g.1 == "checkout_bump"
+    };
+    let plain = gaps(false);
+    let all = gaps(true);
+    assert!(!plain.is_empty() && !call_gap(&plain[0]), "{plain:?}");
+    assert_eq!(all[0], plain[0], "{all:?}");
+    assert!(all.iter().any(call_gap), "{all:?}");
+}
+
 /// The Go runtime's CSRF table (php/php_test.go's csrfRules) is the shared one PHP wrote
 /// (php/tests/fixtures/csrf-rules.json).
 #[test]

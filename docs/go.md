@@ -565,8 +565,10 @@ statement's gap of a handler's, middleware's or app function's own body, and of 
 (a `DB::transaction()` or tenant `run()` callback, a `try` block), whose gaps join their
 statement's. The generated code is
 the same (the body still fails closed at its first gap); only `cognate/report.json` lists more,
-for measuring which gaps to close first. A statement still counts once, at its first gap.
-Cognate's own gaps (a body it doesn't translate) are listed per statement either way.
+for measuring which gaps to close first. A statement still counts once, at its first gap. An app
+function the target can't render also lists its calls of the other functions it can't render, after
+its own gaps, even when both were dropped in the same round. Cognate's own gaps (a body it doesn't
+translate) are listed per statement either way.
 
 The constructs the target doesn't render yet:
 
