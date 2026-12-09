@@ -1072,11 +1072,13 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// `firstOrCreate()` / `updateOrCreate()` (Cognate's `body_upsert.rs`): php.FirstOrCreate
     /// finds the row by the find's columns or inserts the find's and the values' columns with
     /// the timestamps the IR gives; for `updateOrCreate()`, a found row whose values differ
-    /// (Eloquent's `originalIsEquivalent`, here the typed `===` Cognate's `Cmp::Eq` stands for) is
-    /// updated with every value and `updated_at` (`touch`) through a keyed query, and the model
-    /// takes them (Cognate's `upsert_0_1.rs`). The model and whether this call created it.
-    /// Observers, a named connection other than the app's default or the central one, an array
-    /// value and a change check of another kind fail closed.
+    /// (Eloquent's `originalIsEquivalent`, here the typed `===` Cognate's `Cmp::Eq` stands for,
+    /// and an `array` cast's decoded values, `Cmp::Json`) is updated with every value and
+    /// `updated_at` (`touch`) through a keyed query, and the model takes them (Cognate's
+    /// `upsert_0_1.rs`). A JSON column is written as its cast encodes it (`json_column`), and a
+    /// created model holds that text. The model and whether this call created it. Observers, a
+    /// named connection other than the app's default or the central one, a JSON column to find
+    /// by, an array value of another column and a change check of another kind fail closed.
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
         if let Some(c) = &u.connection {
             let central_key = c == "config:tenancy.database.central_connection";
@@ -1124,12 +1126,20 @@ impl<'a, 'c> Gen<'a, 'c> {
             .iter()
             .map(|f| (f.name.clone(), model_column(m, &f.name), f.nullable))
             .collect();
+        let is_json = |name: &str| {
+            m.fields
+                .iter()
+                .any(|f| f.name == name && f.ty == FieldType::Json)
+        };
         let field_of = |name: &str| columns.iter().find(|(f, _, _)| f == name).cloned();
         let mut find = Vec::new();
         for (f, v) in &u.find {
             let Some((_, col, _)) = field_of(f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
+            if is_json(f) {
+                return unsupported("an upsert that finds by a JSON column", f.clone());
+            }
             let (code, ty) = self.expr(v)?;
             if writes_array(&ty) {
                 return unsupported("an upsert of an array value", format!("{f}: {ty:?}"));
@@ -1144,7 +1154,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             let Some((_, col, nullable)) = field_of(f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
-            let (code, ty) = self.expr(v)?;
+            let (code, ty) = self.field_value(m, f, v)?;
             if writes_array(&ty) {
                 return unsupported(
                     "an upsert of an array value (PHP's insert flattens it, its update encodes it)",
@@ -1185,6 +1195,20 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         self.line(&format!("_ = {cv}"));
+        let json: Vec<(String, String)> = written
+            .iter()
+            .filter(|(f, ..)| is_json(f))
+            .map(|(f, _, _, held, _)| (model_field(m, f), held.clone()))
+            .collect();
+        if !json.is_empty() {
+            self.line(&format!("if {cv} {{"));
+            self.depth += 1;
+            for (field, held) in &json {
+                self.line(&format!("{mv}.{field} = {held}"));
+            }
+            self.depth -= 1;
+            self.line("}");
+        }
         if u.update && !written.is_empty() {
             if u.compare.len() != written.len() {
                 return unsupported(
@@ -1201,6 +1225,14 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Cmp::Eq if plain && !nullable => dirty.push(format!("{held} != {go_field}")),
                     Cmp::Eq if opt && *nullable => {
                         dirty.push(format!("!php.SameOpt({held}, {go_field})"))
+                    }
+                    Cmp::Json if is_json(f) && *ty == Ty::Str && !nullable => {
+                        dirty.push(format!("php.JSONChanged({held}, {go_field})"))
+                    }
+                    Cmp::JsonOpt
+                        if is_json(f) && *ty == Ty::Opt(Box::new(Ty::Str)) && *nullable =>
+                    {
+                        dirty.push(format!("php.JSONChangedPtr({held}, {go_field})"))
                     }
                     _ => {
                         return unsupported(
@@ -1453,7 +1485,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             FieldType::Timestamp | FieldType::DateTime | FieldType::Date
         );
         let go = model_field(m, field);
-        let (code, _) = self.expr(value)?;
+        let (code, _) = self.field_value(m, field, value)?;
         let code = bare(code);
         match op {
             "=" if time => {
@@ -1477,7 +1509,8 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// `AppS::Save`: `$m->save()` after attribute writes. When an attribute differs from its
     /// original (isDirty()), the changed ones and `updated_at` are written by the model's key,
     /// then the `updated` observers run, as Eloquent's performUpdate() and the Rust target do.
-    /// `getChanges()` in an observer and the JSON comparison of an `array` cast aren't rendered.
+    /// An `array` cast compares the decoded values (php.JSONChanged). `getChanges()` in an
+    /// observer isn't rendered.
     fn save(
         &mut self,
         var: &str,
@@ -1508,9 +1541,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             let Some(f) = m.fields.iter().find(|f| &f.name == name) else {
                 return unsupported("a model field the IR doesn't list", name.clone());
             };
-            if *cmp != Cmp::Eq {
-                return unsupported("save()'s change check of a JSON attribute", name.clone());
+            if f.ty == FieldType::Json && !plain_json(f) {
+                return unsupported(JSON_CAST_WRITE, json_cast_evidence(m, f));
             }
+            let json = match cmp {
+                Cmp::Eq => false,
+                Cmp::Json | Cmp::JsonOpt if f.ty == FieldType::Json => true,
+                _ => {
+                    return unsupported("save()'s change check of a JSON attribute", name.clone());
+                }
+            };
             let Some(was) = self
                 .snapshots
                 .get(&(golang::snake(var), name.clone()))
@@ -1526,11 +1566,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 FieldType::Timestamp | FieldType::DateTime | FieldType::Date
             );
             let cur = format!("{target}.{}", model_field(m, name));
-            changed.push(match (time, f.nullable) {
-                (true, true) => format!("php.OptTimeChanged({cur}, {was})"),
-                (true, false) => format!("php.TimeChanged({cur}, {was})"),
-                (false, true) => format!("php.PtrChanged({cur}, {was})"),
-                (false, false) => format!("php.Changed({cur}, {was})"),
+            changed.push(match (time, json, f.nullable) {
+                (_, true, true) => format!("php.JSONChangedPtr({cur}, {was})"),
+                (_, true, false) => format!("php.JSONChanged({cur}, {was})"),
+                (true, _, true) => format!("php.OptTimeChanged({cur}, {was})"),
+                (true, _, false) => format!("php.TimeChanged({cur}, {was})"),
+                (false, _, true) => format!("php.PtrChanged({cur}, {was})"),
+                (false, _, false) => format!("php.Changed({cur}, {was})"),
             });
             let stored = match (time, f.nullable) {
                 (true, true) => format!("php.OptDBTime({cur})"),
@@ -1776,7 +1818,17 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     fn model(&self, name: &str) -> R<&'c Model> {
         match self.cx.app.models.iter().find(|m| m.name == name) {
-            Some(m) => Ok(m),
+            // toArray() shows every attribute but the hidden ones (models_0_2.rs PHPArray):
+            // a JSON column of another cast than `array` or `json` would show php.JSONColumn
+            // of the stored text where PHP shows its own cast's value.
+            Some(m) => match m
+                .fields
+                .iter()
+                .find(|f| f.ty == FieldType::Json && !f.hidden && !plain_json(f))
+            {
+                Some(f) => unsupported(JSON_CAST_SHOWN, json_cast_evidence(m, f)),
+                None => Ok(m),
+            },
             None => unsupported("a model the IR doesn't list", name.to_owned()),
         }
     }
@@ -2622,6 +2674,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                     // A JSON column is its decoded value (nil for null: PHP's `??` and
                     // `=== null` don't tell the two apart).
                     Some(x) if x.ty == FieldType::Json => {
+                        if !plain_json(x) {
+                            return unsupported(JSON_CAST_READ, json_cast_evidence(model, x));
+                        }
                         self.uses("app/php");
                         if x.nullable {
                             (format!("php.JSONColumnPtr({code})"), Ty::Json)
@@ -3119,6 +3174,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (format!("php.PreferredLanguage(r, {})", bare(code)), Ty::Str)
                 }
                 AppE::OptField { of, field, .. } => self.opt_field(of, field)?,
+                AppE::OptChain { of, body } => self.opt_chain(of, body, false)?,
+                AppE::OptThen { of, body } => self.opt_chain(of, body, true)?,
                 AppE::Column { value, col } => self.column(value, col)?,
                 // `$x->field` on a model that may be null, without `?->`: PHP's warning
                 // (Laravel's ErrorException) when it is.
@@ -3139,6 +3196,22 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let Some(f) = model.fields.iter().find(|x| &x.name == field) else {
                         return unsupported("a model field the IR doesn't list", field.clone());
                     };
+                    // A JSON column is its decoded value, as `?->` reads it (`opt_field`).
+                    if f.ty == FieldType::Json {
+                        if !plain_json(f) {
+                            return unsupported(JSON_CAST_READ, json_cast_evidence(model, f));
+                        }
+                        let go_field = model_field(model, field);
+                        self.uses("app/php");
+                        let t =
+                            self.fallible(format!("php.Must({}, {})", bare(code), quote(field)));
+                        let read = if f.nullable {
+                            "php.JSONColumnPtr"
+                        } else {
+                            "php.JSONColumn"
+                        };
+                        return Ok((format!("{read}({t}.{go_field})"), Ty::Json));
+                    }
                     let Some(base) = column_ty(&f.ty) else {
                         return unsupported(
                             "a field read of a column of this type",
@@ -3385,6 +3458,25 @@ impl<'a, 'c> Gen<'a, 'c> {
                     "bridgeapp.CurrentTenantKey(r)".to_owned(),
                     Ty::Opt(Box::new(Ty::Str)),
                 )
+            }
+            // `$models ?? collect()`: the list, or an empty one (not nil: an empty list is
+            // JSON's `[]`).
+            ("unwrap_or_default", [Ty::Opt(inner)]) if matches!(**inner, Ty::Models(_)) => {
+                let inner = (**inner).clone();
+                let go = self.typ(&inner)?;
+                let held = if is_plain_name(&a[0].0) {
+                    a[0].0.clone()
+                } else {
+                    self.hold(code(0))
+                };
+                let t = self.temp();
+                self.line(&format!("{t} := {go}{{}}"));
+                self.line(&format!("if {held} != nil {{"));
+                self.depth += 1;
+                self.line(&format!("{t} = *{held}"));
+                self.depth -= 1;
+                self.line("}");
+                (t, inner)
             }
             ("must_some", [Ty::Opt(inner), Ty::Str]) => {
                 let inner = (**inner).clone();
@@ -3650,6 +3742,87 @@ impl<'a, 'c> Gen<'a, 'c> {
         } else {
             Ok((out, base))
         }
+    }
+
+    /// A value written to the attribute `field` of `m` (an `AppE::Column`, or any value): a
+    /// JSON column's by `json_column`, which names the model and the attribute as PHP's error
+    /// does, only for an `array` or `json` cast (`plain_json`); any other by `expr` (`column()`).
+    fn field_value(&mut self, m: &Model, field: &str, v: &E) -> R<(String, Ty)> {
+        if let Some(f) = m.fields.iter().find(|f| f.name == field)
+            && f.ty == FieldType::Json
+            && !plain_json(f)
+        {
+            return unsupported(JSON_CAST_WRITE, json_cast_evidence(m, f));
+        }
+        if let E::App(a) = v
+            && let AppE::Column { value, col } = &**a
+            && col.ty == FieldType::Json
+            && !col.encrypted
+        {
+            return self.json_column(value, col, &m.class, &model_column(m, field));
+        }
+        self.expr(v)
+    }
+
+    /// A value written to a JSON column, as Eloquent's `array` cast sets it
+    /// (castAttributeAsJson(): json_encode() with no flags, so `\/` and `\uXXXX`; null stays
+    /// null; a value json_encode() refuses is Laravel's JsonEncodingException), in the
+    /// column's form: text (php.JSONCast), a pointer to it for a nullable column
+    /// (php.JSONCastPtr); `field_value` lets only an `array` or `json` cast through. Text, a
+    /// number, a boolean or a time isn't rendered yet: the IR hands it over already converted
+    /// (E::ToJson, the `*_json` ops), and json_encode() of each, Carbon's jsonSerialize() for
+    /// a time, isn't recorded against PHP here.
+    fn json_column(&mut self, value: &E, col: &ColTy, class: &str, key: &str) -> R<(String, Ty)> {
+        let scalar = match value {
+            E::ToJson(_) => true,
+            E::App(a) => matches!(
+                &**a,
+                AppE::Php {
+                    op: "opt_text_json"
+                        | "opt_int_json"
+                        | "opt_time_json"
+                        | "opt_json"
+                        | "time_json",
+                    ..
+                }
+            ),
+            _ => false,
+        };
+        if scalar {
+            return unsupported(
+                "text, a number, a boolean or a time written to a JSON column",
+                format!("{class}::{key}"),
+            );
+        }
+        let (code, vt) = self.expr(value)?;
+        let out = if col.nullable {
+            Ty::Opt(Box::new(Ty::Str))
+        } else {
+            Ty::Str
+        };
+        match vt {
+            Ty::Null if col.nullable => return Ok(("nil".to_owned(), out)),
+            Ty::Json => {}
+            other => {
+                return unsupported(
+                    "a value of another type written to a JSON column",
+                    format!("{class}::{key}: {other:?}"),
+                );
+            }
+        }
+        self.uses("app/php");
+        let cast = if col.nullable {
+            "JSONCastPtr"
+        } else {
+            "JSONCast"
+        };
+        let t = self.fallible(format!(
+            "php.{cast}({}, {}, {})",
+            bare(code),
+            quote(class),
+            quote(key)
+        ));
+        Ok((t, out))
     }
 
     /// Carbon on a point in time (`AppE::Clock`, Cognate's body_carbon.rs): format(),
@@ -4115,7 +4288,7 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     /// `Model::create([...])`: the given columns and the timestamps written (Eloquent's insert:
     /// the columns it was given, `created_at` and `updated_at` at one time), the stored row read
-    /// back (php.Create).
+    /// back (php.Create), with a JSON column's text as the `array` cast wrote it.
     fn create(&mut self, model: &str, fields: &[(String, E)]) -> R<(String, Ty)> {
         let m = self.model(model)?;
         let key = m.fields.iter().find(|f| f.name == "id" || f.key);
@@ -4130,11 +4303,12 @@ impl<'a, 'c> Gen<'a, 'c> {
             );
         }
         let mut values = Vec::new();
+        let mut json = Vec::new();
         for (f, v) in fields {
-            if !m.fields.iter().any(|x| &x.name == f) {
+            let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
-            }
-            let (code, ty) = self.expr(v)?;
+            };
+            let (code, ty) = self.field_value(m, f, v)?;
             if writes_array(&ty) {
                 return unsupported(
                     "a create() of an array value (PHP's insert flattens it)",
@@ -4143,6 +4317,9 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             let held = self.hold(bare(code));
             values.push(format!("{}: {held}", quote(&model_column(m, f))));
+            if field.ty == FieldType::Json {
+                json.push((model_field(m, f), held));
+            }
         }
         let stamped = |name: &str| {
             m.fields.iter().any(|f| {
@@ -4168,6 +4345,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             quote(&m.table),
             values.join(", ")
         ));
+        // A JSON column's text as PHP's model keeps it (the column may store it otherwise:
+        // `jsonb` reorders the keys).
+        for (field, held) in json {
+            self.line(&format!("{t}.{field} = {held}"));
+        }
         Ok((t, Ty::Model(model.to_owned())))
     }
 
@@ -4187,6 +4369,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         } else {
             self.hold(bare(code))
         };
+        if f.ty == FieldType::Json && !plain_json(f) {
+            return unsupported(JSON_CAST_READ, json_cast_evidence(m, f));
+        }
         let go_field = model_field(m, field);
         let t = self.temp();
         self.uses("app/php");
@@ -4218,6 +4403,56 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         Ok((t, Ty::Opt(Box::new(inner))))
+    }
+
+    /// `$x?->...` on a model that may be null (`AppE::OptChain`): nil when it is, else the body
+    /// with the model as `cognate_of`, whose steps run only then, as PHP short-circuits the
+    /// chain. `then` (`AppE::OptThen`): the body is nullable already and is the value as it is.
+    /// A JSON value is nil for null, as `opt_field` holds it.
+    fn opt_chain(&mut self, of: &E, body: &E, then: bool) -> R<(String, Ty)> {
+        let (code, ty) = self.expr(of)?;
+        let Ty::OptModel(m) = &ty else {
+            return unsupported("`?->` on a value that isn't a model", format!("{ty:?}"));
+        };
+        let inner = Ty::Model(m.clone());
+        let held = if is_plain_name(&code) {
+            code
+        } else {
+            self.hold(bare(code))
+        };
+        let t = self.temp();
+        let decl_at = self.out.len();
+        self.line(&format!("if {held} != nil {{"));
+        self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        let alias = self.temp();
+        self.line(&format!("{alias} := {}", deref(&held, &inner)));
+        self.line(&format!("_ = {alias}"));
+        self.narrow("cognate_of", inner, alias);
+        let done = self.expr(body);
+        self.pop_scope();
+        let (bc, bt) = done?;
+        let ty = match (&bt, then) {
+            (Ty::Json, _) => Ty::Json,
+            (Ty::Opt(_) | Ty::OptModel(_), true) => bt.clone(),
+            (Ty::Model(m), false) => Ty::OptModel(m.clone()),
+            (Ty::Opt(_) | Ty::OptModel(_) | Ty::Null, _) | (_, true) => {
+                return unsupported(
+                    "`?->` whose value is of this type",
+                    format!("{bt:?} (then: {then})"),
+                );
+            }
+            (other, false) => Ty::Opt(Box::new(other.clone())),
+        };
+        let value = self.converted(bc, &bt, &ty);
+        self.line(&format!("{t} = {value}"));
+        self.depth -= 1;
+        self.line("}");
+        let go = self.typ(&ty)?;
+        let mut decl = "\t".repeat(self.depth);
+        let _ = writeln!(decl, "var {t} {go}");
+        self.out.insert_str(decl_at, &decl);
+        Ok((t, ty))
     }
 
     /// A translated service's method (`E::Service`): the object (`new` or the providers'
@@ -5626,6 +5861,34 @@ fn mark_lines(
             format!("php.MarkLoadedPath({addr}, {})", steps.join(", "))
         })
         .collect()
+}
+
+/// A JSON column the Go target reads and writes: Eloquent's `array` or `json` cast, as php-facts
+/// gives it (`Field::cast`), else as the model's own `casts()`/`$casts` declares it when
+/// php-facts gives none (`Field::source_cast`: model:show couldn't read the table), which
+/// php.JSONColumn and php.JSONCast follow. Another cast (AsEncryptedArrayObject decrypts,
+/// `object` and `collection` read other values, `json:unicode` writes other text) or none (PHP
+/// keeps the text; a cast only a trait or a parent class declares is none here) answers 501.
+fn plain_json(f: &cognate_gen::ir::Field) -> bool {
+    matches!(
+        f.cast.as_deref().or(f.source_cast.as_deref()),
+        Some("array" | "json")
+    )
+}
+
+const JSON_CAST_READ: &str = "a read of a JSON column whose cast isn't `array` or `json`";
+const JSON_CAST_WRITE: &str = "a write to a JSON column whose cast isn't `array` or `json`";
+const JSON_CAST_SHOWN: &str =
+    "a model whose toArray() shows a JSON column whose cast isn't `array` or `json`";
+
+/// `Class::column: cast` for a JSON column's gap; a cast only the model's source gives says so.
+fn json_cast_evidence(m: &Model, f: &cognate_gen::ir::Field) -> String {
+    let cast = match (&f.cast, &f.source_cast) {
+        (Some(c), _) => c.clone(),
+        (None, Some(s)) => format!("{s} (not confirmed by model:show)"),
+        (None, None) => "no cast".to_owned(),
+    };
+    format!("{}::{}: {cast}", m.class, model_column(m, &f.name))
 }
 
 /// The body type a column's value has (`None`: a column the target doesn't read or write).

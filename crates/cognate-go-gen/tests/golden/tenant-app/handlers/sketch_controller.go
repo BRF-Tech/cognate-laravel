@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -16,11 +17,24 @@ import (
 //
 // Routes: `POST api/v1/sketches`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SketchControllerStore(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1 := "made"
+	cognate_go2, err := php.JSONCastPtr(php.Object{{Key: "grid", Value: true}, {Key: "marks", Value: []any{int64(1), int64(2)}}}, "App\\Models\\Sketch", "layers")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3 := cognate_go2
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := php.Create[models.Sketch](r, "sketches", db.Values{"title": cognate_go1, "layers": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go6.Layers = cognate_go3
+	sketch := cognate_go6
+	_ = sketch
+	return php.JSONResponse(php.Object{{Key: "id", Value: sketch.ID}}, 200)
 }
 
 // SketchControllerShow is PHP's `App\Http\Controllers\SketchController@show` (app/Http/Controllers/SketchController.php:15).

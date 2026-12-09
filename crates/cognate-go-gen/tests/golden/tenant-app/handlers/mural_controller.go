@@ -6,9 +6,7 @@
 package handlers
 
 import (
-	"app/models"
 	"app/php"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -17,7 +15,7 @@ import (
 // Routes: `POST api/v1/murals`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
+// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Mural::layers: no cast
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func MuralControllerStore(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -27,36 +25,20 @@ func MuralControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/murals/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Mural::layers: no cast
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func MuralControllerShow(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Mural](), cognate_go1, cognate_go1, "App\\Models\\Mural")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // MuralControllerLayers is PHP's `App\Http\Controllers\MuralController@layers` (app/Http/Controllers/MuralController.php:10).
 //
 // Routes: `GET|HEAD api/v1/murals/{id}/layers`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Mural::layers: no cast
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func MuralControllerLayers(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Mural](), cognate_go1, cognate_go1, "App\\Models\\Mural")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "layers", Value: php.JSONColumnPtr(cognate_go2.Layers)}}, 200)
+	return php.NotTranslated()
 }

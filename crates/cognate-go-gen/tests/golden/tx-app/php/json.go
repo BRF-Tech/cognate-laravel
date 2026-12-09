@@ -7,6 +7,8 @@
 package php
 
 import (
+	"encoding/json"
+	"io"
 	"math"
 	"reflect"
 	"sort"
@@ -53,15 +55,25 @@ type Arrayable interface {
 	PHPArray() Object
 }
 
-// JSONColumn is a JSON column as Eloquent's `array` cast reads it (json_decode($raw, true));
-// text that isn't JSON stays text.
+// JSONColumn is a JSON column as Eloquent's `array` cast reads it (fromJson(): null for an empty
+// text, else json_decode($raw, true), which is null for text it refuses): PHP's array, a list when
+// its keys are 0..n-1 in order, so `{}` is `[]`. A number past float64's range is null here
+// where PHP reads INF.
 func JSONColumn(raw string) any {
-	v, err := DecodeJSON(raw)
+	if raw == "" || !utf8.ValidString(raw) || !jsonTextOK(raw) {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	v, err := decodeOrdered(dec)
 	if err != nil {
-		return raw
+		return nil
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil
 	}
 
-	return v
+	return phpArray(v)
 }
 
 // JSONColumnPtr is JSONColumn of a nullable column.
@@ -71,6 +83,266 @@ func JSONColumnPtr(raw *string) any {
 	}
 
 	return JSONColumn(*raw)
+}
+
+// jsonMaxDepth is json_encode's and json_decode's default depth: json_encode() writes arrays
+// nested jsonMaxDepth deep, json_decode() reads them one level less deep.
+const jsonMaxDepth = 512
+
+// jsonTextOK is what json_decode() checks that Go's decoder doesn't: arrays and objects nested
+// less than jsonMaxDepth deep, and no `\u` escape of half a UTF-16 surrogate pair (Go writes
+// U+FFFD for it; PHP refuses the text).
+func jsonTextOK(raw string) bool {
+	depth := 0
+	inString := false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if !inString {
+			switch c {
+			case '"':
+				inString = true
+			case '[', '{':
+				depth++
+				if depth >= jsonMaxDepth {
+					return false
+				}
+			case ']', '}':
+				depth--
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inString = false
+		case '\\':
+			if i+1 < len(raw) && raw[i+1] == 'u' {
+				r, ok := hex4(raw, i+2)
+				switch {
+				case !ok:
+				case r >= 0xD800 && r <= 0xDBFF:
+					low, ok := rune(0), false
+					if i+7 < len(raw) && raw[i+6] == '\\' && raw[i+7] == 'u' {
+						low, ok = hex4(raw, i+8)
+					}
+					if !ok || low < 0xDC00 || low > 0xDFFF {
+						return false
+					}
+					i += 6
+				case r >= 0xDC00 && r <= 0xDFFF:
+					return false
+				}
+			}
+			i++
+		}
+	}
+
+	return true
+}
+
+// hex4 is the four hex digits at raw[at:] as a rune.
+func hex4(raw string, at int) (rune, bool) {
+	if at+4 > len(raw) {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(raw[at:at+4], 16, 32)
+
+	return rune(n), err == nil
+}
+
+// phpArray is a decoded JSON value as json_decode($text, true) holds it: an object whose keys
+// are 0..n-1 in order is a list, as PHP's array with those integer keys is.
+func phpArray(v any) any {
+	switch v := v.(type) {
+	case Object:
+		list := true
+		for i := range v {
+			v[i].Value = phpArray(v[i].Value)
+			if v[i].Key != strconv.Itoa(i) {
+				list = false
+			}
+		}
+		if !list {
+			return v
+		}
+		out := make([]any, len(v))
+		for i, p := range v {
+			out[i] = p.Value
+		}
+		return out
+	case []any:
+		for i := range v {
+			v[i] = phpArray(v[i])
+		}
+	}
+
+	return v
+}
+
+// JSONEncodingException is the class chain of Laravel's
+// Illuminate\Database\Eloquent\JsonEncodingException.
+var JSONEncodingException = []string{`Illuminate\Database\Eloquent\JsonEncodingException`, "RuntimeException", "Exception", "Throwable"}
+
+// JSONCastPtr is a value written to a nullable JSON column of the `array` cast (Eloquent's
+// castAttributeAsJson(): json_encode($value) with no flags), nil for null, which the cast
+// leaves as it is. A value json_encode() refuses is Laravel's JsonEncodingException, naming
+// the model's class and the attribute.
+func JSONCastPtr(v any, class, key string) (*string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var check jsonCheck
+	check.walk(v, 0)
+	if check.msg != "" {
+		return nil, Thrown("Unable to encode attribute ["+key+"] for model ["+class+"] to JSON: "+check.msg+".", JSONEncodingException...)
+	}
+	text := JSONEncode(v, 0)
+
+	return &text, nil
+}
+
+// JSONCast is JSONCastPtr for a NOT NULL column: null is the database's error.
+func JSONCast(v any, class, key string) (string, error) {
+	text, err := JSONCastPtr(v, class, key)
+	if err != nil {
+		return "", err
+	}
+	if text == nil {
+		return "", Thrown("SQLSTATE[23502]: Not null violation", QueryException...)
+	}
+
+	return *text, nil
+}
+
+// json_last_error_msg()'s texts (ext/json json.c).
+const (
+	jsonErrDepth  = "Maximum stack depth exceeded"
+	jsonErrUTF8   = "Malformed UTF-8 characters, possibly incorrectly encoded"
+	jsonErrInfNaN = "Inf and NaN cannot be JSON encoded"
+)
+
+// jsonCheck is json_last_error_msg() after json_encode($v) (ext/json json_encoder.c): text that
+// isn't UTF-8 (a value or a key) and an array nested deeper than jsonMaxDepth (checked once
+// its values are written) stop the encoder; INF or NAN is written as 0 and the encoder goes on,
+// so a later error replaces it. msg is "" when PHP encodes the value.
+type jsonCheck struct {
+	msg string
+}
+
+// walk is the encoder's pass over v at depth (its parent array's): false when it stops.
+func (c *jsonCheck) walk(v any, depth int) bool {
+	if v == nil {
+		return true
+	}
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Pointer {
+		if rv.IsNil() {
+			return true
+		}
+		if _, ok := v.(Arrayable); !ok {
+			return c.walk(rv.Elem().Interface(), depth)
+		}
+	}
+	switch v := v.(type) {
+	case string:
+		return c.text(v)
+	case float64:
+		if math.IsInf(v, 0) || math.IsNaN(v) {
+			c.msg = jsonErrInfNaN
+		}
+		return true
+	case float32:
+		return c.walk(float64(v), depth)
+	case bool, int, int8, int16, int32, int64, uint, uint32, uint64, time.Time:
+		return true
+	case Object:
+		for _, p := range v {
+			if !c.text(p.Key) || !c.walk(p.Value, depth+1) {
+				return false
+			}
+		}
+		return c.nested(depth)
+	case []any:
+		for _, item := range v {
+			if !c.walk(item, depth+1) {
+				return false
+			}
+		}
+		return c.nested(depth)
+	case Arrayable:
+		return c.walk(v.PHPArray(), depth)
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Slice, reflect.Array:
+		if rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() == reflect.Uint8 {
+			return c.text(string(rv.Bytes()))
+		}
+		for i := range rv.Len() {
+			if !c.walk(rv.Index(i).Interface(), depth+1) {
+				return false
+			}
+		}
+		return c.nested(depth)
+	case reflect.Map:
+		if rv.Type().Key().Kind() != reflect.String {
+			return true
+		}
+		for _, k := range rv.MapKeys() {
+			if !c.text(k.String()) || !c.walk(rv.MapIndex(k).Interface(), depth+1) {
+				return false
+			}
+		}
+		return c.nested(depth)
+	case reflect.String:
+		return c.text(rv.String())
+	}
+
+	return true
+}
+
+// text is a string the encoder escapes: it stops at one that isn't UTF-8.
+func (c *jsonCheck) text(s string) bool {
+	if utf8.ValidString(s) {
+		return true
+	}
+	c.msg = jsonErrUTF8
+
+	return false
+}
+
+// nested is the depth check of an array at depth (its parent's), which PHP counts one level
+// deeper.
+func (c *jsonCheck) nested(depth int) bool {
+	if depth+1 > jsonMaxDepth {
+		c.msg = jsonErrDepth
+		return false
+	}
+
+	return true
+}
+
+// JSONChanged is save()'s change check of an `array`-cast attribute (Eloquent's
+// originalIsEquivalent(): the same text, else castAttribute() of both, fromJson()'s decoded
+// values, compared with `===`: the same keys in the same order, of the same types).
+func JSONChanged(cur, was string) bool {
+	if cur == was {
+		return false
+	}
+
+	return !Identical(JSONColumn(cur), JSONColumn(was))
+}
+
+// JSONChangedPtr is JSONChanged of a nullable attribute: null and a value differ when the
+// attribute is null; a null original is castAttribute()'s null, so text that decodes to null
+// is the same.
+func JSONChangedPtr(cur, was *string) bool {
+	switch {
+	case cur == nil:
+		return was != nil
+	case was == nil:
+		return JSONColumn(*cur) != nil
+	}
+
+	return JSONChanged(*cur, *was)
 }
 
 // json_encode's flags (ext/json php_json.h).

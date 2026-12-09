@@ -23,9 +23,9 @@
   "summary": {
     "units": 59,
     "by_status": {
-      "generated": 23,
+      "generated": 30,
       "needs_decision": 1,
-      "partial": 35
+      "partial": 28
     },
     "by_kind": {
       "config": {
@@ -38,12 +38,12 @@
         "generated": 1
       },
       "function": {
-        "generated": 5,
-        "partial": 6
+        "generated": 10,
+        "partial": 1
       },
       "handler": {
-        "generated": 3,
-        "partial": 13
+        "generated": 4,
+        "partial": 12
       },
       "input": {
         "needs_decision": 1
@@ -55,8 +55,8 @@
         "generated": 7
       },
       "route": {
-        "generated": 3,
-        "partial": 13
+        "generated": 4,
+        "partial": 12
       },
       "service": {
         "generated": 3,
@@ -187,7 +187,15 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/badges/{code}",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/LockerController.php:18",
+          "evidence": "App\\Models\\Badge::perks: object"
+        }
+      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LockerController.php:18",
       "details": {
@@ -199,7 +207,15 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/badges/{code}/perks",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/LockerController.php:11",
+          "evidence": "App\\Models\\Badge::perks: object"
+        }
+      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LockerController.php:11",
       "details": {
@@ -211,15 +227,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/books/{code}/card",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-          "location": "app/Http/Controllers/ShelfController.php:81",
-          "evidence": "shelf_controller_card_of"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:81",
       "details": {
@@ -378,15 +386,7 @@
     {
       "kind": "route",
       "id": "route:POST api/books/{code}/note",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
-          "location": "app/Http/Controllers/ShelfController.php:115",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:115",
       "details": {
@@ -402,9 +402,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
+          "construct": "laravel-go-0.2: a write to a JSON column whose cast isn't `array` or `json`",
           "location": "app/Http/Controllers/LockerController.php:25",
-          "evidence": "Json"
+          "evidence": "App\\Models\\Locker::contents: collection"
         }
       ],
       "file": "routes/api.go",
@@ -441,15 +441,7 @@
     {
       "kind": "route",
       "id": "route:POST api/shelves/{name}/relabel",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
-          "location": "app/Http/Controllers/ShelfController.php:128",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:128",
       "details": {
@@ -611,7 +603,15 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@badge",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/LockerController.php:18",
+          "evidence": "App\\Models\\Badge::perks: object"
+        }
+      ],
       "file": "handlers/locker_controller.go",
       "source": "app/Http/Controllers/LockerController.php:18",
       "details": {
@@ -622,7 +622,15 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@perks",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/LockerController.php:11",
+          "evidence": "App\\Models\\Badge::perks: object"
+        }
+      ],
       "file": "handlers/locker_controller.go",
       "source": "app/Http/Controllers/LockerController.php:11",
       "details": {
@@ -637,9 +645,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
+          "construct": "laravel-go-0.2: a write to a JSON column whose cast isn't `array` or `json`",
           "location": "app/Http/Controllers/LockerController.php:25",
-          "evidence": "Json"
+          "evidence": "App\\Models\\Locker::contents: collection"
         }
       ],
       "file": "handlers/locker_controller.go",
@@ -652,15 +660,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@card",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-          "location": "app/Http/Controllers/ShelfController.php:81",
-          "evidence": "shelf_controller_card_of"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:81",
       "details": {
@@ -690,15 +690,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@note",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
-          "location": "app/Http/Controllers/ShelfController.php:115",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:115",
       "details": {
@@ -709,15 +701,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShelfController@relabel",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
-          "location": "app/Http/Controllers/ShelfController.php:128",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/shelf_controller.go",
       "source": "app/Http/Controllers/ShelfController.php:128",
       "details": {
@@ -899,15 +883,8 @@
     {
       "kind": "function",
       "id": "function:App\\Http\\Controllers\\ShelfController::cardOf",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a field read of a column of this type",
-          "location": "app/Http/Controllers/ShelfController.php:94",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Http/Controllers/ShelfController.php:94",
       "details": {
         "expressions": 49,
@@ -954,15 +931,8 @@
     {
       "kind": "function",
       "id": "function:App\\Observers\\BookObserver::created<Book>",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-          "location": "app/Observers/BookObserver.php:10",
-          "evidence": "trail_note_book"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Observers/BookObserver.php:10",
       "details": {
         "expressions": 5,
@@ -973,15 +943,8 @@
     {
       "kind": "function",
       "id": "function:App\\Observers\\BookObserver::created<Shelf>",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-          "location": "app/Observers/BookObserver.php:10",
-          "evidence": "trail_note_shelf"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Observers/BookObserver.php:10",
       "details": {
         "expressions": 5,
@@ -1016,15 +979,8 @@
     {
       "kind": "function",
       "id": "function:App\\Support\\Trail::note<Book>",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
-          "location": "app/Support/Trail.php:12",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Support/Trail.php:12",
       "details": {
         "expressions": 37,
@@ -1035,15 +991,8 @@
     {
       "kind": "function",
       "id": "function:App\\Support\\Trail::note<Shelf>",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a write to a column of this type",
-          "location": "app/Support/Trail.php:12",
-          "evidence": "Json"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Support/Trail.php:12",
       "details": {
         "expressions": 37,
@@ -1144,20 +1093,20 @@
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-      "count": 8,
-      "first": "app/Http/Controllers/ShelfController.php:81"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: a write to a column of this type",
-      "count": 8,
-      "first": "app/Http/Controllers/ShelfController.php:115"
+      "count": 4,
+      "first": "app/Http/Controllers/CardController.php:18"
     },
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)",
       "count": 4,
       "first": "app/Http/Controllers/ShelfController.php:59"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+      "count": 4,
+      "first": "app/Http/Controllers/LockerController.php:18"
     },
     {
       "class": "not_yet",
@@ -1170,6 +1119,12 @@
       "construct": "laravel-go-0.2: a view whose name is computed, among views the target didn't convert",
       "count": 2,
       "first": "app/Http/Controllers/GenreController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a write to a JSON column whose cast isn't `array` or `json`",
+      "count": 2,
+      "first": "app/Http/Controllers/LockerController.php:25"
     },
     {
       "class": "not_yet",
@@ -1200,12 +1155,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: a field read of a column of this type",
-      "count": 1,
-      "first": "app/Http/Controllers/ShelfController.php:94"
     },
     {
       "class": "not_yet",

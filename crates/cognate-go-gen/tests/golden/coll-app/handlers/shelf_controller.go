@@ -6,7 +6,10 @@
 package handlers
 
 import (
+	"app/models"
 	"app/php"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -14,22 +17,54 @@ import (
 //
 // Routes: `GET|HEAD api/books/{code}/card`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a call of an app function the target doesn't render: shelf_controller_card_of
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerCard(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Book]().Where("title", "=", code), "App\\Models\\Book")
+	if err != nil {
+		return web.Fail(err)
+	}
+	book := cognate_go1
+	_ = book
+	cognate_go2, err := AppShelfControllerCardOf(r, book)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go2, 200)
 }
 
 // ShelfControllerNote is PHP's `App\Http\Controllers\ShelfController@note` (app/Http/Controllers/ShelfController.php:115).
 //
 // Routes: `POST api/books/{code}/note`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerNote(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Book]().Where("title", "=", code), "App\\Models\\Book")
+	if err != nil {
+		return web.Fail(err)
+	}
+	book := cognate_go1
+	_ = book
+	cognate_go2 := "noted"
+	cognate_go3 := "api"
+	cognate_go4, err := php.JSONCastPtr(php.Object{{Key: "title", Value: book.Title}, {Key: "path", Value: "a/b"}, {Key: "price", Value: book.Price}}, "App\\Models\\TrailEntry", "changes")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go5 := cognate_go4
+	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := php.Create[models.TrailEntry](r, "trail_entries", db.Values{"action": cognate_go2, "actor": cognate_go3, "changes": cognate_go5, "created_at": cognate_go6, "updated_at": cognate_go7}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8.Changes = cognate_go5
+	entry := cognate_go8
+	_ = entry
+	return php.JSONResponse(php.Object{{Key: "id", Value: entry.ID}, {Key: "changes", Value: php.JSONColumnPtr(entry.Changes)}}, 201)
 }
 
 // ShelfControllerSummary is PHP's `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:59).
@@ -69,9 +104,31 @@ func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/shelves/{name}/relabel`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a write to a column of this type: Json
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerRelabel(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	name := params[0]
+	_ = name
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Shelf]().Where("name", "=", name), "App\\Models\\Shelf")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go1
+	_ = shelf
+	cognate_go2 := shelf.Labels
+	_ = cognate_go2
+	cognate_go3, err := php.JSONCastPtr(php.Object{{Key: "en", Value: name}, {Key: "path", Value: "a/b"}}, "App\\Models\\Shelf", "labels")
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf.Labels = cognate_go3
+	if php.JSONChangedPtr(shelf.Labels, cognate_go2) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, db.Values{"labels": shelf.Labels, "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		shelf.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	return php.JSONResponse(php.Object{{Key: "labels", Value: php.JSONColumnPtr(shelf.Labels)}}, 200)
 }
