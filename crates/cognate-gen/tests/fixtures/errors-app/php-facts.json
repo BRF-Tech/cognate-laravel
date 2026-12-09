@@ -14,6 +14,18 @@
                 "file": "app/Models/Note.php",
                 "line": 7,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Locker",
+                "file": "app/Models/Locker.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Card",
+                "file": "app/Models/Card.php",
+                "line": 8,
+                "abstract": false
             }
         ]
     },
@@ -216,6 +228,897 @@
                 "path": "routes/web.php:43",
                 "wheres": {},
                 "order": 10
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateLabel",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateSecret",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateTags",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-jnote",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateJnote",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-items",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateItems",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-shape",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateShape",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateVault",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@saveBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updateBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdateBag",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/read-pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@readPin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/find/{id}/pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@findPin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/pluck/pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@pluckPin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createPin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/save-pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@savePin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{locker}/update-pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@updatePin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/upsert/pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@upsertPin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/{id}/query-update-pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@queryUpdatePin",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/tags-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createTagsText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/jnote-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createJnoteText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/items-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createItemsText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/shape-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createShapeText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/vault-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createVaultText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "lockers/create/bag-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@createBagText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@show",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "lockers/{locker}/array",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@showArray",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "cards/{card}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LockerController@showCard",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
             }
         ],
         "models": [
@@ -282,6 +1185,244 @@
                     "collection": "Illuminate\\Database\\Eloquent\\Collection",
                     "builder": "Illuminate\\Database\\Eloquent\\Builder",
                     "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Locker",
+                "raw": {
+                    "class": "App\\Models\\Locker",
+                    "database": "sqlite",
+                    "table": "lockers",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "secret",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted:array"
+                        },
+                        {
+                            "name": "jnote",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted:json"
+                        },
+                        {
+                            "name": "items",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted:collection"
+                        },
+                        {
+                            "name": "shape",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted:object"
+                        },
+                        {
+                            "name": "vault",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject"
+                        },
+                        {
+                            "name": "bag",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection"
+                        },
+                        {
+                            "name": "pin",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "hashed"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Card",
+                "raw": {
+                    "class": "App\\Models\\Card",
+                    "database": "sqlite",
+                    "table": "cards",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "pin",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "hashed"
+                        },
+                        {
+                            "name": "code",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": "hashed"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
                 }
             }
         ]

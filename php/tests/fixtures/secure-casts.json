@@ -1,0 +1,1390 @@
+{
+    "format": "cognate.secure-casts/1",
+    "about": "The casts whose write Eloquent transforms for security, as the installed Laravel writes and reads them in a text column (SQLite): `writes` = a value given to `create()`: the raw text PHP stored (`raw`: the row), the plaintext inside it (`plain`, Crypt::decryptString; null for `hashed`), for `hashed` the stored hash's password_get_info() and Hash::check(given), what a fresh model reads (`read_kind` = get_debug_type, `read` = json_encode) and serializes (`array` = json_encode of toArray()[column]), or the exception (`thrown`); `dirty` per Laravel major: whether assigning the same value to a fresh model makes it dirty (originalIsEquivalent). `reads` = a text stored without the cast (`stored`: a payload made with another key, a plaintext, a payload whose plaintext isn't JSON) and what the cast reads from it. `paths` per Laravel major = an update() of `column->path` on a row the cast wrote: the raw text after it and whether it is still a payload. Payloads and hashes are random (fresh IV, fresh salt): a check compares the rest and re-reads `raw`/`stored` as they are. Written and checked by examples/medialibrary/php/tests/Feature/SecureCastsTest.php (app key and other key: public TEST-ONLY keys; BCRYPT_ROUNDS=4); the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same rows.",
+    "produced": {
+        "laravel_12": "12.76.0",
+        "laravel_13": "13.45.0"
+    },
+    "app_key": "base64:47muhs0NejadnbKusHesu9998NspJaGB54QRh/0QRvo=",
+    "other_key": "base64:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+    "cipher": "AES-256-CBC",
+    "bcrypt_rounds": 4,
+    "casts": {
+        "c_encrypted": "encrypted",
+        "c_enc_array": "encrypted:array",
+        "c_enc_json": "encrypted:json",
+        "c_enc_collection": "encrypted:collection",
+        "c_enc_object": "encrypted:object",
+        "c_array_object": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+        "c_collection": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+        "c_hashed": "hashed"
+    },
+    "writes": [
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: text",
+            "given_kind": "string",
+            "given": "\"a secret note\"",
+            "thrown": null,
+            "raw": "eyJpdiI6IjlUckhFWWluL2c5allRYXRJcjI4QlE9PSIsInZhbHVlIjoicytmcUhvWGpiT3R2SXgwbnYva0F2Zz09IiwibWFjIjoiM2FmOTIwNWQ1OGYwMmM1NzZiNzFmMDViMmRmM2I0YzBkNDliMWMwZGQ0NTVmMDc4OTVmYTg3MGIxZWE0MzZiYiIsInRhZyI6IiJ9",
+            "plain": "a secret note",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"a secret note\"",
+            "array": "\"a secret note\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: empty text",
+            "given_kind": "string",
+            "given": "\"\"",
+            "thrown": null,
+            "raw": "eyJpdiI6Ikc5UmxGTEZlMjlxTzhxYUdYZ3NpcEE9PSIsInZhbHVlIjoiSk0xeHJ2eGk3aDNLQnZLOTNaNWFmQT09IiwibWFjIjoiNGRkOTI1YmNkZTgyYTkyODk3YzNkOGY4NWI5NmRlNTdlMTRkMmJhNjNlNjg2N2E0ZjM2NzY3MzJhNGY4ZThjYiIsInRhZyI6IiJ9",
+            "plain": "",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"\"",
+            "array": "\"\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: unicode and slashes",
+            "given_kind": "string",
+            "given": "\"\\u00e7\\u011f\\u00fc \\u6771\\u4eac a\\/b \\u20ac\"",
+            "thrown": null,
+            "raw": "eyJpdiI6InYxTXVWTmtJREdnOFJUc055Q2NCN1E9PSIsInZhbHVlIjoiQWFYWTlxaUtjNlJZcmFvUlFZcXo4L3dqc25URE5wdzcyOWV3SkhMc214ND0iLCJtYWMiOiI1YWJiYWM5NjY5MTk4OTQ2MjkwZTA3NThlZjk0YTg5OTA3NmJiYjgzYjc1ZjdmNjk2MTllOGRmZDhmYWMxYjgxIiwidGFnIjoiIn0=",
+            "plain": "çğü 東京 a/b €",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"\\u00e7\\u011f\\u00fc \\u6771\\u4eac a\\/b \\u20ac\"",
+            "array": "\"\\u00e7\\u011f\\u00fc \\u6771\\u4eac a\\/b \\u20ac\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: integer",
+            "given_kind": "int",
+            "given": "42",
+            "thrown": null,
+            "raw": "eyJpdiI6Im45Yk4rOFdncUNkTzk1QjYyb1NkY1E9PSIsInZhbHVlIjoicGw5Zzd0anQxYzQwNFduTlhzR05kZz09IiwibWFjIjoiOWY1NTdiMjlhZDZkYjgxN2ZhMTE0N2FiODE3MjEzNWJjMTEyZGFiZDgwN2M5MzkxOGZiM2JlYTNhYzljOTU3YiIsInRhZyI6IiJ9",
+            "plain": "42",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"42\"",
+            "array": "\"42\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: array",
+            "given_kind": "array",
+            "given": "{\"a\":1}",
+            "thrown": {
+                "class": "TypeError",
+                "message": "openssl_encrypt(): Argument #1 ($data) must be of type string, array given"
+            },
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": null,
+            "read": null,
+            "array": null,
+            "dirty": {
+                "12": null,
+                "13": null
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: map",
+            "given_kind": "array",
+            "given": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "thrown": null,
+            "raw": "eyJpdiI6Iks2UTYwNktpT0g0M0FjZ0kzZkh2bnc9PSIsInZhbHVlIjoicE92anZHZ0tSRFdDYUpFZkFqMWh3ZkJ0ZVVvK1ZzSGlyMHdPa0JCek51dnI1MEMvUnFqb3I0cTNuQnpOZnQ5cyIsIm1hYyI6ImQ5MGFkNzcxNTY1ZTFkZWZiNGNiMmJkMWVlZjYxNjkzNGE0MjI0MTZiYWQyNTQ5ODcwODViMjAwYTVlYzY0YjAiLCJ0YWciOiIifQ==",
+            "plain": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "hash": null,
+            "read_kind": "array",
+            "read": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "array": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: list",
+            "given_kind": "array",
+            "given": "[1,2,3]",
+            "thrown": null,
+            "raw": "eyJpdiI6IjlWVC91ZGVDZUhQdHJVdlEybnlXT0E9PSIsInZhbHVlIjoibVN4aTNtVEMwUm81dUhHVTJUb2tiUT09IiwibWFjIjoiNDA0YWQzNzIyNzYxNWRlODEyMzAwNzEwMWVmOTM3MjczOTA1NjgwNDAzZDdlNzQ1MDhmOTUyN2YyNjA0ZGM3MyIsInRhZyI6IiJ9",
+            "plain": "[1,2,3]",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[1,2,3]",
+            "array": "[1,2,3]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: empty array",
+            "given_kind": "array",
+            "given": "[]",
+            "thrown": null,
+            "raw": "eyJpdiI6IjZncUFNd1RzTGZwRmtIUjVyVE5jVGc9PSIsInZhbHVlIjoiaHpFajFLVm9vM3BweUxWRkpVeCtLQT09IiwibWFjIjoiYjE4OGY5ZDYyMmVkY2VjN2E1Y2UyOTNiMDJmZGI3ZmRmZGQ1YTU5NmFlOGJhM2YwNzZkYzZmMDkyODZiYjQwMyIsInRhZyI6IiJ9",
+            "plain": "[]",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: empty object",
+            "given_kind": "stdClass",
+            "given": "{}",
+            "thrown": null,
+            "raw": "eyJpdiI6IjlsMlZIeFV3ZGRCQ1dPTVFKR0Rjbnc9PSIsInZhbHVlIjoiUU5WTUxIeEVhTGl2M2FUME5wWWdEZz09IiwibWFjIjoiYTkyZDUzMTg0MDIwMTg4MDY4MGU4NzdhY2U3MzFlODUwM2NmYWI2NmQ0ZGI2OGE1OTIyNjM2NWUzOTAwMWM4OSIsInRhZyI6IiJ9",
+            "plain": "{}",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: text",
+            "given_kind": "string",
+            "given": "\"a\\/b \\u00e9\"",
+            "thrown": null,
+            "raw": "eyJpdiI6IjcvQlNFVWt4MTUwZmNMaE1GZjhacHc9PSIsInZhbHVlIjoiYkU4eFVhQ1NFdG81MzZwVEpKTmpZdz09IiwibWFjIjoiMDQ5ZjZiYzQ2MWZiN2E1Y2MzNDE2ZWU0ZGM5OWQ1NTMxZGJiYzI3NjdjOTE5YzQyYTY0Y2RiMTZmMjRhMjBlYSIsInRhZyI6IiJ9",
+            "plain": "\"a\\/b \\u00e9\"",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"a\\/b \\u00e9\"",
+            "array": "\"a\\/b \\u00e9\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: json text",
+            "given_kind": "string",
+            "given": "\"{\\\"a\\\":1}\"",
+            "thrown": null,
+            "raw": "eyJpdiI6ImJDZGdNVTZDV1gxcEFNWUZUZ1lFSHc9PSIsInZhbHVlIjoiV050TnNrSUpydXRtd0NnRGd0aktDQT09IiwibWFjIjoiMjQxNTU1M2IzZGYyYjBjZDNmZDc2ZjE2YTY0NmYxNmJkNTVkYmFlNTg2ODc0NzA2MWNiYmFmYWI0ZTY4ODkyZCIsInRhZyI6IiJ9",
+            "plain": "\"{\\\"a\\\":1}\"",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"{\\\"a\\\":1}\"",
+            "array": "\"{\\\"a\\\":1}\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: integer",
+            "given_kind": "int",
+            "given": "7",
+            "thrown": null,
+            "raw": "eyJpdiI6ImgrRjZOM29IcnlBZnVJeDJSQWZ5QlE9PSIsInZhbHVlIjoicFA5VHZHSXBwWmpLQmcxeGg0MGg3dz09IiwibWFjIjoiYjkxMjczODFkZDljYjJkZTkyYzA2OWMyMjUxN2RlOWViY2I3NTc1ODdjMzRiZTNjOWJjMzg4ZTcwZDg1MTEwOSIsInRhZyI6IiJ9",
+            "plain": "7",
+            "hash": null,
+            "read_kind": "int",
+            "read": "7",
+            "array": "7",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: map",
+            "given_kind": "array",
+            "given": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "thrown": null,
+            "raw": "eyJpdiI6ImlVRWRMT0drV3ZOTTNMRlRvTmJKeFE9PSIsInZhbHVlIjoiQ0xHNW9pWGt2Nkl4d2lzTFArMXpEaTdSaUZ1TFNwQUhZL3NQa29kTE8zcWpldUl6enN0dlR1bHhWdFBld2ZBUSIsIm1hYyI6IjUyYjM0ODU4OWNhMjllNWM5NmRhZDBlNDUwYThiYzIzZTNiYmUxMWFjMTY1Yjg4ZWRkNzAxMTBlNGI2ZjcxYjgiLCJ0YWciOiIifQ==",
+            "plain": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "hash": null,
+            "read_kind": "array",
+            "read": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "array": "{\"a\":1,\"b\":[true,null,1.5],\"c\":\"\\u00e9\\/x\"}",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: list",
+            "given_kind": "array",
+            "given": "[1,2,3]",
+            "thrown": null,
+            "raw": "eyJpdiI6ImZUL29Ca1FiVnl2SXhZb1lhUnFHbGc9PSIsInZhbHVlIjoibE9xeTY0Q1Q0Sm5UMnQ5UjkyMkNCUT09IiwibWFjIjoiYWNlYWM3YWEwOTM1ODRlMzRmYmY4M2YzYjNmODkxYzRkZDJjYzM2ZDJmYjc5NjQ5ZDdkMzM4MWQzN2FiYjYzNCIsInRhZyI6IiJ9",
+            "plain": "[1,2,3]",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[1,2,3]",
+            "array": "[1,2,3]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: empty array",
+            "given_kind": "array",
+            "given": "[]",
+            "thrown": null,
+            "raw": "eyJpdiI6Im1wdEsrQjJQLytaYk54aHVxVEluT2c9PSIsInZhbHVlIjoiQXV4VmdGYnpzM2ZOYVZTNFoxMmM3QT09IiwibWFjIjoiOWI0NTM0YjJmYTUxNTE0ODE0ZWZkNmY1MmU1YTY3ODg0MThlMjRiZDBmNGFkYzM2MDQ4NjIwZDIwMTYyMWNjOSIsInRhZyI6IiJ9",
+            "plain": "[]",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: empty object",
+            "given_kind": "stdClass",
+            "given": "{}",
+            "thrown": null,
+            "raw": "eyJpdiI6InN1TnZhS2h4RVZrVi9SSHBDV0dBRHc9PSIsInZhbHVlIjoiSHk1THpKWExYQlk4SXNSaHZRakVEZz09IiwibWFjIjoiNGZiZTk2MzE2Mzk2ZDAxZWU0YjNhZjIzMTI3MGJjN2UyNDdhNTIxZmZjNThhYjk3MWI2NDE2NGQ5ZjI5N2EzNSIsInRhZyI6IiJ9",
+            "plain": "{}",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: text",
+            "given_kind": "string",
+            "given": "\"a\\/b \\u00e9\"",
+            "thrown": null,
+            "raw": "eyJpdiI6ImdVWnMrRk8vQnFqOU5jYW40eEFBaUE9PSIsInZhbHVlIjoiTWdDSlNLRVFydnJtZUlLYm5YM3JNUT09IiwibWFjIjoiZDYyMWE2MjI0ZTU1YjE2NGE5MjJiN2U5NTNiNGFjMDY4MDE5Y2YwMmQ4NGIxYjkyNmFlMGJkYjQ4NDI4ODM0ZCIsInRhZyI6IiJ9",
+            "plain": "\"a\\/b \\u00e9\"",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"a\\/b \\u00e9\"",
+            "array": "\"a\\/b \\u00e9\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: json text",
+            "given_kind": "string",
+            "given": "\"{\\\"a\\\":1}\"",
+            "thrown": null,
+            "raw": "eyJpdiI6Ilc5QnA0bDEzQytzQTRPMUtuQzkvalE9PSIsInZhbHVlIjoiMjlRTWFjNWV5SnlSRnRMc1dQcFljdz09IiwibWFjIjoiNzFjNzVlZWYwY2Y4NmM3NDJmODkxYmUyNmJhNjk3OTZlYzg1MWQxMjUwMjZmNzk5M2VlN2E1YWM1NzM3NTlhOSIsInRhZyI6IiJ9",
+            "plain": "\"{\\\"a\\\":1}\"",
+            "hash": null,
+            "read_kind": "string",
+            "read": "\"{\\\"a\\\":1}\"",
+            "array": "\"{\\\"a\\\":1}\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: integer",
+            "given_kind": "int",
+            "given": "7",
+            "thrown": null,
+            "raw": "eyJpdiI6InM1NFUzbnozWThodjVlb3czRUVkWXc9PSIsInZhbHVlIjoiOU5oWjFnYjE2R3NrNTVvTVQ1Z0psZz09IiwibWFjIjoiNzA5Nzg3NmM0Yzg2MTZiN2Q2MzFiN2ZlNGRlZmExMjM4OGRjMTBkNTdlMjQzMmUxNjlmOTE5MWJiZDdhYzk4ZSIsInRhZyI6IiJ9",
+            "plain": "7",
+            "hash": null,
+            "read_kind": "int",
+            "read": "7",
+            "array": "7",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: collection",
+            "given_kind": "Illuminate\\Support\\Collection",
+            "given": "{\"x\":1,\"y\":[2]}",
+            "thrown": null,
+            "raw": "eyJpdiI6IitSVnJIUXlQTGhMYkNmeHVTWnhyV3c9PSIsInZhbHVlIjoiVkJaV05GclRqMXU2OXBEcHBXMjZOUT09IiwibWFjIjoiYmYzY2E5M2IxZDE3YTdjYzYxYzg2N2E5MGNjYmEwMzNhNGNjMDY0NTRjZjVkYzg0NjYxNTQ1M2Q3MWQ1MWIxZiIsInRhZyI6IiJ9",
+            "plain": "{\"x\":1,\"y\":[2]}",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "{\"x\":1,\"y\":[2]}",
+            "array": "{\"x\":1,\"y\":[2]}",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: map",
+            "given_kind": "array",
+            "given": "{\"a\":1}",
+            "thrown": null,
+            "raw": "eyJpdiI6ImxqS0lHRStGd3F1OXpNNGNlRnpHWUE9PSIsInZhbHVlIjoiT3lleUZHN2l1cTZZeG5RZGZMWFZ1dz09IiwibWFjIjoiODg5NGVmYmU5OTU1ZDg4N2I5NmU1ZTVmZGY5NzA5Y2I0NmU3ZTAzN2QzMzYzODg0OTVhZTI3MGQ4MGQ4NzViNiIsInRhZyI6IiJ9",
+            "plain": "{\"a\":1}",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "{\"a\":1}",
+            "array": "{\"a\":1}",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: empty array",
+            "given_kind": "array",
+            "given": "[]",
+            "thrown": null,
+            "raw": "eyJpdiI6ImRIYWZiOWpFTEVNRHpQa2V3a3FSNUE9PSIsInZhbHVlIjoidk14VU1BSG1tbDYrQzU4WGp1VkoxZz09IiwibWFjIjoiMGUwNmRkZGMyMmFjOTc0MDUzYmFhZmUwN2Y1NDliMjFiYzc3MzNkMDAyN2Q4ODQwMTliNWVlNmI1YTdjN2QzYiIsInRhZyI6IiJ9",
+            "plain": "[]",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: text",
+            "given_kind": "string",
+            "given": "\"one\"",
+            "thrown": null,
+            "raw": "eyJpdiI6InlzanU2Rk9CeVovMWxRTFlkQmF1L0E9PSIsInZhbHVlIjoicDNpb296Um9zdTJGMmJlZ0RmR1h5dz09IiwibWFjIjoiZGUzOGIzMGUyY2Q0MWQ3ZTcxZmIxZGY0NGQ5ZTk3NDZlN2RhZjM5NzY2OWM4ZjQ3MmI2MGIxYTg2NWExZGVjYiIsInRhZyI6IiJ9",
+            "plain": "\"one\"",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[\"one\"]",
+            "array": "[\"one\"]",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: map",
+            "given_kind": "array",
+            "given": "{\"a\":1}",
+            "thrown": null,
+            "raw": "eyJpdiI6Ik9jYzlrODVoYnA5aGs1WDV3VFF2S0E9PSIsInZhbHVlIjoic2JmMmVDZDVRWE94V1Y5VkhvRVhhUT09IiwibWFjIjoiM2ZlNDlmMmI2NGQ3YTAwYWIwMzQ3MWYwN2YxOTExMDZmN2Q5NTJiNDZmNjE4NjYxMzgxYzc5YTU5NzFiNjY5YyIsInRhZyI6IiJ9",
+            "plain": "{\"a\":1}",
+            "hash": null,
+            "read_kind": "stdClass",
+            "read": "{\"a\":1}",
+            "array": "{\"a\":1}",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: nested object",
+            "given_kind": "stdClass",
+            "given": "{\"a\":{\"b\":2}}",
+            "thrown": null,
+            "raw": "eyJpdiI6IjIzaDkxVk95Nk5xY1QxZ1l3TWllRGc9PSIsInZhbHVlIjoiQ1MzRW1aekdIRTBEcWFFUjRQUXJ2Zz09IiwibWFjIjoiNmRhNmY2ZmYwOTkzNTg0MjE1YzhlNGQ5MGY2MTE3MTIzZmQ0NGE1NDMwNDUzNmUzNzQ3ODYzNTNlMjFhNWZiNyIsInRhZyI6IiJ9",
+            "plain": "{\"a\":{\"b\":2}}",
+            "hash": null,
+            "read_kind": "stdClass",
+            "read": "{\"a\":{\"b\":2}}",
+            "array": "{\"a\":{\"b\":2}}",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: empty object",
+            "given_kind": "stdClass",
+            "given": "{}",
+            "thrown": null,
+            "raw": "eyJpdiI6Ik15M2tzUlk2VlIvdjFLRkt0ZE5waGc9PSIsInZhbHVlIjoiSnNTM2xXSzFSSmE2TVNlMWNoNkw1QT09IiwibWFjIjoiNDA3MDdkYmIzMDc5MTMyMzg0YjhmNmNiYTg0NTQ3ZTA1N2Y4ODBkZTAwMWI4MWQzMDlkZTI2NjJmYTZlNGJjZiIsInRhZyI6IiJ9",
+            "plain": "{}",
+            "hash": null,
+            "read_kind": "stdClass",
+            "read": "{}",
+            "array": "{}",
+            "dirty": {
+                "12": true,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: list",
+            "given_kind": "array",
+            "given": "[1,2]",
+            "thrown": null,
+            "raw": "eyJpdiI6IkxxWkIyUWxWWm5sekNYT2NBYUZFSUE9PSIsInZhbHVlIjoicURJTUtGdjNhUXFlVHF5emg1djRDUT09IiwibWFjIjoiOWNjYmZiNzhjZmJlNDcwYzhhZWEwYzY4ZjNiNTZmNTM5YzNiYjM1NTVlMTFiYzUxNzBjZTY2NzNmYjNiNzAzMiIsInRhZyI6IiJ9",
+            "plain": "[1,2]",
+            "hash": null,
+            "read_kind": "array",
+            "read": "[1,2]",
+            "array": "[1,2]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: map",
+            "given_kind": "array",
+            "given": "{\"a\":1,\"b\":\"\\u00e9\\/x\"}",
+            "thrown": null,
+            "raw": "eyJpdiI6Im1hajZkNzZBRW5FRWZPd0RGelJmL3c9PSIsInZhbHVlIjoiTjR5dVNwQ0VHZi9RTWZHQzRidDIvN1pHdmlsT3FIYW5Qam9iTnhHK09qZz0iLCJtYWMiOiJmYmQxMWZjZGI3M2VmYTA0OGIyYWRkZTIwZDc1MmZlODZhNWY0YWUwZmU2ZDdmNzM0YThjZjQzMWI1OThhMDQyIiwidGFnIjoiIn0=",
+            "plain": "{\"a\":1,\"b\":\"\\u00e9\\/x\"}",
+            "hash": null,
+            "read_kind": "Illuminate\\Database\\Eloquent\\Casts\\ArrayObject",
+            "read": "{\"a\":1,\"b\":\"\\u00e9\\/x\"}",
+            "array": "{\"a\":1,\"b\":\"\\u00e9\\/x\"}",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: array object",
+            "given_kind": "Illuminate\\Database\\Eloquent\\Casts\\ArrayObject",
+            "given": "{\"k\":\"v\"}",
+            "thrown": null,
+            "raw": "eyJpdiI6InRjK3VOcU4vZ1JpdEM3YjlxQnduMnc9PSIsInZhbHVlIjoiYW54aGtTamJwdmZXaXREd1E2YlIxQT09IiwibWFjIjoiOTM0MzM2YjI3NjQ2MzczOGQ3ZTY2NGEwZThiOTg0OWZmNmE3MzA5YjRkMWYyZTNiMjY0ZmFhNWYxNzViN2FkYSIsInRhZyI6IiJ9",
+            "plain": "{\"k\":\"v\"}",
+            "hash": null,
+            "read_kind": "Illuminate\\Database\\Eloquent\\Casts\\ArrayObject",
+            "read": "{\"k\":\"v\"}",
+            "array": "{\"k\":\"v\"}",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: list",
+            "given_kind": "array",
+            "given": "[1,2]",
+            "thrown": null,
+            "raw": "eyJpdiI6IlZWdDRweFhVKzRWSDV0bjZJUFVld3c9PSIsInZhbHVlIjoiRzBpOUJ3SU1CU3BjeTNkUE5ZdDVQZz09IiwibWFjIjoiYzMzOWE5YWMzOTFmZmNlYWVkMGRkNGY0ODk4ZmViNmQ0ZDI5NmY3NzJmNWRlNjJlODE0MzgwYWY4NDcwZDYzZSIsInRhZyI6IiJ9",
+            "plain": "[1,2]",
+            "hash": null,
+            "read_kind": "Illuminate\\Database\\Eloquent\\Casts\\ArrayObject",
+            "read": "[1,2]",
+            "array": "[1,2]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: empty array",
+            "given_kind": "array",
+            "given": "[]",
+            "thrown": null,
+            "raw": "eyJpdiI6IjltUFBqV3A4dko2Z2RLWmZwRVhQdXc9PSIsInZhbHVlIjoiUnVZT1ZhYkJVWjNtMm9RSVpOL2pSZz09IiwibWFjIjoiZmUyZjEzZWI2ZTU4ZDUzYjZmOWYzMTUxYzJhNGEyM2IyYzIyZjQ2NDhiMzNiMWY0NjBmYmY2OGMyOTk4Y2RjMSIsInRhZyI6IiJ9",
+            "plain": "[]",
+            "hash": null,
+            "read_kind": "Illuminate\\Database\\Eloquent\\Casts\\ArrayObject",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: collection",
+            "given_kind": "Illuminate\\Support\\Collection",
+            "given": "[1,2]",
+            "thrown": null,
+            "raw": "eyJpdiI6ImlITVhqYmIrZXNaWHhEOCtOaE1iOHc9PSIsInZhbHVlIjoiOENEY0U0dDV6L2Z2YW8xSjRyZzc1Zz09IiwibWFjIjoiY2VlMTMyODJiMjIwZDNmZGFjYzRiNzE0NTY2YzYxODFmYTVhNWI5NTJkZDNhZGNmMTY5NGMyODc2MzgyMDk1YiIsInRhZyI6IiJ9",
+            "plain": "[1,2]",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[1,2]",
+            "array": "[1,2]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: map",
+            "given_kind": "array",
+            "given": "{\"a\":1}",
+            "thrown": null,
+            "raw": "eyJpdiI6IjcvVS9ucitsdzM5UTdNTi9HWEpJY0E9PSIsInZhbHVlIjoicWxYZUEyOUdEN1VZaTVJdUQwS21pUT09IiwibWFjIjoiYjMzOGFmNmYyYzgzMWRhYjAyMzE0OGUxZjk0ODIzODQyZjViNmJiNWFlYzRhMWZmNTE3NzhiYzkwZjBkYThiYSIsInRhZyI6IiJ9",
+            "plain": "{\"a\":1}",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "{\"a\":1}",
+            "array": "{\"a\":1}",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: empty array",
+            "given_kind": "array",
+            "given": "[]",
+            "thrown": null,
+            "raw": "eyJpdiI6IkdHRUVlRzVtU1hPOHFhZ3NjQTAzQ1E9PSIsInZhbHVlIjoiVmxnQWxibDlJKzNUVEVTYlJSMUE2Zz09IiwibWFjIjoiOWUyOTU3MmIwYWE0ZDI4ODE0MWZhZTY3YTg4YzFhNGI2ZDkwNzVjNmIxY2RiMDBmMWQ4M2M1NTMzZTU5ZDE1ZSIsInRhZyI6IiJ9",
+            "plain": "[]",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[]",
+            "array": "[]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: text",
+            "given_kind": "string",
+            "given": "\"one\"",
+            "thrown": null,
+            "raw": "eyJpdiI6Im02OW5rZEo2MnJZTFhYbThUbnJOeHc9PSIsInZhbHVlIjoiS3ZMZGtLSkxQK3VlR2syZVRVbDA0UT09IiwibWFjIjoiZWMzNWFkNzljNmQzYThlNmJjYmY1NGJkMjg5ZTA2ZTM2YTQ3ZGVhNTRkYTZhNmI0ZWM2MzVmZjQ5MThiZTViNiIsInRhZyI6IiJ9",
+            "plain": "\"one\"",
+            "hash": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[\"one\"]",
+            "array": "[\"one\"]",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: text",
+            "given_kind": "string",
+            "given": "\"correct horse\"",
+            "thrown": null,
+            "raw": "$2y$04$sYPRp0L75v7aI0Hay8/04./sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe",
+            "plain": null,
+            "hash": {
+                "algo": "bcrypt",
+                "cost": 4,
+                "kept": false,
+                "check": true
+            },
+            "read_kind": "string",
+            "read": "\"$2y$04$sYPRp0L75v7aI0Hay8\\/04.\\/sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe\"",
+            "array": "\"$2y$04$sYPRp0L75v7aI0Hay8\\/04.\\/sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe\"",
+            "dirty": {
+                "12": true,
+                "13": true
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: empty text",
+            "given_kind": "string",
+            "given": "\"\"",
+            "thrown": null,
+            "raw": "$2y$04$e89PEdgQBrgxp6E7VoeJyOHdOZD6V79E.BJBcw.mAoNNbHoaScMw6",
+            "plain": null,
+            "hash": {
+                "algo": "bcrypt",
+                "cost": 4,
+                "kept": false,
+                "check": true
+            },
+            "read_kind": "string",
+            "read": "\"$2y$04$e89PEdgQBrgxp6E7VoeJyOHdOZD6V79E.BJBcw.mAoNNbHoaScMw6\"",
+            "array": "\"$2y$04$e89PEdgQBrgxp6E7VoeJyOHdOZD6V79E.BJBcw.mAoNNbHoaScMw6\"",
+            "dirty": {
+                "12": true,
+                "13": true
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: 73 bytes",
+            "given_kind": "string",
+            "given": "\"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\"",
+            "thrown": null,
+            "raw": "$2y$04$.FIrjPq0h8LYfNtAuMZ8cuZD97j6YCvPD79FjgO9xHf1qY1PdyVO2",
+            "plain": null,
+            "hash": {
+                "algo": "bcrypt",
+                "cost": 4,
+                "kept": false,
+                "check": true
+            },
+            "read_kind": "string",
+            "read": "\"$2y$04$.FIrjPq0h8LYfNtAuMZ8cuZD97j6YCvPD79FjgO9xHf1qY1PdyVO2\"",
+            "array": "\"$2y$04$.FIrjPq0h8LYfNtAuMZ8cuZD97j6YCvPD79FjgO9xHf1qY1PdyVO2\"",
+            "dirty": {
+                "12": true,
+                "13": true
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: NUL byte",
+            "given_kind": "string",
+            "given": "\"a\\u0000b\"",
+            "thrown": {
+                "class": "RuntimeException",
+                "message": "Bcrypt hashing not supported."
+            },
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": null,
+            "read": null,
+            "array": null,
+            "dirty": {
+                "12": null,
+                "13": null
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: bcrypt hash, cost 4",
+            "given_kind": "string",
+            "given": "\"$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH\\/T.bXZcrZHXbZRo6BhWiLbFKTsS\"",
+            "thrown": null,
+            "raw": "$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH/T.bXZcrZHXbZRo6BhWiLbFKTsS",
+            "plain": null,
+            "hash": {
+                "algo": "bcrypt",
+                "cost": 4,
+                "kept": true,
+                "check": false
+            },
+            "read_kind": "string",
+            "read": "\"$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH\\/T.bXZcrZHXbZRo6BhWiLbFKTsS\"",
+            "array": "\"$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH\\/T.bXZcrZHXbZRo6BhWiLbFKTsS\"",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: bcrypt hash, cost 10",
+            "given_kind": "string",
+            "given": "\"$2y$10$Svd25KCLefezkE9Fgs3mDun2pxsDRgs4zqCFEiYph3yCx1DrfWz5m\"",
+            "thrown": {
+                "class": "RuntimeException",
+                "message": "Could not verify the hashed value's configuration."
+            },
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": null,
+            "read": null,
+            "array": null,
+            "dirty": {
+                "12": null,
+                "13": null
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: $2a$ hash",
+            "given_kind": "string",
+            "given": "\"$2a$04$abcdefghijklmnopqrstuuMBtpUPnyEJQ6cUjzr6DGG8m4LjATsnu\"",
+            "thrown": null,
+            "raw": "$2y$04$Yj0Pr/R7BsapmiSsQr9GZum0jnLp/XRpRDgjZ5WHjcXfFRatgeOjS",
+            "plain": null,
+            "hash": {
+                "algo": "bcrypt",
+                "cost": 4,
+                "kept": false,
+                "check": true
+            },
+            "read_kind": "string",
+            "read": "\"$2y$04$Yj0Pr\\/R7BsapmiSsQr9GZum0jnLp\\/XRpRDgjZ5WHjcXfFRatgeOjS\"",
+            "array": "\"$2y$04$Yj0Pr\\/R7BsapmiSsQr9GZum0jnLp\\/XRpRDgjZ5WHjcXfFRatgeOjS\"",
+            "dirty": {
+                "12": true,
+                "13": true
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: argon2id hash",
+            "given_kind": "string",
+            "given": "\"$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG\"",
+            "thrown": {
+                "class": "RuntimeException",
+                "message": "Could not verify the hashed value's configuration."
+            },
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": null,
+            "read": null,
+            "array": null,
+            "dirty": {
+                "12": null,
+                "13": null
+            }
+        },
+        {
+            "cast": "hashed",
+            "column": "c_hashed",
+            "label": "hashed: null",
+            "given_kind": "null",
+            "given": "null",
+            "thrown": null,
+            "raw": null,
+            "plain": null,
+            "hash": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null",
+            "dirty": {
+                "12": false,
+                "13": false
+            }
+        }
+    ],
+    "reads": [
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: another key's payload",
+            "stored": "eyJpdiI6IlJhZVRDRWhsWEdsUFlkdWZiMTcyd1E9PSIsInZhbHVlIjoiRWx4OUd3dFpwQ2VTTXg1QmtlVi9CQT09IiwibWFjIjoiNjUyZWQ0MmY4NGVhNWQzMWQ4NGYwMjUyOTgyMTRjNTc5Y2JmZTg2ZjAwNThiZWE3YWI5ZDQ1NzliZGZkODdlZSIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: a payload of non-JSON text",
+            "stored": "eyJpdiI6ImdYSC9ZYTF6R0RhUUs5TnNLR2ZGM2c9PSIsInZhbHVlIjoiWjQ2UFJWR2hTc09YVTNJNCtOcWN3UT09IiwibWFjIjoiMDIwNzZmZTlkNzQ0ZWYwOWU0MWU4ZWUzZGUxMzZlMzc4OThiOTdjZTIyM2IzNDdmYzM3ODk1N2UzOWJjYTc3YiIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "string",
+            "read": "\"not json\"",
+            "array": "\"not json\""
+        },
+        {
+            "cast": "encrypted",
+            "column": "c_encrypted",
+            "label": "encrypted: a payload of a JSON scalar",
+            "stored": "eyJpdiI6IlNUTWw5TTI0ejVzN1Y5dm9GQjE0dGc9PSIsInZhbHVlIjoiTHphQ3ZTMzZqOElBbU9vL3JOd3Y3UT09IiwibWFjIjoiMGFmMmE0OGQ4MDc2ZGJmNjdkYzU3NGUxZmFhODU4YjcxZGVmY2Y3N2E4MTkyYjQwMGY4YmU3OTg1ZGNiMWI5ZCIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "string",
+            "read": "\"\\\"one\\\"\"",
+            "array": "\"\\\"one\\\"\""
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: another key's payload",
+            "stored": "eyJpdiI6ImlwbTcvTDFkYXV4NmpKZ1M5VE9pMGc9PSIsInZhbHVlIjoiTll6M2ZVT0JhY3V2eHd6R3BnQkpFQT09IiwibWFjIjoiZjYyMmQ3Mzk2OGUyMWNjYzdkZTFjMTY2N2I2NGQ5MDRlMGQ3NmVlNGQ0MzdkZGU5ZGY0Y2ExOWEzNGNhYzI4NCIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: a payload of non-JSON text",
+            "stored": "eyJpdiI6ImJJOXUyKy93MXpVL3NwakVKZWxqSXc9PSIsInZhbHVlIjoiNnV4MitvbldNUmxYd3crV2JYYTZ6UT09IiwibWFjIjoiODAyZDA5MzY1YjQ5ZWI0OGI1OTU5NjlhZDUzNDVkNjAyNjllYTAyMzUyMTcwMGI1NzA4YmNlZmJmZmZkOTY2NyIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null"
+        },
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: a payload of a JSON scalar",
+            "stored": "eyJpdiI6IkdVZlROZUw0U2NEblVPNzNuUjQvNkE9PSIsInZhbHVlIjoiV2o5LzZGRHZubmVOY1EyZno2NFRtQT09IiwibWFjIjoiMDI4YzM1MTY2Njk5YjhhODU1ZGU1NjZlMWY2NzcxZDZiYjhmYzRkYzQwYTFlODdmZmY5YmJhYjZjMTE2NTA5OCIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "string",
+            "read": "\"one\"",
+            "array": "\"one\""
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: another key's payload",
+            "stored": "eyJpdiI6InIvMzI2VnV3QndGVXBwS0YyMDBrZ3c9PSIsInZhbHVlIjoiekxNY2hSUXc5THZVQkJ5VE5uN0ZmUT09IiwibWFjIjoiZWNjMTk1Njc2ZjU0NDE5YzFiYjA2ZTQzMWViMTI3OTE3MGI3NTk3ZDZjZTVjNmJlYTdjZTc4OWFlN2FkOTEyOSIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: a payload of non-JSON text",
+            "stored": "eyJpdiI6IldRYzE5eFp1OGtqZUo2VTRNeEpmQWc9PSIsInZhbHVlIjoiT0xPYkN1c1VwcVBBT1cvMW9UcmpUZz09IiwibWFjIjoiNTg0ZmFiOGVmNDVhYTU2MTE0NTdkYTk0YjE4NmExMzdlZGE1MmQ5YmUyNmFjYWZkNWU0NjJkMDg2ZDhlMmU5YiIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null"
+        },
+        {
+            "cast": "encrypted:json",
+            "column": "c_enc_json",
+            "label": "encrypted:json: a payload of a JSON scalar",
+            "stored": "eyJpdiI6IlUvdTFHWCsyN21LVnVBSzZvZ2FOcHc9PSIsInZhbHVlIjoicEo5VzJLUmtiZk91OThkVm5pOWxYUT09IiwibWFjIjoiMTkwODcwZTVhN2Y4OGRjZGM4YjM3M2ZhN2ExYWEzMGE2OWU2ZDcxMmJjNGUzMzQwOTlhNTExNDgzOGFkYTI4OCIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "string",
+            "read": "\"one\"",
+            "array": "\"one\""
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: another key's payload",
+            "stored": "eyJpdiI6IkZZVVJGOTFWWitNMW5zN25lVDJTd2c9PSIsInZhbHVlIjoiRWRsMmZtdFFaeEVUOUlCNG5RR3hNZz09IiwibWFjIjoiOWUxYzU0ZjI0YWU2MTNhYmQyMDQyNzEwMTJiYzkxNzI4OGNlMjI5Zjk5OTgzNmMxMDcxZGE3NDdhMjk0ZGVlMCIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: a payload of non-JSON text",
+            "stored": "eyJpdiI6IlNsZDQySzh4dG5ZZzg3cERVbzlXa1E9PSIsInZhbHVlIjoiem1UV2RKZ0RzanhaTS9uU2VoMFBIdz09IiwibWFjIjoiODgxMjlhODY0ZjI5NTg2NzFlNzJlZjFlMmQ2ZGQwM2M2M2UyNWZjZTU2OWM0MWNjNTRhMWIyNTQ0MGE3YTIyMiIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[]",
+            "array": "[]"
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: a payload of a JSON scalar",
+            "stored": "eyJpdiI6IldhTWN4VzRTc1dHL3paeG5NUFpjSUE9PSIsInZhbHVlIjoieVlFUkw0WjdNcXQvY1g4bjJvUjFGdz09IiwibWFjIjoiYzRiOWJjZDE5MmUyNTlmYWZkMTY5OGEyOGFhNmI2YmI0ZTk1MTg5MWE4ZTliYjM2OWUyMjNhYWRiZmMwYWE0OCIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[\"one\"]",
+            "array": "[\"one\"]"
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: another key's payload",
+            "stored": "eyJpdiI6IlFmRmFDT0ZieEdWaFhZcGVGZEpuZmc9PSIsInZhbHVlIjoiY0hEZ2FkbGs0cCtIc3VBUW9JQ1JNdz09IiwibWFjIjoiZTk3YjUwMmJkMWVlNjc4MGZmNmFhMjdlY2U4Y2QzZWRhNDMzNWRhZTc4ZmVmZTViOWM0MzJkZDhlNWZkZDMxOCIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: a payload of non-JSON text",
+            "stored": "eyJpdiI6IjRrdDU0VDhDdFJsbjRkbkZiRlFZZ1E9PSIsInZhbHVlIjoiM2s5d01RcDRVK3VQbjl1VGpDOVRwQT09IiwibWFjIjoiZDY2ZTQzMzJkNzBkMGExZDE5ZWY5Zjk1NDY3NTFkOWU2YmM1ZGViMjFjYzVmMDc4YThiMjA5NzEwYWU3M2I3NyIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "null",
+            "read": "null",
+            "array": "null"
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: a payload of a JSON scalar",
+            "stored": "eyJpdiI6IjFxcm83Vlk3M2ovNnFCSXlMWkxmVUE9PSIsInZhbHVlIjoiZmU3OWdYZGlPRXJkVHhMNFk4b09udz09IiwibWFjIjoiYjUyMjk1N2M5YWY0ZDU2Mzc3ZDYxYzZkMjFmYmQyZWYyZTY3NzhjNDg5ZWI0YjgyZjg3MzMxNmYwMTQ3ZTA4NSIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "string",
+            "read": "\"one\"",
+            "array": "\"one\""
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: another key's payload",
+            "stored": "eyJpdiI6IndTSXdOQW5vdlFXUWZzKzdsVWNJcVE9PSIsInZhbHVlIjoiQWZpZHhvOHlndnAwNFcrYlpLZk5hUT09IiwibWFjIjoiNmJjZmM2YWU4ZTc2ZjVhMWU5NzNlYzM5NjdkMWMwOTc1Y2M3NzllNzk2ODJhYzdhMDY5YTllMDc2ZDg4MTIzMyIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: a payload of non-JSON text",
+            "stored": "eyJpdiI6IlRjMnpoekJ0NjI4cTFVSXNkTFQzaGc9PSIsInZhbHVlIjoiOVFqc3JsMFJJOWdYeDRhdEovdEd2UT09IiwibWFjIjoiZjM0ODE5ZWFkMWEyYTZmOWU3MDM4ZmU3N2VhNDJhN2RlNGE3Y2M5YjI3MDM4M2RmZTIxODgwZTJmZDAxYTBmNiIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "TypeError",
+                "message": "ArrayObject::__construct(): Argument #1 ($array) must be of type array, null given"
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: a payload of a JSON scalar",
+            "stored": "eyJpdiI6ImwxRHV3dVc1anRjUFpIVEhuMGRnVWc9PSIsInZhbHVlIjoiM1U0TnB2dGNsUEJSOUtzUXV5aHdDZz09IiwibWFjIjoiYjMxZmIyZjhiNmZlNDM0N2ZmMGNmMzg1MzRiMDYyOWZlNTliYmJkOWM2ZWQyMjJiMDYyZmUzNDc1MzAyNzFhNyIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "TypeError",
+                "message": "ArrayObject::__construct(): Argument #1 ($array) must be of type array, string given"
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: another key's payload",
+            "stored": "eyJpdiI6IkI0UG1BbXRtVmlQaFBSNFRLc2pPd3c9PSIsInZhbHVlIjoiUmMxdFhRRnNJV1BoK0ZRZllBeDdQZz09IiwibWFjIjoiZGNlNTBkNzRjYjU2YzY2NjQ3MDc3MThkMzBlMTZjMjgzNDE1OWJmZmQ1OTMzNmYxNjk2NGE2MDg5YTg5ZmFkNCIsInRhZyI6IiJ9",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The MAC is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: plaintext",
+            "stored": "{\"a\":1}",
+            "thrown": {
+                "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                "message": "The payload is invalid."
+            },
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: a payload of non-JSON text",
+            "stored": "eyJpdiI6IkpYOElDVkZUNG5MM01aZWtOSkJhVXc9PSIsInZhbHVlIjoib0kyeEtWR01ua2hXaU8xaXJ2Y2w5Zz09IiwibWFjIjoiMDJjYmJmNTBjMWUyNmQzZTJjNGQ1ODczYTU2ZmEzMDRmZWMxNzU2M2E0Y2MzMGFmYjM5M2M1MzBiYjQ2NzY1OCIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[]",
+            "array": "[]"
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: a payload of a JSON scalar",
+            "stored": "eyJpdiI6Ijc2REswL2pVMVpjVFFwT1ZRNHhubmc9PSIsInZhbHVlIjoiQi9SU3c3SDBXY250L3pPQjJ6WU5jZz09IiwibWFjIjoiMjczNjRmYjEzZGViYmY2MDRjMGE2MjI1ODg4ZTEzNTBlZTI1NTc4M2ZmZjBlMmQ1ODAxOTI3NzEwN2RlYWZhMSIsInRhZyI6IiJ9",
+            "thrown": null,
+            "read_kind": "Illuminate\\Support\\Collection",
+            "read": "[\"one\"]",
+            "array": "[\"one\"]"
+        }
+    ],
+    "paths": [
+        {
+            "cast": "encrypted:array",
+            "column": "c_enc_array",
+            "label": "encrypted:array: update column->a",
+            "outcome": {
+                "12": {
+                    "payload": true,
+                    "plain": "{\"a\":5,\"b\":2}"
+                },
+                "13": {
+                    "payload": true,
+                    "plain": "{\"a\":5,\"b\":2}"
+                }
+            }
+        },
+        {
+            "cast": "encrypted:collection",
+            "column": "c_enc_collection",
+            "label": "encrypted:collection: update column->a",
+            "outcome": {
+                "12": {
+                    "payload": true,
+                    "plain": "{\"a\":5}"
+                },
+                "13": {
+                    "payload": true,
+                    "plain": "{\"a\":5}"
+                }
+            }
+        },
+        {
+            "cast": "encrypted:object",
+            "column": "c_enc_object",
+            "label": "encrypted:object: update column->a",
+            "outcome": {
+                "12": {
+                    "payload": true,
+                    "plain": "{\"a\":5}"
+                },
+                "13": {
+                    "payload": true,
+                    "plain": "{\"a\":5}"
+                }
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+            "column": "c_array_object",
+            "label": "AsEncryptedArrayObject: update column->a",
+            "outcome": {
+                "12": {
+                    "thrown": {
+                        "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                        "message": "The payload is invalid."
+                    }
+                },
+                "13": {
+                    "payload": true,
+                    "plain": "{\"a\":5}"
+                }
+            }
+        },
+        {
+            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+            "column": "c_collection",
+            "label": "AsEncryptedCollection: update column->a",
+            "outcome": {
+                "12": {
+                    "thrown": {
+                        "class": "Illuminate\\Contracts\\Encryption\\DecryptException",
+                        "message": "The payload is invalid."
+                    }
+                },
+                "13": {
+                    "payload": true,
+                    "plain": "{\"a\":5}"
+                }
+            }
+        }
+    ]
+}

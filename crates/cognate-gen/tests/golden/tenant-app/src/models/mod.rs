@@ -6,9 +6,11 @@
 mod access_key;
 mod key_index;
 mod note;
+mod safe;
 mod tenant;
 
 pub use access_key::AccessKey;
 pub use key_index::KeyIndex;
 pub use note::Note;
+pub use safe::Safe;
 pub use tenant::Tenant;

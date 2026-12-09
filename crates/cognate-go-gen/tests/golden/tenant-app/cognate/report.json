@@ -20,15 +20,15 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 4,
+      "tables": 5,
       "views": 0
     }
   },
   "summary": {
-    "units": 24,
+    "units": 55,
     "by_status": {
-      "generated": 13,
-      "partial": 11
+      "generated": 39,
+      "partial": 16
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 2,
-        "partial": 3
+        "generated": 15,
+        "partial": 5
       },
       "job": {
         "partial": 1
@@ -54,11 +54,12 @@
         "partial": 1
       },
       "model": {
-        "generated": 4
+        "generated": 4,
+        "partial": 1
       },
       "route": {
-        "generated": 2,
-        "partial": 3
+        "generated": 15,
+        "partial": 5
       },
       "service": {
         "generated": 1
@@ -66,20 +67,21 @@
     }
   },
   "routes": {
-    "total": 5,
-    "registered": 5,
-    "complete": 4,
+    "total": 20,
+    "registered": 20,
+    "complete": 18,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1
+      "guard prefix": 1,
+      "not translated yet: read of a hidden model field": 1
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 11,
-    "methods_translated": 10,
-    "expressions_total": 259,
-    "expressions_translated": 257
+    "methods_total": 26,
+    "methods_translated": 24,
+    "expressions_total": 384,
+    "expressions_translated": 377
   },
   "units": [
     {
@@ -117,6 +119,37 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Safe",
+      "status": "partial",
+      "reasons": [
+        "`secret` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+        "`vault` has the `Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject` cast on a `text` column; kept as its column type",
+        "`bag` has the custom cast `Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection`; kept as its column type",
+        "`doc` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Safe.php",
+          "evidence": "`secret` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Safe.php",
+          "evidence": "`doc` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        }
+      ],
+      "file": "models/safe.go",
+      "source": "app/Models/Safe.php",
+      "details": {
+        "fields": 10,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Tenant",
       "status": "generated",
       "file": "models/tenant.go",
@@ -136,7 +169,7 @@
       ],
       "file": "database/migrations/migrations.go",
       "details": {
-        "tables": 2,
+        "tables": 3,
         "views": 0
       }
     },
@@ -199,6 +232,97 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}",
+        "php": "App\\Http\\Controllers\\SafeController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-bag",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}/read-bag",
+        "php": "App\\Http\\Controllers\\SafeController@readBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-doc",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/safes/{id}/read-doc",
+        "php": "App\\Http\\Controllers\\SafeController@readDoc"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-label",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}/read-label",
+        "php": "App\\Http\\Controllers\\SafeController@readLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-secret",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}/read-secret",
+        "php": "App\\Http\\Controllers\\SafeController@readSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-stash",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}/read-stash",
+        "php": "App\\Http\\Controllers\\SafeController@readStash"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-token",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}/read-token",
+        "php": "App\\Http\\Controllers\\SafeController@readToken"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safes/{id}/read-vault",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safes/{id}/read-vault",
+        "php": "App\\Http\\Controllers\\SafeController@readVault"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/central/notes/{id}/seen",
       "status": "partial",
       "gaps": [
@@ -250,6 +374,91 @@
         "body": "translated",
         "diff_key": "POST api/v1/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seen"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/bag",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/bag",
+        "php": "App\\Http\\Controllers\\SafeController@createBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/doc",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a write to an encrypted or hashed column",
+          "location": "app/Http/Controllers/SafeController.php:63",
+          "evidence": "Json"
+        }
+      ],
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/doc",
+        "php": "App\\Http\\Controllers\\SafeController@createDoc"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/label",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/label",
+        "php": "App\\Http\\Controllers\\SafeController@createLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/secret",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/secret",
+        "php": "App\\Http\\Controllers\\SafeController@createSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/stash",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/stash",
+        "php": "App\\Http\\Controllers\\SafeController@createStash"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/token",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/token",
+        "php": "App\\Http\\Controllers\\SafeController@createToken"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/safes/create/vault",
+      "status": "generated",
+      "file": "routes/api.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/safes/create/vault",
+        "php": "App\\Http\\Controllers\\SafeController@createVault"
       }
     },
     {
@@ -383,6 +592,190 @@
       }
     },
     {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createBag",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:51",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createDoc",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a write to an encrypted or hashed column",
+          "location": "app/Http/Controllers/SafeController.php:63",
+          "evidence": "Json"
+        }
+      ],
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:63",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createLabel",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:15",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createSecret",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:27",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createStash",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:87",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createToken",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:75",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@createVault",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:39",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readBag",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:46",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readDoc",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a hidden model field"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a hidden model field",
+          "location": "app/Http/Controllers/SafeController.php:60",
+          "evidence": "`Safe::doc`"
+        }
+      ],
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:58",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readLabel",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readSecret",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:22",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readStash",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:82",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readToken",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:70",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@readVault",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:34",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@show",
+      "status": "generated",
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:94",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
       "kind": "job",
       "id": "job:App\\Jobs\\MarkNoteSeen",
       "status": "partial",
@@ -469,6 +862,18 @@
     },
     {
       "class": "not_yet",
+      "construct": "encrypted cast",
+      "count": 2,
+      "first": "app/Models/Safe.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a write to an encrypted or hashed column",
+      "count": 2,
+      "first": "app/Http/Controllers/SafeController.php:63"
+    },
+    {
+      "class": "not_yet",
       "construct": "laravel-go-0.2: config sections",
       "count": 2,
       "first": null
@@ -496,6 +901,12 @@
       "construct": "laravel-go-0.2: queued jobs",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a hidden model field",
+      "count": 1,
+      "first": "app/Http/Controllers/SafeController.php:60"
     }
   ],
   "bridge": {

@@ -2342,3 +2342,115 @@ pub(crate) mod cache_control_tests {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod secure_casts_tests {
+    use super::*;
+
+    /// php/tests/fixtures/secure-casts.json's app key (a public TEST-ONLY key), which PHP wrote
+    /// the rows below with (the example app's `SecureCastsTest`, Laravel 13 and 12).
+    pub(crate) const SECURE_CASTS_KEY: &str = "base64:47muhs0NejadnbKusHesu9998NspJaGB54QRh/0QRvo=";
+
+    /// The table's `encrypted` rows: what Eloquent's `encrypted` cast stored in a text column
+    /// and what it reads from a stored text: (case, the stored text, the plaintext, or the
+    /// message of PHP's `DecryptException`).
+    pub(crate) const ENCRYPTED_CASES: &[(&str, &str, &str, &str)] = &[
+        ("encrypted: text", "eyJpdiI6IjlUckhFWWluL2c5allRYXRJcjI4QlE9PSIsInZhbHVlIjoicytmcUhvWGpiT3R2SXgwbnYva0F2Zz09IiwibWFjIjoiM2FmOTIwNWQ1OGYwMmM1NzZiNzFmMDViMmRmM2I0YzBkNDliMWMwZGQ0NTVmMDc4OTVmYTg3MGIxZWE0MzZiYiIsInRhZyI6IiJ9", "a secret note", ""),
+        ("encrypted: empty text", "eyJpdiI6Ikc5UmxGTEZlMjlxTzhxYUdYZ3NpcEE9PSIsInZhbHVlIjoiSk0xeHJ2eGk3aDNLQnZLOTNaNWFmQT09IiwibWFjIjoiNGRkOTI1YmNkZTgyYTkyODk3YzNkOGY4NWI5NmRlNTdlMTRkMmJhNjNlNjg2N2E0ZjM2NzY3MzJhNGY4ZThjYiIsInRhZyI6IiJ9", "", ""),
+        ("encrypted: unicode and slashes", "eyJpdiI6InYxTXVWTmtJREdnOFJUc055Q2NCN1E9PSIsInZhbHVlIjoiQWFYWTlxaUtjNlJZcmFvUlFZcXo4L3dqc25URE5wdzcyOWV3SkhMc214ND0iLCJtYWMiOiI1YWJiYWM5NjY5MTk4OTQ2MjkwZTA3NThlZjk0YTg5OTA3NmJiYjgzYjc1ZjdmNjk2MTllOGRmZDhmYWMxYjgxIiwidGFnIjoiIn0=", "\u{e7}\u{11f}\u{fc} \u{6771}\u{4eac} a/b \u{20ac}", ""),
+        ("encrypted: integer", "eyJpdiI6Im45Yk4rOFdncUNkTzk1QjYyb1NkY1E9PSIsInZhbHVlIjoicGw5Zzd0anQxYzQwNFduTlhzR05kZz09IiwibWFjIjoiOWY1NTdiMjlhZDZkYjgxN2ZhMTE0N2FiODE3MjEzNWJjMTEyZGFiZDgwN2M5MzkxOGZiM2JlYTNhYzljOTU3YiIsInRhZyI6IiJ9", "42", ""),
+        ("encrypted: another key's payload", "eyJpdiI6IlJhZVRDRWhsWEdsUFlkdWZiMTcyd1E9PSIsInZhbHVlIjoiRWx4OUd3dFpwQ2VTTXg1QmtlVi9CQT09IiwibWFjIjoiNjUyZWQ0MmY4NGVhNWQzMWQ4NGYwMjUyOTgyMTRjNTc5Y2JmZTg2ZjAwNThiZWE3YWI5ZDQ1NzliZGZkODdlZSIsInRhZyI6IiJ9", "", "The MAC is invalid."),
+        ("encrypted: plaintext", "{\"a\":1}", "", "The payload is invalid."),
+        ("encrypted: a payload of non-JSON text", "eyJpdiI6ImdYSC9ZYTF6R0RhUUs5TnNLR2ZGM2c9PSIsInZhbHVlIjoiWjQ2UFJWR2hTc09YVTNJNCtOcWN3UT09IiwibWFjIjoiMDIwNzZmZTlkNzQ0ZWYwOWU0MWU4ZWUzZGUxMzZlMzc4OThiOTdjZTIyM2IzNDdmYzM3ODk1N2UzOWJjYTc3YiIsInRhZyI6IiJ9", "not json", ""),
+        ("encrypted: a payload of a JSON scalar", "eyJpdiI6IlNUTWw5TTI0ejVzN1Y5dm9GQjE0dGc9PSIsInZhbHVlIjoiTHphQ3ZTMzZqOElBbU9vL3JOd3Y3UT09IiwibWFjIjoiMGFmMmE0OGQ4MDc2ZGJmNjdkYzU3NGUxZmFhODU4YjcxZGVmY2Y3N2E4MTkyYjQwMGY4YmU3OTg1ZGNiMWI5ZCIsInRhZyI6IiJ9", "\"one\"", ""),
+    ];
+
+    /// The table's `hashed` rows with a text given (`BCRYPT_ROUNDS=4`): (case, the value set,
+    /// the text PHP stored, whether it is the value as it was given, the message of PHP's
+    /// `RuntimeException`; `""`: none).
+    pub(crate) const HASHED_CASES: &[(&str, &str, &str, bool, &str)] = &[
+        ("hashed: text", "correct horse", "$2y$04$sYPRp0L75v7aI0Hay8/04./sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe", false, ""),
+        ("hashed: empty text", "", "$2y$04$e89PEdgQBrgxp6E7VoeJyOHdOZD6V79E.BJBcw.mAoNNbHoaScMw6", false, ""),
+        ("hashed: 73 bytes", "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp", "$2y$04$.FIrjPq0h8LYfNtAuMZ8cuZD97j6YCvPD79FjgO9xHf1qY1PdyVO2", false, ""),
+        ("hashed: NUL byte", "a\u{0}b", "", false, "Bcrypt hashing not supported."),
+        ("hashed: bcrypt hash, cost 4", "$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH/T.bXZcrZHXbZRo6BhWiLbFKTsS", "$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH/T.bXZcrZHXbZRo6BhWiLbFKTsS", true, ""),
+        ("hashed: bcrypt hash, cost 10", "$2y$10$Svd25KCLefezkE9Fgs3mDun2pxsDRgs4zqCFEiYph3yCx1DrfWz5m", "", false, "Could not verify the hashed value's configuration."),
+        ("hashed: $2a$ hash", "$2a$04$abcdefghijklmnopqrstuuMBtpUPnyEJQ6cUjzr6DGG8m4LjATsnu", "$2y$04$Yj0Pr/R7BsapmiSsQr9GZum0jnLp/XRpRDgjZ5WHjcXfFRatgeOjS", false, ""),
+        ("hashed: argon2id hash", "$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG", "", false, "Could not verify the hashed value's configuration."),
+    ];
+
+    fn app() -> laravel::Application {
+        crate::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_envs([
+                ("APP_KEY", SECURE_CASTS_KEY),
+                ("APP_PREVIOUS_KEYS", ""),
+                ("APP_CIPHER", "AES-256-CBC"),
+                ("BCRYPT_ROUNDS", "4"),
+                ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
+                ("QUEUE_CONNECTION", "sync"),
+                ("CACHE_STORE", "memory"),
+                ("SESSION_DRIVER", "memory"),
+            ])
+            .create()
+    }
+
+    /// [`decrypt`] reads what PHP's `encrypted` cast stored: its plaintext, or PHP's
+    /// `DecryptException` with PHP's message; [`encrypt`]'s payload reads back as its text.
+    #[tokio::test]
+    async fn the_encrypted_cast_reads_phps_rows() {
+        app()
+            .scope(async || {
+                for &(name, stored, plain, thrown) in ENCRYPTED_CASES {
+                    match decrypt(stored.to_owned()) {
+                        Ok(v) => assert!(thrown.is_empty() && v == plain, "{name}: {v:?}"),
+                        Err(e) => {
+                            let e = crate::errors::Exception::of(&e);
+                            assert!(
+                                e.is("Illuminate\\Contracts\\Encryption\\DecryptException") && e.message == thrown,
+                                "{name}: {e:?}"
+                            );
+                        }
+                    }
+                    if thrown.is_empty() {
+                        let payload = encrypt(plain.to_owned()).unwrap();
+                        assert_ne!(payload, stored, "{name}: a fresh IV each time");
+                        assert_eq!(decrypt(payload).unwrap(), plain, "{name}");
+                    }
+                }
+            })
+            .await;
+    }
+
+    /// [`hashed_cast`] keeps, refuses and hashes each value as PHP's `hashed` cast did; PHP's
+    /// hashes check against the value given. A value past bcrypt's 72 bytes, which PHP hashes
+    /// (bcrypt reads the first 72) and Laravel Rust's `make()` refuses, answers 501.
+    #[tokio::test]
+    async fn the_hashed_cast_writes_phps_rows() {
+        app()
+            .scope(async || {
+                for &(name, given, stored, kept, thrown) in HASHED_CASES {
+                    let got = hashed_cast(given).await;
+                    if given.len() > 72 && password_info(given).is_none() {
+                        let e = crate::errors::Exception::of(&got.unwrap_err());
+                        assert!(e.is("Cognate\\NotTranslated"), "{name}: {e:?}");
+                        continue;
+                    }
+                    if !thrown.is_empty() {
+                        let e = crate::errors::Exception::of(&got.unwrap_err());
+                        assert!(e.is("RuntimeException") && e.message == thrown, "{name}: {e:?}");
+                        continue;
+                    }
+                    let got = got.unwrap();
+                    if kept {
+                        assert_eq!(got.as_str(), given, "{name}");
+                        continue;
+                    }
+                    assert!(got.as_str().starts_with("$2y$04$"), "{name}");
+                    assert!(laravel::hash::check(given, got.as_str()).await, "{name}");
+                    assert!(laravel::hash::check(given, stored).await, "{name}: PHP's hash");
+                }
+            })
+            .await;
+    }
+}

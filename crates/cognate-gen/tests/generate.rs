@@ -9,13 +9,17 @@
 //!   `encrypted` casts written and read (`UserController`), and the client's address compared with
 //!   null (`/ip`).
 //! - `tenant-app`: an API-key middleware that starts a stancl/tenancy tenant (`tenant_context`)
-//!   on PostgreSQL, and a handler whose query runs in the tenant's schema.
+//!   on PostgreSQL, and a handler whose query runs in the tenant's schema; a central model with
+//!   the casts whose write Eloquent transforms for security on `text` and `jsonb` columns
+//!   (`SafeController`), two of them declared only in the model's source.
 //! - `services-app`: service classes (an interface, value objects, an enum, MT19937 and HMAC
 //!   streams, a signed ticket, a weighted ladder, a tile tray); `tests/services.rs` runs the
 //!   translation against PHP.
 //! - `errors-app`: Laravel's HTML error pages: `abort()` with and without a message, a missing
 //!   model, the app's own `errors/404` and `errors/4xx` views, a `tr` locale a middleware sets,
-//!   and the skeleton's `shouldRenderJsonWhen` callback.
+//!   and the skeleton's `shouldRenderJsonWhen` callback; a model with a column per cast whose
+//!   write Eloquent transforms for security, read and written one way per method
+//!   (`LockerController`, php/tests/fixtures/secure-casts.json PHP's answers).
 //! - `bridge-app`: a package call in a handler (`adapter_call`), a middleware with parameters, a
 //!   middleware that changes the response `$next` returns, and a second session guard.
 //! - `tx-app`: `DB::transaction()` around a block (returned, assigned, dropped), jobs dispatched
@@ -1274,8 +1278,18 @@ fn a_guard_prefix_stops_before_the_first_write() {
         "{unit:#?}"
     );
     // A guard prefix is never a complete route: the differential test judges only its error
-    // paths, and the success path answers 501. The other four are complete.
-    assert_eq!(generated.report.routes.complete, 4);
+    // paths, and the success path answers 501. The other four are complete, and so is each route
+    // of the security-cast controller (`SafeController`) whose body is translated in full.
+    let safe = generated
+        .report
+        .units
+        .iter()
+        .filter(|u| {
+            u.id.starts_with("handler:App\\Http\\Controllers\\SafeController@")
+                && u.status == cognate_gen::report::Status::Generated
+        })
+        .count();
+    assert_eq!(generated.report.routes.complete, 4 + safe);
 }
 
 /// v0.11: a middleware that reads the tenant after `$next` (the handler started it, stancl keeps
@@ -2829,6 +2843,628 @@ fn the_rust_runtimes_cache_control_table_is_the_shared_one() {
         rows, shared,
         "copy php/tests/fixtures/cache-control.json into php.rs"
     );
+}
+
+/// A text as the runtimes' secure-casts tables write it: a Rust literal, or with `go` a Go one,
+/// a character past printable ASCII escaped.
+fn secure_literal(s: &str, go: bool) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            ' '..='~' => out.push(c),
+            c if !go => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            c if (c as u32) <= 0xFFFF => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push_str(&format!("\\U{:08x}", c as u32)),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// php/tests/fixtures/secure-casts.json as the runtimes' tables write it: its app key, its
+/// `encrypted` rows (case, the stored text, the plaintext, or the message of PHP's
+/// `DecryptException`) and its `hashed` rows with a text given (case, the value set, the text PHP
+/// stored, kept as given, the message of PHP's `RuntimeException`), each a line of the table.
+fn secure_casts_rows(path: PathBuf, go: bool) -> (String, Vec<String>, Vec<String>) {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let lit = |s: &str| secure_literal(s, go);
+    let row = |items: Vec<String>| {
+        if go {
+            format!("\t{{{}}},", items.join(", "))
+        } else {
+            format!("        ({}),", items.join(", "))
+        }
+    };
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or("").to_owned();
+    let mut encrypted = Vec::new();
+    for w in t["writes"].as_array().unwrap() {
+        if w["cast"] == "encrypted" && w["raw"].is_string() && w["thrown"].is_null() {
+            encrypted.push(row(vec![
+                lit(&text(&w["label"])),
+                lit(&text(&w["raw"])),
+                lit(&text(&w["plain"])),
+                lit(""),
+            ]));
+        }
+    }
+    for r in t["reads"].as_array().unwrap() {
+        if r["cast"] != "encrypted" {
+            continue;
+        }
+        let (plain, thrown) = if r["thrown"].is_null() {
+            (
+                serde_json::from_str::<String>(r["read"].as_str().unwrap()).unwrap(),
+                String::new(),
+            )
+        } else {
+            (String::new(), text(&r["thrown"]["message"]))
+        };
+        encrypted.push(row(vec![
+            lit(&text(&r["label"])),
+            lit(&text(&r["stored"])),
+            lit(&plain),
+            lit(&thrown),
+        ]));
+    }
+    let mut hashed = Vec::new();
+    for w in t["writes"].as_array().unwrap() {
+        if w["cast"] != "hashed" || w["given_kind"] != "string" {
+            continue;
+        }
+        let given: String = serde_json::from_str(w["given"].as_str().unwrap()).unwrap();
+        hashed.push(row(vec![
+            lit(&text(&w["label"])),
+            lit(&given),
+            lit(&text(&w["raw"])),
+            (w["hash"]["kept"] == true).to_string(),
+            lit(&text(&w["thrown"]["message"])),
+        ]));
+    }
+    assert!(encrypted.len() >= 6 && hashed.len() >= 8);
+    (lit(t["app_key"].as_str().unwrap()), encrypted, hashed)
+}
+/// The security-cast fixtures: errors-app's `App\Models\Locker` (SQLite: a column per cast whose
+/// write Eloquent transforms for security, and `label` without one) and `App\Models\Card` (a
+/// `hashed` column PHP serializes and a `$hidden` one), and tenant-app's `App\Models\Safe`
+/// (PostgreSQL: `encrypted` on a `text` and a `jsonb` column, the `AsEncrypted*` casts on `text`,
+/// and `token` and `stash`, whose casts only the model's source declares). PHP's answers at run
+/// time are php/tests/fixtures/secure-casts.json's. Per column: its cast, and per controller
+/// method what each target translates: `exact` (in full, through the cast's own read or write)
+/// or `501` (a stub whose report names the cast).
+const SECURE_COLUMNS: &[SecureColumn] = &[
+    (
+        "errors-app",
+        "secret",
+        "`encrypted`",
+        &[
+            ("read", "exact"),
+            ("find", "exact"),
+            ("pluck", "exact"),
+            ("create", "exact"),
+            ("save", "501"),
+            ("update", "501"),
+            ("upsert", "501"),
+            ("queryUpdate", "501"),
+        ],
+    ),
+    (
+        "errors-app",
+        "tags",
+        "`encrypted:array`",
+        SECURE_NOT_MODELLED,
+    ),
+    (
+        "errors-app",
+        "jnote",
+        "`encrypted:json`",
+        SECURE_NOT_MODELLED,
+    ),
+    (
+        "errors-app",
+        "items",
+        "`encrypted:collection`",
+        SECURE_NOT_MODELLED,
+    ),
+    (
+        "errors-app",
+        "shape",
+        "`encrypted:object`",
+        SECURE_NOT_MODELLED,
+    ),
+    (
+        "errors-app",
+        "vault",
+        "AsEncryptedArrayObject",
+        SECURE_NOT_MODELLED,
+    ),
+    (
+        "errors-app",
+        "bag",
+        "AsEncryptedCollection",
+        SECURE_NOT_MODELLED,
+    ),
+    (
+        "errors-app",
+        "pin",
+        "`hashed`",
+        &[
+            ("read", "exact"),
+            ("find", "exact"),
+            ("pluck", "exact"),
+            ("create", "exact"),
+            ("save", "exact"),
+            ("update", "exact"),
+            ("upsert", "exact"),
+            ("queryUpdate", "501"),
+        ],
+    ),
+    (
+        "tenant-app",
+        "secret",
+        "`encrypted`",
+        &[("read", "exact"), ("create", "exact")],
+    ),
+    (
+        "tenant-app",
+        "token",
+        "`encrypted`",
+        &[("read", "exact"), ("create", "exact")],
+    ),
+    (
+        "tenant-app",
+        "vault",
+        "AsEncryptedArrayObject",
+        &[("read", "501"), ("create", "501")],
+    ),
+    (
+        "tenant-app",
+        "bag",
+        "AsEncryptedCollection",
+        &[("read", "501"), ("create", "501")],
+    ),
+    (
+        "tenant-app",
+        "doc",
+        "`encrypted`",
+        &[("read", "501"), ("create", "501")],
+    ),
+    (
+        "tenant-app",
+        "stash",
+        "AsEncryptedCollection",
+        &[("read", "501"), ("create", "501")],
+    ),
+];
+
+/// A column of the security-cast fixtures: its fixture, its name, its cast, and per controller
+/// method what each target translates (`exact` or `501`).
+type SecureColumn = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+
+/// Every path of a column whose cast isn't modelled yet (errors-app's `Locker`).
+const SECURE_NOT_MODELLED: &[(&str, &str)] = &[
+    ("read", "501"),
+    ("find", "501"),
+    ("pluck", "501"),
+    ("create", "501"),
+    ("createText", "501"),
+    ("save", "501"),
+    ("update", "501"),
+    ("upsert", "501"),
+    ("queryUpdate", "501"),
+];
+
+/// The serializing methods: `show` (a `Locker`, every cast) and tenant-app's `show` (a `Safe`)
+/// answer 501 and their reports name the `encrypted` cast; `showArray` answers 501 (neither target
+/// translates `->toArray()`); `showCard` answers 501 naming `hashed`: PHP serializes the hash of
+/// the column not in `$hidden`, which laravel-rust's model never serializes (the lowering both
+/// targets share fails closed). The last field is what the 501's report must name.
+const SECURE_SERIALIZING: &[(&str, &str, &str, &str, &str)] = &[
+    (
+        "errors-app",
+        "LockerController",
+        "show",
+        "501",
+        "`encrypted`",
+    ),
+    (
+        "errors-app",
+        "LockerController",
+        "showArray",
+        "501",
+        "->toArray()",
+    ),
+    (
+        "errors-app",
+        "LockerController",
+        "showCard",
+        "501",
+        "`hashed`",
+    ),
+    ("tenant-app", "SafeController", "show", "501", "`encrypted`"),
+];
+
+/// A column's method as the fixture's controller names it: `read` of `secret` is `readSecret`.
+fn secure_method(path: &str, column: &str) -> String {
+    let column = column[..1].to_uppercase() + &column[1..];
+    match path.strip_suffix("Text") {
+        Some(p) => format!("{p}{column}Text"),
+        None => format!("{path}{column}"),
+    }
+}
+
+fn secure_controller(fixture: &str) -> &'static str {
+    if fixture == "tenant-app" {
+        "SafeController"
+    } else {
+        "LockerController"
+    }
+}
+
+/// The cast's own write and read in a line of generated code, and whether the column is only
+/// to be named through them (`encrypted`) or not at all (a cast not modelled).
+fn secure_cast_kind(cast: &str, fixture: &str, column: &str) -> &'static str {
+    match (cast, fixture, column) {
+        ("`hashed`", _, _) => "hashed",
+        ("`encrypted`", "tenant-app", "doc") => "unnamed",
+        ("`encrypted`", _, _) => "encrypted",
+        _ => "unnamed",
+    }
+}
+
+/// The text of a value written in a line from `at` on: up to the first `,`, `;`, `}` or `)` at
+/// its own depth (or the line's end).
+fn secure_value(line: &str, at: usize) -> &str {
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let mut prev = ' ';
+    for (i, c) in line[at..].char_indices() {
+        if in_str {
+            if c == '"' && prev != '\\' {
+                in_str = false;
+            }
+            prev = c;
+            continue;
+        }
+        match c {
+            '"' => in_str = true,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => return line[at..at + i].trim(),
+            ')' | ']' | '}' => depth -= 1,
+            ',' | ';' if depth == 0 => return line[at..at + i].trim(),
+            _ => {}
+        }
+        prev = c;
+    }
+    line[at..].trim()
+}
+
+/// Whether `word` is at `at` of `line` with no identifier character right after it.
+fn secure_word_end(line: &str, end: usize) -> bool {
+    !line[end..]
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// The positions where `token` is in `line` as a whole word (a token ending in an identifier
+/// character: none right after it, and not a method call, a `(` right after it).
+fn secure_positions(line: &str, token: &str) -> Vec<usize> {
+    let word = token.ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(i) = line[from..].find(token) {
+        let at = from + i;
+        let end = at + token.len();
+        if !word || (secure_word_end(line, end) && !line[end..].starts_with('(')) {
+            out.push(at);
+        }
+        from = end;
+    }
+    out
+}
+
+/// Whether a value written to the column is the cast's own write (`write`), directly or through
+/// the variables (and model fields) it was copied from, earlier in `body`.
+fn secure_traced(body: &str, value: &str, write: &str, depth: usize) -> bool {
+    if value.contains(write) {
+        return true;
+    }
+    if depth == 0 {
+        return false;
+    }
+    let mut v = value.trim();
+    for wrap in ["Some(", "php.Ptr(", "&"] {
+        if let Some(inner) = v.strip_prefix(wrap) {
+            v = inner.strip_suffix(')').unwrap_or(inner);
+        }
+    }
+    for tail in [".clone()", ".into()"] {
+        v = v.strip_suffix(tail).unwrap_or(v);
+    }
+    if v.is_empty()
+        || !v
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+    {
+        return false;
+    }
+    let bindings = [
+        format!("let {v} = "),
+        format!("let mut {v} = "),
+        format!("{v} = "),
+        format!("{v} := "),
+        format!("{v}, err := "),
+        format!("{v}, err = "),
+    ];
+    // A binding at a line's start or inside a one-line block (`{ let v = ...; ... }`).
+    body.lines().any(|line| {
+        bindings.iter().any(|b| {
+            line.match_indices(b.as_str()).any(|(at, _)| {
+                !line[..at]
+                    .chars()
+                    .last()
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+                    && secure_traced(body, secure_value(line, at + b.len()), write, depth - 1)
+            })
+        })
+    })
+}
+/// Each security cast per path on the Rust target (`SECURE_COLUMNS`, `SECURE_SERIALIZING`): the
+/// unit is translated in full or is a 501 whose report names the cast; and in every handler of
+/// the fixtures' controllers no line writes a secure column but through its cast's write
+/// (`crate::php::encrypt`, `crate::php::hashed_cast`) and none reads an `encrypted` one but
+/// through `crate::php::decrypt`; a column whose cast isn't modelled is named nowhere. The models
+/// keep them out of JSON. A failure lists every check that failed.
+#[test]
+fn the_security_casts_never_write_plain_or_read_raw() {
+    let mut checked = 0;
+    let mut bad: Vec<String> = Vec::new();
+    for fixture in ["errors-app", "tenant-app"] {
+        let out = outputs(fixture);
+        let controller = secure_controller(fixture);
+        let file = format!(
+            "src/http/handlers/{}.rs",
+            if fixture == "tenant-app" {
+                "safe_controller"
+            } else {
+                "locker_controller"
+            }
+        );
+        let src = &out[&file];
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let unit = |method: &str| {
+            let id = format!("handler:App\\Http\\Controllers\\{controller}@{method}");
+            report["units"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|u| u["id"] == id.as_str())
+                .unwrap_or_else(|| panic!("{id}"))
+                .clone()
+        };
+        let body = |method: &str| -> String {
+            let snake = cognate_gen::names::snake(method);
+            let from = format!("pub async fn {snake}(");
+            let at = src
+                .find(&from)
+                .unwrap_or_else(|| panic!("{fixture}: {from}"));
+            let end = at + src[at..].find("\n}\n").unwrap();
+            src[at..end].to_owned()
+        };
+        let mut expect: Vec<(String, &str, &str)> = Vec::new();
+        for &(f, column, cast, paths) in SECURE_COLUMNS {
+            if f == fixture {
+                for &(path, want) in paths {
+                    expect.push((secure_method(path, column), want, cast));
+                }
+            }
+        }
+        for &(f, _, method, want, word) in SECURE_SERIALIZING {
+            if f == fixture {
+                expect.push((method.to_owned(), want, word));
+            }
+        }
+        for (method, want, word) in &expect {
+            let u = unit(method);
+            let b = body(method);
+            let status = u["status"].as_str().unwrap_or("").to_owned();
+            let stub = b.contains("abort!(501)") || b.contains("abort(501)");
+            if *want == "exact" {
+                if status != "generated" || stub {
+                    bad.push(format!(
+                        "{fixture} {method}: {status}, want translated in full: {}",
+                        u["gaps"]
+                    ));
+                }
+            } else if status != "partial" || !stub {
+                bad.push(format!("{fixture} {method}: {status}, want a 501"));
+            } else if !u.to_string().contains(word) {
+                bad.push(format!(
+                    "{fixture} {method}: a 501 whose report doesn't name {word}: {}",
+                    u["gaps"]
+                ));
+            }
+            checked += 1;
+        }
+        // The security property, over every handler of the controller.
+        let handlers: Vec<String> = src
+            .match_indices("\npub async fn ")
+            .map(|(at, _)| {
+                let end = at + 1 + src[at + 1..].find("\n}\n").unwrap();
+                src[at + 1..end].to_owned()
+            })
+            .collect();
+        assert!(handlers.len() > 10, "{fixture}");
+        for &(f, column, cast, _) in SECURE_COLUMNS {
+            if f != fixture {
+                continue;
+            }
+            let kind = secure_cast_kind(cast, fixture, column);
+            let (write, read) = match kind {
+                "hashed" => ("crate::php::hashed_cast", ""),
+                _ => ("crate::php::encrypt", "crate::php::decrypt"),
+            };
+            for h in &handlers {
+                let name = h["pub async fn ".len()..].split('(').next().unwrap_or("");
+                for line in h.lines() {
+                    if line.trim_start().starts_with("//") {
+                        continue;
+                    }
+                    let mut named = Vec::new();
+                    for token in [format!(".{column}"), format!("::{column}")] {
+                        named.extend(secure_positions(line, &token));
+                    }
+                    let writes: Vec<usize> = secure_positions(line, &format!("{column}: "))
+                        .into_iter()
+                        .filter(|&at| {
+                            at == 0
+                                || !line[..at].chars().last().is_some_and(|c| {
+                                    c.is_ascii_alphanumeric() || c == '_' || c == '"'
+                                })
+                        })
+                        .collect();
+                    let assigns: Vec<usize> = secure_positions(line, &format!(".{column} = "));
+                    if named.is_empty() && writes.is_empty() {
+                        continue;
+                    }
+                    checked += 1;
+                    if kind == "unnamed" {
+                        bad.push(format!(
+                            "{fixture} {name}: `{column}` ({cast}) is named: {}",
+                            line.trim()
+                        ));
+                        continue;
+                    }
+                    for &at in &writes {
+                        let value = secure_value(line, at + column.len() + 2);
+                        if !secure_traced(h, value, write, 6) {
+                            bad.push(format!(
+                                "{fixture} {name}: `{column}` written without {write}: {}",
+                                line.trim()
+                            ));
+                        }
+                    }
+                    for &at in &assigns {
+                        let value = secure_value(line, at + column.len() + 4);
+                        if !secure_traced(h, value, write, 6) {
+                            bad.push(format!(
+                                "{fixture} {name}: `{column}` set without {write}: {}",
+                                line.trim()
+                            ));
+                        }
+                    }
+                    if kind == "encrypted" && !line.contains(read) && !line.contains(write) {
+                        let reads = named.len() - assigns.len();
+                        let copied = writes
+                            .iter()
+                            .filter(|&&at| {
+                                secure_value(line, at + column.len() + 2)
+                                    .contains(&format!(".{column}"))
+                            })
+                            .count();
+                        if reads > copied {
+                            bad.push(format!(
+                                "{fixture} {name}: `{column}` read without {read}: {}",
+                                line.trim()
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        // The models: a secure column stays out of JSON (`hashed` too: a `PasswordHash`).
+        let models: &[&str] = if fixture == "tenant-app" {
+            &["safe"]
+        } else {
+            &["locker", "card"]
+        };
+        for file in models {
+            let m = &out[&format!("src/models/{file}.rs")];
+            let lines: Vec<&str> = m.lines().collect();
+            let mut seen = 0;
+            for (i, line) in lines.iter().enumerate() {
+                let Some(name) = line
+                    .trim()
+                    .strip_prefix("pub ")
+                    .and_then(|l| l.split(':').next())
+                else {
+                    continue;
+                };
+                let first = (0..i)
+                    .rev()
+                    .take_while(|&j| lines[j].trim().starts_with("#["))
+                    .last()
+                    .unwrap_or(i);
+                let attrs = lines[first..i].join("\n");
+                let skipped = attrs.contains("#[serde(skip)]");
+                let secure = SECURE_COLUMNS
+                    .iter()
+                    .any(|&(f, c, _, _)| f == fixture && c == name);
+                if secure || (*file == "card" && matches!(name, "pin" | "code")) {
+                    seen += 1;
+                    checked += 1;
+                    if !skipped {
+                        bad.push(format!(
+                            "{fixture} model {file}.{name}: serialized, its value isn't PHP's"
+                        ));
+                    }
+                }
+            }
+            assert!(seen > 0, "{fixture} {file}: {m}");
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {checked} checks failed:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+    assert!(checked > 80, "{checked}");
+}
+
+/// The Rust runtime's secure-casts tables (src/php.rs's `secure_casts_tests`) are the shared ones
+/// PHP wrote (php/tests/fixtures/secure-casts.json).
+#[test]
+fn the_rust_runtimes_secure_casts_tables_are_the_shared_ones() {
+    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let (key, encrypted, hashed) = secure_casts_rows(
+        root().join("../../php/tests/fixtures/secure-casts.json"),
+        false,
+    );
+    assert!(
+        template.contains(&format!(
+            "    pub(crate) const SECURE_CASTS_KEY: &str = {key};\n"
+        )),
+        "copy php/tests/fixtures/secure-casts.json's app key into php.rs"
+    );
+    for (from, shared) in [
+        (
+            "    pub(crate) const ENCRYPTED_CASES: &[(&str, &str, &str, &str)] = &[\n",
+            encrypted,
+        ),
+        (
+            "    pub(crate) const HASHED_CASES: &[(&str, &str, &str, bool, &str)] = &[\n",
+            hashed,
+        ),
+    ] {
+        let start = template.find(from).expect(from) + from.len();
+        let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+            .lines()
+            .collect();
+        assert_eq!(
+            rows, shared,
+            "copy php/tests/fixtures/secure-casts.json into php.rs"
+        );
+    }
 }
 
 /// Every app gives its responses PHP's cache headers in the route claim (`src/route_check.rs`),

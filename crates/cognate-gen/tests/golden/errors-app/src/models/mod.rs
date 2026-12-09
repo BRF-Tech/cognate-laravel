@@ -3,6 +3,10 @@
 
 //! The app's models, one file each.
 
+mod card;
+mod locker;
 mod note;
 
+pub use card::Card;
+pub use locker::Locker;
 pub use note::Note;

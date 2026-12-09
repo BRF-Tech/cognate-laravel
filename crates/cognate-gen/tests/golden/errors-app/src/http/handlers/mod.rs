@@ -4,6 +4,7 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod closures;
+pub mod locker_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]

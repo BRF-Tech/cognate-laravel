@@ -806,6 +806,21 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/v1/notes", None, Owner::Route("GET|HEAD api/v1/notes")),
     (&["POST"], "/api/v1/notes/{id}/archive", None, Owner::Route("POST api/v1/notes/{id}/archive")),
     (&["POST"], "/api/v1/notes/{id}/seen", None, Owner::Route("POST api/v1/notes/{id}/seen")),
+    (&["POST"], "/api/v1/safes/create/bag", None, Owner::Route("POST api/v1/safes/create/bag")),
+    (&["POST"], "/api/v1/safes/create/doc", None, Owner::Route("POST api/v1/safes/create/doc")),
+    (&["POST"], "/api/v1/safes/create/label", None, Owner::Route("POST api/v1/safes/create/label")),
+    (&["POST"], "/api/v1/safes/create/secret", None, Owner::Route("POST api/v1/safes/create/secret")),
+    (&["POST"], "/api/v1/safes/create/stash", None, Owner::Route("POST api/v1/safes/create/stash")),
+    (&["POST"], "/api/v1/safes/create/token", None, Owner::Route("POST api/v1/safes/create/token")),
+    (&["POST"], "/api/v1/safes/create/vault", None, Owner::Route("POST api/v1/safes/create/vault")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}", None, Owner::Route("GET|HEAD api/v1/safes/{id}")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-bag", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-bag")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-doc", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-doc")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-label", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-label")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-secret", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-secret")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-stash", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-stash")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-token", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-token")),
+    (&["GET", "HEAD"], "/api/v1/safes/{id}/read-vault", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-vault")),
 ];
 
 /// Whether the bridge forwards `path` to PHP, which then answers it itself (`cognate::forward_routes`:

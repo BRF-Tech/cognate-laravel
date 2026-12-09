@@ -22,6 +22,20 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("safes", |table| {
+            table.id();
+            table.string("label");
+            table.text("secret").nullable();
+            table.text("vault").nullable();
+            table.text("bag").nullable();
+            table.jsonb("doc").nullable();
+            table.text("token").nullable();
+            table.text("stash").nullable();
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
         .create("tenants", |table| {
             table.string("id").primary();
             table.timestamp("created_at").precision(0).nullable();

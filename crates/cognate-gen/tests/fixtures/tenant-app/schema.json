@@ -202,6 +202,87 @@
         }
       ],
       "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "safes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('safes_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "secret",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "vault",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "bag",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "doc",
+          "type": "jsonb",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "token",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "stash",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "safes_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
     }
   ],
   "views": []

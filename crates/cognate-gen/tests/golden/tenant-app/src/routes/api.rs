@@ -26,4 +26,34 @@ pub fn routes(route: &mut Router) {
     // POST api/v1/notes/{id}/seen
     route.post("/v1/notes/{id}/seen", handlers::note_controller::seen)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/safes/create/bag
+    route.post("/v1/safes/create/bag", handlers::safe_controller::create_bag);
+    // POST api/v1/safes/create/doc
+    route.post("/v1/safes/create/doc", handlers::safe_controller::create_doc);
+    // POST api/v1/safes/create/label
+    route.post("/v1/safes/create/label", handlers::safe_controller::create_label);
+    // POST api/v1/safes/create/secret
+    route.post("/v1/safes/create/secret", handlers::safe_controller::create_secret);
+    // POST api/v1/safes/create/stash
+    route.post("/v1/safes/create/stash", handlers::safe_controller::create_stash);
+    // POST api/v1/safes/create/token
+    route.post("/v1/safes/create/token", handlers::safe_controller::create_token);
+    // POST api/v1/safes/create/vault
+    route.post("/v1/safes/create/vault", handlers::safe_controller::create_vault);
+    // GET|HEAD api/v1/safes/{id}
+    route.get("/v1/safes/{id}", handlers::safe_controller::show);
+    // GET|HEAD api/v1/safes/{id}/read-bag
+    route.get("/v1/safes/{id}/read-bag", handlers::safe_controller::read_bag);
+    // GET|HEAD api/v1/safes/{id}/read-doc
+    route.get("/v1/safes/{id}/read-doc", handlers::safe_controller::read_doc);
+    // GET|HEAD api/v1/safes/{id}/read-label
+    route.get("/v1/safes/{id}/read-label", handlers::safe_controller::read_label);
+    // GET|HEAD api/v1/safes/{id}/read-secret
+    route.get("/v1/safes/{id}/read-secret", handlers::safe_controller::read_secret);
+    // GET|HEAD api/v1/safes/{id}/read-stash
+    route.get("/v1/safes/{id}/read-stash", handlers::safe_controller::read_stash);
+    // GET|HEAD api/v1/safes/{id}/read-token
+    route.get("/v1/safes/{id}/read-token", handlers::safe_controller::read_token);
+    // GET|HEAD api/v1/safes/{id}/read-vault
+    route.get("/v1/safes/{id}/read-vault", handlers::safe_controller::read_vault);
 }

@@ -16,10 +16,172 @@ pub fn routes(route: &mut Router) {
     route.get("/", handlers::closures::get_root);
     // GET|HEAD boom
     route.get("/boom", handlers::closures::get_boom);
+    // GET|HEAD cards/{card}
+    route.get("/cards/{card}", handlers::locker_controller::show_card);
     // GET|HEAD forbidden
     route.get("/forbidden", handlers::closures::get_forbidden);
     // GET|HEAD forbidden-plain
     route.get("/forbidden-plain", handlers::closures::get_forbidden_plain);
+    // POST lockers/create/bag
+    route.post("/lockers/create/bag", handlers::locker_controller::create_bag);
+    // POST lockers/create/bag-text
+    route.post("/lockers/create/bag-text", handlers::locker_controller::create_bag_text);
+    // POST lockers/create/items
+    route.post("/lockers/create/items", handlers::locker_controller::create_items);
+    // POST lockers/create/items-text
+    route.post("/lockers/create/items-text", handlers::locker_controller::create_items_text);
+    // POST lockers/create/jnote
+    route.post("/lockers/create/jnote", handlers::locker_controller::create_jnote);
+    // POST lockers/create/jnote-text
+    route.post("/lockers/create/jnote-text", handlers::locker_controller::create_jnote_text);
+    // POST lockers/create/label
+    route.post("/lockers/create/label", handlers::locker_controller::create_label);
+    // POST lockers/create/pin
+    route.post("/lockers/create/pin", handlers::locker_controller::create_pin);
+    // POST lockers/create/secret
+    route.post("/lockers/create/secret", handlers::locker_controller::create_secret);
+    // POST lockers/create/shape
+    route.post("/lockers/create/shape", handlers::locker_controller::create_shape);
+    // POST lockers/create/shape-text
+    route.post("/lockers/create/shape-text", handlers::locker_controller::create_shape_text);
+    // POST lockers/create/tags
+    route.post("/lockers/create/tags", handlers::locker_controller::create_tags);
+    // POST lockers/create/tags-text
+    route.post("/lockers/create/tags-text", handlers::locker_controller::create_tags_text);
+    // POST lockers/create/vault
+    route.post("/lockers/create/vault", handlers::locker_controller::create_vault);
+    // POST lockers/create/vault-text
+    route.post("/lockers/create/vault-text", handlers::locker_controller::create_vault_text);
+    // GET|HEAD lockers/find/{id}/bag
+    route.get("/lockers/find/{id}/bag", handlers::locker_controller::find_bag);
+    // GET|HEAD lockers/find/{id}/items
+    route.get("/lockers/find/{id}/items", handlers::locker_controller::find_items);
+    // GET|HEAD lockers/find/{id}/jnote
+    route.get("/lockers/find/{id}/jnote", handlers::locker_controller::find_jnote);
+    // GET|HEAD lockers/find/{id}/label
+    route.get("/lockers/find/{id}/label", handlers::locker_controller::find_label);
+    // GET|HEAD lockers/find/{id}/pin
+    route.get("/lockers/find/{id}/pin", handlers::locker_controller::find_pin);
+    // GET|HEAD lockers/find/{id}/secret
+    route.get("/lockers/find/{id}/secret", handlers::locker_controller::find_secret);
+    // GET|HEAD lockers/find/{id}/shape
+    route.get("/lockers/find/{id}/shape", handlers::locker_controller::find_shape);
+    // GET|HEAD lockers/find/{id}/tags
+    route.get("/lockers/find/{id}/tags", handlers::locker_controller::find_tags);
+    // GET|HEAD lockers/find/{id}/vault
+    route.get("/lockers/find/{id}/vault", handlers::locker_controller::find_vault);
+    // GET|HEAD lockers/pluck/bag
+    route.get("/lockers/pluck/bag", handlers::locker_controller::pluck_bag);
+    // GET|HEAD lockers/pluck/items
+    route.get("/lockers/pluck/items", handlers::locker_controller::pluck_items);
+    // GET|HEAD lockers/pluck/jnote
+    route.get("/lockers/pluck/jnote", handlers::locker_controller::pluck_jnote);
+    // GET|HEAD lockers/pluck/label
+    route.get("/lockers/pluck/label", handlers::locker_controller::pluck_label);
+    // GET|HEAD lockers/pluck/pin
+    route.get("/lockers/pluck/pin", handlers::locker_controller::pluck_pin);
+    // GET|HEAD lockers/pluck/secret
+    route.get("/lockers/pluck/secret", handlers::locker_controller::pluck_secret);
+    // GET|HEAD lockers/pluck/shape
+    route.get("/lockers/pluck/shape", handlers::locker_controller::pluck_shape);
+    // GET|HEAD lockers/pluck/tags
+    route.get("/lockers/pluck/tags", handlers::locker_controller::pluck_tags);
+    // GET|HEAD lockers/pluck/vault
+    route.get("/lockers/pluck/vault", handlers::locker_controller::pluck_vault);
+    // POST lockers/upsert/bag
+    route.post("/lockers/upsert/bag", handlers::locker_controller::upsert_bag);
+    // POST lockers/upsert/items
+    route.post("/lockers/upsert/items", handlers::locker_controller::upsert_items);
+    // POST lockers/upsert/jnote
+    route.post("/lockers/upsert/jnote", handlers::locker_controller::upsert_jnote);
+    // POST lockers/upsert/label
+    route.post("/lockers/upsert/label", handlers::locker_controller::upsert_label);
+    // POST lockers/upsert/pin
+    route.post("/lockers/upsert/pin", handlers::locker_controller::upsert_pin);
+    // POST lockers/upsert/secret
+    route.post("/lockers/upsert/secret", handlers::locker_controller::upsert_secret);
+    // POST lockers/upsert/shape
+    route.post("/lockers/upsert/shape", handlers::locker_controller::upsert_shape);
+    // POST lockers/upsert/tags
+    route.post("/lockers/upsert/tags", handlers::locker_controller::upsert_tags);
+    // POST lockers/upsert/vault
+    route.post("/lockers/upsert/vault", handlers::locker_controller::upsert_vault);
+    // POST lockers/{id}/query-update-bag
+    route.post("/lockers/{id}/query-update-bag", handlers::locker_controller::query_update_bag);
+    // POST lockers/{id}/query-update-items
+    route.post("/lockers/{id}/query-update-items", handlers::locker_controller::query_update_items);
+    // POST lockers/{id}/query-update-jnote
+    route.post("/lockers/{id}/query-update-jnote", handlers::locker_controller::query_update_jnote);
+    // POST lockers/{id}/query-update-label
+    route.post("/lockers/{id}/query-update-label", handlers::locker_controller::query_update_label);
+    // POST lockers/{id}/query-update-pin
+    route.post("/lockers/{id}/query-update-pin", handlers::locker_controller::query_update_pin);
+    // POST lockers/{id}/query-update-secret
+    route.post("/lockers/{id}/query-update-secret", handlers::locker_controller::query_update_secret);
+    // POST lockers/{id}/query-update-shape
+    route.post("/lockers/{id}/query-update-shape", handlers::locker_controller::query_update_shape);
+    // POST lockers/{id}/query-update-tags
+    route.post("/lockers/{id}/query-update-tags", handlers::locker_controller::query_update_tags);
+    // POST lockers/{id}/query-update-vault
+    route.post("/lockers/{id}/query-update-vault", handlers::locker_controller::query_update_vault);
+    // GET|HEAD lockers/{locker}
+    route.get("/lockers/{locker}", handlers::locker_controller::show);
+    // GET|HEAD lockers/{locker}/array
+    route.get("/lockers/{locker}/array", handlers::locker_controller::show_array);
+    // GET|HEAD lockers/{locker}/read-bag
+    route.get("/lockers/{locker}/read-bag", handlers::locker_controller::read_bag);
+    // GET|HEAD lockers/{locker}/read-items
+    route.get("/lockers/{locker}/read-items", handlers::locker_controller::read_items);
+    // GET|HEAD lockers/{locker}/read-jnote
+    route.get("/lockers/{locker}/read-jnote", handlers::locker_controller::read_jnote);
+    // GET|HEAD lockers/{locker}/read-label
+    route.get("/lockers/{locker}/read-label", handlers::locker_controller::read_label);
+    // GET|HEAD lockers/{locker}/read-pin
+    route.get("/lockers/{locker}/read-pin", handlers::locker_controller::read_pin);
+    // GET|HEAD lockers/{locker}/read-secret
+    route.get("/lockers/{locker}/read-secret", handlers::locker_controller::read_secret);
+    // GET|HEAD lockers/{locker}/read-shape
+    route.get("/lockers/{locker}/read-shape", handlers::locker_controller::read_shape);
+    // GET|HEAD lockers/{locker}/read-tags
+    route.get("/lockers/{locker}/read-tags", handlers::locker_controller::read_tags);
+    // GET|HEAD lockers/{locker}/read-vault
+    route.get("/lockers/{locker}/read-vault", handlers::locker_controller::read_vault);
+    // POST lockers/{locker}/save-bag
+    route.post("/lockers/{locker}/save-bag", handlers::locker_controller::save_bag);
+    // POST lockers/{locker}/save-items
+    route.post("/lockers/{locker}/save-items", handlers::locker_controller::save_items);
+    // POST lockers/{locker}/save-jnote
+    route.post("/lockers/{locker}/save-jnote", handlers::locker_controller::save_jnote);
+    // POST lockers/{locker}/save-label
+    route.post("/lockers/{locker}/save-label", handlers::locker_controller::save_label);
+    // POST lockers/{locker}/save-pin
+    route.post("/lockers/{locker}/save-pin", handlers::locker_controller::save_pin);
+    // POST lockers/{locker}/save-secret
+    route.post("/lockers/{locker}/save-secret", handlers::locker_controller::save_secret);
+    // POST lockers/{locker}/save-shape
+    route.post("/lockers/{locker}/save-shape", handlers::locker_controller::save_shape);
+    // POST lockers/{locker}/save-tags
+    route.post("/lockers/{locker}/save-tags", handlers::locker_controller::save_tags);
+    // POST lockers/{locker}/save-vault
+    route.post("/lockers/{locker}/save-vault", handlers::locker_controller::save_vault);
+    // POST lockers/{locker}/update-bag
+    route.post("/lockers/{locker}/update-bag", handlers::locker_controller::update_bag);
+    // POST lockers/{locker}/update-items
+    route.post("/lockers/{locker}/update-items", handlers::locker_controller::update_items);
+    // POST lockers/{locker}/update-jnote
+    route.post("/lockers/{locker}/update-jnote", handlers::locker_controller::update_jnote);
+    // POST lockers/{locker}/update-label
+    route.post("/lockers/{locker}/update-label", handlers::locker_controller::update_label);
+    // POST lockers/{locker}/update-pin
+    route.post("/lockers/{locker}/update-pin", handlers::locker_controller::update_pin);
+    // POST lockers/{locker}/update-secret
+    route.post("/lockers/{locker}/update-secret", handlers::locker_controller::update_secret);
+    // POST lockers/{locker}/update-shape
+    route.post("/lockers/{locker}/update-shape", handlers::locker_controller::update_shape);
+    // POST lockers/{locker}/update-tags
+    route.post("/lockers/{locker}/update-tags", handlers::locker_controller::update_tags);
+    // POST lockers/{locker}/update-vault
+    route.post("/lockers/{locker}/update-vault", handlers::locker_controller::update_vault);
     // GET|HEAD missing
     route.get("/missing", handlers::closures::get_missing);
     // POST notes
