@@ -2785,7 +2785,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                         Ty::Opt(Box::new(Ty::Str)),
                     )
                 }
-                AppE::ClientIp => ("r.IP()".to_owned(), Ty::Str),
+                // `$request->ip()`: ?string in Cognate's IR (PHP's ip() may give null), so a
+                // pointer, as `context_ip`; Laravel Go always knows the peer's address.
+                AppE::ClientIp => {
+                    self.uses("app/php");
+                    ("php.Ptr(r.IP())".to_owned(), Ty::Opt(Box::new(Ty::Str)))
+                }
                 AppE::Php { op, args } => self.php_op(op, args)?,
                 // An exception as a value (Cognate's body_try.rs): `$e->getMessage()` of a caught
                 // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP
