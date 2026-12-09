@@ -95,6 +95,14 @@ pub(crate) async fn run(
     let cognate_was_tally_overdue = tally.overdue.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_tally_overdue = false;
+    #[allow(unused_variables)]
+    let cognate_was_tally_created_at = tally.created_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_tally_created_at = false;
+    #[allow(unused_variables)]
+    let cognate_was_tally_updated_at = tally.updated_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_tally_updated_at = false;
     if cognate_exists_tally { } else { let mut cognate_create = Bed::create(); cognate_create = cognate_create.label(tally.label.clone()); cognate_create = cognate_create.sown_on(tally.sown_on.clone()); cognate_create = cognate_create.ripe_on(tally.ripe_on.clone()); cognate_create = cognate_create.overdue(tally.overdue.clone()); cognate_create = cognate_create.created_at(Some(crate::clock::db_time(crate::clock::now()))); cognate_create = cognate_create.updated_at(Some(crate::clock::db_time(crate::clock::now()))); tally = cognate_create.await?; }
     out.line(Some("info"), &format!("{} beds sown, tally {}", {
     let plan = crate::errors::php_value(&plan.clone());

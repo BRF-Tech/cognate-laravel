@@ -8,7 +8,6 @@ package handlers
 import (
 	"app/models"
 	"app/php"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -108,7 +107,8 @@ func GlazeControllerRetire(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/glazes/{code}/rebatch`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/GlazeController.php:97` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func GlazeControllerRebatch(r *web.Request, params []string) *web.Response {
 	code := params[0]
 	_ = code
@@ -120,35 +120,15 @@ func GlazeControllerRebatch(r *web.Request, params []string) *web.Response {
 	}
 	glaze := cognate_go1
 	_ = glaze
-	cognate_go2, err := php.JSONGet(settings, "batch", true)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.BindOptText(cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4 := cognate_go3
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := model.Query[models.Glaze]().Where("id", "=", glaze.ID).Update(r, db.Values{"batch": cognate_go4, "updated_at": cognate_go5})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	glaze.Batch = cognate_go4
-	glaze.UpdatedAt = php.FromDB(cognate_go5)
-	cognate_go7, err := php.Count(r, model.Query[models.Glaze]().Where("batch", "=", "0"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "zero", Value: cognate_go7}}, 200)
+	return php.NotTranslated()
 }
 
 // GlazeControllerRefire is PHP's `App\Http\Controllers\GlazeController@refire` (app/Http/Controllers/GlazeController.php:83).
 //
 // Routes: `POST api/glazes/{code}/refire`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/GlazeController.php:87` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func GlazeControllerRefire(r *web.Request, params []string) *web.Response {
 	code := params[0]
 	_ = code
@@ -160,34 +140,5 @@ func GlazeControllerRefire(r *web.Request, params []string) *web.Response {
 	}
 	glaze := cognate_go1
 	_ = glaze
-	cognate_go2, err := php.JSONGet(settings, "cone", true)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3, err := php.BindInt(cognate_go2)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4, err := php.ToI32(cognate_go3)
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Glaze]().Where("id", "=", glaze.ID).Update(r, db.Values{"cone": cognate_go5, "updated_at": cognate_go6})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go7
-	glaze.Cone = cognate_go5
-	glaze.UpdatedAt = php.FromDB(cognate_go6)
-	cognate_go8, err := php.ToI32(int64(0))
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go9, err := php.Count(r, model.Query[models.Glaze]().Where("cone", "=", cognate_go8))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "zero", Value: cognate_go9}}, 200)
+	return php.NotTranslated()
 }

@@ -1248,7 +1248,7 @@ impl T<'_, '_> {
                 line,
                 GapClass::NotYet,
                 "write of a column the model doesn't map",
-                format!("`{model}::{column}`"),
+                super::app::unmapped_column(&m, column),
             );
             return None;
         };

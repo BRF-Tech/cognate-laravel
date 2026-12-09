@@ -954,7 +954,8 @@ pub enum AppS {
     /// A variable assigned in every branch of the `if` that follows.
     /// `mutable`: written again after the branches (an island writes it back).
     Declare { name: String, ty: Ty, mutable: bool },
-    /// Writes to a model variable (`update([...])`, `increment()`), the variable refreshed.
+    /// Writes to a model variable (`increment()`, `decrement()`), the variable refreshed.
+    /// `update([...])` is `Fill`, with its change check.
     Write {
         var: String,
         model: String,
@@ -3926,6 +3927,21 @@ pub(super) fn column_of_name(m: &ir::Model, field: &str) -> String {
         .map_or_else(|| field.to_owned(), |f| column_of(f).to_owned())
 }
 
+/// The evidence of a write to a column `m` doesn't map: the column, and on a model model:show
+/// reported no attributes for, that the column's type is unknown too (the schema gives it no
+/// type the generator maps, so the model leaves it out), so no cast the model's source declares
+/// for it is trusted.
+pub(super) fn unmapped_column(m: &ir::Model, column: &str) -> String {
+    if m.attributes_shown {
+        format!("`{}::{column}`", m.name)
+    } else {
+        format!(
+            "`{}::{column}`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted",
+            m.name
+        )
+    }
+}
+
 /// The relation paths an eager load (`with()`) loads on the models a translated query gives
 /// (v0.11): `a.b` also loads `a`. `None` for anything else.
 pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
@@ -5275,7 +5291,7 @@ impl T<'_, '_> {
         } else {
             super::tx::WriteKind::Increment
         };
-        let Some(mut calls) = self.write_observers(line, &m.class, kind) else {
+        let Some(calls) = self.write_observers(line, &m.class, kind) else {
             return Some(None);
         };
         let mut sets = Vec::new();
@@ -5315,13 +5331,14 @@ impl T<'_, '_> {
                     let field = m.fields.iter().find(|x| x.name == *f)?.clone();
                     let encrypted = matches!(v, E::App(a) if matches!(&**a, AppE::Column { col, .. } if col.encrypted));
                     match self.compare_of(&m, &field) {
-                        Ok(c) if Self::plain_write(v) && !encrypted => {
+                        Ok(c) if Self::compared_write(v, c) && !encrypted => {
                             fill.push((f.clone(), v.clone(), c));
                         }
                         Ok(_) => {
                             why.get_or_insert_with(|| {
                                 format!(
-                                    "`{f}`: written encrypted or in another type than its column's"
+                                    "`{}::{f}` ({:?}): written encrypted or in another type than its column's",
+                                    m.name, field.ty
                                 )
                             });
                         }
@@ -5401,8 +5418,16 @@ impl T<'_, '_> {
                         );
                         return Some(None);
                     }
-                    // Written as before: every value and `updated_at`.
-                    Some(_) => calls = saved,
+                    // Eloquent writes only when a value changed (`isDirty()`): every value and
+                    // `updated_at` written anyway would be a write PHP doesn't make.
+                    Some(w) => {
+                        self.app_gap(
+                            line,
+                            "update() of a value whose change check isn't generated",
+                            w,
+                        );
+                        return Some(None);
+                    }
                 }
             }
             _ => {
@@ -6267,7 +6292,7 @@ impl T<'_, '_> {
             self.app_gap(
                 line,
                 "write of a column the model doesn't map",
-                format!("`{}::{column}`", m.name),
+                unmapped_column(m, column),
             );
             return None;
         };
@@ -6350,7 +6375,14 @@ impl T<'_, '_> {
         let (v, from_opt) = match &ty {
             t if *t == want => (v, false),
             Ty::Opt(inner) if **inner == want && f.nullable => (v, true),
-            Ty::Null if f.nullable => (v, true),
+            // Null into a nullable column: the column's own null (`crate::php::none()`).
+            Ty::Null if f.nullable => (
+                E::App(Box::new(AppE::Php {
+                    op: "none",
+                    args: vec![],
+                })),
+                true,
+            ),
             Ty::Json if want == Ty::Json => (v, false),
             other if want == Ty::Json => (self.to_json(v, other), false),
             // An array value into an integer or text column: what PDO binds and the database

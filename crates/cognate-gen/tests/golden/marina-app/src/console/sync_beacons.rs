@@ -52,6 +52,14 @@ pub(crate) async fn run(
         let cognate_was_beacon_lit = beacon.lit.clone();
         #[allow(unused_mut, unused_variables, unused_assignments)]
         let mut cognate_set_beacon_lit = false;
+        #[allow(unused_variables)]
+        let cognate_was_beacon_created_at = beacon.created_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_beacon_created_at = false;
+        #[allow(unused_variables)]
+        let cognate_was_beacon_updated_at = beacon.updated_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_beacon_updated_at = false;
         beacon.title = "North Mole Light".to_owned();
         cognate_set_beacon_title = true;
         beacon.revision = "r4".to_owned();
@@ -92,6 +100,14 @@ pub(crate) async fn run(
         let cognate_was_beacon_lit = beacon.lit.clone();
         #[allow(unused_mut, unused_variables, unused_assignments)]
         let mut cognate_set_beacon_lit = false;
+        #[allow(unused_variables)]
+        let cognate_was_beacon_created_at = beacon.created_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_beacon_created_at = false;
+        #[allow(unused_variables)]
+        let cognate_was_beacon_updated_at = beacon.updated_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_beacon_updated_at = false;
         beacon.title = "South Mole Light".to_owned();
         cognate_set_beacon_title = true;
         beacon.revision = "r2".to_owned();
@@ -132,6 +148,14 @@ pub(crate) async fn run(
         let cognate_was_beacon_lit = beacon.lit.clone();
         #[allow(unused_mut, unused_variables, unused_assignments)]
         let mut cognate_set_beacon_lit = false;
+        #[allow(unused_variables)]
+        let cognate_was_beacon_created_at = beacon.created_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_beacon_created_at = false;
+        #[allow(unused_variables)]
+        let cognate_was_beacon_updated_at = beacon.updated_at.clone();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut cognate_set_beacon_updated_at = false;
         beacon.title = "Outer Fairway Buoy".to_owned();
         cognate_set_beacon_title = true;
         beacon.revision = "r1".to_owned();

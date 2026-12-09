@@ -66,6 +66,14 @@ pub(crate) async fn run(
     let cognate_was_roof_calibrated = roof.calibrated.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_roof_calibrated = false;
+    #[allow(unused_variables)]
+    let cognate_was_roof_created_at = roof.created_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_roof_created_at = false;
+    #[allow(unused_variables)]
+    let cognate_was_roof_updated_at = roof.updated_at.clone();
+    #[allow(unused_mut, unused_variables, unused_assignments)]
+    let mut cognate_set_roof_updated_at = false;
     roof.elevation_m = if height > 50_i64 { 16_i64 } else { 14_i64 };
     cognate_set_roof_elevation_m = true;
     roof.settings = serde_json::json!({ "interval": (60_i64), "units": { "temp": ("C".to_owned()), "wind": ("kmh".to_owned()) } });

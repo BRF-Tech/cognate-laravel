@@ -15,13 +15,10 @@ use crate::models::*;
 ///
 /// Routes: `POST chronlets/upsert/created_at`.
 ///
-/// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:232: `Chronlet::created_at` (Timestamp, cast `datetime`): the change check `save()` runs isn't generated for this type yet
-/// - undefined variable at app/Http/Controllers/ChronletController.php:234: `$chronlet`
-/// - undefined variable at app/Http/Controllers/ChronletController.php:234: `$chronlet`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_created_at() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { created_at: cognate_v0.clone(), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.created_at) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)) { created_at: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.created_at = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertFstamp` (app/Http/Controllers/ChronletController.php:120).
@@ -29,7 +26,7 @@ pub async fn upsert_created_at() -> laravel::Result<Response> {
 /// Routes: `POST chronlets/upsert/fstamp`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:122: `Chronlet::fstamp` (Timestamp, cast `datetime:y-m-d h:i`): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:122: `Chronlet::fstamp` (Timestamp, cast `datetime:Y-m-d H:i`): a date cast with its own format; the change check isn't generated for it
 /// - undefined variable at app/Http/Controllers/ChronletController.php:124: `$chronlet`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:124: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -41,26 +38,20 @@ pub async fn upsert_fstamp() -> laravel::Result<Response> {
 ///
 /// Routes: `POST chronlets/upsert/jstamp`.
 ///
-/// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:34: `Chronlet::jstamp` (Timestamp, cast `datetime`): the change check `save()` runs isn't generated for this type yet
-/// - undefined variable at app/Http/Controllers/ChronletController.php:36: `$chronlet`
-/// - undefined variable at app/Http/Controllers/ChronletController.php:36: `$chronlet`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_jstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { jstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.jstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.jstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertKstamp` (app/Http/Controllers/ChronletController.php:54).
 ///
 /// Routes: `POST chronlets/upsert/kstamp`.
 ///
-/// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:56: `Chronlet::kstamp` (Timestamp, cast `immutable_datetime`): the change check `save()` runs isn't generated for this type yet
-/// - undefined variable at app/Http/Controllers/ChronletController.php:58: `$chronlet`
-/// - undefined variable at app/Http/Controllers/ChronletController.php:58: `$chronlet`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_kstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = crate::clock::db_time(crate::clock::now()); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { kstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if crate::php::time_changed(cognate_v0, cognate_upserted.kstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)) { kstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.kstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertPstamp` (app/Http/Controllers/ChronletController.php:98).
@@ -68,7 +59,7 @@ pub async fn upsert_kstamp() -> laravel::Result<Response> {
 /// Routes: `POST chronlets/upsert/pstamp`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:100: `Chronlet::pstamp` (Timestamp): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:100: `Chronlet::pstamp` (Timestamp): no date cast model:show reported: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written
 /// - undefined variable at app/Http/Controllers/ChronletController.php:102: `$chronlet`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:102: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -107,7 +98,7 @@ pub async fn upsert_qrate() -> laravel::Result<Response> {
 /// Routes: `POST chronlets/upsert/tstamp`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:144: `Chronlet::tstamp` (Timestamp, cast `timestamp`): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:144: `Chronlet::tstamp` (Timestamp, cast `timestamp`): PHP compares the Unix timestamps; the change check isn't generated for it
 /// - undefined variable at app/Http/Controllers/ChronletController.php:146: `$chronlet`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:146: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -120,7 +111,7 @@ pub async fn upsert_tstamp() -> laravel::Result<Response> {
 /// Routes: `POST chronlets/upsert/vstamp`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:166: `Chronlet::vstamp` (Timestamp, cast `datetime:y-m-d`): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:166: `Chronlet::vstamp` (Timestamp, cast `datetime`): the model's source declares `datetime:Y-m-d`, so model:show's cast is stale
 /// - undefined variable at app/Http/Controllers/ChronletController.php:168: `$chronlet`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:168: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -133,7 +124,7 @@ pub async fn upsert_vstamp() -> laravel::Result<Response> {
 /// Routes: `POST chronlets/upsert/wstamp`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:78: `Chronlet::wstamp` (Timestamp, cast `datetime`): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:78: `Chronlet::wstamp` (Timestamp): its cast `datetime` is declared in the model's source only, and the change check is generated only for a date cast model:show reported
 /// - undefined variable at app/Http/Controllers/ChronletController.php:80: `$chronlet`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:80: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -145,16 +136,20 @@ pub async fn upsert_wstamp() -> laravel::Result<Response> {
 ///
 /// Routes: `POST chronlets/{chronlet}/save-created_at`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:217` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:217
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn save_created_at(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+    let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    let cognate_was_chronlet_created_at = chronlet.created_at.clone();
+    chronlet.created_at = Some(crate::clock::db_time(crate::clock::now()));
+    if crate::php::time_changed_opt(chronlet.created_at, cognate_was_chronlet_created_at) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { created_at: chronlet.created_at.clone(), updated_at: cognate_now.clone() }).await?;
+        chronlet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveFstamp` (app/Http/Controllers/ChronletController.php:105).
@@ -177,48 +172,60 @@ pub async fn save_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 ///
 /// Routes: `POST chronlets/{chronlet}/save-jstamp`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:19` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:19
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn save_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+    let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    let cognate_was_chronlet_jstamp = chronlet.jstamp.clone();
+    chronlet.jstamp = Some(crate::clock::db_time(crate::clock::now()));
+    if crate::php::time_changed_opt(chronlet.jstamp, cognate_was_chronlet_jstamp) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: chronlet.jstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        chronlet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveJstampText` (app/Http/Controllers/ChronletController.php:251).
 ///
 /// Routes: `POST chronlets/{chronlet}/save-jstamp-text`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:253` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:253
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn save_jstamp_text(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn save_jstamp_text(Params(chronlet_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    let cognate_was_chronlet_jstamp = chronlet.jstamp.clone();
+    chronlet.jstamp = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
+    if crate::php::time_changed_opt(chronlet.jstamp, cognate_was_chronlet_jstamp) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: chronlet.jstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        chronlet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveKstamp` (app/Http/Controllers/ChronletController.php:39).
 ///
 /// Routes: `POST chronlets/{chronlet}/save-kstamp`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:41` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:41
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn save_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let chronlet = match Chronlet::find(chronlet_key).await? {
+    let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    let cognate_was_chronlet_kstamp = chronlet.kstamp.clone();
+    chronlet.kstamp = crate::clock::db_time(crate::clock::now());
+    if crate::php::time_changed(chronlet.kstamp, cognate_was_chronlet_kstamp) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { kstamp: chronlet.kstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        chronlet.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@savePstamp` (app/Http/Controllers/ChronletController.php:83).
@@ -329,10 +336,12 @@ pub async fn update_created_at(Params(chronlet_key): Params<i64>) -> laravel::Re
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { created_at: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.created_at = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
+        if crate::php::time_changed_opt(cognate_v0, chronlet.created_at) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { created_at: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            chronlet.created_at = cognate_v0;
+            chronlet.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
@@ -341,20 +350,16 @@ pub async fn update_created_at(Params(chronlet_key): Params<i64>) -> laravel::Re
 ///
 /// Routes: `POST chronlets/{chronlet}/update-fstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:115` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:115
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { fstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.fstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateJstamp` (app/Http/Controllers/ChronletController.php:25).
@@ -369,10 +374,12 @@ pub async fn update_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.jstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
+        if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            chronlet.jstamp = cognate_v0;
+            chronlet.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
@@ -388,11 +395,13 @@ pub async fn update_jstamp_null(Params(chronlet_key): Params<i64>) -> laravel::R
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
     {
-        let cognate_v0 = ().map(crate::clock::db_time);
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.jstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
+        let cognate_v0 = crate::php::none().map(crate::clock::db_time);
+        if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            chronlet.jstamp = cognate_v0;
+            chronlet.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
@@ -409,10 +418,12 @@ pub async fn update_jstamp_text(Params(chronlet_key): Params<i64>, mut request: 
     };
     {
         let cognate_v0 = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.jstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
+        if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            chronlet.jstamp = cognate_v0;
+            chronlet.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
@@ -429,10 +440,12 @@ pub async fn update_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
     };
     {
         let cognate_v0 = crate::clock::db_time(crate::clock::now());
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { kstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.kstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
+        if crate::php::time_changed(cognate_v0, chronlet.kstamp) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { kstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            chronlet.kstamp = cognate_v0;
+            chronlet.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
@@ -450,11 +463,13 @@ pub async fn update_label_jstamp(Params(chronlet_key): Params<i64>) -> laravel::
     {
         let cognate_v0 = "a label".to_owned();
         let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v2 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { label: cognate_v0.clone(), jstamp: cognate_v1.clone(), updated_at: cognate_v2.clone() }).await?;
-        chronlet.label = cognate_v0.into();
-        chronlet.jstamp = cognate_v1.into();
-        chronlet.updated_at = cognate_v2.into();
+        if cognate_v0 != chronlet.label || crate::php::time_changed_opt(cognate_v1, chronlet.jstamp) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { label: cognate_v0.clone(), jstamp: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            chronlet.label = cognate_v0;
+            chronlet.jstamp = cognate_v1;
+            chronlet.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
 }
@@ -463,42 +478,32 @@ pub async fn update_label_jstamp(Params(chronlet_key): Params<i64>) -> laravel::
 ///
 /// Routes: `POST chronlets/{chronlet}/update-label-qrate`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:268` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:268
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_label_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = "a label".to_owned();
-        let cognate_v1 = Some(1.5_f64);
-        let cognate_v2 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { label: cognate_v0.clone(), qrate: cognate_v1.clone(), updated_at: cognate_v2.clone() }).await?;
-        chronlet.label = cognate_v0.into();
-        chronlet.qrate = cognate_v1.into();
-        chronlet.updated_at = cognate_v2.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updatePstamp` (app/Http/Controllers/ChronletController.php:91).
 ///
 /// Routes: `POST chronlets/{chronlet}/update-pstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:93` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:93
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { pstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.pstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateQday` (app/Http/Controllers/ChronletController.php:179).
@@ -522,80 +527,64 @@ pub async fn update_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 ///
 /// Routes: `POST chronlets/{chronlet}/update-qrate`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:203` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:203
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = Some(1.5_f64);
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { qrate: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.qrate = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateTstamp` (app/Http/Controllers/ChronletController.php:135).
 ///
 /// Routes: `POST chronlets/{chronlet}/update-tstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:137` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:137
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { tstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.tstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateVstamp` (app/Http/Controllers/ChronletController.php:157).
 ///
 /// Routes: `POST chronlets/{chronlet}/update-vstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:159` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:159
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { vstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.vstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateWstamp` (app/Http/Controllers/ChronletController.php:69).
 ///
 /// Routes: `POST chronlets/{chronlet}/update-wstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:71` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:71
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronlet = match Chronlet::find(chronlet_key).await? {
+    let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { wstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronlet.wstamp = cognate_v0.into();
-        chronlet.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronlet.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:354).
@@ -603,7 +592,7 @@ pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// Routes: `POST chronsets/upsert/created-at`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:356: `Chronset::created_at` (Timestamp): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:356: `Chronset::created_at` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it
 /// - undefined variable at app/Http/Controllers/ChronletController.php:358: `$chronset`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:358: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -615,13 +604,10 @@ pub async fn upsert_chronset_created_at() -> laravel::Result<Response> {
 ///
 /// Routes: `POST chronsets/upsert/xstamp`.
 ///
-/// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:290: `Chronset::xstamp` (Timestamp, cast `datetime`): the change check `save()` runs isn't generated for this type yet
-/// - undefined variable at app/Http/Controllers/ChronletController.php:292: `$chronset`
-/// - undefined variable at app/Http/Controllers/ChronletController.php:292: `$chronset`
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_xstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    let chronset = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronset::first_or_create(Chronset::label.eq(cognate_f0.clone()), laravel::model::create!(Chronset { xstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { } else { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.xstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronset::query().filter(Chronset::id.eq(cognate_upserted.id)) { xstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.xstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    Ok(Json(serde_json::json!({ "id": (chronset.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertYstamp` (app/Http/Controllers/ChronletController.php:310).
@@ -629,7 +615,7 @@ pub async fn upsert_xstamp() -> laravel::Result<Response> {
 /// Routes: `POST chronsets/upsert/ystamp`.
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:312: `Chronset::ystamp` (Timestamp): the change check `save()` runs isn't generated for this type yet
+/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:312: `Chronset::ystamp` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it
 /// - undefined variable at app/Http/Controllers/ChronletController.php:314: `$chronset`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:314: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -642,7 +628,7 @@ pub async fn upsert_ystamp() -> laravel::Result<Response> {
 /// Routes: `POST chronsets/upsert/zstamp`.
 ///
 /// cognate: body not translated (not translated yet: write of a column the model doesn't map).
-/// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:334: `Chronset::zstamp`
+/// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:334: `Chronset::zstamp`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted
 /// - undefined variable at app/Http/Controllers/ChronletController.php:336: `$chronset`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:336: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -670,16 +656,20 @@ pub async fn save_chronset_created_at(Params(chronset_key): Params<i64>) -> lara
 ///
 /// Routes: `POST chronsets/{chronset}/save-xstamp`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:275` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - attribute of a type `save()`'s change check doesn't compare yet at app/Http/Controllers/ChronletController.php:275
-#[allow(unused_variables, unused_mut, unreachable_code)]
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn save_xstamp(Params(chronset_key): Params<i64>) -> laravel::Result<Response> {
-    let chronset = match Chronset::find(chronset_key).await? {
+    let mut chronset = match Chronset::find(chronset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronset", chronset_key))),
     };
-    return Err(laravel::abort(501));
+    let cognate_was_chronset_xstamp = chronset.xstamp.clone();
+    chronset.xstamp = Some(crate::clock::db_time(crate::clock::now()));
+    if crate::php::time_changed_opt(chronset.xstamp, cognate_was_chronset_xstamp) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Chronset::query().filter(Chronset::id.eq(chronset.id)) { xstamp: chronset.xstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        chronset.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "id": (chronset.id) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveYstamp` (app/Http/Controllers/ChronletController.php:295).
@@ -718,20 +708,16 @@ pub async fn save_zstamp(Params(chronset_key): Params<i64>) -> laravel::Result<R
 ///
 /// Routes: `POST chronsets/{chronset}/update-created-at`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:349` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:349
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_chronset_created_at(Params(chronset_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronset = match Chronset::find(chronset_key).await? {
+    let chronset = match Chronset::find(chronset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronset", chronset_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronset::query().filter(Chronset::id.eq(chronset.id)) { created_at: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronset.created_at = cognate_v0.into();
-        chronset.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronset.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateXstamp` (app/Http/Controllers/ChronletController.php:281).
@@ -746,10 +732,12 @@ pub async fn update_xstamp(Params(chronset_key): Params<i64>) -> laravel::Result
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronset::query().filter(Chronset::id.eq(chronset.id)) { xstamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronset.xstamp = cognate_v0.into();
-        chronset.updated_at = cognate_v1.into();
+        if crate::php::time_changed_opt(cognate_v0, chronset.xstamp) {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            laravel::model::update!(Chronset::query().filter(Chronset::id.eq(chronset.id)) { xstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            chronset.xstamp = cognate_v0;
+            chronset.updated_at = cognate_now;
+        }
     }
     Ok(Json(serde_json::json!({ "id": (chronset.id) })).into_response())
 }
@@ -758,20 +746,16 @@ pub async fn update_xstamp(Params(chronset_key): Params<i64>) -> laravel::Result
 ///
 /// Routes: `POST chronsets/{chronset}/update-ystamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:305` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:305
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_ystamp(Params(chronset_key): Params<i64>) -> laravel::Result<Response> {
-    let mut chronset = match Chronset::find(chronset_key).await? {
+    let chronset = match Chronset::find(chronset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronset", chronset_key))),
     };
-    {
-        let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronset::query().filter(Chronset::id.eq(chronset.id)) { ystamp: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        chronset.ystamp = cognate_v0.into();
-        chronset.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "id": (chronset.id) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateZstamp` (app/Http/Controllers/ChronletController.php:325).

@@ -49,12 +49,14 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
             let cognate_v0 = Some(owner.id);
             let cognate_v1 = "held".to_owned();
             let cognate_v2 = Some(crate::clock::db_time(crate::clock::now()));
-            let cognate_v3 = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Permit::query().filter(Permit::id.eq(permit.id)) { holder_id: cognate_v0.clone(), state: cognate_v1.clone(), held_at: cognate_v2.clone(), updated_at: cognate_v3.clone() }).await?;
-            permit.holder_id = cognate_v0.into();
-            permit.state = cognate_v1.into();
-            permit.held_at = cognate_v2.into();
-            permit.updated_at = cognate_v3.into();
+            if cognate_v0 != permit.holder_id || cognate_v1 != permit.state || crate::php::time_changed_opt(cognate_v2, permit.held_at) {
+                let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+                laravel::model::update!(Permit::query().filter(Permit::id.eq(permit.id)) { holder_id: cognate_v0.clone(), state: cognate_v1.clone(), held_at: cognate_v2.clone(), updated_at: cognate_now.clone() }).await?;
+                permit.holder_id = cognate_v0;
+                permit.state = cognate_v1;
+                permit.held_at = cognate_v2;
+                permit.updated_at = cognate_now;
+            }
         }
     } else if permit.holder_id.clone() != Some(owner.id) {
         return Err(crate::errors::Exception::app(&["App\\Exceptions\\DeskException", "RuntimeException", "Exception", "Throwable"], "The permit belongs to someone else.".to_owned(), vec![("reasonCode", serde_json::Value::from("other_holder".to_owned())), ("httpStatus", serde_json::Value::from(409_i64))]));

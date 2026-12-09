@@ -45,6 +45,11 @@ pub enum Cmp {
     Json,
     /// The same on a nullable column (`Option<serde_json::Value>`).
     JsonOpt,
+    /// A date attribute: `fromDateTime($attribute) === fromDateTime($original)`, the
+    /// `Y-m-d H:i:s` text of both, so their whole seconds (`crate::php::time_changed`).
+    Time,
+    /// The same on a nullable column (`Option<Timestamp>`): null equals only null.
+    TimeOpt,
 }
 
 /// `firstOrCreate()` / `updateOrCreate()`: a block whose value is the model (and whether the call
@@ -248,10 +253,78 @@ impl T<'_, '_> {
                     Cmp::Json
                 })
             }
+            FieldType::Timestamp | FieldType::DateTime => self.date_compare(m, field, col),
             other => Err(format!(
                 "`{}::{col}` ({other:?}{}): the change check `save()` runs isn't generated for this type yet",
                 m.name,
                 cast.map(|c| format!(", cast `{c}`")).unwrap_or_default()
+            )),
+        }
+    }
+
+    /// The change check of a date column. Eloquent compares a date attribute's `fromDateTime()`
+    /// on both sides, the `Y-m-d H:i:s` text, so whole seconds (Laravel 13.45
+    /// `HasAttributes::originalIsEquivalent`). A date attribute is a `datetime` or
+    /// `immutable_datetime` cast, `created_at`/`updated_at` with timestamps on and `deleted_at`
+    /// with `SoftDeletes`, and model:show reports each as such a cast
+    /// (`ModelInspector::getCastsWithDates`: `getDates()` as `datetime`, then `getCasts()`). So
+    /// the check is generated for a cast model:show reported, which the model's source, when it
+    /// declares one, agrees with. When model:show reported no attributes for the model at all
+    /// (a table it can't read), the cast the model's own `casts()`/`$casts` declares
+    /// (`Field::source_cast`) takes its place; the field's date type is then the schema's own,
+    /// as a field's type takes only model:show's cast. A cast a trait, a parent or
+    /// `mergeCasts()` adds isn't read there, nor are `getDates()`' timestamps. Every other date
+    /// column keeps the gap, naming why.
+    fn date_compare(&self, m: &ir::Model, field: &ir::Field, col: &str) -> Result<Cmp, String> {
+        let name = format!("`{}::{col}` ({:?}", m.name, field.ty);
+        let (shown, source) = match (field.cast.as_deref(), field.source_cast.as_deref()) {
+            (Some(shown), _) => (shown, self.source_cast(&m.class, col)),
+            // model:show read the model and reported no cast for the column.
+            (None, source) if m.attributes_shown => {
+                return Err(match source {
+                    Some(c) => format!(
+                        "{name}): its cast `{c}` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
+                    ),
+                    None => format!(
+                        "{name}): no date cast model:show reported: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
+                    ),
+                });
+            }
+            (None, Some(own)) => (own, None),
+            (None, None) => {
+                return Err(format!(
+                    "{name}): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+                ));
+            }
+        };
+        let cast = shown.to_ascii_lowercase();
+        match cast.as_str() {
+            "datetime" | "immutable_datetime"
+                if source
+                    .as_deref()
+                    .is_none_or(|c| c.eq_ignore_ascii_case(shown)) =>
+            {
+                Ok(if field.nullable {
+                    Cmp::TimeOpt
+                } else {
+                    Cmp::Time
+                })
+            }
+            "datetime" | "immutable_datetime" => Err(format!(
+                "{name}, cast `{shown}`): the model's source declares `{}`, so model:show's cast is stale",
+                source.unwrap_or_default()
+            )),
+            "date" | "immutable_date" => Err(format!(
+                "{name}, cast `{shown}`): Eloquent reads the cast as the start of its day, so the value the model read differs from the row; the change check isn't generated for it"
+            )),
+            "timestamp" => Err(format!(
+                "{name}, cast `{shown}`): PHP compares the Unix timestamps; the change check isn't generated for it"
+            )),
+            c if c.contains(':') => Err(format!(
+                "{name}, cast `{shown}`): a date cast with its own format; the change check isn't generated for it"
+            )),
+            _ => Err(format!(
+                "{name}, cast `{shown}`): the change check `save()` runs isn't generated for this cast"
             )),
         }
     }
@@ -276,11 +349,19 @@ impl T<'_, '_> {
     /// Whether a value written to a column is compared as PHP compares it: the value is of the
     /// column's own type (no PDO binding of an array, no date text).
     pub(super) fn plain_write(e: &E) -> bool {
+        Self::compared_write(e, Cmp::Eq)
+    }
+
+    /// [`Self::plain_write`] for a value compared by `cmp`. Text written to a date attribute
+    /// (`Cmp::Time`) is compared too: Eloquent's `setAttribute()` stores `fromDateTime()` of it,
+    /// the text `date_from_text` reads (Laravel 13.45 `HasAttributes::setAttribute`).
+    pub(super) fn compared_write(e: &E, cmp: Cmp) -> bool {
+        let date = matches!(cmp, Cmp::Time | Cmp::TimeOpt);
         match e {
             E::App(a) => match &**a {
                 AppE::Column { value, .. } => !matches!(
                     &**value,
-                    E::App(x) if matches!(&**x, AppE::Php { op, .. } if op.starts_with("bind_") || op.contains("date_from_text"))
+                    E::App(x) if matches!(&**x, AppE::Php { op, .. } if op.starts_with("bind_") || (op.contains("date_from_text") && !date))
                 ),
                 _ => true,
             },
@@ -629,7 +710,7 @@ impl T<'_, '_> {
                         return None;
                     }
                 };
-                if !Self::plain_write(v) {
+                if !Self::compared_write(v, cmp) {
                     gap(
                         self,
                         "of a value PHP keeps in another type than its column's",
@@ -1130,7 +1211,7 @@ impl T<'_, '_> {
                 line,
                 GapClass::NotYet,
                 "write of a column the model doesn't map",
-                format!("`{}::{column}`", m.name),
+                super::app::unmapped_column(&m, column),
             );
             return None;
         };
@@ -1140,17 +1221,20 @@ impl T<'_, '_> {
             self.secure_gap(line, "attribute set", &m, column, &label);
             return None;
         }
-        if let Err(why) = self.compare_of(&m, &field) {
-            self.gap(
-                line,
-                GapClass::NotYet,
-                "attribute of a type `save()`'s change check doesn't compare yet",
-                why,
-            );
-            return None;
-        }
+        let cmp = match self.compare_of(&m, &field) {
+            Ok(c) => c,
+            Err(why) => {
+                self.gap(
+                    line,
+                    GapClass::NotYet,
+                    "attribute of a type `save()`'s change check doesn't compare yet",
+                    why,
+                );
+                return None;
+            }
+        };
         let (f, v) = self.column_value(line, &m, column, value)?;
-        if !Self::plain_write(&v) {
+        if !Self::compared_write(&v, cmp) {
             self.gap(
                 line,
                 GapClass::NotYet,

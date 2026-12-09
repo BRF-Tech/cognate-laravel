@@ -88,34 +88,26 @@ pub async fn retire(Params(case): Params<String>) -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/glazes/{code}/rebatch`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/GlazeController.php:97` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/GlazeController.php:97
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn rebatch(Params(code): Params<String>) -> laravel::Result<Response> {
     let settings = serde_json::json!({ "batch": (false) });
-    let mut glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
-    {
-        let cognate_v0 = crate::php::bind_opt_text(crate::errors::json_get(&settings.clone(), "batch", true)?)?;
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Glaze::query().filter(Glaze::id.eq(glaze.id)) { batch: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        glaze.batch = cognate_v0.into();
-        glaze.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "zero": (i64::try_from(Glaze::query().filter(Glaze::batch.eq("0".to_owned())).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    let glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@refire` (app/Http/Controllers/GlazeController.php:83).
 ///
 /// Routes: `POST api/glazes/{code}/refire`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/GlazeController.php:87` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() of a value whose change check isn't generated at app/Http/Controllers/GlazeController.php:87
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn refire(Params(code): Params<String>) -> laravel::Result<Response> {
     let settings = serde_json::json!({ "cone": (false) });
-    let mut glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
-    {
-        let cognate_v0 = crate::php::to_i32(crate::php::bind_int(crate::errors::json_get(&settings.clone(), "cone", true)?)?)?;
-        let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Glaze::query().filter(Glaze::id.eq(glaze.id)) { cone: cognate_v0.clone(), updated_at: cognate_v1.clone() }).await?;
-        glaze.cone = cognate_v0.into();
-        glaze.updated_at = cognate_v1.into();
-    }
-    Ok(Json(serde_json::json!({ "zero": (i64::try_from(Glaze::query().filter(Glaze::cone.eq(crate::php::to_i32(0_i64)?)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    let glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
+    return Err(laravel::abort(501));
 }

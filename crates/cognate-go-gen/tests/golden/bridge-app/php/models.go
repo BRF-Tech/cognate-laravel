@@ -209,6 +209,21 @@ func OptTimeChanged(cur, was *time.Time) bool {
 	return TimeChanged(*cur, *was)
 }
 
+// HeldTimeChanged is TimeChanged of a value held as it is written (DBTime's form, the
+// updateOrCreate() values) against the attribute read from the row.
+func HeldTimeChanged(held, was time.Time) bool {
+	return !held.Equal(DBTime(was))
+}
+
+// OptHeldTimeChanged is HeldTimeChanged of a nullable date or time attribute.
+func OptHeldTimeChanged(held, was *time.Time) bool {
+	if held == nil || was == nil {
+		return (held == nil) != (was == nil)
+	}
+
+	return HeldTimeChanged(*held, *was)
+}
+
 // Create is Model::create([...]): Eloquent inserts the columns it was given and the
 // timestamps (stamps, one time for both), and the stored row is read back.
 func Create[T any](ctx context.Context, table string, values db.Values, stamps []string) (T, error) {

@@ -1073,12 +1073,13 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// finds the row by the find's columns or inserts the find's and the values' columns with
     /// the timestamps the IR gives; for `updateOrCreate()`, a found row whose values differ
     /// (Eloquent's `originalIsEquivalent`, here the typed `===` Cognate's `Cmp::Eq` stands for,
-    /// and an `array` cast's decoded values, `Cmp::Json`) is updated with every value and
-    /// `updated_at` (`touch`) through a keyed query, and the model takes them (Cognate's
-    /// `upsert_0_1.rs`). A JSON column is written as its cast encodes it (`json_column`), and a
-    /// created model holds that text. The model and whether this call created it. Observers, a
-    /// named connection other than the app's default or the central one, a JSON column to find
-    /// by, an array value of another column and a change check of another kind fail closed.
+    /// an `array` cast's decoded values, `Cmp::Json`, and the whole seconds of a date attribute,
+    /// `Cmp::Time`) is updated with every value and `updated_at` (`touch`) through a keyed query,
+    /// and the model takes them (Cognate's `upsert_0_1.rs`). A JSON column is written as its
+    /// cast encodes it (`json_column`), and a created model holds that text. The model and
+    /// whether this call created it. Observers, a named connection other than the app's default
+    /// or the central one, a JSON column to find by, an array value of another column and a
+    /// change check of another kind fail closed.
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
         if let Some(c) = &u.connection {
             let central_key = c == "config:tenancy.database.central_connection";
@@ -1234,6 +1235,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                     {
                         dirty.push(format!("php.JSONChangedPtr({held}, {go_field})"))
                     }
+                    // A date attribute: the value is held as it is written (php.DBTime), the
+                    // model's attribute as Eloquent reads it.
+                    Cmp::Time if *ty == Ty::Time && !nullable => {
+                        dirty.push(format!("php.HeldTimeChanged({held}, {go_field})"))
+                    }
+                    Cmp::TimeOpt
+                        if *nullable && matches!(ty, Ty::Opt(inner) if **inner == Ty::Time) =>
+                    {
+                        dirty.push(format!("php.OptHeldTimeChanged({held}, {go_field})"))
+                    }
                     _ => {
                         return unsupported(
                             "an updateOrCreate() value whose change check isn't generated",
@@ -1271,9 +1282,14 @@ impl<'a, 'c> Gen<'a, 'c> {
             self.fail_line("err");
             self.depth -= 1;
             self.line("}");
-            for (f, _, _, held, _) in &written {
+            for (f, _, _, held, ty) in &written {
                 let go_field = model_field(self.model(&model)?, f);
-                self.line(&format!("{mv}.{go_field} = {held}"));
+                if is_time(ty) {
+                    // A time as Eloquent reads back what it wrote (php.FromDB).
+                    self.line(&format!("{mv}.{go_field} = php.FromDB({held})"));
+                } else {
+                    self.line(&format!("{mv}.{go_field} = {held}"));
+                }
             }
             // The model holds the time Eloquent reads back from what it wrote (the value is
             // the column's wall clock already: php.FromDB).
@@ -1385,10 +1401,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(())
     }
 
-    /// A write to a model variable (Cognate's `AppS::Write`): `$model->update([...])` where
-    /// every value and `updated_at` are written (Eloquent's `fill()->save()` when the change
-    /// check can't run), and `increment()` / `decrement()` (`+=` and `-=`; `+=?` and `-=?` on a
-    /// nullable column). The columns go through a keyed query, then the model variable takes the
+    /// A write to a model variable (Cognate's `AppS::Write`): `increment()` / `decrement()` (`+=`
+    /// and `-=`; `+=?` and `-=?` on a nullable column). `$model->update([...])` comes as
+    /// `AppS::Fill`, with its change check, or as a gap. The columns go through a keyed query, then the model variable takes the
     /// same values, as the Rust target's `keyed_update` does (Cognate's laravel_rust_0_1.rs). A
     /// value is the one `column()` writes (php.DBTime for a time), and the model holds a time as
     /// Eloquent reads it back (php.FromDB). An increment adds in the database (`"column" + n`,
@@ -1544,8 +1559,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             if f.ty == FieldType::Json && !plain_json(f) {
                 return unsupported(JSON_CAST_WRITE, json_cast_evidence(m, f));
             }
+            // A date attribute (`Cmp::Time`) compares whole seconds (php.TimeChanged).
+            let time = matches!(cmp, Cmp::Time | Cmp::TimeOpt);
+            if time
+                != matches!(
+                    f.ty,
+                    FieldType::Timestamp | FieldType::DateTime | FieldType::Date
+                )
+            {
+                return unsupported(
+                    "save()'s change check of another type than its attribute's",
+                    format!("{name}: {:?} ({cmp:?})", f.ty),
+                );
+            }
             let json = match cmp {
-                Cmp::Eq => false,
+                Cmp::Eq | Cmp::Time | Cmp::TimeOpt => false,
                 Cmp::Json | Cmp::JsonOpt if f.ty == FieldType::Json => true,
                 _ => {
                     return unsupported("save()'s change check of a JSON attribute", name.clone());
@@ -1561,10 +1589,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                     name.clone(),
                 );
             };
-            let time = matches!(
-                f.ty,
-                FieldType::Timestamp | FieldType::DateTime | FieldType::Date
-            );
             let cur = format!("{target}.{}", model_field(m, name));
             changed.push(match (time, json, f.nullable) {
                 (_, true, true) => format!("php.JSONChangedPtr({cur}, {was})"),

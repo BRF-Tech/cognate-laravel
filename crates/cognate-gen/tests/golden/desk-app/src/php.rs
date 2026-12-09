@@ -897,6 +897,29 @@ pub fn opt_date_from_text(v: Option<String>) -> laravel::Result<Option<laravel::
     v.map(date_from_text).transpose()
 }
 
+/// The change check of a date attribute (`save()`, `update()`, `updateOrCreate()`): Eloquent's
+/// `originalIsEquivalent` compares `fromDateTime()` of the value and of the original, their
+/// `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes::originalIsEquivalent`), so the second
+/// each falls in. Both are in the form the generated code writes and reads a `Timestamp`
+/// column in (its wall clock as a UTC time).
+pub fn time_changed(value: laravel::time::Timestamp, original: laravel::time::Timestamp) -> bool {
+    fn second(t: laravel::time::Timestamp) -> i64 {
+        t.as_second() - i64::from(t.subsec_nanosecond() < 0)
+    }
+    second(value) != second(original)
+}
+
+/// [`time_changed`] on a nullable column: null equals only null.
+pub fn time_changed_opt(
+    value: Option<laravel::time::Timestamp>,
+    original: Option<laravel::time::Timestamp>,
+) -> bool {
+    match (value, original) {
+        (Some(value), Some(original)) => time_changed(value, original),
+        (value, original) => value.is_some() != original.is_some(),
+    }
+}
+
 /// Text written to a `date`-cast attribute (generators v0.12). Eloquent stores
 /// `fromDateTime()`'s `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes::setAttribute`,
 /// `fromDateTime`; empty text and `0` as they are). A PostgreSQL `date` column keeps that
