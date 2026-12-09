@@ -28,13 +28,17 @@ async fn boot(app: laravel::Application) {
 }
 
 /// A route per case of php/tests/fixtures/cache-control.json, answering with the status and the
-/// headers the app set there, and two routes that answer errors; each registered as a route
-/// outside the groups is (`src/routes/plain.rs`): its route check first.
+/// headers the app set there (an error page's case with the error), and two routes that answer
+/// errors; each registered as a route outside the groups is (`src/routes/plain.rs`): its route
+/// check first.
 fn cache_control_routes(route: &mut laravel::routing::Router) {
     for (i, case) in crate::php::cache_control_tests::CACHE_CONTROL_CASES.iter().enumerate() {
-        let (sets, status) = (case.1, case.5);
+        let (sets, error_page, status) = (case.1, case.5, case.6);
         route
             .get(&format!("/cache-control/case/{i}"), move || async move {
+                if error_page {
+                    return Err(crate::errors::Exception::http(status, String::new()));
+                }
                 let mut response = laravel::http::Response::new("x".to_owned())
                     .with_status(laravel::http::StatusCode::from_u16(status).unwrap());
                 for &(header, value) in sets {
@@ -82,7 +86,7 @@ fn cache_control_app() -> laravel::Application {
 /// request is HTTP/1.1 to the app's `http` URL; `crate::php`'s test has them).
 #[laravel::test(app = cache_control_app)]
 async fn the_cache_headers_are_phps(app: laravel::Application) {
-    for (i, &(name, _, protocol, https, user_agent, status, cache_control, pragma, expires)) in
+    for (i, &(name, _, protocol, https, user_agent, _, status, cache_control, pragma, expires)) in
         crate::php::cache_control_tests::CACHE_CONTROL_CASES.iter().enumerate()
     {
         if protocol != "HTTP/1.1" || https {
@@ -101,5 +105,77 @@ async fn the_cache_headers_are_phps(app: laravel::Application) {
     for path in ["/cache-control/abort", "/cache-control/fail"] {
         let response = app.get(path).await;
         assert_eq!(response.header("cache-control"), Some("no-cache, private"), "{path}");
+    }
+}
+
+/// The routes of php/tests/fixtures/router-errors.json, registered as a route outside the groups
+/// is (`src/routes/plain.rs`): its route check first.
+fn router_errors_routes(route: &mut laravel::routing::Router) {
+    route.get("/router-errors/items/{item}", router_errors_route).middleware(crate::route_check::route_check);
+    route.post("/router-errors/items/new", router_errors_route).middleware(crate::route_check::route_check);
+    route.put("/router-errors/items/{item}", router_errors_route).middleware(crate::route_check::route_check);
+    route.delete("/router-errors/items/{item}", router_errors_route).middleware(crate::route_check::route_check);
+    route.patch("/router-errors/notes", router_errors_route).middleware(crate::route_check::route_check);
+    route.post("/router-errors/notes", router_errors_route).middleware(crate::route_check::route_check);
+    route.get("/router-errors/only-get", router_errors_route).middleware(crate::route_check::route_check);
+}
+
+async fn router_errors_route() -> laravel::Result<laravel::http::Response> {
+    Ok(laravel::http::Response::new("route".to_owned()))
+}
+
+/// The application with those routes added, with `APP_DEBUG` off.
+fn router_errors_app() -> laravel::Application {
+    crate::configure()
+        .with_routing(|routing, _| {
+            routing.routes(router_errors_routes);
+        })
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_DEBUG", "false"),
+            ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("CACHE_STORE", "memory"),
+            ("SESSION_DRIVER", "memory"),
+        ])
+        .create()
+}
+
+/// The app answers each request of the table as PHP does: status, `Allow`, `Content-Type`, the
+/// cache headers, and the JSON body byte for byte. Not here: an HTML `405`'s page (PHP renders
+/// Symfony's, which isn't generated); a body for `HEAD` (none goes out); the HTTP/1.0 requests (a
+/// test request is HTTP/1.1; `crate::route_check`'s test has them); a path the bridge forwards to
+/// PHP; and `PATCH router-errors/items/new`, whose `Allow` in PHP has the methods of
+/// `router-errors/items/{item}` too, a route on another Laravel Rust pattern.
+#[laravel::test(app = router_errors_app)]
+async fn the_router_answers_as_php(app: laravel::Application) {
+    for &(method, path, accept, protocol, status, allow, content_type, cache_control, pragma, expires, body, _) in
+        crate::route_check::router_errors_tests::ROUTER_ERRORS_CASES
+    {
+        if protocol != "HTTP/1.1"
+            || (method, path) == ("PATCH", "/router-errors/items/new")
+            || crate::route_check::forwarded(path, status == 404)
+        {
+            continue;
+        }
+        let case = format!("{method} {path} {accept}");
+        let response = app
+            .request(laravel::http::Method::from_bytes(method.as_bytes()).unwrap(), path)
+            .header(
+                "accept",
+                if accept == "json" { "application/json" } else { "text/html" },
+            )
+            .await;
+        assert_eq!(response.status().as_u16(), status, "{case}");
+        assert_eq!(response.header("allow").unwrap_or(""), allow, "{case}");
+        assert_eq!(response.header("cache-control").unwrap_or(""), cache_control, "{case}");
+        assert_eq!(response.header("pragma").unwrap_or(""), pragma, "{case}");
+        assert_eq!(response.header("expires").unwrap_or(""), expires, "{case}");
+        if accept == "json" || status != 405 {
+            assert_eq!(response.header("content-type").unwrap_or(""), content_type, "{case}");
+        }
+        if accept == "json" && method != "HEAD" {
+            assert_eq!(response.text(), body, "{case}");
+        }
     }
 }

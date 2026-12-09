@@ -29,6 +29,17 @@ pub const NOT_FOUND_HTTP_EXCEPTION: &[&str] = &[
     "Throwable",
 ];
 
+/// Symfony's `MethodNotAllowedHttpException`, which Laravel's router throws for a path whose routes
+/// take other methods.
+pub const METHOD_NOT_ALLOWED_HTTP_EXCEPTION: &[&str] = &[
+    "Symfony\\Component\\HttpKernel\\Exception\\MethodNotAllowedHttpException",
+    "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+    "Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface",
+    "RuntimeException",
+    "Exception",
+    "Throwable",
+];
+
 /// Laravel's `ValidationException`.
 pub const VALIDATION_EXCEPTION: &[&str] = &["Illuminate\\Validation\\ValidationException", "Exception", "Throwable"];
 
@@ -237,6 +248,15 @@ impl Exception {
     /// `getStatusCode()` of an `HttpException`.
     pub fn status_code(&self) -> i64 {
         i64::from(self.status.unwrap_or(500))
+    }
+
+    /// [`Exception::of`] with the request: PHP's router's own answer
+    /// (`crate::route_check::RouterMiss`) names the request's method and path in its message.
+    pub fn of_request(error: &laravel::Error, request: &Request) -> Self {
+        if let Some(miss) = error.downcast_ref::<crate::route_check::RouterMiss>() {
+            return miss.exception(request.method().as_str(), request.uri().path());
+        }
+        Self::of(error)
     }
 
     /// The PHP view of the error a request ended with, as the app's render callbacks get it:

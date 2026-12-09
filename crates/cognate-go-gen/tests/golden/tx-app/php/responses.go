@@ -108,6 +108,16 @@ func View(r *web.Request, name string, data Object) *web.Response {
 	return HTMLResponse(html, http.StatusOK)
 }
 
+// PageCacheControl is the Cache-Control of an error page PHP's exception handler renders
+// (prepareResponse): toIlluminateResponse copies the page's headers into a new response, the
+// Cache-Control its first header bag computed among them, which from then on is the response's
+// own. So a page's value is computed twice, as PHP computes it: this, then PrepareCacheHeaders
+// for the response (where on HTTP/1.0 a page keeps "no-cache, private" and any other response
+// gets "private, must-revalidate").
+func PageCacheControl(h http.Header) {
+	PrepareCacheHeaders(h, false, false, "")
+}
+
 // PrepareCacheHeaders gives a response the cache headers every PHP response carries: Symfony
 // 7.4's ResponseHeaderBag gives each one a Cache-Control (__construct, set,
 // computeCacheControlValue: CacheControlValue), and Response::prepare adds "Pragma: no-cache" and

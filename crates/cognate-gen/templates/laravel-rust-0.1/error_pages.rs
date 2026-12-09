@@ -74,7 +74,7 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
         }
     }
     // What Symfony sends: `prepare()` adds the charset in lower case. Its cache headers come from
-    // the route claim (`src/route_check.rs`), through the error's placeholder.
+    // `respond` (`page_headers`) and the route claim (`src/route_check.rs`).
     page.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),

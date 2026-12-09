@@ -43,7 +43,7 @@ pub async fn dispatch_orders_number_reopen(Params(segments): Params<HashMap<Stri
         let p1 = segment(&segments, "number").to_owned();
         return super::order_controller::reopen(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_orders_order_bill` answers a request with (`POST api/orders/{number}/{total}`, then `POST api/orders/{order}/bill`), or none.
@@ -71,7 +71,7 @@ pub async fn dispatch_orders_order_bill(Params(segments): Params<HashMap<String,
         };
         return super::order_controller::bill(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_orders_order_confirm` answers a request with (`POST api/orders/{number}/{total}`, then `POST api/orders/{order}/confirm`), or none.
@@ -99,7 +99,7 @@ pub async fn dispatch_orders_order_confirm(Params(segments): Params<HashMap<Stri
         };
         return super::order_controller::confirm(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_orders_order_parent` answers a request with (`POST api/orders/{number}/{total}`), or none.
@@ -120,7 +120,7 @@ pub async fn dispatch_orders_order_parent(Params(segments): Params<HashMap<Strin
         };
         return super::order_controller::store(Params((p1, p2))).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_orders_order_reload` answers a request with (`POST api/orders/{number}/{total}`), or none.
@@ -141,7 +141,7 @@ pub async fn dispatch_orders_order_reload(Params(segments): Params<HashMap<Strin
         };
         return super::order_controller::store(Params((p1, p2))).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_orders_order_revise` answers a request with (`POST api/orders/{number}/{total}`, then `POST api/orders/{order}/revise`), or none.
@@ -169,7 +169,7 @@ pub async fn dispatch_orders_order_revise(Params(segments): Params<HashMap<Strin
         };
         return super::order_controller::revise(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_orders_order_ship` answers a request with (`POST api/orders/{number}/{total}`, then `POST api/orders/{order}/ship`), or none.
@@ -197,5 +197,5 @@ pub async fn dispatch_orders_order_ship(Params(segments): Params<HashMap<String,
         };
         return super::order_controller::ship(Params(p1)).await;
     }
-    Err(laravel::abort(404))
+    Err(crate::route_check::not_found())
 }

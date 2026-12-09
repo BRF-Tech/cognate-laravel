@@ -109,7 +109,12 @@ func cognateRefuses(claim string, claimed bool, matched string, behind bool) boo
 
 type cognateCheckedKey struct{}
 
-type cognateChecked struct{ done bool }
+type cognateChecked struct {
+	done bool
+	// page and unprepared are how Render answered the request's error (renderedAs), for
+	// routeCacheHeaders.
+	page, unprepared bool
+}
 
 // RouteCheck is the route check.
 var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
@@ -150,8 +155,9 @@ func cognateUnmatched(r *web.Request) *web.Response {
 
 // RouteClaim is the global half: behind the connector, a request that names no route, before
 // routing (no route is known yet, so the answer's matched is ""); then a request that names a
-// route but met no route check. Every response a route answered, and Laravel Go's router's own
-// answers, get PHP's cache headers here (routeCacheHeaders).
+// route but met no route check. An OPTIONS request no route check met gets PHP's answer where
+// Laravel Go's router answered it (routerOptions). Every response a route answered, and Laravel
+// Go's router's own answers, get PHP's cache headers here (routeCacheHeaders).
 var RouteClaim = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	claim, claimed := cognateClaim(r.Request)
 	if !claimed && BehindConnector() {
@@ -161,19 +167,25 @@ var RouteClaim = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	}
 	h := &cognateChecked{}
 	response := next(r.WithContext(context.WithValue(r.Context(), cognateCheckedKey{}, h)))
-	if claimed && !h.done {
-		return cognateAnswer(r.Request, claim, "")
+	if !h.done {
+		if claimed {
+			return cognateAnswer(r.Request, claim, "")
+		}
+		response = routerOptions(r, response)
 	}
-	routeCacheHeaders(r, h.done, response)
+	routeCacheHeaders(r, h, response)
 
 	return response
 })
 
 // routeCacheHeaders gives PHP's cache headers (PrepareCacheHeaders), once per response, to every
 // response a route answered (a rendered error's too) and to Laravel Go's router's own answers (a
-// 404, a 405, an OPTIONS answer with Allow) that carry no Cache-Control yet. Anything else (a file
-// from public/, which a web server sends without PHP) stays.
-func routeCacheHeaders(r *web.Request, routed bool, res *web.Response) {
+// 404, a 405, an OPTIONS answer with Allow) that carry no Cache-Control yet. Laravel Go renders an
+// error before the route claim sees it, and Render records how PHP renders it (renderedAs): an
+// error page takes its computed Cache-Control as its own first (PageCacheControl), and a router
+// miss PHP doesn't prepare goes without HTTP/1.0's Pragma and Expires. Anything else (a file from
+// public/, which a web server sends without PHP) stays.
+func routeCacheHeaders(r *web.Request, h *cognateChecked, res *web.Response) {
 	if res == nil {
 		return
 	}
@@ -182,8 +194,11 @@ func routeCacheHeaders(r *web.Request, routed bool, res *web.Response) {
 	}
 	routers := res.Status == http.StatusNotFound || res.Status == http.StatusMethodNotAllowed ||
 		(r.Method == http.MethodOptions && res.Status == http.StatusOK && res.Header.Get("Allow") != "")
-	if routed || (routers && res.Header.Get("Cache-Control") == "") {
-		http10 := r.ProtoMajor == 1 && r.ProtoMinor == 0
+	if h.done || (routers && res.Header.Get("Cache-Control") == "") {
+		if h.page {
+			PageCacheControl(res.Header)
+		}
+		http10 := r.ProtoMajor == 1 && r.ProtoMinor == 0 && !h.unprepared
 		PrepareCacheHeaders(res.Header, http10, r.IsSecure(), r.Header.Get("User-Agent"))
 	}
 }

@@ -86,15 +86,20 @@ impl Target for LaravelRust01 {
         );
         // The boot test: the app built as main builds it serves one request (a router laravel-rust
         // refuses fails it, not the app's start).
-        // With the cache headers of php/tests/fixtures/cache-control.json, in-process.
-        add(
-            "src/boot.rs",
-            format!(
-                "{}{}",
-                include_str!("../../templates/laravel-rust-0.1/boot.rs"),
-                include_str!("../../templates/laravel-rust-0.1/boot_cache_control.rs")
-            ),
+        // With the cache headers of php/tests/fixtures/cache-control.json, in-process; with PHP's
+        // error JSON, the router's answers to the requests of
+        // php/tests/fixtures/router-errors.json too.
+        let mut boot = format!(
+            "{}{}",
+            include_str!("../../templates/laravel-rust-0.1/boot.rs"),
+            include_str!("../../templates/laravel-rust-0.1/boot_cache_control.rs")
         );
+        if app.error_json.is_some() {
+            boot.push_str(include_str!(
+                "../../templates/laravel-rust-0.1/boot_router_errors.rs"
+            ));
+        }
+        add("src/boot.rs", boot);
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
         add("src/route_check.rs", cognate_rs(app));
@@ -928,21 +933,23 @@ fn errors_rs(app: &App) -> String {
     if pages.is_some() {
         s.push_str("/// - any other gets Laravel's HTML error page, as PHP renders it;\n");
     }
-    s.push_str("/// - else Laravel Rust's response stays.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let e = Exception::of(error);\n");
+    s.push_str("/// - else Laravel Rust's response stays.\n///\n/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let e = Exception::of_request(error, request);\n");
     if render.is_some() {
         s.push_str(
-            "    if let Some(response) = render(&e, request) {\n        return response;\n    }\n",
+            "    if let Some(response) = render(&e, request) {\n        return crate::route_check::miss_cache_headers(error, request, false, response);\n    }\n",
         );
     }
     if json.is_some() {
-        s.push_str("    if let Some(json) = error_json(&e, &response, request) {\n        return json;\n    }\n");
+        s.push_str("    if let Some(json) = error_json(&e, &response, request) {\n        return crate::route_check::miss_cache_headers(error, request, false, json);\n    }\n");
     }
     if pages.is_some() {
-        s.push_str("    page(&e, response, request)\n}\n\n");
+        s.push_str("    let page = page_headers(&e, request, page(&e, response, request));\n    crate::route_check::miss_cache_headers(error, request, true, page)\n}\n\n");
     } else if json.is_some() {
-        s.push_str("    response\n}\n\n");
+        s.push_str("    let page = page_headers(&e, request, response);\n    crate::route_check::miss_cache_headers(error, request, true, page)\n}\n\n");
     } else {
-        s.push_str("    let _ = request;\n    response\n}\n\n");
+        s.push_str(
+            "    crate::route_check::miss_cache_headers(error, request, true, response)\n}\n\n",
+        );
     }
     if let Some(render) = render {
         s.push_str(&error_callbacks::render(render));
@@ -2717,7 +2724,19 @@ fn cognate_rs(app: &App) -> String {
         }
     }
     s.push_str("];\n");
+    s.push_str(&forwarded_fn(app));
     s
+}
+
+/// `forwarded` in `src/route_check.rs`: whether the bridge forwards a path to PHP, which then
+/// answers it itself (`cognate::forward_routes`: a prefix ending in `$` is that path only, `/` is
+/// every path no route takes, any other prefix is itself and every path below it, for every
+/// method). `unrouted`: the path matches no route, where the `/` prefix counts too.
+fn forwarded_fn(app: &App) -> String {
+    if !app.bridge.is_used() {
+        return "\n/// The app forwards no path to PHP (it has no bridge).\npub(crate) fn forwarded(_path: &str, _unrouted: bool) -> bool {\n    false\n}\n".to_owned();
+    }
+    "\n/// Whether the bridge forwards `path` to PHP, which then answers it itself (`cognate::forward_routes`:\n/// a prefix ending in `$` is that path only, `/` every path no route takes, any other prefix itself\n/// and every path below it, for every method). `unrouted`: the path matches no route.\npub(crate) fn forwarded(path: &str, unrouted: bool) -> bool {\n    crate::bridge::forward().iter().any(|prefix| match prefix.strip_suffix('$') {\n        Some(exact) => path == exact,\n        None if prefix == \"/\" => unrouted,\n        None => path\n            .strip_prefix(prefix.as_str())\n            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),\n    })\n}\n".to_owned()
 }
 
 /// A dispatcher's selection function: the PHP route it answers a request with, by the same tests
@@ -2942,7 +2961,8 @@ fn dispatch_module(app: &App) -> String {
         }
         if !unconditional {
             s.push_str(&not_allowed(d));
-            s.push_str("    Err(laravel::abort(404))\n}\n");
+            // No candidate matches the path: PHP's router's 404.
+            s.push_str("    Err(crate::route_check::not_found())\n}\n");
         }
         if let Some(bare) = &d.bare_uri {
             // Without the optional parameter PHP's first route matches; its value is null.
@@ -3029,7 +3049,7 @@ fn not_allowed(d: &crate::ir::Dispatcher) -> String {
             );
         }
     }
-    s.push_str("    let allowed: Vec<&str> = [\"GET\", \"HEAD\", \"POST\", \"PUT\", \"PATCH\", \"DELETE\", \"OPTIONS\"]\n        .into_iter()\n        .zip(allow)\n        .filter_map(|(m, on)| on.then_some(m))\n        .collect();\n    if !allowed.is_empty() {\n        return Err(laravel::abort(405).with_header(\"allow\", allowed.join(\", \")));\n    }\n");
+    s.push_str("    let allowed: Vec<&str> = [\"GET\", \"HEAD\", \"POST\", \"PUT\", \"PATCH\", \"DELETE\", \"OPTIONS\"]\n        .into_iter()\n        .zip(allow)\n        .filter_map(|(m, on)| on.then_some(m))\n        .collect();\n    if !allowed.is_empty() {\n        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);\n    }\n");
     s
 }
 

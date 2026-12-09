@@ -1000,6 +1000,38 @@ Laravel Rust's JSON too. `php/tests/fixtures/error-json.json` is what PHP sent f
 error (written and checked on Laravel 13 and 12 by the example app's `ErrorJsonTest`), and both
 runtimes' tests check their bytes against it.
 
+### The router's own answers
+
+A request no route takes gets PHP's router's answer (Laravel 13.45 `Routing/RouteCollection.php`
+`match`, `Routing/AbstractRouteCollection.php` 56-139):
+
+- no route matches the path: a `NotFoundHttpException`, "The route {path} could not be found.";
+- routes match it but take other methods: a `MethodNotAllowedHttpException`, "The {method} method
+  is not supported for route {path}. Supported methods: {methods}.", with `Allow` the same methods
+  joined by `, `, in `Router::$verbs` order (Laravel 13's, which ends with `QUERY`; Laravel 12's
+  doesn't);
+- an `OPTIONS` request to such a path: a `200` with `Allow` joined by `,`, no body and
+  `text/html; charset=utf-8`.
+
+`{path}` is `$request->path()`: the path as sent (not decoded) without its outer `/`. The route
+check's global half (`route_claim` in `src/route_check.rs`) turns Laravel Rust's own router
+answers (a `404`, `405` or `OPTIONS` answer no route check met) into these, unless the bridge
+forwards the path to PHP. A dispatcher's last `404` and its `405` are the same answers. The error
+handler gives them their message (`Exception::of_request`) and their JSON or page, and their cache
+headers: PHP's router throws before any route runs (`Router::dispatchToRoute` calls `findRoute`
+before `runRoute`, whose `prepareResponse` prepares a route's response), so only the handler's
+`prepareResponse` (the page) prepares the answer, and the JSON and a render callback's response go
+out without HTTP/1.0's `Pragma` and `Expires` (`miss_cache_headers` in `src/route_check.rs`, which
+`respond` calls, and the route claim then leaves alone). An `OPTIONS` answer is a route's, prepared
+as every response is ([Cache headers](#cache-headers)).
+`php/tests/fixtures/router-errors.json` holds PHP's answers to 23 requests, 5 of them over
+HTTP/1.0, with their cache headers (written and checked on Laravel 13 and 12 by the example app's
+`RouterErrorsTest`); both runtimes' tests carry it, and every app answers its HTTP/1.1 requests
+in-process (`the_router_answers_as_php` in `src/boot.rs`). Not the same: an HTML
+`405`'s page (PHP renders Symfony's `HtmlErrorRenderer` page, which isn't generated), and the
+`405` of a path whose routes sit on several Laravel Rust patterns, whose `Allow` has the methods of
+the pattern Laravel Rust's router picked.
+
 ### HTML error pages
 
 PHP answers an HTTP exception on a request that doesn't want JSON with a Blade view: Laravel's
@@ -1103,10 +1135,12 @@ it, as Laravel Rust's responses do. All of the Rust app's responses, the pages i
 Laravel Rust's `X-Frame-Options` and `X-Content-Type-Options` (see [Served disks](#served-disks)).
 
 Since this measurement, the error handler also sends the JSON PHP's handler sends
-([JSON error bodies](#json-error-bodies)), after asking `should_render_json` for every error: the
-JSON row's bodies are equal byte for byte, and `GET /api/missing` answers JSON, with Laravel Rust's
-router's `Not Found` as its message. Every response a route answers now carries PHP's cache
-headers too ([Cache headers](#cache-headers)), the two `200`s and the JSON errors included.
+([JSON error bodies](#json-error-bodies)), after asking `should_render_json` for every error, and
+the router's own answers are PHP's ([The router's own answers](#the-routers-own-answers)): the
+JSON row's bodies are equal byte for byte, `GET /api/missing` answers PHP's JSON, and
+`DELETE /missing` has PHP's message and `Allow: GET, HEAD`. Every response a route answers now
+carries PHP's cache headers too ([Cache headers](#cache-headers)), the two `200`s and the JSON
+errors included.
 
 ### Cache headers
 
@@ -1121,14 +1155,23 @@ unless one is `public`, `private` or `s-maxage`. `Response::prepare` adds `Pragm
 `Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS. A cookie, the
 session's included, changes nothing.
 
+An error page the exception handler renders (`prepareResponse`) goes through
+`toIlluminateResponse`, which copies the page's headers into a new response, the `Cache-Control`
+its first header bag computed among them; from then on that value is the response's own. So over
+HTTP/1.0 an error page keeps `no-cache, private` (with `Pragma` and `Expires`), where a JSON error
+or a page a route answered gets `private, must-revalidate`.
+
 The generated app does the same (`php_cache_headers` in `src/php.rs`) once per response, in the
 route check's global half (`route_claim` in `src/route_check.rs`): every response a route answered,
-an error's too (the error handler's response takes the headers of the error's placeholder), and
-Laravel Rust's router's own `404`, `405` and `OPTIONS` answers. A file from `public/` stays without
-one, as a web server sends it without PHP. `php/tests/fixtures/cache-control.json` is what PHP sent
-for 34 responses (written and checked on Laravel 13 and 12 by the example app's
-`CacheControlTest`): both runtimes' tests carry it, and every app answers its HTTP/1.1 cases
-in-process (`the_cache_headers_are_phps` in `src/boot.rs`).
+an error's too, and Laravel Rust's router's own `OPTIONS` answers. An error page first takes its
+computed `Cache-Control` as its own (`page_cache_control`, which `respond` in `src/errors.rs` calls
+through `page_headers`), as PHP computes it twice. The router's `404` and `405`, which PHP sends
+unprepared unless it renders a page, get theirs from the error handler
+([The router's own answers](#the-routers-own-answers)). A file from `public/` stays without one, as
+a web server sends it without PHP. `php/tests/fixtures/cache-control.json` is what PHP sent for 36
+responses, `error_page` marking the error pages (written and checked on Laravel 13 and 12 by the
+example app's `CacheControlTest`): both runtimes' tests carry it, and every app answers its
+HTTP/1.1 cases in-process (`the_cache_headers_are_phps` in `src/boot.rs`).
 
 ## Replay: the generated app as a diff candidate
 
@@ -3322,9 +3365,9 @@ differential test covers behaviour, on the same requests.
   `HtmlErrorRenderer` page in PHP and Laravel Rust's page in the Rust app; so does an error view
   PHP fails to render. The JSON of a validation error and of an unauthenticated request is
   Laravel Rust's own (serde's, with `/` and characters past ASCII as they are, where PHP's
-  `response()->json()` escapes them). Laravel Rust's own `404` says `Not Found` and its own `405`
-  `Method Not Allowed`, where PHP's router names the route (and the method), and the `405`'s
-  `Allow` is `GET,HEAD` (the error handler never sees it). With `APP_DEBUG` on, a non-HTTP
+  `response()->json()` escapes them). A path whose routes sit on several Laravel Rust patterns
+  gets a `405` whose `Allow` has the methods of the pattern Laravel Rust's router picked, where
+  PHP's has every matching route's ([The router's own answers](#the-routers-own-answers)). With `APP_DEBUG` on, a non-HTTP
   error shows each framework's own debug page. Without language files, a `403` message that names
   one of Laravel's own lines (`auth.failed`) prints its key.
 - Routes that share a Laravel Rust pattern but have different middleware: the dispatcher runs

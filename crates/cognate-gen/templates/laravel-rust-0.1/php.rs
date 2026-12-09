@@ -1674,6 +1674,16 @@ pub fn php_cache_headers(
     }
 }
 
+/// The cache headers of an error page PHP's exception handler renders (`prepareResponse`):
+/// `toIlluminateResponse` copies the page's headers into a new response, the `Cache-Control` its
+/// first header bag computed among them, which from then on is the response's own. So a page's
+/// value is computed twice, as PHP computes it: this, then [`php_cache_headers`] for the response
+/// (where on HTTP/1.0 a page keeps `no-cache, private` and any other response gets
+/// `private, must-revalidate`).
+pub fn page_cache_control(headers: &mut laravel::http::HeaderMap) {
+    php_cache_headers(headers, false, false, "");
+}
+
 /// `computeCacheControlValue` for the app's own `Cache-Control` (`""` when it set none) and
 /// whether `Last-Modified` or `Expires` is set: without a directive, `no-cache, private`, or
 /// `private, must-revalidate` when dated; with directives, them sorted by name and joined by
