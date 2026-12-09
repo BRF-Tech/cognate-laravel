@@ -2,8 +2,8 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
+use crate::clock::DbTime;
 use laravel::hash::PasswordHash;
-use laravel::time::Timestamp;
 
 #[allow(unused_imports)]
 use super::*;
@@ -16,6 +16,6 @@ pub struct Warden {
     pub email: String,
     #[serde(skip)]
     pub password: PasswordHash,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

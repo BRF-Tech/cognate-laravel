@@ -27,8 +27,8 @@
   "summary": {
     "units": 82,
     "by_status": {
-      "generated": 46,
-      "partial": 36
+      "generated": 35,
+      "partial": 47
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 16,
-        "partial": 15
+        "generated": 12,
+        "partial": 19
       },
       "job": {
         "partial": 1
@@ -54,12 +54,12 @@
         "partial": 1
       },
       "model": {
-        "generated": 9,
-        "partial": 1
+        "generated": 6,
+        "partial": 4
       },
       "route": {
-        "generated": 16,
-        "partial": 15
+        "generated": 12,
+        "partial": 19
       },
       "service": {
         "generated": 1
@@ -69,21 +69,24 @@
   "routes": {
     "total": 31,
     "registered": 31,
-    "complete": 21,
+    "complete": 17,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1,
+      "not translated yet: JSON of a model with a column the model leaves out": 2,
       "not translated yet: JSON of a model with a column whose cast isn't modelled here yet": 1,
+      "not translated yet: read of a column the model leaves out": 1,
       "not translated yet: read of a column whose cast isn't modelled here yet": 4,
+      "not translated yet: write of a column the model doesn't map": 1,
       "not translated yet: write of a column whose cast isn't modelled here yet": 4
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 37,
-    "methods_translated": 27,
+    "methods_translated": 23,
     "expressions_total": 457,
-    "expressions_translated": 379
+    "expressions_translated": 358
   },
   "units": [
     {
@@ -100,22 +103,38 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Driftlog",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column type `timestamp(0) with time zone`",
+          "location": "app/Models/Driftlog.php",
+          "evidence": "`driftlogs.sealed_at`: a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal: PHP writes the app zone's wall clock to it and reads it back with the connection's offset, which the generated code doesn't keep yet; the field is left out"
+        }
+      ],
       "file": "models/driftlog.go",
       "source": "app/Models/Driftlog.php",
       "details": {
-        "fields": 5,
+        "fields": 4,
         "relations": 0
       }
     },
     {
       "kind": "model",
       "id": "model:App\\Models\\Kelpbed",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column type `timestamp(0) with time zone`",
+          "location": "app/Models/Kelpbed.php",
+          "evidence": "`kelpbeds.sealed_at`: a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal: PHP writes the app zone's wall clock to it and reads it back with the connection's offset, which the generated code doesn't keep yet; the field is left out"
+        }
+      ],
       "file": "models/kelpbed.go",
       "source": "app/Models/Kelpbed.php",
       "details": {
-        "fields": 5,
+        "fields": 4,
         "relations": 0
       }
     },
@@ -208,11 +227,19 @@
     {
       "kind": "model",
       "id": "model:App\\Models\\Tidemark",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column type `timestamp(0) with time zone`",
+          "location": "app/Models/Tidemark.php",
+          "evidence": "`tidemarks.noted_at`: a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal: PHP writes the app zone's wall clock to it and reads it back with the connection's offset, which the generated code doesn't keep yet; the field is left out"
+        }
+      ],
       "file": "models/tidemark.go",
       "source": "app/Models/Tidemark.php",
       "details": {
-        "fields": 5,
+        "fields": 4,
         "relations": 0
       }
     },
@@ -292,11 +319,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/kelpbeds/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/TideController.php:29",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/kelpbeds/{id}",
         "php": "App\\Http\\Controllers\\TideController@kelpShow"
       }
@@ -483,11 +513,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/tidemarks/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/TideController.php:12",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/tidemarks/{id}",
         "php": "App\\Http\\Controllers\\TideController@markShow"
       }
@@ -495,11 +528,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/tidemarks/{id}/noted",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/TideController.php:17",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/tidemarks/{id}/noted",
         "php": "App\\Http\\Controllers\\TideController@markNoted"
       }
@@ -683,11 +719,14 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/tidemarks",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/TideController.php:22",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/tidemarks",
         "php": "App\\Http\\Controllers\\TideController@markCreate"
       }
@@ -1238,45 +1277,101 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TideController@kelpShow",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/TideController.php:31",
+          "evidence": "`kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
       "file": "handlers/tide_controller.go",
       "source": "app/Http/Controllers/TideController.php:29",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TideController@markCreate",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column the model doesn't map"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/TideController.php:24",
+          "evidence": "`Tidemark::noted_at`: the model leaves it out (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/TideController.php:26",
+          "evidence": "`$mark`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/TideController.php:26",
+          "evidence": "`$mark`"
+        }
+      ],
       "file": "handlers/tide_controller.go",
       "source": "app/Http/Controllers/TideController.php:22",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TideController@markNoted",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column the model leaves out"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column the model leaves out",
+          "location": "app/Http/Controllers/TideController.php:19",
+          "evidence": "`tidemarks.noted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal)"
+        }
+      ],
       "file": "handlers/tide_controller.go",
       "source": "app/Http/Controllers/TideController.php:17",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TideController@markShow",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/TideController.php:14",
+          "evidence": "`tidemarks.noted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
       "file": "handlers/tide_controller.go",
       "source": "app/Http/Controllers/TideController.php:12",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 0
       }
     },
     {
@@ -1361,7 +1456,7 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 8,
+      "count": 10,
       "first": "app/Http/Controllers/SafeController.php:55"
     },
     {
@@ -1387,6 +1482,18 @@
       "construct": "write of a column whose cast isn't modelled here yet",
       "count": 4,
       "first": "app/Http/Controllers/SafeController.php:53"
+    },
+    {
+      "class": "not_yet",
+      "construct": "column type `timestamp(0) with time zone`",
+      "count": 3,
+      "first": "app/Models/Driftlog.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a column the model leaves out",
+      "count": 2,
+      "first": "app/Http/Controllers/TideController.php:31"
     },
     {
       "class": "not_yet",
@@ -1429,6 +1536,18 @@
       "construct": "laravel-go-0.2: queued jobs",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column the model leaves out",
+      "count": 1,
+      "first": "app/Http/Controllers/TideController.php:19"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a column the model doesn't map",
+      "count": 1,
+      "first": "app/Http/Controllers/TideController.php:24"
     }
   ],
   "bridge": {

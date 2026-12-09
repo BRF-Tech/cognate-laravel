@@ -802,6 +802,8 @@ pub enum AppE {
         field: String,
         nullable: bool,
         widen: bool,
+        /// A time field: the Rust target reads the column time's point in time.
+        time: bool,
     },
     /// A field of a model that may be missing, read without `?->`: PHP's warning on null
     /// (`ErrorException`) when it is.
@@ -812,6 +814,8 @@ pub enum AppE {
         copy: bool,
         /// The column is nullable: the field is an `Option`.
         nullable: bool,
+        /// A time field: the Rust target reads the column time's point in time.
+        time: bool,
     },
     /// A field of a model, widened to `i64` (`i16`/`i32` columns).
     Widen(Box<E>, bool),
@@ -3438,6 +3442,15 @@ impl T<'_, '_> {
         let m = app.model(&model).cloned()?;
         let fname = names::ident(name);
         let _ = &fname;
+        // A column the model leaves out: nothing holds its value.
+        if let Some((column, why)) = m.left_out.iter().find(|(c, _)| c == name) {
+            self.app_gap(
+                line,
+                "read of a column the model leaves out",
+                format!("`{}.{column}` ({why})", m.table),
+            );
+            return Some(None);
+        }
         if let Some(f) = m.fields.iter().find(|f| column_of(f) == name) {
             let fname = f.name.clone();
             let secure = self.secure_cast_of(&m, name);
@@ -3488,6 +3501,7 @@ impl T<'_, '_> {
             };
             let widen = matches!(f.ty, FieldType::I16 | FieldType::I32);
             let copy = matches!(base, Ty::Int | Ty::Float | Ty::Bool | Ty::Time);
+            let time = base == Ty::Time;
             if optional {
                 if !nullsafe {
                     let t = if f.nullable {
@@ -3502,6 +3516,7 @@ impl T<'_, '_> {
                             widen,
                             copy,
                             nullable: f.nullable,
+                            time,
                         })),
                         t,
                     )));
@@ -3512,6 +3527,7 @@ impl T<'_, '_> {
                         field: fname,
                         nullable: f.nullable,
                         widen,
+                        time,
                     })),
                     Ty::Opt(Box::new(base)),
                 )));
@@ -3930,10 +3946,13 @@ pub(super) fn column_of_name(m: &ir::Model, field: &str) -> String {
 /// The evidence of a write to a column `m` doesn't map: the column, and on a model model:show
 /// reported no attributes for, that the column's type is unknown too (the schema gives it no
 /// type the generator maps, so the model leaves it out), so no cast the model's source declares
-/// for it is trusted.
+/// for it is trusted. A column of the table the model leaves out names why.
 pub(super) fn unmapped_column(m: &ir::Model, column: &str) -> String {
     if m.attributes_shown {
-        format!("`{}::{column}`", m.name)
+        match m.left_out.iter().find(|(c, _)| c == column) {
+            Some((_, why)) => format!("`{}::{column}`: the model leaves it out ({why})", m.name),
+            None => format!("`{}::{column}`", m.name),
+        }
     } else {
         format!(
             "`{}::{column}`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted",
@@ -6570,6 +6589,193 @@ impl T<'_, '_> {
         }
     }
 
+    /// A model value made JSON (`json()`), the relations an eager load put on it included: the
+    /// columns its models leave out that PHP's JSON shows ([`Self::left_out_serialized`]), noted
+    /// for the statement, which answers 501 naming them.
+    pub(super) fn note_left_out_json(&self, v: &E, ty: &Ty) {
+        // A record of the app's value class: the models its fields hold, their loads unknown.
+        if let Ty::Record(fqn) = ty {
+            for f in self.record_def(fqn).map(|d| d.fields).unwrap_or_default() {
+                if !matches!(f.ty, Ty::Record(_)) {
+                    self.note_left_out_json(&E::Null, &f.ty);
+                }
+            }
+            return;
+        }
+        let name = match ty {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+                m
+            }
+            Ty::Opt(inner) => return self.note_left_out_json(v, inner),
+            _ => return,
+        };
+        let Some(app) = self.app() else {
+            return;
+        };
+        // The models the JSON shows: the value's, and those of the relations loaded on it.
+        // Laravel Rust loads a relation only eagerly. The loads are known for a query (its
+        // `with()`, none without one) and for a variable a query with `with()` gave
+        // (`self.loaded`, keyed by the PHP name); any other value (another variable, a loop's
+        // item, `load()`, a call) may carry any relation, so every model reachable through
+        // relations counts ("*").
+        let every = || -> BTreeSet<String> { ["*".to_owned()].into_iter().collect() };
+        let loads = match v {
+            E::Var(var, _) => self
+                .loaded
+                .iter()
+                .find(|(php, _)| names::ident(php) == *var)
+                .map(|(_, paths)| paths.clone())
+                .unwrap_or_else(every),
+            E::App(a) => match (&**a, eager_paths(v)) {
+                (_, Some(paths)) => paths,
+                (AppE::Query(q), None) if q.with.is_empty() => BTreeSet::new(),
+                _ => every(),
+            },
+            _ => every(),
+        };
+        let mut shown: BTreeSet<String> = BTreeSet::from([name.clone()]);
+        for path in &loads {
+            let mut cur = vec![name.clone()];
+            for seg in path.split('.') {
+                let mut next = Vec::new();
+                for m in &cur {
+                    let Some(model) = app.model(m) else {
+                        continue;
+                    };
+                    for r in &model.relations {
+                        if seg != "*" && r.php_name != seg {
+                            continue;
+                        }
+                        if app.model(&r.target).is_some() {
+                            next.push(r.target.clone());
+                        } else {
+                            // A morph relation: any of the app's models.
+                            next.extend(app.models.keys().cloned());
+                        }
+                    }
+                }
+                cur = next;
+            }
+            if path == "*" {
+                // Every model reachable through relations.
+                let mut todo: Vec<String> = vec![name.clone()];
+                while let Some(m) = todo.pop() {
+                    if let Some(model) = app.model(&m) {
+                        for r in &model.relations {
+                            let targets: Vec<String> = if app.model(&r.target).is_some() {
+                                vec![r.target.clone()]
+                            } else {
+                                app.models.keys().cloned().collect()
+                            };
+                            for t in targets {
+                                if shown.insert(t.clone()) {
+                                    todo.push(t);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            shown.extend(cur);
+        }
+        let mut columns: Vec<String> = Vec::new();
+        for m in &shown {
+            for c in self.left_out_serialized(m) {
+                if !columns.contains(&c) {
+                    columns.push(c);
+                }
+            }
+        }
+        if !columns.is_empty() {
+            self.json_left_out.borrow_mut().push(columns.join(", "));
+        }
+    }
+
+    /// The columns of model `name`'s table the model leaves out (`ir::Model::left_out`) that
+    /// PHP's JSON of the model shows, as a report names them, with why each is left out. A
+    /// column php-facts reports hidden (`$hidden`, or not in `$visible`) is shown only when
+    /// something can make it visible at run time ([`Self::visibility_changes`]).
+    pub(super) fn left_out_serialized(&self, name: &str) -> Vec<String> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        let Some(m) = app.model(name) else {
+            return Vec::new();
+        };
+        if m.left_out.is_empty() {
+            return Vec::new();
+        }
+        let php = app.facts.models.iter().find(|p| p.class == m.class);
+        let mut changes: Option<Option<String>> = None;
+        let mut out = Vec::new();
+        for (column, why) in &m.left_out {
+            let hidden =
+                php.is_some_and(|p| p.attributes.iter().any(|a| a.name == *column && a.hidden));
+            if !hidden {
+                out.push(format!("`{}.{column}` ({why})", m.table));
+                continue;
+            }
+            let reason = changes.get_or_insert_with(|| self.visibility_changes(m));
+            if let Some(reason) = reason {
+                out.push(format!(
+                    "`{}.{column}` ({why}; hidden from the model's JSON, but {reason})",
+                    m.table
+                ));
+            }
+        }
+        out
+    }
+
+    /// What may show a hidden attribute of model `m` at run time, or `None` when nothing can: a
+    /// call that changes what a model's JSON shows (`makeVisible()`, `setHidden()`,
+    /// `append()`, ...) anywhere in the app's own PHP (the model's class, its scopes, accessors,
+    /// relations and boot, and whatever a route calls), or one the generator can't name (a
+    /// dynamic method call, `call_user_func()`, a statement it doesn't parse); and a class the
+    /// model is built from (its parents and traits, the framework's aside) whose source isn't
+    /// the app's.
+    fn visibility_changes(&self, m: &ir::Model) -> Option<String> {
+        let facts = self.app()?.facts;
+        // The files of the classes the model is built from: what they call on `$this` runs on
+        // the model's own instances.
+        let mut own: BTreeSet<String> = BTreeSet::new();
+        let mut todo = vec![m.class.clone()];
+        let mut seen = BTreeSet::new();
+        while let Some(class) = todo.pop() {
+            let class = class.trim_start_matches('\\').to_owned();
+            if !seen.insert(class.clone()) || class.starts_with("Illuminate\\") {
+                continue;
+            }
+            let Some((rel, file)) = facts.class(&class) else {
+                return Some(format!(
+                    "`{class}`, which `{}` is built from, isn't the app's own source, so what it calls isn't known",
+                    m.class
+                ));
+            };
+            if let Some(c) = file.class(&class) {
+                todo.extend(c.extends.iter().cloned());
+                todo.extend(c.traits.iter().cloned());
+            }
+            own.insert(rel);
+        }
+        for rel in facts.app_php_files() {
+            let Ok(text) = std::fs::read_to_string(facts.app_dir.join(&rel)) else {
+                return Some(format!(
+                    "`{rel}` isn't readable, so what it calls isn't known"
+                ));
+            };
+            let (any, mine) = visibility_calls(&text);
+            let hit = match (any, mine) {
+                (Some(a), _) => Some(a),
+                (None, Some(o)) if own.contains(&rel) => Some(o),
+                _ => None,
+            };
+            if let Some((line, what)) = hit {
+                return Some(format!("{what} ({rel}:{line})"));
+            }
+        }
+        None
+    }
+
     /// A query chain on one of the app's models.
     fn app_query(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
         self.rel_order.clear();
@@ -7542,4 +7748,72 @@ impl T<'_, '_> {
 fn m_line(t: &T<'_, '_>) -> u32 {
     let _ = t;
     0
+}
+
+/// A place in a PHP file: (line, what is there).
+type Place = Option<(usize, String)>;
+
+/// The first places in PHP source `text` that may change what a model's JSON shows at run
+/// time, as (line, what): `.0` on any model, `.1` on the object itself only (`$this->..`,
+/// `static::..`, which a model's own class, a parent or a trait calls on its own instances).
+/// That is a call of Eloquent's `makeVisible()`, `makeHidden()`, `setVisible()`, `setHidden()`,
+/// `mergeVisible()`, `mergeHidden()`, `append()`, `setAppends()`, `mergeAppends()` (their `..If`
+/// forms too, and a callable naming one), or a call whose method the source doesn't name
+/// (`->$name()`, `->{..}`, `$class::$name()`, `call_user_func()`). The text is read as it is,
+/// comments and strings included: a mention counts, which only ever keeps a column out of the
+/// exemption.
+fn visibility_calls(text: &str) -> (Place, Place) {
+    const NAMES: &str = "makeVisible|makeVisibleIf|makeHidden|makeHiddenIf|setVisible|setHidden|mergeVisible|mergeHidden|append|setAppends|mergeAppends";
+    let line = |at: usize| text[..at].matches('\n').count() + 1;
+    let earlier = |p: &mut Place, at: usize, what: String| {
+        if p.as_ref().is_none_or(|(l, _)| line(at) < *l) {
+            *p = Some((line(at), what));
+        }
+    };
+    // `$this`, `static` or `self` right before the call, a whole word.
+    let on_itself = |before: &str| {
+        ["$this", "static", "self"].iter().any(|w| {
+            let Some(cut) = before.len().checked_sub(w.len()) else {
+                return false;
+            };
+            before.get(cut..).is_some_and(|t| t.eq_ignore_ascii_case(w))
+                && !before[..cut]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_alphanumeric() || "_$>:\\".contains(c))
+        })
+    };
+    let (mut any, mut own): (Place, Place) = (None, None);
+    if let Ok(re) = regex::Regex::new(&format!(r"(?i)(?:->|::)\s*({NAMES})\s*\(")) {
+        for c in re.captures_iter(text) {
+            let (Some(all), Some(name)) = (c.get(0), c.get(1)) else {
+                continue;
+            };
+            let what = format!("a call of `{}()` may change what it shows", name.as_str());
+            if on_itself(text[..all.start()].trim_end()) {
+                earlier(&mut own, all.start(), what);
+            } else {
+                earlier(&mut any, all.start(), what);
+            }
+        }
+    }
+    let others = [
+        (
+            r#"(?i)['"](?:makeVisible|makeVisibleIf|makeHidden|makeHiddenIf|setVisible|setHidden|mergeVisible|mergeHidden|append|setAppends|mergeAppends)['"]"#,
+            "a callable naming",
+        ),
+        (
+            r"->\s*\$\w+\s*\(|->\s*\{|::\s*\$\w+\s*\(|(?i)\bcall_user_func(?:_array)?\s*\(",
+            "a call whose method the source doesn't name,",
+        ),
+    ];
+    for (p, kind) in others {
+        if let Ok(re) = regex::Regex::new(p)
+            && let Some(m) = re.find(text)
+        {
+            let what = format!("{kind} `{}`, may change what it shows", m.as_str().trim());
+            earlier(&mut any, m.start(), what);
+        }
+    }
+    (any, own)
 }

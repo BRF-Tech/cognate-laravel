@@ -121,11 +121,277 @@ pub fn php_format(at: Timestamp, format: &str) -> String {
     out
 }
 
-/// A time as PHP writes it to a timestamp column: Eloquent's `Y-m-d H:i:s` drops the fraction
-/// (the database would round it).
-pub fn db_time(at: Timestamp) -> Timestamp {
-    Timestamp::from_second(at.as_second()).unwrap_or(at)
+// --- The column time (`DbTime`): begin.
+
+/// A time column's value: the point in time a model's `datetime` attribute holds, written as
+/// Eloquent writes it and read as Eloquent reads it.
+///
+/// PHP writes the wall clock of the app's zone (`config('app.timezone')`), without the fraction,
+/// as `Y-m-d H:i:s` text (`HasAttributes::fromDateTime`), and reads a column's text back as a
+/// wall clock in that zone (`asDateTime`), an offset in the text kept. laravel-rust's
+/// `Timestamp` binds the UTC instant (SQLite: `Y-m-d\TH:i:sP` text), and its SQLite decode of
+/// text with an offset drops the offset, so the generated models hold this type instead.
+///
+/// There is no `From<Timestamp>`: a value comes from [`db_time`], which drops the fraction as
+/// PHP's write does, or from the database. laravel-rust's `#[model]` derive stamps
+/// `created_at` / `updated_at` from its own clock through `From<Timestamp>`; the generated models
+/// declare them as raw identifiers (`r#created_at`), which the derive doesn't recognise, and set
+/// both themselves on every write (`tests/stamp_guard.rs` in cognate-gen).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DbTime(Timestamp);
+
+impl DbTime {
+    /// The point in time.
+    pub fn at(self) -> Timestamp {
+        self.0
+    }
 }
+
+impl std::ops::Deref for DbTime {
+    type Target = Timestamp;
+
+    fn deref(&self) -> &Timestamp {
+        &self.0
+    }
+}
+
+impl From<DbTime> for Timestamp {
+    fn from(v: DbTime) -> Timestamp {
+        v.0
+    }
+}
+
+/// A time as PHP writes it to a time column: Eloquent's `Y-m-d H:i:s` drops the fraction (the
+/// second it falls in, before 1970 too).
+pub fn db_time(at: Timestamp) -> DbTime {
+    let second = at.as_second() - i64::from(at.subsec_nanosecond() < 0);
+    DbTime(Timestamp::from_second(second).unwrap_or(at))
+}
+
+/// The wall clock `v` is written as in `tz`, to the second.
+fn db_wall_in(v: DbTime, tz: &TimeZone) -> laravel::time::civil::DateTime {
+    tz.to_datetime(db_time(v.0).0)
+}
+
+/// The text PHP writes for `v` in an app whose zone is `tz` (`Y-m-d H:i:s`).
+pub fn db_text_in(v: DbTime, tz: &TimeZone) -> String {
+    db_wall_in(v, tz).strftime("%Y-%m-%d %H:%M:%S").to_string()
+}
+
+/// A wall clock a column holds, read in the app's zone `tz` as PHP reads it: a wall clock a DST
+/// gap skips moves forward by the gap, one a fold repeats takes the offset the zone has at that
+/// wall clock read as UTC (PHP's pick: the later one in Europe/Berlin, the earlier one in
+/// America/New_York).
+pub fn from_db_wall_in(
+    wall: laravel::time::civil::DateTime,
+    tz: &TimeZone,
+) -> laravel::Result<DbTime> {
+    use laravel::time::tz::{AmbiguousOffset, Offset};
+    let offset = match tz.to_ambiguous_timestamp(wall).offset() {
+        AmbiguousOffset::Unambiguous { offset } => offset,
+        AmbiguousOffset::Gap { before, .. } => before,
+        AmbiguousOffset::Fold { before, after } => {
+            let picked = Offset::UTC
+                .to_timestamp(wall)
+                .map(|guess| tz.to_offset(guess))
+                .unwrap_or(before);
+            if picked == after { after } else { before }
+        }
+    };
+    offset
+        .to_timestamp(wall)
+        .map(DbTime)
+        .map_err(|_| laravel::abort(500))
+}
+
+/// The text a time column holds, read as PHP reads it in an app whose zone is `tz`: `Y-m-d` is
+/// the start of that day, `Y-m-d H:i:s` (a fraction kept) a wall clock in `tz`, and text with
+/// `Z` or an offset (`T` or a space before the time) that point in time. Other text is a 500,
+/// as Carbon's parse error is.
+pub fn from_db_text_in(text: &str, tz: &TimeZone) -> laravel::Result<DbTime> {
+    fn digits(s: &str, min: usize, max: usize) -> Option<(i64, &str)> {
+        let n = s.bytes().take_while(u8::is_ascii_digit).count();
+        if n < min || n > max {
+            return None;
+        }
+        Some((s[..n].parse().ok()?, &s[n..]))
+    }
+    fn parts(s: &str) -> Option<(laravel::time::civil::DateTime, Option<i32>)> {
+        let (y, r) = match s.strip_prefix('-') {
+            Some(rest) => digits(rest, 4, 4).map(|(y, r)| (-y, r))?,
+            None => digits(s, 4, 4)?,
+        };
+        let (mo, r) = digits(r.strip_prefix('-')?, 1, 2)?;
+        let (d, r) = digits(r.strip_prefix('-')?, 1, 2)?;
+        let (mut h, mut mi, mut sec, mut nanos, mut r) = (0, 0, 0, 0, r);
+        if let Some(rest) = r.strip_prefix(['T', 't', ' ']) {
+            let (hh, rest) = digits(rest, 2, 2)?;
+            let (mm, mut rest) = digits(rest.strip_prefix(':')?, 2, 2)?;
+            (h, mi) = (hh, mm);
+            if let Some(more) = rest.strip_prefix(':') {
+                let (ss, more) = digits(more, 2, 2)?;
+                sec = ss;
+                rest = more;
+                if let Some(frac) = rest.strip_prefix('.') {
+                    let n = frac.bytes().take_while(u8::is_ascii_digit).count();
+                    if n == 0 || n > 9 {
+                        return None;
+                    }
+                    nanos = format!("{:0<9}", &frac[..n]).parse().ok()?;
+                    rest = &frac[n..];
+                }
+            }
+            r = rest;
+        }
+        let offset = match r.trim_end() {
+            "" => None,
+            "Z" | "z" => Some(0),
+            z => {
+                let (sign, z) = match z.strip_prefix('+') {
+                    Some(z) => (1, z),
+                    None => (-1, z.strip_prefix('-')?),
+                };
+                let (oh, z) = digits(z, 2, 2)?;
+                let om = match z.strip_prefix(':').unwrap_or(z) {
+                    "" => 0,
+                    m => match digits(m, 2, 2)? {
+                        (m, "") => m,
+                        _ => return None,
+                    },
+                };
+                Some(sign * i32::try_from(oh * 3600 + om * 60).ok()?)
+            }
+        };
+        let wall = laravel::time::civil::DateTime::new(
+            i16::try_from(y).ok()?,
+            i8::try_from(mo).ok()?,
+            i8::try_from(d).ok()?,
+            i8::try_from(h).ok()?,
+            i8::try_from(mi).ok()?,
+            i8::try_from(sec).ok()?,
+            i32::try_from(nanos).ok()?,
+        )
+        .ok()?;
+        Some((wall, offset))
+    }
+    let Some((wall, offset)) = parts(text.trim()) else {
+        return Err(laravel::abort(500));
+    };
+    match offset {
+        None => from_db_wall_in(wall, tz),
+        Some(seconds) => laravel::time::tz::Offset::from_seconds(seconds)
+            .ok()
+            .and_then(|o| o.to_timestamp(wall).ok())
+            .map(DbTime)
+            .ok_or_else(|| laravel::abort(500)),
+    }
+}
+
+impl laravel::db::Nullable for DbTime {
+    fn null() -> laravel::db::Value<'static> {
+        laravel::db::Value::DateTime(None)
+    }
+}
+
+impl From<DbTime> for laravel::db::Value<'_> {
+    fn from(v: DbTime) -> Self {
+        laravel::db::Value::DateTime(Some(db_wall_in(v, timezone())))
+    }
+}
+
+impl From<&DbTime> for laravel::db::Value<'_> {
+    fn from(v: &DbTime) -> Self {
+        (*v).into()
+    }
+}
+
+impl From<&&DbTime> for laravel::db::Value<'_> {
+    fn from(v: &&DbTime) -> Self {
+        (**v).into()
+    }
+}
+
+/// SQLite holds text, which is read here as PHP reads it (laravel-rust's own decode drops an
+/// offset); PostgreSQL's `timestamp` is a wall clock, and its `timestamp with time zone` (mapped
+/// in an app whose zone is a fixed `UTC` only) a point in time.
+impl laravel::db::Decode for DbTime {
+    fn decode(row: &laravel::db::AnyRow, index: usize) -> laravel::Result<Self> {
+        if let Ok(text) = <String as laravel::db::Decode>::decode(row, index) {
+            return from_db_text_in(&text, timezone());
+        }
+        if let Ok(wall) =
+            <laravel::time::civil::DateTime as laravel::db::Decode>::decode(row, index)
+        {
+            return from_db_wall_in(wall, timezone());
+        }
+        <Timestamp as laravel::db::Decode>::decode(row, index).map(DbTime)
+    }
+}
+
+/// As a `Timestamp` serializes: a model's JSON doesn't change.
+impl serde::Serialize for DbTime {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        serde::Serialize::serialize(&self.0, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for DbTime {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        <Timestamp as serde::Deserialize>::deserialize(d).map(DbTime)
+    }
+}
+
+impl laravel::model::__Date for DbTime {}
+impl laravel::model::__Time for DbTime {}
+impl laravel::model::Ordered for DbTime {
+    type Value = DbTime;
+}
+
+/// A value translated code reads as a point in time: a time column's (`DbTime`), a time's, or
+/// an optional one.
+pub trait AtTime {
+    type At;
+    fn at_time(self) -> Self::At;
+}
+
+impl AtTime for DbTime {
+    type At = Timestamp;
+
+    fn at_time(self) -> Timestamp {
+        self.0
+    }
+}
+
+impl AtTime for Timestamp {
+    type At = Timestamp;
+
+    fn at_time(self) -> Timestamp {
+        self
+    }
+}
+
+impl<T: AtTime> AtTime for Option<T> {
+    type At = Option<T::At>;
+
+    fn at_time(self) -> Self::At {
+        self.map(T::at_time)
+    }
+}
+
+impl<T: AtTime> AtTime for Vec<T> {
+    type At = Vec<T::At>;
+
+    fn at_time(self) -> Self::At {
+        self.into_iter().map(T::at_time).collect()
+    }
+}
+
+/// A model's time attribute as translated code reads it (`$post->created_at`): the point in time.
+pub fn at<T: AtTime>(v: T) -> T::At {
+    v.at_time()
+}
+
+// --- The column time (`DbTime`): end.
 
 /// PHP's `$date->isPast()`: strictly before now.
 pub fn is_past(at: Timestamp) -> bool {
@@ -404,8 +670,8 @@ mod tests {
         assert_eq!(php_format(at, "\\D\\a\\y j/n/y g A"), "Day 3/12/26 9 AM");
         assert_eq!(php_format(at, "u v U"), format!("123456 123 {}", at.as_second()));
         assert!(parse("not a date").is_none());
-        assert_eq!(db_time(at).as_second(), at.as_second());
-        assert_eq!(db_time(at).subsec_nanosecond(), 0);
+        assert_eq!(db_time(at).at().as_second(), at.as_second());
+        assert_eq!(db_time(at).at().subsec_nanosecond(), 0);
     }
 
     /// php/tests/fixtures/time-writes.json, which PHP wrote (the example app's `TimeWritesTest`, Laravel 13

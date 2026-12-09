@@ -16,7 +16,6 @@ type Driftlog struct {
 	Label            string     `db:"label"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
-	SealedAt         *time.Time `db:"sealed_at"`
 	cognate_goLoaded []string
 }
 

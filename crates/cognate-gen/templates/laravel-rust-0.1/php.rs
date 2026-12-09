@@ -854,15 +854,25 @@ pub fn opt_text_or_empty(v: Option<String>) -> String {
 }
 
 /// Eloquent's `fromDateTime()` of text written to a date column (Laravel 13
-/// `HasAttributes::fromDateTime` and `asDateTime`), as the time PHP stores. `Y-m-d` is the start
-/// of that day. `Y-m-d H:i:s` and Carbon's ISO 8601 forms (`T` or a space between date and time,
-/// minutes, optional seconds and fraction, an optional `Z` or offset) keep the text's own wall
-/// time, which `format('Y-m-d H:i:s')` prints: the offset isn't applied and the fraction is
-/// dropped. The wall time comes back as a UTC timestamp, the way the generated code writes
-/// `Timestamp` columns. Text only `strtotime()` reads (`tomorrow`, `+1 day`, an overflowing day,
-/// ...) answers 501: that path isn't translated. `""` and `"0"`, which `empty()` hands to the
-/// database as they are, are the database's error, as in PHP.
+/// `HasAttributes::fromDateTime` and `asDateTime`), as the point in time PHP stores. `Y-m-d` is
+/// the start of that day. `Y-m-d H:i:s` and Carbon's ISO 8601 forms (`T` or a space between date
+/// and time, minutes, optional seconds and fraction, an optional `Z` or offset) keep the text's
+/// own wall time, which `format('Y-m-d H:i:s')` prints: the offset isn't applied and the fraction
+/// is dropped. The column holds that wall time, which PHP reads back in the app's zone: the
+/// point in time is that wall time in the app's zone ([`crate::clock::from_db_wall_in`]: a wall
+/// time a DST gap skips moves forward, as the column then holds it). Text only `strtotime()`
+/// reads (`tomorrow`, `+1 day`, an overflowing day, ...) answers 501: that path isn't
+/// translated. `""` and `"0"`, which `empty()` hands to the database as they are, are the
+/// database's error, as in PHP.
 pub fn date_from_text(v: String) -> laravel::Result<laravel::time::Timestamp> {
+    date_from_text_in(v, crate::clock::timezone())
+}
+
+/// [`date_from_text`] in an app whose zone is `tz`.
+pub fn date_from_text_in(
+    v: String,
+    tz: &laravel::time::tz::TimeZone,
+) -> laravel::Result<laravel::time::Timestamp> {
     if v.is_empty() || v == "0" {
         return Err(error(
             QUERY_EXCEPTION,
@@ -872,22 +882,12 @@ pub fn date_from_text(v: String) -> laravel::Result<laravel::time::Timestamp> {
     let Some((y, mo, d, h, mi, s)) = php_date_parts(&v) else {
         return Err(laravel::abort(501));
     };
-    let (y, mo, d) = (i64::from(y), i64::from(mo), i64::from(d));
-    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let month_days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if !(1..=12).contains(&mo) || d < 1 || d > month_days[(mo - 1) as usize] {
-        // PHP rolls an overflowing day into the next month: not translated.
-        return Err(laravel::abort(501));
-    }
-    // Days from 1970-01-01 to the civil date (proleptic Gregorian).
-    let (yy, mm) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
-    let era = yy.div_euclid(400);
-    let yoe = yy - era * 400;
-    let doy = (153 * mm + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let seconds = days * 86_400 + i64::from(h) * 3_600 + i64::from(mi) * 60 + i64::from(s);
-    laravel::time::Timestamp::from_second(seconds).map_err(|_| laravel::abort(501))
+    // PHP rolls an overflowing day into the next month: not translated.
+    let wall = laravel::time::civil::DateTime::new(y, mo, d, h, mi, s, 0)
+        .map_err(|_| laravel::abort(501))?;
+    crate::clock::from_db_wall_in(wall, tz)
+        .map(crate::clock::DbTime::at)
+        .map_err(|_| laravel::abort(501))
 }
 
 pub fn opt_date_from_text(v: Option<String>) -> laravel::Result<Option<laravel::time::Timestamp>> {
@@ -896,23 +896,47 @@ pub fn opt_date_from_text(v: Option<String>) -> laravel::Result<Option<laravel::
 
 /// The change check of a date attribute (`save()`, `update()`, `updateOrCreate()`): Eloquent's
 /// `originalIsEquivalent` compares `fromDateTime()` of the value and of the original, their
-/// `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes::originalIsEquivalent`), so the second
-/// each falls in. Both are in the form the generated code writes and reads a `Timestamp`
-/// column in (its wall clock as a UTC time).
-pub fn time_changed(value: laravel::time::Timestamp, original: laravel::time::Timestamp) -> bool {
-    fn second(t: laravel::time::Timestamp) -> i64 {
-        t.as_second() - i64::from(t.subsec_nanosecond() < 0)
-    }
-    second(value) != second(original)
+/// `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes::originalIsEquivalent`): the wall clock of
+/// the app's zone, to the second. Two points in time an autumn fold gives the same wall clock
+/// are the same; a value is a time or a time column's value (`crate::clock::DbTime`).
+pub fn time_changed(
+    value: impl Into<laravel::time::Timestamp>,
+    original: impl Into<laravel::time::Timestamp>,
+) -> bool {
+    time_changed_in(value.into(), original.into(), crate::clock::timezone())
+}
+
+/// [`time_changed`] in an app whose zone is `tz`.
+pub fn time_changed_in(
+    value: laravel::time::Timestamp,
+    original: laravel::time::Timestamp,
+    tz: &laravel::time::tz::TimeZone,
+) -> bool {
+    let wall = |t| crate::clock::db_text_in(crate::clock::db_time(t), tz);
+    wall(value) != wall(original)
 }
 
 /// [`time_changed`] on a nullable column: null equals only null.
-pub fn time_changed_opt(
+pub fn time_changed_opt<A, B>(value: Option<A>, original: Option<B>) -> bool
+where
+    A: Into<laravel::time::Timestamp>,
+    B: Into<laravel::time::Timestamp>,
+{
+    time_changed_opt_in(
+        value.map(Into::into),
+        original.map(Into::into),
+        crate::clock::timezone(),
+    )
+}
+
+/// [`time_changed_opt`] in an app whose zone is `tz`.
+pub fn time_changed_opt_in(
     value: Option<laravel::time::Timestamp>,
     original: Option<laravel::time::Timestamp>,
+    tz: &laravel::time::tz::TimeZone,
 ) -> bool {
     match (value, original) {
-        (Some(value), Some(original)) => time_changed(value, original),
+        (Some(value), Some(original)) => time_changed_in(value, original, tz),
         (value, original) => value.is_some() != original.is_some(),
     }
 }
@@ -1013,27 +1037,10 @@ fn php_date_parts(v: &str) -> Option<(i16, i8, i8, i8, i8, i8)> {
 }
 
 /// A date column's value written from text, as the raw attribute PHP keeps (`fromDateTime()`'s
-/// `Y-m-d H:i:s` of the text's own wall time, which the column holds as UTC).
-pub fn wall_text(at: laravel::time::Timestamp) -> String {
-    let s = at.as_second();
-    let days = s.div_euclid(86_400);
-    let secs = s.rem_euclid(86_400);
-    // Civil date from days since 1970-01-01 (proleptic Gregorian).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!(
-        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}",
-        secs / 3_600,
-        (secs % 3_600) / 60,
-        secs % 60
-    )
+/// `Y-m-d H:i:s` of the text's own wall time, which the column holds): the app zone's wall clock
+/// of the point in time, to the second.
+pub fn wall_text(at: impl Into<laravel::time::Timestamp>) -> String {
+    crate::clock::db_text_in(crate::clock::db_time(at.into()), crate::clock::timezone())
 }
 
 /// `collect()` or `[]` where the other branch is a list of models: an empty list of them.
@@ -2275,14 +2282,15 @@ mod tests {
 
     #[test]
     fn date_texts_like_eloquent() {
-        let at = |t: &str| date_from_text(t.to_owned()).ok().map(|ts| ts.to_string());
+        let utc = laravel::time::tz::TimeZone::UTC;
+        let at = |t: &str| date_from_text_in(t.to_owned(), &utc).ok().map(|ts| ts.to_string());
         assert_eq!(at("2030-01-02").as_deref(), Some("2030-01-02T00:00:00Z"));
         assert_eq!(at("2030-01-02 03:04:05").as_deref(), Some("2030-01-02T03:04:05Z"));
         assert_eq!(at("2030-01-02T03:04").as_deref(), Some("2030-01-02T03:04:00Z"));
         assert_eq!(at("2030-01-02T03:04:05.123+03:00").as_deref(), Some("2030-01-02T03:04:05Z"));
         assert_eq!(at("tomorrow"), None);
         assert_eq!(at("2030-02-30"), None);
-        assert!(date_from_text(String::new()).is_err());
+        assert!(date_from_text_in(String::new(), &utc).is_err());
         assert_eq!(wall_text(date_from_text("2030-01-02 03:04:05".to_owned()).unwrap()), "2030-01-02 03:04:05");
         assert_eq!(wall_text(date_from_text("1969-12-31".to_owned()).unwrap()), "1969-12-31 00:00:00");
     }

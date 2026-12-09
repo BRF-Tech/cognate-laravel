@@ -78,6 +78,8 @@ pub struct PhpAttribute {
     pub hidden: bool,
     pub appended: bool,
     pub fillable: bool,
+    /// model:show gave it a column type: a column of the table (an accessor has none).
+    pub column: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -296,6 +298,7 @@ impl Facts {
                                             hidden: a["hidden"].as_bool().unwrap_or(false),
                                             appended: !a["appended"].is_null(),
                                             fillable: a["fillable"].as_bool().unwrap_or(false),
+                                            column: !a["type"].is_null(),
                                         })
                                         .collect()
                                 })
@@ -402,6 +405,41 @@ impl Facts {
         let file = self.parse(&rel)?;
         file.class(fqn)?;
         Some((rel, file))
+    }
+
+    /// The app's own PHP files: every `*.php` file (Blade templates included) under its PSR-4
+    /// directories, `routes/`, `bootstrap/` and `resources/views/` (relative paths, sorted; links
+    /// aren't followed).
+    pub fn app_php_files(&self) -> Vec<String> {
+        fn walk(app: &Path, rel: &Path, depth: usize, out: &mut Vec<String>) {
+            let Ok(entries) = std::fs::read_dir(app.join(rel)) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                let path = rel.join(entry.file_name());
+                if kind.is_dir() && depth < 16 {
+                    walk(app, &path, depth + 1, out);
+                } else if kind.is_file() && path.extension().is_some_and(|e| e == "php") {
+                    out.push(path.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        let mut dirs: Vec<PathBuf> = self.psr4.iter().map(|(_, d)| d.clone()).collect();
+        for d in ["routes", "bootstrap", "resources/views"] {
+            dirs.push(PathBuf::from(d));
+        }
+        dirs.sort();
+        dirs.dedup();
+        for d in &dirs {
+            walk(&self.app_dir, d, 0, &mut out);
+        }
+        out.sort();
+        out.dedup();
+        out
     }
 
     /// Lists `*.php` files directly in a directory of the app (relative paths, sorted).

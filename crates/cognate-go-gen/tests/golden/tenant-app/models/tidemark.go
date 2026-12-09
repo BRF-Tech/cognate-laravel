@@ -16,7 +16,6 @@ type Tidemark struct {
 	Label            string     `db:"label"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
-	NotedAt          *time.Time `db:"noted_at"`
 	cognate_goLoaded []string
 }
 
@@ -42,7 +41,6 @@ func (m Tidemark) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "label", Value: m.Label})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
-	out = append(out, php.Pair{Key: "noted_at", Value: m.NotedAt})
 
 	return out
 }

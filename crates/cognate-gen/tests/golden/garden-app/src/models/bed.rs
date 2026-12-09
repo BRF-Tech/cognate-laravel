@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -15,6 +15,6 @@ pub struct Bed {
     pub sown_on: String,
     pub ripe_on: String,
     pub overdue: bool,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

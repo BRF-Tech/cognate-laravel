@@ -8,7 +8,6 @@ package handlers
 import (
 	"app/models"
 	"app/php"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -36,74 +35,44 @@ func TideControllerDriftShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/kelpbeds/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
+// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:31
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TideControllerKelpShow(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Kelpbed](), cognate_go1, cognate_go1, "App\\Models\\Kelpbed")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // TideControllerMarkCreate is PHP's `App\Http\Controllers\TideController@markCreate` (app/Http/Controllers/TideController.php:22).
 //
 // Routes: `POST api/v1/tidemarks`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/TideController.php:24
+// - undefined variable at app/Http/Controllers/TideController.php:26
+// - undefined variable at app/Http/Controllers/TideController.php:26
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TideControllerMarkCreate(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := php.Create[models.Tidemark](r, "tidemarks", db.Values{"label": cognate_go1, "noted_at": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	mark := cognate_go5
-	_ = mark
-	return php.JSONResponse(php.Object{{Key: "id", Value: mark.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // TideControllerMarkShow is PHP's `App\Http\Controllers\TideController@markShow` (app/Http/Controllers/TideController.php:12).
 //
 // Routes: `GET|HEAD api/v1/tidemarks/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
+// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:14
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TideControllerMarkShow(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Tidemark](), cognate_go1, cognate_go1, "App\\Models\\Tidemark")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // TideControllerMarkNoted is PHP's `App\Http\Controllers\TideController@markNoted` (app/Http/Controllers/TideController.php:17).
 //
 // Routes: `GET|HEAD api/v1/tidemarks/{id}/noted`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: read of a column the model leaves out).
+// - read of a column the model leaves out at app/Http/Controllers/TideController.php:19
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TideControllerMarkNoted(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Tidemark](), cognate_go1, cognate_go1, "App\\Models\\Tidemark")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2.NotedAt}}, 200)
+	return php.NotTranslated()
 }

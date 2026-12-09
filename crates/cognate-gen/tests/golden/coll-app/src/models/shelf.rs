@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{HasMany, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -14,9 +14,9 @@ pub struct Shelf {
     pub name: String,
     pub category: Option<String>,
     pub labels: Option<serde_json::Value>,
-    pub opens_at: Option<Timestamp>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub opens_at: Option<DbTime>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `books()`.
     #[has_many]

@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{HasMany, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -13,8 +13,8 @@ pub struct Edition {
     pub id: i64,
     pub title: String,
     pub active: bool,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `chapters()`.
     #[has_many]

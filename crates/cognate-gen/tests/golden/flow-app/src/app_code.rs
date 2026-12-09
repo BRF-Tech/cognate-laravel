@@ -37,7 +37,7 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
     if crate::php::in_array_strict(serde_json::json!(permit.state.clone()), serde_json::json!([("revoked".to_owned()), ("used".to_owned())]))? {
         return Err(crate::errors::Exception::app(&["App\\Exceptions\\DeskException", "RuntimeException", "Exception", "Throwable"], "The permit is closed.".to_owned(), vec![("reasonCode", serde_json::Value::from("permit_closed".to_owned())), ("httpStatus", serde_json::Value::from(422_i64))]));
     }
-    if permit.expires_at.clone().is_some() && crate::clock::is_past(crate::php::must_some(permit.expires_at.clone(), "isPast".to_owned())?) {
+    if crate::clock::at(permit.expires_at).is_some() && crate::clock::is_past(crate::php::must_some(crate::clock::at(permit.expires_at), "isPast".to_owned())?) {
         return Err(crate::errors::Exception::app(&["App\\Exceptions\\DeskException", "RuntimeException", "Exception", "Throwable"], "The permit has expired.".to_owned(), vec![("reasonCode", serde_json::Value::from("permit_expired".to_owned())), ("httpStatus", serde_json::Value::from(422_i64))]));
     }
     if i64::from(permit.uses) >= i64::from(permit.max_uses) {

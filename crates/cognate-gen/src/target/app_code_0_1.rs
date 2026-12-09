@@ -782,10 +782,10 @@ pub fn app_expr(e: &AppE) -> String {
                             format!("serde_json::json!({v}.{field})")
                         }
                         "time" => format!(
-                            "serde_json::json!(crate::clock::php_format({v}.{field}, \"Y-m-d H:i:s\"))"
+                            "serde_json::json!(crate::clock::php_format(crate::clock::at({v}.{field}), \"Y-m-d H:i:s\"))"
                         ),
                         "opt_time" => format!(
-                            "serde_json::json!({v}.{field}.map(|t| crate::clock::php_format(t, \"Y-m-d H:i:s\")))"
+                            "serde_json::json!(crate::clock::at({v}.{field}).map(|t| crate::clock::php_format(t, \"Y-m-d H:i:s\")))"
                         ),
                         "wall" => format!(
                             "serde_json::json!(crate::php::wall_text({v}.{field}))"
@@ -924,6 +924,7 @@ pub fn app_expr(e: &AppE) -> String {
             field,
             nullable,
             widen,
+            time,
         } => {
             let mut s = format!("{}.map(|m| m.{field})", expr(of));
             if *nullable {
@@ -931,6 +932,9 @@ pub fn app_expr(e: &AppE) -> String {
             }
             if *widen {
                 s.push_str(".map(i64::from)");
+            }
+            if *time {
+                s = format!("crate::clock::at({s})");
             }
             s
         }
@@ -940,8 +944,14 @@ pub fn app_expr(e: &AppE) -> String {
             widen,
             copy: _,
             nullable,
+            time,
         } => {
             let read = format!("crate::php::must({}, {})?.{field}", expr(of), lit(field));
+            let read = if *time {
+                format!("crate::clock::at({read})")
+            } else {
+                read
+            };
             match (*widen, *nullable) {
                 (true, true) => format!("{read}.map(i64::from)"),
                 (true, false) => format!("i64::from({read})"),

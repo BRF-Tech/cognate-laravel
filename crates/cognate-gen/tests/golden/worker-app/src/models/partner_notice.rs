@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{BelongsTo, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -16,10 +16,10 @@ pub struct PartnerNotice {
     pub try_no: i64,
     pub outcome: String,
     pub http_code: Option<i64>,
-    pub acknowledged_at: Option<Timestamp>,
-    pub retry_after: Option<Timestamp>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub acknowledged_at: Option<DbTime>,
+    pub retry_after: Option<DbTime>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `partner()`.
     #[belongs_to]

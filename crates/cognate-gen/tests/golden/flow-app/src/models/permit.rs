@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{BelongsTo, HasMany, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -19,10 +19,10 @@ pub struct Permit {
     #[default]
     pub max_uses: i32,
     pub holder_id: Option<i64>,
-    pub held_at: Option<Timestamp>,
-    pub expires_at: Option<Timestamp>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub held_at: Option<DbTime>,
+    pub expires_at: Option<DbTime>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `holder()`.
     #[belongs_to]

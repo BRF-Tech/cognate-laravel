@@ -24,35 +24,44 @@ pub async fn drift_show(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/kelpbeds/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn kelp_show(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Kelpbed::query().filter(Kelpbed::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Kelpbed", cognate_find_ids)) } })).into_response())
+/// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:31: `kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn kelp_show() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TideController@markCreate` (app/Http/Controllers/TideController.php:22).
 ///
 /// Routes: `POST api/v1/tidemarks`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a column the model doesn't map).
+/// - write of a column the model doesn't map at app/Http/Controllers/TideController.php:24: `Tidemark::noted_at`: the model leaves it out (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal)
+/// - undefined variable at app/Http/Controllers/TideController.php:26: `$mark`
+/// - undefined variable at app/Http/Controllers/TideController.php:26: `$mark`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn mark_create() -> laravel::Result<Response> {
-    let mark = laravel::model::create!(Tidemark { label: "made".to_owned(), noted_at: Some(crate::clock::db_time(crate::clock::now())), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (mark.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TideController@markShow` (app/Http/Controllers/TideController.php:12).
 ///
 /// Routes: `GET|HEAD api/v1/tidemarks/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn mark_show(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Tidemark::query().filter(Tidemark::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Tidemark", cognate_find_ids)) } })).into_response())
+/// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:14: `tidemarks.noted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal): PHP's JSON of the model can show it, and the generated model doesn't hold it
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn mark_show() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TideController@markNoted` (app/Http/Controllers/TideController.php:17).
 ///
 /// Routes: `GET|HEAD api/v1/tidemarks/{id}/noted`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn mark_noted(Params(id): Params<i64>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "v": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Tidemark::query().filter(Tidemark::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Tidemark", cognate_find_ids)) } }).noted_at.clone()) })).into_response())
+/// cognate: body not translated (not translated yet: read of a column the model leaves out).
+/// - read of a column the model leaves out at app/Http/Controllers/TideController.php:19: `tidemarks.noted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal)
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn mark_noted() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
