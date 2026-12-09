@@ -2536,39 +2536,48 @@ pub(crate) mod date_changes_tests {
         ("Europe/Berlin", "the same second in the app's zone, half a second later", "2026-01-02 03:04:05", "carbon", "2026-01-02T02:04:05.500000+00:00", "Europe/Berlin", false),
     ];
 
-    /// The text a row holds as the generated code reads it: its wall clock as a UTC time.
-    fn held(text: &str) -> Option<laravel::time::Timestamp> {
-        (!text.is_empty()).then(|| date_from_text(text.to_owned()).unwrap())
+    /// The text a row holds as the generated code reads it: the app zone's wall clock.
+    fn held(
+        text: &str,
+        tz: &laravel::time::tz::TimeZone,
+    ) -> Option<laravel::time::Timestamp> {
+        (!text.is_empty()).then(|| crate::clock::from_db_text_in(text, tz).unwrap().at())
     }
 
     /// [`time_changed_opt`] (and [`time_changed`] of two times) decides each row as PHP's change
-    /// check did, for the value as the generated code writes it (`crate::clock::db_time`) and
-    /// as it was given, with its fraction. A row of another app zone than UTC is skipped: there
-    /// the generated code writes a time's UTC wall clock, not PHP's.
+    /// check did, in the row's app zone, for the value as the generated code writes it
+    /// (`crate::clock::db_time`) and as it was given, with its fraction. A Carbon given in another
+    /// zone than the app's is skipped: no translated path makes one (PHP compares that Carbon's own
+    /// wall clock).
     #[test]
     fn the_change_check_of_a_date_is_phps() {
         let (mut checked, mut skipped) = (0, 0);
-        for &(zone, name, stored, kind, value, _, written) in DATE_CHANGES_CASES {
-            if zone != "UTC" {
+        for &(zone, name, stored, kind, value, given_zone, written) in DATE_CHANGES_CASES {
+            if kind == "carbon" && given_zone != zone {
                 skipped += 1;
                 continue;
             }
-            let was = held(stored);
+            let tz = laravel::time::tz::TimeZone::get(zone).unwrap();
+            let was = held(stored, &tz);
             let given = match kind {
                 "carbon" => Some(value.parse::<laravel::time::Timestamp>().unwrap()),
-                "text" => Some(date_from_text(value.to_owned()).unwrap()),
+                "text" => Some(date_from_text_in(value.to_owned(), &tz).unwrap()),
                 "null" => None,
                 _ => was,
             };
-            let writes = given.map(crate::clock::db_time);
-            assert_eq!(time_changed_opt(writes, was), written, "{name}");
-            assert_eq!(time_changed_opt(given, was), written, "{name}: with its fraction");
+            let writes = given.map(|at| crate::clock::db_time(at).at());
+            assert_eq!(time_changed_opt_in(writes, was, &tz), written, "{zone} {name}");
+            assert_eq!(
+                time_changed_opt_in(given, was, &tz),
+                written,
+                "{zone} {name}: with its fraction"
+            );
             if let (Some(given), Some(was)) = (given, was) {
-                assert_eq!(time_changed(given, was), written, "{name}");
+                assert_eq!(time_changed_in(given, was, &tz), written, "{zone} {name}");
             }
             checked += 1;
         }
-        assert_eq!((checked, skipped), (12, 3));
+        assert_eq!((checked, skipped), (14, 1));
     }
 }
 // ---------------------------------------------------------------------------------------------

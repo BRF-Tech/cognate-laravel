@@ -9,6 +9,8 @@ import "app/php"
 var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/boards/{tenant}", Domain: "", PHP: "GET|HEAD api/v1/boards/{tenant}"},
 	{Methods: []string{"POST"}, URI: "/api/v1/central/notes/{id}/seen", Domain: "", PHP: "POST api/v1/central/notes/{id}/seen"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/driftlogs/{id}", Domain: "", PHP: "GET|HEAD api/v1/driftlogs/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/kelpbeds/{id}", Domain: "", PHP: "GET|HEAD api/v1/kelpbeds/{id}"},
 	{Methods: []string{"POST"}, URI: "/api/v1/murals", Domain: "", PHP: "POST api/v1/murals"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/murals/{id}", Domain: "", PHP: "GET|HEAD api/v1/murals/{id}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/murals/{id}/layers", Domain: "", PHP: "GET|HEAD api/v1/murals/{id}/layers"},
@@ -33,4 +35,7 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"POST"}, URI: "/api/v1/sketches", Domain: "", PHP: "POST api/v1/sketches"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/sketches/{id}", Domain: "", PHP: "GET|HEAD api/v1/sketches/{id}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/sketches/{id}/layers", Domain: "", PHP: "GET|HEAD api/v1/sketches/{id}/layers"},
+	{Methods: []string{"POST"}, URI: "/api/v1/tidemarks", Domain: "", PHP: "POST api/v1/tidemarks"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/tidemarks/{id}", Domain: "", PHP: "GET|HEAD api/v1/tidemarks/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/tidemarks/{id}/noted", Domain: "", PHP: "GET|HEAD api/v1/tidemarks/{id}/noted"},
 }

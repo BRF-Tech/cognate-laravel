@@ -20,14 +20,14 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 7,
+      "tables": 10,
       "views": 0
     }
   },
   "summary": {
-    "units": 69,
+    "units": 82,
     "by_status": {
-      "generated": 45,
+      "generated": 58,
       "partial": 24
     },
     "by_kind": {
@@ -42,7 +42,7 @@
         "generated": 1
       },
       "handler": {
-        "generated": 16,
+        "generated": 21,
         "partial": 10
       },
       "job": {
@@ -55,11 +55,11 @@
         "partial": 1
       },
       "model": {
-        "generated": 6,
+        "generated": 9,
         "partial": 1
       },
       "route": {
-        "generated": 16,
+        "generated": 21,
         "partial": 10
       },
       "service": {
@@ -68,9 +68,9 @@
     }
   },
   "routes": {
-    "total": 26,
-    "registered": 26,
-    "complete": 16,
+    "total": 31,
+    "registered": 31,
+    "complete": 21,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1,
@@ -81,10 +81,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 32,
-    "methods_translated": 22,
-    "expressions_total": 434,
-    "expressions_translated": 356
+    "methods_total": 37,
+    "methods_translated": 27,
+    "expressions_total": 457,
+    "expressions_translated": 379
   },
   "units": [
     {
@@ -95,6 +95,28 @@
       "source": "app/Models/AccessKey.php",
       "details": {
         "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Driftlog",
+      "status": "generated",
+      "file": "src/models/driftlog.rs",
+      "source": "app/Models/Driftlog.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Kelpbed",
+      "status": "generated",
+      "file": "src/models/kelpbed.rs",
+      "source": "app/Models/Kelpbed.php",
+      "details": {
+        "fields": 5,
         "relations": 0
       }
     },
@@ -185,6 +207,17 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Tidemark",
+      "status": "generated",
+      "file": "src/models/tidemark.rs",
+      "source": "app/Models/Tidemark.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "partial",
@@ -196,7 +229,7 @@
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 3,
+        "tables": 6,
         "views": 0
       }
     },
@@ -230,6 +263,30 @@
         "body": "translated",
         "diff_key": "GET api/v1/boards/{tenant}",
         "php": "App\\Http\\Controllers\\NoteController@board"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/driftlogs/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:34",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/driftlogs/{id}",
+        "php": "App\\Http\\Controllers\\TideController@driftShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/kelpbeds/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:29",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/kelpbeds/{id}",
+        "php": "App\\Http\\Controllers\\TideController@kelpShow"
       }
     },
     {
@@ -397,6 +454,30 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/tidemarks/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/tidemarks/{id}",
+        "php": "App\\Http\\Controllers\\TideController@markShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/tidemarks/{id}/noted",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/tidemarks/{id}/noted",
+        "php": "App\\Http\\Controllers\\TideController@markNoted"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/central/notes/{id}/seen",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -545,6 +626,18 @@
         "body": "translated",
         "diff_key": "POST api/v1/sketches",
         "php": "App\\Http\\Controllers\\SketchController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/tidemarks",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:22",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/tidemarks",
+        "php": "App\\Http\\Controllers\\TideController@markCreate"
       }
     },
     {
@@ -1037,6 +1130,61 @@
       "details": {
         "expressions": 18,
         "expressions_translated": 18
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@driftShow",
+      "status": "generated",
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:34",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@kelpShow",
+      "status": "generated",
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:29",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@markCreate",
+      "status": "generated",
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:22",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@markNoted",
+      "status": "generated",
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:17",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@markShow",
+      "status": "generated",
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:12",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
       }
     },
     {

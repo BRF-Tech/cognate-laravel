@@ -32,3 +32,8 @@ Route::middleware(TenantFromAccessKey::class)->post('v1/sketches', [\App\Http\Co
 Route::middleware(TenantFromAccessKey::class)->get('v1/murals/{id}/layers', [\App\Http\Controllers\MuralController::class, 'layers']);
 Route::middleware(TenantFromAccessKey::class)->get('v1/murals/{id}', [\App\Http\Controllers\MuralController::class, 'show']);
 Route::middleware(TenantFromAccessKey::class)->post('v1/murals', [\App\Http\Controllers\MuralController::class, 'store']);
+Route::get('v1/tidemarks/{id}', [\App\Http\Controllers\TideController::class, 'markShow']);
+Route::get('v1/tidemarks/{id}/noted', [\App\Http\Controllers\TideController::class, 'markNoted']);
+Route::post('v1/tidemarks', [\App\Http\Controllers\TideController::class, 'markCreate']);
+Route::get('v1/kelpbeds/{id}', [\App\Http\Controllers\TideController::class, 'kelpShow']);
+Route::get('v1/driftlogs/{id}', [\App\Http\Controllers\TideController::class, 'driftShow']);

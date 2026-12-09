@@ -1,0 +1,5182 @@
+{
+    "format": "cognate.time-writes/1",
+    "about": "The time text Eloquent stores and reads back in an app zone, as the installed Laravel does it, on SQLite (which keeps the text it is given) and PostgreSQL (`timestamp(0) without time zone` columns and c_tz `timestamp(0) with time zone`, which parse it; the session zone UTC). `driver` = sqlite or pgsql; `zone` = the app zone (config app.timezone and date_default_timezone_set). `nows` = the clock frozen at `at` (a point in time, set in the app zone as now() is), then `op`: `create` (create() with a label: the timestamps), `update c_cast` (update([c_cast => now()]) on a row created at `created` in the same zone), `update c_plain` (the same on the column without a cast), `update c_tz` (the same on the timestampTz column) or `touch`; `stored` = the columns' text after the op, `read` = what a fresh model reads (a date as `Y-m-d\\TH:i:s.uP`, text as it is), `array` = toArray(). `creates` = `given` passed to create([column => given]): a Carbon (`carbon` = Carbon::parse(value)->setTimezone(zone)) or text; `stored`, `read_kind` (get_debug_type), `read`, `array` as above, or `thrown` (class and message, the message up to its connection details). `reads` = `text` inserted by the query builder (no cast) into c_cast, created_at and c_tz, then a fresh model read in the app zone: `stored`, `read_kind`, `read`, `array` per column, or `thrown`. `columns` = each column's cast. Written and checked by examples/medialibrary/php/tests/Feature/TimeWritesTest.php.",
+    "produced": {
+        "laravel_12": "12.76.0",
+        "laravel_13": "13.45.0"
+    },
+    "created": "2026-01-02T03:04:05.000000+00:00",
+    "columns": {
+        "c_cast": "datetime",
+        "c_plain": null,
+        "c_tz": "datetime",
+        "created_at": null,
+        "updated_at": null
+    },
+    "nows": [
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04 05:06:07",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-04 05:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-04T05:06:07.000000+00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 05:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 05:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 05:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04 05:06:07",
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T05:06:07.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T05:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04 06:06:07",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T06:06:07.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-04 06:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-04T06:06:07.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 06:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 06:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 06:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04 06:06:07",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T06:06:07.000000+01:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T05:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-07-04 07:06:07",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-07-04T07:06:07.000000+02:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-07-04T05:06:07.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-07-04 07:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": "2026-07-04T07:06:07.000000+02:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": "2026-07-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-07-04 07:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-07-04 07:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-07-04 07:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-07-04 07:06:07",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-07-04T07:06:07.000000+02:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-07-04T05:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04 08:06:07",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T08:06:07.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-04 08:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-04T08:06:07.000000+03:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 08:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 08:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 08:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04 08:06:07",
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T08:06:07.000000+03:00",
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T05:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-03 22:06:07",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-03T22:06:07.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T03:06:07.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-03 22:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-03T22:06:07.000000-05:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T03:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-03 22:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-03 22:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-03 22:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-03 22:06:07",
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-03T22:06:07.000000-05:00",
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T03:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25 02:30:00",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T02:30:00.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T01:30:00.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-10-25 02:30:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": "2026-10-25T02:30:00.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-10-25T01:30:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25 02:30:00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T02:30:00.000000+01:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T01:30:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25 02:30:00",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T02:30:00.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T01:30:00.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-10-25 02:30:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": "2026-10-25T02:30:00.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-10-25T01:30:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25 02:30:00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T02:30:00.000000+01:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T01:30:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29 01:59:59",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T01:59:59.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T00:59:59.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-29 01:59:59",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": "2026-03-29T01:59:59.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-03-29T00:59:59.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 01:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 01:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 01:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29 01:59:59",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T01:59:59.000000+01:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T00:59:59.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29 03:00:00",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T03:00:00.000000+02:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T01:00:00.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-29 03:00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": "2026-03-29T03:00:00.000000+02:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": "2026-03-29T01:00:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 03:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 03:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 03:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29 03:00:00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T03:00:00.000000+02:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T01:00:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31 23:59:59",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T23:59:59.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T23:59:59.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1969-12-31 23:59:59",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": "1969-12-31T23:59:59.000000+00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": "1969-12-31T23:59:59.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31 23:59:59",
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31 23:59:59",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T23:59:59.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T22:59:59.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1969-12-31 23:59:59",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": "1969-12-31T23:59:59.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": "1969-12-31T22:59:59.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31 23:59:59",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000+01:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T22:59:59.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1960-06-15 12:00:00",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1960-06-15T12:00:00.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1960-06-15T12:00:00.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1960-06-15 12:00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": "1960-06-15T12:00:00.000000+00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "1960-06-15T12:00:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "1960-06-15 12:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "1960-06-15 12:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "1960-06-15 12:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1960-06-15 12:00:00",
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1960-06-15T12:00:00.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1960-06-15T12:00:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04 05:06:07",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-04 05:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-04T05:06:07.000000+00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 05:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 05:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 05:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04 05:06:07+00",
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T05:06:07.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T05:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a regular time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "2026-03-04 05:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "2026-03-04T05:06:07.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04 06:06:07",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T06:06:07.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-04 06:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-04T06:06:07.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 06:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 06:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 06:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04 06:06:07+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T06:06:07.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T06:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "winter time",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-04 06:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-04T06:06:07.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-07-04 07:06:07",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-07-04T07:06:07.000000+02:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-07-04T05:06:07.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-07-04 07:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": "2026-07-04T07:06:07.000000+02:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": "2026-07-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-07-04 07:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-07-04 07:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-07-04 07:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-07-04 07:06:07+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-07-04T07:06:07.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-07-04T07:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "summer time",
+            "at": "2026-07-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-07-04 07:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-07-04T07:06:07.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-07-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04 08:06:07",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T08:06:07.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T05:06:07.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-04 08:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-04T08:06:07.000000+03:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T05:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 08:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 08:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-04 08:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04 08:06:07+00",
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T08:06:07.000000+00:00",
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-04T08:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Istanbul",
+            "label": "a fixed offset",
+            "at": "2026-03-04T05:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 06:04:05",
+                "updated_at": "2026-03-04 08:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T06:04:05.000000+03:00",
+                "updated_at": "2026-03-04T08:06:07.000000+03:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T05:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-03 22:06:07",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-03T22:06:07.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-04T03:06:07.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-03 22:06:07",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": "2026-03-03T22:06:07.000000-05:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": "2026-03-04T03:06:07.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-03 22:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-03 22:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-03 22:06:07",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-03 22:06:07+00",
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-03T22:06:07.000000+00:00",
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-03T22:06:07.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a negative offset on the day before UTC",
+            "at": "2026-03-04T03:06:07.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01 22:04:05",
+                "updated_at": "2026-03-03 22:06:07"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-01T22:04:05.000000-05:00",
+                "updated_at": "2026-03-03T22:06:07.000000-05:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-04T03:06:07.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25 02:30:00",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T02:30:00.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T01:30:00.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-10-25 02:30:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": "2026-10-25T02:30:00.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-10-25T01:30:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25 02:30:00+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T02:30:00.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T02:30:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first 02:30 of the autumn fold",
+            "at": "2026-10-25T00:30:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25 02:30:00",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T02:30:00.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-10-25T01:30:00.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-10-25 02:30:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": "2026-10-25T02:30:00.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-10-25T01:30:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-10-25 02:30:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25 02:30:00+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T02:30:00.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-10-25T02:30:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the second 02:30 of the autumn fold",
+            "at": "2026-10-25T01:30:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-10-25 02:30:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29 01:59:59",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T01:59:59.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T00:59:59.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-29 01:59:59",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": "2026-03-29T01:59:59.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-03-29T00:59:59.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 01:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 01:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 01:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29 01:59:59+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T01:59:59.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T01:59:59.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the last second before the spring gap",
+            "at": "2026-03-29T00:59:59.750000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 01:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T01:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T00:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29 03:00:00",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T03:00:00.000000+02:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-03-29T01:00:00.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-29 03:00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": "2026-03-29T03:00:00.000000+02:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": "2026-03-29T01:00:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 03:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 03:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "2026-03-29 03:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29 03:00:00+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T03:00:00.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "2026-03-29T03:00:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "the first second after the spring gap",
+            "at": "2026-03-29T01:00:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "2026-03-29 03:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "2026-03-29T03:00:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "2026-03-29T01:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31 23:59:59",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T23:59:59.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T23:59:59.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1969-12-31 23:59:59",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": "1969-12-31T23:59:59.000000+00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": "1969-12-31T23:59:59.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31 23:59:59+00",
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "half a second before 1970",
+            "at": "1969-12-31T23:59:59.500000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31 23:59:59",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T23:59:59.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1969-12-31T22:59:59.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1969-12-31 23:59:59",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": "1969-12-31T23:59:59.000000+01:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": "1969-12-31T22:59:59.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "1969-12-31 23:59:59",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31 23:59:59+00",
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000+00:00",
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1969-12-31T23:59:59.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "half a second before 1970 in the app zone",
+            "at": "1969-12-31T22:59:59.500000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 04:04:05",
+                "updated_at": "1969-12-31 23:59:59"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T04:04:05.000000+01:00",
+                "updated_at": "1969-12-31T23:59:59.000000+01:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1969-12-31T22:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "create",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1960-06-15 12:00:00",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1960-06-15T12:00:00.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "1960-06-15T12:00:00.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "update c_cast",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1960-06-15 12:00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": "1960-06-15T12:00:00.000000+00:00",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "1960-06-15T12:00:00.000000Z",
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "update c_plain",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": "1960-06-15 12:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": "1960-06-15 12:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": "1960-06-15 12:00:00",
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "update c_tz",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1960-06-15 12:00:00+00",
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1960-06-15T12:00:00.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": "1960-06-15T12:00:00.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "a fraction in 1960",
+            "at": "1960-06-15T12:00:00.250000+00:00",
+            "op": "touch",
+            "thrown": null,
+            "stored": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02 03:04:05",
+                "updated_at": "1960-06-15 12:00:00"
+            },
+            "read": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "updated_at": "1960-06-15T12:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": null,
+                "c_plain": null,
+                "c_tz": null,
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "updated_at": "1960-06-15T12:00:00.000000Z"
+            }
+        }
+    ],
+    "creates": [
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "half a second before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a microsecond before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a fraction in 1960",
+            "given": {
+                "kind": "carbon",
+                "value": "1960-06-15T12:00:00.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1960-06-15 12:00:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1960-06-15T12:00:00.000000+00:00",
+            "array": "1960-06-15T12:00:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a Carbon in the app zone",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a Carbon in UTC",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T02:04:05.000000+01:00",
+            "array": "2026-01-02T01:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a Carbon in Europe/Istanbul",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Istanbul"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 05:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T05:04:05.000000+01:00",
+            "array": "2026-01-02T04:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "half a second before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "string",
+            "read": "1969-12-31 23:59:59",
+            "array": "1969-12-31 23:59:59"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a microsecond before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "string",
+            "read": "1969-12-31 23:59:59",
+            "array": "1969-12-31 23:59:59"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a fraction in 1960",
+            "given": {
+                "kind": "carbon",
+                "value": "1960-06-15T12:00:00.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1960-06-15 12:00:00",
+            "read_kind": "string",
+            "read": "1960-06-15 12:00:00",
+            "array": "1960-06-15 12:00:00"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in the app zone",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in UTC",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 02:04:05",
+            "array": "2026-01-02 02:04:05"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in Europe/Istanbul",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Istanbul"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 05:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 05:04:05",
+            "array": "2026-01-02 05:04:05"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "half a second before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a microsecond before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a fraction in 1960",
+            "given": {
+                "kind": "carbon",
+                "value": "1960-06-15T12:00:00.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1960-06-15 12:00:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1960-06-15T12:00:00.000000+00:00",
+            "array": "1960-06-15T12:00:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a Carbon in the app zone",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a Carbon in UTC",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T02:04:05.000000+01:00",
+            "array": "2026-01-02T01:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a Carbon in Europe/Istanbul",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Istanbul"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 05:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T05:04:05.000000+01:00",
+            "array": "2026-01-02T04:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i:s with a fraction text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05.5"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05.5",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05.5",
+            "array": "2026-01-02 03:04:05.5"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 with a fraction and Z text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02T03:04:05.999999Z",
+            "read_kind": "string",
+            "read": "2026-01-02T03:04:05.999999Z",
+            "array": "2026-01-02T03:04:05.999999Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 with an offset text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05+05:00"
+            },
+            "thrown": null,
+            "stored": "2026-01-02T03:04:05+05:00",
+            "read_kind": "string",
+            "read": "2026-01-02T03:04:05+05:00",
+            "array": "2026-01-02T03:04:05+05:00"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 without a zone text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02T03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02T03:04:05",
+            "array": "2026-01-02T03:04:05"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04",
+            "array": "2026-01-02 03:04"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02",
+            "read_kind": "string",
+            "read": "2026-01-02",
+            "array": "2026-01-02"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "empty text text",
+            "given": {
+                "kind": "text",
+                "value": ""
+            },
+            "thrown": null,
+            "stored": "",
+            "read_kind": "string",
+            "read": "",
+            "array": ""
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "text that is no date text",
+            "given": {
+                "kind": "text",
+                "value": "not a date"
+            },
+            "thrown": null,
+            "stored": "not a date",
+            "read_kind": "string",
+            "read": "not a date",
+            "array": "not a date"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 with Z text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02T03:04:05.500000Z",
+            "read_kind": "string",
+            "read": "2026-01-02T03:04:05.500000Z",
+            "array": "2026-01-02T03:04:05.500000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the spring gap skips",
+            "given": {
+                "kind": "text",
+                "value": "2026-03-29 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-03-29 03:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-03-29T03:30:00.000000+02:00",
+            "array": "2026-03-29T01:30:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the autumn fold repeats",
+            "given": {
+                "kind": "text",
+                "value": "2026-10-25 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-10-25 02:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-10-25T02:30:00.000000+01:00",
+            "array": "2026-10-25T01:30:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the spring gap skips",
+            "given": {
+                "kind": "text",
+                "value": "2026-03-08 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-03-08 03:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-03-08T03:30:00.000000-04:00",
+            "array": "2026-03-08T07:30:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the autumn fold repeats",
+            "given": {
+                "kind": "text",
+                "value": "2026-11-01 01:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-11-01 01:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-11-01T01:30:00.000000-04:00",
+            "array": "2026-11-01T05:30:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a wall time the spring gap skips",
+            "given": {
+                "kind": "text",
+                "value": "2026-03-29 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-03-29 03:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-03-29T03:30:00.000000+02:00",
+            "array": "2026-03-29T01:30:00.000000Z"
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a wall time the autumn fold repeats",
+            "given": {
+                "kind": "text",
+                "value": "2026-10-25 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-10-25 02:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-10-25T02:30:00.000000+01:00",
+            "array": "2026-10-25T01:30:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "half a second before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a microsecond before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a fraction in 1960",
+            "given": {
+                "kind": "carbon",
+                "value": "1960-06-15T12:00:00.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1960-06-15 12:00:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1960-06-15T12:00:00.000000+00:00",
+            "array": "1960-06-15T12:00:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a Carbon in the app zone",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+01:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a Carbon in UTC",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T02:04:05.000000+01:00",
+            "array": "2026-01-02T01:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a Carbon in Europe/Istanbul",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Istanbul"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 05:04:05",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T05:04:05.000000+01:00",
+            "array": "2026-01-02T04:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "half a second before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "string",
+            "read": "1969-12-31 23:59:59",
+            "array": "1969-12-31 23:59:59"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a microsecond before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59",
+            "read_kind": "string",
+            "read": "1969-12-31 23:59:59",
+            "array": "1969-12-31 23:59:59"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a fraction in 1960",
+            "given": {
+                "kind": "carbon",
+                "value": "1960-06-15T12:00:00.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1960-06-15 12:00:00",
+            "read_kind": "string",
+            "read": "1960-06-15 12:00:00",
+            "array": "1960-06-15 12:00:00"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in the app zone",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in UTC",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 02:04:05",
+            "array": "2026-01-02 02:04:05"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "a Carbon in Europe/Istanbul",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Istanbul"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 05:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 05:04:05",
+            "array": "2026-01-02 05:04:05"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "half a second before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.500000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a microsecond before 1970",
+            "given": {
+                "kind": "carbon",
+                "value": "1969-12-31T23:59:59.999999+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1969-12-31 23:59:59+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1969-12-31T23:59:59.000000+00:00",
+            "array": "1969-12-31T23:59:59.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a fraction in 1960",
+            "given": {
+                "kind": "carbon",
+                "value": "1960-06-15T12:00:00.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "1960-06-15 12:00:00+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "1960-06-15T12:00:00.000000+00:00",
+            "array": "1960-06-15T12:00:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a Carbon in the app zone",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Berlin"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a Carbon in UTC",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "UTC"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 02:04:05+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T02:04:05.000000+00:00",
+            "array": "2026-01-02T02:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a Carbon in Europe/Istanbul",
+            "given": {
+                "kind": "carbon",
+                "value": "2026-01-02T02:04:05.250000+00:00",
+                "zone": "Europe/Istanbul"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 05:04:05+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T05:04:05.000000+00:00",
+            "array": "2026-01-02T05:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i:s with a fraction text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05.5"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:06",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:06",
+            "array": "2026-01-02 03:04:06"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 with a fraction and Z text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.999999Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:06",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:06",
+            "array": "2026-01-02 03:04:06"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 with an offset text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05+05:00"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 without a zone text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:05",
+            "array": "2026-01-02 03:04:05"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d H:i text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:00",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:00",
+            "array": "2026-01-02 03:04:00"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "Y-m-d text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 00:00:00",
+            "read_kind": "string",
+            "read": "2026-01-02 00:00:00",
+            "array": "2026-01-02 00:00:00"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "empty text text",
+            "given": {
+                "kind": "text",
+                "value": ""
+            },
+            "thrown": {
+                "class": "Illuminate\\Database\\QueryException",
+                "message": "SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type timestamp: \"\"\nCONTEXT:  unnamed portal parameter $1 = ''"
+            },
+            "stored": null,
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_plain",
+            "cast": null,
+            "label": "text that is no date text",
+            "given": {
+                "kind": "text",
+                "value": "not a date"
+            },
+            "thrown": {
+                "class": "Illuminate\\Database\\QueryException",
+                "message": "SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type timestamp: \"not a date\"\nCONTEXT:  unnamed portal parameter $1 = '...'"
+            },
+            "stored": null,
+            "read_kind": null,
+            "read": null,
+            "array": null
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_plain",
+            "cast": null,
+            "label": "ISO 8601 with Z text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02T03:04:05.500000Z"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:06",
+            "read_kind": "string",
+            "read": "2026-01-02 03:04:06",
+            "array": "2026-01-02 03:04:06"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the spring gap skips",
+            "given": {
+                "kind": "text",
+                "value": "2026-03-29 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-03-29 03:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-03-29T03:30:00.000000+02:00",
+            "array": "2026-03-29T01:30:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the autumn fold repeats",
+            "given": {
+                "kind": "text",
+                "value": "2026-10-25 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-10-25 02:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-10-25T02:30:00.000000+01:00",
+            "array": "2026-10-25T01:30:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the spring gap skips",
+            "given": {
+                "kind": "text",
+                "value": "2026-03-08 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-03-08 03:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-03-08T03:30:00.000000-04:00",
+            "array": "2026-03-08T07:30:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "column": "c_cast",
+            "cast": "datetime",
+            "label": "a wall time the autumn fold repeats",
+            "given": {
+                "kind": "text",
+                "value": "2026-11-01 01:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-11-01 01:30:00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-11-01T01:30:00.000000-04:00",
+            "array": "2026-11-01T05:30:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "Y-m-d H:i:s text",
+            "given": {
+                "kind": "text",
+                "value": "2026-01-02 03:04:05"
+            },
+            "thrown": null,
+            "stored": "2026-01-02 03:04:05+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-01-02T03:04:05.000000+00:00",
+            "array": "2026-01-02T03:04:05.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a wall time the spring gap skips",
+            "given": {
+                "kind": "text",
+                "value": "2026-03-29 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-03-29 03:30:00+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-03-29T03:30:00.000000+00:00",
+            "array": "2026-03-29T03:30:00.000000Z"
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "column": "c_tz",
+            "cast": "datetime",
+            "label": "a wall time the autumn fold repeats",
+            "given": {
+                "kind": "text",
+                "value": "2026-10-25 02:30:00"
+            },
+            "thrown": null,
+            "stored": "2026-10-25 02:30:00+00",
+            "read_kind": "Illuminate\\Support\\Carbon",
+            "read": "2026-10-25T02:30:00.000000+00:00",
+            "array": "2026-10-25T02:30:00.000000Z"
+        }
+    ],
+    "reads": [
+        {
+            "driver": "sqlite",
+            "zone": "UTC",
+            "label": "Y-m-d H:i:s before 1970",
+            "text": "1969-12-31 23:59:59",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1969-12-31 23:59:59",
+                "created_at": "1969-12-31 23:59:59",
+                "c_tz": "1969-12-31 23:59:59"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "1969-12-31T23:59:59.000000+00:00",
+                "created_at": "1969-12-31T23:59:59.000000+00:00",
+                "c_tz": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": "1969-12-31T23:59:59.000000Z",
+                "created_at": "1969-12-31T23:59:59.000000Z",
+                "c_tz": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "a wall time the spring gap skips",
+            "text": "2026-03-29 02:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-29 02:30:00",
+                "created_at": "2026-03-29 02:30:00",
+                "c_tz": "2026-03-29 02:30:00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-03-29T03:30:00.000000+02:00",
+                "created_at": "2026-03-29T03:30:00.000000+02:00",
+                "c_tz": "2026-03-29T03:30:00.000000+02:00"
+            },
+            "array": {
+                "c_cast": "2026-03-29T01:30:00.000000Z",
+                "created_at": "2026-03-29T01:30:00.000000Z",
+                "c_tz": "2026-03-29T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "a wall time the autumn fold repeats",
+            "text": "2026-10-25 02:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-10-25 02:30:00",
+                "created_at": "2026-10-25 02:30:00",
+                "c_tz": "2026-10-25 02:30:00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-10-25T02:30:00.000000+01:00",
+                "created_at": "2026-10-25T02:30:00.000000+01:00",
+                "c_tz": "2026-10-25T02:30:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-10-25T01:30:00.000000Z",
+                "created_at": "2026-10-25T01:30:00.000000Z",
+                "c_tz": "2026-10-25T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a wall time the spring gap skips",
+            "text": "2026-03-08 02:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-08 02:30:00",
+                "created_at": "2026-03-08 02:30:00",
+                "c_tz": "2026-03-08 02:30:00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-03-08T03:30:00.000000-04:00",
+                "created_at": "2026-03-08T03:30:00.000000-04:00",
+                "c_tz": "2026-03-08T03:30:00.000000-04:00"
+            },
+            "array": {
+                "c_cast": "2026-03-08T07:30:00.000000Z",
+                "created_at": "2026-03-08T07:30:00.000000Z",
+                "c_tz": "2026-03-08T07:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "America/New_York",
+            "label": "a wall time the autumn fold repeats",
+            "text": "2026-11-01 01:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-11-01 01:30:00",
+                "created_at": "2026-11-01 01:30:00",
+                "c_tz": "2026-11-01 01:30:00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-11-01T01:30:00.000000-04:00",
+                "created_at": "2026-11-01T01:30:00.000000-04:00",
+                "c_tz": "2026-11-01T01:30:00.000000-04:00"
+            },
+            "array": {
+                "c_cast": "2026-11-01T05:30:00.000000Z",
+                "created_at": "2026-11-01T05:30:00.000000Z",
+                "c_tz": "2026-11-01T05:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "Y-m-d H:i:s with a fraction",
+            "text": "2026-01-02 03:04:05.5",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02 03:04:05.5",
+                "created_at": "2026-01-02 03:04:05.5",
+                "c_tz": "2026-01-02 03:04:05.5"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T03:04:05.500000+01:00",
+                "created_at": "2026-01-02T03:04:05.500000+01:00",
+                "c_tz": "2026-01-02T03:04:05.500000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-01-02T02:04:05.500000Z",
+                "created_at": "2026-01-02T02:04:05.500000Z",
+                "c_tz": "2026-01-02T02:04:05.500000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "ISO 8601 with +00:00",
+            "text": "2026-01-02T03:04:05+00:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02T03:04:05+00:00",
+                "created_at": "2026-01-02T03:04:05+00:00",
+                "c_tz": "2026-01-02T03:04:05+00:00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T03:04:05.000000+00:00",
+                "created_at": "2026-01-02T03:04:05.000000+00:00",
+                "c_tz": "2026-01-02T03:04:05.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-01-02T03:04:05.000000Z",
+                "created_at": "2026-01-02T03:04:05.000000Z",
+                "c_tz": "2026-01-02T03:04:05.000000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "ISO 8601 with a fraction and +00:00",
+            "text": "2026-01-02T03:04:05.250000+00:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02T03:04:05.250000+00:00",
+                "created_at": "2026-01-02T03:04:05.250000+00:00",
+                "c_tz": "2026-01-02T03:04:05.250000+00:00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T03:04:05.250000+00:00",
+                "created_at": "2026-01-02T03:04:05.250000+00:00",
+                "c_tz": "2026-01-02T03:04:05.250000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-01-02T03:04:05.250000Z",
+                "created_at": "2026-01-02T03:04:05.250000Z",
+                "c_tz": "2026-01-02T03:04:05.250000Z"
+            }
+        },
+        {
+            "driver": "sqlite",
+            "zone": "Europe/Berlin",
+            "label": "Y-m-d",
+            "text": "2026-01-02",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02",
+                "created_at": "2026-01-02",
+                "c_tz": "2026-01-02"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T00:00:00.000000+01:00",
+                "created_at": "2026-01-02T00:00:00.000000+01:00",
+                "c_tz": "2026-01-02T00:00:00.000000+01:00"
+            },
+            "array": {
+                "c_cast": "2026-01-01T23:00:00.000000Z",
+                "created_at": "2026-01-01T23:00:00.000000Z",
+                "c_tz": "2026-01-01T23:00:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "UTC",
+            "label": "Y-m-d H:i:s before 1970",
+            "text": "1969-12-31 23:59:59",
+            "thrown": null,
+            "stored": {
+                "c_cast": "1969-12-31 23:59:59",
+                "created_at": "1969-12-31 23:59:59",
+                "c_tz": "1969-12-31 23:59:59+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "1969-12-31T23:59:59.000000+00:00",
+                "created_at": "1969-12-31T23:59:59.000000+00:00",
+                "c_tz": "1969-12-31T23:59:59.000000+00:00"
+            },
+            "array": {
+                "c_cast": "1969-12-31T23:59:59.000000Z",
+                "created_at": "1969-12-31T23:59:59.000000Z",
+                "c_tz": "1969-12-31T23:59:59.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "a wall time the spring gap skips",
+            "text": "2026-03-29 02:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-29 02:30:00",
+                "created_at": "2026-03-29 02:30:00",
+                "c_tz": "2026-03-29 02:30:00+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-03-29T03:30:00.000000+02:00",
+                "created_at": "2026-03-29T03:30:00.000000+02:00",
+                "c_tz": "2026-03-29T02:30:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-03-29T01:30:00.000000Z",
+                "created_at": "2026-03-29T01:30:00.000000Z",
+                "c_tz": "2026-03-29T02:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "a wall time the autumn fold repeats",
+            "text": "2026-10-25 02:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-10-25 02:30:00",
+                "created_at": "2026-10-25 02:30:00",
+                "c_tz": "2026-10-25 02:30:00+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-10-25T02:30:00.000000+01:00",
+                "created_at": "2026-10-25T02:30:00.000000+01:00",
+                "c_tz": "2026-10-25T02:30:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-10-25T01:30:00.000000Z",
+                "created_at": "2026-10-25T01:30:00.000000Z",
+                "c_tz": "2026-10-25T02:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a wall time the spring gap skips",
+            "text": "2026-03-08 02:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-03-08 02:30:00",
+                "created_at": "2026-03-08 02:30:00",
+                "c_tz": "2026-03-08 02:30:00+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-03-08T03:30:00.000000-04:00",
+                "created_at": "2026-03-08T03:30:00.000000-04:00",
+                "c_tz": "2026-03-08T02:30:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-03-08T07:30:00.000000Z",
+                "created_at": "2026-03-08T07:30:00.000000Z",
+                "c_tz": "2026-03-08T02:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "America/New_York",
+            "label": "a wall time the autumn fold repeats",
+            "text": "2026-11-01 01:30:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-11-01 01:30:00",
+                "created_at": "2026-11-01 01:30:00",
+                "c_tz": "2026-11-01 01:30:00+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-11-01T01:30:00.000000-04:00",
+                "created_at": "2026-11-01T01:30:00.000000-04:00",
+                "c_tz": "2026-11-01T01:30:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-11-01T05:30:00.000000Z",
+                "created_at": "2026-11-01T05:30:00.000000Z",
+                "c_tz": "2026-11-01T01:30:00.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "Y-m-d H:i:s with a fraction",
+            "text": "2026-01-02 03:04:05.5",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02 03:04:06",
+                "created_at": "2026-01-02 03:04:06",
+                "c_tz": "2026-01-02 03:04:06+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T03:04:06.000000+01:00",
+                "created_at": "2026-01-02T03:04:06.000000+01:00",
+                "c_tz": "2026-01-02T03:04:06.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-01-02T02:04:06.000000Z",
+                "created_at": "2026-01-02T02:04:06.000000Z",
+                "c_tz": "2026-01-02T03:04:06.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "ISO 8601 with +00:00",
+            "text": "2026-01-02T03:04:05+00:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02 03:04:05",
+                "created_at": "2026-01-02 03:04:05",
+                "c_tz": "2026-01-02 03:04:05+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T03:04:05.000000+01:00",
+                "created_at": "2026-01-02T03:04:05.000000+01:00",
+                "c_tz": "2026-01-02T03:04:05.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-01-02T02:04:05.000000Z",
+                "created_at": "2026-01-02T02:04:05.000000Z",
+                "c_tz": "2026-01-02T03:04:05.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "ISO 8601 with a fraction and +00:00",
+            "text": "2026-01-02T03:04:05.250000+00:00",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02 03:04:05",
+                "created_at": "2026-01-02 03:04:05",
+                "c_tz": "2026-01-02 03:04:05+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T03:04:05.000000+01:00",
+                "created_at": "2026-01-02T03:04:05.000000+01:00",
+                "c_tz": "2026-01-02T03:04:05.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-01-02T02:04:05.000000Z",
+                "created_at": "2026-01-02T02:04:05.000000Z",
+                "c_tz": "2026-01-02T03:04:05.000000Z"
+            }
+        },
+        {
+            "driver": "pgsql",
+            "zone": "Europe/Berlin",
+            "label": "Y-m-d",
+            "text": "2026-01-02",
+            "thrown": null,
+            "stored": {
+                "c_cast": "2026-01-02 00:00:00",
+                "created_at": "2026-01-02 00:00:00",
+                "c_tz": "2026-01-02 00:00:00+00"
+            },
+            "read_kind": {
+                "c_cast": "Illuminate\\Support\\Carbon",
+                "created_at": "Illuminate\\Support\\Carbon",
+                "c_tz": "Illuminate\\Support\\Carbon"
+            },
+            "read": {
+                "c_cast": "2026-01-02T00:00:00.000000+01:00",
+                "created_at": "2026-01-02T00:00:00.000000+01:00",
+                "c_tz": "2026-01-02T00:00:00.000000+00:00"
+            },
+            "array": {
+                "c_cast": "2026-01-01T23:00:00.000000Z",
+                "created_at": "2026-01-01T23:00:00.000000Z",
+                "c_tz": "2026-01-02T00:00:00.000000Z"
+            }
+        }
+    ]
+}

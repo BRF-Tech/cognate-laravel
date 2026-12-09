@@ -405,6 +405,96 @@ mod tests {
         assert_eq!(db_time(at).subsec_nanosecond(), 0);
     }
 
+    /// php/tests/fixtures/time-writes.json, which PHP wrote (the example app's `TimeWritesTest`, Laravel 13
+    /// written and 12 checked, SQLite and PostgreSQL): (driver, the app's zone, how the value reaches the
+    /// column (`now`: a point in time written, a Carbon in the app's zone; `text`: text written to a
+    /// `datetime`-cast attribute; `read`: text the column held), case, the value, the text the column
+    /// holds after the write, the attribute in `toArray()`).
+    const TIME_WRITES: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
+        ("sqlite", "UTC", "now", "a regular time", "2026-03-04T05:06:07.250000+00:00", "2026-03-04 05:06:07", "2026-03-04T05:06:07.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "winter time", "2026-03-04T05:06:07.250000+00:00", "2026-03-04 06:06:07", "2026-03-04T05:06:07.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "summer time", "2026-07-04T05:06:07.250000+00:00", "2026-07-04 07:06:07", "2026-07-04T05:06:07.000000Z"),
+        ("sqlite", "Europe/Istanbul", "now", "a fixed offset", "2026-03-04T05:06:07.250000+00:00", "2026-03-04 08:06:07", "2026-03-04T05:06:07.000000Z"),
+        ("sqlite", "America/New_York", "now", "a negative offset on the day before UTC", "2026-03-04T03:06:07.250000+00:00", "2026-03-03 22:06:07", "2026-03-04T03:06:07.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "the first 02:30 of the autumn fold", "2026-10-25T00:30:00.250000+00:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "the second 02:30 of the autumn fold", "2026-10-25T01:30:00.250000+00:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "the last second before the spring gap", "2026-03-29T00:59:59.750000+00:00", "2026-03-29 01:59:59", "2026-03-29T00:59:59.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "the first second after the spring gap", "2026-03-29T01:00:00.250000+00:00", "2026-03-29 03:00:00", "2026-03-29T01:00:00.000000Z"),
+        ("sqlite", "UTC", "now", "half a second before 1970", "1969-12-31T23:59:59.500000+00:00", "1969-12-31 23:59:59", "1969-12-31T23:59:59.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "half a second before 1970 in the app zone", "1969-12-31T22:59:59.500000+00:00", "1969-12-31 23:59:59", "1969-12-31T22:59:59.000000Z"),
+        ("sqlite", "UTC", "now", "a fraction in 1960", "1960-06-15T12:00:00.250000+00:00", "1960-06-15 12:00:00", "1960-06-15T12:00:00.000000Z"),
+        ("pgsql", "UTC", "now", "a regular time", "2026-03-04T05:06:07.250000+00:00", "2026-03-04 05:06:07", "2026-03-04T05:06:07.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "winter time", "2026-03-04T05:06:07.250000+00:00", "2026-03-04 06:06:07", "2026-03-04T05:06:07.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "summer time", "2026-07-04T05:06:07.250000+00:00", "2026-07-04 07:06:07", "2026-07-04T05:06:07.000000Z"),
+        ("pgsql", "Europe/Istanbul", "now", "a fixed offset", "2026-03-04T05:06:07.250000+00:00", "2026-03-04 08:06:07", "2026-03-04T05:06:07.000000Z"),
+        ("pgsql", "America/New_York", "now", "a negative offset on the day before UTC", "2026-03-04T03:06:07.250000+00:00", "2026-03-03 22:06:07", "2026-03-04T03:06:07.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "the first 02:30 of the autumn fold", "2026-10-25T00:30:00.250000+00:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "the second 02:30 of the autumn fold", "2026-10-25T01:30:00.250000+00:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "the last second before the spring gap", "2026-03-29T00:59:59.750000+00:00", "2026-03-29 01:59:59", "2026-03-29T00:59:59.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "the first second after the spring gap", "2026-03-29T01:00:00.250000+00:00", "2026-03-29 03:00:00", "2026-03-29T01:00:00.000000Z"),
+        ("pgsql", "UTC", "now", "half a second before 1970", "1969-12-31T23:59:59.500000+00:00", "1969-12-31 23:59:59", "1969-12-31T23:59:59.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "half a second before 1970 in the app zone", "1969-12-31T22:59:59.500000+00:00", "1969-12-31 23:59:59", "1969-12-31T22:59:59.000000Z"),
+        ("pgsql", "UTC", "now", "a fraction in 1960", "1960-06-15T12:00:00.250000+00:00", "1960-06-15 12:00:00", "1960-06-15T12:00:00.000000Z"),
+        ("sqlite", "UTC", "now", "a microsecond before 1970", "1969-12-31T23:59:59.999999+00:00", "1969-12-31 23:59:59", "1969-12-31T23:59:59.000000Z"),
+        ("sqlite", "Europe/Berlin", "now", "a Carbon in the app zone", "2026-01-02T02:04:05.250000+00:00", "2026-01-02 03:04:05", "2026-01-02T02:04:05.000000Z"),
+        ("sqlite", "Europe/Berlin", "text", "a wall time the spring gap skips", "2026-03-29 02:30:00", "2026-03-29 03:30:00", "2026-03-29T01:30:00.000000Z"),
+        ("sqlite", "Europe/Berlin", "text", "a wall time the autumn fold repeats", "2026-10-25 02:30:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("sqlite", "America/New_York", "text", "a wall time the spring gap skips", "2026-03-08 02:30:00", "2026-03-08 03:30:00", "2026-03-08T07:30:00.000000Z"),
+        ("sqlite", "America/New_York", "text", "a wall time the autumn fold repeats", "2026-11-01 01:30:00", "2026-11-01 01:30:00", "2026-11-01T05:30:00.000000Z"),
+        ("pgsql", "UTC", "now", "a microsecond before 1970", "1969-12-31T23:59:59.999999+00:00", "1969-12-31 23:59:59", "1969-12-31T23:59:59.000000Z"),
+        ("pgsql", "Europe/Berlin", "now", "a Carbon in the app zone", "2026-01-02T02:04:05.250000+00:00", "2026-01-02 03:04:05", "2026-01-02T02:04:05.000000Z"),
+        ("pgsql", "Europe/Berlin", "text", "a wall time the spring gap skips", "2026-03-29 02:30:00", "2026-03-29 03:30:00", "2026-03-29T01:30:00.000000Z"),
+        ("pgsql", "Europe/Berlin", "text", "a wall time the autumn fold repeats", "2026-10-25 02:30:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("pgsql", "America/New_York", "text", "a wall time the spring gap skips", "2026-03-08 02:30:00", "2026-03-08 03:30:00", "2026-03-08T07:30:00.000000Z"),
+        ("pgsql", "America/New_York", "text", "a wall time the autumn fold repeats", "2026-11-01 01:30:00", "2026-11-01 01:30:00", "2026-11-01T05:30:00.000000Z"),
+        ("sqlite", "UTC", "read", "Y-m-d H:i:s before 1970", "1969-12-31 23:59:59", "1969-12-31 23:59:59", "1969-12-31T23:59:59.000000Z"),
+        ("sqlite", "Europe/Berlin", "read", "a wall time the spring gap skips", "2026-03-29 02:30:00", "2026-03-29 02:30:00", "2026-03-29T01:30:00.000000Z"),
+        ("sqlite", "Europe/Berlin", "read", "a wall time the autumn fold repeats", "2026-10-25 02:30:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("sqlite", "America/New_York", "read", "a wall time the spring gap skips", "2026-03-08 02:30:00", "2026-03-08 02:30:00", "2026-03-08T07:30:00.000000Z"),
+        ("sqlite", "America/New_York", "read", "a wall time the autumn fold repeats", "2026-11-01 01:30:00", "2026-11-01 01:30:00", "2026-11-01T05:30:00.000000Z"),
+        ("sqlite", "Europe/Berlin", "read", "Y-m-d H:i:s with a fraction", "2026-01-02 03:04:05.5", "2026-01-02 03:04:05.5", "2026-01-02T02:04:05.500000Z"),
+        ("sqlite", "Europe/Berlin", "read", "ISO 8601 with +00:00", "2026-01-02T03:04:05+00:00", "2026-01-02T03:04:05+00:00", "2026-01-02T03:04:05.000000Z"),
+        ("sqlite", "Europe/Berlin", "read", "ISO 8601 with a fraction and +00:00", "2026-01-02T03:04:05.250000+00:00", "2026-01-02T03:04:05.250000+00:00", "2026-01-02T03:04:05.250000Z"),
+        ("sqlite", "Europe/Berlin", "read", "Y-m-d", "2026-01-02", "2026-01-02", "2026-01-01T23:00:00.000000Z"),
+        ("pgsql", "UTC", "read", "Y-m-d H:i:s before 1970", "1969-12-31 23:59:59", "1969-12-31 23:59:59", "1969-12-31T23:59:59.000000Z"),
+        ("pgsql", "Europe/Berlin", "read", "a wall time the spring gap skips", "2026-03-29 02:30:00", "2026-03-29 02:30:00", "2026-03-29T01:30:00.000000Z"),
+        ("pgsql", "Europe/Berlin", "read", "a wall time the autumn fold repeats", "2026-10-25 02:30:00", "2026-10-25 02:30:00", "2026-10-25T01:30:00.000000Z"),
+        ("pgsql", "America/New_York", "read", "a wall time the spring gap skips", "2026-03-08 02:30:00", "2026-03-08 02:30:00", "2026-03-08T07:30:00.000000Z"),
+        ("pgsql", "America/New_York", "read", "a wall time the autumn fold repeats", "2026-11-01 01:30:00", "2026-11-01 01:30:00", "2026-11-01T05:30:00.000000Z"),
+        ("pgsql", "Europe/Berlin", "read", "Y-m-d H:i:s with a fraction", "2026-01-02 03:04:05.5", "2026-01-02 03:04:06", "2026-01-02T02:04:06.000000Z"),
+        ("pgsql", "Europe/Berlin", "read", "ISO 8601 with +00:00", "2026-01-02T03:04:05+00:00", "2026-01-02 03:04:05", "2026-01-02T02:04:05.000000Z"),
+        ("pgsql", "Europe/Berlin", "read", "ISO 8601 with a fraction and +00:00", "2026-01-02T03:04:05.250000+00:00", "2026-01-02 03:04:05", "2026-01-02T02:04:05.000000Z"),
+        ("pgsql", "Europe/Berlin", "read", "Y-m-d", "2026-01-02", "2026-01-02 00:00:00", "2026-01-01T23:00:00.000000Z"),
+    ];
+
+    /// A time column holds what PHP writes (the app zone's wall clock, floored to the second, in the
+    /// `Y-m-d H:i:s` the bind sends), and what a column holds reads back as PHP reads it (an offset kept,
+    /// a wall clock in the app's zone: forward over a DST gap, PHP's offset in a fold).
+    #[test]
+    fn time_columns_hold_and_read_what_php_writes() {
+        let mut checked = 0;
+        for &(driver, zone, kind, name, input, stored, array) in TIME_WRITES {
+            let tz = TimeZone::get(zone).unwrap();
+            let case = format!("{driver} {zone} {kind}: {name}");
+            match kind {
+                "now" => {
+                    let at = parse(input).unwrap();
+                    assert_eq!(db_text_in(db_time(at), &tz), stored, "{case}");
+                }
+                "text" => {
+                    let at = crate::php::date_from_text_in(input.to_owned(), &tz).unwrap();
+                    assert_eq!(db_text_in(db_time(at), &tz), stored, "{case}");
+                }
+                _ if driver == "sqlite" => assert_eq!(input, stored, "{case}"),
+                _ => {}
+            }
+            let read = from_db_text_in(stored, &tz).unwrap();
+            assert_eq!(crate::php::time_json(read.at()).as_str(), Some(array), "{case}");
+            checked += 1;
+        }
+        assert_eq!(checked, 54);
+    }
+
     /// Carbon's arithmetic against PHP 8.4.28 with nesbot/carbon 3.13.2 (a sample of 390 and 120
     /// cases PHP printed: month ends, a leap day, DST gaps and folds in New York, Istanbul's
     /// last DST year): times in microseconds since the epoch, floats as their bits.

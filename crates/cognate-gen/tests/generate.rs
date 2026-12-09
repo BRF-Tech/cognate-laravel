@@ -1290,7 +1290,8 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // A guard prefix is never a complete route: the differential test judges only its error
     // paths, and the success path answers 501. The other four note routes are complete, so is
     // each route of the security-cast controller (`SafeController`) whose body is translated in
-    // full, and so are the six of the JSON columns whose cast model:show doesn't report.
+    // full, and so are the six of the JSON columns whose cast model:show doesn't report, and the
+    // one JSON of a model whose left-out column PHP's JSON leaves out too (`TideController`).
     let safe = generated
         .report
         .units
@@ -1300,7 +1301,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
                 && u.status == cognate_gen::report::Status::Generated
         })
         .count();
-    assert_eq!(generated.report.routes.complete, 4 + safe + 6);
+    assert_eq!(generated.report.routes.complete, 4 + safe + 6 + 1);
 }
 
 /// v0.11: a middleware that reads the tenant after `$next` (the handler started it, stancl keeps
@@ -4189,4 +4190,326 @@ fn the_rust_runtimes_date_changes_table_is_the_shared_one() {
         rows, shared,
         "copy php/tests/fixtures/date-changes.json into php.rs"
     );
+}
+
+/// php/tests/fixtures/time-writes.json as the Rust runtime's table writes it (src/clock.rs's
+/// `TIME_WRITES`): (driver, the app's zone, how the value reaches the column, case, the value, the
+/// text the column holds, the attribute in `toArray()`). A point in time written is a `now` row:
+/// `create()`'s `created_at`, `touch()`'s `updated_at`, `update()` of the `datetime`-cast column,
+/// and a Carbon in the app's zone given to `create()`; text given to `create()` for that column is
+/// a `text` row; text the column held is a `read` row. A Carbon in another zone (no translated path
+/// makes one), the uncast and `timestamp with time zone` columns and the rows PHP threw on are left
+/// out; a row equal to one already taken is dropped.
+fn time_writes_rows(path: PathBuf) -> Vec<String> {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let s = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
+    let mut rows: Vec<[String; 7]> = Vec::new();
+    let mut add = |row: [String; 7]| {
+        if !rows.contains(&row) {
+            rows.push(row);
+        }
+    };
+    for c in t["nows"].as_array().unwrap() {
+        let column = match c["op"].as_str().unwrap() {
+            "create" => "created_at",
+            "touch" => "updated_at",
+            "update c_cast" => "c_cast",
+            _ => continue,
+        };
+        if !c["thrown"].is_null() {
+            continue;
+        }
+        add([
+            s(&c["driver"]),
+            s(&c["zone"]),
+            "now".to_owned(),
+            s(&c["label"]),
+            s(&c["at"]),
+            s(&c["stored"][column]),
+            s(&c["array"][column]),
+        ]);
+    }
+    for c in t["creates"].as_array().unwrap() {
+        if !c["thrown"].is_null() || c["column"] != "c_cast" {
+            continue;
+        }
+        let g = &c["given"];
+        let kind = match g["kind"].as_str().unwrap() {
+            "carbon" if g["zone"] == c["zone"] => "now",
+            "text" => "text",
+            _ => continue,
+        };
+        add([
+            s(&c["driver"]),
+            s(&c["zone"]),
+            kind.to_owned(),
+            s(&c["label"]),
+            s(&g["value"]),
+            s(&c["stored"]),
+            s(&c["array"]),
+        ]);
+    }
+    for c in t["reads"].as_array().unwrap() {
+        if !c["thrown"].is_null() {
+            continue;
+        }
+        assert_eq!(c["stored"]["c_cast"], c["stored"]["created_at"], "{c}");
+        assert_eq!(c["array"]["c_cast"], c["array"]["created_at"], "{c}");
+        add([
+            s(&c["driver"]),
+            s(&c["zone"]),
+            "read".to_owned(),
+            s(&c["label"]),
+            s(&c["text"]),
+            s(&c["stored"]["c_cast"]),
+            s(&c["array"]["c_cast"]),
+        ]);
+    }
+    rows.iter()
+        .map(|row| {
+            let items: Vec<String> = row.iter().map(|x| table_literal(x)).collect();
+            format!("        ({}),", items.join(", "))
+        })
+        .collect()
+}
+
+/// The Rust runtime's time-column table (src/clock.rs's `TIME_WRITES`) is the shared one PHP
+/// wrote (php/tests/fixtures/time-writes.json).
+#[test]
+fn the_rust_runtimes_time_writes_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
+    let from = "    const TIME_WRITES: &[(&str, &str, &str, &str, &str, &str, &str)] = &[\n";
+    let start = template.find(from).expect("TIME_WRITES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+        .lines()
+        .collect();
+    let shared = time_writes_rows(root().join("../../php/tests/fixtures/time-writes.json"));
+    assert_eq!(rows.len(), 54);
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/time-writes.json into clock.rs"
+    );
+}
+
+/// The call's text after `open` up to its closing parenthesis.
+fn call_text(text: &str, open: usize) -> &str {
+    let mut depth = 1;
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &text[open..open + i];
+                }
+            }
+            _ => {}
+        }
+    }
+    &text[open..]
+}
+
+/// Every `.rs` file under `dir`, recursively.
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
+            rust_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// Every Rust golden: a model's `created_at` and `updated_at` are raw identifiers of the app's
+/// column time (`pub r#created_at: Option<DbTime>`). laravel-rust's `#[model]` derive stamps a field
+/// it recognises by that name from its own clock, as a `Timestamp` (the UTC instant, its own bind
+/// bytes); it compares the identifier's text, so the raw form keeps it out
+/// (tests/stamp_guard.rs pins that the plain form doesn't build). The generated code then sets the
+/// stamps itself on every write of such a model: `create!` both, `update!` and `update_values`
+/// `updated_at` (an `update_values` of a computed value right after an `update!` that set it).
+#[test]
+fn every_write_of_a_stamped_model_sets_its_stamps() {
+    let golden = root().join("tests/golden");
+    let mut bad: Vec<String> = Vec::new();
+    let (mut writes, mut stamped_models) = (0, 0);
+    let mut apps: Vec<PathBuf> = std::fs::read_dir(&golden)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.join("src/models").is_dir())
+        .collect();
+    apps.sort();
+    for app in &apps {
+        let mut stamped: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        let mut files = Vec::new();
+        rust_files(&app.join("src"), &mut files);
+        files.sort();
+        for path in files
+            .iter()
+            .filter(|p| p.starts_with(app.join("src/models")))
+        {
+            let text = std::fs::read_to_string(path).unwrap();
+            let mut rest = text.as_str();
+            while let Some(at) = rest.find("pub struct ") {
+                let after = &rest[at + "pub struct ".len()..];
+                let name = after.split([' ', '{', '<']).next().unwrap().to_owned();
+                let body = &after[..after.find("\n}").unwrap_or(after.len())];
+                let mut stamps = Vec::new();
+                for stamp in ["created_at", "updated_at"] {
+                    if body.contains(&format!("    pub {stamp}:")) {
+                        bad.push(format!(
+                            "{}: `{name}` declares `{stamp}` without `r#`",
+                            path.display()
+                        ));
+                        stamps.push(stamp);
+                    } else if let Some(i) = body.find(&format!("    pub r#{stamp}: ")) {
+                        let ty = body[i..].lines().next().unwrap();
+                        if !ty.ends_with(": Option<DbTime>,") && !ty.ends_with(": DbTime,") {
+                            bad.push(format!("{}: `{name}`: {}", path.display(), ty.trim()));
+                        }
+                        stamps.push(stamp);
+                    }
+                }
+                if !stamps.is_empty() {
+                    stamped_models += 1;
+                    stamped.insert(name, stamps);
+                }
+                rest = &after[body.len()..];
+            }
+        }
+        for path in &files {
+            let text = std::fs::read_to_string(path).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            for (kind, marker) in [
+                ("create", "laravel::model::create!("),
+                ("update", "laravel::model::update!("),
+                ("values", ".update_values("),
+            ] {
+                let mut from = 0;
+                while let Some(at) = text[from..].find(marker) {
+                    let at = from + at;
+                    from = at + marker.len();
+                    let call = call_text(&text, from);
+                    let line = text[..at].matches('\n').count();
+                    let model = match kind {
+                        "create" => call.trim_start().split([' ', '{']).next().unwrap(),
+                        "update" => call.trim_start().split("::").next().unwrap(),
+                        _ => {
+                            let head = &lines[line][..lines[line].find(marker).unwrap()];
+                            let query = head.rfind("::query()").map_or("", |i| &head[..i]);
+                            query
+                                .rsplit(|c: char| !(c.is_alphanumeric() || c == '_'))
+                                .next()
+                                .unwrap()
+                        }
+                    };
+                    let Some(stamps) = stamped.get(model) else {
+                        continue;
+                    };
+                    writes += 1;
+                    let need: Vec<&str> = if kind == "create" {
+                        stamps.clone()
+                    } else {
+                        stamps
+                            .iter()
+                            .copied()
+                            .filter(|s| *s == "updated_at")
+                            .collect()
+                    };
+                    for stamp in need {
+                        let set = match kind {
+                            "values" => call.contains(&format!("{model}::{stamp}.name()")),
+                            _ => call.contains(&format!("{stamp}:")),
+                        };
+                        let stamped_before = kind == "values"
+                            && line > 0
+                            && lines[line - 1]
+                                .contains(&format!("laravel::model::update!({model}::"))
+                            && lines[line - 1].contains(&format!("{stamp}:"));
+                        if !set && !stamped_before {
+                            bad.push(format!(
+                                "{}:{} {kind} of `{model}` without `{stamp}`",
+                                path.display(),
+                                line + 1
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        stamped_models > 0 && writes > 0,
+        "{stamped_models} {writes}"
+    );
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+/// tenant-app's `TideController`: central models with a PostgreSQL `timestamp(0) with time zone`
+/// column a migration adds with `DB::statement` (the type is the migrated database's, schema.json),
+/// in an app whose zone comes from the environment, so the models leave the column out. (method,
+/// `exact` or `501`, the words its report gives): `Tidemark` as JSON (PHP renders `noted_at`), a
+/// read and a write of `noted_at`; `Kelpbed` as JSON (`sealed_at` is in `$hidden`, but the model's
+/// own method calls `makeVisible()`); `Driftlog` as JSON (`sealed_at` is in `$hidden` and nothing
+/// makes it visible: PHP's JSON hasn't got it either).
+const TIDE_PATHS: &[(&str, &str, &[&str])] = &[
+    (
+        "markShow",
+        "501",
+        &[
+            "`tidemarks.noted_at`",
+            "`timestamp(0) with time zone`",
+            "not a fixed UTC literal",
+        ],
+    ),
+    ("markNoted", "501", &["noted_at"]),
+    ("markCreate", "501", &["noted_at"]),
+    ("kelpShow", "501", &["`kelpbeds.sealed_at`", "makeVisible"]),
+    ("driftShow", "exact", &[]),
+];
+
+/// A model's JSON whose table has a column the model leaves out (a type the generator doesn't map,
+/// a `timestamp with time zone` column outside a fixed-UTC app, a user-defined type, a column
+/// missing from the schema) answers 501 naming the column, the table and why, unless PHP's JSON
+/// leaves it out too (`$hidden`, `$visible`) and nothing can change that at run time; a read or a
+/// write of such a column answers 501 as before.
+#[test]
+fn a_model_with_a_left_out_column_is_never_serialized_without_it() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(method, want, words) in TIDE_PATHS {
+        let id = format!("handler:App\\Http\\Controllers\\TideController@{method}");
+        let unit = units
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let gaps: Vec<&serde_json::Value> = unit["gaps"].as_array().into_iter().flatten().collect();
+        let text = gaps
+            .iter()
+            .map(|g| format!("{} {}", g["construct"], g["evidence"]))
+            .collect::<Vec<_>>()
+            .join("\n");
+        match want {
+            "exact" if !gaps.is_empty() => bad.push(format!("{method}: gaps {text}")),
+            "501" if gaps.is_empty() => bad.push(format!("{method}: translated")),
+            "501" => {
+                for w in words {
+                    if !text.contains(w) {
+                        bad.push(format!("{method}: no {w:?} in {text}"));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

@@ -7,6 +7,7 @@ pub mod mural_controller;
 pub mod note_controller;
 pub mod safe_controller;
 pub mod sketch_controller;
+pub mod tide_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]

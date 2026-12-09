@@ -4,17 +4,23 @@
 //! The app's models, one file each.
 
 mod access_key;
+mod driftlog;
+mod kelpbed;
 mod key_index;
 mod mural;
 mod note;
 mod safe;
 mod sketch;
 mod tenant;
+mod tidemark;
 
 pub use access_key::AccessKey;
+pub use driftlog::Driftlog;
+pub use kelpbed::Kelpbed;
 pub use key_index::KeyIndex;
 pub use mural::Mural;
 pub use note::Note;
 pub use safe::Safe;
 pub use sketch::Sketch;
 pub use tenant::Tenant;
+pub use tidemark::Tidemark;
