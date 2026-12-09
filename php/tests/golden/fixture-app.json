@@ -9,17 +9,17 @@
     },
     "types": {
         "summary": {
-            "functions": 30,
+            "functions": 31,
             "params": 18,
             "params_mixed": 6,
-            "returns": 28,
+            "returns": 29,
             "returns_mixed": 6,
-            "properties": 13,
+            "properties": 16,
             "properties_mixed": 3,
-            "methods": 29,
+            "methods": 30,
             "free_functions": 1,
-            "files": 11,
-            "models": 4,
+            "files": 14,
+            "models": 9,
             "model_properties": 10,
             "model_properties_mixed": 0,
             "model_properties_unknown": 0
@@ -66,6 +66,16 @@
                 "properties_mixed": 0
             },
             {
+                "path": "app/Models/Glyph.php",
+                "functions": 0,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
                 "path": "app/Models/Post.php",
                 "functions": 8,
                 "params": 3,
@@ -76,13 +86,33 @@
                 "properties_mixed": 0
             },
             {
+                "path": "app/Models/Rune.php",
+                "functions": 0,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Sigil.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
                 "path": "app/Models/Tag.php",
                 "functions": 1,
                 "params": 0,
                 "params_mixed": 0,
                 "returns": 1,
                 "returns_mixed": 0,
-                "properties": 1,
+                "properties": 2,
                 "properties_mixed": 0
             },
             {
@@ -400,6 +430,26 @@
                 "return_native_type": null
             },
             {
+                "kind": "property",
+                "class": "App\\Models\\Glyph",
+                "name": "casts",
+                "file": "app/Models/Glyph.php",
+                "line": 13,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "array<string, string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
                 "kind": "method",
                 "class": "App\\Models\\Concerns\\HasSlug",
                 "name": "slug",
@@ -625,10 +675,49 @@
             },
             {
                 "kind": "property",
+                "class": "App\\Models\\Rune",
+                "name": "connection",
+                "file": "app/Models/Rune.php",
+                "line": 13,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "string|UnitEnum|null",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Concerns\\OnCentralConnection",
+                "name": "getConnectionName",
+                "file": "app/Models/Sigil.php",
+                "line": 11,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": true,
+                "context_class": "App\\Models\\Sigil",
+                "params": [],
+                "return": "string|null",
+                "return_native": false,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": null
+            },
+            {
+                "kind": "property",
                 "class": "App\\Models\\Tag",
                 "name": "fillable",
                 "file": "app/Models/Tag.php",
-                "line": 12,
+                "line": 13,
                 "visibility": "protected",
                 "static": false,
                 "readonly": false,
@@ -644,11 +733,31 @@
                 "native_type": null
             },
             {
+                "kind": "property",
+                "class": "App\\Models\\Tag",
+                "name": "casts",
+                "file": "app/Models/Tag.php",
+                "line": 15,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "array<string, string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
                 "kind": "method",
                 "class": "App\\Models\\Tag",
                 "name": "display",
                 "file": "app/Models/Tag.php",
-                "line": 14,
+                "line": 20,
                 "visibility": "public",
                 "static": false,
                 "abstract": false,
@@ -760,7 +869,7 @@
                 "class": "App\\Providers\\AppServiceProvider",
                 "name": "register",
                 "file": "app/Providers/AppServiceProvider.php",
-                "line": 13,
+                "line": 14,
                 "visibility": "public",
                 "static": false,
                 "abstract": false,
@@ -778,7 +887,7 @@
                 "class": "App\\Providers\\AppServiceProvider",
                 "name": "boot",
                 "file": "app/Providers/AppServiceProvider.php",
-                "line": 18,
+                "line": 22,
                 "visibility": "public",
                 "static": false,
                 "abstract": false,
@@ -1254,7 +1363,7 @@
                 "accesses": 1,
                 "first": {
                     "file": "app/Models/Tag.php",
-                    "line": 16
+                    "line": 22
                 }
             },
             {
@@ -1267,7 +1376,7 @@
                 "accesses": 1,
                 "first": {
                     "file": "app/Models/Tag.php",
-                    "line": 16
+                    "line": 22
                 }
             },
             {
@@ -1305,15 +1414,45 @@
                 "abstract": false
             },
             {
+                "class": "App\\Models\\Glyph",
+                "file": "app/Models/Glyph.php",
+                "line": 11,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Lantern",
+                "file": "app/Models/Lantern.php",
+                "line": 11,
+                "abstract": false
+            },
+            {
                 "class": "App\\Models\\Post",
                 "file": "app/Models/Post.php",
                 "line": 12,
                 "abstract": false
             },
             {
+                "class": "App\\Models\\Rune",
+                "file": "app/Models/Rune.php",
+                "line": 11,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Sigil",
+                "file": "app/Models/Sigil.php",
+                "line": 12,
+                "abstract": false
+            },
+            {
                 "class": "App\\Models\\Tag",
                 "file": "app/Models/Tag.php",
-                "line": 10,
+                "line": 11,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Totem",
+                "file": "app/Models/Totem.php",
+                "line": 11,
                 "abstract": false
             },
             {
@@ -1596,7 +1735,155 @@
                     "collection": "Illuminate\\Database\\Eloquent\\Collection",
                     "builder": "Illuminate\\Database\\Eloquent\\Builder",
                     "resource": null
-                }
+                },
+                "schema": "central",
+                "schema_by": "columns"
+            },
+            {
+                "class": "App\\Models\\Glyph",
+                "raw": {
+                    "class": "App\\Models\\Glyph",
+                    "database": "sqlite",
+                    "table": "glyphs",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "motif",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "inked_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                },
+                "schema": "tenant",
+                "schema_by": "columns"
+            },
+            {
+                "class": "App\\Models\\Lantern",
+                "raw": {
+                    "class": "App\\Models\\Lantern",
+                    "database": "sqlite",
+                    "table": "lanterns",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "hue",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                },
+                "schema": "central",
+                "schema_by": "columns"
             },
             {
                 "class": "App\\Models\\Post",
@@ -1732,7 +2019,95 @@
                     "collection": "Illuminate\\Database\\Eloquent\\Collection",
                     "builder": "Illuminate\\Database\\Eloquent\\Builder",
                     "resource": null
-                }
+                },
+                "schema": "central",
+                "schema_by": "columns"
+            },
+            {
+                "class": "App\\Models\\Rune",
+                "raw": {
+                    "class": "App\\Models\\Rune",
+                    "database": "central",
+                    "table": "runes",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                },
+                "schema": "central",
+                "schema_by": "connection"
+            },
+            {
+                "class": "App\\Models\\Sigil",
+                "raw": {
+                    "class": "App\\Models\\Sigil",
+                    "database": "central",
+                    "table": "sigils",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                },
+                "schema": "central",
+                "schema_by": "connection"
             },
             {
                 "class": "App\\Models\\Tag",
@@ -1741,14 +2116,132 @@
                     "database": "sqlite",
                     "table": "tags",
                     "policy": null,
-                    "attributes": [],
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "swatch",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "array"
+                        },
+                        {
+                            "name": "uses",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": "'0'",
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "integer"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
                     "relations": [],
                     "events": [],
                     "observers": [],
                     "collection": "Illuminate\\Database\\Eloquent\\Collection",
                     "builder": "Illuminate\\Database\\Eloquent\\Builder",
                     "resource": null
-                }
+                },
+                "schema": "tenant",
+                "schema_by": "columns"
+            },
+            {
+                "class": "App\\Models\\Totem",
+                "raw": {
+                    "class": "App\\Models\\Totem",
+                    "database": "sqlite",
+                    "table": "totems",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                },
+                "schema": "central",
+                "schema_by": "tenancy_config"
             },
             {
                 "class": "App\\Models\\User",
@@ -1867,7 +2360,9 @@
                     "collection": "Illuminate\\Database\\Eloquent\\Collection",
                     "builder": "Illuminate\\Database\\Eloquent\\Builder",
                     "resource": null
-                }
+                },
+                "schema": "central",
+                "schema_by": "columns"
             }
         ],
         "providers": [
@@ -1920,7 +2415,44 @@
             }
         ]
     },
-    "errors": [],
+    "errors": [
+        {
+            "stage": "migrate",
+            "message": "The tenant migration database/tenant/2026_01_01_000004_add_tag_label_check.php failed on the work copy's SQLite database (exit 1). The tenant migrations after it still ran; model:show lacks what this one would have created.",
+            "severity": "warning",
+            "subject": "database/tenant/2026_01_01_000004_add_tag_label_check.php"
+        },
+        {
+            "stage": "model:show",
+            "message": "The table glyphs is in both the central and the tenant database with different columns (central 2, tenant 6; only central: none; only tenant: motif, inked_at, created_at, updated_at). The tenant columns are kept: side unknown, and the tenant table has more columns.",
+            "severity": "warning",
+            "subject": "App\\Models\\Glyph"
+        },
+        {
+            "stage": "model:show",
+            "message": "The table lanterns is in both the central and the tenant database with different columns (central 3, tenant 3; only central: hue; only tenant: tint). The central columns are kept: side unknown, and as many columns on both sides: a tie goes to central.",
+            "severity": "warning",
+            "subject": "App\\Models\\Lantern"
+        },
+        {
+            "stage": "model:show",
+            "message": "The table runes is in both the central and the tenant database with different columns (central 2, tenant 3; only central: none; only tenant: motif). The central columns are kept: the model's connection is the central connection.",
+            "severity": "warning",
+            "subject": "App\\Models\\Rune"
+        },
+        {
+            "stage": "model:show",
+            "message": "The table sigils is in both the central and the tenant database with different columns (central 2, tenant 5; only central: none; only tenant: motif, created_at, updated_at). The central columns are kept: the model's connection is the central connection.",
+            "severity": "warning",
+            "subject": "App\\Models\\Sigil"
+        },
+        {
+            "stage": "model:show",
+            "message": "The table totems is in both the central and the tenant database with different columns (central 2, tenant 3; only central: none; only tenant: motif). The central columns are kept: the tenancy config names it as its tenant or domain model.",
+            "severity": "warning",
+            "subject": "App\\Models\\Totem"
+        }
+    ],
     "stages": {
         "setup": {
             "status": "ok",
@@ -1952,11 +2484,21 @@
             "app_errors_by_identifier": {},
             "internal_errors": 0,
             "general_errors": 0,
-            "symbols": 43,
+            "symbols": 47,
             "exit": 0
         },
         "migrate": {
-            "status": "ok"
+            "status": "ok",
+            "tenant": {
+                "status": "partial",
+                "from": "tenancy_config",
+                "paths": [
+                    "database/tenant"
+                ],
+                "migrations": 3,
+                "migrated": 2,
+                "failed": 1
+            }
         },
         "route:list": {
             "status": "ok",
@@ -1968,10 +2510,20 @@
         "model:show": {
             "status": "ok",
             "model_source": "phpstan",
-            "models": 4,
-            "ok": 4,
+            "models": 9,
+            "ok": 9,
             "database_override": 0,
-            "failed": 0
+            "failed": 0,
+            "tenant": {
+                "shown": 9,
+                "kept": 2,
+                "conflicts": 5,
+                "schema_by": {
+                    "columns": 6,
+                    "connection": 2,
+                    "tenancy_config": 1
+                }
+            }
         },
         "lazy_loading": {
             "status": "ok",

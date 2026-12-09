@@ -16,6 +16,9 @@ pub const HOW_TO_COLLECT: &str = "Not collected. Types, routes and models need t
 #[derive(Debug, Deserialize)]
 struct File {
     schema: Option<String>,
+    /// `"incomplete"` when cognate-facts failed closed (exit 4); absent otherwise.
+    status: Option<String>,
+    status_reason: Option<String>,
     generated_at: Option<String>,
     #[serde(default)]
     generator: Value,
@@ -189,6 +192,13 @@ pub fn read(text: &str, warnings: &mut Vec<String>) -> Result<Summary, String> {
             file.schema
                 .as_deref()
                 .map_or("missing".to_owned(), |s| format!("`{s}`"))
+        ));
+    }
+    if file.status.as_deref() == Some("incomplete") {
+        warnings.push(format!(
+            "php-facts file is incomplete ({}): cognate-facts exited 4 for it and the generators \
+             refuse it; its errors say what failed",
+            file.status_reason.as_deref().unwrap_or("no reason given")
         ));
     }
 

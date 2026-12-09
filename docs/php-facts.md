@@ -60,13 +60,14 @@ the PHP binary that runs it for every child process; `--php` picks another.
 |---|---|---|
 | `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/cognate-laravel and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
 | `phpstan` | PHPStan with Larastan and the Cognate collectors over the app's own autoloaded code | `types` stays empty |
-| `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns | warning; `model:show` sees the tables that did get created |
+| `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns; then the tenant migrations, one file at a time, on a second one (see [Tenant migrations](#tenant-migrations)) | warning; `model:show` sees the tables that did get created. A failed tenant migration is a warning naming the file, and the files after it still run |
 | `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php` and `events.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers` or `laravel.events` is left out) |
-| `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`) | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
+| `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`); a second time against the tenant database when tenant migrations ran | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
 | `lazy_loading` | only with `--run-tests` or `--lazy-loading-log` | `lazy_loading.recorded` stays `false` |
 
 Every stage runs even when an earlier one failed, and every failure is written to `errors[]`.
-The file is written in all cases (atomically: a temporary file, then a rename).
+The file is written in all cases (atomically: a temporary file, then a rename). When the facts
+are unusable, it is marked incomplete and cognate-facts exits 4 (see [Incomplete facts](#incomplete-facts)).
 
 The model list comes from PHPStan (every class that extends `Illuminate\Database\Eloquent\Model`
 in the analysed code). When the `phpstan` stage didn't run, a token scan of `app/Models`,
@@ -81,6 +82,46 @@ once more with `--database=sqlite`, the work copy's connection. The relations co
 model class and are complete; the columns are there only if that table was migrated into the
 copy's database. Such entries carry `"database_override": "sqlite"` and a warning names the
 model. Not done with `--in-place`.
+
+### Tenant migrations
+
+Tenancy packages (stancl/tenancy and the like) keep the tenant tables' migrations in a directory
+of their own and run them into each tenant's database; `php artisan migrate` never runs them. A
+model on such a table would get no columns, and so no confirmed casts. cognate-facts therefore
+migrates them too, into a second empty SQLite database in the work directory
+(`cognate-facts-tenant.sqlite`):
+
+- **Where.** The tenancy config's `migration_parameters.--path` (relative to the app root unless
+  `--realpath` is set), when one of its paths exists. Otherwise the conventional directories:
+  `database/tenant`, `database/migrations/tenant`, `Modules/*/database/migrations/tenant` and
+  `Modules/*/Database/Migrations/Tenant`. `stages.migrate.tenant.from` says which
+  (`tenancy_config` or `directories`); an app with neither has no tenant pass.
+- **How.** One file at a time, in the order Laravel's migrator runs them (by migration name,
+  across directories): `php artisan migrate --path=<file> --realpath --force`, with the default
+  connection on the tenant database. A file that fails there (PostgreSQL-only SQL, say) is a
+  warning: its message names the file, the command's own output is in the entry's `detail`, and
+  the files after it still run.
+- **Which result.** When at least one tenant migration ran, `model:show` shows every model a
+  second time against the tenant database (the same `--database=sqlite` retry applies). Each
+  model keeps one of the two results, written to `laravel.models[].schema` (`central` or
+  `tenant`) and `schema_by`:
+  1. the model's known side, when that pass showed it: `connection` (its connection is the
+     tenancy config's central connection, through an explicit `$connection` or a trait like
+     stancl's `CentralConnection`, or the `tenant` connection) or `tenancy_config` (the config
+     names it as its tenant or domain model, which are central);
+  2. otherwise `columns`: the result whose table has more columns, a tie going to central;
+  3. `shown`: only one pass showed the model.
+- **Conflicts.** A table both databases have with different columns is a warning on the model,
+  listing the columns only one side has and which side was kept.
+  `stages.model:show.tenant` counts the models the tenant pass showed (`shown`), those that kept
+  its result (`kept`), the `conflicts` and each `schema_by`.
+
+The tenancy config and each model's connection name come from `tenancy.php`, run in the booted
+app (no database is touched). When it fails, a warning says so; the conventional directories
+and the columns then decide.
+
+Known limit: a model naming the central connection by a different name than the config's
+`central_connection` (in the work copy's config) has no known side, so the wider table wins.
 
 PHPStan analyses the app's own code: the PSR-4 directories and `files` of the app's Composer
 autoload map (`vendor/composer/autoload_psr4.php`, `autoload_files.php`), inside the app and
@@ -309,9 +350,15 @@ All of these are within `cognate.php-facts/1`:
 - `types.models[]`: the model classes PHPStan found: `class`, `file`, `line`, `abstract`.
 - `laravel.models[].database_override`: `"sqlite"` when `model:show` only worked on the work
   copy's connection (see [What it runs](#what-it-runs)); absent otherwise.
+- `laravel.models[].schema` (`central` or `tenant`) and `schema_by` (`connection`,
+  `tenancy_config`, `columns` or `shown`): which `model:show` result the entry holds, when the
+  tenant pass ran (see [Tenant migrations](#tenant-migrations)); absent otherwise.
+- `status` and `status_reason`: only in an incomplete file (see [Incomplete facts](#incomplete-facts)).
 - `lazy_loading.violations[].sites[]`: `{file, line, count}` per call site.
-- `errors[]`: `severity` (`error`, `warning` or `info`) and, for one model, `subject` (the
-  class). Two more stages: `setup` and `migrate`. Only `error` entries mean a stage failed; an
+- `errors[]`: `severity` (`error`, `warning` or `info`); for one model, `subject` (the
+  class), for one tenant migration, `subject` (its file); `detail`, the failing command's own
+  output where the message leaves it out (a failed tenant migration). Three more stages:
+  `setup`, `migrate` and `facts` (the facts are incomplete). Only `error` entries mean a stage failed; an
   `info` entry is a count or a note (the app's PHPStan errors with `--level`, a failing test
   suite).
 - `stages`: one object per stage with `status` (`ok`, `partial`, `failed`, `skipped`), `seconds`
@@ -320,15 +367,32 @@ All of these are within `cognate.php-facts/1`:
   `env_from_example`, `env_keys`, `env_values_blanked`, copy counts, `skipped_symlinks`),
   `phpstan` (`level`, `paths`, `migration_paths`, `facts_from`, `symbols`, `app_errors`,
   `app_errors_by_identifier`, `internal_errors`, `general_errors`, `exit`), `route:list`
-  (`routes`, `router`: routes matched with their constraints, `providers`: how many), `model:show` (`model_source`, `models`, `ok` (including `database_override`),
-  `database_override`, `failed`), `lazy_loading` (`source`, `command`, `test_exit`, `records`,
+  (`routes`, `router`: routes matched with their constraints, `providers`: how many), `migrate`
+  (`exit` when it failed; `tenant`: `status`, `from`, `paths`, `migrations`, `migrated`,
+  `failed`), `model:show` (`model_source`, `models`, `ok` (including `database_override`),
+  `database_override`, `failed`; `tenant`: `shown`, `kept`, `conflicts`, `schema_by`), `lazy_loading` (`source`, `command`, `test_exit`, `records`,
   `invalid_records`).
 
 ## Options and exit codes
 
 `cognate-facts --help` lists every option. Exit codes: `0` the file was written (stage failures
 are in `errors[]`), `1` bad arguments or nothing could be written, `3` with `--strict` when a stage
-failed (an `error` entry).
+failed (an `error` entry), `4` the facts are incomplete (below; with or without `--strict`).
+
+### Incomplete facts
+
+Facts without the app's models would read as an app without columns or casts. cognate-facts
+fails closed when:
+
+- `setup` failed, so no stage ran;
+- the app has models and `model:show` showed none of them (the app doesn't boot, say);
+- every artisan stage that ran (`migrate`, `route:list`, `model:show`) failed.
+
+It still writes the file, so its `errors[]` can be read, with `"status": "incomplete"` and the
+reason in `status_reason` after `schema`, adds a `facts` error and exits 4. The generators
+(`cargo cognate`, `cognate-gen`) refuse such a file with an error that names the reason;
+`cargo cognate audit` still reads it and warns that it is incomplete. An app without models,
+and a run that skipped those stages, are complete.
 
 ## Limitations
 
@@ -349,11 +413,14 @@ failed (an `error` entry).
 1. unit checks of the `.env` builder, the lazy-loading log summary and the work-copy rules;
 2. `cognate-facts --run-tests --strict` on `php/tests/fixtures/app` (a small hand-written
    Laravel 13 app: models with relations, casts and accessors, a trait, typed and untyped code,
-   PHPDoc-only types, explicit `mixed`, controllers, routes, migrations (one in
-   `database/tenant`), its own lazy-loading policy and a test that lazy-loads), compared with
+   PHPDoc-only types, explicit `mixed`, controllers, routes, migrations, tenant migrations in
+   `database/tenant` (named by its tenancy config, one with PostgreSQL-only SQL, and tables
+   both sides create with other columns), its own lazy-loading policy and a test that
+   lazy-loads), compared with
    `php/tests/golden/fixture-app.json` after removing what changes
-   between runs (time, paths, durations, the PHP version);
-3. the same analysis at `--level max` must give identical `types`.
+   between runs (time, paths, durations, the PHP version, `errors[].detail`);
+3. the same analysis at `--level max` must give identical `types`;
+4. an app that doesn't boot: exit 4 and the file marked incomplete.
 
 `COGNATE_UPDATE_GOLDEN=1 php php/tests/run.php` rewrites the golden file. The fixture's
 `composer.lock` is resolved for PHP 8.3 (`config.platform.php`), so the same lock and the same
