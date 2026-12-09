@@ -5,12 +5,16 @@
 
 mod access_key;
 mod key_index;
+mod mural;
 mod note;
 mod safe;
+mod sketch;
 mod tenant;
 
 pub use access_key::AccessKey;
 pub use key_index::KeyIndex;
+pub use mural::Mural;
 pub use note::Note;
 pub use safe::Safe;
+pub use sketch::Sketch;
 pub use tenant::Tenant;

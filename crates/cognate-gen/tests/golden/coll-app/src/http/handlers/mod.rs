@@ -5,6 +5,7 @@
 
 pub mod card_controller;
 pub mod genre_controller;
+pub mod locker_controller;
 pub mod shelf_controller;
 
 /// The characters PHP's `trim()` strips.

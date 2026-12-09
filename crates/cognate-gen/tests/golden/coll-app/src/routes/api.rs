@@ -12,8 +12,16 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
+    // GET|HEAD api/badges/{code}
+    route.get("/badges/{code}", handlers::locker_controller::badge);
+    // GET|HEAD api/badges/{code}/perks
+    route.get("/badges/{code}/perks", handlers::locker_controller::perks);
+    // GET|HEAD api/books/{code}/card
+    route.get("/books/{code}/card", handlers::shelf_controller::card);
     // GET|HEAD api/books/{code}/copies
     route.get("/books/{code}/copies", handlers::genre_controller::copies);
+    // POST api/books/{code}/note
+    route.post("/books/{code}/note", handlers::shelf_controller::note);
     // GET|HEAD api/books/{code}/summary
     route.get("/books/{code}/summary", handlers::shelf_controller::summary);
     // GET|HEAD api/cards/{code}/back
@@ -24,12 +32,16 @@ pub fn routes(route: &mut Router) {
     route.get("/cards/{code}/stamped", handlers::card_controller::stamped);
     // GET|HEAD api/genres/featured
     route.get("/genres/featured", handlers::genre_controller::featured);
+    // POST api/lockers/{code}
+    route.post("/lockers/{code}", handlers::locker_controller::store);
     // GET|HEAD api/pages/{kind}
     route.get("/pages/{kind}", handlers::genre_controller::page);
     // GET|HEAD api/shelves
     route.get("/shelves", handlers::shelf_controller::index);
     // POST api/shelves
     route.post("/shelves", handlers::shelf_controller::store);
+    // POST api/shelves/{name}/relabel
+    route.post("/shelves/{name}/relabel", handlers::shelf_controller::relabel);
     // POST api/shelves/{name}/stock
     route.post("/shelves/{name}/stock", handlers::genre_controller::stock);
 }

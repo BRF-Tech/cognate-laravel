@@ -20,14 +20,14 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 5,
+      "tables": 7,
       "views": 0
     }
   },
   "summary": {
-    "units": 55,
+    "units": 69,
     "by_status": {
-      "generated": 31,
+      "generated": 45,
       "partial": 24
     },
     "by_kind": {
@@ -42,7 +42,7 @@
         "generated": 1
       },
       "handler": {
-        "generated": 10,
+        "generated": 16,
         "partial": 10
       },
       "job": {
@@ -55,11 +55,11 @@
         "partial": 1
       },
       "model": {
-        "generated": 4,
+        "generated": 6,
         "partial": 1
       },
       "route": {
-        "generated": 10,
+        "generated": 16,
         "partial": 10
       },
       "service": {
@@ -68,9 +68,9 @@
     }
   },
   "routes": {
-    "total": 20,
-    "registered": 20,
-    "complete": 10,
+    "total": 26,
+    "registered": 26,
+    "complete": 16,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1,
@@ -81,10 +81,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 26,
-    "methods_translated": 16,
-    "expressions_total": 384,
-    "expressions_translated": 306
+    "methods_total": 32,
+    "methods_translated": 22,
+    "expressions_total": 434,
+    "expressions_translated": 356
   },
   "units": [
     {
@@ -104,6 +104,17 @@
       "status": "generated",
       "file": "src/models/key_index.rs",
       "source": "app/Models/KeyIndex.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Mural",
+      "status": "generated",
+      "file": "src/models/mural.rs",
+      "source": "app/Models/Mural.php",
       "details": {
         "fields": 5,
         "relations": 0
@@ -153,6 +164,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Sketch",
+      "status": "generated",
+      "file": "src/models/sketch.rs",
+      "source": "app/Models/Sketch.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Tenant",
       "status": "generated",
       "file": "src/models/tenant.rs",
@@ -168,7 +190,9 @@
       "status": "partial",
       "reasons": [
         "`tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+        "`tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
@@ -206,6 +230,30 @@
         "body": "translated",
         "diff_key": "GET api/v1/boards/{tenant}",
         "php": "App\\Http\\Controllers\\NoteController@board"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/murals/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/MuralController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/murals/{id}",
+        "php": "App\\Http\\Controllers\\MuralController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/murals/{id}/layers",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/MuralController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/murals/{id}/layers",
+        "php": "App\\Http\\Controllers\\MuralController@layers"
       }
     },
     {
@@ -325,6 +373,30 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/sketches/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/SketchController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/sketches/{id}",
+        "php": "App\\Http\\Controllers\\SketchController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/sketches/{id}/layers",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/SketchController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/sketches/{id}/layers",
+        "php": "App\\Http\\Controllers\\SketchController@layers"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/central/notes/{id}/seen",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -333,6 +405,18 @@
         "body": "translated",
         "diff_key": "POST api/v1/central/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seenCentral"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/murals",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/MuralController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/murals",
+        "php": "App\\Http\\Controllers\\MuralController@store"
       }
     },
     {
@@ -452,6 +536,18 @@
       }
     },
     {
+      "kind": "route",
+      "id": "route:POST api/v1/sketches",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/SketchController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/sketches",
+        "php": "App\\Http\\Controllers\\SketchController@store"
+      }
+    },
+    {
       "kind": "middleware",
       "id": "middleware:App\\Http\\Middleware\\StampNoteTitles",
       "status": "generated",
@@ -496,6 +592,39 @@
       ],
       "file": "src/http/middleware/tenant_from_signed_token.rs",
       "source": "app/Http/Middleware/TenantFromSignedToken.php:16"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MuralController@layers",
+      "status": "generated",
+      "file": "src/http/handlers/mural_controller.rs",
+      "source": "app/Http/Controllers/MuralController.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MuralController@show",
+      "status": "generated",
+      "file": "src/http/handlers/mural_controller.rs",
+      "source": "app/Http/Controllers/MuralController.php:15",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MuralController@store",
+      "status": "generated",
+      "file": "src/http/handlers/mural_controller.rs",
+      "source": "app/Http/Controllers/MuralController.php:20",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
+      }
     },
     {
       "kind": "handler",
@@ -875,6 +1004,39 @@
       "details": {
         "expressions": 2,
         "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SketchController@layers",
+      "status": "generated",
+      "file": "src/http/handlers/sketch_controller.rs",
+      "source": "app/Http/Controllers/SketchController.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SketchController@show",
+      "status": "generated",
+      "file": "src/http/handlers/sketch_controller.rs",
+      "source": "app/Http/Controllers/SketchController.php:15",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SketchController@store",
+      "status": "generated",
+      "file": "src/http/handlers/sketch_controller.rs",
+      "source": "app/Http/Controllers/SketchController.php:20",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
       }
     },
     {

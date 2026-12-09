@@ -3,13 +3,17 @@
 
 //! The app's models, one file each.
 
+mod badge;
 mod book;
+mod locker;
 mod shelf;
 mod staff_member;
 mod trail_entry;
 mod user;
 
+pub use badge::Badge;
 pub use book::Book;
+pub use locker::Locker;
 pub use shelf::Shelf;
 pub use staff_member::StaffMember;
 pub use trail_entry::TrailEntry;

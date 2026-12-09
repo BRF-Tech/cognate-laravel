@@ -17,6 +17,15 @@ pub fn routes(route: &mut Router) {
         .middleware(middleware::stamp_note_titles::stamp_note_titles);
     // POST api/v1/central/notes/{id}/seen
     route.post("/v1/central/notes/{id}/seen", handlers::note_controller::seen_central);
+    // POST api/v1/murals
+    route.post("/v1/murals", handlers::mural_controller::store)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/murals/{id}
+    route.get("/v1/murals/{id}", handlers::mural_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/murals/{id}/layers
+    route.get("/v1/murals/{id}/layers", handlers::mural_controller::layers)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // GET|HEAD api/v1/notes
     route.get("/v1/notes", handlers::note_controller::index)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
@@ -56,4 +65,13 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/safes/{id}/read-token", handlers::safe_controller::read_token);
     // GET|HEAD api/v1/safes/{id}/read-vault
     route.get("/v1/safes/{id}/read-vault", handlers::safe_controller::read_vault);
+    // POST api/v1/sketches
+    route.post("/v1/sketches", handlers::sketch_controller::store)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/sketches/{id}
+    route.get("/v1/sketches/{id}", handlers::sketch_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/sketches/{id}/layers
+    route.get("/v1/sketches/{id}/layers", handlers::sketch_controller::layers)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
 }

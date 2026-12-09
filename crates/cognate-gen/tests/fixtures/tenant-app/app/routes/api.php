@@ -26,3 +26,9 @@ Route::post('v1/safes/create/token', [\App\Http\Controllers\SafeController::clas
 Route::get('v1/safes/{id}/read-stash', [\App\Http\Controllers\SafeController::class, 'readStash']);
 Route::post('v1/safes/create/stash', [\App\Http\Controllers\SafeController::class, 'createStash']);
 Route::get('v1/safes/{id}', [\App\Http\Controllers\SafeController::class, 'show']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/sketches/{id}/layers', [\App\Http\Controllers\SketchController::class, 'layers']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/sketches/{id}', [\App\Http\Controllers\SketchController::class, 'show']);
+Route::middleware(TenantFromAccessKey::class)->post('v1/sketches', [\App\Http\Controllers\SketchController::class, 'store']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/murals/{id}/layers', [\App\Http\Controllers\MuralController::class, 'layers']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/murals/{id}', [\App\Http\Controllers\MuralController::class, 'show']);
+Route::middleware(TenantFromAccessKey::class)->post('v1/murals', [\App\Http\Controllers\MuralController::class, 'store']);

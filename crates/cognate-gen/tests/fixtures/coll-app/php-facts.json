@@ -9,8 +9,20 @@
   "types": {
     "models": [
       {
+        "class": "App\\Models\\Badge",
+        "file": "app/Models/Badge.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
         "class": "App\\Models\\Book",
         "file": "app/Models/Book.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Locker",
+        "file": "app/Models/Locker.php",
         "line": 8,
         "abstract": false
       },
@@ -161,9 +173,152 @@
         ],
         "path": "app/Http/Controllers/CardController.php:23",
         "order": 9
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/books/{code}/card",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ShelfController@card",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ShelfController.php:81",
+        "order": 10
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/books/{code}/note",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ShelfController@note",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ShelfController.php:115",
+        "order": 11
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/shelves/{name}/relabel",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ShelfController@relabel",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ShelfController.php:128",
+        "order": 12
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/badges/{code}/perks",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LockerController@perks",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LockerController.php:11",
+        "order": 13
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/badges/{code}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LockerController@badge",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LockerController.php:18",
+        "order": 14
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/lockers/{code}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LockerController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LockerController.php:25",
+        "order": 15
       }
     ],
     "models": [
+      {
+        "class": "App\\Models\\Badge",
+        "raw": {
+          "class": "App\\Models\\Badge",
+          "database": "sqlite",
+          "table": "badges",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "code",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "perks",
+              "type": "text",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "object"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      },
       {
         "class": "App\\Models\\Book",
         "raw": {
@@ -263,6 +418,77 @@
               "related": "App\\Models\\Shelf"
             }
           ]
+        }
+      },
+      {
+        "class": "App\\Models\\Locker",
+        "raw": {
+          "class": "App\\Models\\Locker",
+          "database": "sqlite",
+          "table": "lockers",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "code",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "contents",
+              "type": "text",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": true,
+              "appended": null,
+              "cast": "collection"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": false,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
         }
       },
       {

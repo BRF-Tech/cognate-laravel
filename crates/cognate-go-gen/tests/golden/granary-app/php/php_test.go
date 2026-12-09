@@ -2353,3 +2353,251 @@ func TestTheHashedCastWritesPHPsRows(t *testing.T) {
 		}
 	}
 }
+
+// jsonWrap is v inside n lists, as `[[v]]` is v inside two.
+func jsonWrap(v any, n int) any {
+	for range n {
+		v = []any{v}
+	}
+
+	return v
+}
+
+// phpType is get_debug_type() of a value PHP's json_decode($text, true) gives.
+func phpType(v any) string {
+	switch v.(type) {
+	case nil:
+		return "null"
+	case bool:
+		return "bool"
+	case int64:
+		return "int"
+	case float64:
+		return "float"
+	case string:
+		return "string"
+	case []any, Object:
+		return "array"
+	}
+
+	return "?"
+}
+
+// Eloquent's `array` cast on a write (castAttributeAsJson(): json_encode() with no flags, so
+// `\/` and `\uXXXX`; null stays null; Laravel's JsonEncodingException for what json_encode()
+// refuses: text that isn't UTF-8 and an array nested deeper than 512 stop the encoder, INF and
+// NAN don't, so a later error wins). Recorded with PHP 8.4.28 on Laravel 13.45.0 and on
+// Laravel 12.76.0, each a fresh install: both majors wrote the same text and errors.
+func TestJSONCastLikePHP(t *testing.T) {
+	sum := func(a, b float64) float64 { return a + b }
+	third := func(a, b float64) float64 { return a / b }
+	for _, c := range []struct {
+		name string
+		in   any
+		want string
+	}{
+		{"slash", Object{{Key: "u", Value: "a/b"}}, `{"u":"a\/b"}`},
+		{"unicode", Object{{Key: "n", Value: "\u00e9\u2603\U0001F600"}}, `{"n":"\u00e9\u2603\ud83d\ude00"}`},
+		{"control characters", []any{"\x01\t\n\x1f"}, `["\u0001\t\n\u001f"]`},
+		{"quotes", Object{{Key: "q", Value: `"'<>&\`}}, `{"q":"\"'<>&\\"}`},
+		{"floats", []any{1.0, 0.1, 1e25, math.Copysign(0, -1), sum(0.1, 0.2), 1.5e-7, 100.0, 1e15, 1e16}, `[1,0.1,1.0e+25,-0,0.30000000000000004,1.5e-7,100,1000000000000000,10000000000000000]`},
+		{"integers", []any{int64(0), int64(-1), int64(math.MaxInt64), int64(math.MinInt64)}, `[0,-1,9223372036854775807,-9223372036854775808]`},
+		{"nested", Object{{Key: "a", Value: []any{int64(1), Object{{Key: "b", Value: nil}}}}, {Key: "c", Value: true}}, `{"a":[1,{"b":null}],"c":true}`},
+		{"an empty list", []any{}, `[]`},
+		{"an empty object", Object{}, `[]`},
+		{"a list", []any{"x", "y"}, `["x","y"]`},
+		{"keys from 1", Object{{Key: "1", Value: "a"}, {Key: "2", Value: "b"}}, `{"1":"a","2":"b"}`},
+		{"keys out of order", Object{{Key: "1", Value: "a"}, {Key: "0", Value: "b"}}, `{"1":"a","0":"b"}`},
+		{"text", "text", `"text"`},
+		{"an integer", int64(7), `7`},
+		{"a float", 2.5, `2.5`},
+		{"a boolean", false, `false`},
+		{"line terminators", "\u2028\u2029", `"\u2028\u2029"`},
+		{"512 deep", jsonWrap([]any{}, 511), strings.Repeat("[", 512) + strings.Repeat("]", 512)},
+		{"512 deep around a value", jsonWrap(int64(1), 512), strings.Repeat("[", 512) + "1" + strings.Repeat("]", 512)},
+		{"signs and exponents", Object{{Key: "z", Value: math.Copysign(0, -1)}, {Key: "e", Value: -1.5e-7}, {Key: "big", Value: 1e22}, {Key: "third", Value: third(1, 3)}}, `{"z":-0,"e":-1.5e-7,"big":1.0e+22,"third":0.3333333333333333}`},
+	} {
+		got, err := JSONCast(c.in, "JsonVecModel", "data")
+		if err != nil || got != c.want {
+			t.Errorf("%s: JSONCast = %q, %v; want %q", c.name, got, err, c.want)
+		}
+		ptr, err := JSONCastPtr(c.in, "JsonVecModel", "data")
+		if err != nil || ptr == nil || *ptr != c.want {
+			t.Errorf("%s: JSONCastPtr = %v, %v; want %q", c.name, ptr, err, c.want)
+		}
+	}
+	if got, err := JSONCastPtr(nil, "JsonVecModel", "data"); got != nil || err != nil {
+		t.Errorf("JSONCastPtr(nil) = %v, %v; want SQL's NULL", got, err)
+	}
+	if _, err := JSONCast(nil, "JsonVecModel", "data"); err == nil || err.Error() != "SQLSTATE[23502]: Not null violation" {
+		t.Errorf("JSONCast(nil) = %v; want the NOT NULL column's error", err)
+	}
+
+	const (
+		utf8Msg  = "Malformed UTF-8 characters, possibly incorrectly encoded"
+		infMsg   = "Inf and NaN cannot be JSON encoded"
+		depthMsg = "Maximum stack depth exceeded"
+	)
+	for _, c := range []struct {
+		name string
+		in   any
+		msg  string
+	}{
+		{"text that isn't UTF-8", Object{{Key: "k", Value: "a\xffb"}}, utf8Msg},
+		{"a key that isn't UTF-8", Object{{Key: "\xff", Value: int64(1)}}, utf8Msg},
+		{"INF", []any{math.Inf(1)}, infMsg},
+		{"NAN", []any{math.NaN()}, infMsg},
+		{"INF, then a value", []any{math.Inf(1), int64(1)}, infMsg},
+		{"513 deep around a value", jsonWrap(int64(1), 513), depthMsg},
+		{"514 deep", jsonWrap([]any{}, 513), depthMsg},
+		{"too deep, then INF", []any{jsonWrap(int64(1), 600), math.Inf(1)}, depthMsg},
+		{"INF, then too deep", []any{math.Inf(1), jsonWrap(int64(1), 600)}, depthMsg},
+		{"not UTF-8, then too deep", []any{"\xff", jsonWrap(int64(1), 600)}, utf8Msg},
+		{"not UTF-8 inside too deep", jsonWrap("\xff", 600), utf8Msg},
+		{"INF inside too deep", jsonWrap(math.Inf(1), 600), depthMsg},
+		{"INF, then not UTF-8", []any{math.Inf(1), "\xff"}, utf8Msg},
+		{"not UTF-8, then INF", []any{"\xff", math.Inf(1)}, utf8Msg},
+	} {
+		want := "Unable to encode attribute [data] for model [JsonVecModel] to JSON: " + c.msg + "."
+		for _, err := range []error{
+			func() error { _, err := JSONCast(c.in, "JsonVecModel", "data"); return err }(),
+			func() error { _, err := JSONCastPtr(c.in, "JsonVecModel", "data"); return err }(),
+		} {
+			var e *Exception
+			if !errors.As(err, &e) || e.Message != want || len(e.Classes) == 0 || e.Classes[0] != `Illuminate\Database\Eloquent\JsonEncodingException` || !slices.Contains(e.Classes, "RuntimeException") {
+				t.Errorf("%s: %v; want JsonEncodingException %q", c.name, err, want)
+			}
+		}
+	}
+}
+
+// Eloquent's `array` cast on a read (fromJson(): null for an empty text, else
+// json_decode($raw, true), null for text it refuses, which reads arrays nested less than 512
+// deep; an object whose keys are 0..n-1 in order is a list), as get_debug_type() and
+// json_encode() saw the value. Recorded with PHP 8.4.28 on Laravel 13.45.0 and on Laravel
+// 12.76.0, each a fresh install: both majors read the same values. A number past float64's range (`1E400`, PHP's INF) is the one
+// difference: null here.
+func TestJSONColumnLikeFromJSON(t *testing.T) {
+	for _, c := range []struct {
+		raw, typ, json string
+	}{
+		{"", "null", "null"},
+		{"null", "null", "null"},
+		{`{"a":1}`, "array", `{"a":1}`},
+		{"{", "null", "null"},
+		{"1 2", "null", "null"},
+		{"[1,2]", "array", "[1,2]"},
+		{`"x"`, "string", `"x"`},
+		{`{"0":"a","1":"b"}`, "array", `["a","b"]`},
+		{`{"1":"a","0":"b"}`, "array", `{"1":"a","0":"b"}`},
+		{`{"1":"a"}`, "array", `{"1":"a"}`},
+		{"{}", "array", "[]"},
+		{"[]", "array", "[]"},
+		{"12345678901234567890", "float", "1.2345678901234567e+19"},
+		{"1.0", "float", "1"},
+		{"-0", "int", "0"},
+		{"1e2", "float", "100"},
+		{"\"\xff\"", "null", "null"},
+		{`{"a":1,"a":2}`, "array", `{"a":2}`},
+		{` {"a" : [ 1 , 2 ] } `, "array", `{"a":[1,2]}`},
+		{"true", "bool", "true"},
+		{`{"a":{"0":"x"}}`, "array", `{"a":["x"]}`},
+		{`{"-1":"a"}`, "array", `{"-1":"a"}`},
+		{`{"01":"a"}`, "array", `{"01":"a"}`},
+		{`"a\/b` + "\u00e9" + `"`, "string", `"a\/b\u00e9"`},
+		{"[1,]", "null", "null"},
+		{"{\"a\":1}\n", "array", `{"a":1}`},
+		{"0.1", "float", "0.1"},
+		{`"\ud800"`, "null", "null"},
+		{`"\udc00"`, "null", "null"},
+		{`"\ud800\u0041"`, "null", "null"},
+		{`"\ud83d\ude00"`, "string", `"\ud83d\ude00"`},
+		{`"\uD83D\uDE00"`, "string", `"\ud83d\ude00"`},
+		{`{"a":1}x`, "null", "null"},
+		{"\xef\xbb\xbf[1]", "null", "null"},
+		{`{"":1}`, "array", `{"":1}`},
+		{`{"a":[]}`, "array", `{"a":[]}`},
+		{"[{}]", "array", "[[]]"},
+		{`{"0":"a","2":"b"}`, "array", `{"0":"a","2":"b"}`},
+		{`{"0":{"0":1}}`, "array", "[[1]]"},
+		{`{"1":"a","0":"b","x":{}}`, "array", `{"1":"a","0":"b","x":[]}`},
+		{"-0.0", "float", "-0"},
+		{"1e-400", "float", "0"},
+		{`["a\u0000b"]`, "array", `["a\u0000b"]`},
+		{strings.Repeat("[", 511) + strings.Repeat("]", 511), "array", strings.Repeat("[", 511) + strings.Repeat("]", 511)},
+		{strings.Repeat("[", 512) + strings.Repeat("]", 512), "null", "null"},
+		{strings.Repeat("[", 513) + strings.Repeat("]", 513), "null", "null"},
+		{strings.Repeat(`{"a":`, 510) + "{}" + strings.Repeat("}", 510), "array", strings.Repeat(`{"a":`, 510) + "[]" + strings.Repeat("}", 510)},
+		{strings.Repeat(`{"a":`, 511) + "{}" + strings.Repeat("}", 511), "null", "null"},
+		{strings.Repeat(`[{"a":`, 255) + "[]" + strings.Repeat("}]", 255), "array", strings.Repeat(`[{"a":`, 255) + "[]" + strings.Repeat("}]", 255)},
+		{strings.Repeat("[", 512) + "{}" + strings.Repeat("]", 512), "null", "null"},
+	} {
+		v := JSONColumn(c.raw)
+		if got := phpType(v); got != c.typ {
+			t.Errorf("JSONColumn(%.40q): %s; want %s", c.raw, got, c.typ)
+			continue
+		}
+		if got := JSONEncode(v, 0); got != c.json {
+			t.Errorf("JSONColumn(%.40q) = %.80s; want %.80s", c.raw, got, c.json)
+		}
+		raw := c.raw
+		if got := JSONEncode(JSONColumnPtr(&raw), 0); got != c.json {
+			t.Errorf("JSONColumnPtr(%.40q) = %.80s; want %.80s", c.raw, got, c.json)
+		}
+	}
+	if got := JSONColumnPtr(nil); got != nil {
+		t.Errorf("JSONColumnPtr(nil) = %v; want null", got)
+	}
+}
+
+// save()'s change check of an `array`-cast attribute (originalIsEquivalent(): the same text,
+// else castAttribute() of both, fromJson()'s values compared with `===`: keys in order, types
+// as decoded; a null original is null, so text that reads as null is the same). Recorded with
+// PHP 8.4.28 on Laravel 13.45.0 and on Laravel 12.76.0, each a fresh install: both majors
+// answered the same.
+func TestJSONChangedLikeIsDirty(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for _, c := range []struct {
+		cur, was *string
+		dirty    bool
+	}{
+		{text(`{"a":1}`), text(`{"a":1}`), false},
+		{text(`{"a":1}`), text(`{"a": 1}`), false},
+		{text(`{"a":1,"b":2}`), text(`{"b":2,"a":1}`), true},
+		{text(`{"a":1}`), text(`{"a":1.0}`), true},
+		{text(`{"a":1}`), text(`{"a":"1"}`), true},
+		{text("[1,2]"), text("[1, 2]"), false},
+		{text("[]"), text("{}"), false},
+		{text("null"), text(""), false},
+		{text(`{"a":"\/"}`), text(`{"a":"/"}`), false},
+		{text(`{"a":"\u00e9"}`), text(`{"a":"` + "\u00e9" + `"}`), false},
+		{text("{"), text("}"), false},
+		{text(`{"0":"a"}`), text(`["a"]`), false},
+		{text(`{"a":[]}`), text(`{"a":{}}`), false},
+		{text(`"1"`), text("1"), true},
+		{text("1.0"), text("1"), true},
+		{text("12345678901234567890"), text("12345678901234567891"), false},
+		{text(`{"a":1}`), text(`{"a":1,"a":1}`), false},
+		{text("null"), nil, false},
+		{text(""), nil, false},
+		{text("[1]"), nil, true},
+		{nil, text(`{"a":1}`), true},
+		{text(`{"a":1}`), nil, true},
+		{nil, nil, false},
+	} {
+		show := func(s *string) string {
+			if s == nil {
+				return "NULL"
+			}
+			return *s
+		}
+		if got := JSONChangedPtr(c.cur, c.was); got != c.dirty {
+			t.Errorf("JSONChangedPtr(%s, %s) = %v; want %v", show(c.cur), show(c.was), got, c.dirty)
+		}
+		if c.cur != nil && c.was != nil {
+			if got := JSONChanged(*c.cur, *c.was); got != c.dirty {
+				t.Errorf("JSONChanged(%s, %s) = %v; want %v", *c.cur, *c.was, got, c.dirty)
+			}
+		}
+	}
+}

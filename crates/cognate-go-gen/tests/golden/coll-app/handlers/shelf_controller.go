@@ -10,7 +10,29 @@ import (
 	"go.laravel.com/web"
 )
 
-// ShelfControllerSummary is PHP's `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:58).
+// ShelfControllerCard is PHP's `App\Http\Controllers\ShelfController@card` (app/Http/Controllers/ShelfController.php:81).
+//
+// Routes: `GET|HEAD api/books/{code}/card`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a call of an app function the target doesn't render: shelf_controller_card_of
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func ShelfControllerCard(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// ShelfControllerNote is PHP's `App\Http\Controllers\ShelfController@note` (app/Http/Controllers/ShelfController.php:115).
+//
+// Routes: `POST api/books/{code}/note`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a write to a column of this type: Json
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func ShelfControllerNote(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// ShelfControllerSummary is PHP's `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:59).
 //
 // Routes: `GET|HEAD api/books/{code}/summary`.
 //
@@ -21,7 +43,7 @@ func ShelfControllerSummary(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// ShelfControllerIndex is PHP's `App\Http\Controllers\ShelfController@index` (app/Http/Controllers/ShelfController.php:12).
+// ShelfControllerIndex is PHP's `App\Http\Controllers\ShelfController@index` (app/Http/Controllers/ShelfController.php:13).
 //
 // Routes: `GET|HEAD api/shelves`.
 //
@@ -32,7 +54,7 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// ShelfControllerStore is PHP's `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:31).
+// ShelfControllerStore is PHP's `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:32).
 //
 // Routes: `POST api/shelves`.
 //
@@ -40,5 +62,16 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 // - a validated input the target didn't render: ShelfStoreInput
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShelfControllerStore(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// ShelfControllerRelabel is PHP's `App\Http\Controllers\ShelfController@relabel` (app/Http/Controllers/ShelfController.php:128).
+//
+// Routes: `POST api/shelves/{name}/relabel`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a write to a column of this type: Json
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func ShelfControllerRelabel(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }

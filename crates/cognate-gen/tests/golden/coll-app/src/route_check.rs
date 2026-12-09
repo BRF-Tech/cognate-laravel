@@ -801,15 +801,21 @@ pub(crate) mod router_errors_tests {
 
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
+    (&["GET", "HEAD"], "/api/badges/{code}", None, Owner::Route("GET|HEAD api/badges/{code}")),
+    (&["GET", "HEAD"], "/api/badges/{code}/perks", None, Owner::Route("GET|HEAD api/badges/{code}/perks")),
+    (&["GET", "HEAD"], "/api/books/{code}/card", None, Owner::Route("GET|HEAD api/books/{code}/card")),
     (&["GET", "HEAD"], "/api/books/{code}/copies", None, Owner::Route("GET|HEAD api/books/{code}/copies")),
+    (&["POST"], "/api/books/{code}/note", None, Owner::Route("POST api/books/{code}/note")),
     (&["GET", "HEAD"], "/api/books/{code}/summary", None, Owner::Route("GET|HEAD api/books/{code}/summary")),
     (&["GET", "HEAD"], "/api/cards/{code}/back", None, Owner::Route("GET|HEAD api/cards/{code}/back")),
     (&["GET", "HEAD"], "/api/cards/{code}/front", None, Owner::Route("GET|HEAD api/cards/{code}/front")),
     (&["GET", "HEAD"], "/api/cards/{code}/stamped", None, Owner::Route("GET|HEAD api/cards/{code}/stamped")),
     (&["GET", "HEAD"], "/api/genres/featured", None, Owner::Route("GET|HEAD api/genres/featured")),
+    (&["POST"], "/api/lockers/{code}", None, Owner::Route("POST api/lockers/{code}")),
     (&["GET", "HEAD"], "/api/pages/{kind}", None, Owner::Route("GET|HEAD api/pages/{kind}")),
     (&["GET", "HEAD"], "/api/shelves", None, Owner::Route("GET|HEAD api/shelves")),
     (&["POST"], "/api/shelves", None, Owner::Route("POST api/shelves")),
+    (&["POST"], "/api/shelves/{name}/relabel", None, Owner::Route("POST api/shelves/{name}/relabel")),
     (&["POST"], "/api/shelves/{name}/stock", None, Owner::Route("POST api/shelves/{name}/stock")),
 ];
 
