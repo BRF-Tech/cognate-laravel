@@ -23,9 +23,9 @@
   "summary": {
     "units": 18,
     "by_status": {
-      "generated": 10,
+      "generated": 11,
       "needs_decision": 1,
-      "partial": 7
+      "partial": 6
     },
     "by_kind": {
       "config": {
@@ -38,8 +38,8 @@
         "generated": 1
       },
       "function": {
-        "generated": 2,
-        "partial": 2
+        "generated": 3,
+        "partial": 1
       },
       "handler": {
         "generated": 1,
@@ -157,9 +157,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "construct": "laravel-go-0.2: an exception value of this kind (AppE::Exc)",
           "location": "app/Http/Controllers/PaymentController.php:17",
-          "evidence": "ledger_charge"
+          "evidence": "Raise"
         }
       ],
       "file": "routes/api.go",
@@ -177,9 +177,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
+          "construct": "laravel-go-0.2: an exception value of this kind (AppE::Exc)",
           "location": "app/Http/Controllers/PaymentController.php:17",
-          "evidence": "ledger_charge"
+          "evidence": "Raise"
         }
       ],
       "file": "handlers/payment_controller.go",
@@ -306,15 +306,8 @@
     {
       "kind": "function",
       "id": "function:App\\Services\\Ledger::charge",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
-          "location": "app/Services/Ledger.php:12",
-          "evidence": "AppS::Snapshot"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Services/Ledger.php:12",
       "details": {
         "expressions": 33,
@@ -417,8 +410,8 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: a call of an app function the target doesn't render",
-      "count": 2,
+      "construct": "laravel-go-0.2: an exception value of this kind (AppE::Exc)",
+      "count": 3,
       "first": "app/Http/Controllers/PaymentController.php:17"
     },
     {
@@ -426,18 +419,6 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: an app-level statement (body_app)",
-      "count": 1,
-      "first": "app/Services/Ledger.php:12"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: an exception value of this kind (AppE::Exc)",
-      "count": 1,
-      "first": "app/Http/Controllers/PaymentController.php:48"
     },
     {
       "class": "not_yet",

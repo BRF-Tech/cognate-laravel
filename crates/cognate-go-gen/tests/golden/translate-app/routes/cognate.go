@@ -13,6 +13,7 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/greet/{name}", Domain: "", PHP: "GET|HEAD greet/{name}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/hello/{name}", Domain: "", PHP: "GET|HEAD hello/{name}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/hi/{who}", Domain: "", PHP: "GET|HEAD hi/{who}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/ip", Domain: "", PHP: "GET|HEAD ip"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/len/{word}", Domain: "", PHP: "GET|HEAD len/{word}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/nested", Domain: "", PHP: "GET|HEAD nested"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/page", Domain: "", PHP: "GET|HEAD page"},

@@ -24,6 +24,8 @@ func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/hello/{name}", php.Params(handlers.ClosuresHello, "name")).Name("hello")
 	// GET|HEAD hi/{who} (Closure (routes/web.php:28))
 	route.Get("/hi/{who}", php.Params(handlers.ClosuresGetHiWho, "who"))
+	// GET|HEAD ip (Closure (routes/web.php:31))
+	route.Get("/ip", php.Params(handlers.ClosuresGetIp))
 	// GET|HEAD len/{word} (Closure (routes/web.php:7))
 	route.Get("/len/{word}", php.Params(handlers.ClosuresGetLenWord, "word"))
 	// GET|HEAD nested (Closure (routes/web.php:22))

@@ -601,6 +601,9 @@ struct Gen<'a, 'c> {
     all_gaps: bool,
     /// The gaps of the statements it went past (`all_gaps`).
     passed: Vec<Unsupported>,
+    /// `AppS::Snapshot`: a model variable's attribute before its first change (Eloquent's
+    /// `original`), by (variable, field): the Go variable that holds it, for `save()`.
+    snapshots: BTreeMap<(String, String), String>,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -622,6 +625,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             session: false,
             all_gaps: false,
             passed: Vec::new(),
+            snapshots: BTreeMap::new(),
         }
     }
 
@@ -713,6 +717,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         g.depth = self.depth + 1;
         g.mode = mode;
         g.all_gaps = self.all_gaps;
+        g.snapshots = self.snapshots.clone();
         g
     }
 
@@ -1408,6 +1413,178 @@ impl<'a, 'c> Gen<'a, 'c> {
             bare(code)
         ));
         Ok((t, Ty::OptModel(model.to_owned())))
+    }
+
+    /// The model variable and its model, for an attribute write (`SetField`, `Save`).
+    fn model_var(&self, var: &str, what: &str) -> R<(&'c Model, String)> {
+        match self.lookup(var) {
+            Some(Ty::Model(m)) => {
+                let m = m.clone();
+                Ok((self.model(&m)?, self.go_name(var)))
+            }
+            other => unsupported(what.to_owned(), format!("{other:?}")),
+        }
+    }
+
+    /// `AppS::Snapshot`: an attribute's value before its first change (Eloquent's `original`),
+    /// held for `save()`'s change check, as the Rust target's `cognate_was_*`.
+    fn snapshot(&mut self, var: &str, field: &str) -> R<()> {
+        let (m, target) = self.model_var(var, "an attribute of a value that isn't a model")?;
+        if !m.fields.iter().any(|f| f.name == field) {
+            return unsupported("a model field the IR doesn't list", field.to_owned());
+        }
+        let t = self.temp();
+        self.line(&format!("{t} := {target}.{}", model_field(m, field)));
+        self.line(&format!("_ = {t}"));
+        self.snapshots
+            .insert((golang::snake(var), field.to_owned()), t);
+        Ok(())
+    }
+
+    /// `AppS::SetField`: `$m->attribute = value` (the value in its column's form, Cognate's
+    /// `column()`), or `+=` / `-=` of an integer one; a time as Eloquent reads it back.
+    fn set_field(&mut self, var: &str, field: &str, op: &str, value: &E) -> R<()> {
+        let (m, target) = self.model_var(var, "an attribute set on a value that isn't a model")?;
+        let Some(f) = m.fields.iter().find(|f| f.name == field) else {
+            return unsupported("a model field the IR doesn't list", field.to_owned());
+        };
+        let time = matches!(
+            f.ty,
+            FieldType::Timestamp | FieldType::DateTime | FieldType::Date
+        );
+        let go = model_field(m, field);
+        let (code, _) = self.expr(value)?;
+        let code = bare(code);
+        match op {
+            "=" if time => {
+                self.uses("app/php");
+                self.line(&format!("{target}.{go} = php.FromDB({code})"));
+            }
+            "=" => self.line(&format!("{target}.{go} = {code}")),
+            "+=" | "-=" if !f.nullable && !time => {
+                self.line(&format!("{target}.{go} {op} {code}"));
+            }
+            other => {
+                return unsupported(
+                    "an attribute write of this operator",
+                    format!("{field} {other}"),
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// `AppS::Save`: `$m->save()` after attribute writes. When an attribute differs from its
+    /// original (isDirty()), the changed ones and `updated_at` are written by the model's key,
+    /// then the `updated` observers run, as Eloquent's performUpdate() and the Rust target do.
+    /// `getChanges()` in an observer and the JSON comparison of an `array` cast aren't rendered.
+    fn save(
+        &mut self,
+        var: &str,
+        model: &str,
+        fields: &[(String, Cmp)],
+        touch: Option<&E>,
+        on_updated: &[E],
+        reads_changes: bool,
+    ) -> R<()> {
+        if reads_changes {
+            return unsupported(
+                "save() whose `updated` observers read getChanges()",
+                model.to_owned(),
+            );
+        }
+        let (m, target) = self.model_var(var, "save() of a value that isn't a model")?;
+        if m.name != model {
+            return unsupported("save() of a model of another class", model.to_owned());
+        }
+        let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
+            return unsupported("save() of a model without a key", model.to_owned());
+        };
+        let key_col = quote(&model_column(m, &key.name));
+        let key_field = model_field(m, &key.name);
+        let mut changed = Vec::new();
+        let mut values = Vec::new();
+        for (name, cmp) in fields {
+            let Some(f) = m.fields.iter().find(|f| &f.name == name) else {
+                return unsupported("a model field the IR doesn't list", name.clone());
+            };
+            if *cmp != Cmp::Eq {
+                return unsupported("save()'s change check of a JSON attribute", name.clone());
+            }
+            let Some(was) = self
+                .snapshots
+                .get(&(golang::snake(var), name.clone()))
+                .cloned()
+            else {
+                return unsupported(
+                    "save() of an attribute set where its original isn't held",
+                    name.clone(),
+                );
+            };
+            let time = matches!(
+                f.ty,
+                FieldType::Timestamp | FieldType::DateTime | FieldType::Date
+            );
+            let cur = format!("{target}.{}", model_field(m, name));
+            changed.push(match (time, f.nullable) {
+                (true, true) => format!("php.OptTimeChanged({cur}, {was})"),
+                (true, false) => format!("php.TimeChanged({cur}, {was})"),
+                (false, true) => format!("php.PtrChanged({cur}, {was})"),
+                (false, false) => format!("php.Changed({cur}, {was})"),
+            });
+            let stored = match (time, f.nullable) {
+                (true, true) => format!("php.OptDBTime({cur})"),
+                (true, false) => format!("php.DBTime({cur})"),
+                _ => cur,
+            };
+            values.push(format!("{}: {stored}", quote(&model_column(m, name))));
+        }
+        if changed.is_empty() {
+            return unsupported("save() with no attribute to compare", model.to_owned());
+        }
+        self.uses("go.laravel.com/model");
+        self.uses("go.laravel.com/db");
+        self.uses("app/models");
+        self.uses("app/php");
+        self.line(&format!("if {} {{", changed.join(" || ")));
+        self.depth += 1;
+        let mut touched = None;
+        if let Some(now) = touch {
+            let Some(updated) = m.fields.iter().find(|f| f.name == "updated_at") else {
+                return unsupported(
+                    "save() that touches a model without updated_at",
+                    model.to_owned(),
+                );
+            };
+            let (code, _) = self.expr(now)?;
+            let held = self.hold(bare(code));
+            values.push(format!(
+                "{}: {held}",
+                quote(&model_column(m, &updated.name))
+            ));
+            touched = Some((model_field(m, &updated.name), held));
+        }
+        let t = self.temp();
+        self.line(&format!(
+            "{t}, err := model.Query[models.{model}]().Where({key_col}, \"=\", {target}.{key_field}).Update(r, db.Values{{{}}})",
+            values.join(", ")
+        ));
+        self.line("if err != nil {");
+        self.depth += 1;
+        self.fail_line("err");
+        self.depth -= 1;
+        self.line("}");
+        self.line(&format!("_ = {t}"));
+        if let Some((field, held)) = touched {
+            self.line(&format!("{target}.{field} = php.FromDB({held})"));
+        }
+        for e in on_updated {
+            let (code, _) = self.expr(e)?;
+            self.line(&format!("_ = {}", bare(code)));
+        }
+        self.depth -= 1;
+        self.line("}");
+        Ok(())
     }
 
     fn write(&mut self, var: &str, model: &str, sets: &[(String, &'static str, E)]) -> R<()> {
@@ -2150,6 +2327,28 @@ impl<'a, 'c> Gen<'a, 'c> {
                 AppS::SetRequestLocale(e) => self.set_locale(e)?,
                 AppS::Try(t) => self.try_stmt(t)?,
                 AppS::Write { var, model, sets } => self.write(var, model, sets)?,
+                AppS::Snapshot { var, field } => self.snapshot(var, field)?,
+                AppS::SetField {
+                    var,
+                    field,
+                    op,
+                    value,
+                } => self.set_field(var, field, op, value)?,
+                AppS::Save {
+                    var,
+                    model,
+                    fields,
+                    touch,
+                    on_updated,
+                    changes,
+                } => self.save(
+                    var,
+                    model,
+                    fields,
+                    touch.as_ref(),
+                    on_updated,
+                    changes.is_some(),
+                )?,
                 AppS::Refresh { var, model, class } => self.refresh(var, model, class)?,
                 // tenancy()->initialize() where the app-level rules translate it: as the
                 // middleware's (the rest of the body runs in the tenant).
@@ -2785,7 +2984,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                         Ty::Opt(Box::new(Ty::Str)),
                     )
                 }
-                AppE::ClientIp => ("r.IP()".to_owned(), Ty::Str),
+                // `$request->ip()`: ?string in Cognate's IR (PHP's ip() may give null), so a
+                // pointer, as `context_ip`; Laravel Go always knows the peer's address.
+                AppE::ClientIp => {
+                    self.uses("app/php");
+                    ("php.Ptr(r.IP())".to_owned(), Ty::Opt(Box::new(Ty::Str)))
+                }
                 AppE::Php { op, args } => self.php_op(op, args)?,
                 // An exception as a value (Cognate's body_try.rs): `$e->getMessage()` of a caught
                 // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP
@@ -3340,6 +3544,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptDateFromText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
+            }
+            // An array value bound to an integer column, as PHP binds it (php.BindInt).
+            ("bind_int", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.BindInt({})", code(0)));
+                (t, Ty::Int)
             }
             ("random_hex", [Ty::Int]) => {
                 self.uses("app/php");

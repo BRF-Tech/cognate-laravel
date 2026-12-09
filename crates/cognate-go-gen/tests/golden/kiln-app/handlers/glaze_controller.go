@@ -148,9 +148,46 @@ func GlazeControllerRebatch(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/glazes/{code}/refire`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - the PHP runtime operation `bind_int` (AppE::Php): [Json]
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func GlazeControllerRefire(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	var settings any = php.Object{{Key: "cone", Value: false}}
+	_ = settings
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Glaze]().Where("code", "=", code), "App\\Models\\Glaze")
+	if err != nil {
+		return web.Fail(err)
+	}
+	glaze := cognate_go1
+	_ = glaze
+	cognate_go2, err := php.JSONGet(settings, "cone", true)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go3, err := php.BindInt(cognate_go2)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4, err := php.ToI32(cognate_go3)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go5 := cognate_go4
+	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go7, err := model.Query[models.Glaze]().Where("id", "=", glaze.ID).Update(r, db.Values{"cone": cognate_go5, "updated_at": cognate_go6})
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go7
+	glaze.Cone = cognate_go5
+	glaze.UpdatedAt = php.FromDB(cognate_go6)
+	cognate_go8, err := php.ToI32(int64(0))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go9, err := php.Count(r, model.Query[models.Glaze]().Where("cone", "=", cognate_go8))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "zero", Value: cognate_go9}}, 200)
 }

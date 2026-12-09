@@ -26,8 +26,8 @@
   "summary": {
     "units": 26,
     "by_status": {
-      "generated": 11,
-      "partial": 15
+      "generated": 13,
+      "partial": 13
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 4,
-        "partial": 7
+        "generated": 5,
+        "partial": 6
       },
       "migration": {
         "generated": 1
@@ -47,8 +47,8 @@
         "generated": 1
       },
       "route": {
-        "generated": 4,
-        "partial": 7
+        "generated": 5,
+        "partial": 6
       }
     }
   },
@@ -239,15 +239,7 @@
     {
       "kind": "route",
       "id": "route:POST api/glazes/{code}/refire",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: the PHP runtime operation `bind_int` (AppE::Php)",
-          "location": "app/Http/Controllers/GlazeController.php:83",
-          "evidence": "[Json]"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
         "body": "translated",
@@ -387,15 +379,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\GlazeController@refire",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: the PHP runtime operation `bind_int` (AppE::Php)",
-          "location": "app/Http/Controllers/GlazeController.php:83",
-          "evidence": "[Json]"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/glaze_controller.go",
       "source": "app/Http/Controllers/GlazeController.php:83",
       "details": {
@@ -511,12 +495,6 @@
       "construct": "laravel-go-0.2: the PHP runtime operation `json_index` (AppE::Php)",
       "count": 12,
       "first": "app/Http/Controllers/GlazeController.php:39"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go-0.2: the PHP runtime operation `bind_int` (AppE::Php)",
-      "count": 2,
-      "first": "app/Http/Controllers/GlazeController.php:83"
     },
     {
       "class": "not_yet",

@@ -3666,9 +3666,11 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
     }
     let mut body = String::new();
     own_stmts(&mut body, &t.stmts, 1, true);
-    // A body that only lends the request out (`&request`: a PHP guard's user) doesn't need it
-    // `mut` (warnings are errors).
-    if !body.contains("&mut request") && !body.contains("request.") {
+    // A body that only lends the request out (`&request`: a PHP guard's user) or reads the
+    // client's address (`request.ip()` borrows it shared) doesn't need it `mut` (warnings are
+    // errors).
+    let uses = body.replace("request.ip()", "");
+    if !uses.contains("&mut request") && !uses.contains("request.") {
         for a in &mut args {
             if a == "mut request: laravel::http::Request" {
                 *a = "request: laravel::http::Request".to_owned();

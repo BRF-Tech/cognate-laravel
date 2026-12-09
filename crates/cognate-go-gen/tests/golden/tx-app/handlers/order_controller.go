@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/php"
 	"app/phprt"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -89,11 +90,17 @@ func OrderControllerToken(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/orders/{number}/reopen`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a call of an app function the target doesn't render: checkout_reopen
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerReopen(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	number := params[0]
+	_ = number
+	cognate_go1, err := AppCheckoutReopen(r, number)
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go1
+	_ = order
+	return php.JSONResponse(php.Object{{Key: "id", Value: order.ID}, {Key: "revision", Value: order.Revision}}, 200)
 }
 
 // OrderControllerStore is PHP's `App\Http\Controllers\OrderController@store` (app/Http/Controllers/OrderController.php:17).
@@ -267,11 +274,40 @@ func OrderControllerReload(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/orders/{order}/revise`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Snapshot
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerRevise(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	order_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
+	}
+	_ = order_key
+	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go1
+	_ = order
+	cognate_go2 := order.Status
+	_ = cognate_go2
+	order.Status = "revised"
+	cognate_go3 := order.Revision
+	_ = cognate_go3
+	order.Revision += int64(1)
+	if php.Changed(order.Status, cognate_go2) || php.Changed(order.Revision, cognate_go3) {
+		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go5, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, db.Values{"status": order.Status, "revision": order.Revision, "updated_at": cognate_go4})
+		if err != nil {
+			return web.Fail(err)
+		}
+		_ = cognate_go5
+		order.UpdatedAt = php.FromDB(cognate_go4)
+	}
+	cognate_go6, err := php.FirstOrFail(r, model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order = cognate_go6
+	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "revision", Value: order.Revision}}, 200)
 }
 
 // OrderControllerShip is PHP's `App\Http\Controllers\OrderController@ship` (app/Http/Controllers/OrderController.php:65).

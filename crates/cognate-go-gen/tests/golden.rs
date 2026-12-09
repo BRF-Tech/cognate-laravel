@@ -589,10 +589,10 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
 }
 
 /// `--all-gaps` lists a failed function's calls of functions dropped in the same round. tx-app's
-/// `Checkout::reopen` calls `bump`, which the Go target can't render. As committed, `reopen`
-/// fails only through that call, a round later. Here a copy of the app makes `reopen` fail on its
-/// own too (a save before the call), so both are dropped in the first round, when the call
-/// itself still rendered. The report must still name the call, after `reopen`'s own gaps.
+/// `Checkout::reopen` calls `bump`. Here a copy of the app makes both fail on their own (a
+/// variable that starts as null, which the Go target doesn't render yet), so both are dropped in
+/// the first round, when the call itself still rendered. The report must still name the call,
+/// after `reopen`'s own gaps.
 #[test]
 fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
     fn copy(from: &Path, to: &Path) {
@@ -615,12 +615,13 @@ fn all_gaps_lists_calls_of_functions_dropped_in_the_same_round() {
     let text = std::fs::read_to_string(&checkout).unwrap();
     let call = "        if (! $order->wasRecentlyCreated) {\n            $this->bump($order);";
     assert!(text.contains(call), "{text}");
+    let bump = "        $order->revision += 1;";
+    assert!(text.contains(bump), "{text}");
+    let unrendered = "        $none = null;\n";
     std::fs::write(
         &checkout,
-        text.replace(
-            call,
-            &format!("        $order->status = 'reopened';\n        $order->save();\n{call}"),
-        ),
+        text.replace(call, &format!("{unrendered}{call}"))
+            .replace(bump, &format!("{unrendered}{bump}")),
     )
     .unwrap();
     opts.app_dir = app;

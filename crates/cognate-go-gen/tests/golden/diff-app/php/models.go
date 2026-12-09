@@ -131,6 +131,84 @@ func Adding[N int16 | int32 | int64](column string, by N) db.Expr {
 	return db.Raw(`"`+column+`" + ?`, by)
 }
 
+// BindOptInt is an array value PHP binds to an integer column (Laravel 13.45
+// Connection::prepareBindings() turns a bool into 1 or 0; PDO then sends an integer as one and
+// anything else as its text, which the database reads): null is SQL's NULL, text or a float the
+// database can't read as an integer is its error (QueryException), an array PHP's "Array to
+// string conversion".
+func BindOptInt(v any) (*int64, error) {
+	var n int64
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case bool:
+		if x {
+			n = 1
+		}
+	case int64:
+		n = x
+	case int:
+		n = int64(x)
+	case float64, string:
+		text := Str(x)
+		parsed, err := strconv.ParseInt(strings.Trim(text, " \t\n\r\v\f"), 10, 64)
+		if err != nil {
+			return nil, Thrown(`SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "`+text+`"`, QueryException...)
+		}
+		n = parsed
+	case Object, []any:
+		return nil, Thrown("Array to string conversion", "ErrorException", "Exception", "Throwable")
+	default:
+		return nil, NotTranslatedHere("a value of this kind bound to an integer column")
+	}
+
+	return &n, nil
+}
+
+// BindInt is BindOptInt for a NOT NULL column: null is the database's error.
+func BindInt(v any) (int64, error) {
+	n, err := BindOptInt(v)
+	if err != nil {
+		return 0, err
+	}
+	if n == nil {
+		return 0, Thrown("SQLSTATE[23502]: Not null violation", QueryException...)
+	}
+
+	return *n, nil
+}
+
+// Changed is save()'s change check of one attribute against its original (Eloquent's
+// isDirty(): originalIsEquivalent() is `===` of the cast values for integers, text and
+// booleans).
+func Changed[T comparable](cur, was T) bool {
+	return cur != was
+}
+
+// PtrChanged is Changed of a nullable attribute: null and a value differ, two values by Changed.
+func PtrChanged[T comparable](cur, was *T) bool {
+	if cur == nil || was == nil {
+		return cur != was
+	}
+
+	return *cur != *was
+}
+
+// TimeChanged is Changed of a date or time attribute: originalIsEquivalent() compares
+// fromDateTime() of both, the `Y-m-d H:i:s` text, so in whole seconds of the app's zone.
+func TimeChanged(cur, was time.Time) bool {
+	return !DBTime(cur).Equal(DBTime(was))
+}
+
+// OptTimeChanged is TimeChanged of a nullable date or time attribute.
+func OptTimeChanged(cur, was *time.Time) bool {
+	if cur == nil || was == nil {
+		return (cur == nil) != (was == nil)
+	}
+
+	return TimeChanged(*cur, *was)
+}
+
 // Create is Model::create([...]): Eloquent inserts the columns it was given and the
 // timestamps (stamps, one time for both), and the stored row is read back.
 func Create[T any](ctx context.Context, table string, values db.Values, stamps []string) (T, error) {

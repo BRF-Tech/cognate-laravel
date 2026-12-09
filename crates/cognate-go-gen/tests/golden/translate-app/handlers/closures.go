@@ -67,6 +67,15 @@ func ClosuresGetHiWho(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
+// ClosuresGetIp is PHP's `Closure (routes/web.php:31)` (routes/web.php:31).
+//
+// Routes: `GET|HEAD ip`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func ClosuresGetIp(r *web.Request, params []string) *web.Response {
+	return php.JSONResponse(php.Object{{Key: "known", Value: php.Ptr(r.IP()) != nil}}, 200)
+}
+
 // ClosuresGetLenWord is PHP's `Closure (routes/web.php:7)` (routes/web.php:7).
 //
 // Routes: `GET|HEAD len/{word}`.
