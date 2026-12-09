@@ -1,12 +1,16 @@
 
 /// A route per case of php/tests/fixtures/cache-control.json, answering with the status and the
-/// headers the app set there, and two routes that answer errors; each registered as a route
-/// outside the groups is (`src/routes/plain.rs`): its route check first.
+/// headers the app set there (an error page's case with the error), and two routes that answer
+/// errors; each registered as a route outside the groups is (`src/routes/plain.rs`): its route
+/// check first.
 fn cache_control_routes(route: &mut laravel::routing::Router) {
     for (i, case) in crate::php::cache_control_tests::CACHE_CONTROL_CASES.iter().enumerate() {
-        let (sets, status) = (case.1, case.5);
+        let (sets, error_page, status) = (case.1, case.5, case.6);
         route
             .get(&format!("/cache-control/case/{i}"), move || async move {
+                if error_page {
+                    return Err(crate::errors::Exception::http(status, String::new()));
+                }
                 let mut response = laravel::http::Response::new("x".to_owned())
                     .with_status(laravel::http::StatusCode::from_u16(status).unwrap());
                 for &(header, value) in sets {
@@ -54,7 +58,7 @@ fn cache_control_app() -> laravel::Application {
 /// request is HTTP/1.1 to the app's `http` URL; `crate::php`'s test has them).
 #[laravel::test(app = cache_control_app)]
 async fn the_cache_headers_are_phps(app: laravel::Application) {
-    for (i, &(name, _, protocol, https, user_agent, status, cache_control, pragma, expires)) in
+    for (i, &(name, _, protocol, https, user_agent, _, status, cache_control, pragma, expires)) in
         crate::php::cache_control_tests::CACHE_CONTROL_CASES.iter().enumerate()
     {
         if protocol != "HTTP/1.1" || https {

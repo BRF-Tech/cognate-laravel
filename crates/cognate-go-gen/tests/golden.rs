@@ -298,12 +298,13 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
                 .map(|(k, v)| format!("{{{}, {}}}", go_literal(k), text(v)))
                 .collect();
             format!(
-                "\t{{{}, [][2]string{{{}}}, {}, {}, {}, {}, {}, {}, {}}},",
+                "\t{{{}, [][2]string{{{}}}, {}, {}, {}, {}, {}, {}, {}, {}}},",
                 text(&c["name"]),
                 sets.join(", "),
                 text(&c["protocol"]),
                 c["https"].as_bool().unwrap(),
                 text(&c["user_agent"]),
+                c["error_page"].as_bool().unwrap(),
                 c["status"].as_u64().unwrap(),
                 text(&c["cache_control"]),
                 text(&c["pragma"]),
@@ -315,6 +316,49 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
     assert_eq!(
         rows, shared,
         "copy php/tests/fixtures/cache-control.json into php_test.go"
+    );
+}
+
+/// The Go runtime's router errors table (php/php_test.go's routerErrorsCases) is the shared one
+/// PHP wrote (php/tests/fixtures/router-errors.json).
+#[test]
+fn the_go_runtimes_router_errors_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let from = "\tbody, htmlTitle                string\n}{\n";
+    let start = template.find(from).expect("routerErrorsCases") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
+        .lines()
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/router-errors.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value| go_literal(v.as_str().unwrap_or(""));
+    let shared: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "\t{{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}}},",
+                text(&c["method"]),
+                text(&c["path"]),
+                text(&c["accept"]),
+                text(&c["protocol"]),
+                c["status"].as_u64().unwrap(),
+                text(&c["allow"]),
+                text(&c["content_type"]),
+                text(&c["cache_control"]),
+                text(&c["pragma"]),
+                text(&c["expires"]),
+                text(&c["body"]),
+                text(&c["html_title"])
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/router-errors.json into php_test.go"
     );
 }
 

@@ -2706,7 +2706,7 @@ fn shared_cache_control() -> Vec<serde_json::Value> {
 #[test]
 fn the_rust_runtimes_cache_control_table_is_the_shared_one() {
     let template = include_str!("../templates/laravel-rust-0.1/php.rs");
-    let from = "    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, u16, &str, &str, &str)] = &[\n";
+    let from = "    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, bool, u16, &str, &str, &str)] = &[\n";
     let start = template.find(from).expect("CACHE_CONTROL_CASES") + from.len();
     let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
         .lines()
@@ -2722,12 +2722,13 @@ fn the_rust_runtimes_cache_control_table_is_the_shared_one() {
                 .map(|(k, v)| format!("({}, {})", table_literal(k), text(v)))
                 .collect();
             format!(
-                "        ({}, &[{}], {}, {}, {}, {}, {}, {}, {}),",
+                "        ({}, &[{}], {}, {}, {}, {}, {}, {}, {}, {}),",
                 text(&c["name"]),
                 sets.join(", "),
                 text(&c["protocol"]),
                 c["https"].as_bool().unwrap(),
                 text(&c["user_agent"]),
+                c["error_page"].as_bool().unwrap(),
                 c["status"].as_u64().unwrap(),
                 text(&c["cache_control"]),
                 text(&c["pragma"]),
@@ -2761,6 +2762,99 @@ fn every_app_sends_phps_cache_headers() {
         assert!(
             !out["src/errors.rs"].contains("\"no-cache, private\")"),
             "{fixture}: an error step sets its own Cache-Control"
+        );
+    }
+}
+
+/// The Rust runtime's router errors table (src/route_check.rs's `router_errors_tests`) is the
+/// shared one PHP wrote (php/tests/fixtures/router-errors.json).
+#[test]
+fn the_rust_runtimes_router_errors_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/route_check.rs");
+    let from = "const ROUTER_ERRORS_CASES: &[(&str, &str, &str, &str, u16, &str, &str, &str, &str, &str, &str, &str)] = &[\n";
+    let start = template.find(from).expect("ROUTER_ERRORS_CASES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+        .lines()
+        .collect();
+    let path = root().join("../../php/tests/fixtures/router-errors.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value| table_literal(v.as_str().unwrap_or(""));
+    let shared: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "        ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),",
+                text(&c["method"]),
+                text(&c["path"]),
+                text(&c["accept"]),
+                text(&c["protocol"]),
+                c["status"].as_u64().unwrap(),
+                text(&c["allow"]),
+                text(&c["content_type"]),
+                text(&c["cache_control"]),
+                text(&c["pragma"]),
+                text(&c["expires"]),
+                text(&c["body"]),
+                text(&c["html_title"])
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/router-errors.json into route_check.rs"
+    );
+}
+
+/// A request no route takes gets PHP's router's answer: the dispatchers' last `404` and their
+/// `405` (an `OPTIONS` request's `200`) are the route check's (`src/route_check.rs`), whose
+/// global half gives Laravel Rust's own router answers the same, and the error handler names the
+/// request's method and path in the message (`Exception::of_request`). The error handler gives a
+/// router miss PHP's cache headers (`miss_cache_headers`: prepared only on the page branch), and
+/// an error page its computed `Cache-Control` as its own (`page_headers`); the route claim returns
+/// its own router misses as errors, for the error handler. Every app has the in-process test of
+/// php/tests/fixtures/router-errors.json's requests in `src/boot.rs`.
+#[test]
+fn a_request_no_route_takes_gets_phps_router_answer() {
+    let kiln = outputs("kiln-app");
+    let dispatch = &kiln["src/http/handlers/dispatch.rs"];
+    assert!(
+        dispatch.contains("    Err(crate::route_check::not_found())\n}"),
+        "{dispatch}"
+    );
+    assert!(!dispatch.contains("laravel::abort(405)"), "{dispatch}");
+    assert!(
+        kiln["src/errors.rs"].contains("let e = Exception::of_request(error, request);"),
+        "kiln"
+    );
+    for fixture in FIXTURES {
+        let out = outputs(fixture);
+        assert!(
+            out["src/boot.rs"].contains("async fn the_router_answers_as_php("),
+            "{fixture}"
+        );
+        assert!(
+            out["src/route_check.rs"]
+                .contains("response = router_answer(&facts, &path, response)?;"),
+            "{fixture}"
+        );
+        let errors = &out["src/errors.rs"];
+        assert!(
+            errors.contains(
+                "        return crate::route_check::miss_cache_headers(error, request, false, json);\n"
+            ),
+            "{fixture}"
+        );
+        assert!(
+            errors.contains(
+                "    let page = page_headers(&e, request, page(&e, response, request));\n    crate::route_check::miss_cache_headers(error, request, true, page)\n}"
+            ) || errors.contains(
+                "    let page = page_headers(&e, request, response);\n    crate::route_check::miss_cache_headers(error, request, true, page)\n}"
+            ),
+            "{fixture}"
         );
     }
 }

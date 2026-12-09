@@ -16,7 +16,10 @@ use Tests\TestCase;
  * the app's directives, them sorted and joined by ", " (`getCacheControlHeader`), plus ", private"
  * unless one is public, private or s-maxage. `Response::prepare` adds Pragma and Expires to a
  * no-cache response for an HTTP/1.0 request, and drops Cache-Control from an attachment for an
- * old Internet Explorer over HTTPS. Both runtimes' tests carry the same table (Rust: php.rs; Go:
+ * old Internet Explorer over HTTPS. An error page the exception handler renders
+ * (`prepareResponse`) goes through `toIlluminateResponse`, which copies its headers into a new
+ * response, the computed Cache-Control among them, as that response's own (`error_page`). Both
+ * runtimes' tests carry the same table (Rust: php.rs; Go:
  * php/php_test.go), so this test keeps it PHP's on each major the bridge workflow runs.
  *
  * COGNATE_CACHE_CONTROL_WRITE=1 writes the table instead of comparing.
@@ -28,9 +31,10 @@ class CacheControlTest extends TestCase
     private const LATER = 'Thu, 01 Jan 2099 00:00:00 GMT';
 
     /**
-     * The responses: [name, method, path, the headers the app sets, server variables, Accept].
+     * The responses: [name, method, path, the headers the app sets, server variables, Accept,
+     * whether the exception handler renders an error page (default false)].
      *
-     * @return list<array{0: string, 1: string, 2: string, 3: array<string, string>, 4: array<string, string>, 5: string}>
+     * @return list<array{0: string, 1: string, 2: string, 3: array<string, string>, 4: array<string, string>, 5: string, 6?: bool}>
      */
     private static function requests(): array
     {
@@ -47,7 +51,7 @@ class CacheControlTest extends TestCase
             ['a HEAD request', 'HEAD', '/cache-control/page', [], [], 'html'],
             ['a validation error', 'POST', '/cache-control/invalid', [], [], 'json'],
             ['an unauthenticated request', 'GET', '/cache-control/guest', [], [], 'json'],
-            ['abort(404), HTML', 'GET', '/cache-control/missing', [], [], 'html'],
+            ['abort(404), HTML', 'GET', '/cache-control/missing', [], [], 'html', true],
             ...$headers,
             ['Expires', 'GET', '/cache-control/expires', ['Expires' => self::LATER], [], 'html'],
             ['Last-Modified', 'GET', '/cache-control/last-modified', ['Last-Modified' => self::LATER], [], 'html'],
@@ -61,6 +65,8 @@ class CacheControlTest extends TestCase
             ['an attachment for MSIE 8 over HTTP', 'GET', '/cache-control/attachment', ['Content-Disposition' => 'attachment; filename=a.txt'], ['HTTP_USER_AGENT' => 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)'], 'html'],
             ['an attachment for MSIE 8 over HTTPS', 'GET', 'https://localhost/cache-control/attachment', ['Content-Disposition' => 'attachment; filename=a.txt'], ['HTTPS' => 'on', 'HTTP_USER_AGENT' => 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)'], 'html'],
             ['an attachment for MSIE 9 over HTTPS', 'GET', 'https://localhost/cache-control/attachment', ['Content-Disposition' => 'attachment; filename=a.txt'], ['HTTPS' => 'on', 'HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)'], 'html'],
+            ['abort(404), HTML, HTTP/1.0', 'GET', '/cache-control/missing', [], ['SERVER_PROTOCOL' => 'HTTP/1.0'], 'html', true],
+            ['abort(404), JSON, HTTP/1.0', 'GET', '/cache-control/missing', [], ['SERVER_PROTOCOL' => 'HTTP/1.0'], 'json'],
         ];
     }
 
@@ -125,7 +131,8 @@ class CacheControlTest extends TestCase
     {
         $write = getenv('COGNATE_CACHE_CONTROL_WRITE') === '1';
         $cases = [];
-        foreach (self::requests() as [$name, $method, $path, $sets, $server, $accept]) {
+        foreach (self::requests() as $request) {
+            [$name, $method, $path, $sets, $server, $accept] = $request;
             $server['HTTP_ACCEPT'] = $accept === 'json' ? 'application/json' : 'text/html';
             $response = $this->call($method, $path, [], [], [], $server)->baseResponse;
             $cases[] = [
@@ -136,6 +143,7 @@ class CacheControlTest extends TestCase
                 'protocol' => $server['SERVER_PROTOCOL'] ?? 'HTTP/1.1',
                 'https' => str_starts_with($path, 'https:'),
                 'user_agent' => $server['HTTP_USER_AGENT'] ?? '',
+                'error_page' => $request[6] ?? false,
                 'status' => $response->getStatusCode(),
                 'cache_control' => $response->headers->get('Cache-Control'),
                 'pragma' => $response->headers->get('Pragma'),
@@ -147,7 +155,7 @@ class CacheControlTest extends TestCase
         if ($write) {
             $table = [
                 'format' => 'cognate.cache-control/1',
-                'about' => 'The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn\'t set cache headers. Symfony\'s ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app\'s, "no-cache, private", or "private, must-revalidate" when Last-Modified or Expires is set; with the app\'s directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by ", " (getCacheControlHeader, HeaderUtils::quote), plus ", private" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request\'s response whose Cache-Control has no-cache also gets "Pragma: no-cache" and "Expires: -1"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.',
+                'about' => 'The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn\'t set cache headers. Symfony\'s ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app\'s, "no-cache, private", or "private, must-revalidate" when Last-Modified or Expires is set; with the app\'s directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by ", " (getCacheControlHeader, HeaderUtils::quote), plus ", private" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request\'s response whose Cache-Control has no-cache also gets "Pragma: no-cache" and "Expires: -1"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control. An error page the exception handler renders (error_page: prepareResponse) goes through toIlluminateResponse, which copies its headers, the computed Cache-Control among them, into a new response as its own, so on HTTP/1.0 it stays no-cache, private. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.',
                 'produced' => ['laravel' => app()->version()],
                 'cases' => $cases,
             ];
