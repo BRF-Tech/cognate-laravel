@@ -2,7 +2,7 @@
 
 **Laravel PHP → Laravel Rust.** A bridge that keeps your Composer packages working from Rust, and a converter that moves your code over one verified unit at a time.
 
-> **Status: pre-alpha.** The [compatibility kit](docs/compat.md) v0.1 runs, previews of the [auditor](docs/audit.md) (`cargo cognate audit`) and the [bridge](docs/bridge.md) are in, and so are the [differential harness](docs/diff.md) v0.1 (`cargo cognate diff`) and the [deterministic generators](docs/generate.md) v0.12 (`cargo cognate generate`). Follow the roadmap below.
+> **Status: pre-alpha. Not for production use yet:** run generated code against test data only until the beta. The [compatibility kit](docs/compat.md) v0.1 runs, previews of the [auditor](docs/audit.md) (`cargo cognate audit`) and the [bridge](docs/bridge.md) are in, and so are the [differential harness](docs/diff.md) v0.1 (`cargo cognate diff`) and the [deterministic generators](docs/generate.md) v0.12 (`cargo cognate generate`). Follow the roadmap below.
 
 ## Why
 
