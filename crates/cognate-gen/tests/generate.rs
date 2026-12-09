@@ -19,8 +19,9 @@
 //!   middleware that changes the response `$next` returns, and a second session guard.
 //! - `tx-app`: `DB::transaction()` around a block (returned, assigned, dropped), jobs dispatched
 //!   inside and outside it (`sync`, after commit, a queue), an event, a model write, queries on a
-//!   nullable column's value (`where()` with null on a NOT NULL column, `findOrFail(null)`); its
-//!   crate's own tests run PHP's dispatch rules on laravel-rust (`src/queueing.rs`).
+//!   nullable column's value (`where()` with null on a NOT NULL column, `findOrFail(null)`), a model
+//!   read again (`fresh()`, `refresh()`); its crate's own tests run PHP's dispatch rules on
+//!   laravel-rust (`src/queueing.rs`).
 //! - `run-app`: a stancl/tenancy tenant's `run()` callback in a handler (its queries in the
 //!   tenant's schema, its value back to the handler), and an observer a provider registers in a
 //!   loop over model classes, whose method takes Eloquent's `Model`.

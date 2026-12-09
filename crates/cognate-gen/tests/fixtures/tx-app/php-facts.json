@@ -143,6 +143,18 @@
         ],
         "path": "app/Http/Controllers/OrderController.php:99",
         "order": 9
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/orders/{order}/reload",
+        "name": null,
+        "action": "App\\Http\\Controllers\\OrderController@reload",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/OrderController.php:111",
+        "order": 10
       }
     ],
     "models": [

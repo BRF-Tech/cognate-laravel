@@ -123,6 +123,27 @@ pub async fn dispatch_orders_order_parent(Params(segments): Params<HashMap<Strin
     Err(laravel::abort(404))
 }
 
+/// The PHP route `dispatch_orders_order_reload` answers a request with (`POST api/orders/{number}/{total}`), or none.
+pub fn select_dispatch_orders_order_reload(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("POST api/orders/{number}/{total}")
+}
+
+/// `/orders/{order}/reload`: `POST api/orders/{number}/{total}`.
+pub async fn dispatch_orders_order_reload(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_orders_order_reload("", &|name: &str| segment(&segments, name).to_owned());
+    // POST api/orders/{number}/{total}
+    if chosen == Some("POST api/orders/{number}/{total}") {
+        let p1 = segment(&segments, "order").to_owned();
+        let Ok(p2) = "reload".parse::<i64>() else {
+            return Err(laravel::abort(404));
+        };
+        return super::order_controller::store(Params((p1, p2))).await;
+    }
+    Err(laravel::abort(404))
+}
+
 /// The PHP route `dispatch_orders_order_revise` answers a request with (`POST api/orders/{number}/{total}`, then `POST api/orders/{order}/revise`), or none.
 pub fn select_dispatch_orders_order_revise(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     let _ = method;

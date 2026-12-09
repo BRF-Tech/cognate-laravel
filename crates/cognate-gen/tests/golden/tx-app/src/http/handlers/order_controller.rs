@@ -131,6 +131,21 @@ pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response>
     Ok(Json(serde_json::json!({ "exists": (exists), "totals": (totals.clone()), "first": (first.total), "parent": (parent.number.clone()), "again": (again.number.clone()) })).into_response())
 }
 
+/// PHP: `App\Http\Controllers\OrderController@reload` (app/Http/Controllers/OrderController.php:111).
+///
+/// Routes: `GET|HEAD api/orders/{order}/reload`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response> {
+    let mut order = match Order::find(order_key).await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+    };
+    let copy = Order::find((order.clone()).id).await?;
+    order.clone_from(&match Order::query().filter(Order::id.eq(order.id)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) });
+    Ok(Json(serde_json::json!({ "status": (order.status.clone()), "copy": (copy.clone()) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\OrderController@revise` (app/Http/Controllers/OrderController.php:48).
 ///
 /// Routes: `POST api/orders/{order}/revise`.

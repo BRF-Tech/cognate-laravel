@@ -106,4 +106,13 @@ class OrderController
 
         return response()->json(['exists' => $exists, 'totals' => $totals, 'first' => $first->total, 'parent' => $parent->number, 'again' => $again->number]);
     }
+
+    /** The order read again: fresh() as a copy (null once its row is gone), refresh() in place. */
+    public function reload(Order $order): JsonResponse
+    {
+        $copy = $order->fresh();
+        $order->refresh();
+
+        return response()->json(['status' => $order->status, 'copy' => $copy]);
+    }
 }

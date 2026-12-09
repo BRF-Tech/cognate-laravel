@@ -32,6 +32,8 @@ func Bare(route *routing.Router, _ *config.Config) {
 			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/api/orders/{order}/ship"}, Group: "api", PHP: "POST api/orders/{order}/ship", Handler: php.Params(handlers.OrderControllerShip, "order")},
 			// GET|HEAD api/orders/{order}/parent (App\Http\Controllers\OrderController@parent)
 			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/api/orders/{order}/parent"}, Group: "api", PHP: "GET|HEAD api/orders/{order}/parent", Handler: php.Params(handlers.OrderControllerParent, "order")},
+			// GET|HEAD api/orders/{order}/reload (App\Http\Controllers\OrderController@reload)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/api/orders/{order}/reload"}, Group: "api", PHP: "GET|HEAD api/orders/{order}/reload", Handler: php.Params(handlers.OrderControllerReload, "order")},
 		)
 		route.Any("/api/orders/{cognate_go_2}/{cognate_go_3}", php.Unrouted).Middleware(match)
 	}

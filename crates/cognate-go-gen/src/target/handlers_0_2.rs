@@ -1357,6 +1357,59 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// Eloquent reads it back (php.FromDB). An increment adds in the database (`"column" + n`,
     /// so NULL stays NULL, as Laravel's query does) and on the model (PHP's `null + n` is `n`).
     /// The observers run after it (Cognate's separate statements).
+    /// `$m->refresh()` (Cognate's `AppS::Refresh`): the model read again by its key, as PHP's
+    /// `firstOrFail()` of it, so a row that is gone is ModelNotFoundException for `class`
+    /// without a key. The model variable takes the row as it is now, as the Rust target does
+    /// (`clone_from`): without the relations it had loaded.
+    fn refresh(&mut self, var: &str, model: &str, class: &str) -> R<()> {
+        let m = self.model(model)?;
+        let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
+            return unsupported("refresh() of a model without a key", model.to_owned());
+        };
+        match self.lookup(var) {
+            Some(Ty::Model(x)) if x == model => {}
+            other => {
+                return unsupported(
+                    "refresh() of a model variable that may be null",
+                    format!("{other:?}"),
+                );
+            }
+        }
+        let column = quote(&model_column(m, &key.name));
+        let field = model_field(m, &key.name);
+        let target = self.go_name(var);
+        self.uses("go.laravel.com/model");
+        self.uses("app/models");
+        self.uses("app/php");
+        let t = self.fallible(format!(
+            "php.FirstOrFail(r, model.Query[models.{model}]().Where({column}, \"=\", {target}.{field}), {})",
+            quote(class)
+        ));
+        self.line(&format!("{target} = {t}"));
+        Ok(())
+    }
+
+    /// `$m->fresh()` (Cognate's `AppE::Fresh`): the model read again by its key, null when its
+    /// row is gone (`find()`), as the Rust target does: without relations loaded.
+    fn fresh(&mut self, model: &str, of: &E) -> R<(String, Ty)> {
+        let m = self.model(model)?;
+        let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
+            return unsupported("fresh() of a model without a key", model.to_owned());
+        };
+        let field = model_field(m, &key.name);
+        let (code, ty) = self.expr(of)?;
+        if ty != Ty::Model(model.to_owned()) {
+            return unsupported("fresh() of a value that may be null", format!("{ty:?}"));
+        }
+        self.uses("app/models");
+        self.uses("app/php");
+        let t = self.fallible(format!(
+            "php.Find[models.{model}](r, ({}).{field})",
+            bare(code)
+        ));
+        Ok((t, Ty::OptModel(model.to_owned())))
+    }
+
     fn write(&mut self, var: &str, model: &str, sets: &[(String, &'static str, E)]) -> R<()> {
         let m = self.model(model)?;
         if !m.fields.iter().any(|f| f.name == "id" || f.key) {
@@ -2097,6 +2150,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 AppS::SetRequestLocale(e) => self.set_locale(e)?,
                 AppS::Try(t) => self.try_stmt(t)?,
                 AppS::Write { var, model, sets } => self.write(var, model, sets)?,
+                AppS::Refresh { var, model, class } => self.refresh(var, model, class)?,
                 // tenancy()->initialize() where the app-level rules translate it: as the
                 // middleware's (the rest of the body runs in the tenant).
                 AppS::InTenant { tenant, body } => self.stmt(&S::InTenant {
@@ -3022,6 +3076,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     many,
                     ..
                 } => self.loaded(of, *of_optional, field, *many)?,
+                AppE::Fresh { model, of } => self.fresh(model, of)?,
                 other => {
                     return unsupported(
                         "an app-level expression (body_app)",
