@@ -184,6 +184,47 @@ pub async fn dispatch_route_methods_kites_create(method: laravel::http::Method) 
     Err(crate::route_check::not_found())
 }
 
+/// The PHP route `dispatch_route_methods_lanes_lane` answers a request with (`GET|HEAD route-methods/lanes/{lane?}`), or none.
+pub fn select_dispatch_route_methods_lanes_lane(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    static S1_LANE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?s)^(?:(?P<lane>[0-9]+))?$").expect("cognate compiled this regex"));
+    if matches!(method, "GET" | "HEAD")
+        && S1_LANE.is_match(&segment("lane")) {
+        return Some("GET|HEAD route-methods/lanes/{lane?}");
+    }
+    None
+}
+
+/// `/route-methods/lanes/{lane?}`: `GET|HEAD route-methods/lanes/{lane?}`.
+pub async fn dispatch_route_methods_lanes_lane(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_lanes_lane(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
+    static C1_LANE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?s)^(?:(?P<lane>[0-9]+))?$").expect("cognate compiled this regex"));
+    // GET|HEAD route-methods/lanes/{lane?}
+    if chosen == Some("GET|HEAD route-methods/lanes/{lane?}")
+        && let Some(c1_lane) = C1_LANE.captures(segment(&segments, "lane")) {
+        let p1 = match c1_lane.name("lane").map_or("", |m| m.as_str()) {
+            "" => None,
+            v => Some(v.to_owned()),
+        };
+        return super::defaults_controller::lane(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_LANE.is_match(segment(&segments, "lane")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
 /// The PHP route `dispatch_route_methods_maps_new` answers a request with (`GET|HEAD route-methods/maps/{map?}`), or none.
 pub fn select_dispatch_route_methods_maps_new(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     let _ = method;
@@ -197,6 +238,7 @@ pub async fn dispatch_route_methods_maps_new() -> laravel::Result<Response> {
     // GET|HEAD route-methods/maps/{map?}
     if chosen == Some("GET|HEAD route-methods/maps/{map?}") {
         let p1 = "new".to_owned();
+        let p1 = Some(p1);
         return super::map_controller::show(Params(p1)).await;
     }
     Err(crate::route_check::not_found())

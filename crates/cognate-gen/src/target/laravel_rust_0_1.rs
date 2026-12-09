@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{OutFile, Target};
-use crate::body::{Body, E, HParam, QueryEnd, S, Ty};
+use crate::body::{Absent, Body, E, HParam, QueryEnd, S, Ty};
 use crate::ir::*;
 use crate::names::{self, raw_string_literal, string_literal as lit};
 use crate::php::BinOp;
@@ -2820,6 +2820,20 @@ fn forwarded_fn(app: &App) -> String {
 /// A dispatcher's selection function: the PHP route it answers a request with, by the same tests
 /// in the same order as the dispatcher, or none. The route check calls it before the request's
 /// middleware run; the dispatcher calls it to pick its candidate.
+/// A dispatcher's check as it runs: on a parameter its pattern has optional (`{lane?}`), the
+/// path without it passes, as in the regex PHP compiles for the route (the parameter's group is
+/// optional there).
+fn dispatch_check(d: &crate::ir::Dispatcher, param: &str, regex: &str) -> String {
+    let optional = d.uri.contains(&format!("{{{param}?}}"));
+    match regex
+        .strip_prefix("(?s)^")
+        .and_then(|r| r.strip_suffix('$'))
+    {
+        Some(inner) if optional => format!("(?s)^(?:{inner})?$"),
+        _ => regex.to_owned(),
+    }
+}
+
 fn select_fn(d: &crate::ir::Dispatcher, domain: Option<&str>) -> String {
     let mut s = String::new();
     let _ = writeln!(
@@ -2846,7 +2860,7 @@ fn select_fn(d: &crate::ir::Dispatcher, domain: Option<&str>) -> String {
                 "    static S{}_{}: LazyLock<Regex> =\n        LazyLock::new(|| Regex::new({}).expect(\"cognate compiled this regex\"));",
                 k + 1,
                 names::ident(param).to_ascii_uppercase(),
-                raw_string_literal(regex)
+                raw_string_literal(&dispatch_check(d, param, regex))
             );
         }
     }
@@ -2962,7 +2976,7 @@ fn dispatch_module(app: &App) -> String {
                     "    static C{}_{}: LazyLock<Regex> =\n        LazyLock::new(|| Regex::new({}).expect(\"cognate compiled this regex\"));",
                     k + 1,
                     names::ident(param).to_ascii_uppercase(),
-                    raw_string_literal(regex)
+                    raw_string_literal(&dispatch_check(d, param, regex))
                 );
             }
         }
@@ -3192,20 +3206,49 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                 match p {
                     HParam::Params(list) => {
                         let mut vals = Vec::new();
-                        for (i, (_, ty)) in list.iter().enumerate() {
+                        for (i, (_, ty, missing)) in list.iter().enumerate() {
                             let php = c.params.get(i).map(|(p, _, _)| p.as_str()).unwrap_or("");
-                            let v = value(php);
                             let var = format!("p{}", i + 1);
-                            match ty {
-                                Ty::Int => {
+                            // An optional URI parameter: the handler takes an `Option`.
+                            let optional = *missing != Absent::Required;
+                            if absent && optional {
+                                let _ = writeln!(s, "        let {var} = None;");
+                                vals.push(var);
+                                continue;
+                            }
+                            let v = value(php);
+                            let inner = match ty {
+                                Ty::Opt(inner) => &**inner,
+                                other => other,
+                            };
+                            let constant = c.constants.iter().any(|(p, _)| p == php);
+                            match (inner, optional && !constant) {
+                                (Ty::Int, false) => {
                                     let _ = writeln!(
                                         s,
                                         "        let Ok({var}) = {v}.parse::<i64>() else {{\n            return Err(laravel::abort(404));\n        }};"
                                     );
                                 }
-                                _ => {
+                                (_, false) => {
                                     let _ = writeln!(s, "        let {var} = {v}.to_owned();");
                                 }
+                                // PHP's router leaves an empty parameter out
+                                // (`RouteParameterBinder::matchToKeys`).
+                                (Ty::Int, true) => {
+                                    let _ = writeln!(
+                                        s,
+                                        "        let {var} = match {v} {{\n            \"\" => None,\n            v => match v.parse::<i64>() {{\n                Ok(v) => Some(v),\n                Err(_) => return Err(laravel::abort(404)),\n            }},\n        }};"
+                                    );
+                                }
+                                (_, true) => {
+                                    let _ = writeln!(
+                                        s,
+                                        "        let {var} = match {v} {{\n            \"\" => None,\n            v => Some(v.to_owned()),\n        }};"
+                                    );
+                                }
+                            }
+                            if optional && constant {
+                                let _ = writeln!(s, "        let {var} = Some({var});");
                             }
                             vals.push(var);
                         }
@@ -3745,18 +3788,46 @@ fn as_tenant_call(e: &E) -> Option<&crate::body::AppE> {
 
 fn translated(h: &Handler, t: &crate::body::Translated) -> String {
     let mut args = Vec::new();
+    // What a variable gets when the request leaves its optional URI parameter out.
+    let mut absent_prelude = String::new();
     for p in &t.params {
         match p {
             HParam::Params(list) => {
-                let pats: Vec<String> = list
-                    .iter()
-                    .map(|(v, _)| {
-                        v.as_ref()
-                            .map(|v| names::ident(v))
-                            .unwrap_or_else(|| "_".to_owned())
-                    })
-                    .collect();
-                let tys: Vec<String> = list.iter().map(|(_, ty)| rust_ty(ty)).collect();
+                let mut pats: Vec<String> = Vec::new();
+                let mut tys: Vec<String> = Vec::new();
+                for (v, ty, absent) in list {
+                    let pat = v
+                        .as_ref()
+                        .map(|v| names::ident(v))
+                        .unwrap_or_else(|| "_".to_owned());
+                    // An optional URI parameter is an `Option` (one whose variable is `null`
+                    // without it is optional already).
+                    tys.push(match absent {
+                        Absent::Required | Absent::Null => rust_ty(ty),
+                        _ => format!("Option<{}>", rust_ty(ty)),
+                    });
+                    match absent {
+                        Absent::Text(text) => {
+                            let _ = writeln!(
+                                absent_prelude,
+                                "    let {pat} = {pat}.unwrap_or_else(|| {}.to_owned());",
+                                lit(text)
+                            );
+                        }
+                        Absent::Int(n) => {
+                            let _ =
+                                writeln!(absent_prelude, "    let {pat} = {pat}.unwrap_or({n});");
+                        }
+                        Absent::NotHere(why) => {
+                            let _ = writeln!(
+                                absent_prelude,
+                                "    let Some({pat}) = {pat} else {{\n        // cognate: not translated here: the request without the route parameter: {why}\n        return Err(laravel::abort(501));\n    }};"
+                            );
+                        }
+                        Absent::Required | Absent::Unused | Absent::Null => {}
+                    }
+                    pats.push(pat);
+                }
                 if list.len() == 1 {
                     args.push(format!("Params({}): Params<{}>", pats[0], tys[0]));
                 } else {
@@ -3780,6 +3851,7 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
     }
     let mut body = String::new();
     own_stmts(&mut body, &t.stmts, 1, true);
+    body.insert_str(0, &absent_prelude);
     // A body that only lends the request out (`&request`: a PHP guard's user) or reads the
     // client's address (`request.ip()` borrows it shared) doesn't need it `mut` (warnings are
     // errors).

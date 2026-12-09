@@ -4,11 +4,13 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod anchor_controller;
+pub mod defaults_controller;
 pub mod dispatch;
 pub mod hook_controller;
 pub mod kite_controller;
 pub mod map_controller;
 pub mod note_controller;
+pub mod params_controller;
 pub mod pin_controller;
 pub mod ply_controller;
 pub mod quill_controller;

@@ -1,6 +1,6 @@
 {
     "format": "cognate.route-methods/1",
-    "about": "Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request's method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn't take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method's routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request's 200 with Allow joined by ',') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. `routes` are registered in this order (the kites routes by Route::resource); each route answers with \"route\", its ID (its methods joined by |, a space, its URI) and each of its parameters as \" name=value\" (empty when absent). Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.",
+    "about": "Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request's method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn't take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method's routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request's 200 with Allow joined by ',') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. The kinds, pages, shelves, trails, docks, lanes and badges routes check optional parameters left out: the handler gets the route's default (defaults()), or else no value for that parameter, and then the PHP parameter's own default. The charts and seas routes share one action, and only seas has a route default. `routes` are registered in this order (the kites routes by Route::resource), with their where() constraints and defaults; each route answers with \"route\", its ID (its methods joined by |, a space, its URI) and each of its parameters as \" name=value\" (empty when absent), except the routes of RouteMethodsDefaultsController, which answer with the values their handlers get. Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.",
     "produced": {
         "laravel13": "13.45.0"
     },
@@ -11,7 +11,8 @@
             ],
             "uri": "route-methods/quills/new",
             "name": null,
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -20,7 +21,8 @@
             ],
             "uri": "route-methods/quills/{quill}",
             "name": null,
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -29,7 +31,8 @@
             ],
             "uri": "route-methods/kites",
             "name": "kites.index",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -38,7 +41,8 @@
             ],
             "uri": "route-methods/kites/create",
             "name": "kites.create",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -46,7 +50,8 @@
             ],
             "uri": "route-methods/kites",
             "name": "kites.store",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -55,7 +60,8 @@
             ],
             "uri": "route-methods/kites/{kite}",
             "name": "kites.show",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -64,7 +70,8 @@
             ],
             "uri": "route-methods/kites/{kite}/edit",
             "name": "kites.edit",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -73,7 +80,8 @@
             ],
             "uri": "route-methods/kites/{kite}",
             "name": "kites.update",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -81,7 +89,8 @@
             ],
             "uri": "route-methods/kites/{kite}",
             "name": "kites.destroy",
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -89,7 +98,8 @@
             ],
             "uri": "route-methods/spools/new",
             "name": null,
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -100,7 +110,8 @@
             "name": null,
             "wheres": {
                 "spool": "[0-9]+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -111,7 +122,8 @@
             "name": null,
             "wheres": {
                 "reel": "[0-9]+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -120,7 +132,8 @@
             ],
             "uri": "route-methods/reels/{reel}/{step}",
             "name": null,
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -131,7 +144,8 @@
             "name": null,
             "wheres": {
                 "hook": "[0-9]+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -142,7 +156,8 @@
             "name": null,
             "wheres": {
                 "knot": "[0-9]+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -150,7 +165,8 @@
             ],
             "uri": "route-methods/maps/new",
             "name": null,
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -159,7 +175,8 @@
             ],
             "uri": "route-methods/maps/{map?}",
             "name": null,
-            "wheres": {}
+            "wheres": {},
+            "defaults": {}
         },
         {
             "methods": [
@@ -170,7 +187,8 @@
             "name": null,
             "wheres": {
                 "tag": "\\d+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -181,7 +199,8 @@
             "name": null,
             "wheres": {
                 "note": ".*"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -192,7 +211,8 @@
             "name": null,
             "wheres": {
                 "pin": "[0-9]+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -204,7 +224,8 @@
             "wheres": {
                 "pin": "[0-9]+",
                 "anchor": "^\\d+$|^new$"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -215,7 +236,8 @@
             "name": null,
             "wheres": {
                 "pin": "[0-9]+"
-            }
+            },
+            "defaults": {}
         },
         {
             "methods": [
@@ -227,6 +249,120 @@
             "wheres": {
                 "pin": "[0-9]+",
                 "ply": "[a-z]+$"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/kinds/{kind?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/pages/{page?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/shelves/{shelf?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {
+                "shelf": "top"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/trails/{from?}/{to?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/docks/{dock}/{berth?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/lanes/{lane?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+",
+                "lane": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/badges/{badge?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/charts/{map?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/seas/{map?}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            },
+            "defaults": {
+                "map": "sea"
             }
         }
     ],
@@ -603,6 +739,16 @@
         },
         {
             "method": "GET",
+            "path": "/route-methods/maps",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/maps/{map?}",
+            "body": "route GET|HEAD route-methods/maps/{map?} map="
+        },
+        {
+            "method": "GET",
             "path": "/route-methods/tags/7",
             "status": 200,
             "allow": null,
@@ -720,6 +866,196 @@
             "cache_control": "no-cache, private",
             "route": "GET|HEAD route-methods/plies/{ply}-{fold}",
             "body": "route GET|HEAD route-methods/plies/{ply}-{fold} ply=ab fold=cd"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/kinds",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kinds/{kind?}",
+            "body": "route GET|HEAD route-methods/kinds/{kind?} kind=all"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/kinds/x",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kinds/{kind?}",
+            "body": "route GET|HEAD route-methods/kinds/{kind?} kind=x"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/pages",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/pages/{page?}",
+            "body": "route GET|HEAD route-methods/pages/{page?} page=1"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/pages/3",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/pages/{page?}",
+            "body": "route GET|HEAD route-methods/pages/{page?} page=3"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/shelves",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/shelves/{shelf?}",
+            "body": "route GET|HEAD route-methods/shelves/{shelf?} shelf=top"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/shelves/low",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/shelves/{shelf?}",
+            "body": "route GET|HEAD route-methods/shelves/{shelf?} shelf=low"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/trails",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/trails/{from?}/{to?}",
+            "body": "route GET|HEAD route-methods/trails/{from?}/{to?} from= to="
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/trails/a",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/trails/{from?}/{to?}",
+            "body": "route GET|HEAD route-methods/trails/{from?}/{to?} from=a to="
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/trails/a/b",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/trails/{from?}/{to?}",
+            "body": "route GET|HEAD route-methods/trails/{from?}/{to?} from=a to=b"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/docks/1",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/docks/{dock}/{berth?}",
+            "body": "route GET|HEAD route-methods/docks/{dock}/{berth?} dock=1 berth="
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/docks/1/2",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/docks/{dock}/{berth?}",
+            "body": "route GET|HEAD route-methods/docks/{dock}/{berth?} dock=1 berth=2"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/lanes",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/lanes/{lane?}",
+            "body": "route GET|HEAD route-methods/lanes/{lane?} lane="
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/lanes/5",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/lanes/{lane?}",
+            "body": "route GET|HEAD route-methods/lanes/{lane?} lane=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/lanes/abc",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/lanes/abc could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/badges",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/badges/{badge?}",
+            "body": "route GET|HEAD route-methods/badges/{badge?} badge=none"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/badges/x",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/badges/{badge?}",
+            "body": "route GET|HEAD route-methods/badges/{badge?} badge=x"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/charts",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/charts/{map?}",
+            "body": "map="
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/seas",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/seas/{map?}",
+            "body": "map=sea"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/seas/x",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/seas/{map?}",
+            "body": "map=x"
         }
     ]
 }

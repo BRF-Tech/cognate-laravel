@@ -4631,6 +4631,7 @@ impl T<'_, '_> {
             global: false,
             // Shared by every caller: a tenant may be current.
             tenant_routes: true,
+            host_params: Vec::new(),
         };
         app.busy.borrow_mut().insert(key.clone());
         let mut t = T::new(&ctx, vars);

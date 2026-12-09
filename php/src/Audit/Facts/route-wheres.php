@@ -9,8 +9,9 @@ declare(strict_types=1);
  * the generator needs both (a constraint decides which route answers, and the first match wins).
  *
  * Output: [{order, domain, methods[], uri, wheres{param: regex}, fallback, excluded_middleware[],
- * scheme, middleware_expanded[]}]. `order` is the position PHP tries the route at: registration
- * order, with fallback routes last (the RouteCollection matches them after every other route).
+ * scheme, defaults[[key, value]], middleware_expanded[]}]. `order` is the position PHP tries the
+ * route at: registration order, with fallback routes last (the RouteCollection matches them
+ * after every other route).
  * `excluded_middleware` is what the route leaves out (`->withoutMiddleware(..)`), which
  * `route:list` doesn't print either: the generator needs it for the CSRF middleware.
  * `scheme` is `http` or `https` when the route's action restricts it to one (Laravel's
@@ -18,7 +19,11 @@ declare(strict_types=1);
  * group and alias resolved, as the router runs it (RouteMiddleware): a throttle inside a group
  * (`throttleApi()`) is visible there, and not in route:list's names. A route whose middleware
  * can't be resolved has no `middleware_expanded`; when the HTTP kernel can't be built, no route
- * has it, and the reason goes to stderr after RouteMiddleware::WARNING.
+ * has it, and the reason goes to stderr after RouteMiddleware::WARNING. `defaults` are the
+ * route's `defaults()` as pairs, in the order the route set them: the router passes them to the
+ * action after the parameters the path matched (RouteParameterBinder::replaceDefaults), and
+ * PHP passes the parameters by position. A value that isn't a scalar or null is written as
+ * {"type": ..}.
  */
 
 define('LARAVEL_START', microtime(true));
@@ -68,6 +73,11 @@ foreach ([...$routes, ...$fallbacks] as $route) {
         'fallback' => (bool) $route->isFallback,
         'excluded_middleware' => array_values(array_filter($route->excludedMiddleware(), 'is_string')),
         'scheme' => $route->httpOnly() ? 'http' : ($route->secure() ? 'https' : null),
+        'defaults' => array_map(
+            static fn (int|string $key, mixed $value): array => [(string) $key, is_scalar($value) || $value === null ? $value : ['type' => get_debug_type($value)]],
+            array_keys($route->defaults),
+            array_values($route->defaults),
+        ),
     ];
     $expanded = $unavailable === null ? Cognate\Audit\Facts\RouteMiddleware::expand($router, $route) : null;
     if ($expanded !== null) {

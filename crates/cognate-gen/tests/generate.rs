@@ -3547,7 +3547,7 @@ fn the_rust_runtimes_router_errors_table_is_the_shared_one() {
 /// The routes-app fixture's routes are php/tests/fixtures/route-methods.json's, as PHP registered
 /// them (methods, URI, name, `where()` constraints, in its order), outside the middleware groups:
 /// the table's requests, which its generated apps answer in their boot tests, are about these
-/// routes.
+/// routes. The fixture's routes after them, outside `route-methods/`, are its own.
 #[test]
 fn the_routes_app_fixture_has_the_route_methods_tables_routes() {
     let path = root().join("../../php/tests/fixtures/route-methods.json");
@@ -3556,9 +3556,14 @@ fn the_routes_app_fixture_has_the_route_methods_tables_routes() {
     let facts: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(options("routes-app").php_facts).unwrap())
             .unwrap();
-    let routes = facts["laravel"]["routes"].as_array().unwrap();
+    let all = facts["laravel"]["routes"].as_array().unwrap();
     let shared = table["routes"].as_array().unwrap();
-    assert_eq!(routes.len(), shared.len());
+    let routes = &all[..shared.len()];
+    assert!(
+        all[shared.len()..]
+            .iter()
+            .all(|r| !r["uri"].as_str().unwrap().starts_with("route-methods/"))
+    );
     for (i, (r, t)) in routes.iter().zip(shared).enumerate() {
         let methods: Vec<&str> = t["methods"]
             .as_array()

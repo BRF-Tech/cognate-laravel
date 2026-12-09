@@ -1607,7 +1607,24 @@ The translator covers:
 - string concatenation and interpolation, comparisons and arithmetic on matching scalar types,
   `(string)`/`(int)` casts of scalars, `Str::uuid()`;
 - route parameters (`string $id`, `int $id`) and route model binding (`Note $note` →
-  `find_or_fail` on the parameter, which answers 404 like PHP's binding);
+  `find_or_fail` on the parameter, which answers 404 like PHP's binding). A request that leaves
+  an optional parameter out (`maps/{map?}` on `maps`) gets what PHP passes: the route's
+  `defaults()` value, else the parameter's own literal default (`string $kind = 'all'`,
+  `int $page = 1`), or `null` (`?string $map = null`) where the handler only concatenates or
+  interpolates the parameter, takes it on the left of `??` or compares it with `null`. PHP
+  binds route parameters by position: past what the container injects (the request, a service),
+  the handler's k-th parameter gets the k-th value of the route's list, the domain's parameters
+  first, then the path's, then the route's `defaults()` (`RouteParameterBinder`). The
+  translation binds them by name, so a handler is translated only under positional equality:
+  each of those parameters has the name of the route parameter at its position, and none is
+  variadic. Any other handler answers **501**: one with its parameters in another order, one
+  with fewer parameters than the route (`$b` on `{a}/{b}` gets `{a}`'s value in PHP), and one
+  with route parameters on a domain with parameters. An action on several routes is translated
+  once for each route parameter list (the domain's and the path's names, which of them are
+  optional, the route's `defaults()`). A request that leaves an optional parameter out answers
+  **501** (not translated here) when the route's defaults aren't its first optional parameters
+  in URI order, for a model bound to an optional parameter, for any other default or use of
+  `null`, and with php-facts files from before the routes' `defaults` were recorded;
 - Eloquent: `Model::find`, `findOrFail`, `all`, and query chains
   (`query`/`where`/`orderBy`/`orderByDesc`/`latest`/`oldest`/`limit`/`take`, then `get`,
   `get([columns])`, `first`, `firstOrFail`, `count`, `exists`), model field reads, `load()` of
