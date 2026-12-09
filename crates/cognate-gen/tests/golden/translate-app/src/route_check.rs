@@ -404,6 +404,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/greet/{name}", None, Owner::Route("GET|HEAD greet/{name}")),
     (&["GET", "HEAD"], "/hello/{name}", None, Owner::Route("GET|HEAD hello/{name}")),
     (&["GET", "HEAD"], "/hi/{who}", None, Owner::Route("GET|HEAD hi/{who}")),
+    (&["GET", "HEAD"], "/ip", None, Owner::Route("GET|HEAD ip")),
     (&["GET", "HEAD"], "/len/{word}", None, Owner::Route("GET|HEAD len/{word}")),
     (&["GET", "HEAD"], "/nested", None, Owner::Route("GET|HEAD nested")),
     (&["GET", "HEAD"], "/page", None, Owner::Route("GET|HEAD page")),

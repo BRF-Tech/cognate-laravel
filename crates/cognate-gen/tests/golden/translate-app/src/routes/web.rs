@@ -24,6 +24,8 @@ pub fn routes(route: &mut Router) {
     route.get("/hello/{name}", handlers::closures::hello);
     // GET|HEAD hi/{who}
     route.get("/hi/{who}", handlers::closures::get_hi_who);
+    // GET|HEAD ip
+    route.get("/ip", handlers::closures::get_ip);
     // GET|HEAD len/{word}
     route.get("/len/{word}", handlers::closures::get_len_word);
     // GET|HEAD nested

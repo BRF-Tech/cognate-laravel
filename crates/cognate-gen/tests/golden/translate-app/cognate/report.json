@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 60,
+    "units": 62,
     "by_status": {
-      "generated": 54,
+      "generated": 56,
       "partial": 6
     },
     "by_kind": {
@@ -38,7 +38,7 @@
         "partial": 1
       },
       "handler": {
-        "generated": 19
+        "generated": 20
       },
       "job": {
         "generated": 1
@@ -58,7 +58,7 @@
         "generated": 1
       },
       "route": {
-        "generated": 22
+        "generated": 23
       },
       "service": {
         "generated": 2
@@ -66,18 +66,18 @@
     }
   },
   "routes": {
-    "total": 22,
-    "registered": 22,
-    "complete": 22,
+    "total": 23,
+    "registered": 23,
+    "complete": 23,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 26,
-    "methods_translated": 24,
-    "expressions_total": 248,
-    "expressions_translated": 236,
+    "methods_total": 27,
+    "methods_translated": 25,
+    "expressions_total": 254,
+    "expressions_translated": 242,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -236,6 +236,18 @@
         "body": "translated",
         "diff_key": "GET hi/{who}",
         "php": "Closure (routes/web.php:28)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD ip",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "routes/web.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET ip",
+        "php": "Closure (routes/web.php:31)"
       }
     },
     {
@@ -575,6 +587,17 @@
       "details": {
         "expressions": 8,
         "expressions_translated": 8
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/web.php:31)",
+      "status": "generated",
+      "file": "src/http/handlers/closures.rs",
+      "source": "routes/web.php:31",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
       }
     },
     {

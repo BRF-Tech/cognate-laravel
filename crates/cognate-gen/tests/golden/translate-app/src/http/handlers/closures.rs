@@ -56,6 +56,15 @@ pub async fn get_hi_who(Params(who): Params<String>) -> laravel::Result<Response
     Ok(crate::php::redirect_response(laravel::url::to(&format!("/hello/{}", crate::php::route_param(&format!("{} & co/x", who.clone())))), 302)?)
 }
 
+/// PHP: `Closure (routes/web.php:31)` (routes/web.php:31).
+///
+/// Routes: `GET|HEAD ip`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn get_ip(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!({ "known": (Some(request.ip().to_string()).is_some()) })).into_response())
+}
+
 /// PHP: `Closure (routes/web.php:7)` (routes/web.php:7).
 ///
 /// Routes: `GET|HEAD len/{word}`.

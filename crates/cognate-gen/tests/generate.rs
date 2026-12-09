@@ -5,8 +5,9 @@
 //!
 //! - `diff-app`: the differential-test fixture (`php/tests/fixtures/diff-app`), so the
 //!   generated app can be run as a `cargo cognate diff` candidate against its recording.
-//! - `translate-app`: a few sources that exercise the body translator, and a user's `hashed` and
-//!   `encrypted` casts written and read (`UserController`).
+//! - `translate-app`: a few sources that exercise the body translator, a user's `hashed` and
+//!   `encrypted` casts written and read (`UserController`), and the client's address compared with
+//!   null (`/ip`).
 //! - `tenant-app`: an API-key middleware that starts a stancl/tenancy tenant (`tenant_context`)
 //!   on PostgreSQL, and a handler whose query runs in the tenant's schema.
 //! - `services-app`: service classes (an interface, value objects, an enum, MT19937 and HMAC
