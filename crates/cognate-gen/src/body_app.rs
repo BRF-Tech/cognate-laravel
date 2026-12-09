@@ -922,6 +922,9 @@ pub enum QEnd {
     Find(E, bool),
     /// `pluck('col')->all()`: a JSON list.
     Pluck(String),
+    /// `pluck()` of a column whose cast PHP runs on each value: `"decrypt"` (`encrypted`),
+    /// `"hash"` (`hashed`).
+    PluckCast(String, &'static str),
     /// `get(['id', 'title'])`: only those fields, as JSON objects.
     GetFields(Vec<String>),
     /// `delete()` on a query: the rows it matches deleted, how many (v0.11).
@@ -3436,7 +3439,32 @@ impl T<'_, '_> {
         let _ = &fname;
         if let Some(f) = m.fields.iter().find(|f| column_of(f) == name) {
             let fname = f.name.clone();
-            if f.hidden && !matches!(f.ty, FieldType::Text) {
+            let secure = self.secure_cast_of(&m, name);
+            if let Some((kind, label)) = &secure
+                && *kind == crate::models::SecureCast::NotModelled
+            {
+                self.secure_gap(line, "read", &m, name, label);
+                return Some(None);
+            }
+            // The cast's read: `encrypted` decrypts; `hashed` reads the hash's text.
+            let cast_op = match secure.as_ref().map(|(k, _)| *k) {
+                Some(crate::models::SecureCast::Encrypted) => Some(("decrypt", "decrypt_opt")),
+                Some(crate::models::SecureCast::Hashed) => Some(("hash_text", "hash_text_opt")),
+                _ => None,
+            };
+            let cast = |e: E, t: Ty| -> (E, Ty) {
+                match cast_op {
+                    Some((one, opt)) => (
+                        E::App(Box::new(AppE::Php {
+                            op: if matches!(t, Ty::Opt(_)) { opt } else { one },
+                            args: vec![e],
+                        })),
+                        t,
+                    ),
+                    None => (e, t),
+                }
+            };
+            if f.hidden && !matches!(f.ty, FieldType::Text | FieldType::PasswordHash) {
                 self.app_gap(
                     line,
                     "read of a hidden model field",
@@ -3446,6 +3474,7 @@ impl T<'_, '_> {
             }
             let base = match &f.ty {
                 FieldType::Timestamp | FieldType::DateTime => Some(Ty::Time),
+                FieldType::PasswordHash => Some(Ty::Str),
                 ft => field_ty(ft),
             };
             let Some(base) = base else {
@@ -3465,7 +3494,7 @@ impl T<'_, '_> {
                     } else {
                         base
                     };
-                    return Some(Some((
+                    return Some(Some(cast(
                         E::App(Box::new(AppE::MustField {
                             of: Box::new(o),
                             field: fname,
@@ -3476,7 +3505,7 @@ impl T<'_, '_> {
                         t,
                     )));
                 }
-                return Some(Some((
+                return Some(Some(cast(
                     E::App(Box::new(AppE::OptField {
                         of: Box::new(o),
                         field: fname,
@@ -3491,27 +3520,10 @@ impl T<'_, '_> {
             } else {
                 base.clone()
             };
-            // PHP's `encrypted` cast decrypts on read, with the app key.
-            if self
-                .source_cast(&m.class, name)
-                .is_some_and(|c| c.starts_with("encrypted"))
-            {
-                if base != Ty::Str {
-                    self.app_gap(
-                        line,
-                        "read of an encrypted cast to a non-text type",
-                        format!("`{model}::{name}`"),
-                    );
-                    return Some(None);
-                }
+            // PHP's `encrypted` cast decrypts on read, with the app key; `hashed` reads the hash.
+            if cast_op.is_some() {
                 let read = E::Field(Box::new(o), fname, t.clone());
-                return Some(Some((
-                    E::App(Box::new(AppE::Php {
-                        op: if f.nullable { "decrypt_opt" } else { "decrypt" },
-                        args: vec![read],
-                    })),
-                    t,
-                )));
+                return Some(Some(cast(read, t)));
             }
             let read = E::Field(Box::new(o), fname, t.clone());
             let read = if widen {
@@ -5278,6 +5290,13 @@ impl T<'_, '_> {
                         self.app_gap(line, "update() with a computed key", String::new());
                         return Some(None);
                     };
+                    // PHP's change check compares the decrypted values; not modelled yet.
+                    if let Some((kind, label)) = self.secure_cast_of(&m, k)
+                        && kind != crate::models::SecureCast::Hashed
+                    {
+                        self.secure_gap(line, "update()", &m, k, &label);
+                        return Some(None);
+                    }
                     let (f, v) = self.column_value(line, &m, k, &item.value)?;
                     sets.push((f, "=", v));
                 }
@@ -6252,6 +6271,12 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if let Some((kind, label)) = self.secure_cast_of(m, column)
+            && kind == crate::models::SecureCast::NotModelled
+        {
+            self.secure_gap(line, "write", m, column, &label);
+            return None;
+        }
         let encrypted = m
             .notes
             .iter()
@@ -6420,26 +6445,96 @@ impl T<'_, '_> {
     pub(super) fn source_cast(&self, class: &str, column: &str) -> Option<String> {
         let app = self.app()?;
         let (_, parsed) = app.facts.class(class)?;
-        let c = parsed.class(class)?;
-        let from_items = |items: &[php::ArrayItem]| -> Option<String> {
-            items.iter().find_map(|i| match (&i.key, &i.value) {
-                (Some(Expr::Str(k)), Expr::Str(v)) if k == column => Some(v.clone()),
-                _ => None,
-            })
+        crate::models::declared_cast(&parsed, class, column, false)
+    }
+
+    /// The security cast of `model`'s `column` (php-facts' cast, else the one the model's source
+    /// declares, a `Foo::class` value included), how a report names it, and whether model:show
+    /// confirmed it.
+    pub(super) fn secure_cast_of(
+        &self,
+        model: &ir::Model,
+        column: &str,
+    ) -> Option<(crate::models::SecureCast, String)> {
+        let f = model.fields.iter().find(|f| column_of(f) == column)?;
+        let (cast, confirmed) = match &f.cast {
+            Some(c) => (c.clone(), true),
+            None => {
+                let app = self.app()?;
+                let (_, parsed) = app.facts.class(&model.class)?;
+                (
+                    crate::models::declared_cast(&parsed, &model.class, column, true)?,
+                    false,
+                )
+            }
         };
-        if let Some(m) = c.method("casts")
-            && let Some(Stmt::Return(_, Some(Expr::Array(items)))) = m.body.last()
-            && let Some(v) = from_items(items)
-        {
-            return Some(v);
+        let mut kind = crate::models::secure_cast(&cast)?;
+        // `encrypted` on a column the model doesn't keep as text (`json`/`jsonb`): not modelled.
+        if kind == crate::models::SecureCast::Encrypted && f.ty != FieldType::Text {
+            kind = crate::models::SecureCast::NotModelled;
         }
-        c.properties
+        let mut label = format!("cast {}", crate::models::cast_label(&cast));
+        if !confirmed {
+            label.push_str(", cast not confirmed by model:show");
+        }
+        Some((kind, label))
+    }
+
+    /// The gap of a security cast's column on a path not modelled exactly: `what` (`read`,
+    /// `write`, ...) of `model`'s `column`, its cast named.
+    pub(super) fn secure_gap(
+        &mut self,
+        line: u32,
+        what: &str,
+        model: &ir::Model,
+        column: &str,
+        label: &str,
+    ) {
+        self.app_gap(
+            line,
+            &format!("{what} of a column whose cast isn't modelled here yet"),
+            format!("`{}::{column}` ({label})", model.name),
+        );
+    }
+
+    /// The columns of model `name` whose value PHP serializes through a cast the model doesn't
+    /// hold (`encrypted`, a cast not modelled yet) or doesn't serialize (`hashed`: laravel-rust
+    /// never serializes a password hash), `$hidden` ones aside, as a report names them.
+    pub(super) fn secure_serialized(&self, name: &str) -> Vec<String> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        let Some(m) = app.model(name).cloned() else {
+            return Vec::new();
+        };
+        let php = app.facts.models.iter().find(|p| p.class == m.class);
+        m.fields
             .iter()
-            .find(|p| p.name == "casts")
-            .and_then(|p| match &p.default {
-                Some(Expr::Array(items)) => from_items(items),
-                _ => None,
+            .filter_map(|f| {
+                let column = column_of(f);
+                let (kind, label) = self.secure_cast_of(&m, column)?;
+                let _ = kind;
+                if php.is_some_and(|p| p.attributes.iter().any(|a| a.name == column && a.hidden)) {
+                    return None;
+                }
+                Some(format!("`{}::{column}` ({label})", m.name))
             })
+            .collect()
+    }
+
+    /// A model value made JSON (`json()`): its secure columns, noted for the statement.
+    pub(super) fn note_secure_json(&self, ty: &Ty) {
+        let name = match ty {
+            Ty::Model(m) | Ty::OptModel(m) | Ty::Models(m) | Ty::KeyedModels(m) | Ty::Groups(m) => {
+                m
+            }
+            Ty::Opt(inner) => return self.note_secure_json(inner),
+            _ => return,
+        };
+        let columns = self.secure_serialized(name);
+        if !columns.is_empty() {
+            self.json_gaps.borrow_mut().push(columns.join(", "));
+        }
     }
 
     /// A query chain on one of the app's models.
@@ -7187,7 +7282,21 @@ impl T<'_, '_> {
             }
             ("pluck", 1) => {
                 let f = field(self, pos(0)?)?;
-                q.end = QEnd::Pluck(f.name.clone());
+                let column = column_of(&f).to_owned();
+                // Eloquent's pluck() casts each value: decrypted, or the hash's text.
+                match self.secure_cast_of(m, &column) {
+                    Some((crate::models::SecureCast::NotModelled, label)) => {
+                        self.secure_gap(line, "pluck()", m, &column, &label);
+                        return None;
+                    }
+                    Some((crate::models::SecureCast::Encrypted, _)) => {
+                        q.end = QEnd::PluckCast(f.name.clone(), "decrypt")
+                    }
+                    Some((crate::models::SecureCast::Hashed, _)) => {
+                        q.end = QEnd::PluckCast(f.name.clone(), "hash")
+                    }
+                    None => q.end = QEnd::Pluck(f.name.clone()),
+                }
                 *ty = Ty::Json;
                 *ended = true;
             }

@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 1,
+      "tables": 3,
       "views": 0
     }
   },
   "summary": {
-    "units": 38,
+    "units": 202,
     "by_status": {
-      "generated": 36,
-      "partial": 2
+      "generated": 75,
+      "partial": 127
     },
     "by_kind": {
       "config": {
@@ -37,7 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 15
+        "generated": 34,
+        "partial": 62
       },
       "lang": {
         "generated": 2
@@ -49,26 +50,36 @@
         "generated": 1
       },
       "model": {
-        "generated": 1
+        "generated": 2,
+        "partial": 1
       },
       "route": {
-        "generated": 15
+        "generated": 34,
+        "partial": 62
       }
     }
   },
   "routes": {
-    "total": 15,
-    "registered": 15,
-    "complete": 15,
+    "total": 96,
+    "registered": 96,
+    "complete": 34,
     "body_only": 0,
-    "stub_categories": {},
+    "stub_categories": {
+      "guard prefix": 23,
+      "not translated yet: pluck() of a column whose cast isn't modelled here yet": 6,
+      "not translated yet: read of a column whose cast isn't modelled here yet": 6,
+      "not translated yet: update() on a query of a column whose model write casts the value": 7,
+      "not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet": 6,
+      "not translated yet: updateOrCreate() of an `encrypted` column": 1,
+      "not translated yet: write of a column whose cast isn't modelled here yet": 13
+    },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 16,
-    "methods_translated": 16,
-    "expressions_total": 34,
-    "expressions_translated": 34
+    "methods_total": 97,
+    "methods_translated": 35,
+    "expressions_total": 789,
+    "expressions_translated": 251
   },
   "lang": {
     "locales": [
@@ -82,6 +93,68 @@
     "uses": 1
   },
   "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Card",
+      "status": "generated",
+      "file": "src/models/card.rs",
+      "source": "app/Models/Card.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Locker",
+      "status": "partial",
+      "reasons": [
+        "`secret` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+        "`tags` has PHP's `encrypted:array` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+        "`jnote` has PHP's `encrypted:json` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+        "`items` has PHP's `encrypted:collection` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+        "`shape` has PHP's `encrypted:object` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
+        "`bag` has the custom cast `Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection`; kept as its column type"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Locker.php",
+          "evidence": "`secret` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Locker.php",
+          "evidence": "`tags` has PHP's `encrypted:array` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Locker.php",
+          "evidence": "`jnote` has PHP's `encrypted:json` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Locker.php",
+          "evidence": "`items` has PHP's `encrypted:collection` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "encrypted cast",
+          "location": "app/Models/Locker.php",
+          "evidence": "`shape` has PHP's `encrypted:object` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)"
+        }
+      ],
+      "file": "src/models/locker.rs",
+      "source": "app/Models/Locker.php",
+      "details": {
+        "fields": 12,
+        "relations": 0
+      }
+    },
     {
       "kind": "model",
       "id": "model:App\\Models\\Note",
@@ -99,7 +172,7 @@
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 1,
+        "tables": 3,
         "views": 0
       }
     },
@@ -138,6 +211,20 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD cards/{card}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET cards/{card}",
+        "php": "App\\Http\\Controllers\\LockerController@showCard"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD forbidden",
       "status": "generated",
       "file": "src/routes/web.rs",
@@ -158,6 +245,385 @@
         "body": "translated",
         "diff_key": "GET forbidden-plain",
         "php": "Closure (routes/web.php:19)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/find/{id}/bag",
+        "php": "App\\Http\\Controllers\\LockerController@findBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/find/{id}/items",
+        "php": "App\\Http\\Controllers\\LockerController@findItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/find/{id}/jnote",
+        "php": "App\\Http\\Controllers\\LockerController@findJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/find/{id}/label",
+        "php": "App\\Http\\Controllers\\LockerController@findLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/find/{id}/pin",
+        "php": "App\\Http\\Controllers\\LockerController@findPin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/secret",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/find/{id}/secret",
+        "php": "App\\Http\\Controllers\\LockerController@findSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/find/{id}/shape",
+        "php": "App\\Http\\Controllers\\LockerController@findShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/find/{id}/tags",
+        "php": "App\\Http\\Controllers\\LockerController@findTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/find/{id}/vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/find/{id}/vault",
+        "php": "App\\Http\\Controllers\\LockerController@findVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/pluck/bag",
+        "php": "App\\Http\\Controllers\\LockerController@pluckBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/pluck/items",
+        "php": "App\\Http\\Controllers\\LockerController@pluckItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/pluck/jnote",
+        "php": "App\\Http\\Controllers\\LockerController@pluckJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/pluck/label",
+        "php": "App\\Http\\Controllers\\LockerController@pluckLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/pluck/pin",
+        "php": "App\\Http\\Controllers\\LockerController@pluckPin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/secret",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/pluck/secret",
+        "php": "App\\Http\\Controllers\\LockerController@pluckSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/pluck/shape",
+        "php": "App\\Http\\Controllers\\LockerController@pluckShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/pluck/tags",
+        "php": "App\\Http\\Controllers\\LockerController@pluckTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/pluck/vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/pluck/vault",
+        "php": "App\\Http\\Controllers\\LockerController@pluckVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}",
+        "php": "App\\Http\\Controllers\\LockerController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/array",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/array",
+        "php": "App\\Http\\Controllers\\LockerController@showArray"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/read-bag",
+        "php": "App\\Http\\Controllers\\LockerController@readBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/read-items",
+        "php": "App\\Http\\Controllers\\LockerController@readItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/read-jnote",
+        "php": "App\\Http\\Controllers\\LockerController@readJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/{locker}/read-label",
+        "php": "App\\Http\\Controllers\\LockerController@readLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/{locker}/read-pin",
+        "php": "App\\Http\\Controllers\\LockerController@readPin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-secret",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lockers/{locker}/read-secret",
+        "php": "App\\Http\\Controllers\\LockerController@readSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/read-shape",
+        "php": "App\\Http\\Controllers\\LockerController@readShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/read-tags",
+        "php": "App\\Http\\Controllers\\LockerController@readTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lockers/{locker}/read-vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET lockers/{locker}/read-vault",
+        "php": "App\\Http\\Controllers\\LockerController@readVault"
       }
     },
     {
@@ -282,6 +748,690 @@
     },
     {
       "kind": "route",
+      "id": "route:POST lockers/create/bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/bag",
+        "php": "App\\Http\\Controllers\\LockerController@createBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/bag-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/bag-text",
+        "php": "App\\Http\\Controllers\\LockerController@createBagText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/items",
+        "php": "App\\Http\\Controllers\\LockerController@createItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/items-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/items-text",
+        "php": "App\\Http\\Controllers\\LockerController@createItemsText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/jnote",
+        "php": "App\\Http\\Controllers\\LockerController@createJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/jnote-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/jnote-text",
+        "php": "App\\Http\\Controllers\\LockerController@createJnoteText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/create/label",
+        "php": "App\\Http\\Controllers\\LockerController@createLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/create/pin",
+        "php": "App\\Http\\Controllers\\LockerController@createPin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/secret",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/create/secret",
+        "php": "App\\Http\\Controllers\\LockerController@createSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/shape",
+        "php": "App\\Http\\Controllers\\LockerController@createShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/shape-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/shape-text",
+        "php": "App\\Http\\Controllers\\LockerController@createShapeText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/tags",
+        "php": "App\\Http\\Controllers\\LockerController@createTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/tags-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/tags-text",
+        "php": "App\\Http\\Controllers\\LockerController@createTagsText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/vault",
+        "php": "App\\Http\\Controllers\\LockerController@createVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/create/vault-text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/create/vault-text",
+        "php": "App\\Http\\Controllers\\LockerController@createVaultText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/bag",
+        "php": "App\\Http\\Controllers\\LockerController@upsertBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/items",
+        "php": "App\\Http\\Controllers\\LockerController@upsertItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/jnote",
+        "php": "App\\Http\\Controllers\\LockerController@upsertJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/upsert/label",
+        "php": "App\\Http\\Controllers\\LockerController@upsertLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/upsert/pin",
+        "php": "App\\Http\\Controllers\\LockerController@upsertPin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/secret",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/secret",
+        "php": "App\\Http\\Controllers\\LockerController@upsertSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/shape",
+        "php": "App\\Http\\Controllers\\LockerController@upsertShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/tags",
+        "php": "App\\Http\\Controllers\\LockerController@upsertTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/upsert/vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/upsert/vault",
+        "php": "App\\Http\\Controllers\\LockerController@upsertVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-bag",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-items",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-jnote",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/{id}/query-update-label",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-pin",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-pin",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdatePin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-secret",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-secret",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-shape",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-tags",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{id}/query-update-vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{id}/query-update-vault",
+        "php": "App\\Http\\Controllers\\LockerController@queryUpdateVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-bag",
+        "php": "App\\Http\\Controllers\\LockerController@saveBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-items",
+        "php": "App\\Http\\Controllers\\LockerController@saveItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-jnote",
+        "php": "App\\Http\\Controllers\\LockerController@saveJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/{locker}/save-label",
+        "php": "App\\Http\\Controllers\\LockerController@saveLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/{locker}/save-pin",
+        "php": "App\\Http\\Controllers\\LockerController@savePin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-secret",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-secret",
+        "php": "App\\Http\\Controllers\\LockerController@saveSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-shape",
+        "php": "App\\Http\\Controllers\\LockerController@saveShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-tags",
+        "php": "App\\Http\\Controllers\\LockerController@saveTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/save-vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/save-vault",
+        "php": "App\\Http\\Controllers\\LockerController@saveVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-bag",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-bag",
+        "php": "App\\Http\\Controllers\\LockerController@updateBag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-items",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-items",
+        "php": "App\\Http\\Controllers\\LockerController@updateItems"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-jnote",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-jnote",
+        "php": "App\\Http\\Controllers\\LockerController@updateJnote"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/{locker}/update-label",
+        "php": "App\\Http\\Controllers\\LockerController@updateLabel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-pin",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST lockers/{locker}/update-pin",
+        "php": "App\\Http\\Controllers\\LockerController@updatePin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-secret",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-secret",
+        "php": "App\\Http\\Controllers\\LockerController@updateSecret"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-shape",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-shape",
+        "php": "App\\Http\\Controllers\\LockerController@updateShape"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-tags",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-tags",
+        "php": "App\\Http\\Controllers\\LockerController@updateTags"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST lockers/{locker}/update-vault",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST lockers/{locker}/update-vault",
+        "php": "App\\Http\\Controllers\\LockerController@updateVault"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST notes",
       "status": "generated",
       "file": "src/routes/web.rs",
@@ -301,6 +1451,1901 @@
       ],
       "file": "src/http/middleware/set_turkish.rs",
       "source": "app/Http/Middleware/SetTurkish.php:11"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createBag",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:390",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:392",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:392",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:388",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createBagText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:512",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:514",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:514",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:510",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createItems",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:237",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:239",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:239",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:235",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createItemsText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:491",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:493",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:493",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:489",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createJnote",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:186",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:188",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:188",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:184",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createJnoteText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:484",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:486",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:486",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:482",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:31",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createPin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:439",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createSecret",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:82",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createShape",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:288",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:290",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:290",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:286",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createShapeText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:498",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:500",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:500",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:496",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createTags",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:135",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:137",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:137",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:133",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createTagsText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:477",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:479",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:479",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:475",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createVault",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:339",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:341",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:341",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:337",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@createVaultText",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:505",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:507",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:507",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:503",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findBag",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:380",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:378",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findItems",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:227",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:225",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findJnote",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:176",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:174",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:21",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findPin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:429",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findSecret",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:72",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findShape",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:278",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:276",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findTags",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:125",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:123",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@findVault",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:329",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:327",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckBag",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:385",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:383",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckItems",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:232",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:230",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckJnote",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:181",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:179",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:26",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckPin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:434",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckSecret",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:77",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckShape",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:283",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:281",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckTags",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:130",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:128",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@pluckVault",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:334",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:332",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateBag",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:419",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:421",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:417",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateItems",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:266",
+          "evidence": "`Locker::items` (cast `encrypted:collection`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:268",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:264",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateJnote",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:215",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:217",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:213",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:60",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdatePin",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:470",
+          "evidence": "`Locker::pin` (cast `hashed`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:472",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:468",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateSecret",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:113",
+          "evidence": "`Locker::secret` (cast `encrypted`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:115",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:111",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateShape",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:317",
+          "evidence": "`Locker::shape` (cast `encrypted:object`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:319",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:315",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateTags",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:164",
+          "evidence": "`Locker::tags` (cast `encrypted:array`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:166",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:162",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateVault",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() on a query of a column whose model write casts the value",
+          "location": "app/Http/Controllers/LockerController.php:368",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`): `Builder::update()` binds the raw value, no cast runs"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:370",
+          "evidence": "`$n`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:366",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readBag",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:375 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:375",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:373",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:375",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readItems",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:222 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:222",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:220",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:222",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readJnote",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:171 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:171",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:169",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:171",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:16",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readPin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:424",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readSecret",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:67",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readShape",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:273 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:273",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:271",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:273",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readTags",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:120 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:120",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:118",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:120",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@readVault",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:324 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:324",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:322",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:324",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveBag",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:397 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:397",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:395",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:397",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveItems",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:244 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:244",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:242",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:244",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveJnote",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:193 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:193",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:191",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:193",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:38",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@savePin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:446",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveSecret",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:91 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set on an `encrypted` column",
+          "location": "app/Http/Controllers/LockerController.php:91",
+          "evidence": "`Locker::secret`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:89",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:91",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveShape",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:295 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:295",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:293",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:295",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveTags",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:142 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:142",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:140",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:142",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@saveVault",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:346 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute set of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:346",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:344",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:346",
+        "cut_reason": "gap",
+        "expressions": 12,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@show",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:519 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:519",
+          "evidence": "`Locker::secret` (cast `encrypted`), `Locker::tags` (cast `encrypted:array`), `Locker::jnote` (cast `encrypted:json`), `Locker::items` (cast `encrypted:collection`), `Locker::shape` (cast `encrypted:object`), `Locker::vault` (cast `AsEncryptedArrayObject`), `Locker::bag` (cast `AsEncryptedCollection`), `Locker::pin` (cast `hashed`): PHP serializes the value its cast reads"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:517",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:519",
+        "cut_reason": "gap",
+        "expressions": 1,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@showArray",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:524 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->toArray()",
+          "location": "app/Http/Controllers/LockerController.php:524",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:522",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:524",
+        "cut_reason": "gap",
+        "expressions": 2,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@showCard",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:529 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:529",
+          "evidence": "`Card::pin` (cast `hashed`): PHP serializes the value its cast reads"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:527",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:529",
+        "cut_reason": "gap",
+        "expressions": 1,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateBag",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:405 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:405",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:403",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:405",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateItems",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:252 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:252",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:250",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:252",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateJnote",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:201 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:201",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:199",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:201",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:46",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updatePin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:454",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateSecret",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:99 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:99",
+          "evidence": "`Locker::secret` (cast `encrypted`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:97",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:99",
+        "cut_reason": "write",
+        "expressions": 9,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateShape",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:303 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:303",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:301",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:303",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateTags",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:150 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:150",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:148",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:150",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@updateVault",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:354 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "update() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:354",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:352",
+      "details": {
+        "cut": "app/Http/Controllers/LockerController.php:354",
+        "cut_reason": "write",
+        "expressions": 11,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertBag",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:412",
+          "evidence": "`Locker::bag` (cast `AsEncryptedCollection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:414",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:414",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:410",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertItems",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:259",
+          "evidence": "`Locker::items` (cast `encrypted:collection`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:261",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:261",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:257",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertJnote",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:208",
+          "evidence": "`Locker::jnote` (cast `encrypted:json`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:210",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:210",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:206",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertLabel",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:53",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertPin",
+      "status": "generated",
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:461",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertSecret",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of an `encrypted` column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of an `encrypted` column",
+          "location": "app/Http/Controllers/LockerController.php:106",
+          "evidence": "`secret`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:108",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:108",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:104",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertShape",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:310",
+          "evidence": "`Locker::shape` (cast `encrypted:object`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:312",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:312",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:308",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertTags",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:157",
+          "evidence": "`Locker::tags` (cast `encrypted:array`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:159",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:159",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:155",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LockerController@upsertVault",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+          "location": "app/Http/Controllers/LockerController.php:361",
+          "evidence": "`Locker::vault` (cast `AsEncryptedArrayObject`)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:363",
+          "evidence": "`$locker`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LockerController.php:363",
+          "evidence": "`$locker`"
+        }
+      ],
+      "file": "src/http/handlers/locker_controller.rs",
+      "source": "app/Http/Controllers/LockerController.php:359",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0
+      }
     },
     {
       "kind": "handler",
@@ -553,9 +3598,87 @@
   "gaps": [
     {
       "class": "not_yet",
+      "construct": "undefined variable",
+      "count": 46,
+      "first": "app/Http/Controllers/LockerController.php:392"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a column whose cast isn't modelled here yet",
+      "count": 13,
+      "first": "app/Http/Controllers/LockerController.php:390"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column whose cast isn't modelled here yet",
+      "count": 12,
+      "first": "app/Http/Controllers/LockerController.php:380"
+    },
+    {
+      "class": "not_yet",
+      "construct": "update() of a column whose cast isn't modelled here yet",
+      "count": 7,
+      "first": "app/Http/Controllers/LockerController.php:405"
+    },
+    {
+      "class": "not_yet",
+      "construct": "update() on a query of a column whose model write casts the value",
+      "count": 7,
+      "first": "app/Http/Controllers/LockerController.php:266"
+    },
+    {
+      "class": "not_yet",
+      "construct": "attribute set of a column whose cast isn't modelled here yet",
+      "count": 6,
+      "first": "app/Http/Controllers/LockerController.php:397"
+    },
+    {
+      "class": "not_yet",
+      "construct": "pluck() of a column whose cast isn't modelled here yet",
+      "count": 6,
+      "first": "app/Http/Controllers/LockerController.php:385"
+    },
+    {
+      "class": "not_yet",
+      "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
+      "count": 6,
+      "first": "app/Http/Controllers/LockerController.php:412"
+    },
+    {
+      "class": "not_yet",
+      "construct": "encrypted cast",
+      "count": 5,
+      "first": "app/Models/Locker.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a column whose cast isn't modelled here yet",
+      "count": 2,
+      "first": "app/Http/Controllers/LockerController.php:519"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->toArray()",
+      "count": 1,
+      "first": "app/Http/Controllers/LockerController.php:524"
+    },
+    {
+      "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "attribute set on an `encrypted` column",
+      "count": 1,
+      "first": "app/Http/Controllers/LockerController.php:91"
+    },
+    {
+      "class": "not_yet",
+      "construct": "updateOrCreate() of an `encrypted` column",
+      "count": 1,
+      "first": "app/Http/Controllers/LockerController.php:106"
     }
   ],
   "bridge": {

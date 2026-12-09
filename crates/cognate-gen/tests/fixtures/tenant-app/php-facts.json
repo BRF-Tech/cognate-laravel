@@ -31,6 +31,12 @@
                 "file": "app/Models/Note.php",
                 "line": 7,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Safe",
+                "file": "app/Models/Safe.php",
+                "line": 10,
+                "abstract": false
             }
         ]
     },
@@ -94,6 +100,171 @@
                     "App\\Http\\Middleware\\StampNoteTitles"
                 ],
                 "path": "app/Http/Controllers/NoteController.php:35"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readLabel",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createLabel",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readSecret",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/secret",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createSecret",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readVault",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/vault",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createVault",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readBag",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createBag",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-doc",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readDoc",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/doc",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createDoc",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-token",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readToken",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/token",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createToken",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}/read-stash",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@readStash",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/safes/create/stash",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@createStash",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safes/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@show",
+                "middleware": [
+                    "api"
+                ],
+                "path": null
             }
         ],
         "models": [
@@ -361,6 +532,137 @@
                             "default": null,
                             "unique": false,
                             "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Safe",
+                "raw": {
+                    "class": "App\\Models\\Safe",
+                    "database": "pgsql",
+                    "table": "safes",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "secret",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted"
+                        },
+                        {
+                            "name": "vault",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject"
+                        },
+                        {
+                            "name": "bag",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection"
+                        },
+                        {
+                            "name": "doc",
+                            "type": "jsonb",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "encrypted"
+                        },
+                        {
+                            "name": "token",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "stash",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
                             "hidden": false,
                             "appended": null,
                             "cast": "datetime"

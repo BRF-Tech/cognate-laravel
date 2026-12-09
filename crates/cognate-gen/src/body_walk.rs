@@ -579,7 +579,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         QEnd::Count => {}
         QEnd::Exists => {}
         QEnd::Find(x, _) => each_call(x, f),
-        QEnd::Pluck(_) => {}
+        QEnd::Pluck(_) | QEnd::PluckCast(..) => {}
         QEnd::GetFields(_) => {}
         QEnd::Delete => {}
         QEnd::Update(sets) => each_call_in_pairs(sets, f),

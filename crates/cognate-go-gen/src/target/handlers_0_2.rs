@@ -3568,6 +3568,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.DecryptOpt(r, {})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Str)))
             }
+            // A `hashed` column read: the Go model holds the hash's text already.
+            ("hash_text", [Ty::Str]) => (code(0), Ty::Str),
+            ("hash_text_opt", [Ty::Opt(v)]) if **v == Ty::Str => {
+                (code(0), Ty::Opt(Box::new(Ty::Str)))
+            }
             _ => {
                 return unsupported(
                     format!("the PHP runtime operation `{op}` (AppE::Php)"),
@@ -5086,6 +5091,17 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (self.fallible(format!("php.Pluck(r, {b}, {col})")), Ty::Json)
             }
+            // A `hashed` column holds the hash's text, which is what PHP plucks.
+            QEnd::PluckCast(col, op) => {
+                let col = quote(&model_column(m, col));
+                self.uses("app/php");
+                let f = if *op == "decrypt" {
+                    "php.DecryptPluck"
+                } else {
+                    "php.Pluck"
+                };
+                (self.fallible(format!("{f}(r, {b}, {col})")), Ty::Json)
+            }
             QEnd::GetFields(fields) => {
                 let rows = self.fallible(format!("php.Get(r, {b})"));
                 self.uses("app/php");
@@ -5240,7 +5256,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.depth -= 1;
             }
             // A JSON list: PHP's empty array; no rows: an empty list, not a nil one.
-            QEnd::Pluck(_) | QEnd::GetFields(_) | QEnd::Get => {
+            QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) | QEnd::Get => {
                 let empty = if matches!(q.end, QEnd::Get) {
                     format!("{go}{{}}")
                 } else {

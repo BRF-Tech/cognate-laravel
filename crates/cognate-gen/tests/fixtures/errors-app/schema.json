@@ -13,6 +13,40 @@
       "primary_key": ["id"],
       "indexes": [],
       "foreign_keys": []
+    },
+    {
+      "name": "cards",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": false},
+        {"name": "pin", "type": "varchar", "nullable": true},
+        {"name": "code", "type": "varchar", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "lockers",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": false},
+        {"name": "secret", "type": "varchar", "nullable": true},
+        {"name": "tags", "type": "text", "nullable": true},
+        {"name": "jnote", "type": "text", "nullable": true},
+        {"name": "items", "type": "text", "nullable": true},
+        {"name": "shape", "type": "text", "nullable": true},
+        {"name": "vault", "type": "text", "nullable": true},
+        {"name": "bag", "type": "text", "nullable": true},
+        {"name": "pin", "type": "varchar", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []

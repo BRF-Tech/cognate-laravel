@@ -282,6 +282,35 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 	return FromDB(values), err
 }
 
+// DecryptPluck is pluck($column) of an `encrypted` column: Eloquent casts each value it plucks,
+// so each one is decrypted (Decrypt, which fails closed on a payload it can't open); null stays
+// null.
+func DecryptPluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
+	values, err := q.Pluck[any](ctx, column)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]any, len(values))
+	for i, v := range values {
+		switch s := v.(type) {
+		case nil:
+			out[i] = nil
+		case string:
+			if out[i], err = Decrypt(ctx, s); err != nil {
+				return nil, err
+			}
+		case []byte:
+			if out[i], err = Decrypt(ctx, string(s)); err != nil {
+				return nil, err
+			}
+		default:
+			return nil, NotTranslatedHere("an encrypted cast's value that isn't text")
+		}
+	}
+
+	return out, nil
+}
+
 // Must is `$model->field` on a model that may be null, without `?->`: PHP's warning, which
 // Laravel turns into an ErrorException, when it is.
 func Must[T any](p *T, prop string) (*T, error) {

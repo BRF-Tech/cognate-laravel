@@ -1252,6 +1252,12 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if let Some((kind, label)) = self.secure_cast_of(&m, column)
+            && kind == crate::models::SecureCast::NotModelled
+        {
+            self.secure_gap(line, "attribute set", &m, column, &label);
+            return None;
+        }
         if let Err(why) = self.compare_of(&m, &f) {
             self.gap(
                 line,

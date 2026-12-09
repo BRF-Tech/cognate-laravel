@@ -555,6 +555,9 @@ pub struct Field {
     /// Left out of JSON (PHP `$hidden`, or a type that must never be serialized).
     pub hidden: bool,
     pub doc: Option<String>,
+    /// PHP's cast of the column as php-facts gives it, unnormalized (`array`, `json`,
+    /// `encrypted:array`, a cast class's name, ...); `None` for a column without one.
+    pub cast: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

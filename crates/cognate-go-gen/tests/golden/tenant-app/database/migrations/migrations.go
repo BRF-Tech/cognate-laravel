@@ -22,6 +22,7 @@ var All = []db.Migration{
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"key_index\" (\"id\" bigserial primary key not null, \"digest\" character varying(64) not null, \"tenant_id\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
+		"create table \"safes\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"secret\" text, \"vault\" text, \"bag\" text, \"doc\" jsonb, \"token\" text, \"stash\" text, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"tenants\" (\"id\" character varying(255) primary key not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"data\" json)",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {

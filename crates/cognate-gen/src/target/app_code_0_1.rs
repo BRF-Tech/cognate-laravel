@@ -1404,6 +1404,12 @@ fn query(q: &AppQuery) -> String {
             }
         }
         QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
+        QEnd::PluckCast(f, "decrypt") => {
+            format!("serde_json::json!(crate::php::decrypt_each({s}.pluck({m}::{f}).await?)?)")
+        }
+        QEnd::PluckCast(f, _) => {
+            format!("serde_json::json!(crate::php::hash_texts({s}.pluck({m}::{f}).await?))")
+        }
         // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
         QEnd::Delete => format!("i64::try_from({s}.delete().await?).unwrap_or(i64::MAX)"),
         QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
@@ -1433,7 +1439,9 @@ fn query(q: &AppQuery) -> String {
             QEnd::First | QEnd::Find(_, false) => "None".to_owned(),
             QEnd::Count => "0_i64".to_owned(),
             QEnd::Exists => "false".to_owned(),
-            QEnd::Pluck(_) | QEnd::GetFields(_) => "serde_json::json!([])".to_owned(),
+            QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) => {
+                "serde_json::json!([])".to_owned()
+            }
             QEnd::Delete | QEnd::Update(_) => "0_i64".to_owned(),
             QEnd::PluckList(_) => "Vec::new()".to_owned(),
             // PHP's `findOrFail(null)`, or `where($col, null)->firstOrFail()`: no row, its

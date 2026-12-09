@@ -11,6 +11,32 @@ use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
+        .create("cards", |table| {
+            table.id();
+            table.string("label");
+            table.string("pin").nullable();
+            table.string("code").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("lockers", |table| {
+            table.id();
+            table.string("label");
+            table.string("secret").nullable();
+            table.text("tags").nullable();
+            table.text("jnote").nullable();
+            table.text("items").nullable();
+            table.text("shape").nullable();
+            table.text("vault").nullable();
+            table.text("bag").nullable();
+            table.string("pin").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("notes", |table| {
             table.id();
             table.string("title");

@@ -2261,3 +2261,95 @@ func TestSaveSeesAChangeAsEloquentDoes(t *testing.T) {
 		}
 	}
 }
+
+// php/tests/fixtures/secure-casts.json, which PHP wrote (the example app's SecureCastsTest,
+// Laravel 13 and 12): its app key (a public TEST-ONLY key); its `encrypted` rows, what
+// Eloquent's `encrypted` cast stored in a text column and what it reads from a stored text, as
+// (case, the stored text, the plaintext, or the message of PHP's DecryptException); its `hashed`
+// rows with a text given (BCRYPT_ROUNDS=4), as (case, the value set, the text PHP stored,
+// whether it is the value as it was given, the message of PHP's RuntimeException; "": none).
+const secureCastsKey = "base64:47muhs0NejadnbKusHesu9998NspJaGB54QRh/0QRvo="
+
+var secureEncryptedCases = []struct{ name, stored, plain, thrown string }{
+	{"encrypted: text", "eyJpdiI6IjlUckhFWWluL2c5allRYXRJcjI4QlE9PSIsInZhbHVlIjoicytmcUhvWGpiT3R2SXgwbnYva0F2Zz09IiwibWFjIjoiM2FmOTIwNWQ1OGYwMmM1NzZiNzFmMDViMmRmM2I0YzBkNDliMWMwZGQ0NTVmMDc4OTVmYTg3MGIxZWE0MzZiYiIsInRhZyI6IiJ9", "a secret note", ""},
+	{"encrypted: empty text", "eyJpdiI6Ikc5UmxGTEZlMjlxTzhxYUdYZ3NpcEE9PSIsInZhbHVlIjoiSk0xeHJ2eGk3aDNLQnZLOTNaNWFmQT09IiwibWFjIjoiNGRkOTI1YmNkZTgyYTkyODk3YzNkOGY4NWI5NmRlNTdlMTRkMmJhNjNlNjg2N2E0ZjM2NzY3MzJhNGY4ZThjYiIsInRhZyI6IiJ9", "", ""},
+	{"encrypted: unicode and slashes", "eyJpdiI6InYxTXVWTmtJREdnOFJUc055Q2NCN1E9PSIsInZhbHVlIjoiQWFYWTlxaUtjNlJZcmFvUlFZcXo4L3dqc25URE5wdzcyOWV3SkhMc214ND0iLCJtYWMiOiI1YWJiYWM5NjY5MTk4OTQ2MjkwZTA3NThlZjk0YTg5OTA3NmJiYjgzYjc1ZjdmNjk2MTllOGRmZDhmYWMxYjgxIiwidGFnIjoiIn0=", "\u00e7\u011f\u00fc \u6771\u4eac a/b \u20ac", ""},
+	{"encrypted: integer", "eyJpdiI6Im45Yk4rOFdncUNkTzk1QjYyb1NkY1E9PSIsInZhbHVlIjoicGw5Zzd0anQxYzQwNFduTlhzR05kZz09IiwibWFjIjoiOWY1NTdiMjlhZDZkYjgxN2ZhMTE0N2FiODE3MjEzNWJjMTEyZGFiZDgwN2M5MzkxOGZiM2JlYTNhYzljOTU3YiIsInRhZyI6IiJ9", "42", ""},
+	{"encrypted: another key's payload", "eyJpdiI6IlJhZVRDRWhsWEdsUFlkdWZiMTcyd1E9PSIsInZhbHVlIjoiRWx4OUd3dFpwQ2VTTXg1QmtlVi9CQT09IiwibWFjIjoiNjUyZWQ0MmY4NGVhNWQzMWQ4NGYwMjUyOTgyMTRjNTc5Y2JmZTg2ZjAwNThiZWE3YWI5ZDQ1NzliZGZkODdlZSIsInRhZyI6IiJ9", "", "The MAC is invalid."},
+	{"encrypted: plaintext", "{\"a\":1}", "", "The payload is invalid."},
+	{"encrypted: a payload of non-JSON text", "eyJpdiI6ImdYSC9ZYTF6R0RhUUs5TnNLR2ZGM2c9PSIsInZhbHVlIjoiWjQ2UFJWR2hTc09YVTNJNCtOcWN3UT09IiwibWFjIjoiMDIwNzZmZTlkNzQ0ZWYwOWU0MWU4ZWUzZGUxMzZlMzc4OThiOTdjZTIyM2IzNDdmYzM3ODk1N2UzOWJjYTc3YiIsInRhZyI6IiJ9", "not json", ""},
+	{"encrypted: a payload of a JSON scalar", "eyJpdiI6IlNUTWw5TTI0ejVzN1Y5dm9GQjE0dGc9PSIsInZhbHVlIjoiTHphQ3ZTMzZqOElBbU9vL3JOd3Y3UT09IiwibWFjIjoiMGFmMmE0OGQ4MDc2ZGJmNjdkYzU3NGUxZmFhODU4YjcxZGVmY2Y3N2E4MTkyYjQwMGY4YmU3OTg1ZGNiMWI5ZCIsInRhZyI6IiJ9", "\"one\"", ""},
+}
+
+var secureHashedCases = []struct {
+	name, given, stored string
+	kept                bool
+	thrown              string
+}{
+	{"hashed: text", "correct horse", "$2y$04$sYPRp0L75v7aI0Hay8/04./sYjhpyZKFAaT3gJ.nKqoep0PsXlnJe", false, ""},
+	{"hashed: empty text", "", "$2y$04$e89PEdgQBrgxp6E7VoeJyOHdOZD6V79E.BJBcw.mAoNNbHoaScMw6", false, ""},
+	{"hashed: 73 bytes", "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp", "$2y$04$.FIrjPq0h8LYfNtAuMZ8cuZD97j6YCvPD79FjgO9xHf1qY1PdyVO2", false, ""},
+	{"hashed: NUL byte", "a\u0000b", "", false, "Bcrypt hashing not supported."},
+	{"hashed: bcrypt hash, cost 4", "$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH/T.bXZcrZHXbZRo6BhWiLbFKTsS", "$2y$04$wmrCuu6ggJnoSX6lICd6GOmmbH/T.bXZcrZHXbZRo6BhWiLbFKTsS", true, ""},
+	{"hashed: bcrypt hash, cost 10", "$2y$10$Svd25KCLefezkE9Fgs3mDun2pxsDRgs4zqCFEiYph3yCx1DrfWz5m", "", false, "Could not verify the hashed value's configuration."},
+	{"hashed: $2a$ hash", "$2a$04$abcdefghijklmnopqrstuuMBtpUPnyEJQ6cUjzr6DGG8m4LjATsnu", "$2y$04$Yj0Pr/R7BsapmiSsQr9GZum0jnLp/XRpRDgjZ5WHjcXfFRatgeOjS", false, ""},
+	{"hashed: argon2id hash", "$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG", "", false, "Could not verify the hashed value's configuration."},
+}
+
+// Decrypt reads what PHP's `encrypted` cast stored; a stored text PHP can't decrypt fails closed
+// (Decrypt's 501: which DecryptException message Laravel Go's error matches isn't proven).
+// Encrypt's payload reads back as its text.
+func TestTheEncryptedCastReadsPHPsRows(t *testing.T) {
+	e, err := crypt.New(secureCastsKey, crypt.AES256CBC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range secureEncryptedCases {
+		got, err := decryptWith(e, c.stored)
+		switch {
+		case c.thrown != "":
+			if !failsClosed(err) {
+				t.Errorf("%s: %q, %v; want the 501 (PHP: %s)", c.name, got, err, c.thrown)
+			}
+		case err != nil || got != c.plain:
+			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.plain)
+		default:
+			payload := e.EncryptString(c.plain)
+			if back, err := decryptWith(e, payload); payload == c.stored || err != nil || back != c.plain {
+				t.Errorf("%s: Encrypt's payload reads %q, %v", c.name, back, err)
+			}
+		}
+	}
+}
+
+// hashedCast keeps, refuses and hashes each value as PHP's `hashed` cast did; PHP's hashes check
+// against the value given. A value past bcrypt's 72 bytes answers 501.
+func TestTheHashedCastWritesPHPsRows(t *testing.T) {
+	h := hash.Hasher{Rounds: 4}
+	for _, c := range secureHashedCases {
+		got, err := hashedCast(h, c.given)
+		_, _, isHash := PasswordInfo(c.given)
+		switch {
+		case len(c.given) > 72 && !isHash:
+			if !failsClosed(err) {
+				t.Errorf("%s: %q, %v; want the 501", c.name, got, err)
+			}
+		case c.thrown != "":
+			var x *Exception
+			if !errors.As(err, &x) || x.Message != c.thrown || !slices.Contains(x.Classes, "RuntimeException") {
+				t.Errorf("%s: %q, %v; want the RuntimeException %q", c.name, got, err, c.thrown)
+			}
+		case c.kept:
+			if err != nil || got != c.given {
+				t.Errorf("%s: %q, %v; want it kept", c.name, got, err)
+			}
+		default:
+			if err != nil || !strings.HasPrefix(got, "$2y$04$") || !hash.Check(c.given, got) {
+				t.Errorf("%s: %q, %v; want a $2y$04$ hash of it", c.name, got, err)
+			}
+			if !hash.Check(c.given, c.stored) {
+				t.Errorf("%s: hash.Check of PHP's hash failed", c.name)
+			}
+		}
+	}
+}
