@@ -558,6 +558,9 @@ pub struct Field {
     /// PHP's cast of the column as php-facts gives it, unnormalized (`array`, `json`,
     /// `encrypted:array`, a cast class's name, ...); `None` for a column without one.
     pub cast: Option<String>,
+    /// The cast literal from the class's own `casts()`/`$casts` when model:show didn't give
+    /// one; consulted only by guards.
+    pub source_cast: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

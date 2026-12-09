@@ -11,7 +11,9 @@ use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     // cognate: `tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     // cognate: `tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     tx.schema()
         .create("key_index", |table| {
             table.id();

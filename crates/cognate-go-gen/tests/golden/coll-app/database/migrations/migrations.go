@@ -19,7 +19,9 @@ var All = []db.Migration{
 
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
+		"create table \"badges\" (\"id\" integer primary key autoincrement not null, \"code\" varchar not null, \"perks\" text, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"books\" (\"id\" integer primary key autoincrement not null, \"shelf_id\" integer not null, \"title\" varchar not null, \"price\" integer not null, \"cover_url\" varchar, \"created_at\" datetime, \"updated_at\" datetime, foreign key (\"shelf_id\") references \"shelves\" (\"id\") on delete no action on update no action)",
+		"create table \"lockers\" (\"id\" integer primary key autoincrement not null, \"code\" varchar not null, \"contents\" text, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"shelves\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"category\" varchar, \"labels\" text, \"opens_at\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"staff_members\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"email\" varchar not null, \"password\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"trail_entries\" (\"id\" integer primary key autoincrement not null, \"action\" varchar not null, \"actor\" varchar not null, \"actor_name\" varchar, \"subject\" varchar, \"label\" varchar, \"changes\" text, \"created_at\" datetime, \"updated_at\" datetime)",

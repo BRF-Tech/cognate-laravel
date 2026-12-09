@@ -6,10 +6,71 @@
 package handlers
 
 import (
+	"app/bridgeapp"
 	"app/models"
 	"app/php"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
+
+// AppShelfControllerCardOf is PHP's `App\Http\Controllers\ShelfController::cardOf` (app/Http/Controllers/ShelfController.php:94), one of the app's own methods its handlers call.
+func AppShelfControllerCardOf(r *web.Request, book models.Book) (any, error) {
+	var cognate_go1 *models.Shelf
+	cognate_go2, err := php.First(r, model.Query[models.Shelf]().Where("id", "=", book.ShelfId))
+	if err != nil {
+		return nil, err
+	}
+	cognate_go1 = cognate_go2
+	shelf := cognate_go1
+	_ = shelf
+	cognate_go3, err := php.Must(shelf, "labels")
+	if err != nil {
+		return nil, err
+	}
+	var labels any = php.JSONOr(php.JSONColumnPtr(cognate_go3.Labels), []any{})
+	_ = labels
+	var cognate_go5 *[]models.Book
+	if shelf != nil {
+		cognate_go6 := *shelf
+		_ = cognate_go6
+		cognate_go7, err := php.Get(r, model.Query[models.Book]().Where("shelf_id", "=", cognate_go6.ID).WhereNotNull("shelf_id").OrderBy("title"))
+		if err != nil {
+			return nil, err
+		}
+		cognate_go5 = php.Ptr(cognate_go7)
+	}
+	cognate_go8 := []models.Book{}
+	if cognate_go5 != nil {
+		cognate_go8 = *cognate_go5
+	}
+	var cognate_go4 []php.Entry
+	for cognate_go9, cognate_go10 := range cognate_go8 {
+		_ = cognate_go9
+		b := cognate_go10
+		_ = b
+		cognate_go4 = append(cognate_go4, php.Entry{Key: int64(cognate_go9), Value: php.Object{{Key: "title", Value: b.Title}, {Key: "price", Value: b.Price}}})
+	}
+	cognate_go11, err := php.CollValues(php.KeyedArray(cognate_go4))
+	if err != nil {
+		return nil, err
+	}
+	var others any = cognate_go11
+	_ = others
+	cognate_go12, err := php.Must(shelf, "name")
+	if err != nil {
+		return nil, err
+	}
+	cognate_go13, err := php.JSONGet(labels, "span", false)
+	if err != nil {
+		return nil, err
+	}
+	cognate_go14, err := php.Must(shelf, "labels")
+	if err != nil {
+		return nil, err
+	}
+	return php.Object{{Key: "book", Value: book.Title}, {Key: "shelf", Value: cognate_go12.Name}, {Key: "span", Value: php.JSONInt(php.JSONOr(cognate_go13, int64(3)))}, {Key: "labels", Value: php.JSONColumnPtr(cognate_go14.Labels)}, {Key: "others", Value: others}}, nil
+}
 
 // AppBookPriceTag is PHP's `App\Models\Book::priceTag` (app/Models/Book.php:22), one of the app's own methods its handlers call.
 func AppBookPriceTag(r *web.Request, cognate_this models.Book) (string, error) {
@@ -46,6 +107,22 @@ func AppShelfNameIn(r *web.Request, cognate_this models.Shelf, locale string) (s
 		return "", err
 	}
 	return cognate_go2, nil
+}
+
+// AppBookObserverCreatedBook is PHP's `App\Observers\BookObserver::created<Book>` (app/Observers/BookObserver.php:10), one of the app's own methods its handlers call.
+func AppBookObserverCreatedBook(r *web.Request, model_ models.Book, cognate_attributes any) error {
+	if err := AppTrailNoteBook(r, "created", php.Ptr(model_), cognate_attributes); err != nil {
+		return err
+	}
+	return nil
+}
+
+// AppBookObserverCreatedShelf is PHP's `App\Observers\BookObserver::created<Shelf>` (app/Observers/BookObserver.php:10), one of the app's own methods its handlers call.
+func AppBookObserverCreatedShelf(r *web.Request, model_ models.Shelf, cognate_attributes any) error {
+	if err := AppTrailNoteShelf(r, "created", php.Ptr(model_), cognate_attributes); err != nil {
+		return err
+	}
+	return nil
 }
 
 // AppTrailDescribeBook is PHP's `App\Support\Trail::describe<Book>` (app/Support/Trail.php:29), one of the app's own methods its handlers call.
@@ -108,4 +185,114 @@ func AppTrailDescribeShelf(r *web.Request, target *models.Shelf) (*string, error
 		}
 	}
 	return php.Ptr(php.Str(cognate_go1.ID)), nil
+}
+
+// AppTrailNoteBook is PHP's `App\Support\Trail::note<Book>` (app/Support/Trail.php:12), one of the app's own methods its handlers call.
+func AppTrailNoteBook(r *web.Request, verb string, target *models.Book, diff any) error {
+	cognate_go1, err := bridgeapp.GuardUserOn(r, "staff", "App\\Models\\StaffMember")
+	if err != nil {
+		return err
+	}
+	member := cognate_go1
+	_ = member
+	if member == nil {
+		return nil
+	}
+	cognate_go2 := *member
+	_ = cognate_go2
+	cognate_go3 := verb
+	cognate_go4 := cognate_go2.Class + ":" + php.Str(cognate_go2.Key())
+	cognate_go5 := cognate_go4
+	cognate_go6, err := php.BindOptText(cognate_go2.Attribute("name"))
+	if err != nil {
+		return err
+	}
+	cognate_go7 := cognate_go6
+	var cognate_go8 any
+	if target != nil {
+		cognate_go9 := *target
+		_ = cognate_go9
+		cognate_go8 = "App\\Models\\Book"
+	} else {
+		cognate_go8 = nil
+	}
+	cognate_go10, err := php.BindOptText(cognate_go8)
+	if err != nil {
+		return err
+	}
+	cognate_go11 := cognate_go10
+	cognate_go12, err := AppTrailDescribeBook(r, target)
+	if err != nil {
+		return err
+	}
+	cognate_go13 := cognate_go12
+	cognate_go14, err := php.JSONCastPtr(diff, "App\\Models\\TrailEntry", "changes")
+	if err != nil {
+		return err
+	}
+	cognate_go15 := cognate_go14
+	cognate_go16 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go17 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go18, err := php.Create[models.TrailEntry](r, "trail_entries", db.Values{"action": cognate_go3, "actor": cognate_go5, "actor_name": cognate_go7, "subject": cognate_go11, "label": cognate_go13, "changes": cognate_go15, "created_at": cognate_go16, "updated_at": cognate_go17}, nil)
+	if err != nil {
+		return err
+	}
+	cognate_go18.Changes = cognate_go15
+	_ = cognate_go18
+	return nil
+}
+
+// AppTrailNoteShelf is PHP's `App\Support\Trail::note<Shelf>` (app/Support/Trail.php:12), one of the app's own methods its handlers call.
+func AppTrailNoteShelf(r *web.Request, verb string, target *models.Shelf, diff any) error {
+	cognate_go1, err := bridgeapp.GuardUserOn(r, "staff", "App\\Models\\StaffMember")
+	if err != nil {
+		return err
+	}
+	member := cognate_go1
+	_ = member
+	if member == nil {
+		return nil
+	}
+	cognate_go2 := *member
+	_ = cognate_go2
+	cognate_go3 := verb
+	cognate_go4 := cognate_go2.Class + ":" + php.Str(cognate_go2.Key())
+	cognate_go5 := cognate_go4
+	cognate_go6, err := php.BindOptText(cognate_go2.Attribute("name"))
+	if err != nil {
+		return err
+	}
+	cognate_go7 := cognate_go6
+	var cognate_go8 any
+	if target != nil {
+		cognate_go9 := *target
+		_ = cognate_go9
+		cognate_go8 = "App\\Models\\Shelf"
+	} else {
+		cognate_go8 = nil
+	}
+	cognate_go10, err := php.BindOptText(cognate_go8)
+	if err != nil {
+		return err
+	}
+	cognate_go11 := cognate_go10
+	cognate_go12, err := AppTrailDescribeShelf(r, target)
+	if err != nil {
+		return err
+	}
+	cognate_go13 := cognate_go12
+	cognate_go14, err := php.JSONCastPtr(diff, "App\\Models\\TrailEntry", "changes")
+	if err != nil {
+		return err
+	}
+	cognate_go15 := cognate_go14
+	cognate_go16 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go17 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go18, err := php.Create[models.TrailEntry](r, "trail_entries", db.Values{"action": cognate_go3, "actor": cognate_go5, "actor_name": cognate_go7, "subject": cognate_go11, "label": cognate_go13, "changes": cognate_go15, "created_at": cognate_go16, "updated_at": cognate_go17}, nil)
+	if err != nil {
+		return err
+	}
+	cognate_go18.Changes = cognate_go15
+	_ = cognate_go18
+	return nil
 }

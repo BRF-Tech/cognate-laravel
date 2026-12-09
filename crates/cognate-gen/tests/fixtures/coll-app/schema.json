@@ -3,6 +3,42 @@
   "driver": "sqlite",
   "tables": [
     {
+      "name": "badges",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "perks",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
       "name": "books",
       "columns": [
         {
@@ -60,6 +96,42 @@
           "on_update": "no action"
         }
       ]
+    },
+    {
+      "name": "lockers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "contents",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
     },
     {
       "name": "shelves",

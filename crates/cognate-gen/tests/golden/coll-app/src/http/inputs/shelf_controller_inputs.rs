@@ -8,7 +8,7 @@
 use laravel::http::Request;
 use laravel::validation::ValidatesRequest;
 
-/// From `$request->validate([...])` in `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:33).
+/// From `$request->validate([...])` in `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:34).
 ///
 /// cognate: needs_decision. Who may submit it can't be derived from the middleware of
 /// POST api/shelves (no authentication middleware on the route; the method may check access itself). `authorize` refuses every request until a human decides; `anyone` is never

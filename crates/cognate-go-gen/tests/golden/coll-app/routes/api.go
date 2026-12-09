@@ -12,8 +12,16 @@ import (
 
 // API registers the routes in PHP's `api` group (stateless, under the API prefix).
 func API(route *routing.Router, _ *config.Config) {
+	// GET|HEAD api/badges/{code} (App\Http\Controllers\LockerController@badge)
+	route.Get("/badges/{code}", php.Params(handlers.LockerControllerBadge, "code"))
+	// GET|HEAD api/badges/{code}/perks (App\Http\Controllers\LockerController@perks)
+	route.Get("/badges/{code}/perks", php.Params(handlers.LockerControllerPerks, "code"))
+	// GET|HEAD api/books/{code}/card (App\Http\Controllers\ShelfController@card)
+	route.Get("/books/{code}/card", php.Params(handlers.ShelfControllerCard, "code"))
 	// GET|HEAD api/books/{code}/copies (App\Http\Controllers\GenreController@copies)
 	route.Get("/books/{code}/copies", php.Params(handlers.GenreControllerCopies, "code"))
+	// POST api/books/{code}/note (App\Http\Controllers\ShelfController@note)
+	route.Post("/books/{code}/note", php.Params(handlers.ShelfControllerNote, "code"))
 	// GET|HEAD api/books/{code}/summary (App\Http\Controllers\ShelfController@summary)
 	route.Get("/books/{code}/summary", php.Params(handlers.ShelfControllerSummary, "code"))
 	// GET|HEAD api/cards/{code}/back (App\Http\Controllers\CardController@back)
@@ -24,12 +32,16 @@ func API(route *routing.Router, _ *config.Config) {
 	route.Get("/cards/{code}/stamped", php.Params(handlers.CardControllerStamped, "code"))
 	// GET|HEAD api/genres/featured (App\Http\Controllers\GenreController@featured)
 	route.Get("/genres/featured", php.Params(handlers.GenreControllerFeatured))
+	// POST api/lockers/{code} (App\Http\Controllers\LockerController@store)
+	route.Post("/lockers/{code}", php.Params(handlers.LockerControllerStore, "code"))
 	// GET|HEAD api/pages/{kind} (App\Http\Controllers\GenreController@page)
 	route.Get("/pages/{kind}", php.Params(handlers.GenreControllerPage, "kind"))
 	// GET|HEAD api/shelves (App\Http\Controllers\ShelfController@index)
 	route.Get("/shelves", php.Params(handlers.ShelfControllerIndex))
 	// POST api/shelves (App\Http\Controllers\ShelfController@store)
 	route.Post("/shelves", php.Params(handlers.ShelfControllerStore))
+	// POST api/shelves/{name}/relabel (App\Http\Controllers\ShelfController@relabel)
+	route.Post("/shelves/{name}/relabel", php.Params(handlers.ShelfControllerRelabel, "name"))
 	// POST api/shelves/{name}/stock (App\Http\Controllers\GenreController@stock)
 	route.Post("/shelves/{name}/stock", php.Params(handlers.GenreControllerStock, "name"))
 }

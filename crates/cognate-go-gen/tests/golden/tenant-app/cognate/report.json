@@ -20,15 +20,15 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 5,
+      "tables": 7,
       "views": 0
     }
   },
   "summary": {
-    "units": 55,
+    "units": 69,
     "by_status": {
-      "generated": 25,
-      "partial": 30
+      "generated": 33,
+      "partial": 36
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 8,
-        "partial": 12
+        "generated": 11,
+        "partial": 15
       },
       "job": {
         "partial": 1
@@ -54,12 +54,12 @@
         "partial": 1
       },
       "model": {
-        "generated": 4,
+        "generated": 6,
         "partial": 1
       },
       "route": {
-        "generated": 8,
-        "partial": 12
+        "generated": 11,
+        "partial": 15
       },
       "service": {
         "generated": 1
@@ -67,9 +67,9 @@
     }
   },
   "routes": {
-    "total": 20,
-    "registered": 20,
-    "complete": 10,
+    "total": 26,
+    "registered": 26,
+    "complete": 16,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 1,
@@ -80,10 +80,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 26,
-    "methods_translated": 16,
-    "expressions_total": 384,
-    "expressions_translated": 306
+    "methods_total": 32,
+    "methods_translated": 22,
+    "expressions_total": 434,
+    "expressions_translated": 356
   },
   "units": [
     {
@@ -103,6 +103,17 @@
       "status": "generated",
       "file": "models/key_index.go",
       "source": "app/Models/KeyIndex.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Mural",
+      "status": "generated",
+      "file": "models/mural.go",
+      "source": "app/Models/Mural.php",
       "details": {
         "fields": 5,
         "relations": 0
@@ -152,6 +163,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Sketch",
+      "status": "generated",
+      "file": "models/sketch.go",
+      "source": "app/Models/Sketch.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Tenant",
       "status": "generated",
       "file": "models/tenant.go",
@@ -167,7 +189,9 @@
       "status": "partial",
       "reasons": [
         "`tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+        "`tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
+        "`tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
       ],
       "file": "database/migrations/migrations.go",
       "details": {
@@ -218,6 +242,46 @@
         "body": "translated",
         "diff_key": "GET api/v1/boards/{tenant}",
         "php": "App\\Http\\Controllers\\NoteController@board"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/murals/{id}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/MuralController.php:15",
+          "evidence": "App\\Models\\Mural::layers: no cast"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/MuralController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/murals/{id}",
+        "php": "App\\Http\\Controllers\\MuralController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/murals/{id}/layers",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/MuralController.php:10",
+          "evidence": "App\\Models\\Mural::layers: no cast"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/MuralController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/murals/{id}/layers",
+        "php": "App\\Http\\Controllers\\MuralController@layers"
       }
     },
     {
@@ -337,6 +401,30 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/sketches/{id}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SketchController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/sketches/{id}",
+        "php": "App\\Http\\Controllers\\SketchController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/sketches/{id}/layers",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SketchController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/sketches/{id}/layers",
+        "php": "App\\Http\\Controllers\\SketchController@layers"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/central/notes/{id}/seen",
       "status": "partial",
       "gaps": [
@@ -353,6 +441,26 @@
         "body": "translated",
         "diff_key": "POST api/v1/central/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seenCentral"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/murals",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/MuralController.php:20",
+          "evidence": "App\\Models\\Mural::layers: no cast"
+        }
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/MuralController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/murals",
+        "php": "App\\Http\\Controllers\\MuralController@store"
       }
     },
     {
@@ -480,6 +588,18 @@
       }
     },
     {
+      "kind": "route",
+      "id": "route:POST api/v1/sketches",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SketchController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/sketches",
+        "php": "App\\Http\\Controllers\\SketchController@store"
+      }
+    },
+    {
       "kind": "middleware",
       "id": "middleware:App\\Http\\Middleware\\StampNoteTitles",
       "status": "generated",
@@ -524,6 +644,63 @@
       ],
       "file": "handlers/middleware.go",
       "source": "app/Http/Middleware/TenantFromSignedToken.php:16"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MuralController@layers",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/MuralController.php:10",
+          "evidence": "App\\Models\\Mural::layers: no cast"
+        }
+      ],
+      "file": "handlers/mural_controller.go",
+      "source": "app/Http/Controllers/MuralController.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MuralController@show",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/MuralController.php:15",
+          "evidence": "App\\Models\\Mural::layers: no cast"
+        }
+      ],
+      "file": "handlers/mural_controller.go",
+      "source": "app/Http/Controllers/MuralController.php:15",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MuralController@store",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+          "location": "app/Http/Controllers/MuralController.php:20",
+          "evidence": "App\\Models\\Mural::layers: no cast"
+        }
+      ],
+      "file": "handlers/mural_controller.go",
+      "source": "app/Http/Controllers/MuralController.php:20",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
+      }
     },
     {
       "kind": "handler",
@@ -922,6 +1099,39 @@
       }
     },
     {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SketchController@layers",
+      "status": "generated",
+      "file": "handlers/sketch_controller.go",
+      "source": "app/Http/Controllers/SketchController.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SketchController@show",
+      "status": "generated",
+      "file": "handlers/sketch_controller.go",
+      "source": "app/Http/Controllers/SketchController.php:15",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SketchController@store",
+      "status": "generated",
+      "file": "handlers/sketch_controller.go",
+      "source": "app/Http/Controllers/SketchController.php:20",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18
+      }
+    },
+    {
       "kind": "job",
       "id": "job:App\\Jobs\\MarkNoteSeen",
       "status": "partial",
@@ -1005,6 +1215,12 @@
       "construct": "undefined variable",
       "count": 8,
       "first": "app/Http/Controllers/SafeController.php:55"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a model whose toArray() shows a JSON column whose cast isn't `array` or `json`",
+      "count": 6,
+      "first": "app/Http/Controllers/MuralController.php:15"
     },
     {
       "class": "not_yet",

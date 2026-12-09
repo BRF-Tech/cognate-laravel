@@ -37,6 +37,18 @@
                 "file": "app/Models/Safe.php",
                 "line": 10,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Sketch",
+                "file": "app/Models/Sketch.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Mural",
+                "file": "app/Models/Mural.php",
+                "line": 9,
+                "abstract": false
             }
         ]
     },
@@ -265,6 +277,78 @@
                     "api"
                 ],
                 "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/sketches/{id}/layers",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SketchController@layers",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SketchController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/sketches/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SketchController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SketchController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/sketches",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SketchController@store",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SketchController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/murals/{id}/layers",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MuralController@layers",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MuralController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/murals/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MuralController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MuralController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/murals",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MuralController@store",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MuralController.php:20"
             }
         ],
         "models": [
@@ -668,6 +752,26 @@
                             "cast": "datetime"
                         }
                     ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Sketch",
+                "raw": {
+                    "class": "App\\Models\\Sketch",
+                    "database": "pgsql",
+                    "table": "sketches",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Mural",
+                "raw": {
+                    "class": "App\\Models\\Mural",
+                    "database": "pgsql",
+                    "table": "murals",
+                    "attributes": [],
                     "relations": []
                 }
             }

@@ -1278,8 +1278,9 @@ fn a_guard_prefix_stops_before_the_first_write() {
         "{unit:#?}"
     );
     // A guard prefix is never a complete route: the differential test judges only its error
-    // paths, and the success path answers 501. The other four are complete, and so is each route
-    // of the security-cast controller (`SafeController`) whose body is translated in full.
+    // paths, and the success path answers 501. The other four note routes are complete, so is
+    // each route of the security-cast controller (`SafeController`) whose body is translated in
+    // full, and so are the six of the JSON columns whose cast model:show doesn't report.
     let safe = generated
         .report
         .units
@@ -1289,7 +1290,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
                 && u.status == cognate_gen::report::Status::Generated
         })
         .count();
-    assert_eq!(generated.report.routes.complete, 4 + safe);
+    assert_eq!(generated.report.routes.complete, 4 + safe + 6);
 }
 
 /// v0.11: a middleware that reads the tenant after `$next` (the handler started it, stancl keeps
@@ -3810,6 +3811,67 @@ fn routes_php_orders_differently_from_matchit_are_dispatched_in_php_s_order() {
         .collect();
     assert_eq!(not_here, both, "{racks:?}");
     assert_eq!(pinned, both);
+}
+
+/// JSON columns (an `array` cast) and `?->` on a model that may be null (coll-app's
+/// ShelfController `card`, `note` and `relabel`, and `Trail::note`): a JSON column read without
+/// `?->` on a model that may be null, `?->` on a relation query with `?? collect()`, and an
+/// `array` cast written by create() and by an attribute set + save(). The Rust target renders
+/// them with no gap; the Go target's own test is golden.rs'
+/// `json_columns_and_nullsafe_chains_render`.
+#[test]
+fn json_columns_and_nullsafe_chains() {
+    let generated = cognate_gen::generate(&options("coll-app")).unwrap();
+    for id in [
+        "handler:App\\Http\\Controllers\\ShelfController@card",
+        "handler:App\\Http\\Controllers\\ShelfController@note",
+        "handler:App\\Http\\Controllers\\ShelfController@relabel",
+        "function:App\\Http\\Controllers\\ShelfController::cardOf",
+        "function:App\\Support\\Trail::note<Book>",
+    ] {
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == id)
+            .expect(id);
+        assert!(unit.gaps.is_empty(), "{unit:#?}");
+    }
+}
+
+/// JSON columns whose `array` cast model:show doesn't report (tenant-app's Sketch, the cast in the
+/// model's own `$casts`, and Mural, the cast from a trait's casts(); both on a tenant table, so
+/// php-facts has no attributes for them). The Rust target renders a read of `layers`, the model
+/// as JSON and create() as it renders any `jsonb` column, the field holding a
+/// `serde_json::Value`, with no gap. The Go target's tests are golden.rs'
+/// `a_json_column_cast_only_in_the_model_s_own_source_renders` and
+/// `a_json_column_whose_cast_a_trait_declares_answers_501`.
+#[test]
+fn json_columns_whose_cast_model_show_doesn_t_report() {
+    let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
+    for model in ["Sketch", "Mural"] {
+        for method in ["layers", "show", "store"] {
+            let id = format!("handler:App\\Http\\Controllers\\{model}Controller@{method}");
+            let unit = generated
+                .report
+                .units
+                .iter()
+                .find(|u| u.id == id)
+                .expect(&id);
+            assert!(unit.gaps.is_empty(), "{unit:#?}");
+        }
+        let file = format!("src/models/{}.rs", model.to_ascii_lowercase());
+        let code = &generated
+            .files
+            .iter()
+            .find(|f| f.path == file)
+            .expect(&file)
+            .contents;
+        assert!(
+            code.contains("pub layers: Option<serde_json::Value>,"),
+            "{code}"
+        );
+    }
 }
 
 /// A copy of a fixture app's sources (its `vendor/` left out).

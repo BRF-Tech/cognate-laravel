@@ -1496,3 +1496,147 @@ fn the_error_pages_are_the_recorded_laravel_majors() {
         assert!(!app.contains("php.ErrorViews[\"404\"]"), "{version:?}");
     }
 }
+
+/// JSON columns (an `array` cast) and `?->` on a model that may be null (coll-app's
+/// ShelfController `card`, `note` and `relabel`, and `Trail::note`) render with no gap of the Go
+/// target's own, and so does the observer that calls `Trail::note` with them:
+/// - `$shelf->labels` read without `?->` on a model that may be null, its decoded value;
+/// - `$shelf?->books()->...->get() ?? collect()`: the query runs only when the model is there,
+///   else the empty list;
+/// - an `array` cast written by create() and by an attribute set + save(), as json_encode()
+///   writes it with no flags (php.JSONCast), the created model holding that text, save()
+///   comparing the decoded values (php.JSONChanged).
+#[test]
+fn json_columns_and_nullsafe_chains_render() {
+    let out = outputs("coll-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    for id in [
+        "handler:App\\Http\\Controllers\\ShelfController@card",
+        "handler:App\\Http\\Controllers\\ShelfController@note",
+        "handler:App\\Http\\Controllers\\ShelfController@relabel",
+        "function:App\\Http\\Controllers\\ShelfController::cardOf",
+        "function:App\\Support\\Trail::note<Book>",
+        "function:App\\Support\\Trail::note<Shelf>",
+        "function:App\\Observers\\BookObserver::created<Book>",
+    ] {
+        let unit = units
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap_or_else(|| panic!("{id}"));
+        let own: Vec<&serde_json::Value> = unit["gaps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|g| {
+                g["construct"]
+                    .as_str()
+                    .is_some_and(|c| c.starts_with("laravel-go-0.2:"))
+            })
+            .collect();
+        assert!(own.is_empty(), "{id}: {own:?}");
+    }
+    let code: String = out
+        .iter()
+        .filter(|(p, _)| p.ends_with(".go"))
+        .map(|(_, c)| c.as_str())
+        .collect();
+    for call in [
+        "php.JSONColumnPtr(",
+        "php.JSONCastPtr(",
+        "\"App\\\\Models\\\\TrailEntry\", \"changes\")",
+        "php.JSONChangedPtr(",
+    ] {
+        assert!(code.contains(call), "{call}");
+    }
+}
+
+/// A JSON column whose cast isn't `array` or `json` answers 501 on the Go target (coll-app's
+/// Badge: an `object` cast, which reads `{}` as an object where `array` reads a list; Locker: a
+/// `collection` cast, which reads a Collection): a read of Badge's
+/// (`LockerController@perks`), a Badge as JSON, whose toArray() shows it (`@badge`), and
+/// create() of a Locker, whose column is hidden (`@store`).
+#[test]
+fn a_json_column_of_another_cast_answers_501() {
+    let out = outputs("coll-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    for id in [
+        "handler:App\\Http\\Controllers\\LockerController@perks",
+        "handler:App\\Http\\Controllers\\LockerController@badge",
+        "handler:App\\Http\\Controllers\\LockerController@store",
+    ] {
+        let unit = units
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap_or_else(|| panic!("{id}"));
+        let guarded = unit["gaps"].as_array().into_iter().flatten().any(|g| {
+            g["construct"].as_str().is_some_and(|c| {
+                c.starts_with("laravel-go-0.2:") && c.contains("cast isn't `array` or `json`")
+            })
+        });
+        assert!(guarded, "{id}: {}", unit["gaps"]);
+    }
+}
+
+/// The gaps of a report unit (none: an empty list).
+fn unit_gaps<'r>(units: &'r [serde_json::Value], id: &str) -> Vec<&'r serde_json::Value> {
+    let unit = units
+        .iter()
+        .find(|u| u["id"] == id)
+        .unwrap_or_else(|| panic!("{id}"));
+    unit["gaps"].as_array().into_iter().flatten().collect()
+}
+
+/// A JSON column whose `array` cast only the model's own source declares renders on the Go
+/// target, through the same php.JSONColumn / php.JSONCast as a cast model:show reports
+/// (tenant-app's Sketch: `$casts = ['layers' => 'array']` on a tenant table, so model:show gives
+/// no attributes and php-facts no cast): a read of `layers`, the model as JSON, whose toArray()
+/// shows it, and create() with an array value, each with no gap.
+#[test]
+fn a_json_column_cast_only_in_the_model_s_own_source_renders() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    for id in [
+        "handler:App\\Http\\Controllers\\SketchController@layers",
+        "handler:App\\Http\\Controllers\\SketchController@show",
+        "handler:App\\Http\\Controllers\\SketchController@store",
+    ] {
+        let gaps = unit_gaps(units, id);
+        assert!(gaps.is_empty(), "{id}: {gaps:?}");
+    }
+    let handlers = &out["handlers/sketch_controller.go"];
+    assert!(handlers.contains("php.JSONColumnPtr("), "read");
+    assert!(handlers.contains("php.JSONCastPtr("), "create()");
+    assert!(
+        out["models/sketch.go"].contains("php.JSONColumnPtr("),
+        "toArray()"
+    );
+}
+
+/// A JSON column whose cast a trait declares answers 501 on the Go target, its reason naming the
+/// column (tenant-app's Mural: `layers` gets `'array'` from the HasLayerCasts trait's casts(),
+/// which the model's own source doesn't declare and model:show doesn't report for a tenant
+/// table): a read of `layers`, the model as JSON and create().
+#[test]
+fn a_json_column_whose_cast_a_trait_declares_answers_501() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    for id in [
+        "handler:App\\Http\\Controllers\\MuralController@layers",
+        "handler:App\\Http\\Controllers\\MuralController@show",
+        "handler:App\\Http\\Controllers\\MuralController@store",
+    ] {
+        let gaps = unit_gaps(units, id);
+        let guarded = gaps.iter().any(|g| {
+            g["construct"].as_str().is_some_and(|c| {
+                c.starts_with("laravel-go-0.2:") && c.contains("cast isn't `array` or `json`")
+            }) && g["evidence"]
+                .as_str()
+                .is_some_and(|e| e.starts_with("App\\Models\\Mural::layers: "))
+        });
+        assert!(guarded, "{id}: {gaps:?}");
+    }
+}

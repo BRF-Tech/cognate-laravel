@@ -7,14 +7,20 @@ import "app/php"
 
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/badges/{code}", Domain: "", PHP: "GET|HEAD api/badges/{code}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/badges/{code}/perks", Domain: "", PHP: "GET|HEAD api/badges/{code}/perks"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/books/{code}/card", Domain: "", PHP: "GET|HEAD api/books/{code}/card"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/books/{code}/copies", Domain: "", PHP: "GET|HEAD api/books/{code}/copies"},
+	{Methods: []string{"POST"}, URI: "/api/books/{code}/note", Domain: "", PHP: "POST api/books/{code}/note"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/books/{code}/summary", Domain: "", PHP: "GET|HEAD api/books/{code}/summary"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/cards/{code}/back", Domain: "", PHP: "GET|HEAD api/cards/{code}/back"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/cards/{code}/front", Domain: "", PHP: "GET|HEAD api/cards/{code}/front"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/cards/{code}/stamped", Domain: "", PHP: "GET|HEAD api/cards/{code}/stamped"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/genres/featured", Domain: "", PHP: "GET|HEAD api/genres/featured"},
+	{Methods: []string{"POST"}, URI: "/api/lockers/{code}", Domain: "", PHP: "POST api/lockers/{code}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/pages/{kind}", Domain: "", PHP: "GET|HEAD api/pages/{kind}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/shelves", Domain: "", PHP: "GET|HEAD api/shelves"},
 	{Methods: []string{"POST"}, URI: "/api/shelves", Domain: "", PHP: "POST api/shelves"},
+	{Methods: []string{"POST"}, URI: "/api/shelves/{name}/relabel", Domain: "", PHP: "POST api/shelves/{name}/relabel"},
 	{Methods: []string{"POST"}, URI: "/api/shelves/{name}/stock", Domain: "", PHP: "POST api/shelves/{name}/stock"},
 }

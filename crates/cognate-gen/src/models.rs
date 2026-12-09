@@ -188,6 +188,13 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 continue;
             };
             let mut hidden = attr.is_some_and(|a| a.hidden);
+            let source_cast = if cast.is_none() {
+                p.source
+                    .as_deref()
+                    .and_then(|f| declared_cast(f, &p.model.class, &column.name, true))
+            } else {
+                None
+            };
             // A security cast's column stays out of JSON: PHP serializes the decrypted value,
             // which the model doesn't hold; a `hashed` one (a `PasswordHash`, which laravel-rust
             // never serializes) too. The JSON of a model whose such column PHP serializes fails
@@ -195,11 +202,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
             // source declares.
             let secure = cast
                 .clone()
-                .or_else(|| {
-                    p.source
-                        .as_deref()
-                        .and_then(|f| declared_cast(f, &p.model.class, &column.name, true))
-                })
+                .or_else(|| source_cast.clone())
                 .and_then(|c| secure_cast(&c));
             if matches!(
                 secure,
@@ -243,6 +246,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 hidden,
                 doc: None,
                 cast,
+                source_cast,
                 name,
             });
         }

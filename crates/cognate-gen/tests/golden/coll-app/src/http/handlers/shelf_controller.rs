@@ -12,7 +12,28 @@ use super::PHP_WHITESPACE;
 use crate::models::*;
 use crate::http::inputs::shelf_controller_inputs::*;
 
-/// PHP: `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:58).
+/// PHP: `App\Http\Controllers\ShelfController@card` (app/Http/Controllers/ShelfController.php:81).
+///
+/// Routes: `GET|HEAD api/books/{code}/card`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn card(Params(code): Params<String>) -> laravel::Result<Response> {
+    let book = match Book::query().filter(Book::title.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", Vec::new())) };
+    Ok(Json(serde_json::json!(crate::app_code::shelf_controller_card_of(book.clone()).await?)).into_response())
+}
+
+/// PHP: `App\Http\Controllers\ShelfController@note` (app/Http/Controllers/ShelfController.php:115).
+///
+/// Routes: `POST api/books/{code}/note`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn note(Params(code): Params<String>) -> laravel::Result<Response> {
+    let book = match Book::query().filter(Book::title.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", Vec::new())) };
+    let entry = laravel::model::create!(TrailEntry { action: "noted".to_owned(), actor: "api".to_owned(), changes: Some(serde_json::json!({ "title": (book.title.clone()), "path": ("a/b".to_owned()), "price": (book.price) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    Ok(Json(serde_json::json!({ "id": (entry.id), "changes": (entry.changes.clone()) })).with_status(201))
+}
+
+/// PHP: `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:59).
 ///
 /// Routes: `GET|HEAD api/books/{code}/summary`.
 ///
@@ -68,7 +89,7 @@ pub async fn summary(Params(code): Params<String>) -> laravel::Result<Response> 
     Ok(Json(serde_json::json!({ "first": (match first.clone() { Some(first) => serde_json::json!(first.title.clone()), None => crate::php::null_json() }), "last": (last.clone().map(|m| m.title)), "out": (out.clone()), "shelf": (if (books.clone()).is_empty() { crate::php::null_json() } else { crate::php::opt_int_json((&books.clone()).first().cloned().map(|m| m.shelf_id)) }) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\ShelfController@index` (app/Http/Controllers/ShelfController.php:12).
+/// PHP: `App\Http\Controllers\ShelfController@index` (app/Http/Controllers/ShelfController.php:13).
 ///
 /// Routes: `GET|HEAD api/shelves`.
 ///
@@ -81,7 +102,7 @@ pub async fn index() -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "shelves": (crate::php::coll_values(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, s) in (&shelves.clone()).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "name": (crate::app_code::shelf_name_in(s.clone(), "en".to_owned()).await?), "covers": (crate::php::coll_values(&serde_json::json!(crate::php::coll_take(&serde_json::json!(crate::php::coll_filter(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&{ let cognate_of = s.clone(); cognate_of.books.to_vec() }).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!(crate::php::opt_text_json(b.cover_url.clone())))); } crate::php::keyed_array(cognate_out) }))?), 2)?))?), "cheap": ((({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&{ let cognate_of = s.clone(); cognate_of.books.to_vec() }).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { if b.price < 10_i64 { cognate_out.push((cognate_k, b)); } } cognate_out }).len() as i64)), "shown": (if !({ let cognate_of = s.clone(); cognate_of.books.to_vec() }).is_empty() { crate::php::opt_text_json((&{ let cognate_of = s.clone(); cognate_of.books.to_vec() }).first().cloned().map(|m| m.title)) } else { crate::php::null_json() }) }))); } crate::php::keyed_array(cognate_out) }))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:31).
+/// PHP: `App\Http\Controllers\ShelfController@store` (app/Http/Controllers/ShelfController.php:32).
 ///
 /// Routes: `POST api/shelves`.
 ///
@@ -101,4 +122,21 @@ pub async fn store(Valid(data): Valid<ShelfStoreInput>) -> laravel::Result<Respo
         volume = volume + 1_i64;
     }
     Ok(Json(serde_json::json!({ "shelf_id": (shelf.id), "made": (made) })).with_status(201))
+}
+
+/// PHP: `App\Http\Controllers\ShelfController@relabel` (app/Http/Controllers/ShelfController.php:128).
+///
+/// Routes: `POST api/shelves/{name}/relabel`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn relabel(Params(name): Params<String>) -> laravel::Result<Response> {
+    let mut shelf = match Shelf::query().filter(Shelf::name.eq(name.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", Vec::new())) };
+    let cognate_was_shelf_labels = shelf.labels.clone();
+    shelf.labels = Some(serde_json::json!({ "en": (name.clone()), "path": ("a/b".to_owned()) }));
+    if !crate::php::json_identical_opt(shelf.labels.as_ref(), cognate_was_shelf_labels.as_ref()) {
+        let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+        laravel::model::update!(Shelf::query().filter(Shelf::id.eq(shelf.id)) { labels: shelf.labels.clone(), updated_at: cognate_now.clone() }).await?;
+        shelf.updated_at = cognate_now;
+    }
+    Ok(Json(serde_json::json!({ "labels": (shelf.labels.clone()) })).into_response())
 }

@@ -803,6 +803,9 @@ pub(crate) mod router_errors_tests {
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/v1/boards/{tenant}", None, Owner::Route("GET|HEAD api/v1/boards/{tenant}")),
     (&["POST"], "/api/v1/central/notes/{id}/seen", None, Owner::Route("POST api/v1/central/notes/{id}/seen")),
+    (&["POST"], "/api/v1/murals", None, Owner::Route("POST api/v1/murals")),
+    (&["GET", "HEAD"], "/api/v1/murals/{id}", None, Owner::Route("GET|HEAD api/v1/murals/{id}")),
+    (&["GET", "HEAD"], "/api/v1/murals/{id}/layers", None, Owner::Route("GET|HEAD api/v1/murals/{id}/layers")),
     (&["GET", "HEAD"], "/api/v1/notes", None, Owner::Route("GET|HEAD api/v1/notes")),
     (&["POST"], "/api/v1/notes/{id}/archive", None, Owner::Route("POST api/v1/notes/{id}/archive")),
     (&["POST"], "/api/v1/notes/{id}/seen", None, Owner::Route("POST api/v1/notes/{id}/seen")),
@@ -821,6 +824,9 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/v1/safes/{id}/read-stash", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-stash")),
     (&["GET", "HEAD"], "/api/v1/safes/{id}/read-token", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-token")),
     (&["GET", "HEAD"], "/api/v1/safes/{id}/read-vault", None, Owner::Route("GET|HEAD api/v1/safes/{id}/read-vault")),
+    (&["POST"], "/api/v1/sketches", None, Owner::Route("POST api/v1/sketches")),
+    (&["GET", "HEAD"], "/api/v1/sketches/{id}", None, Owner::Route("GET|HEAD api/v1/sketches/{id}")),
+    (&["GET", "HEAD"], "/api/v1/sketches/{id}/layers", None, Owner::Route("GET|HEAD api/v1/sketches/{id}/layers")),
 ];
 
 /// Whether the bridge forwards `path` to PHP, which then answers it itself (`cognate::forward_routes`:
