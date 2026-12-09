@@ -114,6 +114,9 @@ impl Target for LaravelRust01 {
                 "../../templates/laravel-rust-0.1/boot_router_errors.rs"
             ));
         }
+        if let Some(test) = route_methods_boot(app) {
+            boot.push_str(&test);
+        }
         add("src/boot.rs", boot);
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
@@ -2696,6 +2699,46 @@ fn candidate_id(php_route: &str, domain: Option<&str>) -> String {
     let (methods, uri) = php_route.split_once(' ').unwrap_or((php_route, ""));
     let methods: Vec<String> = methods.split('|').map(str::to_owned).collect();
     crate::connector::route_id(&methods, domain, uri)
+}
+
+/// The URI prefix of php/tests/fixtures/route-methods.json's routes.
+pub const ROUTE_METHODS_PREFIX: &str = "route-methods/";
+
+/// The boot test of php/tests/fixtures/route-methods.json's requests
+/// (templates/laravel-rust-0.1/boot_route_methods.rs), for an app that registers that table's
+/// routes (Cognate's `routes-app` fixture), with the routes of the table this target answers 501
+/// listed (`ROUTE_METHODS_NOT_HERE`). Any other app has none.
+fn route_methods_boot(app: &App) -> Option<String> {
+    let routes = &app.routes;
+    if !routes
+        .web
+        .iter()
+        .chain(&routes.api)
+        .chain(&routes.plain)
+        .any(|r| r.php_uri.starts_with(ROUTE_METHODS_PREFIX))
+    {
+        return None;
+    }
+    let not_here: Vec<String> = app
+        .rust_order
+        .not_here
+        .iter()
+        .filter_map(|(unit, _)| unit.strip_prefix("route:"))
+        .filter(|id| {
+            id.split_once(' ')
+                .is_some_and(|(_, uri)| uri.starts_with(ROUTE_METHODS_PREFIX))
+        })
+        .map(lit)
+        .collect();
+    Some(
+        include_str!("../../templates/laravel-rust-0.1/boot_route_methods.rs").replace(
+            "const ROUTE_METHODS_NOT_HERE: &[&str] = &[];",
+            &format!(
+                "const ROUTE_METHODS_NOT_HERE: &[&str] = &[{}];",
+                not_here.join(", ")
+            ),
+        ),
+    )
 }
 
 /// The domain of the route a dispatcher is registered on.

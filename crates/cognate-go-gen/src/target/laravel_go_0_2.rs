@@ -563,6 +563,8 @@ impl Target for LaravelGo02 {
             );
         }
         let mut stubs: BTreeMap<String, String> = BTreeMap::new();
+        // The PHP routes this app answers 501 (an unrendered handler or dispatcher), by route ID.
+        let mut not_rendered: BTreeSet<String> = BTreeSet::new();
         let all_routes: Vec<(&Route, &str)> = app
             .routes
             .web
@@ -582,6 +584,11 @@ impl Target for LaravelGo02 {
                             }
                         }
                         None => {
+                            not_rendered.insert(cognate_gen::connector::route_id(
+                                &r.methods,
+                                r.domain.as_deref(),
+                                &r.php_uri,
+                            ));
                             let name = handlers::function_name(module, function);
                             stubs.insert(
                                 name.clone(),
@@ -600,6 +607,9 @@ impl Target for LaravelGo02 {
                     }
                 }
                 RouteTarget::Dispatch { function } => {
+                    for d in app.dispatchers.iter().filter(|d| &d.function == function) {
+                        not_rendered.extend(d.candidates.iter().map(|c| c.php_route.clone()));
+                    }
                     let name = handlers::function_name("dispatch", function);
                     stubs.insert(name.clone(), format!("the dispatcher `{function}`"));
                     n.gap(
@@ -785,6 +795,9 @@ impl Target for LaravelGo02 {
             .as_ref()
             .is_some_and(|p| p.refused.iter().any(|n| n == "404"));
         add("main_test.go", boot_test_go(refuses_404));
+        if let Some(test) = route_methods_test_go(app, &not_rendered) {
+            add("route_methods_test.go", test);
+        }
         add(
             "bootstrap/app.go",
             bootstrap(
@@ -1614,6 +1627,44 @@ fn boot_test_go(refuses_404: bool) -> String {
         "\tif res.Code != http.StatusNotFound {\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 404\\n%s\", res.Code, res.Body)\n\t}\n",
         "\tif res.Code != http.StatusNotImplemented {\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 501\\n%s\", res.Code, res.Body)\n\t}\n",
     )
+}
+
+/// The URI prefix of php/tests/fixtures/route-methods.json's routes.
+const ROUTE_METHODS_PREFIX: &str = "route-methods/";
+
+/// `route_methods_test.go`: php/tests/fixtures/route-methods.json's requests sent to the app
+/// (templates/laravel-go-0.2/route_methods_test.go), for an app that registers that table's routes
+/// (Cognate's `routes-app` fixture), with the routes of the table this target answers 501
+/// (`not_rendered`) listed. Any other app has none.
+fn route_methods_test_go(app: &App, not_rendered: &BTreeSet<String>) -> Option<String> {
+    let routes = &app.routes;
+    if !routes
+        .web
+        .iter()
+        .chain(&routes.api)
+        .chain(&routes.plain)
+        .any(|r| r.php_uri.starts_with(ROUTE_METHODS_PREFIX))
+    {
+        return None;
+    }
+    let not_here: Vec<String> = not_rendered
+        .iter()
+        .filter(|id| {
+            id.split_once(' ')
+                .is_some_and(|(_, uri)| uri.starts_with(ROUTE_METHODS_PREFIX))
+        })
+        .map(|id| quote(id))
+        .collect();
+    Some(format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-go-0.2/route_methods_test.go").replace(
+            "var routeMethodsNotHere = []string{}",
+            &format!(
+                "var routeMethodsNotHere = []string{{{}}}",
+                not_here.join(", ")
+            ),
+        )
+    ))
 }
 
 /// `handlers/storage.go`: ServeFile and ReceiveFile for each served disk, over php/storage.go.

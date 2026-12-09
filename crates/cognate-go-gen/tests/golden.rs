@@ -31,6 +31,7 @@ const FIXTURES: &[&str] = &[
     "herbarium-app",
     "kiln-app",
     "granary-app",
+    "routes-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -946,6 +947,54 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
         rows, shared,
         "copy php/tests/fixtures/cache-control.json into php_test.go"
     );
+}
+
+/// The Go boot test's copy of php/tests/fixtures/route-methods.json
+/// (templates/laravel-go-0.2/route_methods_test.go's routeMethodsCases) is the table PHP wrote (a
+/// character past printable ASCII escaped), and only an app with the table's routes (the
+/// routes-app fixture) gets that test.
+#[test]
+fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/route_methods_test.go");
+    let from = "\tbody         string\n}{\n";
+    let start = template.find(from).expect("routeMethodsCases") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
+        .lines()
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/route-methods.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value| secure_literal(v.as_str().unwrap_or(""), true);
+    let shared: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "\t{{{}, {}, {}, {}, {}, {}, {}, {}}},",
+                text(&c["method"]),
+                text(&c["path"]),
+                c["status"].as_u64().unwrap(),
+                text(&c["allow"]),
+                text(&c["content_type"]),
+                text(&c["cache_control"]),
+                text(&c["route"]),
+                text(&c["body"])
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/route-methods.json into route_methods_test.go"
+    );
+    for fixture in FIXTURES {
+        assert_eq!(
+            outputs(fixture).contains_key("route_methods_test.go"),
+            *fixture == "routes-app",
+            "{fixture}"
+        );
+    }
 }
 
 /// The Go runtime's router errors table (php/php_test.go's routerErrorsCases) is the shared one

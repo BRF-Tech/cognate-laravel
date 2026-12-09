@@ -142,6 +142,7 @@ const FIXTURES: &[&str] = &[
     "kiln-app",
     "observatory-app",
     "granary-app",
+    "routes-app",
 ];
 
 fn root() -> PathBuf {
@@ -193,6 +194,7 @@ fn options(fixture: &str) -> Options {
             root().join("../../php/tests/fixtures/granary-app"),
             "granary-fixture-rust",
         ),
+        "routes-app" => (fixtures.join("app"), "routes-fixture-rust"),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -3534,6 +3536,86 @@ fn the_rust_runtimes_router_errors_table_is_the_shared_one() {
         rows, shared,
         "copy php/tests/fixtures/router-errors.json into route_check.rs"
     );
+}
+
+/// The routes-app fixture's routes are php/tests/fixtures/route-methods.json's, as PHP registered
+/// them (methods, URI, name, `where()` constraints, in its order), outside the middleware groups:
+/// the table's requests, which its generated apps answer in their boot tests, are about these
+/// routes.
+#[test]
+fn the_routes_app_fixture_has_the_route_methods_tables_routes() {
+    let path = root().join("../../php/tests/fixtures/route-methods.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(options("routes-app").php_facts).unwrap())
+            .unwrap();
+    let routes = facts["laravel"]["routes"].as_array().unwrap();
+    let shared = table["routes"].as_array().unwrap();
+    assert_eq!(routes.len(), shared.len());
+    for (i, (r, t)) in routes.iter().zip(shared).enumerate() {
+        let methods: Vec<&str> = t["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m.as_str().unwrap())
+            .collect();
+        assert_eq!(r["method"].as_str().unwrap(), methods.join("|"), "{i}");
+        assert_eq!(r["uri"], t["uri"], "{i}");
+        assert_eq!(r["name"], t["name"], "{i}");
+        assert_eq!(r["wheres"], t["wheres"], "{i}");
+        assert_eq!(r["order"].as_u64(), Some(i as u64), "{i}");
+        assert_eq!(r["middleware"], serde_json::json!([]), "{i}");
+    }
+}
+
+/// The Rust boot test's copy of php/tests/fixtures/route-methods.json
+/// (templates/laravel-rust-0.1/boot_route_methods.rs's `ROUTE_METHODS_CASES`) is the table PHP
+/// wrote (a character past printable ASCII escaped), and only an app with the table's routes (the
+/// routes-app fixture) gets that test.
+#[test]
+fn the_rust_boot_tests_route_methods_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/boot_route_methods.rs");
+    let from = "const ROUTE_METHODS_CASES: &[RouteMethodsCase] = &[\n";
+    let start = template.find(from).expect("ROUTE_METHODS_CASES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("];").unwrap()]
+        .lines()
+        .collect();
+    let path = root().join("../../php/tests/fixtures/route-methods.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value| secure_literal(v.as_str().unwrap_or(""), false);
+    let shared: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "    ({}, {}, {}, {}, {}, {}, {}, {}),",
+                text(&c["method"]),
+                text(&c["path"]),
+                c["status"].as_u64().unwrap(),
+                text(&c["allow"]),
+                text(&c["content_type"]),
+                text(&c["cache_control"]),
+                text(&c["route"]),
+                text(&c["body"])
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/route-methods.json into boot_route_methods.rs"
+    );
+    for fixture in FIXTURES {
+        let boot = &outputs(fixture)["src/boot.rs"];
+        assert_eq!(
+            boot.contains("async fn the_routes_answer_as_php("),
+            *fixture == "routes-app",
+            "{fixture}"
+        );
+    }
 }
 
 /// A request no route takes gets PHP's router's answer: the dispatchers' last `404` and their

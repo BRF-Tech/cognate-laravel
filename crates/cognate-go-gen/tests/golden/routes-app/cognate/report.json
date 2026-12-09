@@ -1,0 +1,753 @@
+{
+  "schema": "cognate.generate/1",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-go-0.2",
+    "laravel_rust": "go.laravel.com v0.2.0"
+  },
+  "inputs": {
+    "app": "app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-09T00:00:00Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 0,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 49,
+    "by_status": {
+      "generated": 40,
+      "partial": 9
+    },
+    "by_kind": {
+      "error_pages": {
+        "partial": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 23
+      },
+      "migration": {
+        "generated": 1
+      },
+      "route": {
+        "generated": 15,
+        "partial": 8
+      }
+    }
+  },
+  "routes": {
+    "total": 23,
+    "registered": 23,
+    "complete": 23,
+    "body_only": 0,
+    "stub_categories": {},
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 23,
+    "methods_translated": 23,
+    "expressions_total": 69,
+    "expressions_translated": 69
+  },
+  "units": [
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "file": "database/migrations/migrations.go",
+      "details": {
+        "tables": 0,
+        "views": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:DELETE route-methods/kites/{kite}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:37",
+      "details": {
+        "body": "translated",
+        "diff_key": "DELETE route-methods/kites/{kite}",
+        "php": "App\\Http\\Controllers\\KiteController@destroy"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/anchors/{anchor}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/AnchorController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/anchors/{anchor}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\AnchorController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/anchors/{word}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/AnchorController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/anchors/{word}",
+        "php": "App\\Http\\Controllers\\AnchorController@word"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/hooks/{hook}/tie",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/HookController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/hooks/{hook}/tie",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\HookController@tie"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/hooks/{hook}/{knot}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/HookController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/hooks/{hook}/{knot}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\HookController@knot"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/kites",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/kites",
+        "php": "App\\Http\\Controllers\\KiteController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/kites/create",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/kites/create",
+        "php": "App\\Http\\Controllers\\KiteController@create"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/kites/{kite}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:22",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/kites/{kite}",
+        "php": "App\\Http\\Controllers\\KiteController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/kites/{kite}/edit",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/kites/{kite}/edit",
+        "php": "App\\Http\\Controllers\\KiteController@edit"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/maps/{map?}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/MapController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/maps/{map?}",
+        "php": "App\\Http\\Controllers\\MapController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/notes/{note}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/NoteController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/notes/{note}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\NoteController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/pins/{pin}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/PinController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/pins/{pin}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\PinController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/plies/{ply}-{fold}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/PlyController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/plies/{ply}-{fold}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\PlyController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/quills/{quill}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/QuillController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/quills/{quill}",
+        "php": "App\\Http\\Controllers\\QuillController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/reels/{reel}/wind",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/ReelController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/reels/{reel}/wind",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\ReelController@wind"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/reels/{reel}/{step}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/ReelController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/reels/{reel}/{step}",
+        "php": "App\\Http\\Controllers\\ReelController@step"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/spools/{spool}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/SpoolController.php:12",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/spools/{spool}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\SpoolController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/tags/{tag}",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/TagController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/tags/{tag}",
+        "dispatch": "matched against PHP's regex in a generated dispatcher",
+        "php": "App\\Http\\Controllers\\TagController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST route-methods/kites",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/kites",
+        "php": "App\\Http\\Controllers\\KiteController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST route-methods/maps/new",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/MapController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/maps/new",
+        "php": "App\\Http\\Controllers\\MapController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST route-methods/quills/new",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/QuillController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/quills/new",
+        "php": "App\\Http\\Controllers\\QuillController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST route-methods/spools/new",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/SpoolController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/spools/new",
+        "php": "App\\Http\\Controllers\\SpoolController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT|PATCH route-methods/kites/{kite}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/KiteController.php:32",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT route-methods/kites/{kite}",
+        "php": "App\\Http\\Controllers\\KiteController@update"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AnchorController@show",
+      "status": "generated",
+      "file": "handlers/anchor_controller.go",
+      "source": "app/Http/Controllers/AnchorController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AnchorController@word",
+      "status": "generated",
+      "file": "handlers/anchor_controller.go",
+      "source": "app/Http/Controllers/AnchorController.php:12",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HookController@knot",
+      "status": "generated",
+      "file": "handlers/hook_controller.go",
+      "source": "app/Http/Controllers/HookController.php:12",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\HookController@tie",
+      "status": "generated",
+      "file": "handlers/hook_controller.go",
+      "source": "app/Http/Controllers/HookController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@create",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:12",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@destroy",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:37",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@edit",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:27",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@index",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:7",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@show",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:22",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@store",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:17",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KiteController@update",
+      "status": "generated",
+      "file": "handlers/kite_controller.go",
+      "source": "app/Http/Controllers/KiteController.php:32",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MapController@show",
+      "status": "generated",
+      "file": "handlers/map_controller.go",
+      "source": "app/Http/Controllers/MapController.php:12",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\MapController@store",
+      "status": "generated",
+      "file": "handlers/map_controller.go",
+      "source": "app/Http/Controllers/MapController.php:7",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\NoteController@show",
+      "status": "generated",
+      "file": "handlers/note_controller.go",
+      "source": "app/Http/Controllers/NoteController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PinController@show",
+      "status": "generated",
+      "file": "handlers/pin_controller.go",
+      "source": "app/Http/Controllers/PinController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\PlyController@show",
+      "status": "generated",
+      "file": "handlers/ply_controller.go",
+      "source": "app/Http/Controllers/PlyController.php:7",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\QuillController@show",
+      "status": "generated",
+      "file": "handlers/quill_controller.go",
+      "source": "app/Http/Controllers/QuillController.php:12",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\QuillController@store",
+      "status": "generated",
+      "file": "handlers/quill_controller.go",
+      "source": "app/Http/Controllers/QuillController.php:7",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ReelController@step",
+      "status": "generated",
+      "file": "handlers/reel_controller.go",
+      "source": "app/Http/Controllers/ReelController.php:12",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ReelController@wind",
+      "status": "generated",
+      "file": "handlers/reel_controller.go",
+      "source": "app/Http/Controllers/ReelController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SpoolController@show",
+      "status": "generated",
+      "file": "handlers/spool_controller.go",
+      "source": "app/Http/Controllers/SpoolController.php:12",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SpoolController@store",
+      "status": "generated",
+      "file": "handlers/spool_controller.go",
+      "source": "app/Http/Controllers/SpoolController.php:7",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TagController@show",
+      "status": "generated",
+      "file": "handlers/tag_controller.go",
+      "source": "app/Http/Controllers/TagController.php:7",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "php/errors.go",
+      "source": "bootstrap/app.php:15",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "partial",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.45.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Symfony's error page for a status without an `errors::` view",
+          "location": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055",
+          "evidence": "the app has no `errors::4xx` or `errors::5xx` view, so PHP renders `convertExceptionToResponse` (Handler.php:973-980, Symfony's `HtmlErrorRenderer`) for a status without a view of its own (405, 422, 501, 502, ...); the generated app keeps Laravel Rust's page there"
+        }
+      ],
+      "file": "php/errors.go",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a route dispatcher",
+      "count": 8,
+      "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "Symfony's error page for a status without an `errors::` view",
+      "count": 1,
+      "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only",
+    "cognate-go: the Laravel Go target noted a unit the report doesn't have: route:GET|HEAD route-methods/anchors/{anchor}, route-methods/anchors/{word}"
+  ]
+}

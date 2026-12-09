@@ -1,0 +1,9 @@
+{
+    "name": "cognate/routes-fixture",
+    "description": "A tiny Laravel app's sources for the generator's route method tests: the routes of php/tests/fixtures/route-methods.json, outside the middleware groups, where routes on more and less specific paths take different methods or have where() constraints. Each answers with its route ID and parameters. Never installed or run.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

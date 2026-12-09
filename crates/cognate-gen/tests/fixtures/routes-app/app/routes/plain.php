@@ -1,0 +1,34 @@
+<?php
+
+use App\Http\Controllers\AnchorController;
+use App\Http\Controllers\HookController;
+use App\Http\Controllers\KiteController;
+use App\Http\Controllers\MapController;
+use App\Http\Controllers\NoteController;
+use App\Http\Controllers\PinController;
+use App\Http\Controllers\PlyController;
+use App\Http\Controllers\QuillController;
+use App\Http\Controllers\ReelController;
+use App\Http\Controllers\SpoolController;
+use App\Http\Controllers\TagController;
+use Illuminate\Support\Facades\Route;
+
+// The routes of php/tests/fixtures/route-methods.json, in its order, outside the middleware groups.
+Route::post('route-methods/quills/new', [QuillController::class, 'store']);
+Route::get('route-methods/quills/{quill}', [QuillController::class, 'show']);
+Route::resource('route-methods/kites', KiteController::class);
+Route::post('route-methods/spools/new', [SpoolController::class, 'store']);
+Route::get('route-methods/spools/{spool}', [SpoolController::class, 'show'])->where('spool', '[0-9]+');
+Route::get('route-methods/reels/{reel}/wind', [ReelController::class, 'wind'])->where('reel', '[0-9]+');
+Route::get('route-methods/reels/{reel}/{step}', [ReelController::class, 'step']);
+Route::get('route-methods/hooks/{hook}/tie', [HookController::class, 'tie'])->where('hook', '[0-9]+');
+Route::get('route-methods/hooks/{hook}/{knot}', [HookController::class, 'knot'])->where('knot', '[0-9]+');
+Route::post('route-methods/maps/new', [MapController::class, 'store']);
+Route::get('route-methods/maps/{map?}', [MapController::class, 'show']);
+Route::get('route-methods/tags/{tag}', [TagController::class, 'show'])->where('tag', '\d+');
+Route::get('route-methods/notes/{note}', [NoteController::class, 'show'])->where('note', '.*');
+Route::pattern('pin', '[0-9]+');
+Route::get('route-methods/pins/{pin}', [PinController::class, 'show']);
+Route::get('route-methods/anchors/{anchor}', [AnchorController::class, 'show'])->where('anchor', '^\d+$|^new$');
+Route::get('route-methods/anchors/{word}', [AnchorController::class, 'word']);
+Route::get('route-methods/plies/{ply}-{fold}', [PlyController::class, 'show'])->where('ply', '[a-z]+$');
