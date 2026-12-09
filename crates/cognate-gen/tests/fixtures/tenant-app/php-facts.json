@@ -422,6 +422,86 @@
                     "api"
                 ],
                 "path": "app/Http/Controllers/TideController.php:34"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/access-keys/{digest}/ids",
+                "name": null,
+                "action": "App\\Http\\Controllers\\AccessKeyController@byDigest",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/AccessKeyController.php:13"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/access-keys/digests",
+                "name": null,
+                "action": "App\\Http\\Controllers\\AccessKeyController@digests",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/AccessKeyController.php:18"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/access-keys",
+                "name": null,
+                "action": "App\\Http\\Controllers\\AccessKeyController@listing",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/AccessKeyController.php:23"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/safe-secrets",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SafeController@secrets",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/SafeController.php:100"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/driftlogs/by-serial/{serial}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TideController@driftBySerial",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/TideController.php:40"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/kelpbeds/by-serial/{serial}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TideController@kelpBySerial",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/TideController.php:46"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/driftlogs",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TideController@driftBySeal",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/TideController.php:52"
             }
         ],
         "models": [
@@ -582,7 +662,7 @@
                             "default": null,
                             "unique": false,
                             "fillable": false,
-                            "hidden": false,
+                            "hidden": true,
                             "appended": null,
                             "cast": null
                         },
@@ -951,6 +1031,18 @@
                             "cast": null
                         },
                         {
+                            "name": "serial",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
                             "name": "created_at",
                             "type": "timestamp(0) without time zone",
                             "increments": false,
@@ -1018,6 +1110,18 @@
                             "unique": false,
                             "fillable": true,
                             "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "serial",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
                             "appended": null,
                             "cast": null
                         },

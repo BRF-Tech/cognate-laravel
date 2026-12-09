@@ -95,4 +95,10 @@ class SafeController
     {
         return Safe::findOrFail($id);
     }
+
+    /** The encrypted column by `get()`: PHP's JSON shows its decrypted value. */
+    public function secrets()
+    {
+        return Safe::query()->orderBy('id')->get(['id', 'secret']);
+    }
 }

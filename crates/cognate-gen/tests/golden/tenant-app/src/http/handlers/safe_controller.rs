@@ -11,6 +11,15 @@ use laravel::prelude::*;
 use super::PHP_WHITESPACE;
 use crate::models::*;
 
+/// PHP: `App\Http\Controllers\SafeController@secrets` (app/Http/Controllers/SafeController.php:100).
+///
+/// Routes: `GET|HEAD api/v1/safe-secrets`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn secrets() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!(serde_json::Value::Array(Safe::query().order_by(Safe::id).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "secret": (row.secret) })).collect::<Vec<_>>()))).into_response())
+}
+
 /// PHP: `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).
 ///
 /// Routes: `POST api/v1/safes/create/bag`.

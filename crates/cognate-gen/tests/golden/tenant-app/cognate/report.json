@@ -25,10 +25,10 @@
     }
   },
   "summary": {
-    "units": 82,
+    "units": 96,
     "by_status": {
-      "generated": 47,
-      "partial": 35
+      "generated": 45,
+      "partial": 51
     },
     "by_kind": {
       "config": {
@@ -42,14 +42,15 @@
         "generated": 1
       },
       "handler": {
-        "generated": 17,
-        "partial": 14
+        "generated": 22,
+        "partial": 16
       },
       "job": {
         "generated": 1
       },
       "middleware": {
-        "generated": 3
+        "generated": 2,
+        "partial": 1
       },
       "migration": {
         "partial": 1
@@ -59,8 +60,8 @@
         "partial": 4
       },
       "route": {
-        "generated": 17,
-        "partial": 14
+        "generated": 11,
+        "partial": 27
       },
       "service": {
         "generated": 1
@@ -68,22 +69,80 @@
     }
   },
   "routes": {
-    "total": 31,
-    "registered": 31,
-    "complete": 17,
-    "body_only": 0,
+    "total": 38,
+    "registered": 38,
+    "complete": 11,
+    "body_only": 11,
     "stub_categories": {
       "guard prefix": 9,
+      "not translated yet: JSON of a model with a column the model leaves out": 1,
+      "not translated yet: query on a column the model doesn't map": 1,
       "not translated yet: write of a column the model doesn't map": 1,
       "not translated yet: write of a column whose cast isn't modelled here yet": 4
     },
-    "route_gaps": []
+    "route_gaps": [
+      {
+        "route": "GET|HEAD api/v1/access-keys",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/access-keys/digests",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/access-keys/{digest}/ids",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/murals/{id}",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/murals/{id}/layers",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/notes",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/sketches/{id}",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "GET|HEAD api/v1/sketches/{id}/layers",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "POST api/v1/murals",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "POST api/v1/notes/{id}/seen",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      },
+      {
+        "route": "POST api/v1/sketches",
+        "gap": "middleware `App\\Http\\Middleware\\TenantFromAccessKey` is a stub that answers 501: the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+        "class": "third_party"
+      }
+    ]
   },
   "coverage": {
-    "methods_total": 37,
-    "methods_translated": 23,
-    "expressions_total": 457,
-    "expressions_translated": 358
+    "methods_total": 44,
+    "methods_translated": 27,
+    "expressions_total": 503,
+    "expressions_translated": 316
   },
   "units": [
     {
@@ -112,7 +171,7 @@
       "file": "src/models/driftlog.rs",
       "source": "app/Models/Driftlog.php",
       "details": {
-        "fields": 4,
+        "fields": 5,
         "relations": 0
       }
     },
@@ -131,7 +190,7 @@
       "file": "src/models/kelpbed.rs",
       "source": "app/Models/Kelpbed.php",
       "details": {
-        "fields": 4,
+        "fields": 5,
         "relations": 0
       }
     },
@@ -278,6 +337,51 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/access-keys",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/AccessKeyController.php:23",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/access-keys",
+        "php": "App\\Http\\Controllers\\AccessKeyController@listing"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/access-keys/digests",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/AccessKeyController.php:18",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/access-keys/digests",
+        "php": "App\\Http\\Controllers\\AccessKeyController@digests"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/access-keys/{digest}/ids",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/AccessKeyController.php:13",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/access-keys/{digest}/ids",
+        "php": "App\\Http\\Controllers\\AccessKeyController@byDigest"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/boards/{tenant}",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -290,6 +394,33 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/driftlogs",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:52",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/driftlogs",
+        "php": "App\\Http\\Controllers\\TideController@driftBySeal"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/driftlogs/by-serial/{serial}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:40",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/driftlogs/by-serial/{serial}",
+        "php": "App\\Http\\Controllers\\TideController@driftBySerial"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/driftlogs/{id}",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -298,6 +429,21 @@
         "body": "translated",
         "diff_key": "GET api/v1/driftlogs/{id}",
         "php": "App\\Http\\Controllers\\TideController@driftShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/kelpbeds/by-serial/{serial}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/TideController.php:46",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/kelpbeds/by-serial/{serial}",
+        "php": "App\\Http\\Controllers\\TideController@kelpBySerial"
       }
     },
     {
@@ -318,7 +464,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/murals/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/MuralController.php:15",
       "details": {
@@ -330,7 +479,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/murals/{id}/layers",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/MuralController.php:10",
       "details": {
@@ -342,13 +494,28 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/notes",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/NoteController.php:10",
       "details": {
         "body": "translated",
         "diff_key": "GET api/v1/notes",
         "php": "App\\Http\\Controllers\\NoteController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safe-secrets",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/SafeController.php:100",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/safe-secrets",
+        "php": "App\\Http\\Controllers\\SafeController@secrets"
       }
     },
     {
@@ -457,7 +624,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/sketches/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/SketchController.php:15",
       "details": {
@@ -469,7 +639,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/sketches/{id}/layers",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/SketchController.php:10",
       "details": {
@@ -523,7 +696,10 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/murals",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/MuralController.php:20",
       "details": {
@@ -550,7 +726,10 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/notes/{id}/seen",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/NoteController.php:26",
       "details": {
@@ -651,7 +830,10 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/sketches",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "1 middleware stubbed: App\\Http\\Middleware\\TenantFromAccessKey"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/SketchController.php:20",
       "details": {
@@ -688,20 +870,43 @@
     {
       "kind": "middleware",
       "id": "middleware:App\\Http\\Middleware\\TenantFromAccessKey",
-      "status": "generated",
+      "status": "partial",
       "reasons": [
-        "`handle()` translated"
+        "stub: answers 501 until written"
       ],
-      "bridged": [
+      "gaps": [
         {
-          "strategy": "tenant_context",
-          "construct": "tenancy()->initialize()",
-          "location": "app/Http/Middleware/TenantFromAccessKey.php:15",
-          "how": "the PHP app resolves the tenant (`resolve_context(\"tenant\", \"id\", ..)`, `cognate-bridge.contexts.tenant`); the rest of the middleware and the request run on its schema (`cognate::context_connection`)"
+          "class": "third_party",
+          "construct": "middleware TenantFromAccessKey",
+          "evidence": "the app's middleware starts stancl/tenancy at app/Http/Middleware/TenantFromAccessKey.php:33: PHP resolves the tenant and the request runs in its context (bridge `tenant_context`); the middleware body around it isn't translated yet, so the tenant isn't resolved through the bridge yet",
+          "bridge": "tenant_context"
+        },
+        {
+          "class": "not_yet",
+          "construct": "query on a column the model doesn't map",
+          "location": "app/Http/Middleware/TenantFromAccessKey.php:35",
+          "evidence": "`AccessKey::digest`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Middleware/TenantFromAccessKey.php:36",
+          "evidence": "`$key`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->…->saveQuietly()",
+          "location": "app/Http/Middleware/TenantFromAccessKey.php:40",
+          "evidence": ""
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Middleware/TenantFromAccessKey.php:41",
+          "evidence": "`$key`"
         }
       ],
-      "file": "src/http/middleware/tenant_from_access_key.rs",
-      "source": "app/Http/Middleware/TenantFromAccessKey.php:15"
+      "file": "src/http/middleware/tenant_from_access_key.rs"
     },
     {
       "kind": "middleware",
@@ -720,6 +925,39 @@
       ],
       "file": "src/http/middleware/tenant_from_signed_token.rs",
       "source": "app/Http/Middleware/TenantFromSignedToken.php:16"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AccessKeyController@byDigest",
+      "status": "generated",
+      "file": "src/http/handlers/access_key_controller.rs",
+      "source": "app/Http/Controllers/AccessKeyController.php:13",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AccessKeyController@digests",
+      "status": "generated",
+      "file": "src/http/handlers/access_key_controller.rs",
+      "source": "app/Http/Controllers/AccessKeyController.php:18",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AccessKeyController@listing",
+      "status": "generated",
+      "file": "src/http/handlers/access_key_controller.rs",
+      "source": "app/Http/Controllers/AccessKeyController.php:23",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
     },
     {
       "kind": "handler",
@@ -1122,6 +1360,17 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@secrets",
+      "status": "generated",
+      "file": "src/http/handlers/safe_controller.rs",
+      "source": "app/Http/Controllers/SafeController.php:100",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@show",
       "status": "partial",
       "reasons": [
@@ -1179,6 +1428,39 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@driftBySeal",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a column the model doesn't map"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a column the model doesn't map",
+          "location": "app/Http/Controllers/TideController.php:54",
+          "evidence": "`Driftlog::sealed_at`"
+        }
+      ],
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:52",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@driftBySerial",
+      "status": "generated",
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:40",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TideController@driftShow",
       "status": "generated",
       "file": "src/http/handlers/tide_controller.rs",
@@ -1186,6 +1468,28 @@
       "details": {
         "expressions": 2,
         "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@kelpBySerial",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/TideController.php:48",
+          "evidence": "`kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
+      "file": "src/http/handlers/tide_controller.rs",
+      "source": "app/Http/Controllers/TideController.php:46",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0
       }
     },
     {
@@ -1370,8 +1674,8 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 10,
-      "first": "app/Http/Controllers/SafeController.php:55"
+      "count": 12,
+      "first": "app/Http/Middleware/TenantFromAccessKey.php:36"
     },
     {
       "class": "not_yet",
@@ -1387,15 +1691,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "column type `timestamp(0) with time zone`",
+      "construct": "JSON of a model with a column the model leaves out",
       "count": 3,
-      "first": "app/Models/Driftlog.php"
+      "first": "app/Http/Controllers/TideController.php:48"
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a model with a column the model leaves out",
-      "count": 2,
-      "first": "app/Http/Controllers/TideController.php:31"
+      "construct": "column type `timestamp(0) with time zone`",
+      "count": 3,
+      "first": "app/Models/Driftlog.php"
     },
     {
       "class": "not_yet",
@@ -1405,9 +1709,28 @@
     },
     {
       "class": "not_yet",
+      "construct": "query on a column the model doesn't map",
+      "count": 2,
+      "first": "app/Http/Middleware/TenantFromAccessKey.php:35"
+    },
+    {
+      "class": "third_party",
+      "construct": "middleware TenantFromAccessKey",
+      "count": 1,
+      "first": null,
+      "bridge": "tenant_context"
+    },
+    {
+      "class": "not_yet",
       "construct": "->delete()",
       "count": 1,
       "first": "app/Http/Controllers/NoteController.php:21"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->saveQuietly()",
+      "count": 1,
+      "first": "app/Http/Middleware/TenantFromAccessKey.php:40"
     },
     {
       "class": "not_yet",
@@ -1446,13 +1769,16 @@
     },
     "by_package": {
       "tenant_context": {
-        "tenancy()->initialize()": 2
+        "middleware TenantFromAccessKey": 1,
+        "tenancy()->initialize()": 1
       }
     },
     "wired": {
-      "tenant_context": 2
+      "tenant_context": 1
     },
-    "unwired": {}
+    "unwired": {
+      "tenant_context": 1
+    }
   },
   "deferred": [
     {

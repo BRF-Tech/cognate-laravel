@@ -9,7 +9,8 @@
 //!   `encrypted` casts written and read (`UserController`), and the client's address compared with
 //!   null (`/ip`).
 //! - `tenant-app`: an API-key middleware that starts a stancl/tenancy tenant (`tenant_context`)
-//!   on PostgreSQL, and a handler whose query runs in the tenant's schema; a central model with
+//!   on PostgreSQL and finds its key by a `$hidden` column (`AccessKeyController` queries it
+//!   too), and a handler whose query runs in the tenant's schema; a central model with
 //!   the casts whose write Eloquent transforms for security on `text` and `jsonb` columns
 //!   (`SafeController`), two of them declared only in the model's source.
 //! - `services-app`: service classes (an interface, value objects, an enum, MT19937 and HMAC
@@ -1462,9 +1463,11 @@ fn a_guard_prefix_stops_before_the_first_write() {
     );
     // A guard prefix is never a complete route: the differential test judges only its error
     // paths, and the success path answers 501. The other four note routes are complete, so is
-    // each route of the security-cast controller (`SafeController`) whose body is translated in
-    // full, and so are the six of the JSON columns whose cast model:show doesn't report, and the
-    // one JSON of a model whose left-out column PHP's JSON leaves out too (`TideController`).
+    // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
+    // of the security-cast controller (`SafeController`) whose body is translated in full, the
+    // six of the JSON columns whose cast model:show doesn't report, and the two JSONs of a model
+    // whose left-out column PHP's JSON leaves out too (`TideController@driftShow` and
+    // `@driftBySerial`).
     let safe = generated
         .report
         .units
@@ -1474,7 +1477,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
                 && u.status == cognate_gen::report::Status::Generated
         })
         .count();
-    assert_eq!(generated.report.routes.complete, 4 + safe + 6 + 1);
+    assert_eq!(generated.report.routes.complete, 4 + 1 + safe + 6 + 2);
 }
 
 /// v0.11: a middleware that reads the tenant after `$next` (the handler started it, stancl keeps
@@ -1523,6 +1526,136 @@ fn a_middleware_reads_the_tenant_the_handler_started() {
             "{unit:#?}"
         );
     }
+}
+
+/// A `$hidden` column leaves the model's JSON only (`toArray()`): PHP's `where()` and `orderBy()`
+/// on one are plain SQL. tenant-app's `AccessKey::digest` is hidden; the access-key middleware
+/// finds its key by it (where and orderBy), translated as a handler's query is
+/// (`AccessKeyController@byDigest`). A query that returns the column's values stays a gap:
+/// `pluck()` and `get()` of the column, whose JSON PHP leaves it out of.
+#[test]
+fn a_query_filters_and_orders_by_a_hidden_column() {
+    let out = outputs("tenant-app");
+    let mw = &out["src/http/middleware/tenant_from_access_key.rs"];
+    assert!(
+        mw.contains(
+            "AccessKey::query().filter(AccessKey::digest.eq(digest.clone())).order_by(AccessKey::digest).first().await?"
+        ),
+        "{mw}"
+    );
+    let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
+    let unit = |id: &str| {
+        generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+            .clone()
+    };
+    for id in [
+        "middleware:App\\Http\\Middleware\\TenantFromAccessKey",
+        "handler:App\\Http\\Controllers\\AccessKeyController@byDigest",
+    ] {
+        let u = unit(id);
+        assert_eq!(u.status, cognate_gen::report::Status::Generated, "{u:#?}");
+    }
+    for (method, construct) in [
+        ("digests", "pluck() of a hidden model column"),
+        ("listing", "get() of a hidden model column"),
+    ] {
+        let u = unit(&format!(
+            "handler:App\\Http\\Controllers\\AccessKeyController@{method}"
+        ));
+        assert!(
+            u.gaps
+                .iter()
+                .any(|g| g.construct == construct && g.evidence == "`AccessKey::digest`"),
+            "{u:#?}"
+        );
+    }
+    // The fixture's one query on a column the model doesn't map is on the column `Driftlog`
+    // leaves out (`a_left_out_hidden_column_stays_out_of_json_after_a_hidden_column_query`).
+    let unmapped: std::collections::BTreeSet<&str> = generated
+        .report
+        .units
+        .iter()
+        .flat_map(|u| u.gaps.iter())
+        .filter(|g| g.construct == "query on a column the model doesn't map")
+        .map(|g| g.evidence.as_str())
+        .collect();
+    assert_eq!(
+        unmapped,
+        std::collections::BTreeSet::from(["`Driftlog::sealed_at`"])
+    );
+}
+
+/// A query by a `$hidden` column on a model that leaves out another `$hidden` column
+/// (tenant-app's `TideController`): the left-out column stays out of the model's JSON, as PHP's
+/// JSON leaves it out. Both hidden flags are php-facts' (`model:show`'s attributes).
+/// - `Driftlog` filters and orders by its hidden `serial` (`driftBySerial`): translated in full;
+///   its JSON has neither `serial` (skipped) nor `sealed_at` (left out, no field).
+/// - The same query on `Kelpbed` (`kelpBySerial`), whose own `reveal()` calls
+///   `makeVisible('sealed_at')`, answers 501 naming the column and `makeVisible`.
+/// - A query ordered by the left-out `sealed_at` (`driftBySeal`) stays a gap naming it: a hidden
+///   column a query may use is a field of the model, and a left-out column isn't one.
+#[test]
+fn a_left_out_hidden_column_stays_out_of_json_after_a_hidden_column_query() {
+    let out = outputs("tenant-app");
+    let model = &out["src/models/driftlog.rs"];
+    assert!(
+        model.contains("    #[serde(skip)]\n    pub serial: String,"),
+        "{model}"
+    );
+    assert!(!model.contains("sealed_at"), "{model}");
+    let tide = &out["src/http/handlers/tide_controller.rs"];
+    assert!(
+        tide.contains("Driftlog::query().filter(Driftlog::serial.eq("),
+        "{tide}"
+    );
+    assert!(tide.contains(".order_by(Driftlog::serial)"), "{tide}");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    let unit = |method: &str| {
+        let id = format!("handler:App\\Http\\Controllers\\TideController@{method}");
+        units
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"))
+            .clone()
+    };
+    let gaps = |u: &serde_json::Value| -> Vec<(String, String)> {
+        u["gaps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|g| {
+                (
+                    g["construct"].as_str().unwrap_or("").to_owned(),
+                    g["evidence"].as_str().unwrap_or("").to_owned(),
+                )
+            })
+            .collect()
+    };
+    let drift = unit("driftBySerial");
+    assert_eq!(drift["status"], "generated", "{drift:#}");
+    assert!(gaps(&drift).is_empty(), "{drift:#}");
+    let kelp = gaps(&unit("kelpBySerial"));
+    assert!(
+        kelp.iter().any(|(c, e)| {
+            c == "JSON of a model with a column the model leaves out"
+                && e.contains("`kelpbeds.sealed_at`")
+                && e.contains("makeVisible")
+        }),
+        "{kelp:?}"
+    );
+    let seal = gaps(&unit("driftBySeal"));
+    assert!(
+        seal.iter().any(|(c, e)| {
+            c == "query on a column the model doesn't map" && e == "`Driftlog::sealed_at`"
+        }),
+        "{seal:?}"
+    );
 }
 
 /// v0.11: collections of values, a `map()` callback with statements, `get($columns)` read through
@@ -3251,7 +3384,9 @@ const SECURE_NOT_MODELLED: &[(&str, &str)] = &[
 /// answer 501 and their reports name the `encrypted` cast; `showArray` answers 501 (neither target
 /// translates `->toArray()`); `showCard` answers 501 naming `hashed`: PHP serializes the hash of
 /// the column not in `$hidden`, which laravel-rust's model never serializes (the lowering both
-/// targets share fails closed). The last field is what the 501's report must name.
+/// targets share fails closed); tenant-app's `secrets` (`get()` of the `encrypted` column, whose
+/// JSON PHP shows decrypted) answers 501 naming the hidden column's `get()`. The last field is
+/// what the 501's report must name.
 const SECURE_SERIALIZING: &[(&str, &str, &str, &str, &str)] = &[
     (
         "errors-app",
@@ -3275,6 +3410,13 @@ const SECURE_SERIALIZING: &[(&str, &str, &str, &str, &str)] = &[
         "`hashed`",
     ),
     ("tenant-app", "SafeController", "show", "501", "`encrypted`"),
+    (
+        "tenant-app",
+        "SafeController",
+        "secrets",
+        "501",
+        "get() of a hidden model column",
+    ),
 ];
 
 /// A column's method as the fixture's controller names it: `read` of `secret` is `readSecret`.

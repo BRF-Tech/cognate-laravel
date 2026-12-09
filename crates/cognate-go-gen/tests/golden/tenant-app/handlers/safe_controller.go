@@ -13,6 +13,23 @@ import (
 	"go.laravel.com/web"
 )
 
+// SafeControllerSecrets is PHP's `App\Http\Controllers\SafeController@secrets` (app/Http/Controllers/SafeController.php:100).
+//
+// Routes: `GET|HEAD api/v1/safe-secrets`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func SafeControllerSecrets(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.Get(r, model.Query[models.Safe]().OrderBy("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2 := make([]any, 0, len(cognate_go1))
+	for _, row := range cognate_go1 {
+		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "secret", Value: row.Secret}})
+	}
+	return php.JSONResponse(cognate_go2, 200)
+}
+
 // SafeControllerCreateBag is PHP's `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).
 //
 // Routes: `POST api/v1/safes/create/bag`.

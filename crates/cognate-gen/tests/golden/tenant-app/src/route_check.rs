@@ -801,9 +801,15 @@ pub(crate) mod router_errors_tests {
 
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
+    (&["GET", "HEAD"], "/api/v1/access-keys", None, Owner::Route("GET|HEAD api/v1/access-keys")),
+    (&["GET", "HEAD"], "/api/v1/access-keys/digests", None, Owner::Route("GET|HEAD api/v1/access-keys/digests")),
+    (&["GET", "HEAD"], "/api/v1/access-keys/{digest}/ids", None, Owner::Route("GET|HEAD api/v1/access-keys/{digest}/ids")),
     (&["GET", "HEAD"], "/api/v1/boards/{tenant}", None, Owner::Route("GET|HEAD api/v1/boards/{tenant}")),
     (&["POST"], "/api/v1/central/notes/{id}/seen", None, Owner::Route("POST api/v1/central/notes/{id}/seen")),
+    (&["GET", "HEAD"], "/api/v1/driftlogs", None, Owner::Route("GET|HEAD api/v1/driftlogs")),
+    (&["GET", "HEAD"], "/api/v1/driftlogs/by-serial/{serial}", None, Owner::Route("GET|HEAD api/v1/driftlogs/by-serial/{serial}")),
     (&["GET", "HEAD"], "/api/v1/driftlogs/{id}", None, Owner::Route("GET|HEAD api/v1/driftlogs/{id}")),
+    (&["GET", "HEAD"], "/api/v1/kelpbeds/by-serial/{serial}", None, Owner::Route("GET|HEAD api/v1/kelpbeds/by-serial/{serial}")),
     (&["GET", "HEAD"], "/api/v1/kelpbeds/{id}", None, Owner::Route("GET|HEAD api/v1/kelpbeds/{id}")),
     (&["POST"], "/api/v1/murals", None, Owner::Route("POST api/v1/murals")),
     (&["GET", "HEAD"], "/api/v1/murals/{id}", None, Owner::Route("GET|HEAD api/v1/murals/{id}")),
@@ -811,6 +817,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/v1/notes", None, Owner::Route("GET|HEAD api/v1/notes")),
     (&["POST"], "/api/v1/notes/{id}/archive", None, Owner::Route("POST api/v1/notes/{id}/archive")),
     (&["POST"], "/api/v1/notes/{id}/seen", None, Owner::Route("POST api/v1/notes/{id}/seen")),
+    (&["GET", "HEAD"], "/api/v1/safe-secrets", None, Owner::Route("GET|HEAD api/v1/safe-secrets")),
     (&["POST"], "/api/v1/safes/create/bag", None, Owner::Route("POST api/v1/safes/create/bag")),
     (&["POST"], "/api/v1/safes/create/doc", None, Owner::Route("POST api/v1/safes/create/doc")),
     (&["POST"], "/api/v1/safes/create/label", None, Owner::Route("POST api/v1/safes/create/label")),

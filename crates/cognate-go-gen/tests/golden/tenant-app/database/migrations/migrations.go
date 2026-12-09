@@ -23,8 +23,8 @@ var All = []db.Migration{
 // cognate-go: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
-		"create table \"driftlogs\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
-		"create table \"kelpbeds\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
+		"create table \"driftlogs\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"serial\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
+		"create table \"kelpbeds\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"serial\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
 		"create table \"key_index\" (\"id\" bigserial primary key not null, \"digest\" character varying(64) not null, \"tenant_id\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"safes\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"secret\" text, \"vault\" text, \"bag\" text, \"doc\" jsonb, \"token\" text, \"stash\" text, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"tenants\" (\"id\" character varying(255) primary key not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"data\" json)",

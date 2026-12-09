@@ -35,4 +35,22 @@ class TideController
     {
         return Driftlog::findOrFail($id);
     }
+
+    /** A query by the hidden `serial`: PHP's JSON shows neither `serial` nor `sealed_at`. */
+    public function driftBySerial(string $serial)
+    {
+        return Driftlog::query()->where('serial', $serial)->orderBy('serial')->get();
+    }
+
+    /** The same query on Kelpbed, whose own method can make `sealed_at` visible. */
+    public function kelpBySerial(string $serial)
+    {
+        return Kelpbed::query()->where('serial', $serial)->orderBy('serial')->get();
+    }
+
+    /** A query ordered by the column Driftlog leaves out. */
+    public function driftBySeal()
+    {
+        return Driftlog::query()->orderBy('sealed_at')->get();
+    }
 }

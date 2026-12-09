@@ -12,13 +12,28 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
+    // GET|HEAD api/v1/access-keys
+    route.get("/v1/access-keys", handlers::access_key_controller::listing)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/access-keys/digests
+    route.get("/v1/access-keys/digests", handlers::access_key_controller::digests)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/access-keys/{digest}/ids
+    route.get("/v1/access-keys/{digest}/ids", handlers::access_key_controller::by_digest)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // GET|HEAD api/v1/boards/{tenant}
     route.get("/v1/boards/{tenant}", handlers::note_controller::board)
         .middleware(middleware::stamp_note_titles::stamp_note_titles);
     // POST api/v1/central/notes/{id}/seen
     route.post("/v1/central/notes/{id}/seen", handlers::note_controller::seen_central);
+    // GET|HEAD api/v1/driftlogs
+    route.get("/v1/driftlogs", handlers::tide_controller::drift_by_seal);
+    // GET|HEAD api/v1/driftlogs/by-serial/{serial}
+    route.get("/v1/driftlogs/by-serial/{serial}", handlers::tide_controller::drift_by_serial);
     // GET|HEAD api/v1/driftlogs/{id}
     route.get("/v1/driftlogs/{id}", handlers::tide_controller::drift_show);
+    // GET|HEAD api/v1/kelpbeds/by-serial/{serial}
+    route.get("/v1/kelpbeds/by-serial/{serial}", handlers::tide_controller::kelp_by_serial);
     // GET|HEAD api/v1/kelpbeds/{id}
     route.get("/v1/kelpbeds/{id}", handlers::tide_controller::kelp_show);
     // POST api/v1/murals
@@ -39,6 +54,8 @@ pub fn routes(route: &mut Router) {
     // POST api/v1/notes/{id}/seen
     route.post("/v1/notes/{id}/seen", handlers::note_controller::seen)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/safe-secrets
+    route.get("/v1/safe-secrets", handlers::safe_controller::secrets);
     // POST api/v1/safes/create/bag
     route.post("/v1/safes/create/bag", handlers::safe_controller::create_bag);
     // POST api/v1/safes/create/doc

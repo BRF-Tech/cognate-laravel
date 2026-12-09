@@ -13,7 +13,6 @@ import (
 	"app/php"
 	"app/phprt"
 	"app/services"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -85,86 +84,6 @@ func middlewareStampNoteTitles(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	return response
-}
-
-// MiddlewareTenantFromAccessKey is the PHP middleware `App\Http\Middleware\TenantFromAccessKey` (app/Http/Middleware/TenantFromAccessKey.php:15), translated.
-var MiddlewareTenantFromAccessKey web.Middleware = web.MiddlewareFunc(middlewareTenantFromAccessKey)
-
-func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response {
-	r = php.MarkPassed(r, "App\\Http\\Middleware\\TenantFromAccessKey")
-	given := php.ElvisOpt(php.Header(r, "x-access-key"), php.BearerToken(r))
-	_ = given
-	if given == nil || !php.Truthy(*given) {
-		return php.Abort(401, "Send an access key.")
-	}
-	cognate_go1 := *given
-	_ = cognate_go1
-	digest := php.SHA256(cognate_go1)
-	_ = digest
-	cognate_go3, err := php.OnCentral(r, func(r *web.Request) (*models.KeyIndex, error) {
-		cognate_go2, err := php.First(r, model.Query[models.KeyIndex]().Where("digest", "=", digest))
-		if err != nil {
-			return nil, err
-		}
-		return cognate_go2, nil
-	})
-	if err != nil {
-		return web.Fail(err)
-	}
-	entry := cognate_go3
-	_ = entry
-	if entry == nil {
-		return php.Abort(401, "Unknown access key.")
-	}
-	cognate_go4 := *entry
-	_ = cognate_go4
-	cognate_go6, err := php.OnCentral(r, func(r *web.Request) (*models.Tenant, error) {
-		cognate_go5, err := php.Find[models.Tenant](r, cognate_go4.TenantId)
-		if err != nil {
-			return nil, err
-		}
-		return cognate_go5, nil
-	})
-	if err != nil {
-		return web.Fail(err)
-	}
-	tenant := cognate_go6
-	_ = tenant
-	if tenant == nil {
-		return php.Abort(404, "")
-	}
-	cognate_go7 := *tenant
-	_ = cognate_go7
-	cognate_go8, err := bridgeapp.InTenant(r, cognate_go7.ID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	r = cognate_go8
-	cognate_go9, err := php.First(r, model.Query[models.AccessKey]().Where("digest", "=", digest))
-	if err != nil {
-		return web.Fail(err)
-	}
-	key := cognate_go9
-	_ = key
-	if key == nil {
-		return php.Abort(403, "This access key was revoked.")
-	}
-	cognate_go10 := *key
-	_ = cognate_go10
-	if cognate_go10.RevokedAt != nil {
-		return php.Abort(403, "This access key was revoked.")
-	}
-	cognate_go11 := php.Now(r)
-	cognate_go12 := php.Now(r)
-	cognate_go13, err := model.Query[models.AccessKey]().Where("id", "=", cognate_go10.ID).Update(r, db.Values{"last_used_at": php.DBTime(cognate_go11), "updated_at": php.DBTime(cognate_go12)})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go13
-	cognate_go10.LastUsedAt = php.Ptr(php.ModelTime(cognate_go11))
-	cognate_go10.UpdatedAt = php.Ptr(php.ModelTime(cognate_go12))
-	r = php.SetAttribute(r, "accessKey", cognate_go10)
-	return next(r)
 }
 
 // MiddlewareTenantFromSignedToken is the PHP middleware `App\Http\Middleware\TenantFromSignedToken` (app/Http/Middleware/TenantFromSignedToken.php:16), translated.

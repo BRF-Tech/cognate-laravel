@@ -11,6 +11,26 @@ use laravel::prelude::*;
 use super::PHP_WHITESPACE;
 use crate::models::*;
 
+/// PHP: `App\Http\Controllers\TideController@driftBySeal` (app/Http/Controllers/TideController.php:52).
+///
+/// Routes: `GET|HEAD api/v1/driftlogs`.
+///
+/// cognate: body not translated (not translated yet: query on a column the model doesn't map).
+/// - query on a column the model doesn't map at app/Http/Controllers/TideController.php:54: `Driftlog::sealed_at`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn drift_by_seal() -> laravel::Result<Response> {
+    laravel::abort!(501);
+}
+
+/// PHP: `App\Http\Controllers\TideController@driftBySerial` (app/Http/Controllers/TideController.php:40).
+///
+/// Routes: `GET|HEAD api/v1/driftlogs/by-serial/{serial}`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn drift_by_serial(Params(serial): Params<String>) -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!(Driftlog::query().filter(Driftlog::serial.eq(serial.clone())).order_by(Driftlog::serial).get().await?)).into_response())
+}
+
 /// PHP: `App\Http\Controllers\TideController@driftShow` (app/Http/Controllers/TideController.php:34).
 ///
 /// Routes: `GET|HEAD api/v1/driftlogs/{id}`.
@@ -19,6 +39,17 @@ use crate::models::*;
 pub async fn drift_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::driftShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Driftlog::query().filter(Driftlog::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Driftlog", cognate_find_ids)) } })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\TideController@kelpBySerial` (app/Http/Controllers/TideController.php:46).
+///
+/// Routes: `GET|HEAD api/v1/kelpbeds/by-serial/{serial}`.
+///
+/// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:48: `kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn kelp_by_serial() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TideController@kelpShow` (app/Http/Controllers/TideController.php:29).

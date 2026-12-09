@@ -14,6 +14,7 @@ import (
 type Kelpbed struct {
 	ID               int64      `db:"id"`
 	Label            string     `db:"label"`
+	Serial           string     `db:"serial"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string

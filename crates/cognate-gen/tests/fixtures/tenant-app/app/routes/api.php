@@ -37,3 +37,10 @@ Route::get('v1/tidemarks/{id}/noted', [\App\Http\Controllers\TideController::cla
 Route::post('v1/tidemarks', [\App\Http\Controllers\TideController::class, 'markCreate']);
 Route::get('v1/kelpbeds/{id}', [\App\Http\Controllers\TideController::class, 'kelpShow']);
 Route::get('v1/driftlogs/{id}', [\App\Http\Controllers\TideController::class, 'driftShow']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/access-keys/{digest}/ids', [\App\Http\Controllers\AccessKeyController::class, 'byDigest']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/access-keys/digests', [\App\Http\Controllers\AccessKeyController::class, 'digests']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/access-keys', [\App\Http\Controllers\AccessKeyController::class, 'listing']);
+Route::get('v1/safe-secrets', [\App\Http\Controllers\SafeController::class, 'secrets']);
+Route::get('v1/driftlogs/by-serial/{serial}', [\App\Http\Controllers\TideController::class, 'driftBySerial']);
+Route::get('v1/kelpbeds/by-serial/{serial}', [\App\Http\Controllers\TideController::class, 'kelpBySerial']);
+Route::get('v1/driftlogs', [\App\Http\Controllers\TideController::class, 'driftBySeal']);

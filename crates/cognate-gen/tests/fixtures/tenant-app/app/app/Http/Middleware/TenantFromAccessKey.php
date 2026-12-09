@@ -32,7 +32,7 @@ class TenantFromAccessKey
 
         tenancy()->initialize($tenant);
 
-        $key = AccessKey::query()->where('digest', $digest)->first();
+        $key = AccessKey::query()->where('digest', $digest)->orderBy('digest')->first();
         if (! $key || $key->revoked_at !== null) {
             abort(403, 'This access key was revoked.');
         }
