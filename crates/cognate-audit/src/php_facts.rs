@@ -358,3 +358,27 @@ fn models_summary(models: &[ModelIn]) -> ModelsSummary {
         models: entries,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The audit still reads a facts file cognate-facts marked incomplete (its errors explain
+    /// the app), and says that it is incomplete.
+    #[test]
+    fn an_incomplete_facts_file_is_reported_as_incomplete() {
+        let mut warnings = Vec::new();
+        let text = r#"{"schema": "cognate.php-facts/1", "status": "incomplete", "status_reason": "model:show showed none of the app's 3 models", "laravel": {"routes": [], "models": []}, "errors": []}"#;
+        assert!(read(text, &mut warnings).is_ok());
+        assert!(
+            warnings.iter().any(|w| w.contains("incomplete")
+                && w.contains("model:show showed none of the app's 3 models")),
+            "{warnings:?}"
+        );
+
+        let mut warnings = Vec::new();
+        let text = r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": []}, "errors": []}"#;
+        assert!(read(text, &mut warnings).is_ok());
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+}

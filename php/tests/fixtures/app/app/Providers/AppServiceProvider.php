@@ -7,12 +7,16 @@ use App\Listeners\QueuePostDigest;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // The php-facts test's fail-closed run: an app that doesn't boot at all.
+        if (getenv('COGNATE_FIXTURE_BOOT_FAILS') === '1') {
+            throw new RuntimeException('The fixture app does not boot (COGNATE_FIXTURE_BOOT_FAILS=1).');
+        }
     }
 
     public function boot(): void
