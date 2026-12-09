@@ -49,6 +49,7 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
         .iter()
         .find(|(name, _)| *name == code)
         .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))?;
+    // COGNATE:REFUSED
     // `None`: PHP has the view, but it isn't converted (the report's `error_pages` unit).
     let (before, after) = (*frame)?;
     let data = serde_json::json!({

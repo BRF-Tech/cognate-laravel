@@ -14,7 +14,8 @@ import (
 )
 
 // TestTheAppStarts builds the app as main does and serves one request to a path no route
-// answers: PHP's 404.
+// answers: PHP's 404, a 501 here: the app refuses Laravel's 404 page (the generator has no
+// copy of its Laravel major's: the report's error_pages unit).
 func TestTheAppStarts(t *testing.T) {
 	t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	// An app with the bridge needs its address to start; no request here reaches it.
@@ -26,7 +27,7 @@ func TestTheAppStarts(t *testing.T) {
 	defer app.Close()
 	res := httptest.NewRecorder()
 	app.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/cognate-go-boot-check", nil))
-	if res.Code != http.StatusNotFound {
-		t.Fatalf("GET /cognate-go-boot-check: %d, want 404\n%s", res.Code, res.Body)
+	if res.Code != http.StatusNotImplemented {
+		t.Fatalf("GET /cognate-go-boot-check: %d, want 501\n%s", res.Code, res.Body)
 	}
 }

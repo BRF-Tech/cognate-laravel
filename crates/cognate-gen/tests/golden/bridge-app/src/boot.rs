@@ -27,6 +27,10 @@ async fn boot(app: laravel::Application) {
     app.get("/cognate-boot-check").await.assert_status(404_u16);
 }
 
+/// The `errors::` views whose page the app refuses (`REFUSED_VIEWS` in `src/errors.rs`: the
+/// generator has no copy of its Laravel major's): such a page answers 501.
+const REFUSED_PAGES: &[&str] = &[];
+
 /// A route per case of php/tests/fixtures/cache-control.json, answering with the status and the
 /// headers the app set there (an error page's case with the error), and two routes that answer
 /// errors; each registered as a route outside the groups is (`src/routes/plain.rs`): its route
@@ -83,10 +87,11 @@ fn cache_control_app() -> laravel::Application {
 /// The app sends each case's cache headers as PHP does (`Cache-Control`, `Pragma`, `Expires`),
 /// through the route claim, and an error's response, which takes them from the error's
 /// placeholder, has PHP's `no-cache, private`. Not here: the HTTP/1.0 and HTTPS cases (a test
-/// request is HTTP/1.1 to the app's `http` URL; `crate::php`'s test has them).
+/// request is HTTP/1.1 to the app's `http` URL; `crate::php`'s test has them). An error page the
+/// app refuses (`REFUSED_PAGES`) answers 501, with PHP's cache headers.
 #[laravel::test(app = cache_control_app)]
 async fn the_cache_headers_are_phps(app: laravel::Application) {
-    for (i, &(name, _, protocol, https, user_agent, _, status, cache_control, pragma, expires)) in
+    for (i, &(name, _, protocol, https, user_agent, error_page, status, cache_control, pragma, expires)) in
         crate::php::cache_control_tests::CACHE_CONTROL_CASES.iter().enumerate()
     {
         if protocol != "HTTP/1.1" || https {
@@ -97,6 +102,11 @@ async fn the_cache_headers_are_phps(app: laravel::Application) {
             request = request.header("user-agent", user_agent);
         }
         let response = request.await;
+        let status = if error_page && REFUSED_PAGES.contains(&status.to_string().as_str()) {
+            501
+        } else {
+            status
+        };
         assert_eq!(response.status().as_u16(), status, "{name}");
         assert_eq!(response.header("cache-control").unwrap_or(""), cache_control, "{name}");
         assert_eq!(response.header("pragma").unwrap_or(""), pragma, "{name}");
@@ -146,7 +156,8 @@ fn router_errors_app() -> laravel::Application {
 /// Symfony's, which isn't generated); a body for `HEAD` (none goes out); the HTTP/1.0 requests (a
 /// test request is HTTP/1.1; `crate::route_check`'s test has them); a path the bridge forwards to
 /// PHP; and `PATCH router-errors/items/new`, whose `Allow` in PHP has the methods of
-/// `router-errors/items/{item}` too, a route on another Laravel Rust pattern.
+/// `router-errors/items/{item}` too, a route on another Laravel Rust pattern. A page the app
+/// refuses (`REFUSED_PAGES`) answers 501, with the rest as PHP's.
 #[laravel::test(app = router_errors_app)]
 async fn the_router_answers_as_php(app: laravel::Application) {
     for &(method, path, accept, protocol, status, allow, content_type, cache_control, pragma, expires, body, _) in
@@ -159,6 +170,11 @@ async fn the_router_answers_as_php(app: laravel::Application) {
             continue;
         }
         let case = format!("{method} {path} {accept}");
+        let status = if accept == "html" && REFUSED_PAGES.contains(&status.to_string().as_str()) {
+            501
+        } else {
+            status
+        };
         let response = app
             .request(laravel::http::Method::from_bytes(method.as_bytes()).unwrap(), path)
             .header(

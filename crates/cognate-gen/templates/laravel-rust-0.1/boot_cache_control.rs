@@ -1,4 +1,8 @@
 
+/// The `errors::` views whose page the app refuses (`REFUSED_VIEWS` in `src/errors.rs`: the
+/// generator has no copy of its Laravel major's): such a page answers 501.
+const REFUSED_PAGES: &[&str] = &[];
+
 /// A route per case of php/tests/fixtures/cache-control.json, answering with the status and the
 /// headers the app set there (an error page's case with the error), and two routes that answer
 /// errors; each registered as a route outside the groups is (`src/routes/plain.rs`): its route
@@ -55,10 +59,11 @@ fn cache_control_app() -> laravel::Application {
 /// The app sends each case's cache headers as PHP does (`Cache-Control`, `Pragma`, `Expires`),
 /// through the route claim, and an error's response, which takes them from the error's
 /// placeholder, has PHP's `no-cache, private`. Not here: the HTTP/1.0 and HTTPS cases (a test
-/// request is HTTP/1.1 to the app's `http` URL; `crate::php`'s test has them).
+/// request is HTTP/1.1 to the app's `http` URL; `crate::php`'s test has them). An error page the
+/// app refuses (`REFUSED_PAGES`) answers 501, with PHP's cache headers.
 #[laravel::test(app = cache_control_app)]
 async fn the_cache_headers_are_phps(app: laravel::Application) {
-    for (i, &(name, _, protocol, https, user_agent, _, status, cache_control, pragma, expires)) in
+    for (i, &(name, _, protocol, https, user_agent, error_page, status, cache_control, pragma, expires)) in
         crate::php::cache_control_tests::CACHE_CONTROL_CASES.iter().enumerate()
     {
         if protocol != "HTTP/1.1" || https {
@@ -69,6 +74,11 @@ async fn the_cache_headers_are_phps(app: laravel::Application) {
             request = request.header("user-agent", user_agent);
         }
         let response = request.await;
+        let status = if error_page && REFUSED_PAGES.contains(&status.to_string().as_str()) {
+            501
+        } else {
+            status
+        };
         assert_eq!(response.status().as_u16(), status, "{name}");
         assert_eq!(response.header("cache-control").unwrap_or(""), cache_control, "{name}");
         assert_eq!(response.header("pragma").unwrap_or(""), pragma, "{name}");

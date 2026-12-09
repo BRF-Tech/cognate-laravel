@@ -281,6 +281,9 @@ type ErrorView struct {
 var (
 	// ErrorViews are the converted `errors::` views by name (`404`, `4xx`, ...).
 	ErrorViews = map[string]ErrorView{}
+	// RefusedViews are the `errors::` views whose page depends on the app's Laravel major, which
+	// the generator has no copy of (the report's error_pages unit): they answer 501.
+	RefusedViews []string
 	// RendersItself lists the app's exception classes with their own render().
 	RendersItself []string
 	// LoginURL is the path of the app's `login` route; empty when it has none, and PHP's
@@ -382,11 +385,16 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	}
 	name := fmt.Sprint(status)
 	view, ok := ErrorViews[name]
-	if !ok {
+	if !ok && !slices.Contains(RefusedViews, name) {
 		name = fmt.Sprintf("%dxx", status/100)
-		if view, ok = ErrorViews[name]; !ok {
-			return nil, false
-		}
+		view, ok = ErrorViews[name]
+	}
+	if slices.Contains(RefusedViews, name) {
+		// Not translated here: the app's Laravel major decides PHP's page.
+		return HTMLResponse("", http.StatusNotImplemented), true
+	}
+	if !ok {
+		return nil, false
 	}
 	data := Object{
 		{Key: "errors", Value: Object{}},

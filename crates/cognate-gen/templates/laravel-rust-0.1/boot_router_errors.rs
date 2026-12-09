@@ -37,7 +37,8 @@ fn router_errors_app() -> laravel::Application {
 /// Symfony's, which isn't generated); a body for `HEAD` (none goes out); the HTTP/1.0 requests (a
 /// test request is HTTP/1.1; `crate::route_check`'s test has them); a path the bridge forwards to
 /// PHP; and `PATCH router-errors/items/new`, whose `Allow` in PHP has the methods of
-/// `router-errors/items/{item}` too, a route on another Laravel Rust pattern.
+/// `router-errors/items/{item}` too, a route on another Laravel Rust pattern. A page the app
+/// refuses (`REFUSED_PAGES`) answers 501, with the rest as PHP's.
 #[laravel::test(app = router_errors_app)]
 async fn the_router_answers_as_php(app: laravel::Application) {
     for &(method, path, accept, protocol, status, allow, content_type, cache_control, pragma, expires, body, _) in
@@ -50,6 +51,11 @@ async fn the_router_answers_as_php(app: laravel::Application) {
             continue;
         }
         let case = format!("{method} {path} {accept}");
+        let status = if accept == "html" && REFUSED_PAGES.contains(&status.to_string().as_str()) {
+            501
+        } else {
+            status
+        };
         let response = app
             .request(laravel::http::Method::from_bytes(method.as_bytes()).unwrap(), path)
             .header(

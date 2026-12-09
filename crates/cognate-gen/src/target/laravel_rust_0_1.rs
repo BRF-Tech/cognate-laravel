@@ -89,11 +89,26 @@ impl Target for LaravelRust01 {
         // With the cache headers of php/tests/fixtures/cache-control.json, in-process; with PHP's
         // error JSON, the router's answers to the requests of
         // php/tests/fixtures/router-errors.json too.
+        // An app that refuses Laravel's pages (no copy of its Laravel major's) answers them 501.
+        let refused: Vec<String> = app
+            .error_pages
+            .as_ref()
+            .map(|p| p.refused.iter().map(|n| lit(n)).collect())
+            .unwrap_or_default();
         let mut boot = format!(
             "{}{}",
             include_str!("../../templates/laravel-rust-0.1/boot.rs"),
-            include_str!("../../templates/laravel-rust-0.1/boot_cache_control.rs")
+            include_str!("../../templates/laravel-rust-0.1/boot_cache_control.rs").replace(
+                "const REFUSED_PAGES: &[&str] = &[];",
+                &format!("const REFUSED_PAGES: &[&str] = &[{}];", refused.join(", ")),
+            )
         );
+        if refused.contains(&lit("404")) {
+            boot = boot.replace(
+                "    app.get(\"/cognate-boot-check\").await.assert_status(404_u16);\n",
+                "    // The app refuses Laravel's 404 page (the generator has no copy of its Laravel major's:\n    // the report's `error_pages` unit), so PHP's 404 is a 501 here.\n    app.get(\"/cognate-boot-check\").await.assert_status(501_u16);\n",
+            );
+        }
         if app.error_json.is_some() {
             boot.push_str(include_str!(
                 "../../templates/laravel-rust-0.1/boot_router_errors.rs"
@@ -1010,6 +1025,21 @@ fn error_pages(pages: &ErrorPages) -> String {
         }
     }
     s.push_str("];\n");
+    let refused = if pages.refused.is_empty() {
+        ""
+    } else {
+        let _ = writeln!(
+            s,
+            "\n/// The `errors::` views whose page depends on the app's Laravel major, which the generator\n/// has no copy of (see the report's `error_pages` unit): they answer 501.\nconst REFUSED_VIEWS: &[&str] = &[{}];",
+            pages
+                .refused
+                .iter()
+                .map(|n| lit(n))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        "    if REFUSED_VIEWS.contains(name) {\n        // Not translated here: the app's Laravel major decides PHP's page.\n        let mut refused =\n            Response::new(String::new()).with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);\n        refused.headers_mut().insert(\n            laravel::http::header::CONTENT_TYPE,\n            laravel::http::HeaderValue::from_static(\"text/html; charset=utf-8\"),\n        );\n        return Some(refused);\n    }\n"
+    };
     let locale = if pages.lang {
         "        \"cognate::locale\": crate::lang::locale(request).as_str(),\n"
     } else {
@@ -1017,6 +1047,7 @@ fn error_pages(pages: &ErrorPages) -> String {
     };
     s.push_str(
         &include_str!("../../templates/laravel-rust-0.1/error_pages.rs")
+            .replace("    // COGNATE:REFUSED\n", refused)
             .replace("        // COGNATE:LOCALE\n", locale),
     );
     s
@@ -1116,7 +1147,11 @@ fn app_rs(app: &App) -> String {
         if app.lang.is_some() {
             s.push_str("\n            // `__()`, `trans_choice()` and the locale in views (see src/lang/mod.rs).\n            views.minijinja(crate::lang::register);");
         }
-        if app.error_pages.is_some() {
+        if app
+            .error_pages
+            .as_ref()
+            .is_some_and(|p| p.views.iter().any(|(_, frame)| frame.is_some()))
+        {
             let _ = write!(
                 s,
                 "\n            // Laravel's error views (`errors::404`, ...), converted.\n            views.namespace(\"errors\", {});",

@@ -12,7 +12,6 @@ import (
 	"app/database/migrations"
 	"app/models"
 	"app/php"
-	"app/resources"
 	"app/routes"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -25,15 +24,7 @@ import (
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
-	php.Views = resources.Views
-	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["403"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["404"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["419"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["429"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["500"] = php.ErrorView{Before: "\n\n", After: "\n"}
-	php.ErrorViews["503"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.RefusedViews = []string{"401", "402", "403", "404", "419", "429", "500", "503"}
 
 	return laravel.Options{
 		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},

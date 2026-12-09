@@ -1,3 +1,0 @@
-{% extends "errors::minimal.html" %}
-
-{% block title %}{{ (php_trans("Forbidden"))|php }}{% endblock %}{% block code %}{{ ("403")|php }}{% endblock %}{% block message %}{{ (php_trans((exception.message if (exception.message)|php_truthy else "Forbidden")))|php }}{% endblock %}

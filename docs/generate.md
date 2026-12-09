@@ -1058,8 +1058,28 @@ generated app answers with the same page. The rules, from Laravel 13.45's
 `401`, `402`, `403`, `404`, `419`, `429`, `500`, `503` and the app's overrides, with the views they
 extend: `minimal`, `layout`, the app's own layouts) by the Blade rules above, with
 `$exception->getMessage()` and `$exception->getStatusCode()` read from the data the page passes.
-Laravel's views come from the app's `vendor/`, or without one from the copy of Laravel 13.45's in
-`crates/cognate-gen/templates/laravel/errors/` (MIT). The templates go to `resources/errors/`,
+Laravel's views come from the app's `vendor/`. Without one they come from the copy of the
+Laravel major php-facts records (`generator.laravel`), because the pages differ between majors:
+
+- Laravel 13: Laravel 13.45's views in `crates/cognate-gen/templates/laravel/errors/` (MIT);
+- Laravel 12: the same views, with Laravel 12.76's `minimal.blade.php`
+  (`templates/laravel/errors/12/`). It is the only error view the two majors don't share: its
+  `<body>`, main `<div>`, `<h1>` and message `<div>` classes differ (lines 19, 20, 23, 27), so the
+  `401`, `402`, `403`, `404`, `419`, `429`, `500` and `503` pages do. Symfony's page (a `405`, a
+  `418`) is the same on both;
+- another major, or none recorded: those eight pages can't be known, so they answer `501` (not
+  translated here), on both targets, and the report's `error_pages` unit says why
+  (`php-facts records no Laravel version`). The 501 is loud, like every runtime 501: a client
+  of a route the generated app answers gets it as it is. To avoid it, generate with the app's
+  `vendor/` present (its own views are converted, whatever the major), or with php-facts from
+  php/bin/cognate-facts, which records the installed Laravel.
+
+The copies are Laravel's own bytes: `the_bundled_views_are_laravels_own` pins both
+`minimal.blade.php` files' sha256 (13.45: `62228df0…`, 12.76: `683b6181…`), so a new copy shows
+up. php/tests/fixtures/router-errors.json carries each HTML page's sha256 per major, written on
+Laravel 13 and on Laravel 12, each in an app with fresh caches (Blade reuses a compiled view whose
+source file is older, so a second major in the same directory renders the first one's page).
+The templates go to `resources/errors/`,
 which `src/app.rs` registers as the `errors` view namespace (`views.namespace("errors",
 "resources/errors")`), away from Laravel Rust's own `errors.<status>` lookup. `src/errors.rs`
 gets `page`, which `respond` calls after the app's render callbacks:
