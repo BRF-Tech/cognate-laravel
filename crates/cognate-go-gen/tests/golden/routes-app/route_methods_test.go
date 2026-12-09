@@ -17,7 +17,7 @@ import (
 // routeMethodsNotHere is php/tests/fixtures/route-methods.json's routes this app answers 501
 // (not translated here): the routes the Go target can't answer in PHP's order (the report says
 // why).
-var routeMethodsNotHere = []string{"GET|HEAD route-methods/anchors/{anchor}", "GET|HEAD route-methods/anchors/{word}", "GET|HEAD route-methods/hooks/{hook}/tie", "GET|HEAD route-methods/hooks/{hook}/{knot}", "GET|HEAD route-methods/notes/{note}", "GET|HEAD route-methods/pins/{pin}", "GET|HEAD route-methods/plies/{ply}-{fold}", "GET|HEAD route-methods/reels/{reel}/wind", "GET|HEAD route-methods/spools/{spool}", "GET|HEAD route-methods/tags/{tag}"}
+var routeMethodsNotHere = []string{"GET|HEAD route-methods/anchors/{anchor}", "GET|HEAD route-methods/anchors/{word}", "GET|HEAD route-methods/plies/{ply}-{fold}"}
 
 // routeMethodsCases is php/tests/fixtures/route-methods.json, which PHP wrote (the example app's
 // RouteMethodsTest): which route Laravel answers a request with, Accept: application/json and

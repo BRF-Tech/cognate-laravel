@@ -30,6 +30,9 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/kites/create (name: kites.create)
     route.get("/route-methods/kites/create", handlers::kite_controller::create)
         .middleware(crate::route_check::route_check);
+    // DELETE|PATCH|PUT route-methods/kites/{kite}
+    route.on(&[Method::DELETE, Method::PATCH, Method::PUT], "/route-methods/kites/create", handlers::dispatch::dispatch_route_methods_kites_create)
+        .middleware(crate::route_check::route_check);
     // DELETE route-methods/kites/{kite} (name: kites.destroy)
     route.delete("/route-methods/kites/{kite}", handlers::kite_controller::destroy)
         .middleware(crate::route_check::route_check);
@@ -44,6 +47,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::route_check::route_check);
     // POST route-methods/maps/new
     route.post("/route-methods/maps/new", handlers::map_controller::store)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/maps/{map?}
+    route.get("/route-methods/maps/new", handlers::dispatch::dispatch_route_methods_maps_new)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/maps/{map?}
     route.get("/route-methods/maps/{map?}", handlers::map_controller::show)
@@ -61,9 +67,12 @@ pub fn routes(route: &mut Router) {
     route.post("/route-methods/quills/new", handlers::quill_controller::store)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/quills/{quill}
+    route.get("/route-methods/quills/new", handlers::dispatch::dispatch_route_methods_quills_new)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/quills/{quill}
     route.get("/route-methods/quills/{quill}", handlers::quill_controller::show)
         .middleware(crate::route_check::route_check);
-    // GET|HEAD route-methods/reels/{reel}/wind
+    // GET|HEAD route-methods/reels/{reel}/wind, route-methods/reels/{reel}/{step}
     route.get("/route-methods/reels/{reel}/wind", handlers::dispatch::dispatch_route_methods_reels_reel_wind)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/reels/{reel}/{step}
@@ -77,5 +86,32 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/tags/{tag}
     route.get("/route-methods/tags/{tag}", handlers::dispatch::dispatch_route_methods_tags_tag)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/anchors/{anchor}, route-methods/anchors/{word}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/anchors/{anchor}", handlers::dispatch::dispatch_route_methods_anchors_anchor)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/hooks/{hook}/tie
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/hooks/{hook}/tie", handlers::dispatch::dispatch_route_methods_hooks_hook_tie)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/hooks/{hook}/{knot}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/hooks/{hook}/{knot}", handlers::dispatch::dispatch_route_methods_hooks_hook_knot)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/notes/{note}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/notes/{*note}", handlers::dispatch::dispatch_route_methods_notes_note)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/pins/{pin}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/pins/{pin}", handlers::dispatch::dispatch_route_methods_pins_pin)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/plies/{ply}-{fold}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/plies/{ply}", handlers::dispatch::dispatch_route_methods_plies_ply)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/reels/{reel}/wind, route-methods/reels/{reel}/{step}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/reels/{reel}/wind", handlers::dispatch::dispatch_route_methods_reels_reel_wind)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/spools/{spool}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/spools/{spool}", handlers::dispatch::dispatch_route_methods_spools_spool)
+        .middleware(crate::route_check::route_check);
+    // DELETE|OPTIONS|PATCH|POST|PUT route-methods/tags/{tag}
+    route.on(&[Method::DELETE, Method::OPTIONS, Method::PATCH, Method::POST, Method::PUT], "/route-methods/tags/{tag}", handlers::dispatch::dispatch_route_methods_tags_tag)
         .middleware(crate::route_check::route_check);
 }

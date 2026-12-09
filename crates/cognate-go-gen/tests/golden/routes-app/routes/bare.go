@@ -13,11 +13,7 @@ import (
 // Bare registers the routes in no middleware group.
 func Bare(route *routing.Router, _ *config.Config) {
 	// GET|HEAD route-methods/anchors/{anchor}, route-methods/anchors/{word} (dispatcher)
-	route.Get("/route-methods/anchors/{anchor}", php.Params(handlers.DispatchDispatchRouteMethodsAnchorsAnchor, "anchor")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/hooks/{hook}/tie (dispatcher)
-	route.Get("/route-methods/hooks/{hook}/tie", php.Params(handlers.DispatchDispatchRouteMethodsHooksHookTie, "hook")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/hooks/{hook}/{knot} (dispatcher)
-	route.Get("/route-methods/hooks/{hook}/{knot}", php.Params(handlers.DispatchDispatchRouteMethodsHooksHookKnot, "hook", "knot")).Middleware(php.RouteCheck)
+	route.Any("/route-methods/anchors/{anchor}", php.Params(handlers.DispatchDispatchRouteMethodsAnchorsAnchor, "anchor")).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/kites (App\Http\Controllers\KiteController@index)
 	route.Get("/route-methods/kites", php.Params(handlers.KiteControllerIndex)).Middleware(php.RouteCheck).Name("kites.index")
 	// POST route-methods/kites (App\Http\Controllers\KiteController@store)
@@ -36,24 +32,82 @@ func Bare(route *routing.Router, _ *config.Config) {
 	route.Post("/route-methods/maps/new", php.Params(handlers.MapControllerStore)).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/maps/{map?} (App\Http\Controllers\MapController@show)
 	route.Get("/route-methods/maps/{map?}", php.Params(handlers.MapControllerShow, "map")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/notes/{note} (dispatcher)
-	route.Get("/route-methods/notes/{note...}", php.Params(handlers.DispatchDispatchRouteMethodsNotesNote, "note")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/pins/{pin} (dispatcher)
-	route.Get("/route-methods/pins/{pin}", php.Params(handlers.DispatchDispatchRouteMethodsPinsPin, "pin")).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/plies/{ply}-{fold} (dispatcher)
-	route.Get("/route-methods/plies/{ply}", php.Params(handlers.DispatchDispatchRouteMethodsPliesPly, "ply")).Middleware(php.RouteCheck)
+	route.Any("/route-methods/plies/{ply}", php.Params(handlers.DispatchDispatchRouteMethodsPliesPly, "ply")).Middleware(php.RouteCheck)
 	// POST route-methods/quills/new (App\Http\Controllers\QuillController@store)
 	route.Post("/route-methods/quills/new", php.Params(handlers.QuillControllerStore)).Middleware(php.RouteCheck)
 	// GET|HEAD route-methods/quills/{quill} (App\Http\Controllers\QuillController@show)
 	route.Get("/route-methods/quills/{quill}", php.Params(handlers.QuillControllerShow, "quill")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/reels/{reel}/wind (dispatcher)
-	route.Get("/route-methods/reels/{reel}/wind", php.Params(handlers.DispatchDispatchRouteMethodsReelsReelWind, "reel")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/reels/{reel}/{step} (App\Http\Controllers\ReelController@step)
-	route.Get("/route-methods/reels/{reel}/{step}", php.Params(handlers.ReelControllerStep, "reel", "step")).Middleware(php.RouteCheck)
-	// POST route-methods/spools/new (App\Http\Controllers\SpoolController@store)
-	route.Post("/route-methods/spools/new", php.Params(handlers.SpoolControllerStore)).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/spools/{spool} (dispatcher)
-	route.Get("/route-methods/spools/{spool}", php.Params(handlers.DispatchDispatchRouteMethodsSpoolsSpool, "spool")).Middleware(php.RouteCheck)
-	// GET|HEAD route-methods/tags/{tag} (dispatcher)
-	route.Get("/route-methods/tags/{tag}", php.Params(handlers.DispatchDispatchRouteMethodsTagsTag, "tag")).Middleware(php.RouteCheck)
+	// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),
+	// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:
+	// one bare route, for every method, stands for these PHP routes and tries them in PHP's order
+	// (php.Match), checking the constraints, with the matched route's middleware group.
+	{
+		match := php.Match(
+			// POST route-methods/spools/new (App\Http\Controllers\SpoolController@store)
+			php.Candidate{Methods: []string{"POST"}, Paths: []string{"/route-methods/spools/new"}, PHP: "POST route-methods/spools/new", Handler: php.Params(handlers.SpoolControllerStore)},
+			// GET|HEAD route-methods/spools/{spool} (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/spools/{spool}"}, Checks: php.Checks("spool", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/spools/{spool}", Handler: php.Params(handlers.SpoolControllerShow, "spool")},
+		)
+		route.Any("/route-methods/spools/{cognate_go_2}", php.Unrouted).Middleware(match)
+	}
+	// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),
+	// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:
+	// one bare route, for every method, stands for these PHP routes and tries them in PHP's order
+	// (php.Match), checking the constraints, with the matched route's middleware group.
+	{
+		match := php.Match(
+			// GET|HEAD route-methods/reels/{reel}/wind (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/reels/{reel}/wind"}, Checks: php.Checks("reel", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/reels/{reel}/wind", Handler: php.Params(handlers.ReelControllerWind, "reel")},
+			// GET|HEAD route-methods/reels/{reel}/{step} (App\Http\Controllers\ReelController@step)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/reels/{reel}/{step}"}, PHP: "GET|HEAD route-methods/reels/{reel}/{step}", Handler: php.Params(handlers.ReelControllerStep, "reel", "step")},
+		)
+		route.Any("/route-methods/reels/{cognate_go_2}/{cognate_go_3}", php.Unrouted).Middleware(match)
+	}
+	// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),
+	// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:
+	// one bare route, for every method, stands for these PHP routes and tries them in PHP's order
+	// (php.Match), checking the constraints, with the matched route's middleware group.
+	{
+		match := php.Match(
+			// GET|HEAD route-methods/hooks/{hook}/tie (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/hooks/{hook}/tie"}, Checks: php.Checks("hook", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/hooks/{hook}/tie", Handler: php.Params(handlers.HookControllerTie, "hook")},
+			// GET|HEAD route-methods/hooks/{hook}/{knot} (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/hooks/{hook}/{knot}"}, Checks: php.Checks("knot", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/hooks/{hook}/{knot}", Handler: php.Params(handlers.HookControllerKnot, "hook", "knot")},
+		)
+		route.Any("/route-methods/hooks/{cognate_go_2}/{cognate_go_3}", php.Unrouted).Middleware(match)
+	}
+	// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),
+	// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:
+	// one bare route, for every method, stands for these PHP routes and tries them in PHP's order
+	// (php.Match), checking the constraints, with the matched route's middleware group.
+	{
+		match := php.Match(
+			// GET|HEAD route-methods/tags/{tag} (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/tags/{tag}"}, Checks: php.Checks("tag", `(?s)^(?:\p{Nd}+)$`), PHP: "GET|HEAD route-methods/tags/{tag}", Handler: php.Params(handlers.TagControllerShow, "tag")},
+		)
+		route.Any("/route-methods/tags/{cognate_go_2}", php.Unrouted).Middleware(match)
+	}
+	// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),
+	// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:
+	// one bare route, for every method, stands for these PHP routes and tries them in PHP's order
+	// (php.Match), checking the constraints, with the matched route's middleware group.
+	{
+		match := php.Match(
+			// GET|HEAD route-methods/notes/{note} (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/notes/{note...}"}, Checks: php.Checks("note", `(?s)^(?:.*)$`), PHP: "GET|HEAD route-methods/notes/{note}", Handler: php.Params(handlers.NoteControllerShow, "note")},
+		)
+		route.Any("/route-methods/notes/{cognate_go_rest...}", php.Unrouted).Middleware(match)
+	}
+	// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),
+	// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:
+	// one bare route, for every method, stands for these PHP routes and tries them in PHP's order
+	// (php.Match), checking the constraints, with the matched route's middleware group.
+	{
+		match := php.Match(
+			// GET|HEAD route-methods/pins/{pin} (dispatcher)
+			php.Candidate{Methods: []string{"GET"}, Paths: []string{"/route-methods/pins/{pin}"}, Checks: php.Checks("pin", `(?s)^(?:[0-9]+)$`), PHP: "GET|HEAD route-methods/pins/{pin}", Handler: php.Params(handlers.PinControllerShow, "pin")},
+		)
+		route.Any("/route-methods/pins/{cognate_go_2}", php.Unrouted).Middleware(match)
+	}
 }

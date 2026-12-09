@@ -3078,8 +3078,10 @@ fn dispatch_module(app: &App) -> String {
 
 /// PHP's 405 when no candidate takes the request's method but some match its path
 /// (`RouteCollection::checkForAlternateVerbs`): `Allow` lists their methods in `Router::$verbs`
-/// order, joined with `, ` as Symfony's `MethodNotAllowedHttpException` writes them. Only a
-/// dispatcher whose candidates take different methods can get there.
+/// order, joined with `, ` as Symfony's `MethodNotAllowedHttpException` writes them, with the
+/// methods the path's other routes take (`elsewhere`). Only a dispatcher whose candidates take
+/// different methods, or that is also registered for the methods no route takes on its path, can
+/// get there.
 fn not_allowed(d: &crate::ir::Dispatcher) -> String {
     const VERBS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
     if !d.check_method {
@@ -3088,6 +3090,20 @@ fn not_allowed(d: &crate::ir::Dispatcher) -> String {
     let mut s = String::from(
         "    // No candidate takes the method: PHP's 405 when one matches the path.\n    let mut allow = [false; 7];\n",
     );
+    let mut elsewhere: Vec<usize> = d
+        .elsewhere
+        .iter()
+        .filter_map(|m| VERBS.iter().position(|v| v == m))
+        .collect();
+    elsewhere.sort_unstable();
+    elsewhere.dedup();
+    if !elsewhere.is_empty() {
+        let sets: Vec<String> = elsewhere
+            .iter()
+            .map(|i| format!("allow[{i}] = true;"))
+            .collect();
+        let _ = writeln!(s, "    // The path's other routes.\n    {}", sets.join(" "));
+    }
     for (k, c) in d.candidates.iter().enumerate() {
         let n = k + 1;
         let mut on: Vec<usize> = Vec::new();
@@ -5229,6 +5245,7 @@ mod cognate_tests {
             ],
             check_method: true,
             bare_uri: None,
+            elsewhere: Vec::new(),
         };
         let s = select_fn(&d, Some("{shop}.example.test"));
         let first = s

@@ -83,7 +83,9 @@ impl PhpUri {
         s
     }
 
-    /// The regex Laravel gives a parameter: its `where()` constraint, or Symfony's default.
+    /// The regex Laravel gives a parameter: its `where()` constraint as Symfony sanitizes it
+    /// (`connector::per_value_constraint`; as written where a check of the value can't use it,
+    /// [`PhpUri::unchecked`]), or Symfony's default.
     pub fn requirement(
         &self,
         segment: usize,
@@ -94,13 +96,38 @@ impl PhpUri {
             return String::new();
         };
         if let Some(w) = wheres.get(name) {
-            return w.clone();
+            return crate::connector::per_value_constraint(w).unwrap_or_else(|_| w.clone());
         }
         let following = self.following(segment, part);
         let separator = next_separator(&following);
         match separator {
             Some(c) if c != '/' => format!("[^/{}]+", regex_escape_char(c)),
             _ => "[^/]+".to_owned(),
+        }
+    }
+
+    /// Why a check of this URI's parameter values can't decide what PHP's compiled route regex
+    /// does: the first parameter whose constraint `connector::per_value_constraint` refuses (an
+    /// anchor or a word boundary left once Symfony sanitizes it, a trailing backslash, or nothing
+    /// left). The target answers the route with 501. `None` when every check can.
+    pub fn unchecked(&self, wheres: &BTreeMap<String, String>) -> Option<String> {
+        let params = self.params();
+        wheres
+            .iter()
+            .filter(|(name, _)| params.contains(name))
+            .find_map(|(name, w)| {
+                crate::connector::per_value_constraint(w)
+                    .err()
+                    .map(|why| format!("the `where('{name}', '{w}')` constraint: {why}"))
+            })
+    }
+
+    /// The regex a check puts for parameter `name`: its requirement, or `.*` for a constraint a
+    /// check can't use ([`PhpUri::unchecked`]): the route answers 501, on any value.
+    fn check_text(name: &str, req: &str, wheres: &BTreeMap<String, String>) -> String {
+        match wheres.get(name) {
+            Some(w) if crate::connector::per_value_constraint(w).is_err() => ".*".to_owned(),
+            _ => req.to_owned(),
         }
     }
 
@@ -155,13 +182,27 @@ impl PhpUri {
                     };
                     bare = Some(without);
                     uri.push_str(&format!("{{*{name}}}"));
-                    checks.push((name.clone(), format!("(?s)^(?P<{}>{req})$", group(name))));
+                    checks.push((
+                        name.clone(),
+                        format!(
+                            "(?s)^(?P<{}>{})$",
+                            group(name),
+                            Self::check_text(name, &req, wheres)
+                        ),
+                    ));
                     params.push((name.clone(), name.clone(), true));
                     continue;
                 }
                 uri.push_str(&format!("{{{name}?}}"));
                 if !is_default(&req) {
-                    checks.push((name.clone(), format!("(?s)^(?P<{}>{req})$", group(name))));
+                    checks.push((
+                        name.clone(),
+                        format!(
+                            "(?s)^(?P<{}>{})$",
+                            group(name),
+                            Self::check_text(name, &req, wheres)
+                        ),
+                    ));
                     params.push((name.clone(), name.clone(), true));
                 } else {
                     params.push((name.clone(), name.clone(), false));
@@ -209,7 +250,11 @@ impl PhpUri {
                         if !is_default(&req) {
                             plain = false;
                         }
-                        regex.push_str(&format!("(?P<{}>{req})", group(name)));
+                        regex.push_str(&format!(
+                            "(?P<{}>{})",
+                            group(name),
+                            Self::check_text(name, &req, wheres)
+                        ));
                     }
                 }
             }
@@ -438,5 +483,31 @@ mod tests {
         assert!(PhpUri::parse("a/{x?}/b").to_rust(&BTreeMap::new()).is_err());
         let w: BTreeMap<String, String> = [("p".to_owned(), ".*".to_owned())].into();
         assert!(PhpUri::parse("a/{p}/b").to_rust(&w).is_err());
+    }
+
+    /// Symfony sanitizes a constraint before it compiles the route (`Route::sanitizeRequirement`),
+    /// so a trailing `$` on a parameter that text follows in its segment matches as in PHP.
+    #[test]
+    fn constraints_are_sanitized_as_symfony_does() {
+        let r = rust("plies/{ply}-{fold}", &[("ply", "[a-z]+$")]);
+        let re = regex::Regex::new(&r.checks[0].1).unwrap();
+        assert!(re.is_match("ab-cd") && !re.is_match("a1-cd"));
+        let r = rust("users/{id}", &[("id", "^[0-9]+$")]);
+        assert_eq!(r.checks[0].1, "(?s)^(?P<id>[0-9]+)$");
+    }
+
+    /// A constraint that keeps an anchor once sanitized means the whole path in PHP's compiled
+    /// route regex: no check of the value can decide it, so the route answers 501 on any value.
+    /// A constraint on a name the URI doesn't have (a global `Route::pattern()`) doesn't count.
+    #[test]
+    fn a_constraint_a_value_check_cant_decide_is_unchecked() {
+        let w: BTreeMap<String, String> = [("id".to_owned(), "^\\d+$|^new$".to_owned())].into();
+        let uri = PhpUri::parse("things/{id}");
+        assert!(uri.unchecked(&w).is_some_and(|why| why.contains("`$`")));
+        assert_eq!(uri.to_rust(&w).unwrap().checks[0].1, "(?s)^(?P<id>.*)$");
+        let w: BTreeMap<String, String> = [("id".to_owned(), "^[0-9]+$".to_owned())].into();
+        assert_eq!(uri.unchecked(&w), None);
+        let w: BTreeMap<String, String> = [("pin".to_owned(), "a$|b".to_owned())].into();
+        assert_eq!(uri.unchecked(&w), None);
     }
 }

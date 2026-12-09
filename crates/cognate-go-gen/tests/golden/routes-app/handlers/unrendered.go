@@ -15,50 +15,8 @@ func DispatchDispatchRouteMethodsAnchorsAnchor(_ *web.Request, _ []string) *web.
 	return php.NotTranslated()
 }
 
-// DispatchDispatchRouteMethodsHooksHookKnot stands for the dispatcher `dispatch_route_methods_hooks_hook_knot`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsHooksHookKnot(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
-// DispatchDispatchRouteMethodsHooksHookTie stands for the dispatcher `dispatch_route_methods_hooks_hook_tie`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsHooksHookTie(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
-// DispatchDispatchRouteMethodsNotesNote stands for the dispatcher `dispatch_route_methods_notes_note`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsNotesNote(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
-// DispatchDispatchRouteMethodsPinsPin stands for the dispatcher `dispatch_route_methods_pins_pin`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsPinsPin(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
 // DispatchDispatchRouteMethodsPliesPly stands for the dispatcher `dispatch_route_methods_plies_ply`, which the Laravel Go target doesn't render yet: it
 // answers 501 Not Implemented (fails closed).
 func DispatchDispatchRouteMethodsPliesPly(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
-// DispatchDispatchRouteMethodsReelsReelWind stands for the dispatcher `dispatch_route_methods_reels_reel_wind`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsReelsReelWind(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
-// DispatchDispatchRouteMethodsSpoolsSpool stands for the dispatcher `dispatch_route_methods_spools_spool`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsSpoolsSpool(_ *web.Request, _ []string) *web.Response {
-	return php.NotTranslated()
-}
-
-// DispatchDispatchRouteMethodsTagsTag stands for the dispatcher `dispatch_route_methods_tags_tag`, which the Laravel Go target doesn't render yet: it
-// answers 501 Not Implemented (fails closed).
-func DispatchDispatchRouteMethodsTagsTag(_ *web.Request, _ []string) *web.Response {
 	return php.NotTranslated()
 }

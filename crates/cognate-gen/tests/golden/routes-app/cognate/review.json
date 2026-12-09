@@ -1,0 +1,42 @@
+{
+  "format": "cognate.review/1",
+  "how": "Each entry is a question the generator can't answer from the code. Either approve its proposal (copy it into a cognate.decisions/1 file, with your name in `by`, and pass that file to --decisions), or change the PHP as `owner_fix` says and generate again. Until then the generated code refuses.",
+  "items": [
+    {
+      "unit": "route:GET|HEAD route-methods/anchors/{anchor}",
+      "kind": "route-order",
+      "question": "Which handler answers the paths this route shares with the route PHP orders differently?",
+      "found": [
+        "a check of the parameter's value can't decide what PHP matches: the `where('anchor', '^\\d+$|^new$')` constraint: the anchor `$` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value"
+      ],
+      "why": "the generated app answers this route with 501 (not translated here): it can't keep PHP's order for the pair, and either handler could be the wrong one",
+      "proposed": null,
+      "options": [
+        "serve the route from PHP: the connector keeps both routes of the pair there"
+      ],
+      "owner_fix": [
+        "register the more specific route first, or give both routes the same middleware and domain, and no optional parameter, wildcard or text after a parameter"
+      ]
+    },
+    {
+      "unit": "route:GET|HEAD route-methods/anchors/{word}",
+      "kind": "route-order",
+      "question": "Which handler answers the paths this route shares with the route PHP orders differently?",
+      "found": [
+        "PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment"
+      ],
+      "why": "the generated app answers this route with 501 (not translated here): it can't keep PHP's order for the pair, and either handler could be the wrong one",
+      "proposed": null,
+      "options": [
+        "serve the route from PHP: the connector keeps both routes of the pair there"
+      ],
+      "owner_fix": [
+        "register the more specific route first, or give both routes the same middleware and domain, and no optional parameter, wildcard or text after a parameter"
+      ]
+    }
+  ],
+  "decisions": {
+    "format": "cognate.decisions/1",
+    "decisions": []
+  }
+}

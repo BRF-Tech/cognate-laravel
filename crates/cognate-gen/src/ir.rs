@@ -487,6 +487,10 @@ pub struct Dispatcher {
     /// Also registered without its optional wildcard (`/panel` for `/panel/{*view}`): the
     /// function `<function>_bare` answers it.
     pub bare_uri: Option<String>,
+    /// The methods the other routes registered on its path take: PHP's `405` lists them with
+    /// the candidates' (they match whatever path the pattern matches). Set where the dispatcher
+    /// is also registered for the methods no route takes there (`routes.rs`, `add_miss_routes`).
+    pub elsewhere: Vec<String>,
 }
 
 #[derive(Debug, Clone)]

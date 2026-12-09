@@ -409,6 +409,99 @@ fn compile_pattern(
     Ok((regex, approx))
 }
 
+/// A parameter's constraint (a `where()`, or a global `Route::pattern()`, which Laravel merges
+/// into the route's constraints when it registers the route) as an RE2 regex that matches the
+/// parameter's whole value where PHP's compiled route regex does: the constraint sanitized as
+/// Symfony does (`Route::sanitizeRequirement`), then [`requirement`]'s subset, under the `s` flag
+/// Symfony compiles with; or why it can't be written so. The Laravel Go target checks a route's
+/// parameters with it, and answers a route whose constraint fails here with 501.
+pub fn parameter_check(constraint: &str) -> std::result::Result<String, String> {
+    value_check(&per_value_constraint(constraint)?)
+}
+
+/// A constraint [`per_value_constraint`] gave (a Laravel Rust check carries it) as the RE2 regex
+/// the Laravel Go target checks the parameter's whole value with: [`requirement`]'s subset, under
+/// the `s` flag Symfony compiles with; or why it can't be written so. Not sanitized again: a
+/// second `sanitizeRequirement` would strip what PHP keeps (`a\$` of `a\$$`).
+pub fn value_check(constraint: &str) -> std::result::Result<String, String> {
+    if let Some(why) = whole_path_assertion(constraint) {
+        return Err(why);
+    }
+    requirement(constraint).map(|re| format!("(?s)^(?:{re})$"))
+}
+
+/// A parameter's constraint (a `where()`, or a global `Route::pattern()`) as a check of the
+/// parameter's value alone can use it, for both targets: sanitized as Symfony does
+/// (`Route::sanitizeRequirement`: one leading `^` or else `\A`, one trailing `$` or else `\z`);
+/// or why a check of the value can't decide what PHP's compiled route regex does. PHP puts the
+/// constraint inside the whole path's regex (`{^/...(?P<name>CONSTRAINT)...$}sDu`): an assertion
+/// left in it reads the whole path there (`^` its start, `$` its end, under the `D` flag), and a
+/// word boundary reads the text around the value, where a check of the value reads the value. The
+/// route then answers 501 on both targets. Empty once sanitized, Symfony refuses to compile the
+/// route; a trailing backslash left by the sanitize (`a\$`) joins the compiled regex's next
+/// character, which isn't proven here.
+pub fn per_value_constraint(constraint: &str) -> std::result::Result<String, String> {
+    let sanitized = sanitize_requirement(constraint);
+    if sanitized.is_empty() {
+        return Err(
+            "it is empty once Symfony strips its anchors (`Route::sanitizeRequirement` throws)"
+                .to_owned(),
+        );
+    }
+    if let Some(why) = whole_path_assertion(&sanitized) {
+        return Err(why);
+    }
+    Ok(sanitized)
+}
+
+/// The first assertion in a sanitized constraint that reads more than the parameter's value in
+/// PHP's compiled route regex, outside a character class and unescaped: `^`, `$`, `\A`, `\z`,
+/// `\Z`, `\G`, `\b`, `\B` (and `\<`, `\>`, which Rust's `regex` reads as word boundaries); or a
+/// trailing backslash.
+fn whole_path_assertion(constraint: &str) -> Option<String> {
+    let chars: Vec<char> = constraint.chars().collect();
+    let mut i = 0;
+    let mut in_class = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '\\' {
+            let Some(&n) = chars.get(i + 1) else {
+                return Some(
+                    "a trailing backslash once Symfony strips the trailing `$` (it joins the compiled route regex's next character)"
+                        .to_owned(),
+                );
+            };
+            if !in_class && matches!(n, 'A' | 'z' | 'Z' | 'G' | 'b' | 'B' | '<' | '>') {
+                return Some(format!(
+                    "the assertion `\\{n}`, which PHP's compiled route regex reads against the whole path or the text around the value, not the value"
+                ));
+            }
+            i += 2;
+            continue;
+        }
+        if in_class {
+            if c == ']' {
+                in_class = false;
+            }
+        } else if c == '[' {
+            in_class = true;
+            // A `]` first in the class (after a `^`) is a literal.
+            if chars.get(i + 1) == Some(&'^') {
+                i += 1;
+            }
+            if chars.get(i + 1) == Some(&']') {
+                i += 1;
+            }
+        } else if c == '^' || c == '$' {
+            return Some(format!(
+                "the anchor `{c}` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value"
+            ));
+        }
+        i += 1;
+    }
+    None
+}
+
 /// A `where()` constraint, sanitized, in RE2 syntax with the same meaning as in PCRE2 with PHP's
 /// `u` flag, or why it can't be written so. Only this subset passes: literals, `.`, `^`, `$`,
 /// groups (capturing, named or `(?:`, all written `(?:`), alternation, the quantifiers `*` `+`
@@ -828,7 +921,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
     }
 
     // Pairs the target's router orders differently from PHP's and the generated app can't keep in
-    // PHP's order (it answers both with 501): both stay PHP's.
+    // PHP's order: the routes it answers with 501 stay PHP's.
     let order_pinned = order_pinned(&ordered, inputs.target);
 
     let mut routes = Vec::new();
@@ -1048,28 +1141,68 @@ fn is_owner_name(name: &str) -> bool {
 }
 
 /// The routes a pair keeps on PHP (route id -> why), `ordered` in the router's order: the pairs
-/// the target's router orders differently from PHP's (`route_order::order_disagrees`) that the
-/// generated app can't keep in PHP's order (`route_order::order_resolution`), so it answers both
-/// routes with 501. The generator decides by the same rule (`routes.rs`), so these are exactly
-/// the routes its report gives the route-order gap.
+/// the target's router orders differently from PHP's (`route_order::order_differs`: it takes the
+/// later route first, or the earlier one where PHP passes over it for a method no route on its
+/// pattern takes, or where a constraint fails) that the generated app can't keep in PHP's order
+/// (`route_order::order_resolution`, `route_order::pass_resolution`), so it answers with 501
+/// both routes, or the later one where PHP passes over the earlier (which answers the requests
+/// PHP gives it as PHP does). A route with a constraint a check of its value can't decide
+/// ([`per_value_constraint`]) answers 501 too. The generator decides by the same rule
+/// (`routes.rs`), so these are exactly the routes its report gives the route-order gap.
 pub fn order_pinned(ordered: &[&PhpRoute], target: &str) -> BTreeMap<String, String> {
+    use route_order::OrderDiffers::{LaterFirst, PassedOver};
     let mut order_pinned: BTreeMap<String, String> = BTreeMap::new();
     let facts: Vec<route_order::Facts> =
         ordered.iter().map(|r| route_order::Facts::of(r)).collect();
+    for (r, f) in ordered.iter().zip(&facts) {
+        if let Some(why) = &f.unchecked {
+            order_pinned.insert(
+                route_id(&r.methods, r.domain.as_deref(), &r.uri),
+                format!(
+                    "rust-route-order: a check of the parameter's value can't decide what PHP matches ({why}), so the {target} app answers the route with 501"
+                ),
+            );
+        }
+    }
     for (i, a) in ordered.iter().enumerate() {
         for (j, b) in ordered.iter().enumerate().skip(i + 1) {
-            if !route_order::order_disagrees(&facts[i].shape, &facts[j].shape) {
-                continue;
-            }
-            let Err(cause) = route_order::order_resolution(&facts[i], &facts[j]) else {
+            let taken = route_order::taken(
+                &facts[i],
+                facts[..j]
+                    .iter()
+                    .enumerate()
+                    .filter(|(k, _)| *k != i)
+                    .map(|(_, f)| f),
+            );
+            let Some(how) = route_order::order_differs(&facts[i], &facts[j], &taken) else {
                 continue;
             };
-            let why = format!(
-                "rust-route-order: PHP tries `{}` before `{}`, but the {target} app's router prefers the later route's more specific segment, and a dispatcher can't keep PHP's order there ({cause}), so the generated app answers both with 501",
-                a.label(),
-                b.label(),
-            );
-            for r in [a, b] {
+            let resolved = match how {
+                LaterFirst => route_order::order_resolution(&facts[i], &facts[j]),
+                PassedOver => route_order::pass_resolution(&facts[i], &facts[j]),
+            };
+            let Err(cause) = resolved else {
+                continue;
+            };
+            let (why, pinned) = match how {
+                LaterFirst => (
+                    format!(
+                        "rust-route-order: PHP tries `{}` before `{}`, but the {target} app's router prefers the later route's more specific segment, and a dispatcher can't keep PHP's order there ({cause}), so the generated app answers both with 501",
+                        a.label(),
+                        b.label(),
+                    ),
+                    vec![a, b],
+                ),
+                PassedOver => (
+                    format!(
+                        "rust-route-order: PHP passes over `{}` to `{}` on a path both match (another method, or a constraint that fails), but the {target} app's router takes the first, and a dispatcher can't run the second there ({cause}), so the generated app answers the second with 501",
+                        a.label(),
+                        b.label(),
+                    ),
+                    vec![b],
+                ),
+            };
+            for r in pinned {
                 order_pinned
                     .entry(route_id(&r.methods, r.domain.as_deref(), &r.uri))
                     .or_insert_with(|| why.clone());
@@ -1338,10 +1471,18 @@ mod tests {
             // Two routes with one label (the domain's dashboard and the plain one) can't be told
             // apart in the report: both stay PHP's.
             let label_shared = routes.iter().filter(|o| o.label() == facts.label()).count() > 1;
+            // PHP passes over `POST things` to the fallback for a GET of `/things` (and over
+            // `codes/{code}` and `slugs/{slug}` where their constraints fail), and a dispatcher
+            // can't run a wildcard route on another pattern: the fallback stays PHP's.
+            let order_pinned = r.id == "GET|HEAD {fallbackPlaceholder}";
             assert_eq!(r.approx, approx, "{}", r.id);
             assert_eq!(
                 r.owner,
-                if approx || label_shared { PHP } else { "rust" },
+                if approx || label_shared || order_pinned {
+                    PHP
+                } else {
+                    "rust"
+                },
                 "{}",
                 r.id
             );
@@ -1753,5 +1894,84 @@ mod tests {
         assert_eq!(sanitize_requirement("^[0-9]+$"), "[0-9]+");
         assert_eq!(sanitize_requirement("\\A[0-9]+\\z"), "[0-9]+");
         assert_eq!(sanitize_requirement("a\\$"), "a\\");
+    }
+
+    /// A parameter's constraint as the Laravel Go target checks it: the whitelist, `\d` as any
+    /// Unicode decimal digit (PHP's `u` flag), `.` taking a newline (Symfony's `s` flag); anything
+    /// else is refused, never approximated.
+    #[test]
+    fn parameter_checks_are_the_whitelist() {
+        assert_eq!(parameter_check("\\d+").unwrap(), "(?s)^(?:\\p{Nd}+)$");
+        assert_eq!(parameter_check("^[0-9]+$").unwrap(), "(?s)^(?:[0-9]+)$");
+        assert_eq!(parameter_check(".*").unwrap(), "(?s)^(?:.*)$");
+        let check = regex::Regex::new(&parameter_check("\\d+").unwrap()).unwrap();
+        assert!(check.is_match("\u{663}") && !check.is_match("\u{e9}"));
+        assert!(
+            regex::Regex::new(&parameter_check(".*").unwrap())
+                .unwrap()
+                .is_match("a\nb")
+        );
+        for refused in [
+            "\\w+",
+            "(?=[a-z])[a-z0-9-]+",
+            "[[:alpha:]]+",
+            "a++",
+            "(a)\\1",
+            "\\s",
+            "^\\d+$|^new$",
+            "a$|b",
+        ] {
+            assert!(parameter_check(refused).is_err(), "{refused}");
+        }
+        // The Laravel Rust check carries the sanitized constraint: not sanitized a second time.
+        assert_eq!(parameter_check("a\\$$").unwrap(), "(?s)^(?:a\\$)$");
+        assert_eq!(value_check("a\\$").unwrap(), "(?s)^(?:a\\$)$");
+        assert!(value_check("\\d+$|^new").is_err());
+    }
+
+    /// What a check of a parameter's value alone can decide: the constraint as Symfony sanitizes
+    /// it, with no assertion left that PHP's compiled route regex reads against the whole path (or
+    /// the text around the value), no trailing backslash and not empty.
+    #[test]
+    fn per_value_constraints_keep_only_what_the_value_decides() {
+        for (constraint, sanitized) in [
+            ("^[0-9]+$", "[0-9]+"),
+            ("\\A[0-9]+\\z", "[0-9]+"),
+            ("[a-z]+$", "[a-z]+"),
+            ("[$^]+", "[$^]+"),
+            ("[^$]+", "[^$]+"),
+            ("[]$]+", "[]$]+"),
+            ("a\\$b", "a\\$b"),
+            ("a\\$$", "a\\$"),
+            ("a\\\\$", "a\\\\"),
+            ("\\^a", "\\^a"),
+        ] {
+            assert_eq!(
+                per_value_constraint(constraint).as_deref(),
+                Ok(sanitized),
+                "{constraint}"
+            );
+        }
+        for refused in [
+            "^\\d+$|^new$",
+            "a$|b",
+            "(^a)|b",
+            "^^a",
+            "a$$",
+            "^\\Aa",
+            "a\\z$",
+            "a\\Z",
+            "\\Ga",
+            "\\ba",
+            "a\\B",
+            "\\<a",
+            "^",
+            "$",
+            "^$",
+            "a\\$",
+            "a\\\\\\$",
+        ] {
+            assert!(per_value_constraint(refused).is_err(), "{refused}");
+        }
     }
 }

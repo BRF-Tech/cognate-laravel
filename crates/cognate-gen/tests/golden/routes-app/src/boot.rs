@@ -198,7 +198,7 @@ async fn the_router_answers_as_php(app: laravel::Application) {
 
 /// php/tests/fixtures/route-methods.json's routes this app answers 501 (not translated here):
 /// the routes the Rust target can't answer in PHP's order (the report says why).
-const ROUTE_METHODS_NOT_HERE: &[&str] = &[];
+const ROUTE_METHODS_NOT_HERE: &[&str] = &["GET|HEAD route-methods/anchors/{anchor}", "GET|HEAD route-methods/anchors/{word}"];
 
 /// A case of php/tests/fixtures/route-methods.json: (method, path, status, `Allow` (`""`: none),
 /// `Content-Type`, `Cache-Control`, the PHP route that answered (`""`: none), the body).

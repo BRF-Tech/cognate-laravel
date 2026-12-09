@@ -366,6 +366,8 @@ fn output_is_deterministic() {
 
 /// A second target renders the same analysis (`analyze`, then `render`): the decisions, the report
 /// and the review list don't depend on the target, and the report names the target that rendered.
+/// `generate` adds the Laravel Rust target's own route-order notes (the routes it answers 501 for
+/// PHP's order) after rendering: the default target is compared as it renders, before those.
 #[test]
 fn another_target_renders_the_same_analysis() {
     struct RouteList;
@@ -398,7 +400,11 @@ fn another_target_renders_the_same_analysis() {
             cognate_gen::analyze(&options, facts, db).expect("analyze"),
             &RouteList,
         );
-        let theirs = cognate_gen::generate(&options).expect("generate");
+        let (facts, db) = cognate_gen::load(&options).expect("load");
+        let theirs = cognate_gen::render(
+            cognate_gen::analyze(&options, facts, db).expect("analyze"),
+            &cognate_gen::target::default_target(),
+        );
         assert_eq!(ours.report.target.id, "route-list", "{fixture}");
         let mut report = serde_json::to_value(&ours.report).unwrap();
         let mut expected = serde_json::to_value(&theirs.report).unwrap();

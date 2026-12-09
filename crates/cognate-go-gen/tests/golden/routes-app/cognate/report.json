@@ -23,8 +23,8 @@
   "summary": {
     "units": 49,
     "by_status": {
-      "generated": 40,
-      "partial": 9
+      "generated": 45,
+      "partial": 4
     },
     "by_kind": {
       "error_pages": {
@@ -40,8 +40,8 @@
         "generated": 1
       },
       "route": {
-        "generated": 15,
-        "partial": 8
+        "generated": 20,
+        "partial": 3
       }
     }
   },
@@ -85,7 +85,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/anchors/{anchor}",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; the Laravel Go target answers a dispatcher's route as PHP does only when it can check the route's constraints itself, and here: 2 PHP routes share its Laravel Rust pattern, and the Laravel Go target answers a dispatcher of one route only; the path answers 501 for every method"
+        }
+      ],
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/AnchorController.php:7",
       "details": {
@@ -98,7 +105,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/anchors/{word}",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a route dispatcher",
+          "evidence": "PHP routes Laravel Go's router can't register as they are; the Laravel Go target answers a dispatcher's route as PHP does only when it can check the route's constraints itself, and here: 2 PHP routes share its Laravel Rust pattern, and the Laravel Go target answers a dispatcher of one route only; the path answers 501 for every method"
+        }
+      ],
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/AnchorController.php:12",
       "details": {
@@ -110,14 +124,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/hooks/{hook}/tie",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/HookController.php:7",
       "details": {
@@ -130,14 +137,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/hooks/{hook}/{knot}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/HookController.php:12",
       "details": {
@@ -210,14 +210,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/notes/{note}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/NoteController.php:7",
       "details": {
@@ -230,14 +223,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/pins/{pin}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/PinController.php:7",
       "details": {
@@ -255,7 +241,7 @@
         {
           "class": "not_yet",
           "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
+          "evidence": "PHP routes Laravel Go's router can't register as they are; the Laravel Go target answers a dispatcher's route as PHP does only when it can check the route's constraints itself, and here: a parameter that shares its path segment with text or another parameter; the path answers 501 for every method"
         }
       ],
       "file": "routes/plain.go",
@@ -282,14 +268,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/reels/{reel}/wind",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/ReelController.php:7",
       "details": {
@@ -314,14 +293,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/spools/{spool}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/SpoolController.php:12",
       "details": {
@@ -334,14 +306,7 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/tags/{tag}",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go-0.2: a route dispatcher",
-          "evidence": "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)"
-        }
-      ],
+      "status": "generated",
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/TagController.php:7",
       "details": {
@@ -723,7 +688,7 @@
     {
       "class": "not_yet",
       "construct": "laravel-go-0.2: a route dispatcher",
-      "count": 8,
+      "count": 3,
       "first": null
     },
     {

@@ -162,16 +162,21 @@ and a parameter before a wildcard, whatever the order. When a route registered e
 parameter (or a wildcard, or an optional parameter) where a later route has a more specific
 segment, and the rest of the two can still match one path, the generated Rust app gives the paths
 both match a dispatcher that tries the two in PHP's order (docs/generate.md, "PHP's order across
-patterns"), and both routes move like any other. Where a dispatcher can't express the pair
-(different middleware; an optional parameter, a wildcard, a constraint Rust can't read or text
-after a parameter in either route; a domain against none or another; parameters at one position
-with different text before them), the generated app answers both routes with 501, and the table
-keeps both on PHP (`rust-route-order`, with the reason); a placement can't move them. The
+patterns"), and both routes move like any other. So it does where PHP passes over an earlier
+route to a later one on a path both match, because the earlier one doesn't take the request's
+method (nor does a route before it on the same segments) or one of its constraints fails there,
+and matchit would stop at the earlier route's pattern (docs/generate.md, "PHP passing over a
+route"). Where a dispatcher can't express the pair (different middleware; an optional parameter,
+a wildcard, a constraint Rust can't read or text after a parameter; a domain against none or
+another; parameters at one position with different text before them), the generated app answers
+with 501 both routes, or, where PHP passes over the earlier route, the later one, and the table
+keeps those on PHP (`rust-route-order`, with the reason); a placement can't move them. The
 generator and the table compiler decide by one rule (`route_order.rs`). The check fails closed: a
-parameter is taken to match any literal, a constraint the regex engine can't read covers the rest
-of the path, methods aren't compared, and a route without a domain overlaps every domain. The
-table compiler writes tables for a generated Rust app only; a generated Go app keeps PHP's order
-with its own routing.
+parameter is taken to match any literal, a constraint the regex engine can't read (or one with an
+anchor left once Symfony sanitizes it, docs/generate.md) covers the rest of the path, and a route
+without a domain overlaps every domain; methods count only for whether
+PHP passes over a route. The table compiler writes tables for a generated Rust app only; a
+generated Go app keeps PHP's order with its own routing.
 
 Each route's regex is built the way Symfony's `RouteCompiler` builds it (Laravel compiles every
 route with it): a parameter's regex is its `where()` constraint, or by default "anything but `/`
@@ -295,8 +300,10 @@ UTF-8 that is `%`, below 0x20 or above 0x7e becomes `%XX`; `tools/vectors` has e
   never reaches an app; a forged header from someone who reaches the app another way only earns
   that sender a `409`; and behind the connector a missing header is refused, not skipped.
 - **The Laravel Go target** runs the same check (`php/cognate.go`, with `TRUSTED_PROXIES` as its
-  switch and its trusted proxies). Its dispatchers aren't generated yet (they answer `501`), so a
-  request named for one of their PHP routes is a mismatch.
+  switch and its trusted proxies). A route the generator gave a dispatcher for its constraints
+  alone (one PHP route, each parameter a whole segment, each constraint one the generator writes
+  as RE2, with no anchor left once Symfony sanitizes it) is that route, checked by `php.Match`; any other dispatcher's route answers `501` and
+  names no PHP route, so a request named for one of its PHP routes is a mismatch.
 
 Answers stream back with every `Set-Cookie`. The connector strips signatures and directives
 before the browser sees an answer. Bodies stream; the connector buffers a body only when it may

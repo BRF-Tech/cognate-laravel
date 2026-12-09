@@ -23,8 +23,8 @@
   "summary": {
     "units": 49,
     "by_status": {
-      "generated": 48,
-      "partial": 1
+      "generated": 46,
+      "partial": 3
     },
     "by_kind": {
       "error_pages": {
@@ -40,7 +40,8 @@
         "generated": 1
       },
       "route": {
-        "generated": 23
+        "generated": 21,
+        "partial": 2
       }
     }
   },
@@ -84,7 +85,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/anchors/{anchor}",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "no_equivalent",
+          "construct": "a route PHP orders differently from Laravel Rust's router",
+          "evidence": "a check of the parameter's value can't decide what PHP matches: the `where('anchor', '^\\d+$|^new$')` constraint: the anchor `$` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value"
+        }
+      ],
       "file": "src/routes/plain.rs",
       "source": "app/Http/Controllers/AnchorController.php:7",
       "details": {
@@ -97,7 +105,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD route-methods/anchors/{word}",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "no_equivalent",
+          "construct": "a route PHP orders differently from Laravel Rust's router",
+          "evidence": "PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment"
+        }
+      ],
       "file": "src/routes/plain.rs",
       "source": "app/Http/Controllers/AnchorController.php:12",
       "details": {
@@ -662,7 +677,47 @@
     }
   ],
   "needs_decision": [],
+  "review": [
+    {
+      "unit": "route:GET|HEAD route-methods/anchors/{anchor}",
+      "kind": "route-order",
+      "question": "Which handler answers the paths this route shares with the route PHP orders differently?",
+      "found": [
+        "a check of the parameter's value can't decide what PHP matches: the `where('anchor', '^\\d+$|^new$')` constraint: the anchor `$` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value"
+      ],
+      "why": "the generated app answers this route with 501 (not translated here): it can't keep PHP's order for the pair, and either handler could be the wrong one",
+      "proposed": null,
+      "options": [
+        "serve the route from PHP: the connector keeps both routes of the pair there"
+      ],
+      "owner_fix": [
+        "register the more specific route first, or give both routes the same middleware and domain, and no optional parameter, wildcard or text after a parameter"
+      ]
+    },
+    {
+      "unit": "route:GET|HEAD route-methods/anchors/{word}",
+      "kind": "route-order",
+      "question": "Which handler answers the paths this route shares with the route PHP orders differently?",
+      "found": [
+        "PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment"
+      ],
+      "why": "the generated app answers this route with 501 (not translated here): it can't keep PHP's order for the pair, and either handler could be the wrong one",
+      "proposed": null,
+      "options": [
+        "serve the route from PHP: the connector keeps both routes of the pair there"
+      ],
+      "owner_fix": [
+        "register the more specific route first, or give both routes the same middleware and domain, and no optional parameter, wildcard or text after a parameter"
+      ]
+    }
+  ],
   "gaps": [
+    {
+      "class": "no_equivalent",
+      "construct": "a route PHP orders differently from Laravel Rust's router",
+      "count": 2,
+      "first": null
+    },
     {
       "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",

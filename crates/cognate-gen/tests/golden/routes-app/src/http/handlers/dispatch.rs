@@ -22,48 +22,65 @@ fn segment<'a>(segments: &'a HashMap<String, String>, name: &str) -> &'a str {
 
 /// The PHP route `dispatch_route_methods_anchors_anchor` answers a request with (`GET|HEAD route-methods/anchors/{anchor}`, then `GET|HEAD route-methods/anchors/{word}`), or none.
 pub fn select_dispatch_route_methods_anchors_anchor(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_ANCHOR: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)^(?P<anchor>^\d+$|^new$)$").expect("cognate compiled this regex"));
-    if S1_ANCHOR.is_match(&segment("anchor")) {
+        LazyLock::new(|| Regex::new(r"(?s)^(?P<anchor>.*)$").expect("cognate compiled this regex"));
+    if matches!(method, "GET" | "HEAD")
+        && S1_ANCHOR.is_match(&segment("anchor")) {
         return Some("GET|HEAD route-methods/anchors/{anchor}");
     }
-    Some("GET|HEAD route-methods/anchors/{word}")
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD route-methods/anchors/{word}");
+    }
+    None
 }
 
 /// `/route-methods/anchors/{anchor}`: `GET|HEAD route-methods/anchors/{anchor}`, then `GET|HEAD route-methods/anchors/{word}`.
-pub async fn dispatch_route_methods_anchors_anchor(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_anchors_anchor("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_anchors_anchor(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_anchors_anchor(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_ANCHOR: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)^(?P<anchor>^\d+$|^new$)$").expect("cognate compiled this regex"));
+        LazyLock::new(|| Regex::new(r"(?s)^(?P<anchor>.*)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/anchors/{anchor}
     if chosen == Some("GET|HEAD route-methods/anchors/{anchor}")
-        && let Some(c1_anchor) = C1_ANCHOR.captures(segment(&segments, "anchor")) {
-        let p1 = c1_anchor.name("anchor").map_or("", |m| m.as_str()).to_owned();
-        return super::anchor_controller::show(Params(p1)).await;
+        && C1_ANCHOR.is_match(segment(&segments, "anchor")) {
+        // cognate: not translated here: a check of the parameter's value can't decide what PHP matches: the `where('anchor', '^\d+$|^new$')` constraint: the anchor `$` left once Symfony strips the outer ones, which PHP's compiled route regex reads against the whole path, not the value
+        return Err(laravel::abort(501));
     }
     // GET|HEAD route-methods/anchors/{word}
     if chosen == Some("GET|HEAD route-methods/anchors/{word}") {
-        let p1 = segment(&segments, "anchor").to_owned();
-        return super::anchor_controller::word(Params(p1)).await;
+        // cognate: not translated here: PHP tries `GET|HEAD route-methods/anchors/{anchor}` before `GET|HEAD route-methods/anchors/{word}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: one has an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in a segment
+        return Err(laravel::abort(501));
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_ANCHOR.is_match(segment(&segments, "anchor")) {
+        allow[0] = true; allow[1] = true;
+    }
+    allow[0] = true; allow[1] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
     }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_hooks_hook_tie` answers a request with (`GET|HEAD route-methods/hooks/{hook}/tie`), or none.
 pub fn select_dispatch_route_methods_hooks_hook_tie(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_HOOK: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<hook>[0-9]+)$").expect("cognate compiled this regex"));
-    if S1_HOOK.is_match(&segment("hook")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_HOOK.is_match(&segment("hook")) {
         return Some("GET|HEAD route-methods/hooks/{hook}/tie");
     }
     None
 }
 
 /// `/route-methods/hooks/{hook}/tie`: `GET|HEAD route-methods/hooks/{hook}/tie`.
-pub async fn dispatch_route_methods_hooks_hook_tie(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_hooks_hook_tie("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_hooks_hook_tie(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_hooks_hook_tie(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_HOOK: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<hook>[0-9]+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/hooks/{hook}/tie
@@ -72,23 +89,36 @@ pub async fn dispatch_route_methods_hooks_hook_tie(Params(segments): Params<Hash
         let p1 = c1_hook.name("hook").map_or("", |m| m.as_str()).to_owned();
         return super::hook_controller::tie(Params(p1)).await;
     }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_HOOK.is_match(segment(&segments, "hook")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_hooks_hook_knot` answers a request with (`GET|HEAD route-methods/hooks/{hook}/{knot}`), or none.
 pub fn select_dispatch_route_methods_hooks_hook_knot(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_KNOT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<knot>[0-9]+)$").expect("cognate compiled this regex"));
-    if S1_KNOT.is_match(&segment("knot")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_KNOT.is_match(&segment("knot")) {
         return Some("GET|HEAD route-methods/hooks/{hook}/{knot}");
     }
     None
 }
 
 /// `/route-methods/hooks/{hook}/{knot}`: `GET|HEAD route-methods/hooks/{hook}/{knot}`.
-pub async fn dispatch_route_methods_hooks_hook_knot(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_hooks_hook_knot("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_hooks_hook_knot(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_hooks_hook_knot(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_KNOT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<knot>[0-9]+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/hooks/{hook}/{knot}
@@ -98,23 +128,94 @@ pub async fn dispatch_route_methods_hooks_hook_knot(Params(segments): Params<Has
         let p2 = c1_knot.name("knot").map_or("", |m| m.as_str()).to_owned();
         return super::hook_controller::knot(Params((p1, p2))).await;
     }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_KNOT.is_match(segment(&segments, "knot")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_route_methods_kites_create` answers a request with (`PUT|PATCH route-methods/kites/{kite}`, then `DELETE route-methods/kites/{kite}`), or none.
+pub fn select_dispatch_route_methods_kites_create(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "PATCH" | "PUT") {
+        return Some("PUT|PATCH route-methods/kites/{kite}");
+    }
+    if matches!(method, "DELETE") {
+        return Some("DELETE route-methods/kites/{kite}");
+    }
+    None
+}
+
+/// `/route-methods/kites/create`: `PUT|PATCH route-methods/kites/{kite}`, then `DELETE route-methods/kites/{kite}`.
+pub async fn dispatch_route_methods_kites_create(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_kites_create(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // PUT|PATCH route-methods/kites/{kite}
+    if chosen == Some("PUT|PATCH route-methods/kites/{kite}") {
+        let p1 = "create".to_owned();
+        return super::kite_controller::update(Params(p1)).await;
+    }
+    // DELETE route-methods/kites/{kite}
+    if chosen == Some("DELETE route-methods/kites/{kite}") {
+        let p1 = "create".to_owned();
+        return super::kite_controller::destroy(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[3] = true; allow[4] = true;
+    allow[5] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_route_methods_maps_new` answers a request with (`GET|HEAD route-methods/maps/{map?}`), or none.
+pub fn select_dispatch_route_methods_maps_new(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("GET|HEAD route-methods/maps/{map?}")
+}
+
+/// `/route-methods/maps/new`: `GET|HEAD route-methods/maps/{map?}`.
+pub async fn dispatch_route_methods_maps_new() -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_maps_new("", &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD route-methods/maps/{map?}
+    if chosen == Some("GET|HEAD route-methods/maps/{map?}") {
+        let p1 = "new".to_owned();
+        return super::map_controller::show(Params(p1)).await;
+    }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_notes_note` answers a request with (`GET|HEAD route-methods/notes/{note}`), or none.
 pub fn select_dispatch_route_methods_notes_note(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_NOTE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<note>.*)$").expect("cognate compiled this regex"));
-    if S1_NOTE.is_match(&segment("note")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_NOTE.is_match(&segment("note")) {
         return Some("GET|HEAD route-methods/notes/{note}");
     }
     None
 }
 
 /// `/route-methods/notes/{*note}`: `GET|HEAD route-methods/notes/{note}`.
-pub async fn dispatch_route_methods_notes_note(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_notes_note("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_notes_note(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_notes_note(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_NOTE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<note>.*)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/notes/{note}
@@ -123,23 +224,36 @@ pub async fn dispatch_route_methods_notes_note(Params(segments): Params<HashMap<
         let p1 = c1_note.name("note").map_or("", |m| m.as_str()).to_owned();
         return super::note_controller::show(Params(p1)).await;
     }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_NOTE.is_match(segment(&segments, "note")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_pins_pin` answers a request with (`GET|HEAD route-methods/pins/{pin}`), or none.
 pub fn select_dispatch_route_methods_pins_pin(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_PIN: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<pin>[0-9]+)$").expect("cognate compiled this regex"));
-    if S1_PIN.is_match(&segment("pin")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_PIN.is_match(&segment("pin")) {
         return Some("GET|HEAD route-methods/pins/{pin}");
     }
     None
 }
 
 /// `/route-methods/pins/{pin}`: `GET|HEAD route-methods/pins/{pin}`.
-pub async fn dispatch_route_methods_pins_pin(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_pins_pin("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_pins_pin(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_pins_pin(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_PIN: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<pin>[0-9]+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/pins/{pin}
@@ -148,25 +262,38 @@ pub async fn dispatch_route_methods_pins_pin(Params(segments): Params<HashMap<St
         let p1 = c1_pin.name("pin").map_or("", |m| m.as_str()).to_owned();
         return super::pin_controller::show(Params(p1)).await;
     }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_PIN.is_match(segment(&segments, "pin")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_plies_ply` answers a request with (`GET|HEAD route-methods/plies/{ply}-{fold}`), or none.
 pub fn select_dispatch_route_methods_plies_ply(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_PLY: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)^(?P<ply>[a-z]+$)\-(?P<fold>[^/]+)$").expect("cognate compiled this regex"));
-    if S1_PLY.is_match(&segment("ply")) {
+        LazyLock::new(|| Regex::new(r"(?s)^(?P<ply>[a-z]+)\-(?P<fold>[^/]+)$").expect("cognate compiled this regex"));
+    if matches!(method, "GET" | "HEAD")
+        && S1_PLY.is_match(&segment("ply")) {
         return Some("GET|HEAD route-methods/plies/{ply}-{fold}");
     }
     None
 }
 
 /// `/route-methods/plies/{ply}`: `GET|HEAD route-methods/plies/{ply}-{fold}`.
-pub async fn dispatch_route_methods_plies_ply(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_plies_ply("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_plies_ply(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_plies_ply(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_PLY: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?s)^(?P<ply>[a-z]+$)\-(?P<fold>[^/]+)$").expect("cognate compiled this regex"));
+        LazyLock::new(|| Regex::new(r"(?s)^(?P<ply>[a-z]+)\-(?P<fold>[^/]+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/plies/{ply}-{fold}
     if chosen == Some("GET|HEAD route-methods/plies/{ply}-{fold}")
         && let Some(c1_ply) = C1_PLY.captures(segment(&segments, "ply")) {
@@ -174,23 +301,57 @@ pub async fn dispatch_route_methods_plies_ply(Params(segments): Params<HashMap<S
         let p2 = c1_ply.name("fold").map_or("", |m| m.as_str()).to_owned();
         return super::ply_controller::show(Params((p1, p2))).await;
     }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_PLY.is_match(segment(&segments, "ply")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
     Err(crate::route_check::not_found())
 }
 
-/// The PHP route `dispatch_route_methods_reels_reel_wind` answers a request with (`GET|HEAD route-methods/reels/{reel}/wind`), or none.
-pub fn select_dispatch_route_methods_reels_reel_wind(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+/// The PHP route `dispatch_route_methods_quills_new` answers a request with (`GET|HEAD route-methods/quills/{quill}`), or none.
+pub fn select_dispatch_route_methods_quills_new(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     let _ = method;
+    let _ = segment;
+    Some("GET|HEAD route-methods/quills/{quill}")
+}
+
+/// `/route-methods/quills/new`: `GET|HEAD route-methods/quills/{quill}`.
+pub async fn dispatch_route_methods_quills_new() -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_quills_new("", &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD route-methods/quills/{quill}
+    if chosen == Some("GET|HEAD route-methods/quills/{quill}") {
+        let p1 = "new".to_owned();
+        return super::quill_controller::show(Params(p1)).await;
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_route_methods_reels_reel_wind` answers a request with (`GET|HEAD route-methods/reels/{reel}/wind`, then `GET|HEAD route-methods/reels/{reel}/{step}`), or none.
+pub fn select_dispatch_route_methods_reels_reel_wind(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     static S1_REEL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<reel>[0-9]+)$").expect("cognate compiled this regex"));
-    if S1_REEL.is_match(&segment("reel")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_REEL.is_match(&segment("reel")) {
         return Some("GET|HEAD route-methods/reels/{reel}/wind");
+    }
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD route-methods/reels/{reel}/{step}");
     }
     None
 }
 
-/// `/route-methods/reels/{reel}/wind`: `GET|HEAD route-methods/reels/{reel}/wind`.
-pub async fn dispatch_route_methods_reels_reel_wind(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_reels_reel_wind("", &|name: &str| segment(&segments, name).to_owned());
+/// `/route-methods/reels/{reel}/wind`: `GET|HEAD route-methods/reels/{reel}/wind`, then `GET|HEAD route-methods/reels/{reel}/{step}`.
+pub async fn dispatch_route_methods_reels_reel_wind(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_reels_reel_wind(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_REEL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<reel>[0-9]+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/reels/{reel}/wind
@@ -199,23 +360,43 @@ pub async fn dispatch_route_methods_reels_reel_wind(Params(segments): Params<Has
         let p1 = c1_reel.name("reel").map_or("", |m| m.as_str()).to_owned();
         return super::reel_controller::wind(Params(p1)).await;
     }
+    // GET|HEAD route-methods/reels/{reel}/{step}
+    if chosen == Some("GET|HEAD route-methods/reels/{reel}/{step}") {
+        let p1 = segment(&segments, "reel").to_owned();
+        let p2 = "wind".to_owned();
+        return super::reel_controller::step(Params((p1, p2))).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_REEL.is_match(segment(&segments, "reel")) {
+        allow[0] = true; allow[1] = true;
+    }
+    allow[0] = true; allow[1] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_spools_spool` answers a request with (`GET|HEAD route-methods/spools/{spool}`), or none.
 pub fn select_dispatch_route_methods_spools_spool(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_SPOOL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<spool>[0-9]+)$").expect("cognate compiled this regex"));
-    if S1_SPOOL.is_match(&segment("spool")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_SPOOL.is_match(&segment("spool")) {
         return Some("GET|HEAD route-methods/spools/{spool}");
     }
     None
 }
 
 /// `/route-methods/spools/{spool}`: `GET|HEAD route-methods/spools/{spool}`.
-pub async fn dispatch_route_methods_spools_spool(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_spools_spool("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_spools_spool(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_spools_spool(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_SPOOL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<spool>[0-9]+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/spools/{spool}
@@ -224,23 +405,36 @@ pub async fn dispatch_route_methods_spools_spool(Params(segments): Params<HashMa
         let p1 = c1_spool.name("spool").map_or("", |m| m.as_str()).to_owned();
         return super::spool_controller::show(Params(p1)).await;
     }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_SPOOL.is_match(segment(&segments, "spool")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
     Err(crate::route_check::not_found())
 }
 
 /// The PHP route `dispatch_route_methods_tags_tag` answers a request with (`GET|HEAD route-methods/tags/{tag}`), or none.
 pub fn select_dispatch_route_methods_tags_tag(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    let _ = method;
     static S1_TAG: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<tag>\d+)$").expect("cognate compiled this regex"));
-    if S1_TAG.is_match(&segment("tag")) {
+    if matches!(method, "GET" | "HEAD")
+        && S1_TAG.is_match(&segment("tag")) {
         return Some("GET|HEAD route-methods/tags/{tag}");
     }
     None
 }
 
 /// `/route-methods/tags/{tag}`: `GET|HEAD route-methods/tags/{tag}`.
-pub async fn dispatch_route_methods_tags_tag(Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
-    let chosen = select_dispatch_route_methods_tags_tag("", &|name: &str| segment(&segments, name).to_owned());
+pub async fn dispatch_route_methods_tags_tag(method: laravel::http::Method, Params(segments): Params<HashMap<String, String>>) -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_tags_tag(method.as_str(), &|name: &str| segment(&segments, name).to_owned());
     static C1_TAG: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?s)^(?P<tag>\d+)$").expect("cognate compiled this regex"));
     // GET|HEAD route-methods/tags/{tag}
@@ -248,6 +442,19 @@ pub async fn dispatch_route_methods_tags_tag(Params(segments): Params<HashMap<St
         && let Some(c1_tag) = C1_TAG.captures(segment(&segments, "tag")) {
         let p1 = c1_tag.name("tag").map_or("", |m| m.as_str()).to_owned();
         return super::tag_controller::show(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    if C1_TAG.is_match(segment(&segments, "tag")) {
+        allow[0] = true; allow[1] = true;
+    }
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
     }
     Err(crate::route_check::not_found())
 }

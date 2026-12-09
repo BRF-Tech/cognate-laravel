@@ -20,6 +20,406 @@ fn segment<'a>(segments: &'a HashMap<String, String>, name: &str) -> &'a str {
     segments.get(name).map_or("", String::as_str)
 }
 
+/// The PHP route `dispatch_glazes_batches_rebatch` answers a request with (`GET|HEAD api/glazes/batches/{case}`, then `POST api/glazes/{code}/rebatch`), or none.
+pub fn select_dispatch_glazes_batches_rebatch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/batches/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/rebatch");
+    }
+    None
+}
+
+/// `/glazes/batches/rebatch`: `GET|HEAD api/glazes/batches/{case}`, then `POST api/glazes/{code}/rebatch`.
+pub async fn dispatch_glazes_batches_rebatch(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_batches_rebatch(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/batches/{case}
+    if chosen == Some("GET|HEAD api/glazes/batches/{case}") {
+        let p1 = "rebatch".to_owned();
+        return super::glaze_controller::batches(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/rebatch
+    if chosen == Some("POST api/glazes/{code}/rebatch") {
+        let p1 = "batches".to_owned();
+        return super::glaze_controller::rebatch(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_batches_refire` answers a request with (`GET|HEAD api/glazes/batches/{case}`, then `POST api/glazes/{code}/refire`), or none.
+pub fn select_dispatch_glazes_batches_refire(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/batches/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/refire");
+    }
+    None
+}
+
+/// `/glazes/batches/refire`: `GET|HEAD api/glazes/batches/{case}`, then `POST api/glazes/{code}/refire`.
+pub async fn dispatch_glazes_batches_refire(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_batches_refire(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/batches/{case}
+    if chosen == Some("GET|HEAD api/glazes/batches/{case}") {
+        let p1 = "refire".to_owned();
+        return super::glaze_controller::batches(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/refire
+    if chosen == Some("POST api/glazes/{code}/refire") {
+        let p1 = "batches".to_owned();
+        return super::glaze_controller::refire(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_by_batch_rebatch` answers a request with (`GET|HEAD api/glazes/by-batch/{case}`, then `POST api/glazes/{code}/rebatch`), or none.
+pub fn select_dispatch_glazes_by_batch_rebatch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/by-batch/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/rebatch");
+    }
+    None
+}
+
+/// `/glazes/by-batch/rebatch`: `GET|HEAD api/glazes/by-batch/{case}`, then `POST api/glazes/{code}/rebatch`.
+pub async fn dispatch_glazes_by_batch_rebatch(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_by_batch_rebatch(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/by-batch/{case}
+    if chosen == Some("GET|HEAD api/glazes/by-batch/{case}") {
+        let p1 = "rebatch".to_owned();
+        return super::glaze_controller::by_batch(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/rebatch
+    if chosen == Some("POST api/glazes/{code}/rebatch") {
+        let p1 = "by-batch".to_owned();
+        return super::glaze_controller::rebatch(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_by_batch_refire` answers a request with (`GET|HEAD api/glazes/by-batch/{case}`, then `POST api/glazes/{code}/refire`), or none.
+pub fn select_dispatch_glazes_by_batch_refire(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/by-batch/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/refire");
+    }
+    None
+}
+
+/// `/glazes/by-batch/refire`: `GET|HEAD api/glazes/by-batch/{case}`, then `POST api/glazes/{code}/refire`.
+pub async fn dispatch_glazes_by_batch_refire(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_by_batch_refire(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/by-batch/{case}
+    if chosen == Some("GET|HEAD api/glazes/by-batch/{case}") {
+        let p1 = "refire".to_owned();
+        return super::glaze_controller::by_batch(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/refire
+    if chosen == Some("POST api/glazes/{code}/refire") {
+        let p1 = "by-batch".to_owned();
+        return super::glaze_controller::refire(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_by_cone_rebatch` answers a request with (`GET|HEAD api/glazes/by-cone/{case}`, then `POST api/glazes/{code}/rebatch`), or none.
+pub fn select_dispatch_glazes_by_cone_rebatch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/by-cone/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/rebatch");
+    }
+    None
+}
+
+/// `/glazes/by-cone/rebatch`: `GET|HEAD api/glazes/by-cone/{case}`, then `POST api/glazes/{code}/rebatch`.
+pub async fn dispatch_glazes_by_cone_rebatch(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_by_cone_rebatch(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/by-cone/{case}
+    if chosen == Some("GET|HEAD api/glazes/by-cone/{case}") {
+        let p1 = "rebatch".to_owned();
+        return super::glaze_controller::by_cone(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/rebatch
+    if chosen == Some("POST api/glazes/{code}/rebatch") {
+        let p1 = "by-cone".to_owned();
+        return super::glaze_controller::rebatch(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_by_cone_refire` answers a request with (`GET|HEAD api/glazes/by-cone/{case}`, then `POST api/glazes/{code}/refire`), or none.
+pub fn select_dispatch_glazes_by_cone_refire(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/by-cone/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/refire");
+    }
+    None
+}
+
+/// `/glazes/by-cone/refire`: `GET|HEAD api/glazes/by-cone/{case}`, then `POST api/glazes/{code}/refire`.
+pub async fn dispatch_glazes_by_cone_refire(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_by_cone_refire(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/by-cone/{case}
+    if chosen == Some("GET|HEAD api/glazes/by-cone/{case}") {
+        let p1 = "refire".to_owned();
+        return super::glaze_controller::by_cone(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/refire
+    if chosen == Some("POST api/glazes/{code}/refire") {
+        let p1 = "by-cone".to_owned();
+        return super::glaze_controller::refire(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_codes_rebatch` answers a request with (`GET|HEAD api/glazes/codes/{case}`, then `POST api/glazes/{code}/rebatch`), or none.
+pub fn select_dispatch_glazes_codes_rebatch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/codes/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/rebatch");
+    }
+    None
+}
+
+/// `/glazes/codes/rebatch`: `GET|HEAD api/glazes/codes/{case}`, then `POST api/glazes/{code}/rebatch`.
+pub async fn dispatch_glazes_codes_rebatch(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_codes_rebatch(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/codes/{case}
+    if chosen == Some("GET|HEAD api/glazes/codes/{case}") {
+        let p1 = "rebatch".to_owned();
+        return super::glaze_controller::codes(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/rebatch
+    if chosen == Some("POST api/glazes/{code}/rebatch") {
+        let p1 = "codes".to_owned();
+        return super::glaze_controller::rebatch(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_codes_refire` answers a request with (`GET|HEAD api/glazes/codes/{case}`, then `POST api/glazes/{code}/refire`), or none.
+pub fn select_dispatch_glazes_codes_refire(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/codes/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/refire");
+    }
+    None
+}
+
+/// `/glazes/codes/refire`: `GET|HEAD api/glazes/codes/{case}`, then `POST api/glazes/{code}/refire`.
+pub async fn dispatch_glazes_codes_refire(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_codes_refire(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/codes/{case}
+    if chosen == Some("GET|HEAD api/glazes/codes/{case}") {
+        let p1 = "refire".to_owned();
+        return super::glaze_controller::codes(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/refire
+    if chosen == Some("POST api/glazes/{code}/refire") {
+        let p1 = "codes".to_owned();
+        return super::glaze_controller::refire(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_cones_rebatch` answers a request with (`GET|HEAD api/glazes/cones/{case}`, then `POST api/glazes/{code}/rebatch`), or none.
+pub fn select_dispatch_glazes_cones_rebatch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/cones/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/rebatch");
+    }
+    None
+}
+
+/// `/glazes/cones/rebatch`: `GET|HEAD api/glazes/cones/{case}`, then `POST api/glazes/{code}/rebatch`.
+pub async fn dispatch_glazes_cones_rebatch(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_cones_rebatch(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/cones/{case}
+    if chosen == Some("GET|HEAD api/glazes/cones/{case}") {
+        let p1 = "rebatch".to_owned();
+        return super::glaze_controller::cones(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/rebatch
+    if chosen == Some("POST api/glazes/{code}/rebatch") {
+        let p1 = "cones".to_owned();
+        return super::glaze_controller::rebatch(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
+/// The PHP route `dispatch_glazes_cones_refire` answers a request with (`GET|HEAD api/glazes/cones/{case}`, then `POST api/glazes/{code}/refire`), or none.
+pub fn select_dispatch_glazes_cones_refire(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = segment;
+    if matches!(method, "GET" | "HEAD") {
+        return Some("GET|HEAD api/glazes/cones/{case}");
+    }
+    if matches!(method, "POST") {
+        return Some("POST api/glazes/{code}/refire");
+    }
+    None
+}
+
+/// `/glazes/cones/refire`: `GET|HEAD api/glazes/cones/{case}`, then `POST api/glazes/{code}/refire`.
+pub async fn dispatch_glazes_cones_refire(method: laravel::http::Method) -> laravel::Result<Response> {
+    let chosen = select_dispatch_glazes_cones_refire(method.as_str(), &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD api/glazes/cones/{case}
+    if chosen == Some("GET|HEAD api/glazes/cones/{case}") {
+        let p1 = "refire".to_owned();
+        return super::glaze_controller::cones(Params(p1)).await;
+    }
+    // POST api/glazes/{code}/refire
+    if chosen == Some("POST api/glazes/{code}/refire") {
+        let p1 = "cones".to_owned();
+        return super::glaze_controller::refire(Params(p1)).await;
+    }
+    // No candidate takes the method: PHP's 405 when one matches the path.
+    let mut allow = [false; 7];
+    allow[0] = true; allow[1] = true;
+    allow[2] = true;
+    let allowed: Vec<&str> = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        .into_iter()
+        .zip(allow)
+        .filter_map(|(m, on)| on.then_some(m))
+        .collect();
+    if !allowed.is_empty() {
+        return crate::route_check::methods_elsewhere(method.as_str(), &allowed);
+    }
+    Err(crate::route_check::not_found())
+}
+
 /// The PHP route `dispatch_glazes_retire_rebatch` answers a request with (`POST api/glazes/{code}/rebatch`, then `POST api/glazes/retire/{case}`), or none.
 pub fn select_dispatch_glazes_retire_rebatch(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     let _ = method;

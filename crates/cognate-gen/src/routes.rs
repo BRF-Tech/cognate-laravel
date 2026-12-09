@@ -739,9 +739,11 @@ pub fn analyze(
     // Register: one Laravel Rust route per pattern and method. PHP routes that share one, or
     // that need PHP's regex checked, go through a generated dispatcher that tries them in PHP's
     // order and answers 404, as the router does, when none matches.
-    let (registered, dispatchers, gaps, _) = dispatch(pending.clone(), &blockers, false);
+    let (registered, dispatchers, gaps, _) =
+        dispatch(pending.clone(), &blockers, false, &api_prefix);
     // The Laravel Rust target's own registration, in PHP's order across patterns.
-    let (order_registered, order_dispatchers, _, not_here) = dispatch(pending, &blockers, true);
+    let (order_registered, order_dispatchers, _, not_here) =
+        dispatch(pending, &blockers, true, &api_prefix);
     // The routes registered before the analysis (Laravel's health page) come first in both.
     let mut rust_order = ir::RustOrder {
         web: routes.web.clone(),
@@ -1024,11 +1026,13 @@ struct Blocker {
 }
 
 /// Where a dispatcher's candidate comes from: one of the app's routes, or a route it doesn't
-/// register (which answers 501 there).
+/// register (which answers 501 there), which PHP tries before the routes of the pattern or after
+/// them (where PHP passes over them).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
     Route(usize),
     Blocked(usize),
+    BlockedAfter(usize),
 }
 
 type Registered = Vec<(u8, ir::Route)>;
@@ -1055,12 +1059,36 @@ type PathKey = (u8, Option<String>, String);
 /// dispatcher tries `x` and `y` in PHP's order. matchit takes that pattern before `y`'s and `x`'s,
 /// being more specific than both. Where a dispatcher can't express the pair, both routes answer
 /// 501 (not translated here); the last value lists them with the reason.
-fn dispatch(pending: Vec<Pending>, blockers: &[Blocker], in_php_order: bool) -> Dispatched {
-    let (injected, not_here) = if in_php_order {
+fn dispatch(
+    pending: Vec<Pending>,
+    blockers: &[Blocker],
+    in_php_order: bool,
+    api_prefix: &str,
+) -> Dispatched {
+    let (injected, pair_not_here) = if in_php_order {
         order_pairs(&pending, blockers)
     } else {
         (Vec::new(), BTreeMap::new())
     };
+    // A route with a constraint a check of its value can't decide answers 501 on its pattern
+    // (its check takes any value), whatever the order.
+    let mut not_here: BTreeMap<usize, String> = pending
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| {
+            p.facts.unchecked.as_ref().map(|why| {
+                (
+                    i,
+                    format!(
+                        "a check of the parameter's value can't decide what PHP matches: {why}"
+                    ),
+                )
+            })
+        })
+        .collect();
+    for (i, why) in pair_not_here {
+        not_here.entry(i).or_insert(why);
+    }
     let keys_of: Vec<PathKey> = pending
         .iter()
         .map(|p| (p.group, p.route.domain.clone(), path_shape(&p.rust.uri)))
@@ -1249,10 +1277,10 @@ fn dispatch(pending: Vec<Pending>, blockers: &[Blocker], in_php_order: bool) -> 
                     (
                         o.order,
                         *x,
-                        foreign_candidate(
+                        joined_candidate(
                             &o.label,
                             &o.route.methods,
-                            &o.rust,
+                            Some(&o.rust),
                             &module,
                             &function,
                             &uri,
@@ -1260,23 +1288,43 @@ fn dispatch(pending: Vec<Pending>, blockers: &[Blocker], in_php_order: bool) -> 
                         ),
                     )
                 }
-                Source::Blocked(b) => {
+                Source::Blocked(b) | Source::BlockedAfter(b) => {
                     let blocker = &blockers[*b];
-                    let why = format!(
-                        "PHP tries `{}` first on these paths, and the generated app doesn't register it",
-                        blocker.label
-                    );
-                    let candidate = blocker.rust.as_ref().and_then(|rust| {
-                        foreign_candidate(
+                    let why = if matches!(source, Source::Blocked(_)) {
+                        format!(
+                            "PHP tries `{}` first on these paths, and the generated app doesn't register it",
+                            blocker.label
+                        )
+                    } else {
+                        format!(
+                            "PHP passes over the routes before `{}` to it on these paths (another method, or a constraint that fails), and the generated app doesn't register it",
+                            blocker.label
+                        )
+                    };
+                    let candidate = if matches!(source, Source::Blocked(_)) {
+                        blocker.rust.as_ref().and_then(|rust| {
+                            foreign_candidate(
+                                &blocker.label,
+                                &blocker.methods,
+                                rust,
+                                "",
+                                "",
+                                &uri,
+                                Some(why),
+                            )
+                            .ok()
+                        })
+                    } else {
+                        joined_candidate(
                             &blocker.label,
                             &blocker.methods,
-                            rust,
+                            blocker.rust.as_ref(),
                             "",
                             "",
                             &uri,
                             Some(why),
                         )
-                    });
+                    };
                     (blocker.order, usize::MAX, candidate)
                 }
             };
@@ -1418,9 +1466,82 @@ fn dispatch(pending: Vec<Pending>, blockers: &[Blocker], in_php_order: bool) -> 
             candidates,
             check_method,
             bare_uri,
+            elsewhere: Vec::new(),
         });
     }
+    if in_php_order {
+        add_miss_routes(&mut registered, &mut dispatchers, api_prefix);
+    }
     (registered, dispatchers, gaps, not_here_units)
+}
+
+/// Where a dispatcher has a candidate with a check (a constraint), PHP answers a request on its
+/// path that no route takes with the methods of the routes whose regex matches the path (a `405`,
+/// or an `OPTIONS` request's `200`), or a `404` when none does: the checks decide. Laravel Rust's
+/// router would answer every method the path lacks with its own `405`, whatever the checks say.
+/// So the dispatcher is also registered for every method no route takes on its path, outside any
+/// middleware group (PHP runs no middleware for a request no route takes), and checks the method;
+/// the methods the path's other routes take count in its `Allow` ([`ir::Dispatcher::elsewhere`]).
+fn add_miss_routes(
+    registered: &mut Registered,
+    dispatchers: &mut [ir::Dispatcher],
+    api_prefix: &str,
+) {
+    // The path Laravel Rust registers a route of the group on (the `api` group's prefix).
+    let full = |group: u8, uri: &str| -> String {
+        let prefix = api_prefix.trim_matches('/');
+        if group == 1 && !prefix.is_empty() {
+            format!("/{prefix}{}", if uri == "/" { "" } else { uri })
+        } else {
+            uri.to_owned()
+        }
+    };
+    let mut added: Registered = Vec::new();
+    for d in dispatchers.iter_mut() {
+        if d.candidates.iter().all(|c| c.checks.is_empty()) {
+            continue;
+        }
+        let is_own = |r: &ir::Route| matches!(&r.target, RouteTarget::Dispatch { function } if *function == d.function);
+        let Some((group, own)) = registered.iter().find(|(_, r)| is_own(r)) else {
+            continue;
+        };
+        let shape = path_shape(&full(*group, &own.uri));
+        let mut elsewhere: BTreeSet<String> = BTreeSet::new();
+        for (g, r) in registered.iter() {
+            if !is_own(r) && r.domain == own.domain && path_shape(&full(*g, &r.uri)) == shape {
+                elsewhere.extend(method_set(&r.methods));
+            }
+        }
+        let mut taken = method_set(&own.methods);
+        taken.extend(elsewhere.iter().cloned());
+        let methods: Vec<String> = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+            .into_iter()
+            .filter(|m| !taken.contains(*m))
+            .map(str::to_owned)
+            .collect();
+        if methods.is_empty() {
+            continue;
+        }
+        d.check_method = true;
+        d.elsewhere = elsewhere.into_iter().collect();
+        added.push((
+            2,
+            ir::Route {
+                methods,
+                uri: full(*group, &own.uri),
+                php_uri: own.php_uri.clone(),
+                domain: own.domain.clone(),
+                name: None,
+                middleware: Vec::new(),
+                target: RouteTarget::Dispatch {
+                    function: d.function.clone(),
+                },
+                php_action: "dispatcher (the methods no route takes on its path)".to_owned(),
+                order: own.order,
+            },
+        ));
+    }
+    registered.extend(added);
 }
 
 /// The methods Laravel Rust registers together: `GET` with `HEAD`, any other alone.
@@ -1432,39 +1553,101 @@ fn method_unit(m: &str) -> Vec<String> {
 }
 
 /// The pairs of routes PHP orders differently from matchit (route_order.rs), `x` registered
-/// before `y`: where a dispatcher keeps PHP's order, `x` joins the dispatcher of the paths both
-/// match (`y`'s index, `x`, and that pattern: their intersection); where it can't, both routes
-/// answer 501, with the reason. An earlier route the app doesn't register joins as a 501
-/// candidate.
+/// before `y`: the route matchit doesn't take on the paths both match joins the dispatcher of
+/// those paths (the route matchit takes there, the other one, and that pattern: their
+/// intersection), `x` where matchit takes the later `y` first, `y` where PHP passes over `x`
+/// (for a method no route on `x`'s pattern takes, or where a constraint of `x`'s fails). Where a
+/// dispatcher can't keep PHP's order, the routes the connector keeps on PHP answer 501, with the
+/// reason: both where matchit takes `y` first, `y` where PHP passes over `x` (`x` answers the
+/// paths PHP gives it as PHP does); the joined one is a 501 candidate on the host's paths where
+/// it takes a method the host doesn't. An earlier route the app doesn't register joins as a 501
+/// candidate (matchit can't take it, so only the first case applies; a later one where PHP passes
+/// over a route to it).
 #[allow(clippy::type_complexity)]
 fn order_pairs(
     pending: &[Pending],
     blockers: &[Blocker],
 ) -> (Vec<(usize, Source, String)>, BTreeMap<usize, String>) {
-    use crate::route_order::{order_disagrees, order_resolution};
+    use crate::route_order::{
+        OrderDiffers, order_differs, order_disagrees, order_resolution, pass_resolution, taken,
+        takes_every_method_of,
+    };
     let mut injected = Vec::new();
     let mut not_here: BTreeMap<usize, String> = BTreeMap::new();
     let before = |a: Option<usize>, b: Option<usize>| matches!((a, b), (Some(a), Some(b)) if a < b);
+    // The methods PHP finds a route for on every path of `x`'s, from the routes before `until`
+    // (the connector's table compiler counts every route, the app's or not: so does this).
+    let taken_before = |x: usize, until: Option<usize>| {
+        taken(
+            &pending[x].facts,
+            pending
+                .iter()
+                .enumerate()
+                .filter(|(s, p)| *s != x && before(p.order, until))
+                .map(|(_, p)| &p.facts)
+                .chain(
+                    blockers
+                        .iter()
+                        .filter(|b| before(b.order, until))
+                        .map(|b| &b.facts),
+                ),
+        )
+    };
+    // The host's paths the joined route may share: their intersection, or the host's whole
+    // pattern where none can be computed (a wildcard, an optional parameter).
+    let shared = |host: &RustUri, joined: Option<&RustUri>| {
+        joined
+            .and_then(|j| intersection(&host.uri, &j.uri))
+            .unwrap_or_else(|| host.uri.clone())
+    };
     for (x, px) in pending.iter().enumerate() {
         for (y, py) in pending.iter().enumerate() {
-            if !before(px.order, py.order) || !order_disagrees(&px.facts.shape, &py.facts.shape) {
+            if !before(px.order, py.order) {
                 continue;
             }
-            match order_resolution(&px.facts, &py.facts) {
-                Ok(()) => match intersection(&px.rust.uri, &py.rust.uri) {
-                    Some(uri) => injected.push((y, Source::Route(x), uri)),
-                    None => continue,
-                },
-                Err(cause) => {
-                    not_here.entry(x).or_insert_with(|| format!(
+            let Some(how) = order_differs(&px.facts, &py.facts, &taken_before(x, py.order)) else {
+                continue;
+            };
+            let (host, joined) = match how {
+                OrderDiffers::LaterFirst => (y, x),
+                OrderDiffers::PassedOver => (x, y),
+            };
+            let resolved = match how {
+                OrderDiffers::LaterFirst => order_resolution(&px.facts, &py.facts),
+                OrderDiffers::PassedOver => pass_resolution(&px.facts, &py.facts),
+            };
+            // The host's dispatcher tries the joined route in PHP's order: the later route's
+            // tries the earlier one first, the earlier route's passes on to the later one, on the
+            // pattern Laravel Rust's router takes for the paths both match.
+            let Err(cause) = resolved else {
+                if let Some(uri) = intersection(&px.rust.uri, &py.rust.uri) {
+                    injected.push((host, Source::Route(joined), uri));
+                }
+                continue;
+            };
+            match how {
+                OrderDiffers::LaterFirst => {
+                    let why = format!(
                         "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: {cause}",
                         px.label, py.label
-                    ));
+                    );
+                    not_here.entry(x).or_insert_with(|| why.clone());
+                    not_here.entry(y).or_insert(why);
+                }
+                OrderDiffers::PassedOver => {
                     not_here.entry(y).or_insert_with(|| format!(
-                        "PHP tries `{}` before `{}`, which Laravel Rust's router takes first on a path both match, and a dispatcher can't keep PHP's order there: {cause}",
+                        "PHP passes over `{}` to `{}` on a path both match (another method, or a constraint that fails), where Laravel Rust's router takes the first, and a dispatcher can't run the second there: {cause}",
                         px.label, py.label
                     ));
                 }
+            }
+            // Where the joined route takes a method the host doesn't, it is a 501 candidate on
+            // the host's paths: never the router's 405 where PHP's answer is the joined route's.
+            if !takes_every_method_of(&pending[host].facts, &pending[joined].facts)
+                || matches!(how, OrderDiffers::PassedOver)
+            {
+                let uri = shared(&pending[host].rust, Some(&pending[joined].rust));
+                injected.push((host, Source::Route(joined), uri));
             }
         }
     }
@@ -1488,6 +1671,20 @@ fn order_pairs(
                     ));
                 }
             }
+        }
+    }
+    // A later route the app doesn't register answers 501 on the paths PHP passes over `x` to it;
+    // `x` answers the paths PHP gives it as PHP does.
+    for (x, px) in pending.iter().enumerate() {
+        for (b, blocker) in blockers.iter().enumerate() {
+            if !before(px.order, blocker.order)
+                || order_differs(&px.facts, &blocker.facts, &taken_before(x, blocker.order))
+                    != Some(OrderDiffers::PassedOver)
+            {
+                continue;
+            }
+            let uri = shared(&px.rust, blocker.rust.as_ref());
+            injected.push((x, Source::BlockedAfter(b), uri));
         }
     }
     (injected, not_here)
@@ -1574,12 +1771,54 @@ fn not_here_candidate(
     }
 }
 
+/// Why [`foreign_candidate`] gives no candidate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Miss {
+    /// No path matches both.
+    NoPath,
+    /// The route's segments don't lay over the pattern's (a wildcard, an optional parameter
+    /// matching no segment, parameters with different text before them).
+    CantMap,
+}
+
+/// Another pattern's route as a candidate on `uri`, or, when it can't be laid over the pattern
+/// and `why` is given, a 501 candidate on every path of the pattern (`why`: the candidate answers
+/// 501 with it).
+fn joined_candidate(
+    label: &str,
+    methods: &[String],
+    rust: Option<&RustUri>,
+    module: &str,
+    function: &str,
+    uri: &str,
+    why: Option<String>,
+) -> Option<ir::DispatchCandidate> {
+    let found = match rust {
+        Some(rust) => foreign_candidate(label, methods, rust, module, function, uri, why.clone()),
+        None => Err(Miss::CantMap),
+    };
+    match (found, why) {
+        (Ok(c), _) => Some(c),
+        (Err(Miss::CantMap), Some(why)) => Some(ir::DispatchCandidate {
+            php_route: label.to_owned(),
+            methods: methods.to_vec(),
+            checks: Vec::new(),
+            params: Vec::new(),
+            module: String::new(),
+            function: String::new(),
+            constants: Vec::new(),
+            not_here: Some(why),
+        }),
+        _ => None,
+    }
+}
+
 /// Another pattern's route as a candidate on `uri`: its segments laid over the pattern's. Where
 /// the pattern has text and the route a parameter, the parameter's value is that text (checked
 /// against the route's constraint here: no match, no candidate); where the pattern has a
 /// parameter and the route text, a check that the value is that text; where both have a
-/// parameter, the route's own check on the pattern's parameter. `None` when no path matches
-/// both. `why`: the candidate answers 501 with it.
+/// parameter, the route's own check on the pattern's parameter. `why`: the candidate answers 501
+/// with it.
 fn foreign_candidate(
     label: &str,
     methods: &[String],
@@ -1588,10 +1827,11 @@ fn foreign_candidate(
     function: &str,
     uri: &str,
     why: Option<String>,
-) -> Option<ir::DispatchCandidate> {
+) -> Result<ir::DispatchCandidate, Miss> {
+    use Miss::{CantMap, NoPath};
     let (xs, cs) = (pattern_segments(&rust.uri), pattern_segments(uri));
     if xs.len() != cs.len() || rust.bare.is_some() {
-        return None;
+        return Err(CantMap);
     }
     let check_of = |name: &str| {
         rust.checks
@@ -1606,22 +1846,25 @@ fn foreign_candidate(
         match (x, c) {
             (PatSeg::Text(t), PatSeg::Text(u)) => {
                 if t != u {
-                    return None;
+                    return Err(NoPath);
                 }
             }
             (PatSeg::Text(t), PatSeg::Param { prefix, name }) => {
-                let rest = t.strip_prefix(prefix.as_str())?;
+                let rest = t.strip_prefix(prefix.as_str()).ok_or(NoPath)?;
                 checks.push((name.clone(), format!("(?s)^{}$", regex::escape(rest))));
             }
             (PatSeg::Text(t), PatSeg::Rest(name)) => {
                 checks.push((name.clone(), format!("(?s)^{}$", regex::escape(t))));
             }
             (PatSeg::Param { prefix, name }, PatSeg::Text(u)) => {
-                let value = u.strip_prefix(prefix.as_str()).filter(|v| !v.is_empty())?;
+                let value = u
+                    .strip_prefix(prefix.as_str())
+                    .filter(|v| !v.is_empty())
+                    .ok_or(NoPath)?;
                 if let Some(re) = check_of(name)
-                    && !regex::Regex::new(&re).ok()?.is_match(value)
+                    && !regex::Regex::new(&re).map_err(|_| CantMap)?.is_match(value)
                 {
-                    return None;
+                    return Err(NoPath);
                 }
                 mapped.insert(name.clone(), Err(value.to_owned()));
             }
@@ -1633,7 +1876,7 @@ fn foreign_candidate(
                 },
             ) => {
                 if p != q {
-                    return None;
+                    return Err(CantMap);
                 }
                 if let Some(re) = check_of(name) {
                     checks.push((cn.clone(), re));
@@ -1642,7 +1885,7 @@ fn foreign_candidate(
             }
             (PatSeg::Param { prefix, name }, PatSeg::Rest(cn)) => {
                 if !prefix.is_empty() {
-                    return None;
+                    return Err(CantMap);
                 }
                 checks.push((
                     cn.clone(),
@@ -1650,7 +1893,7 @@ fn foreign_candidate(
                 ));
                 mapped.insert(name.clone(), Ok(cn.clone()));
             }
-            (PatSeg::Rest(_), _) => return None,
+            (PatSeg::Rest(_), _) => return Err(CantMap),
         }
     }
     let mut params = Vec::new();
@@ -1662,10 +1905,10 @@ fn foreign_candidate(
                 constants.push((php.clone(), value.clone()));
                 params.push((php.clone(), String::new(), false));
             }
-            None => return None,
+            None => return Err(CantMap),
         }
     }
-    Some(ir::DispatchCandidate {
+    Ok(ir::DispatchCandidate {
         php_route: label.to_owned(),
         methods: methods.to_vec(),
         checks,
@@ -3064,6 +3307,15 @@ mod php_order_tests {
         }
     }
 
+    const fn on(methods: &'static [&'static str], uri: &'static str) -> R {
+        R {
+            methods,
+            uri,
+            wheres: &[],
+            middleware: &[],
+        }
+    }
+
     fn label(r: &R) -> String {
         format!("{} {}", r.methods.join("|"), r.uri)
     }
@@ -3272,9 +3524,10 @@ mod php_order_tests {
     /// The generated app: the pattern matchit picks; a 405 with the pattern's methods when none of
     /// its routes takes the method; then the route's handler, or its dispatcher's candidates in
     /// order (method, then each check; a 501 candidate answers 501); when none matches, the
-    /// dispatcher's 405 with the methods of the candidates that match the path, else its 404.
+    /// dispatcher's 405 with the methods of the candidates that match the path and of the path's
+    /// other routes, else its 404.
     fn rust(routes: &[R], method: &str, path: &str) -> Answer {
-        let (registered, dispatchers, _, _) = dispatch(pending(routes), &[], true);
+        let (registered, dispatchers, _, _) = dispatch(pending(routes), &[], true, "api");
         let mut uris: Vec<&str> = registered.iter().map(|(_, r)| r.uri.as_str()).collect();
         uris.sort_unstable();
         uris.dedup();
@@ -3327,6 +3580,7 @@ mod php_order_tests {
                     for c in d.candidates.iter().filter(|c| fits(c)) {
                         methods.extend(method_set(&c.methods));
                     }
+                    methods.extend(d.elsewhere.iter().cloned());
                 }
                 if methods.is_empty() {
                     Answer::NotFound
@@ -3433,5 +3687,211 @@ mod php_order_tests {
         for path in ["/files/new", "/files/a/b"] {
             assert_eq!(rust(&routes, "GET", path), Answer::NotHere, "{path}");
         }
+    }
+
+    const VERBS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
+    /// Every method on every path answers as PHP does.
+    fn same_answers(routes: &[R], paths: &[&str]) {
+        for path in paths {
+            for method in VERBS {
+                assert_eq!(
+                    rust(routes, method, path),
+                    php(routes, method, path),
+                    "{method} {path}"
+                );
+            }
+        }
+    }
+
+    /// `quills/new` (POST) before `quills/{quill}` (GET): matchit takes the literal for
+    /// `/quills/new`, where PHP passes over it for a GET to the parameter route; another method is
+    /// a 405 listing both routes' methods.
+    #[test]
+    fn php_passes_over_an_earlier_literal_of_another_method() {
+        let routes = [post("quills/new"), get("quills/{quill}")];
+        same_answers(&routes, &["/quills/new", "/quills/7"]);
+    }
+
+    /// A resource's routes in Laravel's order: `kites/create` (GET) comes before the member
+    /// routes, which PHP gives a PUT, PATCH or DELETE of `/kites/create` (`kite` = `create`).
+    #[test]
+    fn a_resource_s_create_route_passes_the_other_verbs_to_the_member_routes() {
+        let routes = [
+            get("kites"),
+            get("kites/create"),
+            post("kites"),
+            get("kites/{kite}"),
+            get("kites/{kite}/edit"),
+            on(&["PUT", "PATCH"], "kites/{kite}"),
+            on(&["DELETE"], "kites/{kite}"),
+        ];
+        same_answers(
+            &routes,
+            &["/kites", "/kites/create", "/kites/5", "/kites/5/edit"],
+        );
+    }
+
+    /// `reels/{reel}/wind` with a constraint before `reels/{reel}/{step}`: matchit takes the
+    /// literal's pattern, where PHP passes over it when the constraint fails.
+    #[test]
+    fn php_passes_over_an_earlier_route_whose_constraint_fails() {
+        let routes = [
+            R {
+                wheres: &[("reel", "[0-9]+")],
+                ..get("reels/{reel}/wind")
+            },
+            get("reels/{reel}/{step}"),
+        ];
+        same_answers(
+            &routes,
+            &["/reels/5/wind", "/reels/abc/wind", "/reels/abc/coil"],
+        );
+    }
+
+    /// Routes with constraints: a path whose constraints fail is a 404 for every method (PHP's
+    /// alternate-verb check uses the whole regex), not Laravel Rust's 405; one whose constraint
+    /// holds is a 405 listing the route's methods, and the literal of another method keeps its own.
+    #[test]
+    fn a_constraint_that_fails_is_a_404_for_every_method() {
+        let routes = [
+            post("spools/new"),
+            R {
+                wheres: &[("spool", "[0-9]+")],
+                ..get("spools/{spool}")
+            },
+        ];
+        same_answers(&routes, &["/spools/new", "/spools/5", "/spools/abc"]);
+        let routes = [
+            R {
+                wheres: &[("hook", "[0-9]+")],
+                ..get("hooks/{hook}/tie")
+            },
+            R {
+                wheres: &[("knot", "[0-9]+")],
+                ..get("hooks/{hook}/{knot}")
+            },
+        ];
+        same_answers(
+            &routes,
+            &[
+                "/hooks/5/tie",
+                "/hooks/abc/7",
+                "/hooks/abc/tie",
+                "/hooks/5/7",
+            ],
+        );
+    }
+
+    /// An optional parameter after a literal route of another method: PHP passes over the literal
+    /// for a GET, and the literal's dispatcher gives the optional parameter the path's value.
+    #[test]
+    fn php_passes_over_a_literal_to_an_optional_parameter() {
+        let routes = [post("maps/new"), get("maps/{map?}")];
+        same_answers(&routes, &["/maps/new", "/maps/x"]);
+    }
+
+    /// Where a dispatcher can't run the route PHP passes over the earlier one to (a wildcard,
+    /// other middleware), that route answers 501, on the earlier route's paths too (never the
+    /// router's 405); the earlier route answers the requests PHP gives it.
+    #[test]
+    fn a_route_php_passes_on_to_that_a_dispatcher_cant_run_answers_501() {
+        let routes = [
+            post("things"),
+            R {
+                wheres: &[("any", ".*")],
+                ..get("{any}")
+            },
+        ];
+        assert_eq!(
+            rust(&routes, "POST", "/things"),
+            php(&routes, "POST", "/things")
+        );
+        for path in ["/things", "/other", "/a/b"] {
+            assert_eq!(rust(&routes, "GET", path), Answer::NotHere, "{path}");
+        }
+        let routes = [
+            post("tubs/new"),
+            R {
+                middleware: &["auth"],
+                ..get("tubs/{tub}")
+            },
+        ];
+        assert_eq!(
+            rust(&routes, "POST", "/tubs/new"),
+            php(&routes, "POST", "/tubs/new")
+        );
+        for path in ["/tubs/new", "/tubs/7"] {
+            assert_eq!(rust(&routes, "GET", path), Answer::NotHere, "{path}");
+        }
+    }
+
+    /// PHP passes over a route only for the methods no route on its pattern takes: a `GET` and a
+    /// `POST` route on one path, then a wildcard, answer as PHP does with no dispatcher.
+    #[test]
+    fn the_path_s_other_routes_take_their_methods_first() {
+        let routes = [
+            get("login"),
+            post("login"),
+            R {
+                wheres: &[("any", ".*")],
+                ..get("{any}")
+            },
+        ];
+        same_answers(&routes, &["/login", "/other", "/a/b"]);
+        let (_, _, _, not_here) = dispatch(pending(&routes), &[], true, "api");
+        assert!(not_here.is_empty(), "{not_here:?}");
+    }
+
+    /// The generator's rule and the connector's are one ([`crate::route_order::order_differs`]):
+    /// each pair above is told apart the same way, and a pair matchit already orders as PHP does
+    /// (the earlier route takes every method of the later one, with no constraint) isn't one.
+    #[test]
+    fn the_fall_through_rule_is_the_route_order_rule() {
+        use crate::route_order::{Facts, OrderDiffers, order_differs, taken};
+        let facts = |r: &R| Facts::of(&php_route(r, 0));
+        let pair = |a: &R, b: &R| {
+            let a = facts(a);
+            order_differs(&a, &facts(b), &taken(&a, []))
+        };
+        // A constraint that can't fail on the pattern's paths isn't one.
+        let any = R {
+            wheres: &[("path", ".*")],
+            ..get("docs/{path}")
+        };
+        assert_eq!(pair(&any, &get("{x}/{y}")), None);
+        // Another route on the earlier one's pattern takes the method first.
+        let (login, more) = (facts(&post("login")), facts(&get("login")));
+        let fallback = R {
+            wheres: &[("any", ".*")],
+            ..get("{any}")
+        };
+        assert_eq!(
+            order_differs(&login, &facts(&fallback), &taken(&login, [&more])),
+            None
+        );
+        assert_eq!(
+            order_differs(&login, &facts(&fallback), &taken(&login, [])),
+            Some(OrderDiffers::PassedOver)
+        );
+        assert_eq!(
+            pair(&post("quills/new"), &get("quills/{quill}")),
+            Some(OrderDiffers::PassedOver)
+        );
+        assert_eq!(
+            pair(&get("labels/{label}"), &get("labels/new")),
+            Some(OrderDiffers::LaterFirst)
+        );
+        assert_eq!(pair(&get("kites/create"), &get("kites/{kite}")), None);
+        assert_eq!(pair(&get("kites"), &post("kites")), None);
+        assert_eq!(pair(&get("kites/create"), &get("kites/{kite}/edit")), None);
+        let checked = R {
+            wheres: &[("reel", "[0-9]+")],
+            ..get("reels/{reel}/wind")
+        };
+        assert_eq!(
+            pair(&checked, &get("reels/{reel}/{step}")),
+            Some(OrderDiffers::PassedOver)
+        );
     }
 }
