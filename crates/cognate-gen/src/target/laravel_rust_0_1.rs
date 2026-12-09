@@ -1221,7 +1221,8 @@ fn field_type(t: &FieldType) -> String {
         FieldType::Text => "String".into(),
         FieldType::Uuid => "Uuid".into(),
         FieldType::Json => "serde_json::Value".into(),
-        FieldType::Timestamp => "Timestamp".into(),
+        // The column time: PHP's write and read of a time column (src/clock.rs).
+        FieldType::Timestamp => "DbTime".into(),
         FieldType::Date => "Date".into(),
         FieldType::Time => "Time".into(),
         FieldType::DateTime => "DateTime".into(),
@@ -1246,7 +1247,7 @@ fn model(app: &App, m: &Model) -> String {
                 uses.insert("use laravel::str::Uuid;");
             }
             FieldType::Timestamp => {
-                uses.insert("use laravel::time::Timestamp;");
+                uses.insert("use crate::clock::DbTime;");
             }
             FieldType::Date => {
                 uses.insert("use laravel::time::civil::Date;");
@@ -1365,7 +1366,18 @@ fn model(app: &App, m: &Model) -> String {
         } else {
             ty
         };
-        let _ = writeln!(s, "    pub {}: {ty},", f.name);
+        // laravel-rust's derive stamps a field named `created_at` / `updated_at` from its own
+        // clock, as a UTC `Timestamp`; as raw identifiers it doesn't recognise them, and the
+        // generated writes set both (`tests/stamp_guard.rs`).
+        let raw = if f.ty == FieldType::Timestamp
+            && f.column.is_none()
+            && matches!(f.name.as_str(), "created_at" | "updated_at")
+        {
+            "r#"
+        } else {
+            ""
+        };
+        let _ = writeln!(s, "    pub {raw}{}: {ty},", f.name);
     }
     if !m.relations.is_empty() {
         s.push('\n');
@@ -4445,6 +4457,15 @@ fn json(e: &E) -> String {
 
 /// `serde_json::json!` of an expression's value. A block (`{ .. }`, an island's code) would read
 /// as an object literal there: it is borrowed instead.
+/// A time, or an optional one (`Ty::Time`, `Ty::Opt(Ty::Time)`).
+fn is_time(ty: &Ty) -> bool {
+    match ty {
+        Ty::Time => true,
+        Ty::Opt(inner) => **inner == Ty::Time,
+        _ => false,
+    }
+}
+
 fn json_of_value(code: String) -> String {
     if code.starts_with('{') {
         format!("serde_json::json!(&{code})")
@@ -4531,6 +4552,9 @@ fn expr(e: &E) -> String {
             };
             if matches!(ty, Ty::Int | Ty::Float | Ty::Bool) {
                 format!("{base}.{f}")
+            } else if is_time(ty) {
+                // A model's time field holds the column time: its point in time.
+                format!("crate::clock::at({base}.{f})")
             } else {
                 format!("{base}.{f}.clone()")
             }

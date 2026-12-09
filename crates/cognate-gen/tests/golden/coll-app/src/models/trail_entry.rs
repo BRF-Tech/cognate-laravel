@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -17,6 +17,6 @@ pub struct TrailEntry {
     pub subject: Option<String>,
     pub label: Option<String>,
     pub changes: Option<serde_json::Value>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

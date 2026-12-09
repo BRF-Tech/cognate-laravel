@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 use laravel::time::civil::Date;
 
 #[allow(unused_imports)]
@@ -14,6 +14,6 @@ pub struct Harvest {
     pub id: i64,
     pub picked_on: Date,
     pub grams: i64,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 use laravel::time::civil::Date;
 
 #[allow(unused_imports)]
@@ -13,16 +13,16 @@ use super::*;
 pub struct Chronlet {
     pub id: i64,
     pub label: String,
-    pub jstamp: Option<Timestamp>,
+    pub jstamp: Option<DbTime>,
     #[default]
-    pub kstamp: Timestamp,
-    pub wstamp: Option<Timestamp>,
-    pub pstamp: Option<Timestamp>,
-    pub fstamp: Option<Timestamp>,
-    pub tstamp: Option<Timestamp>,
-    pub vstamp: Option<Timestamp>,
+    pub kstamp: DbTime,
+    pub wstamp: Option<DbTime>,
+    pub pstamp: Option<DbTime>,
+    pub fstamp: Option<DbTime>,
+    pub tstamp: Option<DbTime>,
+    pub vstamp: Option<DbTime>,
     pub qday: Option<Date>,
     pub qrate: Option<f64>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

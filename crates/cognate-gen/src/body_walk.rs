@@ -507,6 +507,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             field: _,
             nullable: _,
             widen: _,
+            time: _,
         } => each_call(of, f),
         AppE::MustField {
             of,
@@ -514,6 +515,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             widen: _,
             copy: _,
             nullable: _,
+            time: _,
         } => each_call(of, f),
         AppE::Widen(x, _) => each_call(x, f),
         AppE::Query(q) => each_call_in_query(q, f),

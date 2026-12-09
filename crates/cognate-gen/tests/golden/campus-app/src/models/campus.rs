@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -11,7 +11,7 @@ use super::*;
 #[model(table = "tenants", morph = "App\\Models\\Campus")]
 pub struct Campus {
     pub id: String,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
     pub data: Option<serde_json::Value>,
 }

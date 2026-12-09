@@ -1891,3 +1891,65 @@ fn the_go_runtimes_date_changes_table_is_the_shared_one() {
         "copy php/tests/fixtures/date-changes.json into php_test.go"
     );
 }
+
+/// tenant-app's `TideController`: central models with a PostgreSQL `timestamp(0) with time zone`
+/// column a migration adds with `DB::statement` (the type is the migrated database's, schema.json),
+/// in an app whose zone comes from the environment, so the models leave the column out. (method,
+/// `exact` or `501`, the words its report gives): `Tidemark` as JSON (PHP renders `noted_at`), a
+/// read and a write of `noted_at`; `Kelpbed` as JSON (`sealed_at` is in `$hidden`, but the model's
+/// own method calls `makeVisible()`); `Driftlog` as JSON (`sealed_at` is in `$hidden` and nothing
+/// makes it visible: PHP's JSON hasn't got it either).
+const TIDE_PATHS: &[(&str, &str, &[&str])] = &[
+    (
+        "markShow",
+        "501",
+        &[
+            "`tidemarks.noted_at`",
+            "`timestamp(0) with time zone`",
+            "not a fixed UTC literal",
+        ],
+    ),
+    ("markNoted", "501", &["noted_at"]),
+    ("markCreate", "501", &["noted_at"]),
+    ("kelpShow", "501", &["`kelpbeds.sealed_at`", "makeVisible"]),
+    ("driftShow", "exact", &[]),
+];
+
+/// The Go target, from the same lowering: a model's JSON whose table has a column the model
+/// leaves out (a type the generator doesn't map, a `timestamp with time zone` column outside a
+/// fixed-UTC app, a user-defined type, a column missing from the schema) answers 501 naming the
+/// column, the table and why, unless PHP's JSON leaves it out too (`$hidden`, `$visible`) and
+/// nothing can change that at run time; a read or a write of such a column answers 501 as before.
+#[test]
+fn a_model_with_a_left_out_column_is_never_serialized_without_it_on_go() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(method, want, words) in TIDE_PATHS {
+        let id = format!("handler:App\\Http\\Controllers\\TideController@{method}");
+        let unit = units
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let gaps: Vec<&serde_json::Value> = unit["gaps"].as_array().into_iter().flatten().collect();
+        let text = gaps
+            .iter()
+            .map(|g| format!("{} {}", g["construct"], g["evidence"]))
+            .collect::<Vec<_>>()
+            .join("\n");
+        match want {
+            "exact" if !gaps.is_empty() => bad.push(format!("{method}: gaps {text}")),
+            "501" if gaps.is_empty() => bad.push(format!("{method}: translated")),
+            "501" => {
+                for w in words {
+                    if !text.contains(w) {
+                        bad.push(format!("{method}: no {w:?} in {text}"));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

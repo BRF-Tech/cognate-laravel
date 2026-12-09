@@ -48,6 +48,13 @@ jobs:
           restore-keys: generate-${{ runner.os }}-
       - name: The golden files are what the generator writes
         run: cargo test -p cognate-gen --test generate
+      # The generated models' stamps are raw identifiers laravel-rust's derive doesn't stamp from its
+      # own clock; the plain form must not build (tests/stamp_guard.rs), on both pinned versions.
+      - name: The stamp guard (laravel-rust 0.1.5 and 0.2.0)
+        run: |
+          for v in 0.1.5 0.2.0; do
+            COGNATE_STAMP_GUARD_LARAVEL_RUST=$v cargo test -p cognate-gen --test stamp_guard -- --ignored
+          done
       # Warnings in generated code are errors: the user's own CI may deny them. Both golden
       # crates share one target directory, so laravel-rust compiles once per driver feature.
       - name: cargo check the generated crates

@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{BelongsTo, HasMany, MorphMany, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -14,8 +14,8 @@ pub struct Note {
     pub user_id: Option<i64>,
     pub title: String,
     pub body: Option<String>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `user()`.
     #[belongs_to]

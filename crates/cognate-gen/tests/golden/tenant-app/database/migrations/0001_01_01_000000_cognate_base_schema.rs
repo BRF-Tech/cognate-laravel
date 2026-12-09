@@ -15,6 +15,22 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     // cognate: `tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     // cognate: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     tx.schema()
+        .create("driftlogs", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("kelpbeds", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
         .create("key_index", |table| {
             table.id();
             table.string("digest").length(64);
@@ -45,5 +61,16 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.json("data").nullable();
         })
         .await?;
+    tx.schema()
+        .create("tidemarks", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.query(r#"ALTER TABLE "driftlogs" ADD COLUMN "sealed_at" timestamp(0) with time zone"#).statement().await?;
+    tx.query(r#"ALTER TABLE "kelpbeds" ADD COLUMN "sealed_at" timestamp(0) with time zone"#).statement().await?;
+    tx.query(r#"ALTER TABLE "tidemarks" ADD COLUMN "noted_at" timestamp(0) with time zone"#).statement().await?;
     Ok(())
 }

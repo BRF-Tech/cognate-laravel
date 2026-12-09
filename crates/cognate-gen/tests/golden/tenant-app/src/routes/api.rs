@@ -17,6 +17,10 @@ pub fn routes(route: &mut Router) {
         .middleware(middleware::stamp_note_titles::stamp_note_titles);
     // POST api/v1/central/notes/{id}/seen
     route.post("/v1/central/notes/{id}/seen", handlers::note_controller::seen_central);
+    // GET|HEAD api/v1/driftlogs/{id}
+    route.get("/v1/driftlogs/{id}", handlers::tide_controller::drift_show);
+    // GET|HEAD api/v1/kelpbeds/{id}
+    route.get("/v1/kelpbeds/{id}", handlers::tide_controller::kelp_show);
     // POST api/v1/murals
     route.post("/v1/murals", handlers::mural_controller::store)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
@@ -74,4 +78,10 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD api/v1/sketches/{id}/layers
     route.get("/v1/sketches/{id}/layers", handlers::sketch_controller::layers)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/tidemarks
+    route.post("/v1/tidemarks", handlers::tide_controller::mark_create);
+    // GET|HEAD api/v1/tidemarks/{id}
+    route.get("/v1/tidemarks/{id}", handlers::tide_controller::mark_show);
+    // GET|HEAD api/v1/tidemarks/{id}/noted
+    route.get("/v1/tidemarks/{id}/noted", handlers::tide_controller::mark_noted);
 }

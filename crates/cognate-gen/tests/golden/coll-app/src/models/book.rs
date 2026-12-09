@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{BelongsTo, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -15,8 +15,8 @@ pub struct Book {
     pub title: String,
     pub price: i64,
     pub cover_url: Option<String>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `shelf()`.
     #[belongs_to]

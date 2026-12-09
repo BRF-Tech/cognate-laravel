@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -12,8 +12,8 @@ use super::*;
 pub struct Chronset {
     pub id: i64,
     pub label: String,
-    pub xstamp: Option<Timestamp>,
-    pub ystamp: Option<Timestamp>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub xstamp: Option<DbTime>,
+    pub ystamp: Option<DbTime>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

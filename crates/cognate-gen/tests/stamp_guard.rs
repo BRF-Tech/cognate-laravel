@@ -1,0 +1,93 @@
+//! A build-level guard of the generated models' stamps, run on its own (`#[ignore]`: it builds a
+//! scratch crate against laravel-rust): `cargo test -p cognate-gen --test stamp_guard -- --ignored`,
+//! with `COGNATE_STAMP_GUARD_LARAVEL_RUST` naming the laravel-rust version (0.1.5 when unset).
+//!
+//! The generated models declare `created_at` and `updated_at` as raw identifiers
+//! (`pub r#created_at: Option<DbTime>`) of the app's column time (`DbTime`, src/clock.rs).
+//! laravel-rust's `#[model]` derive recognises a stamp by the field identifier's text and stamps it
+//! from its own clock as a `Timestamp`, which binds the UTC instant where PHP writes the app zone's
+//! wall clock; the raw identifier's text doesn't match, so the derive leaves the stamps to the
+//! generated code, which sets them on every write (tests/generate.rs,
+//! `every_write_of_a_stamped_model_sets_its_stamps`). This test pins both halves on the pinned
+//! laravel-rust version: the raw form builds, and the plain form doesn't (the derive's stamp needs
+//! `From<Timestamp>`, which the column time doesn't have). If a laravel-rust version recognised the
+//! raw form, the stamp would need `From<Timestamp>` there too and the raw build would fail.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// The lines around the column time's code in the template's src/clock.rs. The code between them
+/// uses only laravel-rust, serde, std and the module's `Timestamp`, `TimeZone` and `timezone()`.
+const BEGIN: &str = "// --- The column time (`DbTime`): begin.\n";
+const END: &str = "// --- The column time (`DbTime`): end.\n";
+
+fn write(dir: &Path, rel: &str, text: &str) {
+    let path = dir.join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// A model with one stamp field declared as `field` (`created_at` or `r#created_at`).
+fn bin(field: &str) -> String {
+    format!(
+        "mod clock {{\n    #![allow(dead_code)]\n    use laravel::time::Timestamp;\n    use laravel::time::tz::TimeZone;\n\n    pub fn timezone() -> &'static TimeZone {{\n        static ZONE: std::sync::OnceLock<TimeZone> = std::sync::OnceLock::new();\n        ZONE.get_or_init(|| TimeZone::UTC)\n    }}\n\n    include!(\"../../db_time.rs\");\n}}\n\nuse clock::DbTime;\n\n#[laravel::model::model(table = \"guards\")]\npub struct Guard {{\n    pub id: i64,\n    pub {field}: Option<DbTime>,\n}}\n\nfn main() {{\n    println!(\"{{}}\", std::mem::size_of::<Guard>());\n}}\n"
+    )
+}
+
+fn cargo_check(dir: &Path, name: &str) -> (bool, String) {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let out = Command::new(cargo)
+        .args(["check", "--quiet", "--bin", name, "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .env("CARGO_TARGET_DIR", dir.join("target"))
+        .env_remove("RUSTFLAGS")
+        .output()
+        .unwrap();
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+#[test]
+#[ignore = "builds a scratch crate against laravel-rust; run with --ignored"]
+fn a_stamp_builds_only_as_a_raw_identifier() {
+    let version =
+        std::env::var("COGNATE_STAMP_GUARD_LARAVEL_RUST").unwrap_or_else(|_| "0.1.5".to_owned());
+    assert!(
+        version.chars().all(|c| c.is_ascii_digit() || c == '.'),
+        "{version}"
+    );
+    let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
+    let start = template.find(BEGIN).expect("the column time's begin line") + BEGIN.len();
+    let len = template[start..]
+        .find(END)
+        .expect("the column time's end line");
+    let section = &template[start..start + len];
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("stamp-guard-{version}"));
+    write(
+        &dir,
+        "Cargo.toml",
+        &format!(
+            "[package]\nname = \"stamp-guard\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[workspace]\n\n[[bin]]\nname = \"raw\"\npath = \"src/bin/raw.rs\"\n\n[[bin]]\nname = \"plain\"\npath = \"src/bin/plain.rs\"\n\n[dependencies]\nlaravel-rust = {{ version = \"={version}\", default-features = false, features = [\"database-sqlite\"] }}\nserde = {{ version = \"1\", features = [\"derive\"] }}\nserde_json = \"1\"\ntokio = {{ version = \"1\", default-features = false, features = [\"rt\"] }}\n"
+        ),
+    );
+    write(&dir, "db_time.rs", section);
+    write(&dir, "src/bin/raw.rs", &bin("r#created_at"));
+    write(&dir, "src/bin/plain.rs", &bin("created_at"));
+
+    let (ok, stderr) = cargo_check(&dir, "raw");
+    assert!(
+        ok,
+        "the raw form must build on laravel-rust {version}:\n{stderr}"
+    );
+    let (ok, stderr) = cargo_check(&dir, "plain");
+    assert!(
+        !ok,
+        "the plain form built on laravel-rust {version}: the derive no longer needs From<Timestamp> for a stamp; check that it doesn't stamp `r#created_at` either"
+    );
+    assert!(
+        stderr.contains("E0277") && stderr.contains("From<"),
+        "the plain form failed for another reason on laravel-rust {version}:\n{stderr}"
+    );
+}

@@ -219,9 +219,28 @@ One `#[model]` struct per PHP model:
   a database default get `#[default]`; a single-column key other than `id` gets `#[key]`.
 - **Types**: PostgreSQL `bigint` → `i64`, `integer` → `i32`, `smallint` → `i16`, `boolean` →
   `bool`, `numeric` → `Decimal`, text types → `String`, `uuid` → `Uuid`, `json`/`jsonb` →
-  `serde_json::Value`, timestamps → `Timestamp`, `date` → `Date`, `time` → `Time`, `bytea` →
-  `Vec<u8>`, `inet` → `IpAddr`. SQLite by declared type. A column with no mapping (arrays,
-  user-defined types) is left out and listed.
+  `serde_json::Value`, timestamps → `crate::clock::DbTime` (see [The clock](#the-clock)), `date`
+  → `Date`, `time` → `Time`, `bytea` → `Vec<u8>`, `inet` → `IpAddr`. SQLite by declared type.
+  The types are the migrated database's, never read from the migrations' source. A column with
+  no mapping (arrays, user-defined types) is left out and listed, and so is a column
+  `model:show` reports that the database read doesn't have (its migration failed).
+- **`timestamp with time zone`** (PostgreSQL) maps only in an app whose `config('app.timezone')`
+  is a fixed `'UTC'` literal. Elsewhere, an `env('APP_TIMEZONE', ..)` included, the model leaves
+  it out with a gap naming the column type: PHP writes the app zone's wall clock to it and reads
+  it back with the connection's offset, which the generated code doesn't keep yet.
+- **Left-out columns and JSON**: a model's JSON is the struct's, so it lacks a column the model
+  leaves out. Every model a statement makes JSON (a returned value, `response()->json()`, a
+  view's data, an array literal's items, `json_encode()`), and every model of a relation loaded
+  onto it, is checked: a left-out column makes the statement a 501 naming the table, the column
+  and why it is left out. The loads count as known for a query (its `with()`, none without one)
+  and a variable such a query gave; for any other value every model reachable through relations
+  is checked. The exception is a column PHP's JSON doesn't show either (`$hidden`,
+  or outside `$visible`, as `model:show` reports it), and only when nothing in the app's own PHP
+  (its PSR-4 directories, `routes/`, `bootstrap/`, `resources/views/`) calls `makeVisible()`,
+  `makeHidden()`, `setVisible()`, `setHidden()`, `append()`, `setAppends()`, their `merge..` and
+  `..If` forms, or a method the source doesn't name, and no parent or trait of the model is
+  outside the app. On the model's own class, parents and traits, a call on `$this` counts too.
+  A read or a write of a left-out column is a 501 naming why.
 - **Casts** from `model:show` refine the column type: `boolean` on a SQLite integer → `bool`,
   `datetime` → `Timestamp`, `array`/`json` → `serde_json::Value`, `hashed` → `PasswordHash`
   (always `#[serde(skip)]`), a PHP string-backed enum → a generated Rust enum (`#[derive(Enum)]`,
@@ -1290,9 +1309,15 @@ cargo cognate diff recording --candidate-url http://127.0.0.1:8080 --candidate-d
 request, where the replay shim freezes it at `X-Cognate-Replay-Now` (a Tokio task-local value scoped to
 that request's future, so two requests never see each other's time).
 
-- Timestamps are written without their fraction, as Eloquent's `Y-m-d H:i:s` writes them
-  (`crate::clock::db_time`); a model's `updated_at` is written by the generated code on every
-  write it translates, so laravel-rust's own clock (which a replay can't move) doesn't set it.
+- A time column's field is a `crate::clock::DbTime`: it binds what Eloquent's `fromDateTime()`
+  writes, the app zone's wall clock without its fraction (`Y-m-d H:i:s`; `2026-01-02 03:04:05`
+  in Europe/Berlin), and reads a stored value back in the app's zone (on SQLite from the stored
+  text itself, which may carry an offset). A wall time in a gap moves forward, one in a fold
+  takes the offset PHP picks. It serializes as the `Timestamp` it holds; the generated code
+  reads that instant through `crate::clock::at()`.
+- `created_at` and `updated_at` are declared as raw identifiers (`r#created_at`), which
+  laravel-rust's `#[model]` derive doesn't stamp (it would bind its own UTC now). The generated
+  code sets both on every write it translates, from this clock, which a replay can move.
 - `config('app.timezone')` is read as PHP reads it (a constant, or `env('APP_TIMEZONE', ..)`),
   and PHP's `date()`/`format()` letters `d j m n Y y H G h g i s A a u v U P O` are written by
   `php_format`; another letter is a gap at generation time.

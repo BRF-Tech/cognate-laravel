@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{MorphTo, MorphType, model, morph};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -20,8 +20,8 @@ pub struct Activity {
     pub subject_type: MorphType<ActivitySubject>,
     pub subject_id: i64,
     pub description: String,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `subject()`.
     #[morph_to]

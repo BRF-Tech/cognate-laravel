@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{HasMany, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -13,9 +13,9 @@ pub struct Member {
     pub id: i64,
     pub name: String,
     pub handle: String,
-    pub joined_at: Timestamp,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub joined_at: DbTime,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `packets()`.
     #[has_many]

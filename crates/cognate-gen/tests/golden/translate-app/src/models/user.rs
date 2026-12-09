@@ -2,9 +2,9 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
+use crate::clock::DbTime;
 use laravel::auth::RememberToken;
 use laravel::hash::PasswordHash;
-use laravel::time::Timestamp;
 
 #[allow(unused_imports)]
 use super::*;
@@ -24,6 +24,6 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     #[serde(skip)]
     pub note: Option<String>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 }

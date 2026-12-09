@@ -122,6 +122,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 relations: Vec::new(),
                 notes: Vec::new(),
                 authenticatable: false,
+                left_out: Vec::new(),
                 attributes_shown: !m.attributes.is_empty(),
             },
             gaps: Vec::new(),
@@ -134,6 +135,8 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         .collect();
     let mut enums: BTreeMap<String, ir::EnumType> = BTreeMap::new();
     let mut enum_names = taken.clone();
+    // A `timestamp with time zone` column maps only where the app's zone is a fixed 'UTC'.
+    let fixed_utc = fixed_utc(facts);
 
     // Columns.
     for p in &mut pending {
@@ -167,25 +170,56 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         for column in &p.table.columns {
             let attr = attrs.get(column.name.as_str()).copied();
             let cast = attr.and_then(|a| a.cast.clone());
-            let (ty, note) = field_type(
-                driver,
-                column,
-                cast.as_deref(),
-                facts,
-                &mut enums,
-                &mut enum_names,
-            );
+            let zoned = driver == Driver::Postgres
+                && !column.user_defined
+                && with_time_zone(&column.ty)
+                && !fixed_utc;
+            let (ty, note) = if zoned {
+                (None, None)
+            } else {
+                field_type(
+                    driver,
+                    column,
+                    cast.as_deref(),
+                    facts,
+                    &mut enums,
+                    &mut enum_names,
+                )
+            };
             let Some(mut ty) = ty else {
+                let (evidence, why) = if zoned {
+                    let why = format!(
+                        "a `{}` column, and `config('app.timezone')` is not a fixed UTC literal",
+                        column.ty
+                    );
+                    (
+                        format!(
+                            "`{}.{}`: {why}: PHP writes the app zone's wall clock to it and reads it back with the connection's offset, which the generated code doesn't keep yet; the field is left out",
+                            p.table.name, column.name
+                        ),
+                        why,
+                    )
+                } else {
+                    (
+                        format!(
+                            "`{}.{}`: no mapping for this column type yet; the field is left out",
+                            p.table.name, column.name
+                        ),
+                        if column.user_defined {
+                            format!("the user-defined type `{}`", column.ty)
+                        } else {
+                            format!("the column type `{}`, which isn't mapped yet", column.ty)
+                        },
+                    )
+                };
                 p.gaps.push(Gap {
                     class: GapClass::NotYet,
                     construct: format!("column type `{}`", column.ty),
                     location: location.clone(),
-                    evidence: format!(
-                        "`{}.{}`: no mapping for this column type yet; the field is left out",
-                        p.table.name, column.name
-                    ),
+                    evidence,
                     bridge: None,
                 });
+                p.model.left_out.push((column.name.clone(), why));
                 continue;
             };
             let mut hidden = attr.is_some_and(|a| a.hidden);
@@ -250,6 +284,26 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 source_cast,
                 name,
             });
+        }
+        // A column model:show reported that the schema read hasn't got (its migration failed
+        // there): the model can't hold it either.
+        for a in &p.php.attributes {
+            if a.column && !p.table.columns.iter().any(|c| c.name == a.name) {
+                p.gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "column missing from the database schema".to_owned(),
+                    location: location.clone(),
+                    evidence: format!(
+                        "`{}.{}`: model:show reported the column, the database schema that was read hasn't got it; the field is left out",
+                        p.table.name, a.name
+                    ),
+                    bridge: None,
+                });
+                p.model.left_out.push((
+                    a.name.clone(),
+                    "absent from the database schema that was read".to_owned(),
+                ));
+            }
         }
         for a in &p.php.attributes {
             if a.appended {
@@ -990,6 +1044,18 @@ fn field_type(
     }
 }
 
+/// `config('app.timezone')` is the literal `'UTC'` (`config/app.php`), not read from the
+/// environment: the zone the generated app runs in is UTC wherever it is deployed.
+fn fixed_utc(facts: &Facts) -> bool {
+    let zone = crate::lang::app_setting(facts, "timezone", "APP_TIMEZONE", "UTC", &mut Vec::new());
+    zone.env.is_none() && zone.default.eq_ignore_ascii_case("UTC")
+}
+
+/// A PostgreSQL `timestamp[(n)] with time zone` column, as `format_type()` names it.
+fn with_time_zone(ty: &str) -> bool {
+    ty.starts_with("timestamp") && ty.ends_with(" with time zone")
+}
+
 fn pg_type(ty: &str) -> Option<FieldType> {
     let head = ty.split('(').next().unwrap_or(ty).trim();
     Some(match head {
@@ -1064,4 +1130,122 @@ fn auth_model(facts: &Facts) -> String {
         });
     }
     found.unwrap_or(default)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn column(name: &str, ty: &str, user_defined: bool) -> Column {
+        Column {
+            name: name.to_owned(),
+            ty: ty.to_owned(),
+            nullable: name != "id",
+            default: None,
+            auto_increment: name == "id",
+            generated: false,
+            user_defined,
+        }
+    }
+
+    /// An app with one model on `tides`, and `config/app.php` holding `timezone` as given (no file
+    /// when `None`: Laravel's default, `env('APP_TIMEZONE', 'UTC')`).
+    fn app(timezone: Option<&str>) -> (tempfile::TempDir, Facts) {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        std::fs::write(
+            app.join("php-facts.json"),
+            r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "attributes": [{"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
+        )
+        .unwrap();
+        if let Some(tz) = timezone {
+            std::fs::create_dir_all(app.join("config")).unwrap();
+            std::fs::write(
+                app.join("config/app.php"),
+                format!("<?php\n\nreturn [\n    'name' => 'Tides',\n    'timezone' => {tz},\n];\n"),
+            )
+            .unwrap();
+        }
+        let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        (dir, facts)
+    }
+
+    /// A PostgreSQL `timestamp with time zone` column, its type as the migrated database names it
+    /// (`format_type()`), maps to the time type only in an app whose `config('app.timezone')` is a
+    /// fixed `'UTC'` literal: PHP stores the app zone's wall clock in it and reads it back with the
+    /// session's offset, which no translated read keeps yet. Anywhere else it is left out, the
+    /// model's gap naming the column type and the zone; a `timestamp without time zone` column
+    /// maps in every app, and a domain over either (a user-defined type) is left out as before.
+    #[test]
+    fn a_timestamp_with_time_zone_maps_only_in_a_fixed_utc_app() {
+        let schema = DbSchema {
+            schema: "cognate.schema/1".to_owned(),
+            driver: "pgsql".to_owned(),
+            schemas: vec!["public".to_owned()],
+            tables: vec![Table {
+                schema: None,
+                name: "tides".to_owned(),
+                columns: vec![
+                    column("id", "bigint", false),
+                    column("noted_at", "timestamp(0) with time zone", false),
+                    column("logged_at", "timestamp with time zone", false),
+                    column("seen_at", "timestamp(0) without time zone", false),
+                    column("kept_at", "tide_moment", true),
+                ],
+                primary_key: vec!["id".to_owned()],
+                indexes: Vec::new(),
+                foreign_keys: Vec::new(),
+            }],
+            views: Vec::new(),
+        };
+        let cases: &[(Option<&str>, bool)] = &[
+            (None, false),
+            (Some("env('APP_TIMEZONE', 'UTC')"), false),
+            (Some("env('APP_TIMEZONE')"), false),
+            (Some("'Europe/Berlin'"), false),
+            (Some("'UTC'"), true),
+        ];
+        for &(timezone, fixed_utc) in cases {
+            let (_dir, facts) = app(timezone);
+            let out = analyze(&facts, &schema, Driver::Postgres);
+            let model = &out.models[0];
+            let ty = |name: &str| {
+                model
+                    .fields
+                    .iter()
+                    .find(|f| f.name == name)
+                    .map(|f| f.ty.clone())
+            };
+            let unit = out
+                .units
+                .iter()
+                .find(|u| u.id == "model:App\\Models\\Tide")
+                .unwrap();
+            let gap = |column: &str| {
+                unit.gaps
+                    .iter()
+                    .find(|g| g.evidence.contains(&format!("`tides.{column}`")))
+                    .map(|g| g.evidence.clone())
+            };
+            let case = format!("{timezone:?}");
+            assert_eq!(ty("seen_at"), Some(FieldType::Timestamp), "{case}");
+            assert_eq!(gap("seen_at"), None, "{case}");
+            assert_eq!(ty("kept_at"), None, "{case}");
+            assert!(gap("kept_at").is_some(), "{case}");
+            for (column, sql) in [
+                ("noted_at", "timestamp(0) with time zone"),
+                ("logged_at", "timestamp with time zone"),
+            ] {
+                if fixed_utc {
+                    assert_eq!(ty(column), Some(FieldType::Timestamp), "{case} {column}");
+                    assert_eq!(gap(column), None, "{case} {column}");
+                } else {
+                    assert_eq!(ty(column), None, "{case} {column}");
+                    let why = gap(column).unwrap_or_else(|| panic!("{case} {column}"));
+                    assert!(why.contains(&format!("`{sql}`")), "{case}: {why}");
+                    assert!(why.contains("not a fixed UTC literal"), "{case}: {why}");
+                }
+            }
+        }
+    }
 }

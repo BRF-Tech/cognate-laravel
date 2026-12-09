@@ -2,7 +2,7 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{BelongsTo, model};
-use laravel::time::Timestamp;
+use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -15,10 +15,10 @@ pub struct Packet {
     pub variety: String,
     pub code: String,
     pub status: String,
-    pub lent_at: Timestamp,
-    pub due_at: Timestamp,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub lent_at: DbTime,
+    pub due_at: DbTime,
+    pub r#created_at: Option<DbTime>,
+    pub r#updated_at: Option<DbTime>,
 
     /// PHP `member()`.
     #[belongs_to]

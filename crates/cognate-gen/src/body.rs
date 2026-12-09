@@ -1017,6 +1017,10 @@ struct T<'c, 'a> {
     /// through a security cast the model doesn't hold (`json()`, `T::secure_serialized`): the
     /// statement fails closed (`T::stmt`).
     json_gaps: std::cell::RefCell<Vec<String>>,
+    /// Models made JSON while translating the current statement whose columns the model
+    /// leaves out and PHP's JSON shows (`json()`, `T::note_left_out_json`): the statement
+    /// fails closed (`T::stmt`).
+    json_left_out: std::cell::RefCell<Vec<String>>,
     input: Option<(String, String, String)>,
     /// Field name -> type of the validated input.
     input_fields: BTreeMap<String, Ty>,
@@ -2447,6 +2451,7 @@ impl<'c, 'a> T<'c, 'a> {
             vars,
             gaps: Vec::new(),
             json_gaps: std::cell::RefCell::new(Vec::new()),
+            json_left_out: std::cell::RefCell::new(Vec::new()),
             input: None,
             input_fields: BTreeMap::new(),
             counts: Counts::default(),
@@ -3153,6 +3158,7 @@ impl T<'_, '_> {
         let calls = self.tenant_calls;
         let out = self.stmt_rules(s);
         let serialized = std::mem::take(&mut *self.json_gaps.borrow_mut());
+        let left_out = std::mem::take(&mut *self.json_left_out.borrow_mut());
         let out = out?;
         if !serialized.is_empty() {
             self.gap(
@@ -3164,6 +3170,20 @@ impl T<'_, '_> {
                     serialized.join(", ")
                 ),
             );
+        }
+        // A model's JSON without a column PHP's can show: the statement answers 501 naming it.
+        if !left_out.is_empty() {
+            self.gap(
+                s.line(),
+                GapClass::NotYet,
+                "JSON of a model with a column the model leaves out",
+                format!(
+                    "{}: PHP's JSON of the model can show it, and the generated model doesn't hold it",
+                    left_out.join(", ")
+                ),
+            );
+        }
+        if !serialized.is_empty() || !left_out.is_empty() {
             return None;
         }
         // A rule that gave up after translating the call may have counted it once more: the
@@ -4835,6 +4855,7 @@ impl T<'_, '_> {
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
+        self.note_left_out_json(&v, ty);
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
