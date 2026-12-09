@@ -37,3 +37,42 @@ func AppInvoiceObserverCreated(r *web.Request, invoice models.Invoice) error {
 	cognate_go2.Revision += cognate_go3
 	return nil
 }
+
+// AppCheckoutBump is PHP's `App\Services\Checkout::bump` (app/Services/Checkout.php:40), one of the app's own methods its handlers call.
+func AppCheckoutBump(r *web.Request, order *models.Order) error {
+	cognate_go1 := (*order).Revision
+	_ = cognate_go1
+	(*order).Revision += int64(1)
+	if php.Changed((*order).Revision, cognate_go1) {
+		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3, err := model.Query[models.Order]().Where("id", "=", (*order).ID).Update(r, db.Values{"revision": (*order).Revision, "updated_at": cognate_go2})
+		if err != nil {
+			return err
+		}
+		_ = cognate_go3
+		(*order).UpdatedAt = php.FromDB(cognate_go2)
+	}
+	return nil
+}
+
+// AppCheckoutReopen is PHP's `App\Services\Checkout::reopen` (app/Services/Checkout.php:30), one of the app's own methods its handlers call.
+func AppCheckoutReopen(r *web.Request, number string) (models.Order, error) {
+	cognate_go1 := number
+	cognate_go2 := int64(0)
+	cognate_go3 := "open"
+	cognate_go4, cognate_go5, err := php.FirstOrCreate[models.Order](r, "orders", db.Values{"number": cognate_go1}, db.Values{"total": cognate_go2, "status": cognate_go3, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
+	if err != nil {
+		return models.Order{}, err
+	}
+	_ = cognate_go5
+	order := cognate_go4
+	_ = order
+	cognate_created_order := cognate_go5
+	_ = cognate_created_order
+	if !(cognate_created_order) {
+		if err := AppCheckoutBump(r, &order); err != nil {
+			return models.Order{}, err
+		}
+	}
+	return order, nil
+}

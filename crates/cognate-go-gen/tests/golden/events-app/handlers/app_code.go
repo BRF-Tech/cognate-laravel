@@ -70,3 +70,46 @@ func AppWriteLedgerNoteHandle(r *web.Request, cognate_event_paymentId int64, cog
 	_ = cognate_go8
 	return nil
 }
+
+// AppLedgerCharge is PHP's `App\Services\Ledger::charge` (app/Services/Ledger.php:12), one of the app's own methods its handlers call.
+func AppLedgerCharge(r *web.Request, account *models.Account, amount int64) (models.Payment, error) {
+	if amount > int64(1000) {
+		return models.Payment{}, &php.Exception{Classes: []string{"RuntimeException", "Exception", "Throwable"}, Message: "over_limit"}
+	}
+	if (*account).Balance < amount {
+		return models.Payment{}, &php.Exception{Classes: []string{"RuntimeException", "Exception", "Throwable"}, Message: "insufficient_funds"}
+	}
+	cognate_go1 := (*account).Balance
+	_ = cognate_go1
+	(*account).Balance -= amount
+	if php.Changed((*account).Balance, cognate_go1) {
+		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go3, err := model.Query[models.Account]().Where("id", "=", (*account).ID).Update(r, db.Values{"balance": (*account).Balance, "updated_at": cognate_go2})
+		if err != nil {
+			return models.Payment{}, err
+		}
+		_ = cognate_go3
+		(*account).UpdatedAt = php.FromDB(cognate_go2)
+	}
+	cognate_go4 := (*account).ID
+	cognate_go5 := amount
+	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := php.Create[models.Payment](r, "payments", db.Values{"account_id": cognate_go4, "amount": cognate_go5, "created_at": cognate_go6, "updated_at": cognate_go7}, nil)
+	if err != nil {
+		return models.Payment{}, err
+	}
+	payment := cognate_go8
+	_ = payment
+	cognate_event_29_0 := payment.ID
+	_ = cognate_event_29_0
+	cognate_event_29_1 := "card"
+	_ = cognate_event_29_1
+	if err := AppWriteLedgerNoteHandle(r, cognate_event_29_0, cognate_event_29_1); err != nil {
+		return models.Payment{}, err
+	}
+	if err := AppWriteLedgerNoteHandle(r, cognate_event_29_0, cognate_event_29_1); err != nil {
+		return models.Payment{}, err
+	}
+	return payment, nil
+}

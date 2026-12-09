@@ -17,7 +17,7 @@ import (
 // Routes: `POST api/accounts/{account}/payments`.
 //
 // cognate-go: the Laravel Go target can't render this body yet:
-// - a call of an app function the target doesn't render: ledger_charge
+// - an exception value of this kind (AppE::Exc): Raise
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func PaymentControllerPay(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
