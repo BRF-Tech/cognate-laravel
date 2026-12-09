@@ -2484,6 +2484,70 @@ pub(crate) mod secure_casts_tests {
             .await;
     }
 }
+
+#[cfg(test)]
+pub(crate) mod date_changes_tests {
+    use super::*;
+
+    /// php/tests/fixtures/date-changes.json's change rows of a `datetime` column, which PHP wrote
+    /// (the example app's `DateChangesTest`, Laravel 13 and 12; `update()`, while `save()` and
+    /// the `immutable_datetime` and `created_at` columns decide each case the same): (the app's
+    /// zone, case, the text the row held (`""`: null), how the value is given (`carbon`, `text`,
+    /// `null`, `read`: the value the model read), the value (a Carbon as its point in time),
+    /// the zone of a Carbon given, whether PHP wrote the row).
+    pub(crate) const DATE_CHANGES_CASES: &[(&str, &str, &str, &str, &str, &str, bool)] = &[
+        ("UTC", "the same value", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:05.000000+00:00", "UTC", false),
+        ("UTC", "the same second, half a second later", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:05.500000+00:00", "UTC", false),
+        ("UTC", "the same second, 999999 microseconds later", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:05.999999+00:00", "UTC", false),
+        ("UTC", "the next second", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:06.000000+00:00", "UTC", true),
+        ("UTC", "the second before", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:04.999999+00:00", "UTC", true),
+        ("UTC", "null to a value", "", "carbon", "2026-01-02T03:04:05.000000+00:00", "UTC", true),
+        ("UTC", "a value to null", "2026-01-02 03:04:05", "null", "", "", true),
+        ("UTC", "null to null", "", "null", "", "", false),
+        ("UTC", "the same value as Y-m-d H:i:s text", "2026-01-02 03:04:05", "text", "2026-01-02 03:04:05", "", false),
+        ("UTC", "the same second as ISO 8601 text", "2026-01-02 03:04:05", "text", "2026-01-02T03:04:05.500000Z", "", false),
+        ("UTC", "midnight as Y-m-d text", "2026-01-02 00:00:00", "text", "2026-01-02", "", false),
+        ("UTC", "the value the model read", "2026-01-02 03:04:05", "read", "", "", false),
+        ("Europe/Berlin", "the same wall time on both sides of the autumn fold", "2026-10-25 02:30:00", "carbon", "2026-10-25T01:30:00.000000+00:00", "Europe/Berlin", false),
+        ("Europe/Berlin", "the same point in time as a Carbon in UTC", "2026-01-02 03:04:05", "carbon", "2026-01-02T02:04:05.000000+00:00", "UTC", true),
+        ("Europe/Berlin", "the same second in the app's zone, half a second later", "2026-01-02 03:04:05", "carbon", "2026-01-02T02:04:05.500000+00:00", "Europe/Berlin", false),
+    ];
+
+    /// The text a row holds as the generated code reads it: its wall clock as a UTC time.
+    fn held(text: &str) -> Option<laravel::time::Timestamp> {
+        (!text.is_empty()).then(|| date_from_text(text.to_owned()).unwrap())
+    }
+
+    /// [`time_changed_opt`] (and [`time_changed`] of two times) decides each row as PHP's change
+    /// check did, for the value as the generated code writes it (`crate::clock::db_time`) and
+    /// as it was given, with its fraction. A row of another app zone than UTC is skipped: there
+    /// the generated code writes a time's UTC wall clock, not PHP's.
+    #[test]
+    fn the_change_check_of_a_date_is_phps() {
+        let (mut checked, mut skipped) = (0, 0);
+        for &(zone, name, stored, kind, value, _, written) in DATE_CHANGES_CASES {
+            if zone != "UTC" {
+                skipped += 1;
+                continue;
+            }
+            let was = held(stored);
+            let given = match kind {
+                "carbon" => Some(value.parse::<laravel::time::Timestamp>().unwrap()),
+                "text" => Some(date_from_text(value.to_owned()).unwrap()),
+                "null" => None,
+                _ => was,
+            };
+            let writes = given.map(crate::clock::db_time);
+            assert_eq!(time_changed_opt(writes, was), written, "{name}");
+            assert_eq!(time_changed_opt(given, was), written, "{name}: with its fraction");
+            if let (Some(given), Some(was)) = (given, was) {
+                assert_eq!(time_changed(given, was), written, "{name}");
+            }
+            checked += 1;
+        }
+        assert_eq!((checked, skipped), (12, 3));
+    }
+}
 // ---------------------------------------------------------------------------------------------
 // Numeric strings
 // ---------------------------------------------------------------------------------------------

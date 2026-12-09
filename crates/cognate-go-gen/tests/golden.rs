@@ -1640,3 +1640,205 @@ fn a_json_column_whose_cast_a_trait_declares_answers_501() {
         assert!(guarded, "{id}: {gaps:?}");
     }
 }
+
+/// errors-app's `ChronletController`: each date column of `Chronlet` changed by an attribute and
+/// `save()`, by `update()` and by `updateOrCreate()` (php/tests/fixtures/date-changes.json,
+/// PHP's answers). (method, what the Go target writes, the word): `exact`, translated in full
+/// with the change check the word names; `text`, the same with text parsed at run time (its
+/// runtime gap only); `501`, a 501 whose report names the word. `update()` with a change check
+/// is `AppS::Fill`, which the Go target doesn't render yet.
+/// The `Chronset` rows are a model model:show reported no attributes for: its own `casts()` is
+/// trusted for a column the schema gives a date type (`xstamp`), and nothing else (`ystamp`'s
+/// cast comes from a trait, `zstamp`'s column has a type the generator doesn't map,
+/// `created_at` has no cast of the model's own).
+const DATE_CHANGE_PATHS: &[(&str, &str, &str)] = &[
+    ("saveJstamp", "exact", "php.OptTimeChanged("),
+    ("updateJstamp", "501", "AppS::Fill"),
+    ("upsertJstamp", "exact", "php.OptHeldTimeChanged("),
+    ("saveKstamp", "exact", "php.TimeChanged("),
+    ("updateKstamp", "501", "AppS::Fill"),
+    ("upsertKstamp", "exact", "php.HeldTimeChanged("),
+    ("saveCreatedAt", "exact", "php.OptTimeChanged("),
+    ("updateCreatedAt", "501", "AppS::Fill"),
+    ("upsertCreatedAt", "exact", "php.OptHeldTimeChanged("),
+    ("updateJstampNull", "501", "AppS::Fill"),
+    ("updateLabelJstamp", "501", "AppS::Fill"),
+    ("saveJstampText", "text", "php.OptTimeChanged("),
+    ("updateJstampText", "501", "AppS::Fill"),
+    ("saveWstamp", "501", "declared in the model's source only"),
+    ("updateWstamp", "501", "declared in the model's source only"),
+    ("upsertWstamp", "501", "declared in the model's source only"),
+    ("savePstamp", "501", "no date cast"),
+    ("updatePstamp", "501", "no date cast"),
+    ("upsertPstamp", "501", "no date cast"),
+    ("saveFstamp", "501", "cast `datetime:Y-m-d H:i`"),
+    ("updateFstamp", "501", "cast `datetime:Y-m-d H:i`"),
+    ("upsertFstamp", "501", "cast `datetime:Y-m-d H:i`"),
+    ("saveTstamp", "501", "cast `timestamp`"),
+    ("updateTstamp", "501", "cast `timestamp`"),
+    ("upsertTstamp", "501", "cast `timestamp`"),
+    ("saveVstamp", "501", "model:show's cast is stale"),
+    ("updateVstamp", "501", "model:show's cast is stale"),
+    ("upsertVstamp", "501", "model:show's cast is stale"),
+    ("saveQday", "501", "cast `date`"),
+    ("updateQday", "501", "unsupported type"),
+    ("upsertQday", "501", "unsupported type"),
+    ("saveQrate", "501", "F64"),
+    ("updateQrate", "501", "F64"),
+    ("upsertQrate", "501", "F64"),
+    ("updateLabelQrate", "501", "F64"),
+    ("saveXstamp", "exact", "php.OptTimeChanged("),
+    ("updateXstamp", "501", "AppS::Fill"),
+    ("upsertXstamp", "exact", "php.OptHeldTimeChanged("),
+    ("saveYstamp", "501", "its own casts declare none"),
+    ("updateYstamp", "501", "its own casts declare none"),
+    ("upsertYstamp", "501", "its own casts declare none"),
+    ("saveChronsetCreatedAt", "501", "its own casts declare none"),
+    (
+        "updateChronsetCreatedAt",
+        "501",
+        "its own casts declare none",
+    ),
+    (
+        "upsertChronsetCreatedAt",
+        "501",
+        "its own casts declare none",
+    ),
+    ("saveZstamp", "501", "column's type is unknown"),
+    ("updateZstamp", "501", "column's type is unknown"),
+    ("upsertZstamp", "501", "column's type is unknown"),
+];
+
+/// The runtime gap of text written to a date column (php.DateFromText).
+const DATE_TEXT_GAP: &str = "text written to a date column in a form only strtotime() reads";
+
+/// A date column's change check is generated only for a `datetime` or `immutable_datetime` cast
+/// model:show reported, or the model's own when model:show reported no attributes for the model
+/// (Eloquent compares `fromDateTime()` of both, whole seconds); any other
+/// date column, and any column whose change check isn't generated, answers 501 naming it: an
+/// `update()` never writes every value without the check.
+#[test]
+fn the_change_check_of_a_date_compares_whole_seconds_of_a_reported_date_cast() {
+    let out = outputs("errors-app");
+    let src = &out["handlers/chronlet_controller.go"];
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(method, want, word) in DATE_CHANGE_PATHS {
+        let id = format!("handler:App\\Http\\Controllers\\ChronletController@{method}");
+        let u = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let from = format!(
+            "func ChronletController{}{}(",
+            method[..1].to_uppercase(),
+            &method[1..]
+        );
+        let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        let status = u["status"].as_str().unwrap_or("");
+        let stub = body.contains("php.NotTranslated()");
+        let gaps: Vec<&str> = u["gaps"]
+            .as_array()
+            .map(|g| g.iter().filter_map(|g| g["construct"].as_str()).collect())
+            .unwrap_or_default();
+        match want {
+            "exact" if status != "generated" || stub || !body.contains(word) => bad.push(format!(
+                "{method}: {status}, want translated with {word}: {}",
+                u["gaps"]
+            )),
+            "text"
+                if stub
+                    || !body.contains(word)
+                    || !body.contains("php.OptDateFromText(")
+                    || gaps.iter().any(|g| *g != DATE_TEXT_GAP) =>
+            {
+                bad.push(format!(
+                    "{method}: {status}, want translated with {word} and the text's runtime gap: {}",
+                    u["gaps"]
+                ));
+            }
+            "501" if status != "partial" || !stub || !u.to_string().contains(word) => {
+                bad.push(format!(
+                    "{method}: {status}, want a 501 naming {word}: {}",
+                    u["gaps"]
+                ));
+            }
+            _ => {}
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {} paths:\n{}",
+        bad.len(),
+        DATE_CHANGE_PATHS.len(),
+        bad.join("\n")
+    );
+}
+
+/// php/tests/fixtures/date-changes.json's change rows of its `datetime` column (`update()`) as
+/// the Go runtime's table writes them: (the app's zone, case, the text the row held, how the
+/// value is given, the value, the zone of a Carbon given, whether PHP wrote the row). `save()`,
+/// the `immutable_datetime` column and `created_at` decide every case the same, which this
+/// checks.
+fn date_changes_rows(path: PathBuf) -> Vec<String> {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let lit = |v: &serde_json::Value| secure_literal(v.as_str().unwrap_or(""), true);
+    let changes = t["changes"].as_array().unwrap();
+    let mut rows = Vec::new();
+    for c in changes {
+        if c["column"] != "c_datetime" || c["op"] != "update" {
+            continue;
+        }
+        assert!(c["thrown"].is_null(), "{c}");
+        let same: Vec<&serde_json::Value> = changes
+            .iter()
+            .filter(|o| {
+                o["zone"] == c["zone"]
+                    && o["label"] == c["label"]
+                    && ["c_datetime", "c_immutable", "created_at"]
+                        .contains(&o["column"].as_str().unwrap_or(""))
+            })
+            .collect();
+        assert!(same.len() >= 2, "{c}");
+        for o in same {
+            assert_eq!(o["writes"], c["writes"], "{o}");
+        }
+        let g = &c["given"];
+        let items = [
+            lit(&c["zone"]),
+            lit(&c["label"]),
+            lit(&c["stored_before"]),
+            lit(&g["kind"]),
+            lit(&g["value"]),
+            lit(&g["zone"]),
+            (c["writes"] != 0).to_string(),
+        ]
+        .join(", ");
+        rows.push(format!("\t{{{items}}},"));
+    }
+    rows
+}
+
+/// The Go runtime's date change-check table (php/php_test.go's dateChangesCases) is the shared
+/// one PHP wrote (php/tests/fixtures/date-changes.json).
+#[test]
+fn the_go_runtimes_date_changes_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let at = template
+        .find("var dateChangesCases = ")
+        .expect("dateChangesCases");
+    let start = at + template[at..].find("}{\n").unwrap() + 3;
+    let rows: Vec<&str> = template[start..start + template[start..].find("\n}\n").unwrap()]
+        .lines()
+        .collect();
+    let shared = date_changes_rows(cognate_dir().join("php/tests/fixtures/date-changes.json"));
+    assert_eq!(rows.len(), 15);
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/date-changes.json into php_test.go"
+    );
+}

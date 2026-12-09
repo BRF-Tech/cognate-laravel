@@ -2601,3 +2601,95 @@ func TestJSONChangedLikeIsDirty(t *testing.T) {
 		}
 	}
 }
+
+// php/tests/fixtures/date-changes.json's change rows of a `datetime` column, which PHP wrote
+// (the example app's DateChangesTest, Laravel 13 and 12; update(), while save() and the
+// `immutable_datetime` and `created_at` columns decide each case the same): (the app's zone,
+// case, the text the row held ("": null), how the value is given (carbon, text, null, read: the
+// value the model read), the value (a Carbon as its point in time), the zone of a Carbon given,
+// whether PHP wrote the row).
+var dateChangesCases = []struct {
+	zone, name, stored, kind, value, valueZone string
+	written                                    bool
+}{
+	{"UTC", "the same value", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:05.000000+00:00", "UTC", false},
+	{"UTC", "the same second, half a second later", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:05.500000+00:00", "UTC", false},
+	{"UTC", "the same second, 999999 microseconds later", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:05.999999+00:00", "UTC", false},
+	{"UTC", "the next second", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:06.000000+00:00", "UTC", true},
+	{"UTC", "the second before", "2026-01-02 03:04:05", "carbon", "2026-01-02T03:04:04.999999+00:00", "UTC", true},
+	{"UTC", "null to a value", "", "carbon", "2026-01-02T03:04:05.000000+00:00", "UTC", true},
+	{"UTC", "a value to null", "2026-01-02 03:04:05", "null", "", "", true},
+	{"UTC", "null to null", "", "null", "", "", false},
+	{"UTC", "the same value as Y-m-d H:i:s text", "2026-01-02 03:04:05", "text", "2026-01-02 03:04:05", "", false},
+	{"UTC", "the same second as ISO 8601 text", "2026-01-02 03:04:05", "text", "2026-01-02T03:04:05.500000Z", "", false},
+	{"UTC", "midnight as Y-m-d text", "2026-01-02 00:00:00", "text", "2026-01-02", "", false},
+	{"UTC", "the value the model read", "2026-01-02 03:04:05", "read", "", "", false},
+	{"Europe/Berlin", "the same wall time on both sides of the autumn fold", "2026-10-25 02:30:00", "carbon", "2026-10-25T01:30:00.000000+00:00", "Europe/Berlin", false},
+	{"Europe/Berlin", "the same point in time as a Carbon in UTC", "2026-01-02 03:04:05", "carbon", "2026-01-02T02:04:05.000000+00:00", "UTC", true},
+	{"Europe/Berlin", "the same second in the app's zone, half a second later", "2026-01-02 03:04:05", "carbon", "2026-01-02T02:04:05.500000+00:00", "Europe/Berlin", false},
+}
+
+// OptTimeChanged (an attribute set against its original, save()) and OptHeldTimeChanged (a value
+// as it is written against the attribute read, updateOrCreate()) decide each row as PHP's change
+// check did. A Carbon given in another zone than the app's is skipped: zone-carrying values,
+// PHP stores the value's own wall clock.
+func TestTheChangeCheckOfADateIsPHPs(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	checked, skipped := 0, 0
+	for _, c := range dateChangesCases {
+		zone, err := time.LoadLocation(c.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		Zone = zone
+		if c.kind == "carbon" && c.valueZone != c.zone {
+			skipped++
+			continue
+		}
+		var was *time.Time
+		if c.stored != "" {
+			held, err := time.Parse(time.DateTime, c.stored)
+			if err != nil {
+				t.Fatal(err)
+			}
+			read := FromDBTime(held)
+			was = &read
+		}
+		var cur *time.Time
+		switch c.kind {
+		case "carbon":
+			given, err := time.Parse(time.RFC3339Nano, c.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			given = given.In(Zone)
+			cur = &given
+		case "text":
+			given, err := DateFromText(c.value)
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			cur = &given
+		case "read":
+			cur = was
+		}
+		if got := OptTimeChanged(cur, was); got != c.written {
+			t.Errorf("%s (%s): OptTimeChanged = %v, PHP wrote: %v", c.name, c.zone, got, c.written)
+		}
+		if got := OptHeldTimeChanged(OptDBTime(cur), was); got != c.written {
+			t.Errorf("%s (%s): OptHeldTimeChanged = %v, PHP wrote: %v", c.name, c.zone, got, c.written)
+		}
+		if cur != nil && was != nil {
+			if got := TimeChanged(*cur, *was); got != c.written {
+				t.Errorf("%s (%s): TimeChanged = %v, PHP wrote: %v", c.name, c.zone, got, c.written)
+			}
+			if got := HeldTimeChanged(DBTime(*cur), *was); got != c.written {
+				t.Errorf("%s (%s): HeldTimeChanged = %v, PHP wrote: %v", c.name, c.zone, got, c.written)
+			}
+		}
+		checked++
+	}
+	if checked != 14 || skipped != 1 {
+		t.Errorf("checked %d rows, skipped %d; want 14 and 1", checked, skipped)
+	}
+}

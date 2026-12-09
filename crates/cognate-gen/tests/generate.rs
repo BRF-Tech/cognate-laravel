@@ -19,7 +19,9 @@
 //!   model, the app's own `errors/404` and `errors/4xx` views, a `tr` locale a middleware sets,
 //!   and the skeleton's `shouldRenderJsonWhen` callback; a model with a column per cast whose
 //!   write Eloquent transforms for security, read and written one way per method
-//!   (`LockerController`, php/tests/fixtures/secure-casts.json PHP's answers).
+//!   (`LockerController`, php/tests/fixtures/secure-casts.json PHP's answers); a model with a
+//!   date column per cast, each changed by `save()`, `update()` and `updateOrCreate()`
+//!   (`ChronletController`, php/tests/fixtures/date-changes.json PHP's answers).
 //! - `bridge-app`: a package call in a handler (`adapter_call`), a middleware with parameters, a
 //!   middleware that changes the response `$next` returns, and a second session guard.
 //! - `tx-app`: `DB::transaction()` around a block (returned, assigned, dropped), jobs dispatched
@@ -3889,4 +3891,209 @@ fn copy_app(from: &Path, to: &Path) {
             std::fs::copy(entry.path(), &target).unwrap();
         }
     }
+}
+
+/// errors-app's `ChronletController`: each date column of `Chronlet` changed by an attribute and
+/// `save()`, by `update()` and by `updateOrCreate()` (php/tests/fixtures/date-changes.json,
+/// PHP's answers). (method, what the Rust target writes, the word): `exact`, translated in full
+/// with the change check the word names; `text`, the same with text parsed at run time (its
+/// runtime gap only); `501`, a 501 whose report names the word.
+/// The `Chronset` rows are a model model:show reported no attributes for: its own `casts()` is
+/// trusted for a column the schema gives a date type (`xstamp`), and nothing else (`ystamp`'s
+/// cast comes from a trait, `zstamp`'s column has a type the generator doesn't map,
+/// `created_at` has no cast of the model's own).
+const DATE_CHANGE_PATHS: &[(&str, &str, &str)] = &[
+    ("saveJstamp", "exact", "crate::php::time_changed_opt("),
+    ("updateJstamp", "exact", "crate::php::time_changed_opt("),
+    ("upsertJstamp", "exact", "crate::php::time_changed_opt("),
+    ("saveKstamp", "exact", "crate::php::time_changed("),
+    ("updateKstamp", "exact", "crate::php::time_changed("),
+    ("upsertKstamp", "exact", "crate::php::time_changed("),
+    ("saveCreatedAt", "exact", "crate::php::time_changed_opt("),
+    ("updateCreatedAt", "exact", "crate::php::time_changed_opt("),
+    ("upsertCreatedAt", "exact", "crate::php::time_changed_opt("),
+    ("updateJstampNull", "exact", "crate::php::time_changed_opt("),
+    (
+        "updateLabelJstamp",
+        "exact",
+        "crate::php::time_changed_opt(",
+    ),
+    ("saveJstampText", "text", "crate::php::time_changed_opt("),
+    ("updateJstampText", "text", "crate::php::time_changed_opt("),
+    ("saveWstamp", "501", "declared in the model's source only"),
+    ("updateWstamp", "501", "declared in the model's source only"),
+    ("upsertWstamp", "501", "declared in the model's source only"),
+    ("savePstamp", "501", "no date cast"),
+    ("updatePstamp", "501", "no date cast"),
+    ("upsertPstamp", "501", "no date cast"),
+    ("saveFstamp", "501", "cast `datetime:Y-m-d H:i`"),
+    ("updateFstamp", "501", "cast `datetime:Y-m-d H:i`"),
+    ("upsertFstamp", "501", "cast `datetime:Y-m-d H:i`"),
+    ("saveTstamp", "501", "cast `timestamp`"),
+    ("updateTstamp", "501", "cast `timestamp`"),
+    ("upsertTstamp", "501", "cast `timestamp`"),
+    ("saveVstamp", "501", "model:show's cast is stale"),
+    ("updateVstamp", "501", "model:show's cast is stale"),
+    ("upsertVstamp", "501", "model:show's cast is stale"),
+    ("saveQday", "501", "cast `date`"),
+    ("updateQday", "501", "unsupported type"),
+    ("upsertQday", "501", "unsupported type"),
+    ("saveQrate", "501", "F64"),
+    ("updateQrate", "501", "F64"),
+    ("upsertQrate", "501", "F64"),
+    ("updateLabelQrate", "501", "F64"),
+    ("saveXstamp", "exact", "crate::php::time_changed_opt("),
+    ("updateXstamp", "exact", "crate::php::time_changed_opt("),
+    ("upsertXstamp", "exact", "crate::php::time_changed_opt("),
+    ("saveYstamp", "501", "its own casts declare none"),
+    ("updateYstamp", "501", "its own casts declare none"),
+    ("upsertYstamp", "501", "its own casts declare none"),
+    ("saveChronsetCreatedAt", "501", "its own casts declare none"),
+    (
+        "updateChronsetCreatedAt",
+        "501",
+        "its own casts declare none",
+    ),
+    (
+        "upsertChronsetCreatedAt",
+        "501",
+        "its own casts declare none",
+    ),
+    ("saveZstamp", "501", "column's type is unknown"),
+    ("updateZstamp", "501", "column's type is unknown"),
+    ("upsertZstamp", "501", "column's type is unknown"),
+];
+
+/// The runtime gap of text written to a date column (`crate::php::date_from_text`).
+const DATE_TEXT_GAP: &str = "text written to a date column in a form only strtotime() reads";
+
+/// A date column's change check is generated only for a `datetime` or `immutable_datetime` cast
+/// model:show reported, or the model's own when model:show reported no attributes for the model
+/// (Eloquent compares `fromDateTime()` of both, whole seconds); any other
+/// date column, and any column whose change check isn't generated, answers 501 naming it: an
+/// `update()` never writes every value without the check.
+#[test]
+fn the_change_check_of_a_date_compares_whole_seconds_of_a_reported_date_cast() {
+    let out = outputs("errors-app");
+    let src = &out["src/http/handlers/chronlet_controller.rs"];
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(method, want, word) in DATE_CHANGE_PATHS {
+        let id = format!("handler:App\\Http\\Controllers\\ChronletController@{method}");
+        let u = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let from = format!("pub async fn {}(", cognate_gen::names::snake(method));
+        let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        let status = u["status"].as_str().unwrap_or("");
+        let stub = body.contains("abort!(501)") || body.contains("abort(501)");
+        let gaps: Vec<&str> = u["gaps"]
+            .as_array()
+            .map(|g| g.iter().filter_map(|g| g["construct"].as_str()).collect())
+            .unwrap_or_default();
+        match want {
+            "exact" if status != "generated" || stub || !body.contains(word) => bad.push(format!(
+                "{method}: {status}, want translated with {word}: {}",
+                u["gaps"]
+            )),
+            "text"
+                if stub
+                    || !body.contains(word)
+                    || !body.contains("date_from_text(")
+                    || gaps.iter().any(|g| *g != DATE_TEXT_GAP) =>
+            {
+                bad.push(format!(
+                    "{method}: {status}, want translated with {word} and the text's runtime gap: {}",
+                    u["gaps"]
+                ));
+            }
+            "501" if status != "partial" || !stub || !u.to_string().contains(word) => {
+                bad.push(format!(
+                    "{method}: {status}, want a 501 naming {word}: {}",
+                    u["gaps"]
+                ));
+            }
+            _ => {}
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {} paths:\n{}",
+        bad.len(),
+        DATE_CHANGE_PATHS.len(),
+        bad.join("\n")
+    );
+}
+
+/// php/tests/fixtures/date-changes.json's change rows of its `datetime` column (`update()`) as
+/// the runtimes' tables write them: (the app's zone, case, the text the row held, how the value
+/// is given, the value, the zone of a Carbon given, whether PHP wrote the row). `save()`, the
+/// `immutable_datetime` column and `created_at` decide every case the same, which this checks.
+fn date_changes_rows(path: PathBuf, go: bool) -> Vec<String> {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let lit = |v: &serde_json::Value| secure_literal(v.as_str().unwrap_or(""), go);
+    let changes = t["changes"].as_array().unwrap();
+    let mut rows = Vec::new();
+    for c in changes {
+        if c["column"] != "c_datetime" || c["op"] != "update" {
+            continue;
+        }
+        assert!(c["thrown"].is_null(), "{c}");
+        let same: Vec<&serde_json::Value> = changes
+            .iter()
+            .filter(|o| {
+                o["zone"] == c["zone"]
+                    && o["label"] == c["label"]
+                    && ["c_datetime", "c_immutable", "created_at"]
+                        .contains(&o["column"].as_str().unwrap_or(""))
+            })
+            .collect();
+        assert!(same.len() >= 2, "{c}");
+        for o in same {
+            assert_eq!(o["writes"], c["writes"], "{o}");
+        }
+        let g = &c["given"];
+        let items = [
+            lit(&c["zone"]),
+            lit(&c["label"]),
+            lit(&c["stored_before"]),
+            lit(&g["kind"]),
+            lit(&g["value"]),
+            lit(&g["zone"]),
+            (c["writes"] != 0).to_string(),
+        ]
+        .join(", ");
+        rows.push(if go {
+            format!("\t{{{items}}},")
+        } else {
+            format!("        ({items}),")
+        });
+    }
+    rows
+}
+
+/// The Rust runtime's date change-check table (src/php.rs's `date_changes_tests`) is the shared
+/// one PHP wrote (php/tests/fixtures/date-changes.json).
+#[test]
+fn the_rust_runtimes_date_changes_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let from = "    pub(crate) const DATE_CHANGES_CASES: &[(&str, &str, &str, &str, &str, &str, bool)] = &[\n";
+    let start = template.find(from).expect("DATE_CHANGES_CASES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+        .lines()
+        .collect();
+    let shared = date_changes_rows(
+        root().join("../../php/tests/fixtures/date-changes.json"),
+        false,
+    );
+    assert_eq!(rows.len(), 15);
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/date-changes.json into php.rs"
+    );
 }

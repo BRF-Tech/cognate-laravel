@@ -4,9 +4,13 @@
 //! The app's models, one file each.
 
 mod card;
+mod chronlet;
+mod chronset;
 mod locker;
 mod note;
 
 pub use card::Card;
+pub use chronlet::Chronlet;
+pub use chronset::Chronset;
 pub use locker::Locker;
 pub use note::Note;
