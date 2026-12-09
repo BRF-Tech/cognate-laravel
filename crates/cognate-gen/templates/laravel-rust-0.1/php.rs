@@ -1625,6 +1625,212 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Cache headers
+// ---------------------------------------------------------------------------------------------
+
+/// The cache headers every PHP response carries: Symfony 7.4's `ResponseHeaderBag` gives each
+/// one a `Cache-Control` (`__construct`, `set`, `computeCacheControlValue`), and
+/// `Response::prepare` adds `Pragma: no-cache` and `Expires: -1` to an HTTP/1.0 request's
+/// response whose `Cache-Control` has `no-cache` (setting `Expires` computes `Cache-Control`
+/// again), and drops `Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS
+/// (`ensureIEOverSSLCompatibility`). A cookie changes nothing. Call it once per response: a
+/// computed value read back as the app's own isn't always the same value.
+pub fn php_cache_headers(
+    headers: &mut laravel::http::HeaderMap,
+    http10: bool,
+    secure: bool,
+    user_agent: &str,
+) {
+    use laravel::http::HeaderValue;
+    use laravel::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, EXPIRES, LAST_MODIFIED, PRAGMA};
+    let own = headers
+        .get_all(CACHE_CONTROL)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let dated = headers.contains_key(LAST_MODIFIED) || headers.contains_key(EXPIRES);
+    let mut value = cache_control_value(&own, dated);
+    if http10 && value.contains("no-cache") {
+        headers.insert(PRAGMA, HeaderValue::from_static("no-cache"));
+        headers.insert(EXPIRES, HeaderValue::from_static("-1"));
+        value = cache_control_value(&own, true);
+    }
+    match HeaderValue::from_str(&value) {
+        Ok(v) => {
+            headers.insert(CACHE_CONTROL, v);
+        }
+        Err(_) => {
+            headers.remove(CACHE_CONTROL);
+        }
+    }
+    let attachment = headers
+        .get(CONTENT_DISPOSITION)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.to_ascii_lowercase().contains("attachment"));
+    if attachment && secure && msie_before_9(user_agent) {
+        headers.remove(CACHE_CONTROL);
+    }
+}
+
+/// `computeCacheControlValue` for the app's own `Cache-Control` (`""` when it set none) and
+/// whether `Last-Modified` or `Expires` is set: without a directive, `no-cache, private`, or
+/// `private, must-revalidate` when dated; with directives, them sorted by name and joined by
+/// `, ` (`getCacheControlHeader`, `HeaderUtils::quote`), plus `, private` unless one is `public`,
+/// `private` or `s-maxage`.
+pub fn cache_control_value(own: &str, dated: bool) -> String {
+    let directives = cache_control_directives(own);
+    if directives.is_empty() {
+        return if dated {
+            "private, must-revalidate"
+        } else {
+            "no-cache, private"
+        }
+        .to_owned();
+    }
+    let mut sorted = directives.clone();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    let header = sorted
+        .iter()
+        .map(|(name, value)| match value {
+            None => name.clone(),
+            Some(value) => format!("{name}={}", header_quote(value)),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let has = |name: &str| directives.iter().any(|(n, _)| n == name);
+    if has("public") || has("private") || has("s-maxage") {
+        header
+    } else {
+        format!("{header}, private")
+    }
+}
+
+/// `HeaderUtils::split($header, ',=')` and `combine`: the directives in the order their names
+/// first appear, each name in lower case with its last value (`None`: no `=`), quoted strings
+/// unquoted.
+fn cache_control_directives(header: &str) -> Vec<(String, Option<String>)> {
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    for part in split_unquoted(header.trim(), ',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let (name, value) = match split_unquoted(part, '=').split_first() {
+            Some((name, rest)) if !rest.is_empty() => (
+                header_unquote(name.trim()),
+                Some(header_unquote(rest.join("=").trim())),
+            ),
+            _ => (header_unquote(part), None),
+        };
+        let name = name.to_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        match out.iter_mut().find(|(n, _)| *n == name) {
+            Some(found) => found.1 = value,
+            None => out.push((name, value)),
+        }
+    }
+    out
+}
+
+/// `s` split at `sep` outside double quotes (a backslash escapes the next character in them).
+fn split_unquoted(s: &str, sep: char) -> Vec<String> {
+    let mut parts = vec![String::new()];
+    let mut quoted = false;
+    let mut escaped = false;
+    for c in s.chars() {
+        let last = parts.last_mut().expect("one part at least");
+        if escaped {
+            escaped = false;
+            last.push(c);
+        } else if quoted && c == '\\' {
+            escaped = true;
+            last.push(c);
+        } else if c == '"' {
+            quoted = !quoted;
+            last.push(c);
+        } else if c == sep && !quoted {
+            parts.push(String::new());
+        } else {
+            last.push(c);
+        }
+    }
+    parts
+}
+
+/// `HeaderUtils::unquote`: every `"` dropped, `\x` read as `x`.
+fn header_unquote(s: &str) -> String {
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    out.push(next);
+                }
+            }
+            '"' => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `HeaderUtils::quote`: a token as it is, anything else in double quotes with `"` and `\`
+/// escaped (a `Cache-Control` value here, a `Content-Disposition` file name in
+/// `src/http/handlers/storage.rs`).
+pub fn header_quote(s: &str) -> String {
+    let token = !s.is_empty()
+        && s.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || b"!#$%&'*.^_`|~-".contains(&b)
+        });
+    if token {
+        return s.to_owned();
+    }
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        if c == '"' || c == '\\' {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+    out
+}
+
+/// `ensureIEOverSSLCompatibility`'s test of the `User-Agent`: `/MSIE (.*?);/i` matches, and the
+/// match's version (`preg_replace('/(MSIE )(.*?);/', '$2', ...)`, case-sensitive, so a
+/// lower-case `msie` reads as `0`) is below 9 as PHP's `(int)` reads it.
+fn msie_before_9(user_agent: &str) -> bool {
+    let lower = user_agent.to_ascii_lowercase();
+    let Some(at) = lower.find("msie ") else {
+        return false;
+    };
+    let Some(end) = lower[at..].find(';') else {
+        return false;
+    };
+    let matched = &user_agent[at..at + end + 1];
+    let version = match matched.strip_prefix("MSIE ") {
+        Some(rest) => rest.trim_end_matches(';'),
+        None => matched,
+    };
+    php_int_prefix(version) < 9
+}
+
+/// PHP's `(int)` of a text: its leading integer after whitespace, else 0.
+fn php_int_prefix(s: &str) -> i64 {
+    let s = s.trim_start_matches([' ', '\t', '\n', '\r', '\x0B', '\x0C']);
+    let (sign, digits) = match s.strip_prefix('-') {
+        Some(rest) => (-1, rest),
+        None => (1, s.strip_prefix('+').unwrap_or(s)),
+    };
+    let n: String = digits.chars().take_while(char::is_ascii_digit).collect();
+    n.parse::<i64>().map_or(0, |n| sign * n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2046,5 +2252,78 @@ mod tests {
         assert_eq!(super::input_integer(Some(json!([null])), 7), 1);
         assert_eq!(super::input_integer(Some(json!(2.7)), 7), 2);
         assert_eq!(super::input_integer(Some(json!(true)), 7), 1);
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod cache_control_tests {
+    use super::*;
+
+    /// php/tests/fixtures/cache-control.json, which PHP wrote (the example app's
+    /// `CacheControlTest`): the cache headers Laravel sends, as (case, the headers the app set,
+    /// the request's protocol, HTTPS, its `User-Agent`, status, `Cache-Control`, `Pragma`,
+    /// `Expires`; `""`: none).
+    #[allow(clippy::type_complexity)]
+    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, u16, &str, &str, &str)] = &[
+        ("a page", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("JSON", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("a redirect", &[], "HTTP/1.1", false, "", 302, "no-cache, private", "", ""),
+        ("no content", &[], "HTTP/1.1", false, "", 204, "no-cache, private", "", ""),
+        ("a HEAD request", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("a validation error", &[], "HTTP/1.1", false, "", 422, "no-cache, private", "", ""),
+        ("an unauthenticated request", &[], "HTTP/1.1", false, "", 401, "no-cache, private", "", ""),
+        ("abort(404), HTML", &[], "HTTP/1.1", false, "", 404, "no-cache, private", "", ""),
+        ("own Cache-Control 0", &[("Cache-Control", "public, max-age=60")], "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""),
+        ("own Cache-Control 1", &[("Cache-Control", "max-age=60")], "HTTP/1.1", false, "", 200, "max-age=60, private", "", ""),
+        ("own Cache-Control 2", &[("Cache-Control", "s-maxage=60")], "HTTP/1.1", false, "", 200, "s-maxage=60", "", ""),
+        ("own Cache-Control 3", &[("Cache-Control", "no-store")], "HTTP/1.1", false, "", 200, "no-store, private", "", ""),
+        ("own Cache-Control 4", &[("Cache-Control", "private")], "HTTP/1.1", false, "", 200, "private", "", ""),
+        ("own Cache-Control 5", &[("Cache-Control", "no-cache")], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("own Cache-Control 6", &[("Cache-Control", "public")], "HTTP/1.1", false, "", 200, "public", "", ""),
+        ("own Cache-Control 7", &[("Cache-Control", "MAX-AGE=60, Public")], "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""),
+        ("own Cache-Control 8", &[("Cache-Control", "must-revalidate, max-age=0")], "HTTP/1.1", false, "", 200, "max-age=0, must-revalidate, private", "", ""),
+        ("own Cache-Control 9", &[("Cache-Control", "max-age=60, s-maxage=120")], "HTTP/1.1", false, "", 200, "max-age=60, s-maxage=120", "", ""),
+        ("own Cache-Control 10", &[("Cache-Control", "no-cache=\"Set-Cookie\", max-age=0")], "HTTP/1.1", false, "", 200, "max-age=0, no-cache=Set-Cookie, private", "", ""),
+        ("own Cache-Control 11", &[("Cache-Control", "  max-age = 60 ,  no-transform  ")], "HTTP/1.1", false, "", 200, "max-age=60, no-transform, private", "", ""),
+        ("own Cache-Control 12", &[("Cache-Control", "max-age=60, max-age=120")], "HTTP/1.1", false, "", 200, "max-age=120, private", "", ""),
+        ("own Cache-Control 13", &[("Cache-Control", "")], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("Expires", &[("Expires", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", 200, "private, must-revalidate", "", "Thu, 01 Jan 2099 00:00:00 GMT"),
+        ("Last-Modified", &[("Last-Modified", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", 200, "private, must-revalidate", "", ""),
+        ("ETag", &[("ETag", "\"v1\"")], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("max-age and Expires", &[("Cache-Control", "max-age=60"), ("Expires", "Thu, 01 Jan 2099 00:00:00 GMT")], "HTTP/1.1", false, "", 200, "max-age=60, private", "", "Thu, 01 Jan 2099 00:00:00 GMT"),
+        ("a cookie", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("the session cookie", &[], "HTTP/1.1", false, "", 200, "no-cache, private", "", ""),
+        ("HTTP/1.0", &[], "HTTP/1.0", false, "", 200, "private, must-revalidate", "no-cache", "-1"),
+        ("HTTP/1.0 with own max-age", &[("Cache-Control", "max-age=60")], "HTTP/1.0", false, "", 200, "max-age=60, private", "", ""),
+        ("HTTP/1.0 with own no-cache", &[("Cache-Control", "no-cache")], "HTTP/1.0", false, "", 200, "no-cache, private", "no-cache", "-1"),
+        ("an attachment for MSIE 8 over HTTP", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", false, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "no-cache, private", "", ""),
+        ("an attachment for MSIE 8 over HTTPS", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", true, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "", "", ""),
+        ("an attachment for MSIE 9 over HTTPS", &[("Content-Disposition", "attachment; filename=a.txt")], "HTTP/1.1", true, "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", 200, "no-cache, private", "", ""),
+    ];
+
+    /// Each case's headers from what the app set: [`php_cache_headers`] gives PHP's
+    /// `Cache-Control`, `Pragma` and `Expires`.
+    #[test]
+    fn the_cache_headers_are_phps() {
+        for &(name, sets, protocol, https, user_agent, _, cache_control, pragma, expires) in CACHE_CONTROL_CASES {
+            let mut headers = laravel::http::HeaderMap::new();
+            for &(header, value) in sets {
+                headers.insert(
+                    laravel::http::header::HeaderName::from_bytes(header.as_bytes()).unwrap(),
+                    laravel::http::HeaderValue::from_str(value).unwrap(),
+                );
+            }
+            php_cache_headers(&mut headers, protocol == "HTTP/1.0", https, user_agent);
+            let header = |h: &str| {
+                headers
+                    .get(h)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned()
+            };
+            assert_eq!(header("cache-control"), cache_control, "{name}");
+            assert_eq!(header("pragma"), pragma, "{name}");
+            assert_eq!(header("expires"), expires, "{name}");
+        }
     }
 }

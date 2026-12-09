@@ -2691,6 +2691,79 @@ fn the_rust_runtimes_error_json_table_is_the_shared_one() {
     );
 }
 
+/// php/tests/fixtures/cache-control.json's cases as both runtimes' tables write them: (case,
+/// the headers the app set, protocol, HTTPS, User-Agent, status, Cache-Control, Pragma, Expires).
+fn shared_cache_control() -> Vec<serde_json::Value> {
+    let path = root().join("../../php/tests/fixtures/cache-control.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    table["cases"].as_array().unwrap().clone()
+}
+
+/// The Rust runtime's Cache-Control table (src/php.rs's `cache_control_tests`) is the shared one
+/// PHP wrote.
+#[test]
+fn the_rust_runtimes_cache_control_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let from = "    pub(crate) const CACHE_CONTROL_CASES: &[(&str, &[(&str, &str)], &str, bool, &str, u16, &str, &str, &str)] = &[\n";
+    let start = template.find(from).expect("CACHE_CONTROL_CASES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+        .lines()
+        .collect();
+    let text = |v: &serde_json::Value| table_literal(v.as_str().unwrap_or(""));
+    let shared: Vec<String> = shared_cache_control()
+        .iter()
+        .map(|c| {
+            let sets: Vec<String> = c["sets"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(k, v)| format!("({}, {})", table_literal(k), text(v)))
+                .collect();
+            format!(
+                "        ({}, &[{}], {}, {}, {}, {}, {}, {}, {}),",
+                text(&c["name"]),
+                sets.join(", "),
+                text(&c["protocol"]),
+                c["https"].as_bool().unwrap(),
+                text(&c["user_agent"]),
+                c["status"].as_u64().unwrap(),
+                text(&c["cache_control"]),
+                text(&c["pragma"]),
+                text(&c["expires"])
+            )
+        })
+        .collect();
+    assert!(!shared.is_empty());
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/cache-control.json into php.rs"
+    );
+}
+
+/// Every app gives its responses PHP's cache headers in the route claim (`src/route_check.rs`),
+/// and its error steps leave them to it; every app answers the table's responses in-process
+/// (`the_cache_headers_are_phps` in `src/boot.rs`).
+#[test]
+fn every_app_sends_phps_cache_headers() {
+    for fixture in FIXTURES {
+        let out = outputs(fixture);
+        assert!(
+            out["src/route_check.rs"]
+                .contains("    cache_headers(&facts, checked, &mut response);\n"),
+            "{fixture}"
+        );
+        assert!(
+            out["src/boot.rs"].contains("async fn the_cache_headers_are_phps("),
+            "{fixture}"
+        );
+        assert!(
+            !out["src/errors.rs"].contains("\"no-cache, private\")"),
+            "{fixture}: an error step sets its own Cache-Control"
+        );
+    }
+}
+
 /// `findOrFail($id)` of a route's text on an integer key, translated: the key is bound once as
 /// the app gave it and its ids computed before the query takes it as an integer, and no row is
 /// PHP's `ModelNotFoundException` with those ids (`"09"` stays `"09"`), not Laravel Rust's

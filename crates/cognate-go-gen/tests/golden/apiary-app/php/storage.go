@@ -475,7 +475,8 @@ func inlineDisposition(name string) (string, bool) {
 }
 
 // headerQuote is HeaderUtils::quote(): a token as it is, anything else in double quotes with
-// `"` and `\` escaped.
+// `"` and `\` escaped (a Content-Disposition file name here, a Cache-Control value in
+// CacheControlValue).
 func headerQuote(s string) string {
 	token := s != ""
 	for i := 0; i < len(s) && token; i++ {

@@ -5,6 +5,8 @@ package php
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/web"
@@ -30,13 +32,12 @@ func JSONResponse(data any, status int) *web.Response {
 const ErrorJSONFlags = JSONPrettyPrint | JSONUnescapedSlashes
 
 // ErrorJSONResponse is prepareJsonResponse's response: response()->json($data, $status, [],
-// ErrorJSONFlags), four-space indent, `/` as it is, characters past ASCII escaped, with
-// Symfony's Cache-Control for a response without cache headers.
+// ErrorJSONFlags), four-space indent, `/` as it is, characters past ASCII escaped. Its cache
+// headers come from RouteClaim (PrepareCacheHeaders).
 func ErrorJSONResponse(data any, status int) *web.Response {
 	res := web.Text(JSONEncode(data, ErrorJSONFlags))
 	res.Status = status
 	res.Header.Set("Content-Type", "application/json")
-	res.Header.Set("Cache-Control", "no-cache, private")
 
 	return res
 }
@@ -105,4 +106,191 @@ func View(r *web.Request, name string, data Object) *web.Response {
 	}
 
 	return HTMLResponse(html, http.StatusOK)
+}
+
+// PrepareCacheHeaders gives a response the cache headers every PHP response carries: Symfony
+// 7.4's ResponseHeaderBag gives each one a Cache-Control (__construct, set,
+// computeCacheControlValue: CacheControlValue), and Response::prepare adds "Pragma: no-cache" and
+// "Expires: -1" to an HTTP/1.0 request's response whose Cache-Control has no-cache (setting
+// Expires computes Cache-Control again), and drops Cache-Control from an attachment for Internet
+// Explorer before 9 over HTTPS (ensureIEOverSSLCompatibility). A cookie changes nothing. Call it
+// once per response: a computed value read back as the app's own isn't always the same value.
+func PrepareCacheHeaders(h http.Header, http10, secure bool, userAgent string) {
+	own := strings.Join(h.Values("Cache-Control"), ", ")
+	dated := len(h.Values("Last-Modified")) > 0 || len(h.Values("Expires")) > 0
+	value := CacheControlValue(own, dated)
+	if http10 && strings.Contains(value, "no-cache") {
+		h.Set("Pragma", "no-cache")
+		h.Set("Expires", "-1")
+		value = CacheControlValue(own, true)
+	}
+	h.Set("Cache-Control", value)
+	if secure && strings.Contains(strings.ToLower(h.Get("Content-Disposition")), "attachment") && msieBefore9(userAgent) {
+		h.Del("Cache-Control")
+	}
+}
+
+// CacheControlValue is computeCacheControlValue for the app's own Cache-Control ("" when it set
+// none) and whether Last-Modified or Expires is set: without a directive "no-cache, private", or
+// "private, must-revalidate" when dated; with directives, them sorted by name and joined by ", "
+// (getCacheControlHeader, HeaderUtils::quote), plus ", private" unless one is public, private or
+// s-maxage.
+func CacheControlValue(own string, dated bool) string {
+	directives := cacheControlDirectives(own)
+	if len(directives) == 0 {
+		if dated {
+			return "private, must-revalidate"
+		}
+
+		return "no-cache, private"
+	}
+	sorted := slices.Clone(directives)
+	slices.SortFunc(sorted, func(a, b cacheDirective) int { return strings.Compare(a.name, b.name) })
+	parts := make([]string, 0, len(sorted))
+	has := map[string]bool{}
+	for _, d := range sorted {
+		has[d.name] = true
+		if d.value == nil {
+			parts = append(parts, d.name)
+		} else {
+			parts = append(parts, d.name+"="+headerQuote(*d.value))
+		}
+	}
+	header := strings.Join(parts, ", ")
+	if has["public"] || has["private"] || has["s-maxage"] {
+		return header
+	}
+
+	return header + ", private"
+}
+
+type cacheDirective struct {
+	name  string
+	value *string
+}
+
+// cacheControlDirectives is HeaderUtils::split($header, ',=') and combine: the directives in the
+// order their names first appear, each name in lower case with its last value (nil: no "="),
+// quoted strings unquoted.
+func cacheControlDirectives(header string) []cacheDirective {
+	var out []cacheDirective
+	for _, part := range splitUnquoted(strings.TrimSpace(header), ',') {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		var d cacheDirective
+		pieces := splitUnquoted(part, '=')
+		if len(pieces) > 1 {
+			value := headerUnquote(strings.TrimSpace(strings.Join(pieces[1:], "=")))
+			d = cacheDirective{name: headerUnquote(strings.TrimSpace(pieces[0])), value: &value}
+		} else {
+			d = cacheDirective{name: headerUnquote(part)}
+		}
+		d.name = strings.ToLower(d.name)
+		if d.name == "" {
+			continue
+		}
+		found := false
+		for i := range out {
+			if out[i].name == d.name {
+				out[i].value = d.value
+				found = true
+			}
+		}
+		if !found {
+			out = append(out, d)
+		}
+	}
+
+	return out
+}
+
+// splitUnquoted splits s at sep outside double quotes (a backslash escapes the next character in
+// them).
+func splitUnquoted(s string, sep rune) []string {
+	parts := []string{""}
+	quoted, escaped := false, false
+	for _, c := range s {
+		last := &parts[len(parts)-1]
+		switch {
+		case escaped:
+			escaped = false
+			*last += string(c)
+		case quoted && c == '\\':
+			escaped = true
+			*last += string(c)
+		case c == '"':
+			quoted = !quoted
+			*last += string(c)
+		case c == sep && !quoted:
+			parts = append(parts, "")
+		default:
+			*last += string(c)
+		}
+	}
+
+	return parts
+}
+
+// headerUnquote is HeaderUtils::unquote: every `"` dropped, `\x` read as x.
+func headerUnquote(s string) string {
+	var b strings.Builder
+	runes := []rune(s)
+	for i := 0; i < len(runes); i++ {
+		switch runes[i] {
+		case '\\':
+			if i+1 < len(runes) {
+				i++
+				b.WriteRune(runes[i])
+			}
+		case '"':
+		default:
+			b.WriteRune(runes[i])
+		}
+	}
+
+	return b.String()
+}
+
+// msieBefore9 is ensureIEOverSSLCompatibility's test of the User-Agent: /MSIE (.*?);/i matches,
+// and the match's version (preg_replace('/(MSIE )(.*?);/', '$2', ...), case-sensitive, so a
+// lower-case "msie" reads as 0) is below 9 as PHP's (int) reads it.
+func msieBefore9(userAgent string) bool {
+	at := strings.Index(strings.ToLower(userAgent), "msie ")
+	if at < 0 {
+		return false
+	}
+	end := strings.IndexByte(userAgent[at:], ';')
+	if end < 0 {
+		return false
+	}
+	matched := userAgent[at : at+end+1]
+	version := matched
+	if rest, ok := strings.CutPrefix(matched, "MSIE "); ok {
+		version = strings.TrimSuffix(rest, ";")
+	}
+
+	return phpIntPrefix(version) < 9
+}
+
+// phpIntPrefix is PHP's (int) of a text: its leading integer after whitespace, else 0.
+func phpIntPrefix(s string) int64 {
+	s = strings.TrimLeft(s, " \t\n\r\v\f")
+	sign := int64(1)
+	if rest, ok := strings.CutPrefix(s, "-"); ok {
+		sign, s = -1, rest
+	} else {
+		s = strings.TrimPrefix(s, "+")
+	}
+	n := 0
+	for n < len(s) && s[n] >= '0' && s[n] <= '9' {
+		n++
+	}
+	v, err := strconv.ParseInt(s[:n], 10, 64)
+	if err != nil {
+		return 0
+	}
+
+	return sign * v
 }

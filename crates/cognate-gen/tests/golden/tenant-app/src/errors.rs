@@ -1223,18 +1223,12 @@ fn error_json(e: &Exception, response: &Response, request: &Request) -> Option<R
             json.headers_mut().append(header.clone(), value.clone());
         }
     }
-    let headers = json.headers_mut();
-    headers.insert(
+    // Its cache headers come from the route claim (`src/route_check.rs`), through the error's
+    // placeholder.
+    json.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("application/json"),
     );
-    // What Symfony sends for a response without cache headers (`ResponseHeaderBag`).
-    if !headers.contains_key(laravel::http::header::CACHE_CONTROL) {
-        headers.insert(
-            laravel::http::header::CACHE_CONTROL,
-            laravel::http::HeaderValue::from_static("no-cache, private"),
-        );
-    }
     Some(json)
 }
 
@@ -1242,9 +1236,10 @@ fn error_json(e: &Exception, response: &Response, request: &Request) -> Option<R
 mod error_json_headers_tests {
     use super::*;
 
-    /// Errors the generated code raises, answered on a JSON request: PHP's status, body,
-    /// `Content-Type` and `Cache-Control` (php/tests/fixtures/error-json.json), whatever
-    /// Laravel Rust's response had.
+    /// Errors the generated code raises, answered on a JSON request: PHP's status, body and
+    /// `Content-Type` (php/tests/fixtures/error-json.json), whatever Laravel Rust's response
+    /// had; the `Cache-Control` the route claim gives a response without one
+    /// (`crate::php::php_cache_headers`) is the table's.
     #[test]
     fn error_json_answers_phps_headers() {
         let request = Request::from_http(
@@ -1276,7 +1271,14 @@ mod error_json_headers_tests {
             };
             assert_eq!(json.status().as_u16(), status, "{name}");
             assert_eq!(header(laravel::http::header::CONTENT_TYPE), content_type, "{name}");
-            assert_eq!(header(laravel::http::header::CACHE_CONTROL), cache_control, "{name}");
+            let mut cached = laravel::http::HeaderMap::new();
+            crate::php::php_cache_headers(&mut cached, false, false, "");
+            assert_eq!(header(laravel::http::header::CACHE_CONTROL), "", "{name}");
+            assert_eq!(
+                cached.get(laravel::http::header::CACHE_CONTROL).unwrap().to_str().unwrap(),
+                cache_control,
+                "{name}"
+            );
             let _ = body;
         }
     }
@@ -1369,18 +1371,11 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
             page.headers_mut().append(header.clone(), value.clone());
         }
     }
-    let headers = page.headers_mut();
-    // What Symfony sends: `prepare()` adds the charset in lower case, and a response without
-    // cache headers is `no-cache, private` (`ResponseHeaderBag::computeCacheControlValue`).
-    headers.insert(
+    // What Symfony sends: `prepare()` adds the charset in lower case. Its cache headers come from
+    // the route claim (`src/route_check.rs`), through the error's placeholder.
+    page.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),
     );
-    if !headers.contains_key(laravel::http::header::CACHE_CONTROL) {
-        headers.insert(
-            laravel::http::header::CACHE_CONTROL,
-            laravel::http::HeaderValue::from_static("no-cache, private"),
-        );
-    }
     Some(page)
 }

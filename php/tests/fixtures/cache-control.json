@@ -1,0 +1,532 @@
+{
+    "format": "cognate.cache-control/1",
+    "about": "The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn't set cache headers. Symfony's ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app's, \"no-cache, private\", or \"private, must-revalidate\" when Last-Modified or Expires is set; with the app's directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by \", \" (getCacheControlHeader, HeaderUtils::quote), plus \", private\" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request's response whose Cache-Control has no-cache also gets \"Pragma: no-cache\" and \"Expires: -1\"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.",
+    "produced": {
+        "laravel": "13.45.0"
+    },
+    "cases": [
+        {
+            "name": "a page",
+            "method": "GET",
+            "path": "/cache-control/page",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "JSON",
+            "method": "GET",
+            "path": "/cache-control/json",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "a redirect",
+            "method": "GET",
+            "path": "/cache-control/redirect",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 302,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "no content",
+            "method": "GET",
+            "path": "/cache-control/empty",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 204,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "a HEAD request",
+            "method": "HEAD",
+            "path": "/cache-control/page",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "a validation error",
+            "method": "POST",
+            "path": "/cache-control/invalid",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 422,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "an unauthenticated request",
+            "method": "GET",
+            "path": "/cache-control/guest",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 401,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "abort(404), HTML",
+            "method": "GET",
+            "path": "/cache-control/missing",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 404,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 0",
+            "method": "GET",
+            "path": "/cache-control/own/0",
+            "sets": {
+                "Cache-Control": "public, max-age=60"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, public",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 1",
+            "method": "GET",
+            "path": "/cache-control/own/1",
+            "sets": {
+                "Cache-Control": "max-age=60"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 2",
+            "method": "GET",
+            "path": "/cache-control/own/2",
+            "sets": {
+                "Cache-Control": "s-maxage=60"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "s-maxage=60",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 3",
+            "method": "GET",
+            "path": "/cache-control/own/3",
+            "sets": {
+                "Cache-Control": "no-store"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-store, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 4",
+            "method": "GET",
+            "path": "/cache-control/own/4",
+            "sets": {
+                "Cache-Control": "private"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 5",
+            "method": "GET",
+            "path": "/cache-control/own/5",
+            "sets": {
+                "Cache-Control": "no-cache"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 6",
+            "method": "GET",
+            "path": "/cache-control/own/6",
+            "sets": {
+                "Cache-Control": "public"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "public",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 7",
+            "method": "GET",
+            "path": "/cache-control/own/7",
+            "sets": {
+                "Cache-Control": "MAX-AGE=60, Public"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, public",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 8",
+            "method": "GET",
+            "path": "/cache-control/own/8",
+            "sets": {
+                "Cache-Control": "must-revalidate, max-age=0"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=0, must-revalidate, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 9",
+            "method": "GET",
+            "path": "/cache-control/own/9",
+            "sets": {
+                "Cache-Control": "max-age=60, s-maxage=120"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, s-maxage=120",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 10",
+            "method": "GET",
+            "path": "/cache-control/own/10",
+            "sets": {
+                "Cache-Control": "no-cache=\"Set-Cookie\", max-age=0"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=0, no-cache=Set-Cookie, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 11",
+            "method": "GET",
+            "path": "/cache-control/own/11",
+            "sets": {
+                "Cache-Control": "  max-age = 60 ,  no-transform  "
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, no-transform, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 12",
+            "method": "GET",
+            "path": "/cache-control/own/12",
+            "sets": {
+                "Cache-Control": "max-age=60, max-age=120"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=120, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "own Cache-Control 13",
+            "method": "GET",
+            "path": "/cache-control/own/13",
+            "sets": {
+                "Cache-Control": ""
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "Expires",
+            "method": "GET",
+            "path": "/cache-control/expires",
+            "sets": {
+                "Expires": "Thu, 01 Jan 2099 00:00:00 GMT"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "private, must-revalidate",
+            "pragma": null,
+            "expires": "Thu, 01 Jan 2099 00:00:00 GMT",
+            "sets_cookie": false
+        },
+        {
+            "name": "Last-Modified",
+            "method": "GET",
+            "path": "/cache-control/last-modified",
+            "sets": {
+                "Last-Modified": "Thu, 01 Jan 2099 00:00:00 GMT"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "private, must-revalidate",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "ETag",
+            "method": "GET",
+            "path": "/cache-control/etag",
+            "sets": {
+                "ETag": "\"v1\""
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "max-age and Expires",
+            "method": "GET",
+            "path": "/cache-control/max-age-expires",
+            "sets": {
+                "Cache-Control": "max-age=60",
+                "Expires": "Thu, 01 Jan 2099 00:00:00 GMT"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, private",
+            "pragma": null,
+            "expires": "Thu, 01 Jan 2099 00:00:00 GMT",
+            "sets_cookie": false
+        },
+        {
+            "name": "a cookie",
+            "method": "GET",
+            "path": "/cache-control/cookie",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": true
+        },
+        {
+            "name": "the session cookie",
+            "method": "GET",
+            "path": "/cache-control/session",
+            "sets": {},
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": true
+        },
+        {
+            "name": "HTTP/1.0",
+            "method": "GET",
+            "path": "/cache-control/page",
+            "sets": {},
+            "protocol": "HTTP/1.0",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "private, must-revalidate",
+            "pragma": "no-cache",
+            "expires": "-1",
+            "sets_cookie": false
+        },
+        {
+            "name": "HTTP/1.0 with own max-age",
+            "method": "GET",
+            "path": "/cache-control/own/1",
+            "sets": {
+                "Cache-Control": "max-age=60"
+            },
+            "protocol": "HTTP/1.0",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "max-age=60, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "HTTP/1.0 with own no-cache",
+            "method": "GET",
+            "path": "/cache-control/own/5",
+            "sets": {
+                "Cache-Control": "no-cache"
+            },
+            "protocol": "HTTP/1.0",
+            "https": false,
+            "user_agent": "",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": "no-cache",
+            "expires": "-1",
+            "sets_cookie": false
+        },
+        {
+            "name": "an attachment for MSIE 8 over HTTP",
+            "method": "GET",
+            "path": "/cache-control/attachment",
+            "sets": {
+                "Content-Disposition": "attachment; filename=a.txt"
+            },
+            "protocol": "HTTP/1.1",
+            "https": false,
+            "user_agent": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "an attachment for MSIE 8 over HTTPS",
+            "method": "GET",
+            "path": "https://localhost/cache-control/attachment",
+            "sets": {
+                "Content-Disposition": "attachment; filename=a.txt"
+            },
+            "protocol": "HTTP/1.1",
+            "https": true,
+            "user_agent": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+            "status": 200,
+            "cache_control": null,
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        },
+        {
+            "name": "an attachment for MSIE 9 over HTTPS",
+            "method": "GET",
+            "path": "https://localhost/cache-control/attachment",
+            "sets": {
+                "Content-Disposition": "attachment; filename=a.txt"
+            },
+            "protocol": "HTTP/1.1",
+            "https": true,
+            "user_agent": "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)",
+            "status": 200,
+            "cache_control": "no-cache, private",
+            "pragma": null,
+            "expires": null,
+            "sets_cookie": false
+        }
+    ]
+}
