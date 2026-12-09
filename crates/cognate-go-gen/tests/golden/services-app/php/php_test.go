@@ -1267,6 +1267,72 @@ func TestMatchLikePHPRouter(t *testing.T) {
 	}
 }
 
+// TestMatchChecksConstraintsAsPHP: a candidate with constraints matches a path only where they
+// hold, as PHP's compiled route regex does, so PHP's next route answers where one fails, and a
+// route whose constraint fails isn't in a 405's Allow (checkForAlternateVerbs matches the same
+// regex): two routes whose constraints both fail are a 404. \d is any Unicode decimal digit
+// (PHP's u flag), `.` takes a newline (Symfony's s flag), an absent optional parameter holds, and
+// a path PHP reads otherwise (an encoded slash, bytes that aren't UTF-8) fails closed (501).
+func TestMatchChecksConstraintsAsPHP(t *testing.T) {
+	var seen string
+	answer := func(name string) web.Handler {
+		return func(r *web.Request) *web.Response {
+			seen = name + ":" + r.PathValue("a") + ":" + r.PathValue("b")
+
+			return web.NoContent()
+		}
+	}
+	match := Match(
+		Candidate{Methods: []string{"POST"}, Paths: []string{"/spools/new"}, Handler: answer("store")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/spools/{a}"}, Checks: Checks("a", `(?s)^(?:[0-9]+)$`), Handler: answer("spool")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/hooks/{a}/tie"}, Checks: Checks("a", `(?s)^(?:[0-9]+)$`), Handler: answer("tie")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/hooks/{a}/{b}"}, Checks: Checks("b", `(?s)^(?:[0-9]+)$`), Handler: answer("knot")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/reels/{a}/wind"}, Checks: Checks("a", `(?s)^(?:[0-9]+)$`), Handler: answer("wind")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/reels/{a}/{b}"}, Handler: answer("step")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/tags/{a}"}, Checks: Checks("a", `(?s)^(?:\p{Nd}+)$`), Handler: answer("tag")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/notes/{a...}"}, Checks: Checks("a", `(?s)^(?:.*)$`), Handler: answer("note")},
+		Candidate{Methods: []string{"GET"}, Paths: []string{"/maps/{a}", "/maps"}, Checks: Checks("a", `(?s)^(?:[a-z]+)$`), Handler: answer("map")},
+	)
+	for _, c := range []struct {
+		method, target, seen string
+		status               int
+		allow                string
+	}{
+		{"GET", "/spools/7", "spool:7:", http.StatusNoContent, ""},
+		{"GET", "/spools/new", "", http.StatusMethodNotAllowed, "POST"},
+		{"POST", "/spools/abc", "", http.StatusNotFound, ""},
+		{"POST", "/spools/7", "", http.StatusMethodNotAllowed, "GET, HEAD"},
+		{"GET", "/hooks/5/tie", "tie:5:", http.StatusNoContent, ""},
+		{"GET", "/hooks/abc/7", "knot:abc:7", http.StatusNoContent, ""},
+		{"GET", "/hooks/abc/tie", "", http.StatusNotFound, ""},
+		{"GET", "/reels/abc/wind", "step:abc:wind", http.StatusNoContent, ""},
+		{"GET", "/tags/%D9%A3", "tag:٣:", http.StatusNoContent, ""},
+		{"GET", "/tags/%C3%A9", "", http.StatusNotFound, ""},
+		{"GET", "/notes/a%0Ab", "note:a\nb:", http.StatusNoContent, ""},
+		{"GET", "/notes/a/b", "note:a/b:", http.StatusNoContent, ""},
+		{"GET", "/maps", "map::", http.StatusNoContent, ""},
+		{"GET", "/maps/x", "map:x:", http.StatusNoContent, ""},
+		{"GET", "/maps/7", "", http.StatusNotFound, ""},
+		{"GET", "/spools/1%2F2", "", http.StatusNotImplemented, ""},
+		{"GET", "/tags/%FF", "", http.StatusNotImplemented, ""},
+	} {
+		seen = ""
+		req := csrfRequest(c.method, c.target, "", "", nil)
+		res := match.Handle(req, nil)
+		status, allow := res.Status, res.Header.Get("Allow")
+		if cause := res.Cause(); cause != nil {
+			if e, ok := cause.(*web.Error); ok {
+				status, allow = e.Status, e.Header.Get("Allow")
+			} else if Of(req, cause).InstanceOf(NotTranslatedClass) {
+				status = http.StatusNotImplemented
+			}
+		}
+		if seen != c.seen || status != c.status || allow != c.allow {
+			t.Errorf("%s %s: ran %q, %d, Allow %q; want %q, %d, %q", c.method, c.target, seen, status, allow, c.seen, c.status, c.allow)
+		}
+	}
+}
+
 // TestPathsServeMuxReadsFirstAgainstPHP pins what Go answers where Go's ServeMux reads the path
 // before any route does, next to what PHP answers with the same routes (Laravel 13.45): PHP's
 // UriValidator matches rawurldecode(rtrim(path, '/')), ServeMux matches the escaped path segment

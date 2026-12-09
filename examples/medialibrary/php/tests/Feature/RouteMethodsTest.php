@@ -1,0 +1,254 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Routing\Controller;
+use Illuminate\Routing\ResourceRegistrar;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+/**
+ * The shared route methods (php/tests/fixtures/route-methods.json): which route the installed
+ * Laravel answers a request with where routes on more and less specific paths take different
+ * methods or have `where()` constraints. `RouteCollection::match` takes the routes of the
+ * request's method first (`get($request->getMethod())`), then the first of them, in registration
+ * order, whose compiled regex matches (`matchAgainstRoutes`): a request that a more specific route
+ * doesn't take (another method, or its constraint fails) goes on to a less specific route that
+ * does. Only when none of the method's routes matches does `checkForAlternateVerbs` list the
+ * methods of the routes that match the path (a 405, or an `OPTIONS` request's 200), or find none
+ * (a 404). Errors are rendered with `APP_DEBUG` off, as JSON. Both targets' generated apps carry
+ * the same table: the generator's `routes-app` fixture registers these routes, and its Rust boot
+ * test and Go `main_test.go` send these requests in-process.
+ *
+ * COGNATE_ROUTE_METHODS_WRITE=1 writes the table instead of comparing. Write it on Laravel 13 in a
+ * fresh app, then check it on Laravel 12 and 13, each in a fresh app.
+ */
+class RouteMethodsTest extends TestCase
+{
+    private const TABLE = __DIR__.'/../../../../../php/tests/fixtures/route-methods.json';
+
+    private const PREFIX = 'route-methods/';
+
+    /** The requests, all with `Accept: application/json`: [method, path]. */
+    private const REQUESTS = [
+        // A literal route before a parameter route of another method.
+        ['GET', '/route-methods/quills/new'],
+        ['HEAD', '/route-methods/quills/new'],
+        ['POST', '/route-methods/quills/new'],
+        ['GET', '/route-methods/quills/7'],
+        ['DELETE', '/route-methods/quills/new'],
+        ['OPTIONS', '/route-methods/quills/new'],
+        ['POST', '/route-methods/quills/7'],
+        // A resource: `create` before `show`, `update` and `destroy`.
+        ['GET', '/route-methods/kites'],
+        ['POST', '/route-methods/kites'],
+        ['GET', '/route-methods/kites/create'],
+        ['HEAD', '/route-methods/kites/create'],
+        ['PUT', '/route-methods/kites/create'],
+        ['PATCH', '/route-methods/kites/create'],
+        ['DELETE', '/route-methods/kites/create'],
+        ['POST', '/route-methods/kites/create'],
+        ['GET', '/route-methods/kites/5'],
+        ['PUT', '/route-methods/kites/5'],
+        ['GET', '/route-methods/kites/5/edit'],
+        // A literal route before a constrained parameter route of another method.
+        ['GET', '/route-methods/spools/new'],
+        ['POST', '/route-methods/spools/new'],
+        ['GET', '/route-methods/spools/5'],
+        ['GET', '/route-methods/spools/abc'],
+        ['POST', '/route-methods/spools/5'],
+        ['OPTIONS', '/route-methods/spools/5'],
+        ['POST', '/route-methods/spools/abc'],
+        ['OPTIONS', '/route-methods/spools/abc'],
+        // A more specific route whose constraint fails, before a less specific route.
+        ['GET', '/route-methods/reels/5/wind'],
+        ['GET', '/route-methods/reels/abc/wind'],
+        ['GET', '/route-methods/reels/abc/coil'],
+        ['POST', '/route-methods/reels/abc/wind'],
+        // Two constrained routes, neither of which matches the path.
+        ['GET', '/route-methods/hooks/5/tie'],
+        ['GET', '/route-methods/hooks/abc/7'],
+        ['GET', '/route-methods/hooks/abc/tie'],
+        ['POST', '/route-methods/hooks/abc/tie'],
+        // A literal route before an optional parameter route of another method.
+        ['GET', '/route-methods/maps/new'],
+        ['POST', '/route-methods/maps/new'],
+        ['GET', '/route-methods/maps/x'],
+        // A `\d` constraint: Laravel compiles route regexes with the u modifier, under which PCRE's
+        // `\d` takes any Unicode digit (ARABIC-INDIC DIGIT THREE here), not a letter.
+        ['GET', '/route-methods/tags/7'],
+        ['GET', '/route-methods/tags/%D9%A3'],
+        ['GET', '/route-methods/tags/%C3%A9'],
+        ['POST', '/route-methods/tags/7'],
+        // A `.*` constraint: the s modifier lets `.` take a newline; the value spans segments.
+        ['GET', '/route-methods/notes/a%0Ab'],
+        ['GET', '/route-methods/notes/a/b'],
+        // A global Route::pattern() constraint.
+        ['GET', '/route-methods/pins/5'],
+        ['GET', '/route-methods/pins/abc'],
+        ['POST', '/route-methods/pins/abc'],
+        // Anchors in a constraint: Symfony strips one leading `^` and one trailing `$`
+        // (`Route::sanitizeRequirement`); an anchor left reads the whole path in the compiled
+        // regex, so `^new` never matches the parameter and the next route takes the path.
+        ['GET', '/route-methods/anchors/7'],
+        ['GET', '/route-methods/anchors/new'],
+        // A trailing `$` stripped where text follows the parameter in its segment.
+        ['GET', '/route-methods/plies/ab-cd'],
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.debug' => false]);
+        $answer = static fn () => self::answerOf(request()->route());
+        Route::post(self::PREFIX.'quills/new', $answer);
+        Route::get(self::PREFIX.'quills/{quill}', $answer);
+        Route::resource(self::PREFIX.'kites', RouteMethodsKiteController::class);
+        Route::post(self::PREFIX.'spools/new', $answer);
+        Route::get(self::PREFIX.'spools/{spool}', $answer)->where('spool', '[0-9]+');
+        Route::get(self::PREFIX.'reels/{reel}/wind', $answer)->where('reel', '[0-9]+');
+        Route::get(self::PREFIX.'reels/{reel}/{step}', $answer);
+        Route::get(self::PREFIX.'hooks/{hook}/tie', $answer)->where('hook', '[0-9]+');
+        Route::get(self::PREFIX.'hooks/{hook}/{knot}', $answer)->where('knot', '[0-9]+');
+        Route::post(self::PREFIX.'maps/new', $answer);
+        Route::get(self::PREFIX.'maps/{map?}', $answer);
+        Route::get(self::PREFIX.'tags/{tag}', $answer)->where('tag', '\d+');
+        Route::get(self::PREFIX.'notes/{note}', $answer)->where('note', '.*');
+        Route::pattern('pin', '[0-9]+');
+        Route::get(self::PREFIX.'pins/{pin}', $answer);
+        Route::get(self::PREFIX.'anchors/{anchor}', $answer)->where('anchor', '^\d+$|^new$');
+        Route::get(self::PREFIX.'anchors/{word}', $answer);
+        Route::get(self::PREFIX.'plies/{ply}-{fold}', $answer)->where('ply', '[a-z]+$');
+    }
+
+    /**
+     * A route's answer: "route", its ID as the connector names it (its methods joined by `|`, a
+     * space, its URI), then each of its parameters as " name=value" (an absent one's value is
+     * empty).
+     */
+    public static function answerOf(\Illuminate\Routing\Route $route): string
+    {
+        $answer = 'route '.self::idOf($route);
+        foreach ($route->parameterNames() as $name) {
+            $answer .= ' '.$name.'='.$route->parameter($name);
+        }
+
+        return $answer;
+    }
+
+    private static function idOf(\Illuminate\Routing\Route $route): string
+    {
+        return implode('|', $route->methods()).' '.$route->uri();
+    }
+
+    public function test_the_routes_answer_each_request_as_the_table_says(): void
+    {
+        $major = (int) explode('.', app()->version())[0];
+        $this->assertContains($major, [12, 13]);
+        // Route::resource registers its routes in this order (index, create, store, show, edit,
+        // update, destroy): `create` comes before `show`, `update` and `destroy`.
+        $this->assertSame(
+            ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'],
+            (fn () => $this->resourceDefaults)->call(app(ResourceRegistrar::class)),
+        );
+        $routes = [];
+        foreach (app('router')->getRoutes()->getRoutes() as $route) {
+            if (str_starts_with($route->uri(), self::PREFIX)) {
+                $routes[] = ['methods' => $route->methods(), 'uri' => $route->uri(), 'name' => $route->getName(), 'wheres' => (object) $route->wheres];
+            }
+        }
+        $cases = [];
+        foreach (self::REQUESTS as [$method, $path]) {
+            $cases[] = $this->answer($method, $path);
+        }
+
+        if (getenv('COGNATE_ROUTE_METHODS_WRITE') === '1') {
+            $table = [
+                'format' => 'cognate.route-methods/1',
+                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. `routes` are registered in this order (the kites routes by Route::resource); each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent). Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
+                'produced' => ['laravel'.$major => app()->version()],
+                'routes' => $routes,
+                'cases' => $cases,
+            ];
+            file_put_contents(self::TABLE, json_encode($table, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+            $this->markTestSkipped("wrote the Laravel $major answers of ".realpath(self::TABLE));
+        }
+
+        $table = json_decode((string) file_get_contents(self::TABLE), true);
+        $this->assertSame(json_decode(json_encode($routes), true), $table['routes']);
+        $this->assertSame($table['cases'], $cases);
+    }
+
+    /**
+     * One request through the app's HTTP kernel, as a case of the table.
+     *
+     * @return array<string, mixed>
+     */
+    private function answer(string $method, string $path): array
+    {
+        $router = app('router');
+        // The route that answers this request, and no earlier one.
+        (fn () => $this->current = null)->call($router);
+        $response = $this->call($method, $path, [], [], [], ['HTTP_ACCEPT' => 'application/json'])->baseResponse;
+        $route = $router->current();
+        // An OPTIONS request's 200 comes from a route the router makes up (getRouteForMethods).
+        if ($route !== null && ! in_array($route, $router->getRoutes()->getRoutes(), true)) {
+            $route = null;
+        }
+        $body = (string) $response->getContent();
+        if ($route !== null && $method !== 'HEAD') {
+            $this->assertSame(self::answerOf($route), $body, "$method $path");
+        }
+
+        return [
+            'method' => $method,
+            'path' => $path,
+            'status' => $response->getStatusCode(),
+            'allow' => $response->headers->get('Allow'),
+            'content_type' => $response->headers->get('Content-Type'),
+            'cache_control' => $response->headers->get('Cache-Control'),
+            'route' => $route === null ? null : self::idOf($route),
+            'body' => $body,
+        ];
+    }
+}
+
+/** The kites resource's controller: each action answers with its route's ID. */
+class RouteMethodsKiteController extends Controller
+{
+    public function index(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+
+    public function create(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+
+    public function store(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+
+    public function show(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+
+    public function edit(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+
+    public function update(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+
+    public function destroy(): string
+    {
+        return RouteMethodsTest::answerOf(request()->route());
+    }
+}

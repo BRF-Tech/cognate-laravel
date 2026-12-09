@@ -1,0 +1,6 @@
+{
+  "schema": "cognate.db-schema/1",
+  "driver": "sqlite",
+  "tables": [],
+  "views": []
+}

@@ -312,6 +312,15 @@ constraint). So:
 - A segment with text after a parameter (`{component}.js`), two parameters in one segment, or a
   `where()` constraint becomes a plain parameter segment, and the route goes through a
   generated **dispatcher** (`src/http/handlers/dispatch.rs`) that checks PHP's regex.
+- A constraint is taken as Symfony sanitizes it before it compiles the route
+  (`Route::sanitizeRequirement`: one leading `^` or else `\A`, one trailing `$` or else `\z`
+  removed), so `[a-z]+$` on `{ply}-{fold}` matches `ab-cd` as in PHP. An anchor left after that,
+  outside a class (`^`, `$`, `\A`, `\z`, `\Z`, `\G`; `^\d+$|^new$` leaves `\d+$|^new`), or a word
+  boundary (`\b`, `\B`), reads the whole path in PHP's compiled regex, not the parameter's value,
+  so no check of the value can decide it: the route answers **501** on its pattern (not
+  translated here, a gap and a review entry), and the connector keeps it on PHP. So does a
+  constraint the sanitize leaves empty (Symfony refuses to compile the route) or ending in a
+  backslash (`a\$`).
 - PHP routes that land on one Laravel Rust pattern with overlapping methods
   (`{component}.css` and `{component}.global.css`) share one dispatcher, which tries them in PHP's
   router order (php-facts' `order`) and answers the router's own 404 (`laravel::abort(404)`, what
@@ -331,15 +340,27 @@ constraint). So:
   takes on that pattern stays registered on that route. When no candidate takes the method but
   some match the path, the dispatcher answers PHP's 405, with `Allow` from those
   (`RouteCollection::checkForAlternateVerbs`, in `Router::$verbs` order).
-- A pair a dispatcher can't express answers **501 for both routes** (not translated here, a gap
-  on each and a review entry), never the later route's handler for the earlier route's path:
-  different middleware (laravel-rust attaches middleware to the registered route), an optional
-  parameter, a wildcard, a constraint Rust can't read, or text after a parameter in either route,
-  a domain against none or another, or parameters at one position with different text before
-  them. An earlier route the app doesn't register (its URI can't be expressed) is a 501 candidate
-  on the paths it shares with a later one. The connector keeps exactly those pairs on PHP: one
-  rule decides both (`route_order.rs` `order_resolution`), and a test checks the generated report
-  against the connector's table for every fixture app.
+- **PHP passing over a route.** PHP also goes on to a later route on a path an earlier one
+  matches, where matchit stops at the earlier route's pattern: when the earlier route doesn't take
+  the request's method and no route before it on the same segments does (`POST maps/new`, then
+  `GET maps/{map?}`, on `GET maps/new`), or when one of its constraints fails
+  (`spools/{spool}` with `[0-9]+`, on `spools/new`). Methods and constraints decide only here:
+  where the earlier route takes the method and its constraints can't fail, PHP never reaches the
+  later one. The later route joins the dispatcher of the earlier route's pattern, laid over its
+  segments (`map` is `new`), and the dispatcher tries both in PHP's order.
+- A pair a dispatcher can't express answers **501** (not translated here, a gap and a review
+  entry), never the wrong route's handler: for **both routes** where matchit takes the later one
+  first, for **the later route** where PHP passes over the earlier one (the earlier route answers
+  the paths PHP gives it as PHP does). Where matchit takes the later route first, a dispatcher
+  can't express different middleware (laravel-rust attaches middleware to the registered route),
+  an optional parameter, a wildcard, a constraint Rust can't read, or text after a parameter in
+  either route, a domain against none or another, or parameters at one position with different
+  text before them. Where PHP passes over the earlier route, it can't express the same, except
+  that the later route may have an optional parameter alone in its segment, and the two must have
+  as many segments. An earlier route the app doesn't register (its URI can't be expressed) is a
+  501 candidate on the paths it shares with a later one. The connector keeps exactly those routes
+  on PHP: one rule decides both (`route_order.rs` `order_resolution`, `pass_resolution`), and a
+  test checks the generated report against the connector's table for every fixture app.
 
 A route stays out of the router only when Laravel Rust can't express its URI even so, and the
 report names the rule: an optional parameter before a required segment, a wildcard constraint

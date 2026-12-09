@@ -30,6 +30,26 @@ pub fn routes(route: &mut Router) {
     route.post("/glazes/{code}/rebatch", handlers::glaze_controller::rebatch);
     // POST api/glazes/{code}/refire
     route.post("/glazes/{code}/refire", handlers::glaze_controller::refire);
+    // GET|HEAD|POST api/glazes/batches/{case}, api/glazes/{code}/rebatch
+    route.on(&[Method::GET, Method::POST], "/glazes/batches/rebatch", handlers::dispatch::dispatch_glazes_batches_rebatch);
+    // GET|HEAD|POST api/glazes/batches/{case}, api/glazes/{code}/refire
+    route.on(&[Method::GET, Method::POST], "/glazes/batches/refire", handlers::dispatch::dispatch_glazes_batches_refire);
+    // GET|HEAD|POST api/glazes/by-batch/{case}, api/glazes/{code}/rebatch
+    route.on(&[Method::GET, Method::POST], "/glazes/by-batch/rebatch", handlers::dispatch::dispatch_glazes_by_batch_rebatch);
+    // GET|HEAD|POST api/glazes/by-batch/{case}, api/glazes/{code}/refire
+    route.on(&[Method::GET, Method::POST], "/glazes/by-batch/refire", handlers::dispatch::dispatch_glazes_by_batch_refire);
+    // GET|HEAD|POST api/glazes/by-cone/{case}, api/glazes/{code}/rebatch
+    route.on(&[Method::GET, Method::POST], "/glazes/by-cone/rebatch", handlers::dispatch::dispatch_glazes_by_cone_rebatch);
+    // GET|HEAD|POST api/glazes/by-cone/{case}, api/glazes/{code}/refire
+    route.on(&[Method::GET, Method::POST], "/glazes/by-cone/refire", handlers::dispatch::dispatch_glazes_by_cone_refire);
+    // GET|HEAD|POST api/glazes/codes/{case}, api/glazes/{code}/rebatch
+    route.on(&[Method::GET, Method::POST], "/glazes/codes/rebatch", handlers::dispatch::dispatch_glazes_codes_rebatch);
+    // GET|HEAD|POST api/glazes/codes/{case}, api/glazes/{code}/refire
+    route.on(&[Method::GET, Method::POST], "/glazes/codes/refire", handlers::dispatch::dispatch_glazes_codes_refire);
+    // GET|HEAD|POST api/glazes/cones/{case}, api/glazes/{code}/rebatch
+    route.on(&[Method::GET, Method::POST], "/glazes/cones/rebatch", handlers::dispatch::dispatch_glazes_cones_rebatch);
+    // GET|HEAD|POST api/glazes/cones/{case}, api/glazes/{code}/refire
+    route.on(&[Method::GET, Method::POST], "/glazes/cones/refire", handlers::dispatch::dispatch_glazes_cones_refire);
     // POST api/glazes/{code}/rebatch, api/glazes/retire/{case}
     route.post("/glazes/retire/rebatch", handlers::dispatch::dispatch_glazes_retire_rebatch);
     // POST api/glazes/{code}/refire, api/glazes/retire/{case}

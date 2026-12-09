@@ -1,0 +1,298 @@
+{
+  "schema": "cognate.php-facts/1",
+  "generated_at": "2026-12-09T00:00:00Z",
+  "generator": {
+    "package": "brf-tech/cognate-laravel",
+    "version": "0.0.1",
+    "laravel": "13.45.0"
+  },
+  "app_root": "crates/cognate-gen/tests/fixtures/routes-app/app",
+  "types": {
+    "models": []
+  },
+  "laravel": {
+    "routes": [
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "route-methods/quills/new",
+        "name": null,
+        "action": "App\\Http\\Controllers\\QuillController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/QuillController.php:7",
+        "wheres": {},
+        "order": 0
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/quills/{quill}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\QuillController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/QuillController.php:12",
+        "wheres": {},
+        "order": 1
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/kites",
+        "name": "kites.index",
+        "action": "App\\Http\\Controllers\\KiteController@index",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:7",
+        "wheres": {},
+        "order": 2
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/kites/create",
+        "name": "kites.create",
+        "action": "App\\Http\\Controllers\\KiteController@create",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:12",
+        "wheres": {},
+        "order": 3
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "route-methods/kites",
+        "name": "kites.store",
+        "action": "App\\Http\\Controllers\\KiteController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:17",
+        "wheres": {},
+        "order": 4
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/kites/{kite}",
+        "name": "kites.show",
+        "action": "App\\Http\\Controllers\\KiteController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:22",
+        "wheres": {},
+        "order": 5
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/kites/{kite}/edit",
+        "name": "kites.edit",
+        "action": "App\\Http\\Controllers\\KiteController@edit",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:27",
+        "wheres": {},
+        "order": 6
+      },
+      {
+        "domain": null,
+        "method": "PUT|PATCH",
+        "uri": "route-methods/kites/{kite}",
+        "name": "kites.update",
+        "action": "App\\Http\\Controllers\\KiteController@update",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:32",
+        "wheres": {},
+        "order": 7
+      },
+      {
+        "domain": null,
+        "method": "DELETE",
+        "uri": "route-methods/kites/{kite}",
+        "name": "kites.destroy",
+        "action": "App\\Http\\Controllers\\KiteController@destroy",
+        "middleware": [],
+        "path": "app/Http/Controllers/KiteController.php:37",
+        "wheres": {},
+        "order": 8
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "route-methods/spools/new",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SpoolController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/SpoolController.php:7",
+        "wheres": {},
+        "order": 9
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/spools/{spool}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SpoolController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/SpoolController.php:12",
+        "wheres": {
+          "spool": "[0-9]+"
+        },
+        "order": 10
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/reels/{reel}/wind",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ReelController@wind",
+        "middleware": [],
+        "path": "app/Http/Controllers/ReelController.php:7",
+        "wheres": {
+          "reel": "[0-9]+"
+        },
+        "order": 11
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/reels/{reel}/{step}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ReelController@step",
+        "middleware": [],
+        "path": "app/Http/Controllers/ReelController.php:12",
+        "wheres": {},
+        "order": 12
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/hooks/{hook}/tie",
+        "name": null,
+        "action": "App\\Http\\Controllers\\HookController@tie",
+        "middleware": [],
+        "path": "app/Http/Controllers/HookController.php:7",
+        "wheres": {
+          "hook": "[0-9]+"
+        },
+        "order": 13
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/hooks/{hook}/{knot}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\HookController@knot",
+        "middleware": [],
+        "path": "app/Http/Controllers/HookController.php:12",
+        "wheres": {
+          "knot": "[0-9]+"
+        },
+        "order": 14
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "route-methods/maps/new",
+        "name": null,
+        "action": "App\\Http\\Controllers\\MapController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/MapController.php:7",
+        "wheres": {},
+        "order": 15
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/maps/{map?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\MapController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/MapController.php:12",
+        "wheres": {},
+        "order": 16
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/tags/{tag}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TagController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/TagController.php:7",
+        "wheres": {
+          "tag": "\\d+"
+        },
+        "order": 17
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/notes/{note}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NoteController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/NoteController.php:7",
+        "wheres": {
+          "note": ".*"
+        },
+        "order": 18
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/pins/{pin}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\PinController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/PinController.php:7",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "order": 19
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/anchors/{anchor}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\AnchorController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/AnchorController.php:7",
+        "wheres": {
+          "pin": "[0-9]+",
+          "anchor": "^\\d+$|^new$"
+        },
+        "order": 20
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/anchors/{word}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\AnchorController@word",
+        "middleware": [],
+        "path": "app/Http/Controllers/AnchorController.php:12",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "order": 21
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/plies/{ply}-{fold}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\PlyController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/PlyController.php:7",
+        "wheres": {
+          "pin": "[0-9]+",
+          "ply": "[a-z]+$"
+        },
+        "order": 22
+      }
+    ],
+    "models": []
+  },
+  "lazy_loading": {
+    "recorded": false,
+    "violations": []
+  },
+  "errors": []
+}

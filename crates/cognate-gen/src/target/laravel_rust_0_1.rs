@@ -114,6 +114,9 @@ impl Target for LaravelRust01 {
                 "../../templates/laravel-rust-0.1/boot_router_errors.rs"
             ));
         }
+        if let Some(test) = route_methods_boot(app) {
+            boot.push_str(&test);
+        }
         add("src/boot.rs", boot);
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
@@ -2698,6 +2701,46 @@ fn candidate_id(php_route: &str, domain: Option<&str>) -> String {
     crate::connector::route_id(&methods, domain, uri)
 }
 
+/// The URI prefix of php/tests/fixtures/route-methods.json's routes.
+pub const ROUTE_METHODS_PREFIX: &str = "route-methods/";
+
+/// The boot test of php/tests/fixtures/route-methods.json's requests
+/// (templates/laravel-rust-0.1/boot_route_methods.rs), for an app that registers that table's
+/// routes (Cognate's `routes-app` fixture), with the routes of the table this target answers 501
+/// listed (`ROUTE_METHODS_NOT_HERE`). Any other app has none.
+fn route_methods_boot(app: &App) -> Option<String> {
+    let routes = &app.routes;
+    if !routes
+        .web
+        .iter()
+        .chain(&routes.api)
+        .chain(&routes.plain)
+        .any(|r| r.php_uri.starts_with(ROUTE_METHODS_PREFIX))
+    {
+        return None;
+    }
+    let not_here: Vec<String> = app
+        .rust_order
+        .not_here
+        .iter()
+        .filter_map(|(unit, _)| unit.strip_prefix("route:"))
+        .filter(|id| {
+            id.split_once(' ')
+                .is_some_and(|(_, uri)| uri.starts_with(ROUTE_METHODS_PREFIX))
+        })
+        .map(lit)
+        .collect();
+    Some(
+        include_str!("../../templates/laravel-rust-0.1/boot_route_methods.rs").replace(
+            "const ROUTE_METHODS_NOT_HERE: &[&str] = &[];",
+            &format!(
+                "const ROUTE_METHODS_NOT_HERE: &[&str] = &[{}];",
+                not_here.join(", ")
+            ),
+        ),
+    )
+}
+
 /// The domain of the route a dispatcher is registered on.
 fn dispatcher_domain<'a>(app: &'a App, function: &str) -> Option<&'a str> {
     app.routes
@@ -3035,8 +3078,10 @@ fn dispatch_module(app: &App) -> String {
 
 /// PHP's 405 when no candidate takes the request's method but some match its path
 /// (`RouteCollection::checkForAlternateVerbs`): `Allow` lists their methods in `Router::$verbs`
-/// order, joined with `, ` as Symfony's `MethodNotAllowedHttpException` writes them. Only a
-/// dispatcher whose candidates take different methods can get there.
+/// order, joined with `, ` as Symfony's `MethodNotAllowedHttpException` writes them, with the
+/// methods the path's other routes take (`elsewhere`). Only a dispatcher whose candidates take
+/// different methods, or that is also registered for the methods no route takes on its path, can
+/// get there.
 fn not_allowed(d: &crate::ir::Dispatcher) -> String {
     const VERBS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
     if !d.check_method {
@@ -3045,6 +3090,20 @@ fn not_allowed(d: &crate::ir::Dispatcher) -> String {
     let mut s = String::from(
         "    // No candidate takes the method: PHP's 405 when one matches the path.\n    let mut allow = [false; 7];\n",
     );
+    let mut elsewhere: Vec<usize> = d
+        .elsewhere
+        .iter()
+        .filter_map(|m| VERBS.iter().position(|v| v == m))
+        .collect();
+    elsewhere.sort_unstable();
+    elsewhere.dedup();
+    if !elsewhere.is_empty() {
+        let sets: Vec<String> = elsewhere
+            .iter()
+            .map(|i| format!("allow[{i}] = true;"))
+            .collect();
+        let _ = writeln!(s, "    // The path's other routes.\n    {}", sets.join(" "));
+    }
     for (k, c) in d.candidates.iter().enumerate() {
         let n = k + 1;
         let mut on: Vec<usize> = Vec::new();
@@ -5186,6 +5245,7 @@ mod cognate_tests {
             ],
             check_method: true,
             bare_uri: None,
+            elsewhere: Vec::new(),
         };
         let s = select_fn(&d, Some("{shop}.example.test"));
         let first = s

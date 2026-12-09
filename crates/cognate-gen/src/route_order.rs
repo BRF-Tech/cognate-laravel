@@ -1,11 +1,13 @@
-//! PHP tries a request's routes in registration order and the first that matches answers;
-//! laravel-rust's router (matchit) tries a literal segment before a parameter and a parameter
-//! before a wildcard, whatever the order. Where the two disagree on a path two routes both match
-//! ([`order_disagrees`]), the generated Rust app keeps PHP's order with a dispatcher on the paths
-//! both match (`routes.rs`), or, where a dispatcher can't express it ([`order_resolution`]),
-//! answers both routes with 501. The connector's table compiler uses the same rule: it keeps
-//! exactly the pairs the generated app answers with 501 on PHP (docs/connector.md), so the two
-//! can't disagree.
+//! PHP tries a request's routes with its method in registration order and the first that matches
+//! answers; laravel-rust's router (matchit) tries a literal segment before a parameter and a
+//! parameter before a wildcard, whatever the order, then answers `405` for a method the route it
+//! found lacks. Where the two may differ on a path two routes both match ([`order_differs`]: the
+//! later route taken first, or the earlier one taken where PHP passes over it for its method or
+//! a constraint), the generated Rust app keeps PHP's order with a dispatcher on the paths both
+//! match (`routes.rs`), or, where a dispatcher can't express it ([`order_resolution`],
+//! [`pass_resolution`]), answers with 501 both routes, or the later one where PHP passes over the
+//! earlier. The connector's table compiler uses the same rule: it keeps exactly the routes the
+//! generated app answers with 501 on PHP (docs/connector.md), so the two can't disagree.
 
 use crate::facts::PhpRoute;
 
@@ -61,10 +63,15 @@ impl Shape {
                             prefix.push_str(t);
                         }
                     }
-                    crate::uri::Part::Param { optional, .. } => {
+                    crate::uri::Part::Param { name, optional } => {
                         seen_param = true;
                         let req = uri.requirement(i, j, &r.wheres);
-                        let readable = regex::Regex::new(&format!("(?s)^(?:{req})$")).is_ok();
+                        // A constraint a check of the value can't decide reads like one Rust
+                        // can't compile (`connector::per_value_constraint`).
+                        let readable = regex::Regex::new(&format!("(?s)^(?:{req})$")).is_ok()
+                            && r.wheres
+                                .get(name)
+                                .is_none_or(|w| crate::connector::per_value_constraint(w).is_ok());
                         if *optional || !readable || crate::uri::can_span_segments(&req) {
                             rest = true;
                         }
@@ -163,17 +170,114 @@ fn rest_overlaps(a: &[Seg], b: &[Seg]) -> bool {
     }
 }
 
+/// Whether two routes can match one path: their domains can be one, and their segments can.
+fn may_share_a_path(a: &Shape, b: &Shape) -> bool {
+    if let (Some(da), Some(db)) = (&a.domain, &b.domain)
+        && !a.any_domain
+        && !b.any_domain
+        && da != db
+    {
+        return false;
+    }
+    rest_overlaps(&a.segments, &b.segments)
+}
+
+/// The methods PHP finds a route for on every path `a` matches, from `a` and `earlier`, the other
+/// routes it tries before the later route in question: `a`'s own unless a constraint of its may
+/// fail, and those of every plain route on `a`'s pattern and domain whose constraints can't. PHP
+/// passes over `a` to a later route only for the other methods ([`falls_through`]); the target's
+/// router finds these on `a`'s pattern too.
+pub(crate) fn taken<'f>(a: &Facts, earlier: impl IntoIterator<Item = &'f Facts>) -> Vec<String> {
+    let mut taken: Vec<String> = if a.checked {
+        Vec::new()
+    } else {
+        a.methods.clone()
+    };
+    for s in earlier {
+        if s.plain && !s.checked && s.domain == a.domain && s.shape.segments == a.shape.segments {
+            taken.extend(s.methods.iter().cloned());
+        }
+    }
+    taken.sort();
+    taken.dedup();
+    taken
+}
+
+/// Whether PHP may pass over the earlier route `a` to the later `b` on a path both match where
+/// the target's router takes `a` (it ranks `a`'s pattern first, [`order_disagrees`] being false,
+/// and the two aren't one pattern, whose dispatcher keeps PHP's order): `b` takes a method that
+/// no route PHP tries before it takes on every path of `a`'s (`taken`, from [`taken`]), whether
+/// `a` lacks the method or a constraint of `a`'s may fail. PHP filters the routes by the
+/// request's method before it tries their regexes (`RouteCollection::match`), so the first route
+/// that matches with the request's method answers; the target's router looks the path up first
+/// and answers `405` for a method that pattern lacks, or `404` for a constraint it fails. Fail
+/// closed: a constraint may fail unless it is `.*`, `.+` or `[^/]+`.
+pub(crate) fn falls_through(a: &Facts, b: &Facts, taken: &[String]) -> bool {
+    may_share_a_path(&a.shape, &b.shape)
+        && !order_disagrees(&a.shape, &b.shape)
+        && a.shape.segments != b.shape.segments
+        && b.methods.iter().any(|m| !taken.contains(m))
+}
+
+/// How the target's router may answer a path two routes both match otherwise than PHP, `a`
+/// registered before `b`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OrderDiffers {
+    /// It may take the later `b` first ([`order_disagrees`]).
+    LaterFirst,
+    /// It takes `a`, where PHP may pass over `a` to `b` ([`falls_through`]).
+    PassedOver,
+}
+
+/// The one rule the generator and the connector's table compiler share for a pair of routes,
+/// `a` registered before `b`, `taken` from [`taken`]: whether the target's router may answer a
+/// path both match otherwise than PHP, and how. Where it may, the generated app keeps PHP's order
+/// with a dispatcher when [`order_resolution`] ([`pass_resolution`] where PHP passes over `a`)
+/// allows it; otherwise it answers with 501 the routes the connector keeps on PHP: both where
+/// the router takes the later route first, `b` where PHP passes over `a` (`a` answers the paths
+/// PHP gives it as PHP does).
+pub(crate) fn order_differs(a: &Facts, b: &Facts, taken: &[String]) -> Option<OrderDiffers> {
+    if order_disagrees(&a.shape, &b.shape) {
+        Some(OrderDiffers::LaterFirst)
+    } else if falls_through(a, b, taken) {
+        Some(OrderDiffers::PassedOver)
+    } else {
+        None
+    }
+}
+
+/// Whether the route a dispatcher hosts takes every method of the route it joins there: the
+/// router answers the host's pattern on the paths both match, so where the joined route takes
+/// another method, the router's `405` would stand where PHP's answer is the joined route's.
+pub(crate) fn takes_every_method_of(host: &Facts, joined: &Facts) -> bool {
+    joined.methods.iter().all(|m| host.methods.contains(m))
+}
+
 /// What decides, for a pair of routes the two routers order differently, whether the generated
 /// app can keep PHP's order: the route's shape, whether every segment is text or one parameter
 /// with only text before it (no optional parameter, no wildcard, no text after a parameter), its
-/// middleware as php-facts lists it, and its domain.
+/// middleware as php-facts lists it, and its domain; and, for [`falls_through`], its methods
+/// (`GET` standing for `GET` and `HEAD`) and whether a constraint of its may fail on a path its
+/// pattern matches.
 #[derive(Debug, Clone)]
 pub(crate) struct Facts {
     pub(crate) shape: Shape,
     plain: bool,
+    /// Plain, or with an optional parameter alone in its segment: a dispatcher can run it on
+    /// another route's pattern ([`pass_resolution`]).
+    mappable: bool,
     middleware: String,
     domain: Option<String>,
+    methods: Vec<String>,
+    checked: bool,
+    /// Why a check of a parameter's value can't decide what PHP's compiled route regex does
+    /// (`PhpUri::unchecked`): the route answers 501 on its pattern.
+    pub(crate) unchecked: Option<String>,
 }
+
+/// The constraints that can't fail on a path the parameter's pattern matches: `.*` and `.+` (the
+/// route regex has the `s` modifier, and a wildcard is never empty), and the default `[^/]+`.
+const CANT_FAIL: [&str; 3] = [".*", ".+", "[^/]+"];
 
 impl Facts {
     pub(crate) fn of(r: &PhpRoute) -> Facts {
@@ -195,14 +299,55 @@ impl Facts {
                 ] => true,
                 _ => false,
             });
+        let mut methods: Vec<String> = r
+            .methods
+            .iter()
+            .map(|m| match m.to_ascii_uppercase().as_str() {
+                "HEAD" => "GET".to_owned(),
+                other => other.to_owned(),
+            })
+            .collect();
+        methods.sort();
+        methods.dedup();
+        // Symfony sanitizes a constraint first (`^.*$` can't fail either); one a check of the
+        // value can't decide may fail.
+        let checked = uri.params().iter().any(|p| {
+            r.wheres.get(p).is_some_and(|w| {
+                !matches!(crate::connector::per_value_constraint(w),
+                    Ok(s) if CANT_FAIL.contains(&s.as_str()))
+            })
+        });
+        let unchecked = uri.unchecked(&r.wheres);
+        let mappable = uri.segments.iter().enumerate().all(|(i, seg)| {
+            let one = match seg.as_slice() {
+                parts if parts.iter().all(|p| matches!(p, crate::uri::Part::Text(_))) => {
+                    return true;
+                }
+                [crate::uri::Part::Param { .. }] => 0,
+                [
+                    crate::uri::Part::Text(_),
+                    crate::uri::Part::Param {
+                        optional: false, ..
+                    },
+                ] => 1,
+                _ => return false,
+            };
+            let req = uri.requirement(i, one, &r.wheres);
+            regex::Regex::new(&format!("(?s)^(?:{req})$")).is_ok()
+                && !crate::uri::can_span_segments(&req)
+        }) && unchecked.is_none();
         Facts {
             shape,
             plain,
+            mappable,
             middleware: format!(
                 "{:?} {:?} {:?}",
                 r.middleware, r.excluded_middleware, r.middleware_expanded
             ),
             domain: r.domain.clone().filter(|d| !d.is_empty()),
+            methods,
+            checked,
+            unchecked,
         }
     }
 }
@@ -230,6 +375,34 @@ pub(crate) fn order_resolution(a: &Facts, b: &Facts) -> Result<(), &'static str>
         a.shape.segments.iter().zip(&b.shape.segments).any(
             |pair| matches!(pair, (Seg::Param { prefix: x }, Seg::Param { prefix: y }) if x != y),
         );
+    if prefixes_differ || a.shape.segments.len() != b.shape.segments.len() {
+        return Err("their parameters at one position have different text before them");
+    }
+    Ok(())
+}
+
+/// Whether the generated app keeps PHP's order where PHP passes over `a` to the later `b`
+/// ([`OrderDiffers::PassedOver`]): `a`'s dispatcher runs `b` on the paths both match, after `a`.
+/// It can on the terms of [`order_resolution`], except that `b` may have an optional parameter
+/// alone in its segment (a dispatcher gives it the path's value there). Otherwise, why not: then
+/// the generated app answers `b` with 501 (on `a`'s paths too), and the connector keeps `b` on
+/// PHP; `a` answers the paths PHP gives it as PHP does, so it stays.
+pub(crate) fn pass_resolution(a: &Facts, b: &Facts) -> Result<(), &'static str> {
+    if a.domain != b.domain {
+        return Err("one is on another domain than the other (or on none)");
+    }
+    if !a.plain || !b.mappable {
+        return Err(
+            "one has a wildcard, a constraint Rust can't read or that may span segments, or text after a parameter in a segment, or the earlier one an optional parameter",
+        );
+    }
+    if a.middleware != b.middleware {
+        return Err("they run different middleware");
+    }
+    let prefixes_differ = a.shape.segments.iter().zip(&b.shape.segments).any(|pair| {
+        matches!(pair, (Seg::Param { prefix: x }, Seg::Param { prefix: y }) if x != y)
+            || matches!(pair, (Seg::Param { prefix }, Seg::Rest) if !prefix.is_empty())
+    });
     if prefixes_differ || a.shape.segments.len() != b.shape.segments.len() {
         return Err("their parameters at one position have different text before them");
     }

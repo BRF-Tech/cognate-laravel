@@ -1,0 +1,725 @@
+{
+    "format": "cognate.route-methods/1",
+    "about": "Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request's method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn't take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method's routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request's 200 with Allow joined by ',') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. `routes` are registered in this order (the kites routes by Route::resource); each route answers with \"route\", its ID (its methods joined by |, a space, its URI) and each of its parameters as \" name=value\" (empty when absent). Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.",
+    "produced": {
+        "laravel13": "13.45.0"
+    },
+    "routes": [
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "route-methods/quills/new",
+            "name": null,
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/quills/{quill}",
+            "name": null,
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/kites",
+            "name": "kites.index",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/kites/create",
+            "name": "kites.create",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "route-methods/kites",
+            "name": "kites.store",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/kites/{kite}",
+            "name": "kites.show",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/kites/{kite}/edit",
+            "name": "kites.edit",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "PUT",
+                "PATCH"
+            ],
+            "uri": "route-methods/kites/{kite}",
+            "name": "kites.update",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "DELETE"
+            ],
+            "uri": "route-methods/kites/{kite}",
+            "name": "kites.destroy",
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "route-methods/spools/new",
+            "name": null,
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/spools/{spool}",
+            "name": null,
+            "wheres": {
+                "spool": "[0-9]+"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/reels/{reel}/wind",
+            "name": null,
+            "wheres": {
+                "reel": "[0-9]+"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/reels/{reel}/{step}",
+            "name": null,
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/hooks/{hook}/tie",
+            "name": null,
+            "wheres": {
+                "hook": "[0-9]+"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/hooks/{hook}/{knot}",
+            "name": null,
+            "wheres": {
+                "knot": "[0-9]+"
+            }
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "route-methods/maps/new",
+            "name": null,
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/maps/{map?}",
+            "name": null,
+            "wheres": {}
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/tags/{tag}",
+            "name": null,
+            "wheres": {
+                "tag": "\\d+"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/notes/{note}",
+            "name": null,
+            "wheres": {
+                "note": ".*"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/pins/{pin}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/anchors/{anchor}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+",
+                "anchor": "^\\d+$|^new$"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/anchors/{word}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+"
+            }
+        },
+        {
+            "methods": [
+                "GET",
+                "HEAD"
+            ],
+            "uri": "route-methods/plies/{ply}-{fold}",
+            "name": null,
+            "wheres": {
+                "pin": "[0-9]+",
+                "ply": "[a-z]+$"
+            }
+        }
+    ],
+    "cases": [
+        {
+            "method": "GET",
+            "path": "/route-methods/quills/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/quills/{quill}",
+            "body": "route GET|HEAD route-methods/quills/{quill} quill=new"
+        },
+        {
+            "method": "HEAD",
+            "path": "/route-methods/quills/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/quills/{quill}",
+            "body": ""
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/quills/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "POST route-methods/quills/new",
+            "body": "route POST route-methods/quills/new"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/quills/7",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/quills/{quill}",
+            "body": "route GET|HEAD route-methods/quills/{quill} quill=7"
+        },
+        {
+            "method": "DELETE",
+            "path": "/route-methods/quills/new",
+            "status": 405,
+            "allow": "GET, HEAD, POST",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The DELETE method is not supported for route route-methods/quills/new. Supported methods: GET, HEAD, POST.\"\n}"
+        },
+        {
+            "method": "OPTIONS",
+            "path": "/route-methods/quills/new",
+            "status": 200,
+            "allow": "GET,HEAD,POST",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": ""
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/quills/7",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The POST method is not supported for route route-methods/quills/7. Supported methods: GET, HEAD.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/kites",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kites",
+            "body": "route GET|HEAD route-methods/kites"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/kites",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "POST route-methods/kites",
+            "body": "route POST route-methods/kites"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/kites/create",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kites/create",
+            "body": "route GET|HEAD route-methods/kites/create"
+        },
+        {
+            "method": "HEAD",
+            "path": "/route-methods/kites/create",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kites/create",
+            "body": ""
+        },
+        {
+            "method": "PUT",
+            "path": "/route-methods/kites/create",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "PUT|PATCH route-methods/kites/{kite}",
+            "body": "route PUT|PATCH route-methods/kites/{kite} kite=create"
+        },
+        {
+            "method": "PATCH",
+            "path": "/route-methods/kites/create",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "PUT|PATCH route-methods/kites/{kite}",
+            "body": "route PUT|PATCH route-methods/kites/{kite} kite=create"
+        },
+        {
+            "method": "DELETE",
+            "path": "/route-methods/kites/create",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "DELETE route-methods/kites/{kite}",
+            "body": "route DELETE route-methods/kites/{kite} kite=create"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/kites/create",
+            "status": 405,
+            "allow": "GET, HEAD, PUT, PATCH, DELETE",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The POST method is not supported for route route-methods/kites/create. Supported methods: GET, HEAD, PUT, PATCH, DELETE.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/kites/5",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kites/{kite}",
+            "body": "route GET|HEAD route-methods/kites/{kite} kite=5"
+        },
+        {
+            "method": "PUT",
+            "path": "/route-methods/kites/5",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "PUT|PATCH route-methods/kites/{kite}",
+            "body": "route PUT|PATCH route-methods/kites/{kite} kite=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/kites/5/edit",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/kites/{kite}/edit",
+            "body": "route GET|HEAD route-methods/kites/{kite}/edit kite=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/spools/new",
+            "status": 405,
+            "allow": "POST",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The GET method is not supported for route route-methods/spools/new. Supported methods: POST.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/spools/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "POST route-methods/spools/new",
+            "body": "route POST route-methods/spools/new"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/spools/5",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/spools/{spool}",
+            "body": "route GET|HEAD route-methods/spools/{spool} spool=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/spools/abc",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/spools/abc could not be found.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/spools/5",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The POST method is not supported for route route-methods/spools/5. Supported methods: GET, HEAD.\"\n}"
+        },
+        {
+            "method": "OPTIONS",
+            "path": "/route-methods/spools/5",
+            "status": 200,
+            "allow": "GET,HEAD",
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": ""
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/spools/abc",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/spools/abc could not be found.\"\n}"
+        },
+        {
+            "method": "OPTIONS",
+            "path": "/route-methods/spools/abc",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/spools/abc could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/reels/5/wind",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/reels/{reel}/wind",
+            "body": "route GET|HEAD route-methods/reels/{reel}/wind reel=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/reels/abc/wind",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/reels/{reel}/{step}",
+            "body": "route GET|HEAD route-methods/reels/{reel}/{step} reel=abc step=wind"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/reels/abc/coil",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/reels/{reel}/{step}",
+            "body": "route GET|HEAD route-methods/reels/{reel}/{step} reel=abc step=coil"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/reels/abc/wind",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The POST method is not supported for route route-methods/reels/abc/wind. Supported methods: GET, HEAD.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/hooks/5/tie",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/hooks/{hook}/tie",
+            "body": "route GET|HEAD route-methods/hooks/{hook}/tie hook=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/hooks/abc/7",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/hooks/{hook}/{knot}",
+            "body": "route GET|HEAD route-methods/hooks/{hook}/{knot} hook=abc knot=7"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/hooks/abc/tie",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/hooks/abc/tie could not be found.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/hooks/abc/tie",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/hooks/abc/tie could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/maps/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/maps/{map?}",
+            "body": "route GET|HEAD route-methods/maps/{map?} map=new"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/maps/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "POST route-methods/maps/new",
+            "body": "route POST route-methods/maps/new"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/maps/x",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/maps/{map?}",
+            "body": "route GET|HEAD route-methods/maps/{map?} map=x"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/tags/7",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/tags/{tag}",
+            "body": "route GET|HEAD route-methods/tags/{tag} tag=7"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/tags/%D9%A3",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/tags/{tag}",
+            "body": "route GET|HEAD route-methods/tags/{tag} tag=٣"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/tags/%C3%A9",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/tags/%C3%A9 could not be found.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/tags/7",
+            "status": 405,
+            "allow": "GET, HEAD",
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The POST method is not supported for route route-methods/tags/7. Supported methods: GET, HEAD.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/notes/a%0Ab",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/notes/{note}",
+            "body": "route GET|HEAD route-methods/notes/{note} note=a\nb"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/notes/a/b",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/notes/{note}",
+            "body": "route GET|HEAD route-methods/notes/{note} note=a/b"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/pins/5",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/pins/{pin}",
+            "body": "route GET|HEAD route-methods/pins/{pin} pin=5"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/pins/abc",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/pins/abc could not be found.\"\n}"
+        },
+        {
+            "method": "POST",
+            "path": "/route-methods/pins/abc",
+            "status": 404,
+            "allow": null,
+            "content_type": "application/json",
+            "cache_control": "no-cache, private",
+            "route": null,
+            "body": "{\n    \"message\": \"The route route-methods/pins/abc could not be found.\"\n}"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/anchors/7",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/anchors/{anchor}",
+            "body": "route GET|HEAD route-methods/anchors/{anchor} anchor=7"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/anchors/new",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/anchors/{word}",
+            "body": "route GET|HEAD route-methods/anchors/{word} word=new"
+        },
+        {
+            "method": "GET",
+            "path": "/route-methods/plies/ab-cd",
+            "status": 200,
+            "allow": null,
+            "content_type": "text/html; charset=utf-8",
+            "cache_control": "no-cache, private",
+            "route": "GET|HEAD route-methods/plies/{ply}-{fold}",
+            "body": "route GET|HEAD route-methods/plies/{ply}-{fold} ply=ab fold=cd"
+        }
+    ]
+}

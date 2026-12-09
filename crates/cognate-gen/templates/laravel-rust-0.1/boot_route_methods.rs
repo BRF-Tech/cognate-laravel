@@ -1,0 +1,126 @@
+
+/// php/tests/fixtures/route-methods.json's routes this app answers 501 (not translated here):
+/// the routes the Rust target can't answer in PHP's order (the report says why).
+const ROUTE_METHODS_NOT_HERE: &[&str] = &[];
+
+/// A case of php/tests/fixtures/route-methods.json: (method, path, status, `Allow` (`""`: none),
+/// `Content-Type`, `Cache-Control`, the PHP route that answered (`""`: none), the body).
+type RouteMethodsCase = (&'static str, &'static str, u16, &'static str, &'static str, &'static str, &'static str, &'static str);
+
+/// php/tests/fixtures/route-methods.json, which PHP wrote (the example app's `RouteMethodsTest`):
+/// which route Laravel answers a request with, `Accept: application/json` and `APP_DEBUG` off,
+/// where routes on more and less specific paths take different methods or have `where()`
+/// constraints. PHP takes the routes of the request's method, then the first of them in its order
+/// whose regex matches; only when none does are the methods of the routes matching the path a
+/// 405's `Allow` (an `OPTIONS` request's 200), or none a 404.
+const ROUTE_METHODS_CASES: &[RouteMethodsCase] = &[
+    ("GET", "/route-methods/quills/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/quills/{quill}", "route GET|HEAD route-methods/quills/{quill} quill=new"),
+    ("HEAD", "/route-methods/quills/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/quills/{quill}", ""),
+    ("POST", "/route-methods/quills/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "POST route-methods/quills/new", "route POST route-methods/quills/new"),
+    ("GET", "/route-methods/quills/7", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/quills/{quill}", "route GET|HEAD route-methods/quills/{quill} quill=7"),
+    ("DELETE", "/route-methods/quills/new", 405, "GET, HEAD, POST", "application/json", "no-cache, private", "", "{\n    \"message\": \"The DELETE method is not supported for route route-methods/quills/new. Supported methods: GET, HEAD, POST.\"\n}"),
+    ("OPTIONS", "/route-methods/quills/new", 200, "GET,HEAD,POST", "text/html; charset=utf-8", "no-cache, private", "", ""),
+    ("POST", "/route-methods/quills/7", 405, "GET, HEAD", "application/json", "no-cache, private", "", "{\n    \"message\": \"The POST method is not supported for route route-methods/quills/7. Supported methods: GET, HEAD.\"\n}"),
+    ("GET", "/route-methods/kites", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/kites", "route GET|HEAD route-methods/kites"),
+    ("POST", "/route-methods/kites", 200, "", "text/html; charset=utf-8", "no-cache, private", "POST route-methods/kites", "route POST route-methods/kites"),
+    ("GET", "/route-methods/kites/create", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/kites/create", "route GET|HEAD route-methods/kites/create"),
+    ("HEAD", "/route-methods/kites/create", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/kites/create", ""),
+    ("PUT", "/route-methods/kites/create", 200, "", "text/html; charset=utf-8", "no-cache, private", "PUT|PATCH route-methods/kites/{kite}", "route PUT|PATCH route-methods/kites/{kite} kite=create"),
+    ("PATCH", "/route-methods/kites/create", 200, "", "text/html; charset=utf-8", "no-cache, private", "PUT|PATCH route-methods/kites/{kite}", "route PUT|PATCH route-methods/kites/{kite} kite=create"),
+    ("DELETE", "/route-methods/kites/create", 200, "", "text/html; charset=utf-8", "no-cache, private", "DELETE route-methods/kites/{kite}", "route DELETE route-methods/kites/{kite} kite=create"),
+    ("POST", "/route-methods/kites/create", 405, "GET, HEAD, PUT, PATCH, DELETE", "application/json", "no-cache, private", "", "{\n    \"message\": \"The POST method is not supported for route route-methods/kites/create. Supported methods: GET, HEAD, PUT, PATCH, DELETE.\"\n}"),
+    ("GET", "/route-methods/kites/5", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/kites/{kite}", "route GET|HEAD route-methods/kites/{kite} kite=5"),
+    ("PUT", "/route-methods/kites/5", 200, "", "text/html; charset=utf-8", "no-cache, private", "PUT|PATCH route-methods/kites/{kite}", "route PUT|PATCH route-methods/kites/{kite} kite=5"),
+    ("GET", "/route-methods/kites/5/edit", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/kites/{kite}/edit", "route GET|HEAD route-methods/kites/{kite}/edit kite=5"),
+    ("GET", "/route-methods/spools/new", 405, "POST", "application/json", "no-cache, private", "", "{\n    \"message\": \"The GET method is not supported for route route-methods/spools/new. Supported methods: POST.\"\n}"),
+    ("POST", "/route-methods/spools/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "POST route-methods/spools/new", "route POST route-methods/spools/new"),
+    ("GET", "/route-methods/spools/5", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/spools/{spool}", "route GET|HEAD route-methods/spools/{spool} spool=5"),
+    ("GET", "/route-methods/spools/abc", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/spools/abc could not be found.\"\n}"),
+    ("POST", "/route-methods/spools/5", 405, "GET, HEAD", "application/json", "no-cache, private", "", "{\n    \"message\": \"The POST method is not supported for route route-methods/spools/5. Supported methods: GET, HEAD.\"\n}"),
+    ("OPTIONS", "/route-methods/spools/5", 200, "GET,HEAD", "text/html; charset=utf-8", "no-cache, private", "", ""),
+    ("POST", "/route-methods/spools/abc", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/spools/abc could not be found.\"\n}"),
+    ("OPTIONS", "/route-methods/spools/abc", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/spools/abc could not be found.\"\n}"),
+    ("GET", "/route-methods/reels/5/wind", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/reels/{reel}/wind", "route GET|HEAD route-methods/reels/{reel}/wind reel=5"),
+    ("GET", "/route-methods/reels/abc/wind", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/reels/{reel}/{step}", "route GET|HEAD route-methods/reels/{reel}/{step} reel=abc step=wind"),
+    ("GET", "/route-methods/reels/abc/coil", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/reels/{reel}/{step}", "route GET|HEAD route-methods/reels/{reel}/{step} reel=abc step=coil"),
+    ("POST", "/route-methods/reels/abc/wind", 405, "GET, HEAD", "application/json", "no-cache, private", "", "{\n    \"message\": \"The POST method is not supported for route route-methods/reels/abc/wind. Supported methods: GET, HEAD.\"\n}"),
+    ("GET", "/route-methods/hooks/5/tie", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/hooks/{hook}/tie", "route GET|HEAD route-methods/hooks/{hook}/tie hook=5"),
+    ("GET", "/route-methods/hooks/abc/7", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/hooks/{hook}/{knot}", "route GET|HEAD route-methods/hooks/{hook}/{knot} hook=abc knot=7"),
+    ("GET", "/route-methods/hooks/abc/tie", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/hooks/abc/tie could not be found.\"\n}"),
+    ("POST", "/route-methods/hooks/abc/tie", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/hooks/abc/tie could not be found.\"\n}"),
+    ("GET", "/route-methods/maps/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/maps/{map?}", "route GET|HEAD route-methods/maps/{map?} map=new"),
+    ("POST", "/route-methods/maps/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "POST route-methods/maps/new", "route POST route-methods/maps/new"),
+    ("GET", "/route-methods/maps/x", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/maps/{map?}", "route GET|HEAD route-methods/maps/{map?} map=x"),
+    ("GET", "/route-methods/tags/7", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/tags/{tag}", "route GET|HEAD route-methods/tags/{tag} tag=7"),
+    ("GET", "/route-methods/tags/%D9%A3", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/tags/{tag}", "route GET|HEAD route-methods/tags/{tag} tag=\u{663}"),
+    ("GET", "/route-methods/tags/%C3%A9", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/tags/%C3%A9 could not be found.\"\n}"),
+    ("POST", "/route-methods/tags/7", 405, "GET, HEAD", "application/json", "no-cache, private", "", "{\n    \"message\": \"The POST method is not supported for route route-methods/tags/7. Supported methods: GET, HEAD.\"\n}"),
+    ("GET", "/route-methods/notes/a%0Ab", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/notes/{note}", "route GET|HEAD route-methods/notes/{note} note=a\nb"),
+    ("GET", "/route-methods/notes/a/b", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/notes/{note}", "route GET|HEAD route-methods/notes/{note} note=a/b"),
+    ("GET", "/route-methods/pins/5", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/pins/{pin}", "route GET|HEAD route-methods/pins/{pin} pin=5"),
+    ("GET", "/route-methods/pins/abc", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/pins/abc could not be found.\"\n}"),
+    ("POST", "/route-methods/pins/abc", 404, "", "application/json", "no-cache, private", "", "{\n    \"message\": \"The route route-methods/pins/abc could not be found.\"\n}"),
+    ("GET", "/route-methods/anchors/7", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/anchors/{anchor}", "route GET|HEAD route-methods/anchors/{anchor} anchor=7"),
+    ("GET", "/route-methods/anchors/new", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/anchors/{word}", "route GET|HEAD route-methods/anchors/{word} word=new"),
+    ("GET", "/route-methods/plies/ab-cd", 200, "", "text/html; charset=utf-8", "no-cache, private", "GET|HEAD route-methods/plies/{ply}-{fold}", "route GET|HEAD route-methods/plies/{ply}-{fold} ply=ab fold=cd"),
+];
+
+/// The application as `main` builds it, with `APP_DEBUG` off.
+fn route_methods_app() -> laravel::Application {
+    crate::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_DEBUG", "false"),
+            ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("CACHE_STORE", "memory"),
+            ("SESSION_DRIVER", "memory"),
+        ])
+        .create()
+}
+
+/// The app answers each request of the table as PHP does (status, `Allow`, `Content-Type`,
+/// `Cache-Control`, the body byte for byte; no body for `HEAD`), and a request PHP routed answers
+/// the same again as the connector sends it (`X-Cognate-Route` naming the route that answered),
+/// whose route check must find that route. A route of `ROUTE_METHODS_NOT_HERE` answers 501 (the
+/// connector keeps it on PHP, so it never names it). Every difference is listed.
+#[laravel::test(app = route_methods_app)]
+async fn the_routes_answer_as_php(app: laravel::Application) {
+    let mut wrong: Vec<String> = Vec::new();
+    for &(method, path, status, allow, content_type, cache_control, route, body) in ROUTE_METHODS_CASES {
+        let not_here = ROUTE_METHODS_NOT_HERE.contains(&route);
+        let claims: &[Option<&str>] =
+            if route.is_empty() || not_here { &[None] } else { &[None, Some(route)] };
+        for &claim in claims {
+            let case = format!("{method} {path} (X-Cognate-Route: {claim:?})");
+            let mut request = app
+                .request(laravel::http::Method::from_bytes(method.as_bytes()).unwrap(), path)
+                .header("accept", "application/json");
+            if let Some(route) = claim {
+                request = request.header("x-cognate-route", crate::route_check::route_header(route));
+            }
+            let response = request.await;
+            let got = response.status().as_u16();
+            if not_here {
+                if got != 501 {
+                    wrong.push(format!("{case}: {got}, want 501"));
+                }
+                continue;
+            }
+            if got != status {
+                wrong.push(format!("{case}: {got}, want {status}"));
+                continue;
+            }
+            for (header, want) in [("allow", allow), ("content-type", content_type), ("cache-control", cache_control)] {
+                let value = response.header(header).unwrap_or("");
+                if value != want {
+                    wrong.push(format!("{case}: {header} {value:?}, want {want:?}"));
+                }
+            }
+            if method != "HEAD" && response.text() != body {
+                wrong.push(format!("{case}: body {:?}, want {body:?}", response.text()));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} differences:\n{}", wrong.len(), wrong.join("\n"));
+}

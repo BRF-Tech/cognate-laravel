@@ -563,6 +563,8 @@ impl Target for LaravelGo02 {
             );
         }
         let mut stubs: BTreeMap<String, String> = BTreeMap::new();
+        // The PHP routes this app answers 501 (an unrendered handler or dispatcher), by route ID.
+        let mut not_rendered: BTreeSet<String> = BTreeSet::new();
         let all_routes: Vec<(&Route, &str)> = app
             .routes
             .web
@@ -582,6 +584,11 @@ impl Target for LaravelGo02 {
                             }
                         }
                         None => {
+                            not_rendered.insert(cognate_gen::connector::route_id(
+                                &r.methods,
+                                r.domain.as_deref(),
+                                &r.php_uri,
+                            ));
                             let name = handlers::function_name(module, function);
                             stubs.insert(
                                 name.clone(),
@@ -599,17 +606,62 @@ impl Target for LaravelGo02 {
                         }
                     }
                 }
-                RouteTarget::Dispatch { function } => {
-                    let name = handlers::function_name("dispatch", function);
-                    stubs.insert(name.clone(), format!("the dispatcher `{function}`"));
-                    n.gap(
-                        &unit,
-                        not_yet(
+                RouteTarget::Dispatch { function } => match checked_route(app, r) {
+                    // The route itself, behind a cover that checks its constraints.
+                    Some(Ok(checked)) => {
+                        let (module, function) = &checked.handler;
+                        match functions.get(&(module.clone(), function.clone())) {
+                            Some((_, gaps)) => {
+                                for g in gaps {
+                                    n.gap(&unit, g.clone());
+                                }
+                            }
+                            None => {
+                                not_rendered.insert(checked.php.clone());
+                                let name = handlers::function_name(module, function);
+                                stubs.insert(name.clone(), format!("`{module}::{function}`"));
+                                n.gap(
+                                    &unit,
+                                    not_yet(
+                                        &format!("a `{module}` handler"),
+                                        "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)",
+                                    ),
+                                );
+                                functions
+                                    .insert((module.clone(), function.clone()), (name, Vec::new()));
+                            }
+                        }
+                    }
+                    other => {
+                        // The gap goes on every PHP route the dispatcher answers 501 for: a
+                        // dispatcher that holds two routes is registered under both their URIs,
+                        // which no unit is.
+                        let mut units: BTreeSet<String> = BTreeSet::from([unit.clone()]);
+                        for d in app.dispatchers.iter().filter(|d| &d.function == function) {
+                            not_rendered.extend(d.candidates.iter().map(|c| c.php_route.clone()));
+                            units.extend(
+                                d.candidates
+                                    .iter()
+                                    .map(|c| format!("route:{}", c.php_route)),
+                            );
+                        }
+                        let why = match other {
+                            Some(Err(why)) => why,
+                            _ => "a route dispatcher".to_owned(),
+                        };
+                        let name = handlers::function_name("dispatch", function);
+                        stubs.insert(name.clone(), format!("the dispatcher `{function}`"));
+                        let gap = not_yet(
                             "a route dispatcher",
-                            "PHP routes Laravel Go's router can't register as they are; dispatchers aren't rendered by the Laravel Go target yet (it answers 501)",
-                        ),
-                    );
-                }
+                            &format!(
+                                "PHP routes Laravel Go's router can't register as they are; the Laravel Go target answers a dispatcher's route as PHP does only when it can check the route's constraints itself, and here: {why}; the path answers 501 for every method"
+                            ),
+                        );
+                        for u in &units {
+                            n.gap(u, gap.clone());
+                        }
+                    }
+                },
             }
         }
         if !stubs.is_empty() {
@@ -785,6 +837,9 @@ impl Target for LaravelGo02 {
             .as_ref()
             .is_some_and(|p| p.refused.iter().any(|n| n == "404"));
         add("main_test.go", boot_test_go(refuses_404));
+        if let Some(test) = route_methods_test_go(app, &not_rendered) {
+            add("route_methods_test.go", test);
+        }
         add(
             "bootstrap/app.go",
             bootstrap(
@@ -1022,14 +1077,112 @@ fn join_go(prefix: &str, uri: &str) -> String {
 }
 
 /// The PHP route a route answers, as the connector names it (its route ID): `""` for a
-/// dispatcher's, which the Laravel Go target answers no PHP route on yet (501). routes/cognate.go
-/// lists it for a registered route, a cover's candidate carries it (php.Match).
-fn route_php_id(r: &Route) -> String {
-    match &r.target {
-        RouteTarget::Handler { .. } => {
-            cognate_gen::connector::route_id(&r.methods, r.domain.as_deref(), &r.php_uri)
+/// dispatcher's the Laravel Go target answers no PHP route on (501; [`checked_route`]).
+/// routes/cognate.go lists it for a registered route, a cover's candidate carries it (php.Match).
+fn route_php_id(app: &App, r: &Route) -> String {
+    match checked_route(app, r) {
+        None => cognate_gen::connector::route_id(&r.methods, r.domain.as_deref(), &r.php_uri),
+        Some(Ok(checked)) => checked.php,
+        Some(Err(_)) => String::new(),
+    }
+}
+
+/// A route the generator gave a dispatcher for the constraints on its parameters alone: the
+/// dispatcher's one candidate is the route itself, each parameter a whole path segment, each
+/// constraint in the subset of PCRE the generator writes as RE2
+/// (`cognate_gen::connector::value_check`), with no assertion that reads more than the value
+/// (`cognate_gen::connector::per_value_constraint`). The Laravel Go target answers it as PHP does,
+/// behind a cover (`routes_0_2`) whose `php.Match` checks the constraints where PHP's compiled
+/// regex does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Checked {
+    /// The PHP route (its route ID).
+    pub php: String,
+    /// The handler: (module, function).
+    pub handler: (String, String),
+    /// (Laravel Go parameter, RE2 regex matching its whole value).
+    pub checks: Vec<(String, String)>,
+}
+
+/// For a dispatcher's route: [`Checked`], or why the Laravel Go target can't answer it as PHP
+/// does (then it answers 501 for every method on its path). `None` for any other route.
+pub(crate) fn checked_route(app: &App, r: &Route) -> Option<Result<Checked, String>> {
+    let RouteTarget::Dispatch { function } = &r.target else {
+        return None;
+    };
+    let Some(d) = app.dispatchers.iter().find(|d| &d.function == function) else {
+        return Some(Err(
+            "the dispatcher's path without its optional wildcard parameter".to_owned(),
+        ));
+    };
+    let [c] = d.candidates.as_slice() else {
+        return Some(Err(format!(
+            "{} PHP routes share its Laravel Rust pattern, and the Laravel Go target answers a dispatcher of one route only",
+            d.candidates.len()
+        )));
+    };
+    if c.not_here.is_some() || !c.constants.is_empty() || c.module.is_empty() {
+        return Some(Err(
+            "its dispatcher answers another pattern's route, or 501".to_owned(),
+        ));
+    }
+    if d.bare_uri.is_some() {
+        return Some(Err(
+            "an optional parameter whose constraint spans segments".to_owned()
+        ));
+    }
+    let uri = go_uri(&r.uri);
+    let names = route_params(&uri);
+    let whole = uri
+        .split('/')
+        .filter(|seg| seg.contains('{'))
+        .all(|seg| seg.starts_with('{') && seg.ends_with('}') && seg.matches('{').count() == 1);
+    if !whole
+        || c.params.len() != names.len()
+        || c.params
+            .iter()
+            .zip(&names)
+            .any(|((php, lr, _), name)| php != lr || lr != name)
+    {
+        return Some(Err(
+            "a parameter that shares its path segment with text or another parameter".to_owned(),
+        ));
+    }
+    let mut checks = Vec::new();
+    for (param, re) in &c.checks {
+        // A whole parameter's check: `(?s)^(?P<group>CONSTRAINT)$` (cognate-gen uri.rs).
+        let constraint = re
+            .strip_prefix("(?s)^(?P<")
+            .and_then(|rest| rest.split_once('>'))
+            .and_then(|(_, rest)| rest.strip_suffix(")$"));
+        let Some(constraint) = constraint else {
+            return Some(Err(format!(
+                "the check on `{param}` isn't a constraint on the whole parameter"
+            )));
+        };
+        // Sanitized already (`cognate_gen::connector::per_value_constraint`): not again.
+        match cognate_gen::connector::value_check(constraint) {
+            Ok(go) => checks.push((param.clone(), go)),
+            Err(why) => {
+                return Some(Err(format!(
+                    "the constraint `{constraint}` on `{param}` is outside the subset of PCRE the generator writes as RE2 ({why})"
+                )));
+            }
         }
-        RouteTarget::Dispatch { .. } => String::new(),
+    }
+    Some(Ok(Checked {
+        php: c.php_route.clone(),
+        handler: (c.module.clone(), c.function.clone()),
+        checks,
+    }))
+}
+
+/// A Go string literal for a regex: raw (backquoted) where it can be, as Go code writes one.
+fn go_regex(re: &str) -> String {
+    if re.chars().any(|c| c == '`' || c.is_control()) {
+        quote(re)
+    } else {
+        format!("`{re}`")
     }
 }
 
@@ -1041,7 +1194,7 @@ fn route_php_id(r: &Route) -> String {
 fn flash_routes(app: &App) -> String {
     let mut readers: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for r in &app.routes.web {
-        let id = route_php_id(r);
+        let id = route_php_id(app, r);
         if id.is_empty() {
             continue;
         }
@@ -1103,7 +1256,7 @@ fn cognate_routes(app: &App) -> String {
                 Some(p) => join_go(p, &uri),
                 None => uri,
             };
-            let php = route_php_id(r);
+            let php = route_php_id(app, r);
             let _ = writeln!(
                 rows,
                 "\t{{Methods: []string{{{}}}, URI: {}, Domain: {}, PHP: {}}},",
@@ -1370,7 +1523,17 @@ fn cover_block(
     mw: &BTreeMap<String, Mw>,
 ) -> String {
     let mut s = String::new();
-    s.push_str("\t// Laravel Go's router can't register these PHP routes side by side (Go's ServeMux refuses\n\t// two patterns that overlap with neither more specific, and picks the most specific where\n\t// PHP picks the first in its order): one bare route, for every method, stands for them and\n\t// tries them in PHP's order (php.Match), with the matched route's middleware group.\n\t{\n\t\tmatch := php.Match(\n");
+    let checks = cover.members.iter().any(|m| {
+        matches!(
+            checked_route(app, &group_routes(app, m.key.0)[m.key.1]),
+            Some(Ok(_))
+        )
+    });
+    if checks {
+        s.push_str("\t// Laravel Go's router doesn't check PHP's constraints on route parameters (where(),\n\t// Route::pattern()), and where one fails PHP goes on to its next route that matches the path:\n\t// one bare route, for every method, stands for these PHP routes and tries them in PHP's order\n\t// (php.Match), checking the constraints, with the matched route's middleware group.\n\t{\n\t\tmatch := php.Match(\n");
+    } else {
+        s.push_str("\t// Laravel Go's router can't register these PHP routes side by side (Go's ServeMux refuses\n\t// two patterns that overlap with neither more specific, and picks the most specific where\n\t// PHP picks the first in its order): one bare route, for every method, stands for them and\n\t// tries them in PHP's order (php.Match), with the matched route's middleware group.\n\t{\n\t\tmatch := php.Match(\n");
+    }
     for m in &cover.members {
         let r = &group_routes(app, m.key.0)[m.key.1];
         let _ = writeln!(
@@ -1381,7 +1544,12 @@ fn cover_block(
             r.php_action
         );
         let mut fields: Vec<String> = Vec::new();
-        let list = route_methods_list(&r.methods);
+        let checked = checked_route(app, r);
+        // A dispatcher's route the target can't answer as PHP does takes every method (501).
+        let list = match &checked {
+            Some(Err(_)) => Vec::new(),
+            _ => route_methods_list(&r.methods),
+        };
         if !list.is_empty() {
             fields.push(format!(
                 "Methods: []string{{{}}}",
@@ -1396,6 +1564,16 @@ fn cover_block(
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
+        if let Some(Ok(c)) = &checked
+            && !c.checks.is_empty()
+        {
+            let pairs: Vec<String> = c
+                .checks
+                .iter()
+                .map(|(param, re)| format!("{}, {}", quote(param), go_regex(re)))
+                .collect();
+            fields.push(format!("Checks: php.Checks({})", pairs.join(", ")));
+        }
         match m.key.0 {
             0 => fields.push("Group: \"web\"".to_owned()),
             1 => fields.push("Group: \"api\"".to_owned()),
@@ -1405,7 +1583,7 @@ fn cover_block(
             fields.push(format!("Name: {}", quote(name)));
         }
         // The connector's route check compares its claim with this (php/cognate.go).
-        fields.push(format!("PHP: {}", quote(&route_php_id(r))));
+        fields.push(format!("PHP: {}", quote(&route_php_id(app, r))));
         match &m.fail {
             Some(why) => {
                 let _ = writeln!(s, "\t\t\t// cognate-go: fails closed: {why}.");
@@ -1431,7 +1609,22 @@ fn cover_block(
                         "Without: []web.Middleware{bridgeapp.PreventRequestForgery{}}".to_owned(),
                     );
                 }
-                fields.push(format!("Handler: {}", route_handler(r, functions)));
+                let handler = match &checked {
+                    Some(Ok(c)) => {
+                        let (module, function) = &c.handler;
+                        let name = functions
+                            .get(&(module.clone(), function.clone()))
+                            .map(|(f, _)| f.clone())
+                            .unwrap_or_else(|| handlers::function_name(module, function));
+                        let params: Vec<String> = route_params(&go_uri(&r.uri))
+                            .into_iter()
+                            .map(|p| format!(", {}", quote(&p)))
+                            .collect();
+                        format!("php.Params(handlers.{name}{})", params.join(""))
+                    }
+                    _ => route_handler(r, functions),
+                };
+                fields.push(format!("Handler: {handler}"));
             }
         }
         let _ = writeln!(s, "\t\t\tphp.Candidate{{{}}},", fields.join(", "));
@@ -1485,7 +1678,12 @@ fn route_file(
         if plan.covered.contains(&(group, i)) {
             continue;
         }
-        let call = route_call(&r.methods, &go_uri(&r.uri));
+        // A dispatcher's route the target can't answer as PHP does answers 501 for every method:
+        // which methods PHP's 405 would list there depends on the constraints it can't check.
+        let call = match checked_route(app, r) {
+            Some(Err(_)) => format!("route.Any({}, ", quote(&go_uri(&r.uri))),
+            _ => route_call(&r.methods, &go_uri(&r.uri)),
+        };
         uses_php = true;
         let mut line = format!("{call}{})", route_handler(r, functions));
         let mut mw = route_middleware(n, app, mw, r);
@@ -1614,6 +1812,44 @@ fn boot_test_go(refuses_404: bool) -> String {
         "\tif res.Code != http.StatusNotFound {\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 404\\n%s\", res.Code, res.Body)\n\t}\n",
         "\tif res.Code != http.StatusNotImplemented {\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 501\\n%s\", res.Code, res.Body)\n\t}\n",
     )
+}
+
+/// The URI prefix of php/tests/fixtures/route-methods.json's routes.
+const ROUTE_METHODS_PREFIX: &str = "route-methods/";
+
+/// `route_methods_test.go`: php/tests/fixtures/route-methods.json's requests sent to the app
+/// (templates/laravel-go-0.2/route_methods_test.go), for an app that registers that table's routes
+/// (Cognate's `routes-app` fixture), with the routes of the table this target answers 501
+/// (`not_rendered`) listed. Any other app has none.
+fn route_methods_test_go(app: &App, not_rendered: &BTreeSet<String>) -> Option<String> {
+    let routes = &app.routes;
+    if !routes
+        .web
+        .iter()
+        .chain(&routes.api)
+        .chain(&routes.plain)
+        .any(|r| r.php_uri.starts_with(ROUTE_METHODS_PREFIX))
+    {
+        return None;
+    }
+    let not_here: Vec<String> = not_rendered
+        .iter()
+        .filter(|id| {
+            id.split_once(' ')
+                .is_some_and(|(_, uri)| uri.starts_with(ROUTE_METHODS_PREFIX))
+        })
+        .map(|id| quote(id))
+        .collect();
+    Some(format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-go-0.2/route_methods_test.go").replace(
+            "var routeMethodsNotHere = []string{}",
+            &format!(
+                "var routeMethodsNotHere = []string{{{}}}",
+                not_here.join(", ")
+            ),
+        )
+    ))
 }
 
 /// `handlers/storage.go`: ServeFile and ReceiveFile for each served disk, over php/storage.go.
@@ -2037,12 +2273,131 @@ mod tests {
         assert_eq!(s.matches("php.Candidate{").count(), 3, "{s}");
         assert_eq!(s.matches(", PHP: ").count(), 3, "{s}");
         assert_eq!(
-            route_php_id(&app.routes.api[1]),
+            route_php_id(&app, &app.routes.api[1]),
             cognate_gen::connector::route_id(
                 &app.routes.api[1].methods,
                 None,
                 &app.routes.api[1].php_uri
             )
         );
+    }
+
+    /// A dispatcher's route with constraints the target checks is the route itself behind a
+    /// cover, its handler run with the checks php.Match makes; one with a constraint outside the
+    /// whitelist answers 501 for every method, never a 405 or a 404 PHP might not give.
+    #[test]
+    fn a_dispatcher_s_route_is_checked_or_answers_501_for_every_method() {
+        let candidate = |label: &str, param: &str, re: &str, function: &str| {
+            cognate_gen::ir::DispatchCandidate {
+                php_route: label.to_owned(),
+                methods: vec!["GET".to_owned(), "HEAD".to_owned()],
+                checks: vec![(param.to_owned(), format!("(?s)^(?P<{param}>{re})$"))],
+                params: vec![(param.to_owned(), param.to_owned(), true)],
+                module: "packets".to_owned(),
+                function: function.to_owned(),
+                constants: Vec::new(),
+                not_here: None,
+            }
+        };
+        let dispatcher = |function: &str, uri: &str, c| cognate_gen::ir::Dispatcher {
+            function: function.to_owned(),
+            uri: uri.to_owned(),
+            candidates: vec![c],
+            check_method: false,
+            bare_uri: None,
+            elsewhere: Vec::new(),
+        };
+        let mut app = App::default();
+        app.routes.api = vec![
+            route(
+                &["GET", "HEAD"],
+                "/tags/{tag}",
+                0,
+                RouteTarget::Dispatch {
+                    function: "dispatch_tags".to_owned(),
+                },
+            ),
+            route(
+                &["GET", "HEAD"],
+                "/slugs/{slug}",
+                1,
+                RouteTarget::Dispatch {
+                    function: "dispatch_slugs".to_owned(),
+                },
+            ),
+        ];
+        app.dispatchers = vec![
+            dispatcher(
+                "dispatch_tags",
+                "/tags/{tag}",
+                candidate("GET|HEAD api/tags/{tag}", "tag", "\\d+", "tag"),
+            ),
+            dispatcher(
+                "dispatch_slugs",
+                "/slugs/{slug}",
+                candidate("GET|HEAD api/slugs/{slug}", "slug", "\\w+", "slug"),
+            ),
+        ];
+        let tags = checked_route(&app, &app.routes.api[0]).unwrap().unwrap();
+        assert_eq!(tags.php, "GET|HEAD api/tags/{tag}");
+        assert_eq!(
+            tags.checks,
+            vec![("tag".to_owned(), "(?s)^(?:\\p{Nd}+)$".to_owned())]
+        );
+        let slugs = checked_route(&app, &app.routes.api[1]).unwrap();
+        assert!(slugs.unwrap_err().contains("`\\w+`"));
+        // An anchor left once Symfony sanitizes the constraint reads the whole path in PHP's
+        // compiled regex, not the value: the generator answers the route 501 (not here), and a
+        // check that carries one is refused all the same.
+        let mut anchored = app.clone();
+        anchored.dispatchers[0].candidates[0].checks[0].1 = "(?s)^(?P<tag>\\d+$|^new)$".to_owned();
+        let why = checked_route(&anchored, &anchored.routes.api[0])
+            .unwrap()
+            .unwrap_err();
+        assert!(why.contains("`\\d+$|^new`"), "{why}");
+        anchored.dispatchers[0].candidates[0].checks[0].1 = "(?s)^(?P<tag>.*)$".to_owned();
+        anchored.dispatchers[0].candidates[0].not_here = Some("an anchor".to_owned());
+        assert!(
+            checked_route(&anchored, &anchored.routes.api[0])
+                .unwrap()
+                .is_err()
+        );
+
+        let plan = routes_0_2::plan(&app);
+        assert_eq!(plan.covers.len(), 1, "{:?}", plan.covers);
+        let s = cover_block(
+            &Recorder::default(),
+            &app,
+            &plan.covers[0],
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert!(
+            s.contains("Checks: php.Checks(\"tag\", `(?s)^(?:\\p{Nd}+)$`)"),
+            "{s}"
+        );
+        assert!(s.contains("PHP: \"GET|HEAD api/tags/{tag}\""), "{s}");
+        assert!(
+            s.contains("Handler: php.Params(handlers.PacketsTag, \"tag\")"),
+            "{s}"
+        );
+        let target = LaravelGo02::default();
+        let file = route_file(
+            &target,
+            &app,
+            1,
+            &plan,
+            "API",
+            "the api group",
+            &app.routes.api,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            &[],
+        );
+        assert!(
+            file.contains("route.Any(\"/slugs/{slug}\", php.Params(handlers."),
+            "{file}"
+        );
+        assert!(!file.contains("/tags/"), "{file}");
     }
 }

@@ -10,28 +10,81 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/config"
 	"go.laravel.com/web"
 )
 
 // A Candidate is one PHP route behind a Match: the request paths Laravel Go would register for
-// it (an optional parameter gives two, as routing's expand does), its methods (nil: every
-// method), its middleware group ("web", "api" or none), its name, the PHP route it answers
-// for the connector's route check (its route ID as routes.Cognate lists a registered route's;
-// "" for a dispatcher's), its own middleware, the middleware it leaves out of its group
-// (->withoutMiddleware(..)) and its handler.
+// it (an optional parameter gives two, as routing's expand does), the constraints on its
+// parameters, its methods (nil: every method), its middleware group ("web", "api" or none), its
+// name, the PHP route it answers for the connector's route check (its route ID as routes.Cognate
+// lists a registered route's; "" for a dispatcher's), its own middleware, the middleware it
+// leaves out of its group (->withoutMiddleware(..)) and its handler.
 type Candidate struct {
 	Methods    []string
 	Paths      []string
+	Checks     []Check
 	Group      string
 	Name       string
 	PHP        string
 	Middleware []web.Middleware
 	Without    []web.Middleware
 	Handler    web.Handler
+}
+
+// A Check is a PHP route's constraint on one of its parameters (a where(), or a global
+// Route::pattern()), as an RE2 regex matching the parameter's whole value where PCRE2 does with
+// PHP's u flag (the generator writes only constraints whose meaning is the same in both). A route
+// matches a path only where every check holds: PHP compiles the constraints into the route's
+// regex, so a route whose check fails neither answers nor lists its methods in a 405's Allow
+// (checkForAlternateVerbs matches the same regex). An absent optional parameter is no value to
+// check.
+type Check struct {
+	Param string
+	Re    *regexp.Regexp
+}
+
+// Checks is a route's checks from (parameter, regex) pairs, compiled once, when the routes are
+// registered.
+func Checks(pairs ...string) []Check {
+	out := make([]Check, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out = append(out, Check{Param: pairs[i], Re: regexp.MustCompile(pairs[i+1])})
+	}
+
+	return out
+}
+
+// uncheckable is why a route's checks can't be read as PHP reads them on this request, or "":
+// PHP matches its compiled regex on the decoded path, where an encoded slash (%2F) is a
+// separator, and with the u flag, under which a path that isn't UTF-8 matches no route.
+func uncheckable(r *web.Request, values []string) string {
+	if EncodedSlash(r) {
+		return "a path with an encoded slash (%2F) on a route with constraints, which PHP checks on the decoded path"
+	}
+	for _, v := range values {
+		if !utf8.ValidString(v) {
+			return "a path that isn't UTF-8 on a route with constraints, which PHP's regex (u flag) doesn't match"
+		}
+	}
+
+	return ""
+}
+
+// holds reports whether every check holds for a path's parameter values.
+func holds(checks []Check, names, values []string) bool {
+	for _, c := range checks {
+		if i := slices.Index(names, c.Param); i >= 0 && !c.Re.MatchString(values[i]) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // GroupMiddleware is a middleware group's stack as Laravel Go runs it ("web": its Middleware.Web,
@@ -53,7 +106,9 @@ var GroupMiddleware func(group string) []web.Middleware
 // methods in Router::$verbs order, without the request's (checkForAlternateVerbs, :56-69), an
 // OPTIONS request 200 with them in Allow joined by "," (getRouteForMethods, :107-116), any other
 // a 405 (requestMethodNotAllowed, :128-139); a path none of them matches answers as an unmatched
-// one (Unrouted).
+// one (Unrouted). A route with constraints (Candidate.Checks, which ServeMux doesn't check)
+// matches a path only where they hold, so PHP's next route answers where one fails; where they
+// can't be read as PHP reads them (uncheckable), the request answers 501.
 //
 // The connector's route check (php/cognate.go) can't read a cover's route: the cover's pattern is
 // no PHP route. Match hands it the candidate it matched (only Match sets that, nothing a request
@@ -68,6 +123,14 @@ func Match(candidates ...Candidate) web.Middleware {
 			names, values, ok := matchPaths(c.Paths, escaped)
 			if !ok {
 				continue
+			}
+			if len(c.Checks) > 0 {
+				if why := uncheckable(r, values); why != "" {
+					return web.Fail(NotTranslatedHere(why))
+				}
+				if !holds(c.Checks, names, values) {
+					continue
+				}
 			}
 			if !answers(c.Methods, r.Method) {
 				allowed = append(allowed, allows(c.Methods)...)

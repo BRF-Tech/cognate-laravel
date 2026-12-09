@@ -16,6 +16,13 @@
 //! `Allow`) are all in it; covers grow until nothing overlaps them. A route of a group fails
 //! closed (`php.Unrendered`, 501) when PHP's order isn't known.
 //!
+//! A route with constraints on its parameters (`where()`, `Route::pattern()`) that the target
+//! checks itself (`checked_route`) always has a cover, alone if nothing overlaps it: ServeMux
+//! doesn't check constraints, and PHP passes over a route whose constraint fails to the next one
+//! that matches the path, and leaves it out of a 405's `Allow`. Its cover takes in every route on
+//! its paths, so `php.Match` tries them all in PHP's order. A dispatcher's route the target can't
+//! check answers 501 for every method, so it is registered for every method.
+//!
 //! The relations are Go's own (net/http/pattern.go, `comparePathsAndMethods`), so what this
 //! module calls a conflict is what ServeMux refuses.
 
@@ -59,6 +66,8 @@ struct Entry {
     /// Laravel Go's methods: `""` is every method.
     methods: Vec<String>,
     paths: Vec<Vec<Seg>>,
+    /// It has constraints `php.Match` checks: it needs a cover, even alone.
+    checked: bool,
 }
 
 /// A route the group's cover stands for.
@@ -404,6 +413,7 @@ fn cover_of(entries: &[&Entry]) -> Entry {
         order: None,
         methods: vec![String::new()],
         paths: cover_paths(&paths),
+        checked: false,
     }
 }
 
@@ -441,7 +451,7 @@ fn groups(entries: &[Entry]) -> Vec<Vec<usize>> {
         }
     }
     loop {
-        let comps = components(&mut parent);
+        let comps = components(&mut parent, entries);
         let covers: Vec<Entry> = comps
             .iter()
             .map(|c| cover_of(&c.iter().map(|&i| &entries[i]).collect::<Vec<_>>()))
@@ -474,16 +484,19 @@ fn groups(entries: &[Entry]) -> Vec<Vec<usize>> {
     }
 }
 
-/// The union-find's groups of two or more, each sorted by PHP's order, in the order of their
-/// first entries.
-fn components(parent: &mut [usize]) -> Vec<Vec<usize>> {
+/// The union-find's groups of two or more, or with a checked route, each sorted by PHP's order,
+/// in the order of their first entries.
+fn components(parent: &mut [usize], entries: &[Entry]) -> Vec<Vec<usize>> {
     let n = parent.len();
     let mut by_root: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in 0..n {
         let r = find(parent, i);
         by_root[r].push(i);
     }
-    by_root.into_iter().filter(|c| c.len() > 1).collect()
+    by_root
+        .into_iter()
+        .filter(|c| c.len() > 1 || c.iter().any(|&i| entries[i].checked))
+        .collect()
 }
 
 /// The app's plan: which routes need a cover, and the covers.
@@ -496,11 +509,16 @@ pub(crate) fn plan(app: &App) -> Plan {
             let uri = super::laravel_go_0_2::go_uri(&r.uri);
             let full = if group == 1 { join(&prefix, &uri) } else { uri };
             keys.push((group, i));
+            let checked = super::laravel_go_0_2::checked_route(app, r);
             entries.push(Entry {
                 domain: r.domain.clone(),
                 order: r.order,
-                methods: go_methods(&r.methods),
+                methods: match checked {
+                    Some(Err(_)) => vec![String::new()],
+                    _ => go_methods(&r.methods),
+                },
                 paths: expand(&full),
+                checked: matches!(checked, Some(Ok(_))),
             });
         }
     }
@@ -545,6 +563,7 @@ mod tests {
             order,
             methods: go_methods(&methods),
             paths: expand(uri),
+            checked: false,
         }
     }
 
@@ -610,6 +629,32 @@ mod tests {
         let g = groups(&entries);
         assert_eq!(g, vec![vec![0, 1, 2]]);
         assert_eq!(uris(&entries, &g[0]), vec!["/labels/{cognate_go_1}"]);
+    }
+
+    /// A route with constraints php.Match checks has a cover even alone, and its cover takes in
+    /// the routes PHP passes over to where a constraint fails: ServeMux would give their requests
+    /// to the checked route's pattern, the more specific one.
+    #[test]
+    fn a_checked_route_has_a_cover_with_the_routes_on_its_paths() {
+        let checked = |mut e: Entry| {
+            e.checked = true;
+            e
+        };
+        let entries = vec![
+            checked(entry(&["GET", "HEAD"], "/tags/{tag}", Some(0))),
+            checked(entry(&["GET", "HEAD"], "/hooks/{hook}/tie", Some(1))),
+            entry(&["GET", "HEAD"], "/hooks/{hook}/{knot}", Some(2)),
+            entry(&["POST"], "/spools/new", Some(3)),
+            checked(entry(&["GET", "HEAD"], "/spools/{spool}", Some(4))),
+            entry(&["GET", "HEAD"], "/kites/{kite}", Some(5)),
+        ];
+        let g = groups(&entries);
+        assert_eq!(g, vec![vec![0], vec![1, 2], vec![3, 4]]);
+        assert_eq!(uris(&entries, &g[0]), vec!["/tags/{cognate_go_1}"]);
+        assert_eq!(
+            uris(&entries, &g[1]),
+            vec!["/hooks/{cognate_go_1}/{cognate_go_2}"]
+        );
     }
 
     #[test]
