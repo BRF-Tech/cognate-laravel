@@ -150,26 +150,43 @@ func cognateUnmatched(r *web.Request) *web.Response {
 
 // RouteClaim is the global half: behind the connector, a request that names no route, before
 // routing (no route is known yet, so the answer's matched is ""); then a request that names a
-// route but met no route check.
+// route but met no route check. Every response a route answered, and Laravel Go's router's own
+// answers, get PHP's cache headers here (routeCacheHeaders).
 var RouteClaim = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	claim, claimed := cognateClaim(r.Request)
-	if !claimed {
-		if BehindConnector() {
-			log.Printf("cognate-go: %s %s answered 409 route_mismatch: no X-Cognate-Route behind the connector (php/cognate.go)", r.Method, r.URL.Path)
+	if !claimed && BehindConnector() {
+		log.Printf("cognate-go: %s %s answered 409 route_mismatch: no X-Cognate-Route behind the connector (php/cognate.go)", r.Method, r.URL.Path)
 
-			return cognateAnswer(r.Request, "", "")
-		}
-
-		return next(r)
+		return cognateAnswer(r.Request, "", "")
 	}
 	h := &cognateChecked{}
 	response := next(r.WithContext(context.WithValue(r.Context(), cognateCheckedKey{}, h)))
-	if !h.done {
+	if claimed && !h.done {
 		return cognateAnswer(r.Request, claim, "")
 	}
+	routeCacheHeaders(r, h.done, response)
 
 	return response
 })
+
+// routeCacheHeaders gives PHP's cache headers (PrepareCacheHeaders), once per response, to every
+// response a route answered (a rendered error's too) and to Laravel Go's router's own answers (a
+// 404, a 405, an OPTIONS answer with Allow) that carry no Cache-Control yet. Anything else (a file
+// from public/, which a web server sends without PHP) stays.
+func routeCacheHeaders(r *web.Request, routed bool, res *web.Response) {
+	if res == nil {
+		return
+	}
+	if res.Header == nil {
+		res.Header = http.Header{}
+	}
+	routers := res.Status == http.StatusNotFound || res.Status == http.StatusMethodNotAllowed ||
+		(r.Method == http.MethodOptions && res.Status == http.StatusOK && res.Header.Get("Allow") != "")
+	if routed || (routers && res.Header.Get("Cache-Control") == "") {
+		http10 := r.ProtoMajor == 1 && r.ProtoMinor == 0
+		PrepareCacheHeaders(res.Header, http10, r.IsSecure(), r.Header.Get("User-Agent"))
+	}
+}
 
 // cognateClaim is the X-Cognate-Route value: one header, or none. Several can't name a route.
 func cognateClaim(r *http.Request) (string, bool) {

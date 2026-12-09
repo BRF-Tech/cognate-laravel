@@ -94,7 +94,8 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
 }
 
 /// The global half: behind the connector, a request that names no route, before routing; then
-/// a request that names a route but met no route check.
+/// a request that names a route but met no route check. Every response a route answered, and
+/// Laravel Rust's router's own answers, get PHP's cache headers here ([`cache_headers`]).
 #[middleware]
 pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Response> {
     let claim = claim(&request);
@@ -107,13 +108,64 @@ pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Respon
         );
         return answer(&nonce, "", "");
     }
+    let (request, facts) = request_facts(request);
     let mut response = next.run(request).await;
-    if response.extensions_mut().remove::<Checked>().is_none()
-        && let Some(expected) = claim
-    {
+    let checked = response.extensions_mut().remove::<Checked>().is_some();
+    if !checked && let Some(expected) = claim {
         return answer(&nonce, &expected, "");
     }
+    cache_headers(&facts, checked, &mut response);
     Ok(response)
+}
+
+/// What PHP's `Response::prepare` reads of the request: the HTTP version, HTTPS and the
+/// `User-Agent`. The version is only on the request as http has it.
+struct RequestFacts {
+    method: String,
+    http10: bool,
+    secure: bool,
+    user_agent: String,
+}
+
+fn request_facts(request: Request) -> (Request, RequestFacts) {
+    let secure = request.is_secure();
+    let user_agent = request.header("user-agent").unwrap_or("").to_owned();
+    let method = request.method().as_str().to_owned();
+    let http = request.into_http();
+    let http10 = http.version() == laravel::axum::http::Version::HTTP_10;
+    (
+        Request::from_http(http),
+        RequestFacts {
+            method,
+            http10,
+            secure,
+            user_agent,
+        },
+    )
+}
+
+/// PHP's cache headers (`crate::php::php_cache_headers`), once per response: every response a
+/// route answered (an error's placeholder too, whose headers the error handler's response
+/// takes), and Laravel Rust's router's own answers (a `404`, a `405`, an `OPTIONS` answer with
+/// `Allow`) that carry no `Cache-Control` yet. Anything else (a file from `public/`, which a web
+/// server sends without PHP, or PHP's own answer to a forwarded path) stays.
+fn cache_headers(facts: &RequestFacts, checked: bool, response: &mut Response) {
+    let status = response.status().as_u16();
+    let headers = response.headers();
+    let routers = matches!(status, 404 | 405)
+        || (facts.method == "OPTIONS"
+            && status == 200
+            && headers.contains_key(laravel::http::header::ALLOW));
+    if checked
+        || (routers && !headers.contains_key(laravel::http::header::CACHE_CONTROL))
+    {
+        crate::php::php_cache_headers(
+            response.headers_mut(),
+            facts.http10,
+            facts.secure,
+            &facts.user_agent,
+        );
+    }
 }
 
 /// The `X-Cognate-Route` value: one header, or none. Several can't name a route.

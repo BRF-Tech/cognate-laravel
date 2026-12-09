@@ -5,6 +5,7 @@ package php
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"math"
@@ -1657,6 +1658,87 @@ func TestRaisedAsPHPIsTheGeneratedCatchsGuard(t *testing.T) {
 	}
 }
 
+// php/tests/fixtures/cache-control.json, which PHP wrote (the example app's CacheControlTest):
+// the cache headers Laravel sends, as (case, the headers the app set, the request's protocol,
+// HTTPS, its User-Agent, status, Cache-Control, Pragma, Expires; "": none).
+var cacheControlCases = []struct {
+	name      string
+	sets      [][2]string
+	protocol  string
+	https     bool
+	userAgent string
+	status    int
+	cache     string
+	pragma    string
+	expires   string
+}{
+	{"a page", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"JSON", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"a redirect", [][2]string{}, "HTTP/1.1", false, "", 302, "no-cache, private", "", ""},
+	{"no content", [][2]string{}, "HTTP/1.1", false, "", 204, "no-cache, private", "", ""},
+	{"a HEAD request", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"a validation error", [][2]string{}, "HTTP/1.1", false, "", 422, "no-cache, private", "", ""},
+	{"an unauthenticated request", [][2]string{}, "HTTP/1.1", false, "", 401, "no-cache, private", "", ""},
+	{"abort(404), HTML", [][2]string{}, "HTTP/1.1", false, "", 404, "no-cache, private", "", ""},
+	{"own Cache-Control 0", [][2]string{{"Cache-Control", "public, max-age=60"}}, "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""},
+	{"own Cache-Control 1", [][2]string{{"Cache-Control", "max-age=60"}}, "HTTP/1.1", false, "", 200, "max-age=60, private", "", ""},
+	{"own Cache-Control 2", [][2]string{{"Cache-Control", "s-maxage=60"}}, "HTTP/1.1", false, "", 200, "s-maxage=60", "", ""},
+	{"own Cache-Control 3", [][2]string{{"Cache-Control", "no-store"}}, "HTTP/1.1", false, "", 200, "no-store, private", "", ""},
+	{"own Cache-Control 4", [][2]string{{"Cache-Control", "private"}}, "HTTP/1.1", false, "", 200, "private", "", ""},
+	{"own Cache-Control 5", [][2]string{{"Cache-Control", "no-cache"}}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"own Cache-Control 6", [][2]string{{"Cache-Control", "public"}}, "HTTP/1.1", false, "", 200, "public", "", ""},
+	{"own Cache-Control 7", [][2]string{{"Cache-Control", "MAX-AGE=60, Public"}}, "HTTP/1.1", false, "", 200, "max-age=60, public", "", ""},
+	{"own Cache-Control 8", [][2]string{{"Cache-Control", "must-revalidate, max-age=0"}}, "HTTP/1.1", false, "", 200, "max-age=0, must-revalidate, private", "", ""},
+	{"own Cache-Control 9", [][2]string{{"Cache-Control", "max-age=60, s-maxage=120"}}, "HTTP/1.1", false, "", 200, "max-age=60, s-maxage=120", "", ""},
+	{"own Cache-Control 10", [][2]string{{"Cache-Control", "no-cache=\"Set-Cookie\", max-age=0"}}, "HTTP/1.1", false, "", 200, "max-age=0, no-cache=Set-Cookie, private", "", ""},
+	{"own Cache-Control 11", [][2]string{{"Cache-Control", "  max-age = 60 ,  no-transform  "}}, "HTTP/1.1", false, "", 200, "max-age=60, no-transform, private", "", ""},
+	{"own Cache-Control 12", [][2]string{{"Cache-Control", "max-age=60, max-age=120"}}, "HTTP/1.1", false, "", 200, "max-age=120, private", "", ""},
+	{"own Cache-Control 13", [][2]string{{"Cache-Control", ""}}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"Expires", [][2]string{{"Expires", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", 200, "private, must-revalidate", "", "Thu, 01 Jan 2099 00:00:00 GMT"},
+	{"Last-Modified", [][2]string{{"Last-Modified", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", 200, "private, must-revalidate", "", ""},
+	{"ETag", [][2]string{{"ETag", "\"v1\""}}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"max-age and Expires", [][2]string{{"Cache-Control", "max-age=60"}, {"Expires", "Thu, 01 Jan 2099 00:00:00 GMT"}}, "HTTP/1.1", false, "", 200, "max-age=60, private", "", "Thu, 01 Jan 2099 00:00:00 GMT"},
+	{"a cookie", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"the session cookie", [][2]string{}, "HTTP/1.1", false, "", 200, "no-cache, private", "", ""},
+	{"HTTP/1.0", [][2]string{}, "HTTP/1.0", false, "", 200, "private, must-revalidate", "no-cache", "-1"},
+	{"HTTP/1.0 with own max-age", [][2]string{{"Cache-Control", "max-age=60"}}, "HTTP/1.0", false, "", 200, "max-age=60, private", "", ""},
+	{"HTTP/1.0 with own no-cache", [][2]string{{"Cache-Control", "no-cache"}}, "HTTP/1.0", false, "", 200, "no-cache, private", "no-cache", "-1"},
+	{"an attachment for MSIE 8 over HTTP", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", false, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "no-cache, private", "", ""},
+	{"an attachment for MSIE 8 over HTTPS", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", true, "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)", 200, "", "", ""},
+	{"an attachment for MSIE 9 over HTTPS", [][2]string{{"Content-Disposition", "attachment; filename=a.txt"}}, "HTTP/1.1", true, "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1)", 200, "no-cache, private", "", ""},
+}
+
+// Each case's response through the route claim and the route check, as the generated bootstrap
+// runs them, from what the app set: PHP's Cache-Control, Pragma and Expires.
+func TestTheCacheHeadersArePHPs(t *testing.T) {
+	for _, c := range cacheControlCases {
+		hr := httptest.NewRequest("GET", "/cache-control", nil)
+		if c.protocol == "HTTP/1.0" {
+			hr.Proto, hr.ProtoMajor, hr.ProtoMinor = "HTTP/1.0", 1, 0
+		}
+		if c.https {
+			hr.TLS = &tls.ConnectionState{}
+		}
+		if c.userAgent != "" {
+			hr.Header.Set("User-Agent", c.userAgent)
+		}
+		res := RouteClaim(web.NewRequest(hr), func(r *web.Request) *web.Response {
+			return RouteCheck(r, func(r *web.Request) *web.Response {
+				res := HTMLResponse("x", c.status)
+				for _, h := range c.sets {
+					res.Header.Set(h[0], h[1])
+				}
+
+				return res
+			})
+		})
+		got := [3]string{res.Header.Get("Cache-Control"), res.Header.Get("Pragma"), res.Header.Get("Expires")}
+		if want := [3]string{c.cache, c.pragma, c.expires}; got != want {
+			t.Errorf("%s: %q, PHP sends %q", c.name, got, want)
+		}
+	}
+}
+
 // php/tests/fixtures/error-json.json, which PHP wrote (the example app's ErrorJsonTest): the
 // bytes Laravel's exception handler sends, with APP_DEBUG off, for an error a JSON request ends
 // with, as (case, the handler's render, status, Content-Type, Cache-Control, body).
@@ -1743,7 +1825,11 @@ func TestTheGeneratedCodesErrorsAnswerPHPsJSON(t *testing.T) {
 		status, body, cacheControl := errorJSONCase(t, c.name)
 		hr := httptest.NewRequest("GET", "/error-json", nil)
 		hr.Header.Set("Accept", "application/json")
-		res := Render(web.NewRequest(hr), c.err)
+		// Through the route claim and the route check, which give a route's response its cache
+		// headers, as the generated bootstrap runs them.
+		res := RouteClaim(web.NewRequest(hr), func(r *web.Request) *web.Response {
+			return RouteCheck(r, func(r *web.Request) *web.Response { return Render(r, c.err) })
+		})
 		if res == nil {
 			t.Fatalf("%s: no response", c.name)
 		}

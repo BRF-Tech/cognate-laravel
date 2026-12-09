@@ -367,11 +367,8 @@ func errorPage(r *web.Request, e *Exception, status int) (*web.Response, bool) {
 	}
 	// Blade's engine left-trims every view it renders (PhpEngine::evaluatePath).
 	page := strings.TrimLeft(view.Before+html+view.After, PHPWhitespace)
-	res := HTMLResponse(page, status)
-	// Symfony's Cache-Control for a response without cache headers.
-	res.Header.Set("Cache-Control", "no-cache, private")
-
-	return res, true
+	// Its cache headers come from RouteClaim (PrepareCacheHeaders).
+	return HTMLResponse(page, status), true
 }
 
 // previousURL is UrlGenerator::previous(): the Referer, else the root.

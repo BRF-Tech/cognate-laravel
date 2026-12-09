@@ -547,32 +547,13 @@ fn disposition(name: &str) -> Option<String> {
     {
         return None;
     }
-    let mut out = format!("inline; filename={}", quote(&fallback));
+    let mut out = format!("inline; filename={}", crate::php::header_quote(&fallback));
     if name != fallback {
         out.push_str("; filename*=");
-        out.push_str(&quote(&format!("utf-8''{}", rawurlencode(name))));
+        out.push_str(&crate::php::header_quote(&format!("utf-8''{}", rawurlencode(name))));
     }
     Some(out)
 }
-
-/// `HeaderUtils::quote()`.
-fn quote(s: &str) -> String {
-    let token = !s.is_empty()
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*.^_`|~-".contains(&b));
-    if token {
-        return s.to_owned();
-    }
-    let mut out = String::from("\"");
-    for c in s.chars() {
-        if c == '"' || c == '\\' {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out.push('"');
-    out
-}
-
 /// PHP's `rawurlencode()`.
 fn rawurlencode(s: &str) -> String {
     let mut out = String::new();

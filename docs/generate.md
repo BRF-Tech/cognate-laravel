@@ -989,8 +989,9 @@ With `APP_DEBUG` off that is `{"message": ...}`, the message of an HTTP exceptio
 model that isn't found, the router's 404 and 405) with its status, or "Server Error" with a `500`
 for any other error, indented four spaces, with `/` as it is and characters past ASCII as
 `\uXXXX`. Every generated app's error handler (`respond` in `src/errors.rs`, registered in
-`src/app.rs`) sends those bytes (`error_json`), with the response's status and headers,
-`Content-Type: application/json` and Symfony's `Cache-Control: no-cache, private`. As in PHP,
+`src/app.rs`) sends those bytes (`error_json`), with the response's status and headers and
+`Content-Type: application/json`; its cache headers are every response's
+([Cache headers](#cache-headers)). As in PHP,
 it leaves alone a validation error and an unauthenticated request (their own `response()->json()`),
 an exception class with its own `render()`, and what the app's render callbacks answer. With
 `APP_DEBUG` on PHP adds the class, the file, the line and the trace, and the app keeps Laravel
@@ -1104,7 +1105,30 @@ Laravel Rust's `X-Frame-Options` and `X-Content-Type-Options` (see [Served disks
 Since this measurement, the error handler also sends the JSON PHP's handler sends
 ([JSON error bodies](#json-error-bodies)), after asking `should_render_json` for every error: the
 JSON row's bodies are equal byte for byte, and `GET /api/missing` answers JSON, with Laravel Rust's
-router's `Not Found` as its message.
+router's `Not Found` as its message. Every response a route answers now carries PHP's cache
+headers too ([Cache headers](#cache-headers)), the two `200`s and the JSON errors included.
+
+### Cache headers
+
+Every response PHP sends has a `Cache-Control`: Symfony 7.4's `ResponseHeaderBag` (`__construct`,
+`set`, `computeCacheControlValue`) gives it `no-cache, private` when the app set no directive, or
+`private, must-revalidate` when it set `Last-Modified` or `Expires`; when it set directives, them
+parsed (`HeaderUtils::split` and `combine`: names in lower case, a repeated name's last value),
+sorted by name and joined by `, ` (`getCacheControlHeader`, `HeaderUtils::quote`), plus `, private`
+unless one is `public`, `private` or `s-maxage`. `Response::prepare` adds `Pragma: no-cache` and
+`Expires: -1` to an HTTP/1.0 request's response whose `Cache-Control` has `no-cache` (and setting
+`Expires` computes `Cache-Control` again: `private, must-revalidate` without directives), and drops
+`Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS. A cookie, the
+session's included, changes nothing.
+
+The generated app does the same (`php_cache_headers` in `src/php.rs`) once per response, in the
+route check's global half (`route_claim` in `src/route_check.rs`): every response a route answered,
+an error's too (the error handler's response takes the headers of the error's placeholder), and
+Laravel Rust's router's own `404`, `405` and `OPTIONS` answers. A file from `public/` stays without
+one, as a web server sends it without PHP. `php/tests/fixtures/cache-control.json` is what PHP sent
+for 34 responses (written and checked on Laravel 13 and 12 by the example app's
+`CacheControlTest`): both runtimes' tests carry it, and every app answers its HTTP/1.1 cases
+in-process (`the_cache_headers_are_phps` in `src/boot.rs`).
 
 ## Replay: the generated app as a diff candidate
 

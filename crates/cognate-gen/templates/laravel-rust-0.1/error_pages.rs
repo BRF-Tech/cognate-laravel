@@ -73,18 +73,11 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
             page.headers_mut().append(header.clone(), value.clone());
         }
     }
-    let headers = page.headers_mut();
-    // What Symfony sends: `prepare()` adds the charset in lower case, and a response without
-    // cache headers is `no-cache, private` (`ResponseHeaderBag::computeCacheControlValue`).
-    headers.insert(
+    // What Symfony sends: `prepare()` adds the charset in lower case. Its cache headers come from
+    // the route claim (`src/route_check.rs`), through the error's placeholder.
+    page.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,
         laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),
     );
-    if !headers.contains_key(laravel::http::header::CACHE_CONTROL) {
-        headers.insert(
-            laravel::http::header::CACHE_CONTROL,
-            laravel::http::HeaderValue::from_static("no-cache, private"),
-        );
-    }
     Some(page)
 }

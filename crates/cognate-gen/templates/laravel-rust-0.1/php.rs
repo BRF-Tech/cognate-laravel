@@ -1625,6 +1625,212 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Cache headers
+// ---------------------------------------------------------------------------------------------
+
+/// The cache headers every PHP response carries: Symfony 7.4's `ResponseHeaderBag` gives each
+/// one a `Cache-Control` (`__construct`, `set`, `computeCacheControlValue`), and
+/// `Response::prepare` adds `Pragma: no-cache` and `Expires: -1` to an HTTP/1.0 request's
+/// response whose `Cache-Control` has `no-cache` (setting `Expires` computes `Cache-Control`
+/// again), and drops `Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS
+/// (`ensureIEOverSSLCompatibility`). A cookie changes nothing. Call it once per response: a
+/// computed value read back as the app's own isn't always the same value.
+pub fn php_cache_headers(
+    headers: &mut laravel::http::HeaderMap,
+    http10: bool,
+    secure: bool,
+    user_agent: &str,
+) {
+    use laravel::http::HeaderValue;
+    use laravel::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, EXPIRES, LAST_MODIFIED, PRAGMA};
+    let own = headers
+        .get_all(CACHE_CONTROL)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let dated = headers.contains_key(LAST_MODIFIED) || headers.contains_key(EXPIRES);
+    let mut value = cache_control_value(&own, dated);
+    if http10 && value.contains("no-cache") {
+        headers.insert(PRAGMA, HeaderValue::from_static("no-cache"));
+        headers.insert(EXPIRES, HeaderValue::from_static("-1"));
+        value = cache_control_value(&own, true);
+    }
+    match HeaderValue::from_str(&value) {
+        Ok(v) => {
+            headers.insert(CACHE_CONTROL, v);
+        }
+        Err(_) => {
+            headers.remove(CACHE_CONTROL);
+        }
+    }
+    let attachment = headers
+        .get(CONTENT_DISPOSITION)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.to_ascii_lowercase().contains("attachment"));
+    if attachment && secure && msie_before_9(user_agent) {
+        headers.remove(CACHE_CONTROL);
+    }
+}
+
+/// `computeCacheControlValue` for the app's own `Cache-Control` (`""` when it set none) and
+/// whether `Last-Modified` or `Expires` is set: without a directive, `no-cache, private`, or
+/// `private, must-revalidate` when dated; with directives, them sorted by name and joined by
+/// `, ` (`getCacheControlHeader`, `HeaderUtils::quote`), plus `, private` unless one is `public`,
+/// `private` or `s-maxage`.
+pub fn cache_control_value(own: &str, dated: bool) -> String {
+    let directives = cache_control_directives(own);
+    if directives.is_empty() {
+        return if dated {
+            "private, must-revalidate"
+        } else {
+            "no-cache, private"
+        }
+        .to_owned();
+    }
+    let mut sorted = directives.clone();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    let header = sorted
+        .iter()
+        .map(|(name, value)| match value {
+            None => name.clone(),
+            Some(value) => format!("{name}={}", header_quote(value)),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let has = |name: &str| directives.iter().any(|(n, _)| n == name);
+    if has("public") || has("private") || has("s-maxage") {
+        header
+    } else {
+        format!("{header}, private")
+    }
+}
+
+/// `HeaderUtils::split($header, ',=')` and `combine`: the directives in the order their names
+/// first appear, each name in lower case with its last value (`None`: no `=`), quoted strings
+/// unquoted.
+fn cache_control_directives(header: &str) -> Vec<(String, Option<String>)> {
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    for part in split_unquoted(header.trim(), ',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let (name, value) = match split_unquoted(part, '=').split_first() {
+            Some((name, rest)) if !rest.is_empty() => (
+                header_unquote(name.trim()),
+                Some(header_unquote(rest.join("=").trim())),
+            ),
+            _ => (header_unquote(part), None),
+        };
+        let name = name.to_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        match out.iter_mut().find(|(n, _)| *n == name) {
+            Some(found) => found.1 = value,
+            None => out.push((name, value)),
+        }
+    }
+    out
+}
+
+/// `s` split at `sep` outside double quotes (a backslash escapes the next character in them).
+fn split_unquoted(s: &str, sep: char) -> Vec<String> {
+    let mut parts = vec![String::new()];
+    let mut quoted = false;
+    let mut escaped = false;
+    for c in s.chars() {
+        let last = parts.last_mut().expect("one part at least");
+        if escaped {
+            escaped = false;
+            last.push(c);
+        } else if quoted && c == '\\' {
+            escaped = true;
+            last.push(c);
+        } else if c == '"' {
+            quoted = !quoted;
+            last.push(c);
+        } else if c == sep && !quoted {
+            parts.push(String::new());
+        } else {
+            last.push(c);
+        }
+    }
+    parts
+}
+
+/// `HeaderUtils::unquote`: every `"` dropped, `\x` read as `x`.
+fn header_unquote(s: &str) -> String {
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    out.push(next);
+                }
+            }
+            '"' => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `HeaderUtils::quote`: a token as it is, anything else in double quotes with `"` and `\`
+/// escaped (a `Cache-Control` value here, a `Content-Disposition` file name in
+/// `src/http/handlers/storage.rs`).
+pub fn header_quote(s: &str) -> String {
+    let token = !s.is_empty()
+        && s.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || b"!#$%&'*.^_`|~-".contains(&b)
+        });
+    if token {
+        return s.to_owned();
+    }
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        if c == '"' || c == '\\' {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+    out
+}
+
+/// `ensureIEOverSSLCompatibility`'s test of the `User-Agent`: `/MSIE (.*?);/i` matches, and the
+/// match's version (`preg_replace('/(MSIE )(.*?);/', '$2', ...)`, case-sensitive, so a
+/// lower-case `msie` reads as `0`) is below 9 as PHP's `(int)` reads it.
+fn msie_before_9(user_agent: &str) -> bool {
+    let lower = user_agent.to_ascii_lowercase();
+    let Some(at) = lower.find("msie ") else {
+        return false;
+    };
+    let Some(end) = lower[at..].find(';') else {
+        return false;
+    };
+    let matched = &user_agent[at..at + end + 1];
+    let version = match matched.strip_prefix("MSIE ") {
+        Some(rest) => rest.trim_end_matches(';'),
+        None => matched,
+    };
+    php_int_prefix(version) < 9
+}
+
+/// PHP's `(int)` of a text: its leading integer after whitespace, else 0.
+fn php_int_prefix(s: &str) -> i64 {
+    let s = s.trim_start_matches([' ', '\t', '\n', '\r', '\x0B', '\x0C']);
+    let (sign, digits) = match s.strip_prefix('-') {
+        Some(rest) => (-1, rest),
+        None => (1, s.strip_prefix('+').unwrap_or(s)),
+    };
+    let n: String = digits.chars().take_while(char::is_ascii_digit).collect();
+    n.parse::<i64>().map_or(0, |n| sign * n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

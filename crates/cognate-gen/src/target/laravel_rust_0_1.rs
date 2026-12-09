@@ -86,9 +86,14 @@ impl Target for LaravelRust01 {
         );
         // The boot test: the app built as main builds it serves one request (a router laravel-rust
         // refuses fails it, not the app's start).
+        // With the cache headers of php/tests/fixtures/cache-control.json, in-process.
         add(
             "src/boot.rs",
-            include_str!("../../templates/laravel-rust-0.1/boot.rs").to_owned(),
+            format!(
+                "{}{}",
+                include_str!("../../templates/laravel-rust-0.1/boot.rs"),
+                include_str!("../../templates/laravel-rust-0.1/boot_cache_control.rs")
+            ),
         );
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
