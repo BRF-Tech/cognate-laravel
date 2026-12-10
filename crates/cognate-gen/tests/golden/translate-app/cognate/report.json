@@ -21,15 +21,15 @@
     }
   },
   "summary": {
-    "units": 62,
+    "units": 65,
     "by_status": {
       "generated": 56,
-      "partial": 6
+      "partial": 9
     },
     "by_kind": {
       "command": {
         "generated": 2,
-        "partial": 1
+        "partial": 2
       },
       "config": {
         "partial": 2
@@ -41,7 +41,8 @@
         "generated": 20
       },
       "job": {
-        "generated": 1
+        "generated": 1,
+        "partial": 1
       },
       "lang": {
         "generated": 5,
@@ -55,7 +56,8 @@
         "partial": 1
       },
       "policy": {
-        "generated": 1
+        "generated": 1,
+        "partial": 1
       },
       "route": {
         "generated": 23
@@ -74,10 +76,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 27,
+    "methods_total": 30,
     "methods_translated": 25,
-    "expressions_total": 254,
-    "expressions_translated": 242,
+    "expressions_total": 278,
+    "expressions_translated": 266,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -680,6 +682,24 @@
     },
     {
       "kind": "job",
+      "id": "job:App\\Jobs\\CheckDraftCount",
+      "status": "partial",
+      "reasons": [
+        "handle() fails until its body is translated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute the generator doesn't read",
+          "location": "app/Jobs/CheckDraftCount.php:12",
+          "evidence": "attribute `Illuminate\\Queue\\Attributes\\Tries`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated"
+        }
+      ],
+      "file": "src/jobs/check_draft_count.rs",
+      "source": "app/Jobs/CheckDraftCount.php:12"
+    },
+    {
+      "kind": "job",
       "id": "job:App\\Jobs\\CheckPostCount",
       "status": "generated",
       "file": "src/jobs/check_post_count.rs",
@@ -714,6 +734,27 @@
     },
     {
       "kind": "command",
+      "id": "command:drafts:count",
+      "status": "partial",
+      "reasons": [
+        "the command fails until its body is translated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute the generator doesn't read",
+          "location": "app/Console/Commands/CountDrafts.php:11",
+          "evidence": "attribute `Illuminate\\Console\\Attributes\\Description`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated"
+        }
+      ],
+      "file": "src/console/count_drafts.rs",
+      "source": "app/Console/Commands/CountDrafts.php:11",
+      "details": {
+        "php": "App\\Console\\Commands\\CountDrafts"
+      }
+    },
+    {
+      "kind": "command",
       "id": "command:greet",
       "status": "generated",
       "file": "src/console/greet.rs",
@@ -731,6 +772,24 @@
       "details": {
         "php": "App\\Console\\Commands\\CountPosts"
       }
+    },
+    {
+      "kind": "policy",
+      "id": "policy:App\\Policies\\DraftPolicy",
+      "status": "partial",
+      "reasons": [
+        "abilities whose body isn't translated deny"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute the generator doesn't read",
+          "location": "app/Policies/DraftPolicy.php:11",
+          "evidence": "attribute `Illuminate\\Container\\Attributes\\Singleton`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated"
+        }
+      ],
+      "file": "src/policies/draft_policy.rs",
+      "source": "app/Policies/DraftPolicy.php:11"
     },
     {
       "kind": "policy",
@@ -915,6 +974,12 @@
   ],
   "needs_decision": [],
   "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "attribute the generator doesn't read",
+      "count": 3,
+      "first": "app/Jobs/CheckDraftCount.php:12"
+    },
     {
       "class": "dynamic",
       "construct": "call_user_func()",

@@ -3,6 +3,7 @@
 
 //! Console commands (Laravel Rust discovers every `#[command]`), from the PHP app.
 
+mod count_drafts;
 mod count_posts;
 mod greet;
 mod load_definition;

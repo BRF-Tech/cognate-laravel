@@ -1068,7 +1068,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         bindings: BTreeMap::new(),
     };
     for (file, c, strict) in &parsed {
-        let info = class_info(
+        let mut info = class_info(
             file,
             c,
             *strict,
@@ -1077,6 +1077,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             &mut taken_types,
             &inheritance.inherited,
         );
+        deny_attributes(facts, &mut info);
         world.classes.insert(c.fqn.clone(), info);
     }
     mutability(&mut world);
@@ -1300,6 +1301,7 @@ fn flatten(parsed: &mut [(String, php::Class, bool)]) -> Inheritance {
                             visibility: vis,
                             doc: p.doc.clone(),
                             line: m.line,
+                            attributes: p.attributes.clone(),
                         })
                     })
                     .collect::<Vec<_>>()
@@ -1920,6 +1922,30 @@ fn const_scalar(e: &Expr) -> Option<(pi::ScalarLit, bool)> {
 
 type Counts = (usize, usize, usize, usize);
 
+/// Default-deny (`attributes::unread_in_chain`): a class that carries an attribute the
+/// generator doesn't read has every method, its constructor included, fail with
+/// `Cognate\NotTranslated`, which a call of one answers as an untranslated method; the
+/// class's gaps name each attribute.
+fn deny_attributes(facts: &Facts, info: &mut ClassInfo) {
+    let unread = crate::attributes::unread_in_chain(facts, &info.fqn, crate::attributes::ALLOWED);
+    if unread.is_empty() {
+        return;
+    }
+    let location = format!("{}:{}", info.file, info.line);
+    let method_gap = Gap {
+        class: GapClass::NotYet,
+        construct: "method of a class with an attribute the generator doesn't read".to_owned(),
+        location: Some(location.clone()),
+        evidence: format!("`{}` (the class's gaps name it)", info.fqn),
+        bridge: None,
+    };
+    for m in info.methods.values_mut() {
+        m.sig_gap.get_or_insert_with(|| method_gap.clone());
+    }
+    info.gaps
+        .extend(crate::attributes::gaps(&unread, &location));
+}
+
 fn render_class(
     world: &World,
     c: &ClassInfo,
@@ -2315,6 +2341,7 @@ fn ctor_info(c: &ClassInfo, ctor: Option<&MethodInfo>) -> MethodInfo {
                 arrow: false,
                 doc: None,
                 is_abstract: false,
+                attributes: Vec::new(),
             },
             sig_gap: None,
             declared: None,
@@ -5087,6 +5114,7 @@ impl<'w> Tr<'w> {
                     promoted: None,
                     readonly: false,
                     doc: None,
+                    attributes: Vec::new(),
                 }],
                 returns: None,
                 body: vec![Stmt::Return(
@@ -5113,6 +5141,7 @@ impl<'w> Tr<'w> {
                 arrow: true,
                 doc: None,
                 is_abstract: false,
+                attributes: Vec::new(),
             };
             return self.closure(&Expr::Closure(Box::new(f)), returns_bool);
         }

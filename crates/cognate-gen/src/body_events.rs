@@ -92,6 +92,18 @@ impl T<'_, '_> {
             return None;
         }
         let base = names::basename(&class).to_owned();
+        // Default-deny (`attributes::unread_in_chain`).
+        let unread =
+            crate::attributes::unread_in_chain(app.facts, &class, crate::attributes::ALLOWED);
+        if !unread.is_empty() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("event `{base}` with an attribute the generator doesn't read"),
+                crate::attributes::evidence(&unread.join(", ")),
+            );
+            return Some(None);
+        }
         let Some(events) = app.facts.events.as_ref() else {
             self.gap(
                 line,
@@ -277,6 +289,19 @@ impl T<'_, '_> {
         let Some(c) = parsed.class(listener) else {
             return false;
         };
+        // Default-deny (`attributes::unread_in_chain`): the container builds the listener, and
+        // an attribute the generator doesn't read may change what it does.
+        let unread =
+            crate::attributes::unread_in_chain(app.facts, listener, crate::attributes::ALLOWED);
+        if !unread.is_empty() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("listener `{lbase}` with an attribute the generator doesn't read"),
+                crate::attributes::evidence(&unread.join(", ")),
+            );
+            return false;
+        }
         let Some(m) = c.method(method) else {
             self.gap(
                 line,
@@ -363,6 +388,7 @@ impl T<'_, '_> {
                 promoted: None,
                 readonly: false,
                 doc: q.doc.clone(),
+                attributes: Vec::new(),
             })
             .collect();
         let key = format!("{listener}::{method}");

@@ -6004,17 +6004,13 @@ fn mark_lines(
         .collect()
 }
 
-/// A JSON column the Go target reads and writes: Eloquent's `array` or `json` cast, as php-facts
-/// gives it (`Field::cast`), else as the model's own `casts()`/`$casts` declares it when
-/// php-facts gives none (`Field::source_cast`: model:show couldn't read the table), which
-/// php.JSONColumn and php.JSONCast follow. Another cast (AsEncryptedArrayObject decrypts,
-/// `object` and `collection` read other values, `json:unicode` writes other text) or none (PHP
-/// keeps the text; a cast only a trait or a parent class declares is none here) answers 501.
+/// A JSON column the Go target reads and writes: Eloquent's `array` or `json` cast
+/// (`Field::cast`: model:show's, or for a column model:show didn't list the one the model's
+/// provable cast set gives), which php.JSONColumn and php.JSONCast follow. Another cast
+/// (AsEncryptedArrayObject decrypts, `object` and `collection` read other values, `json:unicode`
+/// writes other text) or none (PHP keeps the text) answers 501.
 fn plain_json(f: &cognate_gen::ir::Field) -> bool {
-    matches!(
-        f.cast.as_deref().or(f.source_cast.as_deref()),
-        Some("array" | "json")
-    )
+    matches!(f.cast.as_deref(), Some("array" | "json"))
 }
 
 const JSON_CAST_READ: &str = "a read of a JSON column whose cast isn't `array` or `json`";
@@ -6022,13 +6018,9 @@ const JSON_CAST_WRITE: &str = "a write to a JSON column whose cast isn't `array`
 const JSON_CAST_SHOWN: &str =
     "a model whose toArray() shows a JSON column whose cast isn't `array` or `json`";
 
-/// `Class::column: cast` for a JSON column's gap; a cast only the model's source gives says so.
+/// `Class::column: cast` for a JSON column's gap.
 fn json_cast_evidence(m: &Model, f: &cognate_gen::ir::Field) -> String {
-    let cast = match (&f.cast, &f.source_cast) {
-        (Some(c), _) => c.clone(),
-        (None, Some(s)) => format!("{s} (not confirmed by model:show)"),
-        (None, None) => "no cast".to_owned(),
-    };
+    let cast = f.cast.as_deref().unwrap_or("no cast");
     format!("{}::{}: {cast}", m.class, model_column(m, &f.name))
 }
 

@@ -38,6 +38,8 @@ pub fn routes(route: &mut Router) {
     route.post("/chronlets/upsert/vstamp", handlers::chronlet_controller::upsert_vstamp);
     // POST chronlets/upsert/wstamp
     route.post("/chronlets/upsert/wstamp", handlers::chronlet_controller::upsert_wstamp);
+    // GET|HEAD chronlets/{chronlet}
+    route.get("/chronlets/{chronlet}", handlers::chronlet_read_controller::show);
     // POST chronlets/{chronlet}/save-created_at
     route.post("/chronlets/{chronlet}/save-created_at", handlers::chronlet_controller::save_created_at);
     // POST chronlets/{chronlet}/save-fstamp
@@ -90,6 +92,8 @@ pub fn routes(route: &mut Router) {
     route.post("/chronlets/{chronlet}/update-vstamp", handlers::chronlet_controller::update_vstamp);
     // POST chronlets/{chronlet}/update-wstamp
     route.post("/chronlets/{chronlet}/update-wstamp", handlers::chronlet_controller::update_wstamp);
+    // GET|HEAD chronlets/{chronlet}/wstamp
+    route.get("/chronlets/{chronlet}/wstamp", handlers::chronlet_read_controller::wstamp);
     // POST chronsets/upsert/created-at
     route.post("/chronsets/upsert/created-at", handlers::chronlet_controller::upsert_chronset_created_at);
     // POST chronsets/upsert/xstamp

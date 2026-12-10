@@ -6,7 +6,9 @@
 package handlers
 
 import (
+	"app/models"
 	"app/php"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -14,10 +16,17 @@ import (
 //
 // Routes: `GET|HEAD api/badges/{code}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Badge::perks: object
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:22` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerBadge(r *web.Request, params []string) *web.Response {
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Badge]().Where("code", "=", code), "App\\Models\\Badge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	badge := cognate_go1
+	_ = badge
 	return php.NotTranslated()
 }
 
@@ -25,10 +34,17 @@ func LockerControllerBadge(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/badges/{code}/perks`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Badge::perks: object
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:15` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerPerks(r *web.Request, params []string) *web.Response {
+	code := params[0]
+	_ = code
+	cognate_go1, err := php.FirstOrFail(r, model.Query[models.Badge]().Where("code", "=", code), "App\\Models\\Badge")
+	if err != nil {
+		return web.Fail(err)
+	}
+	badge := cognate_go1
+	_ = badge
 	return php.NotTranslated()
 }
 

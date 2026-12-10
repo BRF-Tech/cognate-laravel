@@ -15,6 +15,9 @@ pub struct ViewEntry {
     /// The view and every view it includes or extends, converted.
     pub gaps: Vec<Gap>,
     pub reads: BTreeSet<(String, String)>,
+    /// Every property name and literal key the view and the views it uses read
+    /// (`blade::Converted::props`).
+    pub props: BTreeSet<String>,
     /// The view (or a view it uses) translates or reads the locale.
     pub uses_locale: bool,
     /// The model method calls the view and the views it uses make (generators v0.12): the
@@ -189,6 +192,7 @@ impl<'f> Views<'f> {
         };
         let mut gaps = Vec::new();
         let mut reads = BTreeSet::new();
+        let mut props = BTreeSet::new();
         let mut uses_locale = false;
         let mut calls = Vec::new();
         let mut uses_vite = false;
@@ -213,6 +217,7 @@ impl<'f> Views<'f> {
                         });
                     }
                     reads.extend(c.reads.iter().cloned());
+                    props.extend(c.props.iter().cloned());
                     uses_locale |= c.uses_locale;
                     for (line, what) in &c.flash {
                         flash.push(format!("{rel}:{line}: {what}"));
@@ -269,6 +274,7 @@ impl<'f> Views<'f> {
             source,
             gaps,
             reads,
+            props,
             uses_locale,
             calls,
             uses_vite,

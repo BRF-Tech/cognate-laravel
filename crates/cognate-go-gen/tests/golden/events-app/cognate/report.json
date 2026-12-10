@@ -21,11 +21,11 @@
     }
   },
   "summary": {
-    "units": 59,
+    "units": 61,
     "by_status": {
       "generated": 18,
       "needs_decision": 1,
-      "partial": 40
+      "partial": 42
     },
     "by_kind": {
       "config": {
@@ -43,7 +43,7 @@
       },
       "handler": {
         "generated": 3,
-        "partial": 16
+        "partial": 17
       },
       "input": {
         "needs_decision": 1
@@ -57,7 +57,7 @@
       },
       "route": {
         "generated": 3,
-        "partial": 16
+        "partial": 17
       },
       "service": {
         "generated": 1,
@@ -66,21 +66,21 @@
     }
   },
   "routes": {
-    "total": 19,
-    "registered": 19,
+    "total": 20,
+    "registered": 20,
     "complete": 4,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 14,
+      "guard prefix": 15,
       "not translated yet: ->…->makeHidden()": 1
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 27,
+    "methods_total": 28,
     "methods_translated": 11,
-    "expressions_total": 266,
-    "expressions_translated": 157
+    "expressions_total": 271,
+    "expressions_translated": 160
   },
   "units": [
     {
@@ -545,6 +545,21 @@
       }
     },
     {
+      "kind": "route",
+      "id": "route:POST api/refunds/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/RefundController.php:10",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/refunds/{id}",
+        "php": "App\\Http\\Controllers\\RefundController@note"
+      }
+    },
+    {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\GlazeController@corbel",
       "status": "partial",
@@ -961,6 +976,30 @@
       }
     },
     {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\RefundController@note",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/RefundController.php:12 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "listener `NoteRefund` with an attribute the generator doesn't read",
+          "location": "app/Http/Controllers/RefundController.php:12",
+          "evidence": "attribute `Illuminate\\Container\\Attributes\\Singleton`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated"
+        }
+      ],
+      "file": "handlers/refund_controller.go",
+      "source": "app/Http/Controllers/RefundController.php:10",
+      "details": {
+        "cut": "app/Http/Controllers/RefundController.php:12",
+        "cut_reason": "write",
+        "expressions": 5,
+        "expressions_translated": 3
+      }
+    },
+    {
       "kind": "input",
       "id": "input:PaymentPayInput",
       "status": "needs_decision",
@@ -1272,6 +1311,12 @@
       "construct": "laravel-go-0.2: config sections",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "listener `NoteRefund` with an attribute the generator doesn't read",
+      "count": 1,
+      "first": "app/Http/Controllers/RefundController.php:12"
     },
     {
       "class": "not_yet",

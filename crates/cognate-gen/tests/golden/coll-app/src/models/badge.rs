@@ -12,7 +12,6 @@ use super::*;
 pub struct Badge {
     pub id: i64,
     pub code: String,
-    pub perks: Option<serde_json::Value>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

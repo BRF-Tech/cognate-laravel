@@ -39,8 +39,8 @@ pub async fn create_bag() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/safes/create/doc`.
 ///
-/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
-/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:65: `Safe::doc` (cast `encrypted`)
+/// cognate: body not translated (not translated yet: write of a column the model doesn't map).
+/// - write of a column the model doesn't map at app/Http/Controllers/SafeController.php:65: `Safe::doc`: the model leaves it out (its cast `encrypted` isn't modelled exactly on a `jsonb` column)
 /// - undefined variable at app/Http/Controllers/SafeController.php:67: `$safe`
 /// - undefined variable at app/Http/Controllers/SafeController.php:67: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -72,8 +72,8 @@ pub async fn create_secret() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/safes/create/stash`.
 ///
-/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
-/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:89: `Safe::stash` (cast `AsEncryptedCollection`, cast not confirmed by model:show)
+/// cognate: body not translated (not translated yet: write of a column the model doesn't map).
+/// - write of a column the model doesn't map at app/Http/Controllers/SafeController.php:89: `Safe::stash`: the model leaves it out (model:show lists it without a cast, the model's source declares `Illuminate\Database\Eloquent\Casts\AsEncryptedCollection`)
 /// - undefined variable at app/Http/Controllers/SafeController.php:91: `$safe`
 /// - undefined variable at app/Http/Controllers/SafeController.php:91: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -85,10 +85,13 @@ pub async fn create_stash() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/safes/create/token`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a column the model doesn't map).
+/// - write of a column the model doesn't map at app/Http/Controllers/SafeController.php:77: `Safe::token`: the model leaves it out (model:show lists it without a cast, the model's source declares `encrypted`)
+/// - undefined variable at app/Http/Controllers/SafeController.php:79: `$safe`
+/// - undefined variable at app/Http/Controllers/SafeController.php:79: `$safe`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_token() -> laravel::Result<Response> {
-    let safe = laravel::model::create!(Safe { label: "made".to_owned(), token: Some(crate::php::encrypt("a secret".to_owned())?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (safe.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createVault` (app/Http/Controllers/SafeController.php:39).
@@ -111,6 +114,7 @@ pub async fn create_vault() -> laravel::Result<Response> {
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:96` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - JSON of a model with a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:96
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/SafeController.php:96
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -136,7 +140,7 @@ pub async fn read_bag(Params(id_text): Params<String>) -> laravel::Result<Respon
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:60` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:60
+/// - read of a column the model leaves out at app/Http/Controllers/SafeController.php:60
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_doc(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readDoc(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -169,7 +173,7 @@ pub async fn read_secret(Params(id_text): Params<String>) -> laravel::Result<Res
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:84` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:84
+/// - read of a column the model leaves out at app/Http/Controllers/SafeController.php:84
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_stash(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readStash(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -180,10 +184,13 @@ pub async fn read_stash(Params(id_text): Params<String>) -> laravel::Result<Resp
 ///
 /// Routes: `GET|HEAD api/v1/safes/{id}/read-token`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:72` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column the model leaves out at app/Http/Controllers/SafeController.php:72
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_token(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readToken(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::decrypt_opt(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Safe::query().filter(Safe::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Safe", cognate_find_ids)) } }).token.clone())?) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readVault` (app/Http/Controllers/SafeController.php:34).

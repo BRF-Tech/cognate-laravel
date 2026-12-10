@@ -11,9 +11,58 @@ use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     // cognate: `tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.aventails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.beacons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.besagews` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.bevors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.bins` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.bracers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.brigandines` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.camails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.cloaks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.coffers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.coifs` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.couters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.cowls` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.crates` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.cuisses` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.drapes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.gambesons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.gauges` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.gorgets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.hauberks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.hoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.ingots` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.jupons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.ledgers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.mantles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.masks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.meters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     // cognate: `tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     // cognate: `tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.pauldrons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.pennons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.poleyns` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.prisms` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.quills` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.racks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.sashes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.scabbards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.shelves` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.shrouds` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     // cognate: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.snoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.spindles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.surcoats` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.swords` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.tabards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.tassels` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.tassets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.vambraces` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.vanes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.veils` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
     tx.schema()
         .create("driftlogs", |table| {
             table.id();
@@ -21,6 +70,27 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("serial");
             table.timestamp("created_at").precision(0).nullable();
             table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("ferrules", |table| {
+            table.id();
+            table.integer("flag").nullable();
+            table.string("seen_at").nullable();
+            table.string("due_on").nullable();
+            table.text("tags").nullable();
+            table.text("bag").nullable();
+            table.text("crowd").nullable();
+            table.integer("level").nullable();
+            table.jsonb("meta").nullable();
+            table.string("motto").nullable();
+            table.string("site").nullable();
+            table.timestamp("opened_at").precision(0).nullable();
+            table.decimal("price", 8, 2).nullable();
+            table.decimal("rate", 10, 4).nullable();
+            table.integer("code").nullable();
+            table.string("serial").nullable();
+            table.timestamp("stamp").precision(0).nullable();
         })
         .await?;
     tx.schema()
@@ -39,6 +109,18 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("tenant_id");
             table.timestamp("created_at").precision(0).nullable();
             table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("pennants", |table| {
+            table.id();
+            table.string("tone");
+        })
+        .await?;
+    tx.schema()
+        .create("plumbs", |table| {
+            table.id();
+            table.decimal("depth", 8, 2).nullable();
         })
         .await?;
     tx.schema()

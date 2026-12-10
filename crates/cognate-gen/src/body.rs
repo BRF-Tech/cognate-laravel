@@ -957,6 +957,127 @@ impl Ctx<'_> {
     }
 }
 
+/// Laravel's form request: the container runs its `authorize()` and `rules()` when it resolves
+/// one (`FormRequestServiceProvider::boot()`).
+const FORM_REQUEST: &str = "Illuminate\\Foundation\\Http\\FormRequest";
+
+/// The interface whose instances the container validates when it resolves them:
+/// `FormRequestServiceProvider::boot()` registers `afterResolving(ValidatesWhenResolved::class,
+/// fn ($resolved) => $resolved->validateResolved())`.
+const VALIDATES_WHEN_RESOLVED: &str = "Illuminate\\Contracts\\Validation\\ValidatesWhenResolved";
+
+/// Why the container may validate an instance of the app's class `class` when it resolves it,
+/// which the generator doesn't translate: (the gap's construct, its evidence). The class or an
+/// ancestor (`Facts::ancestors`) is `FormRequest`; one of them implements
+/// `ValidatesWhenResolved` (directly or through an app interface); or the app hasn't got the
+/// class's source, or its chain leaves the app at a parent whose source the app hasn't got, so
+/// whether it is validated isn't known. `None`: the whole chain is the app's and none of it
+/// implements the interface.
+pub(crate) fn validated_when_resolved(
+    facts: &crate::facts::Facts,
+    class: &str,
+) -> Option<(&'static str, String)> {
+    let class = class.trim_start_matches('\\');
+    let mut chain = vec![class.to_owned()];
+    chain.extend(facts.ancestors(class));
+    if chain.iter().any(|c| c == FORM_REQUEST) {
+        return Some((
+            "form request parameter",
+            format!(
+                "`{class}` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
+            ),
+        ));
+    }
+    if let Some(c) = chain
+        .iter()
+        .find(|c| implements(facts, c, VALIDATES_WHEN_RESOLVED, 0))
+    {
+        return Some((
+            "form request parameter",
+            format!(
+                "`{c}` implements `ValidatesWhenResolved`: the container runs its `validateResolved()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet"
+            ),
+        ));
+    }
+    let last = chain.last().map_or(class, String::as_str);
+    if facts.class(last).is_some() {
+        return None;
+    }
+    Some(if last == class {
+        (
+            "parameter of a class whose source isn't the app's",
+            format!(
+                "the app hasn't got `{class}`'s source, so whether the container validates it when it resolves it (`ValidatesWhenResolved`) isn't known"
+            ),
+        )
+    } else {
+        (
+            "parameter of a class whose parent isn't the app's",
+            format!(
+                "`{class}` extends `{last}`, whose source the app hasn't got, so whether the container validates it when it resolves it (`ValidatesWhenResolved`) isn't known"
+            ),
+        )
+    })
+}
+
+/// Whether the app's class or interface `class` implements `interface`, directly or through an
+/// app interface it implements or extends (at most 8 deep).
+fn implements(facts: &crate::facts::Facts, class: &str, interface: &str, depth: usize) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    let Some((_, file)) = facts.class(class) else {
+        return false;
+    };
+    let Some(c) = file.class(class) else {
+        return false;
+    };
+    c.implements
+        .iter()
+        .chain(&c.parents)
+        .map(|i| i.trim_start_matches('\\'))
+        .any(|i| i == interface || implements(facts, i, interface, depth + 1))
+}
+
+/// The gaps that stop a handler before its first statement, so it answers 501 naming them:
+/// each attribute the generator doesn't read (`attributes::unread_in_chain`) on the
+/// controller (its class, methods, parameters, properties and the closures in its methods; its
+/// app parents' and app traits' too) or on a route's closure; and each class the controller's
+/// constructor takes that the container validates when it resolves it
+/// (`validated_when_resolved`).
+fn handler_stops(ctx: &Ctx<'_>, f: &php::FunctionLike) -> Vec<Gap> {
+    let at = format!("{}:{}", ctx.file, f.line);
+    let Some(app) = ctx.app else {
+        return Vec::new();
+    };
+    let unread = match &ctx.class {
+        Some(class) => {
+            crate::attributes::unread_in_chain(app.facts, class, crate::attributes::ALLOWED)
+        }
+        None => crate::attributes::unread_route(f, crate::attributes::ALLOWED),
+    };
+    let mut gaps = crate::attributes::gaps(&unread, &at);
+    for (prop, class) in &ctx.injected {
+        let app_class = class.starts_with("App\\") || class.starts_with("Modules\\");
+        if !(app_class || class == FORM_REQUEST)
+            || ctx.structs.contains_key(class)
+            || app.kept_models.contains_key(class)
+        {
+            continue;
+        }
+        if let Some((construct, why)) = validated_when_resolved(app.facts, class) {
+            gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: construct.to_owned(),
+                location: Some(at.clone()),
+                evidence: format!("`{class} ${prop}` of the controller's `__construct()`: {why}"),
+                bridge: None,
+            });
+        }
+    }
+    gaps
+}
+
 /// A class's constructor-promoted parameters typed with a class: property -> class.
 pub fn injected(class: &php::Class) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
@@ -1257,6 +1378,8 @@ pub fn translate(
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
+    // Before its first statement: a gap here leaves nothing safe to run (`guard_prefix`).
+    t.gaps.extend(handler_stops(ctx, f));
     // Parameters.
     let mut params = Vec::new();
     let mut route_vars = Vec::new();
@@ -1279,13 +1402,29 @@ pub fn translate(
         let pos = uri_params
             .iter()
             .position(|u| u.trim_end_matches('?') == p.name);
+        // A model PHP keeps (`models::Output::kept`): why, for the gap on the parameter.
+        let kept = ctx.app.and_then(|a| a.kept_models.get(hint));
         // A parameter the container resolves to one of the app's classes: called like a
         // constructor-injected service.
         if pos.is_none()
             && ctx.app.is_some()
             && (hint.starts_with("App\\") || hint.starts_with("Modules\\"))
             && !ctx.structs.contains_key(hint)
+            && kept.is_none()
         {
+            // One the container validates when it resolves it (an app form request): its
+            // `authorize()` and `rules()` would be skipped.
+            if let Some((construct, why)) =
+                ctx.app.and_then(|a| validated_when_resolved(a.facts, hint))
+            {
+                t.gap(
+                    f.line,
+                    GapClass::NotYet,
+                    construct,
+                    format!("`{hint} ${}`: {why}", p.name),
+                );
+                continue;
+            }
             t.injected_vars.insert(p.name.clone(), hint.to_owned());
             continue;
         }
@@ -1327,7 +1466,10 @@ pub fn translate(
                         f.line,
                         GapClass::NotYet,
                         "route parameter of an unsupported type",
-                        format!("`{h} ${}`", p.name),
+                        match kept {
+                            Some(why) => format!("`{h} ${}`: PHP keeps the model: {why}", p.name),
+                            None => format!("`{h} ${}`", p.name),
+                        },
                     );
                     (Ty::Str, None)
                 }
@@ -3081,6 +3223,11 @@ impl<'c, 'a> T<'c, 'a> {
         let Some(Expr::Array(items)) = Expr::positional(fill_args, 0) else {
             return None;
         };
+        if let Some(m) = self.ctx.app.and_then(|a| a.model(&model))
+            && self.stamp_left_out_gap(line, m, false)
+        {
+            return Some(None);
+        }
         let columns = self.ctx.fields.get(&model).cloned().unwrap_or_default();
         let mut fields = Vec::new();
         for item in items {
@@ -3179,6 +3326,24 @@ fn category(gaps: &[Gap]) -> String {
 }
 
 impl T<'_, '_> {
+    /// A write of model `m` that PHP stamps a timestamp column of which the model leaves out
+    /// (`ir::Model::stamp_left_out`; `insert`: the write may insert): the gap, `true`.
+    fn stamp_left_out_gap(&mut self, line: u32, m: &ir::Model, insert: bool) -> bool {
+        let Some((column, why)) = m.stamp_left_out(insert) else {
+            return false;
+        };
+        self.gap(
+            line,
+            GapClass::NotYet,
+            "write of a model whose timestamp column it leaves out",
+            format!(
+                "`{}.{column}` is left out ({why}); PHP stamps it on this write",
+                m.table
+            ),
+        );
+        true
+    }
+
     fn gap(&mut self, line: u32, class: GapClass, construct: &str, evidence: String) {
         self.gaps.push(Gap {
             class,
@@ -4239,6 +4404,7 @@ impl T<'_, '_> {
             }
         };
         let mut data = Vec::new();
+        let mut data_tys: Vec<Ty> = Vec::new();
         let mut ok = entry.gaps.is_empty();
         self.gaps.extend(entry.gaps.iter().cloned());
         match Expr::positional(args, 1) {
@@ -4256,6 +4422,7 @@ impl T<'_, '_> {
                         ok = false;
                         continue;
                     };
+                    data_tys.push(ty.clone());
                     // The relations the view reads on this value.
                     let v = match &ty {
                         Ty::Model(m) => {
@@ -4314,6 +4481,9 @@ impl T<'_, '_> {
                 return None;
             }
         }
+        if !self.view_reads_left_out(line, &data_tys, &entry.props) {
+            ok = false;
+        }
         if entry.uses_locale {
             // The view's `php_trans()` and `php_locale()` read the locale from its data.
             self.uses_locale = true;
@@ -4337,6 +4507,61 @@ impl T<'_, '_> {
             calls,
             vite: entry.uses_vite,
         })
+    }
+
+    /// The view reads a property (`->name`, `['name']`, anywhere in it) named like a column that
+    /// a model of its data leaves out, or one those models' relations reach: nothing holds the
+    /// column's value, so the page could show it empty where PHP shows it. Each such column is
+    /// a gap (`false`).
+    fn view_reads_left_out(
+        &mut self,
+        line: u32,
+        tys: &[Ty],
+        props: &std::collections::BTreeSet<String>,
+    ) -> bool {
+        fn models_of(ty: &Ty, out: &mut Vec<String>) {
+            match ty {
+                Ty::Model(m)
+                | Ty::OptModel(m)
+                | Ty::Models(m)
+                | Ty::KeyedModels(m)
+                | Ty::Groups(m) => out.push(m.clone()),
+                Ty::Opt(t) => models_of(t, out),
+                _ => {}
+            }
+        }
+        let Some(app) = self.ctx.app else {
+            return true;
+        };
+        let mut todo = Vec::new();
+        for t in tys {
+            models_of(t, &mut todo);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let mut found = std::collections::BTreeSet::new();
+        while let Some(name) = todo.pop() {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let Some(m) = app.model(&name) else {
+                continue;
+            };
+            todo.extend(m.relations.iter().map(|r| r.target.clone()));
+            for (column, why) in &m.left_out {
+                if props.contains(column) {
+                    found.insert(format!("`{}.{column}` ({why})", m.table));
+                }
+            }
+        }
+        for f in &found {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view reads a column a model of its data leaves out",
+                format!("{f}: the view reads a property of that name"),
+            );
+        }
+        found.is_empty()
     }
 
     /// `view($name, [..])` with a name computed at run time (v0.11). The candidates are the
@@ -4432,11 +4657,13 @@ impl T<'_, '_> {
         let mut converted = Vec::new();
         let mut entries = Vec::new();
         let mut reads = std::collections::BTreeSet::new();
+        let mut props = std::collections::BTreeSet::new();
         let mut uses_locale = false;
         for c in &candidates {
             match views.load(c) {
                 Ok(entry) if entry.gaps.is_empty() => {
                     reads.extend(entry.reads.iter().cloned());
+                    props.extend(entry.props.iter().cloned());
                     uses_locale |= entry.uses_locale;
                     converted.push(c.clone());
                     entries.push((c.clone(), entry.calls, entry.uses_vite));
@@ -4471,6 +4698,7 @@ impl T<'_, '_> {
             return None;
         }
         let mut data = Vec::new();
+        let mut data_tys: Vec<Ty> = Vec::new();
         let mut ok = true;
         match Expr::positional(args, 1) {
             None => {}
@@ -4487,6 +4715,7 @@ impl T<'_, '_> {
                         ok = false;
                         continue;
                     };
+                    data_tys.push(ty.clone());
                     let v = match &ty {
                         Ty::Model(m) => {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
@@ -4542,6 +4771,9 @@ impl T<'_, '_> {
                 );
                 return None;
             }
+        }
+        if !self.view_reads_left_out(line, &data_tys, &props) {
+            ok = false;
         }
         if uses_locale {
             self.uses_locale = true;
@@ -6263,6 +6495,17 @@ impl T<'_, '_> {
                     GapClass::ThirdParty,
                     format!("`{class}`: stancl/tenancy has no Rust counterpart"),
                 )),
+                // A model PHP keeps (`models::Output::kept`): why.
+                Expr::StaticCall { class, .. } | Expr::New { class, .. } => self
+                    .ctx
+                    .app
+                    .and_then(|a| a.kept_models.get(class))
+                    .map(|why| {
+                        (
+                            GapClass::NotYet,
+                            format!("`{class}`: PHP keeps the model: {why}"),
+                        )
+                    }),
                 _ => None,
             };
             if let Some(h) = hit {

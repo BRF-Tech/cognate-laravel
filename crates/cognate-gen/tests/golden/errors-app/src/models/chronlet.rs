@@ -3,7 +3,6 @@
 
 use laravel::model::{model};
 use crate::clock::DbTime;
-use laravel::time::civil::Date;
 
 #[allow(unused_imports)]
 use super::*;
@@ -16,12 +15,8 @@ pub struct Chronlet {
     pub jstamp: Option<DbTime>,
     #[default]
     pub kstamp: DbTime,
-    pub wstamp: Option<DbTime>,
     pub pstamp: Option<DbTime>,
-    pub fstamp: Option<DbTime>,
-    pub tstamp: Option<DbTime>,
     pub vstamp: Option<DbTime>,
-    pub qday: Option<Date>,
     pub qrate: Option<f64>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,

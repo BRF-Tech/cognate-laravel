@@ -1,0 +1,3 @@
+<ul>
+{% for bevor in (bevors)|php_values %}    <li>{{ (bevor.label)|php }} ({{ (bevor.rating)|php }})</li>
+{% endfor %}</ul>{{ "\n" }}

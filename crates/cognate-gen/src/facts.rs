@@ -425,6 +425,28 @@ impl Facts {
         Some((rel, file))
     }
 
+    /// `class`'s ancestors, nearest first: each the class the one before it extends, as its
+    /// source names it (at most 16). The walk ends at a class that extends nothing or whose
+    /// source the app hasn't got (a framework or package class, which `class()` doesn't find):
+    /// that one is the last.
+    pub fn ancestors(&self, class: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut current = class.trim_start_matches('\\').to_owned();
+        while out.len() < 16 {
+            let parent = self.class(&current).and_then(|(_, f)| {
+                f.class(&current)
+                    .and_then(|c| c.extends.clone())
+                    .map(|p| p.trim_start_matches('\\').to_owned())
+            });
+            let Some(parent) = parent else {
+                break;
+            };
+            out.push(parent.clone());
+            current = parent;
+        }
+        out
+    }
+
     /// The app's own PHP files: every `*.php` file (Blade templates included) under its PSR-4
     /// directories, `routes/`, `bootstrap/` and `resources/views/` (relative paths, sorted; links
     /// aren't followed).

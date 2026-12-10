@@ -65,6 +65,9 @@ impl T<'_, '_> {
         m: &ir::Model,
         values: &Expr,
     ) -> Option<Vec<(String, E)>> {
+        if self.stamp_left_out_gap(line, m, false) {
+            return None;
+        }
         let Expr::Array(items) = values else {
             self.gap(
                 line,

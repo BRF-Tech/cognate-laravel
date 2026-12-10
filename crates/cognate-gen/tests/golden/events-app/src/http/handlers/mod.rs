@@ -5,6 +5,7 @@
 
 pub mod glaze_controller;
 pub mod payment_controller;
+pub mod refund_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]

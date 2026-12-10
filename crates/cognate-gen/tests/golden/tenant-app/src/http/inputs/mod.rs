@@ -3,3 +3,4 @@
 
 //! Validated inputs, from the PHP app's inline `validate()` calls.
 
+pub mod scabbard_controller_inputs;

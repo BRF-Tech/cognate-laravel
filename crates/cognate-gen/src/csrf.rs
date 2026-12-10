@@ -903,28 +903,18 @@ impl Reader<'_> {
             .unwrap_or_else(|| format!("{} {uri} (as the route file writes it)", verbs.join("|")))
     }
 
-    /// Whether `class` extends `parent` (through Laravel's names and the app's classes).
+    /// Whether `class` extends `parent`, through the app's classes (`Facts::ancestors`) and
+    /// Laravel's names (each of `LARAVEL_ALIASES` extends `PreventRequestForgery`).
     fn extends(&self, class: &str, parent: &str) -> bool {
-        let mut current = class.to_owned();
-        for _ in 0..16 {
-            let next = if LARAVEL_ALIASES.contains(&current.as_str()) {
-                Some(PREVENT_REQUEST_FORGERY.to_owned())
-            } else if current == PREVENT_REQUEST_FORGERY {
-                None
-            } else {
-                self.facts.class(&current).and_then(|(_, f)| {
-                    f.class(&current)
-                        .and_then(|c| c.extends.clone())
-                        .map(|p| p.trim_start_matches('\\').to_owned())
-                })
-            };
-            match next {
-                Some(p) if p == parent => return true,
-                Some(p) => current = p,
-                None => return false,
-            }
+        let mut chain = vec![class.to_owned()];
+        chain.extend(self.facts.ancestors(class));
+        if chain
+            .last()
+            .is_some_and(|l| LARAVEL_ALIASES.contains(&l.as_str()))
+        {
+            chain.push(PREVENT_REQUEST_FORGERY.to_owned());
         }
-        false
+        chain[1..].iter().any(|p| p == parent)
     }
 
     /// Laravel's CSRF middleware, one of its names, or an app class that extends one.

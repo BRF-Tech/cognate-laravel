@@ -14,7 +14,6 @@ import (
 type Badge struct {
 	ID               int64      `db:"id"`
 	Code             string     `db:"code"`
-	Perks            *string    `db:"perks"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string
@@ -40,7 +39,6 @@ func (m Badge) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
 	out = append(out, php.Pair{Key: "code", Value: m.Code})
-	out = append(out, php.Pair{Key: "perks", Value: php.JSONColumnPtr(m.Perks)})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 

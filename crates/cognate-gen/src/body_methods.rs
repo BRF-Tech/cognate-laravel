@@ -238,6 +238,7 @@ impl T<'_, '_> {
                         promoted: None,
                         readonly: false,
                         doc: None,
+                        attributes: Vec::new(),
                     },
                 );
                 // The class as the function's owner, without its other methods: a model's

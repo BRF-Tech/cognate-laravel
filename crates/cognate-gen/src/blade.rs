@@ -31,6 +31,10 @@ pub struct Converted {
     pub views: Vec<String>,
     /// `$var->relation` reads: (variable, property), so the handler can load relations first.
     pub reads: BTreeSet<(String, String)>,
+    /// Every property name it reads on any value (`->name`, `?->name`) and every literal key it
+    /// indexes with (`['name']`): a model the handler passes that leaves out a column of one of
+    /// these names fails closed (`T::view_reads_left_out`).
+    pub props: BTreeSet<String>,
     /// It translates or reads the locale: the handler passes the request's locale.
     pub uses_locale: bool,
     /// The model method calls it makes (generators v0.12): numbers in the app's call registry
@@ -972,10 +976,14 @@ impl Conv<'_> {
                 if let Expr::Var(v) = &**object {
                     self.result.reads.insert((v.clone(), name.clone()));
                 }
+                self.result.props.insert(name.clone());
                 let o = self.jinja(object)?;
                 format!("{o}.{name}")
             }
             Expr::Index(arr, Some(key)) => {
+                if let Expr::Str(k) = &**key {
+                    self.result.props.insert(k.clone());
+                }
                 let o = self.jinja(arr)?;
                 let k = self.jinja(key)?;
                 format!("{o}[{k}]")

@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 17,
+    "units": 18,
     "by_status": {
       "generated": 12,
-      "partial": 5
+      "partial": 6
     },
     "by_kind": {
       "error_pages": {
@@ -35,7 +35,7 @@
       },
       "service": {
         "generated": 11,
-        "partial": 4
+        "partial": 5
       }
     }
   },
@@ -48,9 +48,9 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 67,
-    "methods_translated": 67,
-    "expressions_total": 855,
+    "methods_total": 69,
+    "methods_translated": 68,
+    "expressions_total": 858,
     "expressions_translated": 855
   },
   "units": [
@@ -187,6 +187,36 @@
         "expressions_translated": 44,
         "methods": 5,
         "methods_translated": 5
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Services\\Tally\\Abacus",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute the generator doesn't read",
+          "location": "app/Services/Tally/Abacus.php:11",
+          "evidence": "attribute `Illuminate\\Container\\Attributes\\Scoped`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated"
+        },
+        {
+          "class": "not_yet",
+          "construct": "method of a class with an attribute the generator doesn't read",
+          "location": "app/Services/Tally/Abacus.php:11",
+          "evidence": "`App\\Services\\Tally\\Abacus` (the class's gaps name it)"
+        }
+      ],
+      "file": "services/services_tally.go",
+      "source": "app/Services/Tally/Abacus.php:11",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0,
+        "methods": 2,
+        "methods_translated": 1
       }
     },
     {
@@ -344,6 +374,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "attribute the generator doesn't read",
+      "count": 1,
+      "first": "app/Services/Tally/Abacus.php:11"
+    },
+    {
+      "class": "not_yet",
       "construct": "laravel-go-0.2: a services method (`amounts`)",
       "count": 1,
       "first": null
@@ -365,6 +401,12 @@
       "construct": "laravel-go-0.2: a services method (`summary`)",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "method of a class with an attribute the generator doesn't read",
+      "count": 1,
+      "first": "app/Services/Tally/Abacus.php:11"
     }
   ],
   "bridge": {

@@ -9,8 +9,12 @@
 
 use crate::php_rt::{self, PhpObject};
 
+pub mod attributes;
+pub mod enums;
 pub mod support;
 
+pub use attributes::*;
+pub use enums::*;
 pub use support::*;
 
 /// The configuration the translated services read with `config()`, as the PHP app's
@@ -92,6 +96,10 @@ impl php_rt::Api for Api {
     fn construct(&self, class: &str, args: &mut [php_rt::Value]) -> php_rt::Result<php_rt::Value> {
         let _ = &args;
         match class {
+            "App\\Attributes\\Audited" => {
+                let r = crate::services::attributes::Audited::new()?;
+                Ok(php_rt::Value::object(r))
+            }
             "App\\Support\\SignedTokens" => {
                 let r = crate::services::support::SignedTokens::new()?;
                 Ok(php_rt::Value::object(r))
