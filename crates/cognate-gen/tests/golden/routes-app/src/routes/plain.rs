@@ -117,6 +117,15 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/shelves/{shelf?}
     route.get("/route-methods/shelves/{shelf?}", handlers::defaults_controller::shelf)
         .middleware(crate::route_check::route_check);
+    // POST route-methods/skiffs
+    route.post("/route-methods/skiffs", handlers::skiff_controller::store)
+        .middleware(crate::route_check::route_check);
+    // PUT route-methods/skiffs
+    route.put("/route-methods/skiffs", handlers::skiff_controller::store)
+        .middleware(crate::route_check::route_check);
+    // POST route-methods/skiffs/docs
+    route.post("/route-methods/skiffs/docs", handlers::skiff_controller::attach)
+        .middleware(crate::route_check::route_check);
     // POST route-methods/spools/new
     route.post("/route-methods/spools/new", handlers::spool_controller::store)
         .middleware(crate::route_check::route_check);

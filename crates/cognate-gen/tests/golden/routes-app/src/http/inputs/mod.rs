@@ -4,3 +4,4 @@
 //! Validated inputs, from the PHP app's inline `validate()` calls.
 
 pub mod raft_controller_inputs;
+pub mod skiff_controller_inputs;

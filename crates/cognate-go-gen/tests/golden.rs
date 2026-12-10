@@ -973,6 +973,8 @@ fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
     let path = cognate_dir().join("php/tests/fixtures/route-methods.json");
     let table: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // A table of another format may mean something else by its fields: refused.
+    assert_eq!(table["format"], "cognate.route-methods/2");
     let text = |v: &serde_json::Value| secure_literal(v.as_str().unwrap_or(""), true);
     let shared: Vec<String> = table["cases"]
         .as_array()
@@ -980,9 +982,11 @@ fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
         .iter()
         .map(|c| {
             format!(
-                "\t{{{}, {}, {}, {}, {}, {}, {}, {}}},",
+                "\t{{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}}},",
                 text(&c["method"]),
                 text(&c["path"]),
+                text(&c["request"]["content_type"]),
+                text(&c["request"]["body"]),
                 c["status"].as_u64().unwrap(),
                 text(&c["allow"]),
                 text(&c["content_type"]),

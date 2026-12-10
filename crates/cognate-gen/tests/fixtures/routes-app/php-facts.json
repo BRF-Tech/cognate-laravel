@@ -496,7 +496,7 @@
         "name": null,
         "action": "Closure",
         "middleware": [],
-        "path": "routes/plain.php:51",
+        "path": "routes/plain.php:53",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -533,6 +533,48 @@
       },
       {
         "domain": null,
+        "method": "POST",
+        "uri": "route-methods/skiffs",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkiffController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/SkiffController.php:9",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 38
+      },
+      {
+        "domain": null,
+        "method": "PUT",
+        "uri": "route-methods/skiffs",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkiffController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/SkiffController.php:9",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 39
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "route-methods/skiffs/docs",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkiffController@attach",
+        "middleware": [],
+        "path": "app/Http/Controllers/SkiffController.php:16",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 40
+      },
+      {
+        "domain": null,
         "method": "GET|HEAD",
         "uri": "params/swap/{a}/{b}",
         "name": null,
@@ -543,7 +585,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 38
+        "order": 41
       },
       {
         "domain": "{account}.params.test",
@@ -557,7 +599,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 39
+        "order": 42
       }
     ],
     "models": []
