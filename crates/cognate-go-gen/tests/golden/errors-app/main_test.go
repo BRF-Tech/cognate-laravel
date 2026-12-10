@@ -6,6 +6,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -28,5 +29,34 @@ func TestTheAppStarts(t *testing.T) {
 	app.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/cognate-go-boot-check", nil))
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("GET /cognate-go-boot-check: %d, want 404\n%s", res.Code, res.Body)
+	}
+}
+
+// TestABodyLaravelGoRefusesAnswers501First sends a JSON body Laravel Go v0.2.0's input parser
+// refuses to POST /chronlets/upsert/created_at, with no CSRF token: the route check answers 501
+// first in the route's stack (php/input.go parseCheck), not the CSRF check's 419 (PHP's answer
+// to a request without a token) and not a 500.
+func TestABodyLaravelGoRefusesAnswers501First(t *testing.T) {
+	t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	t.Setenv("COGNATE_BRIDGE_URL", "http://127.0.0.1:9")
+	app, err := laravel.New(bootstrap.Options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	name := "POST /chronlets/upsert/created_at"
+	req := httptest.NewRequest("POST", "/chronlets/upsert/created_at", strings.NewReader(`{"name":`))
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+	app.ServeHTTP(res, req)
+	switch res.Code {
+	case http.StatusNotImplemented:
+	case 419:
+		t.Fatalf("%s: 419, the CSRF check before the route check\n%s", name, res.Body)
+	case http.StatusInternalServerError:
+		t.Fatalf("%s: 500\n%s", name, res.Body)
+	default:
+		t.Fatalf("%s: %d, want 501\n%s", name, res.Code, res.Body)
 	}
 }

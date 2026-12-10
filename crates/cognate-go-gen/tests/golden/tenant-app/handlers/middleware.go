@@ -171,6 +171,9 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 var MiddlewareTenantFromSignedToken web.Middleware = web.MiddlewareFunc(middlewareTenantFromSignedToken)
 
 func middlewareTenantFromSignedToken(r *web.Request, next web.Next) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
 	r = php.MarkPassed(r, "App\\Http\\Middleware\\TenantFromSignedToken")
 	token := php.ElvisOpt(php.BearerToken(r), php.InputText(r, "token"))
 	_ = token

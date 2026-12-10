@@ -61,6 +61,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	cfg.Database.TimePrecision = time.Second
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	php.AppDebug = env.Bool("APP_DEBUG", false)
+	php.LaravelMajor = 13
 	// The diff harness copies a snapshot over the file between requests: no WAL file, and
 	// one connection that rereads it (Cognate lesson #35). Laravel Go's SQLite driver turns WAL
 	// on (db/sqlite/sqlite.go:67).

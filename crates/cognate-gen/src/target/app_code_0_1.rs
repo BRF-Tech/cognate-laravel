@@ -669,11 +669,15 @@ pub fn app_expr(e: &AppE) -> String {
                 lit(name)
             )
         }
-        AppE::Validated(path) => format!("request.validate::<{path}>().await?"),
+        // PHP's `validate()` reads `input()`: the body read (src/http/php_input.rs), then
+        // laravel-rust's validation on that tree.
+        AppE::Validated(path) => format!(
+            "{{\n        crate::http::php_input::before_validate(&mut request, {path}::PHP_ODD_KEYS).await?;\n        request.validate::<{path}>().await?\n    }}"
+        ),
         AppE::ValidatedJson { path, keys } => {
             let keys: Vec<String> = keys.iter().map(|k| lit(k)).collect();
             format!(
-                "{{\n        request.validate::<{path}>().await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
+                "{{\n        crate::http::php_input::before_validate(&mut request, {path}::PHP_ODD_KEYS).await?;\n        request.validate::<{path}>().await?;\n        crate::http::middleware::validated_json(&mut request, &[{}]).await?\n    }}",
                 keys.join(", ")
             )
         }

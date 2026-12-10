@@ -59,6 +59,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	cfg.Database.TimePrecision = time.Second
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	php.AppDebug = env.Bool("APP_DEBUG", false)
+	php.LaravelMajor = 13
 	if zone, err := time.LoadLocation(env.String("APP_TIMEZONE", "UTC")); err == nil {
 		php.Zone = zone
 	}

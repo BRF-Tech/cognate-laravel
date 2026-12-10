@@ -17,8 +17,11 @@ use crate::http::inputs::raft_controller_inputs::*;
 /// Routes: `GET|HEAD route-methods/rafts/{raft}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(raft_text): Params<String>, request: laravel::http::Request) -> laravel::Result<Response> {
+pub async fn show(Params(raft_text): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let raft = crate::php::route_int(raft_text.clone(), "App\\Http\\Controllers\\RaftController::show(): Argument #2 ($raft) must be of type int, string given".to_owned())?;
-    let data = request.validate::<crate::http::inputs::raft_controller_inputs::RaftShowInput>().await?;
+    let data = {
+        crate::http::php_input::before_validate(&mut request, crate::http::inputs::raft_controller_inputs::RaftShowInput::PHP_ODD_KEYS).await?;
+        request.validate::<crate::http::inputs::raft_controller_inputs::RaftShowInput>().await?
+    };
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/rafts/{{raft}} raft={} name={}", raft, data.name.clone())).into_response())
 }

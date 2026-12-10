@@ -26,7 +26,11 @@ pub async fn flags(mut request: laravel::http::Request) -> laravel::Result<Respo
 /// Routes: `POST api/labels`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store(Valid(data): Valid<BoardStoreInput>) -> laravel::Result<Response> {
+pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = {
+        crate::http::php_input::before_validate(&mut request, BoardStoreInput::PHP_ODD_KEYS).await?;
+        request.validate::<BoardStoreInput>().await?
+    };
     let label = laravel::model::create!(Label { name: data.name.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let _ = crate::app_code::change_log_created_label(label.clone()).await?;
     Ok(Json(serde_json::json!({ "id": (label.id) })).with_status(201))

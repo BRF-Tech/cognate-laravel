@@ -630,6 +630,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
             .collect(),
         queue: r.queue.clone(),
         request_context,
+        laravel_major: csrf::laravel_major(&facts),
         records,
         http_client: r.http_client,
         php_cache: r.php_cache.clone(),

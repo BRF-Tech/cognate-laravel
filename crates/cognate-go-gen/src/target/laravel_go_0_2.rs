@@ -563,7 +563,8 @@ impl Target for LaravelGo02 {
             );
         }
         let mut stubs: BTreeMap<String, String> = BTreeMap::new();
-        // The PHP routes this app answers 501 (an unrendered handler or dispatcher), by route ID.
+        // The PHP routes this app answers 501 (an unrendered handler or dispatcher, or a rendered
+        // handler that fails closed as a whole: its gaps), by route ID.
         let mut not_rendered: BTreeSet<String> = BTreeSet::new();
         let all_routes: Vec<(&Route, &str)> = app
             .routes
@@ -579,6 +580,13 @@ impl Target for LaravelGo02 {
                 RouteTarget::Handler { module, function } => {
                     match functions.get(&(module.clone(), function.clone())) {
                         Some((_, gaps)) => {
+                            if !gaps.is_empty() {
+                                not_rendered.insert(cognate_gen::connector::route_id(
+                                    &r.methods,
+                                    r.domain.as_deref(),
+                                    &r.php_uri,
+                                ));
+                            }
                             for g in gaps {
                                 n.gap(&unit, g.clone());
                             }
@@ -612,6 +620,9 @@ impl Target for LaravelGo02 {
                         let (module, function) = &checked.handler;
                         match functions.get(&(module.clone(), function.clone())) {
                             Some((_, gaps)) => {
+                                if !gaps.is_empty() {
+                                    not_rendered.insert(checked.php.clone());
+                                }
                                 for g in gaps {
                                     n.gap(&unit, g.clone());
                                 }
@@ -836,7 +847,10 @@ impl Target for LaravelGo02 {
             .error_pages
             .as_ref()
             .is_some_and(|p| p.refused.iter().any(|n| n == "404"));
-        add("main_test.go", boot_test_go(refuses_404));
+        add(
+            "main_test.go",
+            boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+        );
         if let Some(test) = route_methods_test_go(app, &not_rendered) {
             add("route_methods_test.go", test);
         }
@@ -1792,11 +1806,59 @@ fn route_file(
     s
 }
 
+/// The web route `main_test.go` sends a body Laravel Go v0.2.0's input parser refuses to (method
+/// and path): the app's first `web` route that takes a body (POST, PUT, PATCH or DELETE), with no
+/// parameter and no domain, translated here (not in `not_rendered`). None when the app has none.
+fn parse_check_route(app: &App, not_rendered: &BTreeSet<String>) -> Option<(String, String)> {
+    app.routes.web.iter().find_map(|r| {
+        if r.php_uri.contains('{')
+            || r.domain.is_some()
+            || not_rendered.contains(&cognate_gen::connector::route_id(
+                &r.methods, None, &r.php_uri,
+            ))
+        {
+            return None;
+        }
+        let method = r
+            .methods
+            .iter()
+            .find(|m| matches!(m.as_str(), "POST" | "PUT" | "PATCH" | "DELETE"))?;
+        Some((
+            method.clone(),
+            format!("/{}", r.php_uri.trim_start_matches('/')),
+        ))
+    })
+}
+
 /// `main_test.go`: the app built as main builds it (`laravel.New(bootstrap.Options())`: its
 /// router, middleware and services) and one request served in-process, to a path no route
 /// answers. A route table Go's ServeMux refuses (laravel.go:446-448), or any other startup
-/// problem, fails this test, not the app's start.
-fn boot_test_go(refuses_404: bool) -> String {
+/// problem, fails this test, not the app's start. With a web route that takes a body
+/// (`parse_check_route`), a JSON body Laravel Go's input parser refuses, sent there without a CSRF
+/// token, answers 501 from the route check (php/input.go parseCheck), first in the route's stack:
+/// not the CSRF check's 419, PHP's answer to a request without a token, and not a 500.
+fn boot_test_go(refuses_404: bool, parse_check: Option<(String, String)>) -> String {
+    let test = boot_test_start(refuses_404);
+    let Some((method, path)) = parse_check else {
+        return test;
+    };
+    let mut test = test.replace(
+        "\t\"net/http/httptest\"\n\t\"testing\"\n",
+        "\t\"net/http/httptest\"\n\t\"strings\"\n\t\"testing\"\n",
+    );
+    let name = format!("{method} {path}");
+    let _ = write!(
+        test,
+        "\n// TestABodyLaravelGoRefusesAnswers501First sends a JSON body Laravel Go v0.2.0's input parser\n// refuses to {name}, with no CSRF token: the route check answers 501\n// first in the route's stack (php/input.go parseCheck), not the CSRF check's 419 (PHP's answer\n// to a request without a token) and not a 500.\nfunc TestABodyLaravelGoRefusesAnswers501First(t *testing.T) {{\n\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\tapp, err := laravel.New(bootstrap.Options())\n\tif err != nil {{\n\t\tt.Fatal(err)\n\t}}\n\tdefer app.Close()\n\tname := {}\n\treq := httptest.NewRequest({}, {}, strings.NewReader(`{{\"name\":`))\n\treq.Header.Set(\"Accept\", \"application/json\")\n\treq.Header.Set(\"Content-Type\", \"application/json\")\n\tres := httptest.NewRecorder()\n\tapp.ServeHTTP(res, req)\n\tswitch res.Code {{\n\tcase http.StatusNotImplemented:\n\tcase 419:\n\t\tt.Fatalf(\"%s: 419, the CSRF check before the route check\\n%s\", name, res.Body)\n\tcase http.StatusInternalServerError:\n\t\tt.Fatalf(\"%s: 500\\n%s\", name, res.Body)\n\tdefault:\n\t\tt.Fatalf(\"%s: %d, want 501\\n%s\", name, res.Code, res.Body)\n\t}}\n}}\n",
+        quote(&name),
+        quote(&method),
+        quote(&path),
+    );
+    test
+}
+
+/// `main_test.go`'s TestTheAppStarts (`boot_test_go`).
+fn boot_test_start(refuses_404: bool) -> String {
     let test = format!(
         "{HEADER}\npackage main\n\nimport (\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"testing\"\n\n\tlaravel \"go.laravel.com\"\n\n\t\"app/bootstrap\"\n)\n\n// TestTheAppStarts builds the app as main does and serves one request to a path no route\n// answers: PHP's 404.\nfunc TestTheAppStarts(t *testing.T) {{\n\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t// An app with the bridge needs its address to start; no request here reaches it.\n\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\tapp, err := laravel.New(bootstrap.Options())\n\tif err != nil {{\n\t\tt.Fatal(err)\n\t}}\n\tdefer app.Close()\n\tres := httptest.NewRecorder()\n\tapp.ServeHTTP(res, httptest.NewRequest(http.MethodGet, \"/cognate-go-boot-check\", nil))\n\tif res.Code != http.StatusNotFound {{\n\t\tt.Fatalf(\"GET /cognate-go-boot-check: %d, want 404\\n%s\", res.Code, res.Body)\n\t}}\n}}\n"
     );
@@ -2110,6 +2172,10 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
         s.push_str("\t// The services read env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }
     s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n");
+    // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
+    if let Some(major) = app.laravel_major {
+        let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
+    }
     if sqlite_init {
         s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it (Cognate lesson #35). Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");
     }

@@ -21,7 +21,7 @@ import (
 // routeMethodsNotHere is php/tests/fixtures/route-methods.json's routes this app answers 501
 // (not translated here): the routes the Go target can't answer in PHP's order (the report says
 // why).
-var routeMethodsNotHere = []string{"GET|HEAD route-methods/anchors/{anchor}", "GET|HEAD route-methods/anchors/{word}", "GET|HEAD route-methods/plies/{ply}-{fold}"}
+var routeMethodsNotHere = []string{"GET|HEAD route-methods/anchors/{anchor}", "GET|HEAD route-methods/anchors/{word}", "GET|HEAD route-methods/plies/{ply}-{fold}", "POST route-methods/skiffs/docs"}
 
 // routeMethods501 is the requests of php/tests/fixtures/route-methods.json this target answers
 // 501 by design, PHP's answer in the table all the same: method, path, the request's

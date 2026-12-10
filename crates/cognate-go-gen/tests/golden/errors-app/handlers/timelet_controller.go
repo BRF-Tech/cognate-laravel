@@ -214,6 +214,9 @@ func TimeletControllerStoreShown(r *web.Request, params []string) *web.Response 
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerStoreText(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
 	cognate_go1 := "made"
 	cognate_go2, err := php.OptUncastTimeText(php.InputText(r, "at"))
 	if err != nil {

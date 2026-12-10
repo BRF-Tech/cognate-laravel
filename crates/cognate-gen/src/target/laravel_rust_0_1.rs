@@ -117,6 +117,9 @@ impl Target for LaravelRust01 {
         if let Some(test) = route_methods_boot(app) {
             boot.push_str(&test);
         }
+        if let Some(test) = php_input_boot(app, refused.contains(&lit("404"))) {
+            boot.push_str(&test);
+        }
         add("src/boot.rs", boot);
         add("src/lib.rs", lib_rs(app));
         add("src/replay.rs", super::replay_0_1::module(app));
@@ -178,6 +181,7 @@ impl Target for LaravelRust01 {
                 "web",
                 "the `web` group (sessions, cookies, CSRF)",
                 &app.routes.unregistered,
+                &|_| false,
             ),
         );
         add(
@@ -187,16 +191,34 @@ impl Target for LaravelRust01 {
                 "api",
                 "the `api` group (stateless, under the API prefix)",
                 &[],
+                &|_| false,
             ),
         );
         add(
             "src/routes/plain.rs",
-            route_file(&app.routes.plain, "plain", "no middleware group", &[]),
+            route_file(
+                &app.routes.plain,
+                "plain",
+                "no middleware group",
+                &[],
+                &|r| !input_methods(app, r, false).is_empty(),
+            ),
         );
+        let php_input = carries_php_input(app);
         add(
             "src/http/mod.rs",
-            format!("{HEADER}\npub mod handlers;\npub mod inputs;\npub mod middleware;\n"),
+            format!(
+                "{HEADER}\npub mod handlers;\npub mod inputs;\npub mod middleware;\n{}",
+                if php_input {
+                    "pub mod php_input;\n"
+                } else {
+                    ""
+                }
+            ),
         );
+        if php_input {
+            add("src/http/php_input.rs", php_input_rs(app));
+        }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
             add("src/http/handlers/dispatch.rs", dispatch_module(app));
@@ -411,6 +433,7 @@ fn cargo_toml(app: &App) -> String {
          {http}\
          serde = {{ version = \"1\", features = [\"derive\"] }}\n\
          serde_json = \"1\"\n\
+         {body_util}\
          # src/clock.rs: the request's frozen time is a task-local value.\n\
          tokio = {{ version = \"1\", default-features = false, features = [\"rt\"] }}\n\
          {sha2}\
@@ -418,6 +441,13 @@ fn cargo_toml(app: &App) -> String {
          [dev-dependencies]\n\
          tokio = {{ version = \"1\", default-features = false, features = [\"rt-multi-thread\", \"macros\"] }}\n",
         sha2 = super::storage_0_1::HASH_DEPENDENCIES,
+        body_util = if carries_php_input(app) {
+            // src/http/php_input.rs: laravel-rust's own test for a body read past its limit, at
+            // the version laravel-rust's tree locks.
+            "# src/http/php_input.rs: a body read past its limit, as laravel-rust tells it.\nhttp-body-util = \"=0.1.5\"\n"
+        } else {
+            ""
+        },
         php = app.php_app,
         lr = LARAVEL_RUST,
         name = lit(&app.package),
@@ -1075,6 +1105,15 @@ fn app_rs(app: &App) -> String {
         let _ = write!(s, "\n                .health({})", lit(health));
     }
     s.push_str(";\n        })");
+    let php_input = carries_php_input(app);
+    if php_input {
+        // Prepended before the replay shim and the route claim are, so it runs after them and
+        // before every other global middleware (`SpoofMethods` among them: PHP picks the input's
+        // source by the real method).
+        s.push_str(
+            "\n        // PHP's `input()`: the query added to the body's input when it is read, from the\n        // request's real method and Content-Type, before any middleware reads it\n        // (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::http::php_input::merge_input);\n        })",
+        );
+    }
     // The differential test's replay shim: inert unless the process is a replay copy.
     s.push_str(
         "\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::replay::replay);\n        })",
@@ -1090,6 +1129,14 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // Behind the connector, only its address may name the client (X-Forwarded-For,\n        // -Proto, -Host): TRUSTED_PROXIES, comma-separated addresses or CIDRs. Unset, no proxy\n        // is trusted; an entry that isn't an address stops the app at boot.\n        .with_middleware(|middleware, _| {\n            if let Ok(proxies) = std::env::var(\"TRUSTED_PROXIES\") {\n                middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));\n            }\n        })",
     );
+    if php_input {
+        // The input check (src/http/php_input.rs) right after the route check in both groups,
+        // before sessions and CSRF: prepended first, so the route check's prepend comes before
+        // it. The routes outside the groups run it after the route check (src/routes/plain.rs).
+        s.push_str(
+            "\n        // The input check on the routes that read their input, right after the route check\n        // and before sessions and CSRF read the body (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.web(|web| {\n                web.prepend(crate::http::php_input::input_check);\n            });\n            middleware.api(|api| {\n                api.prepend(crate::http::php_input::input_check);\n            });\n        })",
+        );
+    }
     // The connector's route check (src/route_check.rs): first in both groups, before sessions; the
     // routes outside them run it as their first route middleware (src/routes/plain.rs).
     s.push_str(
@@ -1590,7 +1637,7 @@ fn middleware_expr(m: &MiddlewareRef) -> String {
     }
 }
 
-fn route_line(r: &Route, indent: &str, checked: bool) -> String {
+fn route_line(r: &Route, indent: &str, checked: bool, input_check: bool) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
@@ -1638,6 +1685,13 @@ fn route_line(r: &Route, indent: &str, checked: bool) -> String {
             "\n{indent}    .middleware(crate::route_check::route_check)"
         );
     }
+    if input_check {
+        // The input check, right after the route check (src/http/php_input.rs).
+        let _ = write!(
+            line,
+            "\n{indent}    .middleware(crate::http::php_input::input_check)"
+        );
+    }
     for m in &r.middleware {
         let _ = write!(line, "\n{indent}    .middleware({})", middleware_expr(m));
     }
@@ -1651,6 +1705,7 @@ fn route_file(
     file: &str,
     what: &str,
     unregistered: &[(Route, String)],
+    input_check: &dyn Fn(&Route) -> bool,
 ) -> String {
     let mut s = format!(
         "{HEADER}\n//! Routes in {what}.\n\n#[allow(unused_imports)]\nuse laravel::http::Method;\n#[allow(unused_imports)]\nuse laravel::prelude::*;\n\n#[allow(unused_imports)]\nuse crate::http::{{handlers, middleware}};\n\n"
@@ -1681,13 +1736,13 @@ fn route_file(
             Some(d) => {
                 let _ = writeln!(s, "    route.domain({}).group(|route| {{", lit(d));
                 for r in list {
-                    s.push_str(&route_line(r, "        ", file == "plain"));
+                    s.push_str(&route_line(r, "        ", file == "plain", input_check(r)));
                 }
                 s.push_str("    });\n");
             }
             None => {
                 for r in list {
-                    s.push_str(&route_line(r, "    ", file == "plain"));
+                    s.push_str(&route_line(r, "    ", file == "plain", input_check(r)));
                 }
             }
         }
@@ -1708,8 +1763,11 @@ fn middleware_mod(app: &App) -> String {
         let _ = writeln!(s, "pub mod {};", m.module);
     }
     s.push_str(MIDDLEWARE_SUPPORT);
-    // `$request->input()` in middleware and in handlers.
-    s.push_str(MIDDLEWARE_INPUT);
+    // `$request->input()` in middleware and in handlers (on PHP's input tree,
+    // src/http/php_input.rs, which every app that reads its input carries).
+    if carries_php_input(app) {
+        s.push_str(MIDDLEWARE_INPUT);
+    }
     if app.middleware.iter().any(|m| m.uses.sha256) {
         s.push_str("\n/// `hash('sha256', $text)`: lowercase hex.\npub fn sha256_hex(text: &str) -> String {\n    use sha2::Digest as _;\n    hex::encode(sha2::Sha256::digest(text.as_bytes()))\n}\n");
     }
@@ -1719,8 +1777,8 @@ fn middleware_mod(app: &App) -> String {
 /// `$request->input()` in a translated middleware.
 const MIDDLEWARE_INPUT: &str = r#"
 /// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
-/// `ConvertEmptyStringsToNull`: the body's field (JSON or a form) before the query string's, text
-/// trimmed, `None` when it is missing, empty or not a scalar. The body is read and put back.
+/// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
+/// or not a scalar.
 pub async fn input_text(
     request: &mut laravel::http::Request,
     key: &str,
@@ -1733,45 +1791,39 @@ pub async fn input_text(
     })
 }
 
-/// `$request->input($key)`'s value, `None` when the request doesn't have the key: the body's
-/// field (JSON or a form) before the query string's, as `TrimStrings` and
-/// `ConvertEmptyStringsToNull` leave it (text trimmed, `""` null, inside arrays too). In a form
-/// or a query string, `key[..]=` makes the key an array (PHP's `parse_str`; the last of `key=` and
-/// `key[..]=` wins). The body is read and put back.
+/// `$request->input($key)`'s value, `None` when the request doesn't have the key: PHP's
+/// `input()` (src/http/php_input.rs: the source PHP reads for the request, then the query's keys
+/// it lacks), as `TrimStrings` and `ConvertEmptyStringsToNull` leave it (text trimmed, `""` null,
+/// inside arrays too). A key the input tree keeps with brackets (`key[..]=`) is an array, as
+/// PHP's `parse_str` makes it. A key that is a number answers 501 for a JSON body that is a list
+/// or a scalar (PHP's input has its keys `0`, `1`, ..; laravel-rust's none).
 #[allow(dead_code)]
 pub async fn input_value(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<serde_json::Value>> {
-    let placeholder = laravel::http::Request::from_http(laravel::axum::http::Request::new(
-        laravel::axum::body::Body::empty(),
-    ));
-    let mut http = std::mem::replace(request, placeholder).into_http();
-    let body = std::mem::take(http.body_mut());
-    let bytes = laravel::axum::body::to_bytes(body, 2 * 1024 * 1024)
-        .await
-        .map_err(|_| laravel::abort(413))?;
-    *http.body_mut() = laravel::axum::body::Body::from(bytes.clone());
-    let content_type = http
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let query = http.uri().query().unwrap_or("").to_owned();
-    *request = laravel::http::Request::from_http(http);
-    let mut value = None;
-    if content_type.contains("json") {
-        if let Ok(serde_json::Value::Object(map)) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            value = map.get(key).cloned();
-        }
-    } else if content_type.starts_with("application/x-www-form-urlencoded") {
-        value = form_value(&String::from_utf8_lossy(&bytes), key);
+    if !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()) {
+        crate::http::php_input::before_validate(request, true).await?;
     }
-    if value.is_none() {
-        value = form_value(&query, key);
-    }
-    Ok(value.map(input_clean))
+    let tree = crate::http::php_input::input_tree(request).await?;
+    Ok(tree
+        .get(key)
+        .cloned()
+        .or_else(|| bracketed(&tree, key))
+        .map(input_clean))
+}
+
+/// The values of the keys `key[..]` in order, when there are any: an array.
+fn bracketed(
+    tree: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+) -> Option<serde_json::Value> {
+    let values: Vec<serde_json::Value> = tree
+        .iter()
+        .filter(|(k, _)| k.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')))
+        .map(|(_, v)| v.clone())
+        .collect();
+    (!values.is_empty()).then_some(serde_json::Value::Array(values))
 }
 
 /// What `TrimStrings` and `ConvertEmptyStringsToNull` make of an input value.
@@ -1793,124 +1845,23 @@ fn input_clean(v: serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// A form's or a query string's value of a top-level key: its text, or (when the last pair of the
-/// key is `key[..]=`) an array, which is never empty.
-fn form_value(query: &str, key: &str) -> Option<serde_json::Value> {
-    let mut found = None;
-    for pair in query.split('&') {
-        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let k = form_decode(k);
-        if k == key {
-            found = Some(serde_json::Value::String(form_decode(v)));
-        } else if k.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')) {
-            found = Some(serde_json::Value::Array(vec![serde_json::Value::String(form_decode(v))]));
-        }
-    }
-    found
-}
-
 /// `$request->validate([...])`'s array, as Laravel's `Validator::validated()` builds it: each
-/// rule's key the request has (the body's field before the query string's), in the rules' order,
-/// as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""` null,
-/// inside arrays too). The body is read and put back.
+/// rule's key the request's input has (PHP's `input()`, src/http/php_input.rs), in the rules'
+/// order, as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""`
+/// null, inside arrays too).
 #[allow(dead_code)]
 pub async fn validated_json(
     request: &mut laravel::http::Request,
     keys: &[&str],
 ) -> laravel::Result<serde_json::Value> {
-    let placeholder = laravel::http::Request::from_http(laravel::axum::http::Request::new(
-        laravel::axum::body::Body::empty(),
-    ));
-    let mut http = std::mem::replace(request, placeholder).into_http();
-    let body = std::mem::take(http.body_mut());
-    let bytes = laravel::axum::body::to_bytes(body, 2 * 1024 * 1024)
-        .await
-        .map_err(|_| laravel::abort(413))?;
-    *http.body_mut() = laravel::axum::body::Body::from(bytes.clone());
-    let content_type = http
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let query = http.uri().query().unwrap_or("").to_owned();
-    *request = laravel::http::Request::from_http(http);
-    let json = if content_type.contains("json") {
-        match serde_json::from_slice::<serde_json::Value>(&bytes) {
-            Ok(serde_json::Value::Object(map)) => map,
-            _ => serde_json::Map::new(),
-        }
-    } else {
-        serde_json::Map::new()
-    };
-    let form = content_type
-        .starts_with("application/x-www-form-urlencoded")
-        .then(|| String::from_utf8_lossy(&bytes).into_owned());
+    let tree = crate::http::php_input::input_tree(request).await?;
     let mut out = serde_json::Map::new();
     for key in keys {
-        let value = json
-            .get(*key)
-            .cloned()
-            .or_else(|| form.as_deref().and_then(|f| form_get(f, key)).map(serde_json::Value::String))
-            .or_else(|| form_get(&query, key).map(serde_json::Value::String));
-        if let Some(v) = value {
-            out.insert((*key).to_owned(), cleaned(v));
+        if let Some(v) = tree.get(*key) {
+            out.insert((*key).to_owned(), input_clean(v.clone()));
         }
     }
     Ok(serde_json::Value::Object(out))
-}
-
-/// A value after `TrimStrings` and `ConvertEmptyStringsToNull`.
-fn cleaned(v: serde_json::Value) -> serde_json::Value {
-    match v {
-        serde_json::Value::String(s) => {
-            let t = s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'));
-            if t.is_empty() {
-                serde_json::Value::Null
-            } else {
-                serde_json::Value::String(t.to_owned())
-            }
-        }
-        serde_json::Value::Array(a) => serde_json::Value::Array(a.into_iter().map(cleaned).collect()),
-        serde_json::Value::Object(o) => {
-            serde_json::Value::Object(o.into_iter().map(|(k, v)| (k, cleaned(v))).collect())
-        }
-        other => other,
-    }
-}
-
-/// A field of a query string or a form body, decoded like PHP's `parse_str` (the last one wins).
-fn form_get(query: &str, key: &str) -> Option<String> {
-    let mut found = None;
-    for pair in query.split('&') {
-        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        if form_decode(k) == key {
-            found = Some(form_decode(v));
-        }
-    }
-    found
-}
-
-fn form_decode(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'+' => out.push(b' '),
-            b'%' if i + 2 < bytes.len()
-                && bytes[i + 1].is_ascii_hexdigit()
-                && bytes[i + 2].is_ascii_hexdigit() =>
-            {
-                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("00");
-                out.push(u8::from_str_radix(hex, 16).unwrap_or(0));
-                i += 2;
-            }
-            b => out.push(b),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 "#;
 
@@ -2528,6 +2479,18 @@ fn input_module(m: &InputModule) -> String {
             let _ = writeln!(s, "    pub {}: {ty},", f.name);
         }
         s.push_str("}\n");
+        // PHP's input has the keys `0`, `1`, .. for a JSON body that is a list or a scalar,
+        // laravel-rust's none: a rule key that is a number or starts with `*` reads them
+        // (src/http/php_input.rs `before_validate`).
+        let odd = input.fields.iter().any(|f| {
+            let key = f.key.as_deref().unwrap_or(&f.name);
+            !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit())
+        }) || input.untranslated.iter().any(|u| u.starts_with("`*"));
+        let _ = writeln!(
+            s,
+            "\nimpl {} {{\n    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).\n    pub const PHP_ODD_KEYS: bool = {odd};\n}}",
+            input.name
+        );
         if let Authorization::Derived { middleware, .. } = &input.auth {
             let list: Vec<String> = middleware.iter().map(|m| lit(m)).collect();
             let _ = writeln!(
@@ -2815,6 +2778,168 @@ fn cognate_rs(app: &App) -> String {
     }
     s.push_str("];\n");
     s.push_str(&forwarded_fn(app));
+    s
+}
+
+/// Whether a handler of the app takes the request (`Request`, or a validated input, which
+/// reads the request): laravel-rust reads its body when the handler is called.
+fn takes_request(app: &App, module: &str, function: &str) -> bool {
+    app.handlers
+        .iter()
+        .filter(|m| m.module == module)
+        .flat_map(|m| m.handlers.iter().chain(&m.helpers))
+        .filter(|h| h.function == function)
+        .any(|h| reads_request(&h.body))
+}
+
+fn reads_request(body: &Body) -> bool {
+    matches!(body, Body::Translated(t) if t.params.iter().any(|p| matches!(p, HParam::Request { .. } | HParam::Valid { .. })))
+}
+
+/// The methods of a route on which something reads the request's input before the handler's
+/// body runs: every method when the handler takes the request or a translated middleware of the
+/// route reads its input; else, in the `web` group, the methods CSRF reads the body on (all but
+/// `GET`, `HEAD` and `OPTIONS`); else none. A dispatcher never passes the request on (a
+/// candidate that takes it answers 501), so it reads none.
+fn input_methods(app: &App, r: &Route, web: bool) -> Vec<String> {
+    let handler = match &r.target {
+        RouteTarget::Handler { module, function } => takes_request(app, module, function),
+        RouteTarget::Dispatch { .. } => false,
+    };
+    let middleware = r.middleware.iter().any(|m| {
+        matches!(m, MiddlewareRef::Stub(path) if app.middleware.iter().any(|s| {
+            s.body.is_some() && s.uses.input && path.starts_with(&format!("{}::", s.module))
+        }))
+    });
+    if handler || middleware {
+        r.methods.clone()
+    } else if web {
+        r.methods
+            .iter()
+            .filter(|m| !matches!(m.as_str(), "GET" | "HEAD" | "OPTIONS"))
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    }
+}
+
+/// The routes that read their input: (methods, URI as laravel-rust reports it (the API prefix
+/// included, as in `src/route_check.rs`), domain).
+fn input_routes(app: &App) -> Vec<(Vec<String>, String, Option<String>)> {
+    let api_prefix = app.routes.api_prefix.as_deref().unwrap_or("/api");
+    let groups: [(&[Route], Option<&str>, bool); 3] = [
+        (&app.routes.web, None, true),
+        (&app.routes.api, Some(api_prefix), false),
+        (&app.routes.plain, None, false),
+    ];
+    let mut out = Vec::new();
+    for (routes, prefix, web) in groups {
+        for r in routes {
+            let methods = input_methods(app, r, web);
+            if methods.is_empty() {
+                continue;
+            }
+            let uri = match prefix {
+                Some(p) => join_uri(p, &r.uri),
+                None => r.uri.clone(),
+            };
+            out.push((methods, uri, r.domain.clone()));
+        }
+    }
+    out
+}
+
+/// Whether the app carries `src/http/php_input.rs` (and arms it): a route reads its input, or
+/// something in the crate reads the request's input (a validated input, a middleware or a
+/// handler that reads it).
+fn carries_php_input(app: &App) -> bool {
+    !input_routes(app).is_empty()
+        || !app.inputs.is_empty()
+        || app
+            .middleware
+            .iter()
+            .any(|m| m.body.is_some() && m.uses.input)
+        || app
+            .handlers
+            .iter()
+            .flat_map(|m| m.handlers.iter().chain(&m.helpers))
+            .any(|h| reads_request(&h.body))
+}
+
+/// The boot tests of `src/http/php_input.rs` (templates/laravel-rust-0.1/boot_php_input.rs), for
+/// an app that carries it and has a `web` route that reads its input on a method with a body, with
+/// no parameter and no domain (the first such route): a JSON body that isn't JSON answers 501 there,
+/// and on a path no route answers the router's answer stays (`404`, or `501` where the app refuses
+/// Laravel's 404 page). Where the `web` group keeps laravel-rust's CSRF check (no PHP session), the
+/// check reads `_token` from the query too (boot_php_input_csrf.rs). Any other app has none.
+fn php_input_boot(app: &App, refuses_404: bool) -> Option<String> {
+    if !carries_php_input(app) {
+        return None;
+    }
+    let (method, uri) = app.routes.web.iter().find_map(|r| {
+        if r.uri.contains('{') || r.domain.is_some() {
+            return None;
+        }
+        input_methods(app, r, true)
+            .into_iter()
+            .find(|m| matches!(m.as_str(), "POST" | "PUT" | "PATCH" | "DELETE"))
+            .map(|m| (m, r.uri.clone()))
+    })?;
+    let mut test = include_str!("../../templates/laravel-rust-0.1/boot_php_input.rs").to_owned();
+    if !super::bridge_0_1::php_session_used(app) {
+        test.push_str(include_str!(
+            "../../templates/laravel-rust-0.1/boot_php_input_csrf.rs"
+        ));
+    }
+    if refuses_404 {
+        test = test.replace(
+            "        .body(\"{\\\"name\\\":\")\n        .await\n        .assert_status(404_u16);\n",
+            "        .body(\"{\\\"name\\\":\")\n        .await\n        // The app refuses Laravel's 404 page (the report's `error_pages` unit): PHP's 404 is a 501 here.\n        .assert_status(501_u16);\n",
+        );
+    }
+    Some(
+        test.replace(
+            "laravel::http::Method::POST",
+            &format!("laravel::http::Method::{method}"),
+        )
+        .replace("/cognate-input-route", &uri),
+    )
+}
+
+/// `src/http/php_input.rs`: PHP's request input (the template), the app's Laravel major, the
+/// routes that read their input, and the template's tests.
+fn php_input_rs(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}{}",
+        include_str!("../../templates/laravel-rust-0.1/php_input.rs")
+    );
+    let _ = write!(
+        s,
+        "\n/// The app's Laravel major (php-facts); `None` when the facts don't name it.\npub const LARAVEL_MAJOR: Option<u64> = {};\n",
+        app.laravel_major
+            .map_or("None".to_owned(), |m| format!("Some({m})"))
+    );
+    s.push_str("\n/// The routes that read their input before the handler's body runs: (methods, URI, domain).\npub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[\n");
+    for (methods, uri, domain) in input_routes(app) {
+        let _ = writeln!(
+            s,
+            "    (&[{}], {}, {}),",
+            methods
+                .iter()
+                .map(|m| lit(m))
+                .collect::<Vec<_>>()
+                .join(", "),
+            lit(&uri),
+            domain
+                .as_deref()
+                .map_or("None".to_owned(), |d| format!("Some({})", lit(d)))
+        );
+    }
+    s.push_str("];\n");
+    s.push_str(include_str!(
+        "../../templates/laravel-rust-0.1/php_input_tests.rs"
+    ));
     s
 }
 
@@ -3802,6 +3927,7 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
     let mut args = Vec::new();
     // What a variable gets when the request leaves its optional URI parameter out.
     let mut absent_prelude = String::new();
+    let mut valid_prelude = String::new();
     for p in &t.params {
         match p {
             HParam::Params(list) => {
@@ -3855,8 +3981,15 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                 if *mutable { "mut " } else { "" },
                 crate::body::LOCALE_VAR
             )),
+            // PHP's `validate()` reads `input()` (src/http/php_input.rs): the handler takes the
+            // request and validates it first, where the `Valid<T>` extractor did.
             HParam::Valid { var, input, .. } => {
-                args.push(format!("Valid({}): Valid<{input}>", names::ident(var)))
+                args.push("mut request: laravel::http::Request".to_owned());
+                let _ = write!(
+                    valid_prelude,
+                    "    let {} = {{\n        crate::http::php_input::before_validate(&mut request, {input}::PHP_ODD_KEYS).await?;\n        request.validate::<{input}>().await?\n    }};\n",
+                    names::ident(var)
+                );
             }
             HParam::Request { mutable } => args.push(format!(
                 "{}request: laravel::http::Request",
@@ -3867,6 +4000,15 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
     let mut body = String::new();
     own_stmts(&mut body, &t.stmts, 1, true);
     body.insert_str(0, &absent_prelude);
+    body.insert_str(0, &valid_prelude);
+    // Validating (src/http/php_input.rs `before_validate`) reads the body into the request.
+    if body.contains("&mut request") {
+        for a in &mut args {
+            if a == "request: laravel::http::Request" {
+                *a = "mut request: laravel::http::Request".to_owned();
+            }
+        }
+    }
     // A body that only lends the request out (`&request`: a PHP guard's user) or reads the
     // client's address (`request.ip()` borrows it shared) doesn't need it `mut` (warnings are
     // errors).

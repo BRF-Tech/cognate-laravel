@@ -104,7 +104,8 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/rafts/{raft}
     route.get("/route-methods/rafts/{raft}", handlers::raft_controller::show)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(crate::http::php_input::input_check);
     // GET|HEAD route-methods/reels/{reel}/wind, route-methods/reels/{reel}/{step}
     route.get("/route-methods/reels/{reel}/wind", handlers::dispatch::dispatch_route_methods_reels_reel_wind)
         .middleware(crate::route_check::route_check);
@@ -119,13 +120,16 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::route_check::route_check);
     // POST route-methods/skiffs
     route.post("/route-methods/skiffs", handlers::skiff_controller::store)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(crate::http::php_input::input_check);
     // PUT route-methods/skiffs
     route.put("/route-methods/skiffs", handlers::skiff_controller::store)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(crate::http::php_input::input_check);
     // POST route-methods/skiffs/docs
     route.post("/route-methods/skiffs/docs", handlers::skiff_controller::attach)
-        .middleware(crate::route_check::route_check);
+        .middleware(crate::route_check::route_check)
+        .middleware(crate::http::php_input::input_check);
     // POST route-methods/spools/new
     route.post("/route-methods/spools/new", handlers::spool_controller::store)
         .middleware(crate::route_check::route_check);

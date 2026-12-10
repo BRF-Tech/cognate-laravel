@@ -107,7 +107,11 @@ pub async fn index() -> laravel::Result<Response> {
 /// Routes: `POST api/shelves`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store(Valid(data): Valid<ShelfStoreInput>) -> laravel::Result<Response> {
+pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = {
+        crate::http::php_input::before_validate(&mut request, ShelfStoreInput::PHP_ODD_KEYS).await?;
+        request.validate::<ShelfStoreInput>().await?
+    };
     let shelf = laravel::model::create!(Shelf { name: data.name.clone(), opens_at: crate::php::opt_date_from_text(data.opens_at.clone())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(shelf.name.clone())); cognate_raw.insert("opens_at".to_owned(), serde_json::json!(shelf.opens_at.map(crate::php::wall_text))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(shelf.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(shelf.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(shelf.id)); serde_json::Value::Object(cognate_raw) };
     let _ = crate::app_code::book_observer_created_shelf(shelf.clone(), cognate_attributes.clone()).await?;

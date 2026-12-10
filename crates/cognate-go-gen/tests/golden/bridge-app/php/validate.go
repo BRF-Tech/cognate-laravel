@@ -57,15 +57,23 @@ type Rule struct {
 type Validator struct {
 	input  Object
 	errors Object
+	// notHere is why the request's input isn't read here (InputNotHere): Err answers 501.
+	notHere string
 }
 
 // NewValidator reads the request's input as PHP's validator does.
 func NewValidator(r *web.Request) *Validator {
-	return &Validator{input: Input(r)}
+	in, why := input(r)
+
+	return &Validator{input: in, notHere: why}
 }
 
-// Err is the ValidationException, or nil when every field passed.
+// Err is the ValidationException, or nil when every field passed; the 501 of an input not read
+// here (InputNotHere) first.
 func (v *Validator) Err() error {
+	if v.notHere != "" {
+		return NotTranslatedHere(v.notHere)
+	}
 	if len(v.errors) == 0 {
 		return nil
 	}

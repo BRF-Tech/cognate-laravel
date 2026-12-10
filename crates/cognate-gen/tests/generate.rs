@@ -5253,3 +5253,70 @@ fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
         bad.join("\n")
     );
 }
+
+/// Every app that carries src/http/php_input.rs carries the template and its tests as they are:
+/// the generator adds only the app's Laravel major and the routes that read their input between
+/// them. It arms it too: the global `merge_input`, the input check in both groups, and the
+/// dependency the body check reads a body's limit with.
+#[test]
+fn the_php_input_module_is_the_template() {
+    let template = include_str!("../templates/laravel-rust-0.1/php_input.rs");
+    let tests = include_str!("../templates/laravel-rust-0.1/php_input_tests.rs");
+    let mut carried = 0;
+    for fixture in FIXTURES {
+        let out = outputs(fixture);
+        let Some(module) = out.get("src/http/php_input.rs") else {
+            assert!(!out["src/app.rs"].contains("php_input"), "{fixture}");
+            assert!(!out["src/http/mod.rs"].contains("php_input"), "{fixture}");
+            continue;
+        };
+        carried += 1;
+        let start = module
+            .find(template)
+            .unwrap_or_else(|| panic!("{fixture}: the template"));
+        assert!(
+            module[..start].lines().all(|l| l.starts_with("// ")),
+            "{fixture}: only the header before the template"
+        );
+        let rest = &module[start + template.len()..];
+        assert!(rest.ends_with(tests), "{fixture}: the tests last");
+        let lines: Vec<&str> = rest[..rest.len() - tests.len()]
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with("///"))
+            .collect();
+        assert!(
+            lines.len() >= 3 && lines[0].starts_with("pub const LARAVEL_MAJOR: Option<u64> = "),
+            "{fixture}: {lines:?}"
+        );
+        assert_eq!(
+            lines[1], "pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[",
+            "{fixture}"
+        );
+        assert_eq!(lines[lines.len() - 1], "];", "{fixture}");
+        assert!(
+            lines[2..lines.len() - 1]
+                .iter()
+                .all(|l| l.starts_with("    (&[\"") && l.ends_with("),")),
+            "{fixture}: {lines:?}"
+        );
+        assert!(
+            out["src/http/mod.rs"].contains("pub mod php_input;\n"),
+            "{fixture}"
+        );
+        let app = &out["src/app.rs"];
+        assert!(
+            app.contains("middleware.prepend(crate::http::php_input::merge_input);"),
+            "{fixture}"
+        );
+        assert!(
+            app.contains("web.prepend(crate::http::php_input::input_check);")
+                && app.contains("api.prepend(crate::http::php_input::input_check);"),
+            "{fixture}"
+        );
+        assert!(
+            out["Cargo.toml"].contains("http-body-util = \"=0.1.5\"\n"),
+            "{fixture}"
+        );
+    }
+    assert!(carried > 0);
+}

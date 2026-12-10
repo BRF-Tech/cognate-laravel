@@ -17,7 +17,11 @@ use crate::http::inputs::payment_controller_inputs::*;
 /// Routes: `POST api/accounts/{account}/payments`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn pay(Params(account_key): Params<i64>, Valid(data): Valid<PaymentPayInput>) -> laravel::Result<Response> {
+pub async fn pay(Params(account_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = {
+        crate::http::php_input::before_validate(&mut request, PaymentPayInput::PHP_ODD_KEYS).await?;
+        request.validate::<PaymentPayInput>().await?
+    };
     let mut account = match Account::find(account_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Account", account_key))),

@@ -3730,6 +3730,7 @@ dependencies = [
  "cognate",
  "hex",
  "hmac",
+ "http-body-util",
  "laravel-rust",
  "laravel-rust-http",
  "serde",

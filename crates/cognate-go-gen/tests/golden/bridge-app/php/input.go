@@ -5,9 +5,13 @@ package php
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
+	"mime/multipart"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -19,23 +23,150 @@ import (
 // maxBody is PHP's post_max_size (8M), the most of a body Input reads.
 const maxBody = 8 << 20
 
-// Input is $request->input(): the input source (the JSON body; for GET and HEAD the query
-// string; else the form body) and then the query string's keys it lacks, after PHP's global
-// TrimStrings and ConvertEmptyStringsToNull. Laravel Go has no merged input
-// (web/bind.go:33, web/validate.go:19-22) and trims with strings.TrimSpace.
+// LaravelMajor is the app's Laravel major (php-facts), 0 when the facts don't name it: PHP's
+// isJson() differs between Laravel 12 and 13.
+var LaravelMajor int
+
+// IsJSON is PHP's $request->isJson() (Http/Concerns/InteractsWithContentTypes.php isJson): the
+// Content-Type contains `/json` or `+json`, any letter case on Laravel 13
+// (Str::contains(.., ignoreCase: true)), exact case on Laravel 12. ok is false when the answer
+// depends on the major and the app's is unknown.
+func IsJSON(contentType string) (isJSON, ok bool) {
+	exact := strings.Contains(contentType, "/json") || strings.Contains(contentType, "+json")
+	lower := strings.ToLower(contentType)
+	anyCase := strings.Contains(lower, "/json") || strings.Contains(lower, "+json")
+	switch {
+	case LaravelMajor == 13:
+		return anyCase, true
+	case LaravelMajor == 12:
+		return exact, true
+	case exact == anyCase:
+		return exact, true
+	}
+
+	return false, false
+}
+
+// Source is where PHP's input() reads from (Http/Request.php getInputSource).
+type Source int
+
+const (
+	// SourceEmpty is an empty bag: a body PHP reads nothing of.
+	SourceEmpty Source = iota
+	// SourceQuery is the query string: a GET or HEAD request that isn't JSON.
+	SourceQuery
+	// SourceJSON is the JSON body (isJson()).
+	SourceJSON
+	// SourceForm is the form or multipart body ($_POST; on PHP 8.4 request_parse_body()).
+	SourceForm
+)
+
+// InputSource is where PHP's input() reads this request from, or why it isn't read here (the
+// shapes PHP reads by its version or the app's Laravel major, which this app answers 501 where it
+// reads its input; the reasons are the Rust target's):
+//
+//   - JSON (isJson()): the JSON body.
+//   - GET and HEAD otherwise: the query.
+//   - POST: $_POST, which PHP's SAPI fills for a form and a multipart form, the media type in any
+//     letter case.
+//   - PUT, PATCH, DELETE, QUERY (Symfony Request::createFromGlobals, Request.php:300-323): PHP
+//     8.3 parses the body as a form only when there is no Content-Type or it starts with
+//     lowercase application/x-www-form-urlencoded; PHP 8.4 calls request_parse_body(), which
+//     reads any letter case and multipart too, and nothing without a type. The same on both: a
+//     lowercase form type, a body of another type (empty bag), no body.
+//   - Any other method: an empty bag.
+func InputSource(r *web.Request) (Source, string) {
+	values, typed := r.Header["Content-Type"]
+	contentType := ""
+	if typed && len(values) > 0 {
+		contentType = values[0]
+	}
+	for i := 0; i < len(contentType); i++ {
+		if c := contentType[i]; c != '\t' && (c < ' ' || c > '~') {
+			return SourceEmpty, "a Content-Type that isn't plain text"
+		}
+	}
+	media, _, _ := strings.Cut(contentType, ";")
+	media = strings.TrimSpace(media)
+	if strings.ContainsAny(media, ", \t") {
+		return SourceEmpty, "a Content-Type PHP's SAPI cuts at a comma or a space"
+	}
+	isJSON, ok := IsJSON(contentType)
+	if !ok {
+		return SourceEmpty, "a JSON Content-Type in mixed case, with the app's Laravel major unknown"
+	}
+	if isJSON {
+		return SourceJSON, ""
+	}
+	if r.Method == "GET" || r.Method == "HEAD" {
+		return SourceQuery, ""
+	}
+	media = strings.ToLower(media)
+	form := media == "application/x-www-form-urlencoded"
+	multipart := media == "multipart/form-data"
+	if r.Method == "POST" {
+		if form || multipart {
+			return SourceForm, ""
+		}
+
+		return SourceEmpty, ""
+	}
+	parses := r.Method == "PUT" || r.Method == "PATCH" || r.Method == "DELETE" || r.Method == "QUERY"
+	switch {
+	case !parses:
+		return SourceEmpty, ""
+	case !typed:
+		if len(r.TransferEncoding) > 0 || r.ContentLength > 0 {
+			return SourceEmpty, "a non-POST body without a Content-Type (PHP 8.3 reads a form, 8.4 nothing)"
+		}
+	case form && strings.HasPrefix(contentType, "application/x-www-form-urlencoded"):
+		return SourceForm, ""
+	case form:
+		return SourceEmpty, "a non-POST form whose Content-Type isn't lowercase (PHP 8.4 reads it, 8.3 doesn't)"
+	case multipart:
+		return SourceEmpty, "a non-POST multipart form (PHP 8.4 reads it, 8.3 doesn't)"
+	}
+
+	return SourceEmpty, ""
+}
+
+// Input is $request->input(): the input source (InputSource) and then the query string's keys
+// it lacks, after PHP's global TrimStrings and ConvertEmptyStringsToNull. Laravel Go has no merged
+// input (web/bind.go:33, web/validate.go:19-22) and trims with strings.TrimSpace. A request whose
+// input isn't read here (InputNotHere) reads as its query alone; its readers answer 501 first.
 func Input(r *web.Request) Object {
+	out, _ := input(r)
+
+	return out
+}
+
+// InputNotHere is why PHP's input() of this request isn't read here, "" when it is: a handler
+// or middleware that reads the input answers 501 with it before its body runs.
+func InputNotHere(r *web.Request) string {
+	_, why := input(r)
+
+	return why
+}
+
+func input(r *web.Request) (Object, string) {
 	query := ParseStr(r.URL.RawQuery)
 	var source Object
-	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	isJSON := mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
-	switch {
-	case isJSON:
+	from, why := InputSource(r)
+	switch from {
+	case SourceJSON:
 		source = jsonBody(r)
-	case r.Method == "GET" || r.Method == "HEAD":
+	case SourceQuery:
 		source = query
-	case mediaType == "application/x-www-form-urlencoded":
-		raw, _ := r.PeekBody(maxBody)
-		source = ParseStr(string(raw))
+	case SourceForm:
+		// InputSource's reading of the type: its media type before `;`, in any case.
+		media, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
+		if strings.EqualFold(strings.TrimSpace(media), "multipart/form-data") {
+			_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			source, why = multipartBody(r, params["boundary"])
+		} else {
+			raw, _ := r.PeekBody(maxBody)
+			source = ParseStr(string(raw))
+		}
 	}
 	out := Object{}
 	for _, p := range source {
@@ -47,7 +178,7 @@ func Input(r *web.Request) Object {
 		}
 	}
 
-	return cleanInput(out, "").(Object)
+	return cleanInput(out, "").(Object), why
 }
 
 // ValidatedJSON is the array $request->validate([...]) returns, once its rules passed:
@@ -145,6 +276,132 @@ func QueryText(r *web.Request, key string) *string {
 	}
 
 	return &text
+}
+
+// multipartKey holds a multipart POST's body, kept by keepMultipart before Laravel Go's
+// ParseInput reads it (web/body.go readMultipart streams the body away).
+type multipartKey struct{}
+
+// keepMultipart keeps a multipart POST's raw body (up to one byte past post_max_size) for
+// multipartBody; Laravel Go counts the peeked bytes against its limits when it reads them.
+func keepMultipart(r *web.Request) *web.Request {
+	if _, kept := r.Context().Value(multipartKey{}).([]byte); kept {
+		return r
+	}
+	if from, why := InputSource(r); from != SourceForm || why != "" {
+		return r
+	}
+	if media, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); !strings.EqualFold(strings.TrimSpace(media), "multipart/form-data") {
+		return r
+	}
+	raw, err := r.PeekBody(maxBody + 1)
+	if err != nil {
+		return r
+	}
+
+	return r.WithContext(context.WithValue(r.Context(), multipartKey{}, raw))
+}
+
+// multipartBody is a multipart POST's $_POST: its text fields, each name read as parse_str()
+// reads a key (PHP's rfc1867 parser registers them as its query parser does), in the body's
+// order. A file part goes into PHP's $_FILES, and $request->all() reads files with the input
+// (mergeFilesWithInput): not read here, nor a body over post_max_size or one Go's reader can't
+// read. A part with an empty filename is a file input left empty (no file, no field).
+func multipartBody(r *web.Request, boundary string) (Object, string) {
+	raw, ok := r.Context().Value(multipartKey{}).([]byte)
+	switch {
+	case !ok:
+		return nil, "a multipart body the route check didn't keep"
+	case len(raw) > maxBody:
+		return nil, "a multipart body over PHP's post_max_size"
+	}
+	reader := multipart.NewReader(bytes.NewReader(raw), boundary)
+	var pairs []string
+	for {
+		part, err := reader.NextRawPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, "a multipart body Go's reader can't read"
+		}
+		_, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
+		if err != nil {
+			return nil, "a multipart part whose Content-Disposition Go's reader can't read"
+		}
+		if filename, file := params["filename"]; file {
+			if filename != "" {
+				return nil, "a multipart body with a file (PHP's all() reads files with the input)"
+			}
+			continue
+		}
+		value, err := io.ReadAll(part)
+		if err != nil {
+			return nil, "a multipart body Go's reader can't read"
+		}
+		pairs = append(pairs, url.QueryEscape(params["name"])+"="+url.QueryEscape(string(value)))
+	}
+
+	return ParseStr(strings.Join(pairs, "&")), ""
+}
+
+// parseCheck is the check before every route's middleware (RouteCheck): Laravel Go v0.2.0's
+// router parses every request's body before the route's handler (routing/table.go:244-246, its
+// CSRF middleware too) and answers a body it refuses with an error PHP never gives (PHP reads an
+// unreadable JSON body as empty and goes on), so this app reads it first (ParseInput keeps its
+// result) and answers 501 for any error, PHP's answer whatever it is: invalid JSON or UTF-8,
+// duplicate keys, nesting deeper than 64, more fields or query pairs than MaxInputVars, JSON keys
+// over their byte limit, too many files, an unreadable form or multipart body. The one exception
+// is a body over Laravel Go's byte limit (Limits.Body, Limits.Uploads), which keeps Laravel Go's
+// 413 (a known limit, docs/generate.md). The multipart POST's body is kept first (keepMultipart).
+func parseCheck(r *web.Request) (*web.Request, *web.Response) {
+	r = keepMultipart(r)
+	err := r.ParseInput()
+	switch {
+	case err == nil:
+		return r, nil
+	case overByteLimit(err):
+		return r, web.Fail(err)
+	}
+
+	return r, web.Fail(NotTranslatedHere("a request body Laravel Go v0.2.0's input parser refuses (" + parseError(err) + ")"))
+}
+
+// byteLimits are the starts of Laravel Go v0.2.0's two byte-size 413s (web/body.go:544 and
+// :372), which give their limit's context before the shared "The POST data is too large."
+// (postTooLarge, :461): every 413 of its input parser is the same error value, so only that text
+// tells them apart.
+var byteLimits = []string{"the request body is larger than its ", "the form's text fields are larger than their "}
+
+// overByteLimit is whether ParseInput's error is a body over Laravel Go's byte limit: a 413 whose
+// context starts with one of byteLimits. A reworded one fails safe: it matches none and answers
+// 501, never 413.
+func overByteLimit(err error) bool {
+	e, ok := errors.AsType[*web.Error](err)
+	if !ok || e.Status != http.StatusRequestEntityTooLarge {
+		return false
+	}
+	limit, _, wrapped := strings.Cut(err.Error(), ": ")
+	if !wrapped {
+		return false
+	}
+	for _, start := range byteLimits {
+		if strings.HasPrefix(limit, start) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// parseError is the error's message for the 501's reason: Laravel Go's message, with the limit's
+// context of a 413.
+func parseError(err error) string {
+	if e, ok := errors.AsType[*web.Error](err); ok && e.Message != "" && e.Status != http.StatusRequestEntityTooLarge {
+		return e.Message
+	}
+
+	return err.Error()
 }
 
 func jsonBody(r *web.Request) Object {

@@ -116,7 +116,8 @@ type cognateChecked struct {
 	page, unprepared bool
 }
 
-// RouteCheck is the route check.
+// RouteCheck is the route check, and then the check of the request's body before the route's
+// middleware read it (parseCheck, php/input.go).
 var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
 		h.done = true
@@ -131,6 +132,10 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 		log.Printf("cognate-go: %s %s answered 409 route_mismatch: the connector named %q, this app matched %q (php/cognate.go)", r.Method, r.URL.Path, claim, matched)
 
 		return cognateAnswer(r.Request, claim, matched)
+	}
+	r, refused := parseCheck(r)
+	if refused != nil {
+		return refused
 	}
 
 	return next(r)

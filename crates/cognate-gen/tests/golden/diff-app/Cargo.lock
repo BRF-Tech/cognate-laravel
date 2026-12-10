@@ -694,6 +694,7 @@ dependencies = [
  "base64 0.23.1",
  "hex",
  "hmac",
+ "http-body-util",
  "laravel-rust",
  "laravel-rust-http",
  "serde",

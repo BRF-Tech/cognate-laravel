@@ -19,6 +19,11 @@ pub struct BoardStoreInput {
     pub name: String,
 }
 
+impl BoardStoreInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}
+
 impl ValidatesRequest for BoardStoreInput {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
         Ok(false)

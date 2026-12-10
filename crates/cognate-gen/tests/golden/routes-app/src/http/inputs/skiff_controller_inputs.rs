@@ -18,6 +18,11 @@ pub struct SkiffStoreInput {
     pub name: String,
 }
 
+impl SkiffStoreInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}
+
 /// From `$request->validate([...])` in `App\Http\Controllers\SkiffController@attach` (app/Http/Controllers/SkiffController.php:18).
 ///
 /// cognate: decision `D-3` (fixture, 2026-12-10; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
@@ -29,4 +34,9 @@ pub struct SkiffAttachInput {
     pub name: String,
     #[validate(required)]
     pub doc: UploadedFile,
+}
+
+impl SkiffAttachInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
 }

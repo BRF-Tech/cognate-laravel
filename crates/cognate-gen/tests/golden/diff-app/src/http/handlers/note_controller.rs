@@ -76,7 +76,11 @@ pub async fn show(Params(note_key): Params<i64>) -> laravel::Result<Response> {
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - query on a relation of this kind at app/Http/Controllers/NoteController.php:58
 #[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn update(Params(note_key): Params<i64>, Valid(data): Valid<NoteUpdateInput>) -> laravel::Result<Response> {
+pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let data = {
+        crate::http::php_input::before_validate(&mut request, NoteUpdateInput::PHP_ODD_KEYS).await?;
+        request.validate::<NoteUpdateInput>().await?
+    };
     let mut note = match Note::find(note_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),

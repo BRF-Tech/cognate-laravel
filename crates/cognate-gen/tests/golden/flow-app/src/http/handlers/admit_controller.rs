@@ -19,7 +19,10 @@ use crate::http::inputs::admit_controller_inputs::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let _ = crate::app_code::desk_controller_require_scope(&mut request, "admit".to_owned()).await?;
-    let data = request.validate::<crate::http::inputs::admit_controller_inputs::AdmitStoreInput>().await?;
+    let data = {
+        crate::http::php_input::before_validate(&mut request, crate::http::inputs::admit_controller_inputs::AdmitStoreInput::PHP_ODD_KEYS).await?;
+        request.validate::<crate::http::inputs::admit_controller_inputs::AdmitStoreInput>().await?
+    };
     let visit = crate::app_code::permit_desk_admit(data.holder.clone(), data.code.clone(), data.note.clone()).await?;
     Ok(Json(serde_json::json!(crate::app_code::admit_controller_summary(visit.clone()).await?)).with_status(201))
 }
