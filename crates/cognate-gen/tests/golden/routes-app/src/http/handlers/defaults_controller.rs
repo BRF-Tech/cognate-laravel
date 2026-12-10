@@ -20,6 +20,19 @@ pub async fn badge(Params(badge): Params<Option<String>>) -> laravel::Result<Res
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/badges/{{badge?}} badge={}", match badge.clone() { Some(value) => value, None => "none".to_owned() })).into_response())
 }
 
+/// PHP: `App\Http\Controllers\DefaultsController@buoy` (app/Http/Controllers/DefaultsController.php:52).
+///
+/// Routes: `GET|HEAD route-methods/buoys/{buoy?}`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn buoy(Params(buoy): Params<Option<i64>>) -> laravel::Result<Response> {
+    let Some(buoy) = buoy else {
+        // cognate: not translated here: the request without the route parameter: a null default of a parameter that isn't text
+        return Err(laravel::abort(501));
+    };
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/buoys/{{buoy?}} buoy={}", buoy)).into_response())
+}
+
 /// PHP: `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
 ///
 /// Routes: `GET|HEAD route-methods/charts/{map?}`.
@@ -85,6 +98,15 @@ pub async fn chart_2(Params(map): Params<Option<String>>) -> laravel::Result<Res
 pub async fn shelf(Params(shelf): Params<Option<String>>) -> laravel::Result<Response> {
     let shelf = shelf.unwrap_or_else(|| "top".to_owned());
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/shelves/{{shelf?}} shelf={}", shelf.clone())).into_response())
+}
+
+/// PHP: `App\Http\Controllers\DefaultsController@tally` (app/Http/Controllers/DefaultsController.php:47).
+///
+/// Routes: `GET|HEAD route-methods/tallies/{tally}`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn tally(Params(tally): Params<i64>) -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/tallies/{{tally}} tally={}", tally)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@trail` (app/Http/Controllers/DefaultsController.php:22).

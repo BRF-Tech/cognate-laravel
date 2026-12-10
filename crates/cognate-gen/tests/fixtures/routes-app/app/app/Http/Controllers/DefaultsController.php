@@ -43,4 +43,14 @@ class DefaultsController
     {
         return 'map='.$map;
     }
+
+    public function tally(int $tally): string
+    {
+        return 'route GET|HEAD route-methods/tallies/{tally} tally='.$tally;
+    }
+
+    public function buoy(?int $buoy = null): string
+    {
+        return 'route GET|HEAD route-methods/buoys/{buoy?} buoy='.$buoy;
+    }
 }

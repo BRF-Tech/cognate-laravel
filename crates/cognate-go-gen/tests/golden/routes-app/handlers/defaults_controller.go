@@ -31,6 +31,24 @@ func DefaultsControllerBadge(r *web.Request, params []string) *web.Response {
 	return php.HTMLResponse(cognate_go2, 200)
 }
 
+// DefaultsControllerBuoy is PHP's `App\Http\Controllers\DefaultsController@buoy` (app/Http/Controllers/DefaultsController.php:52).
+//
+// Routes: `GET|HEAD route-methods/buoys/{buoy?}`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func DefaultsControllerBuoy(r *web.Request, params []string) *web.Response {
+	if params[0] == "" {
+		return web.Fail(php.NotTranslatedHere("the request without the route parameter: a null default of a parameter that isn't text"))
+	}
+	buoy, ok := php.ParamInt(params[0])
+	if !ok {
+		return php.Abort(404, "")
+	}
+	_ = buoy
+	cognate_go1 := "route GET|HEAD route-methods/buoys/{buoy?} buoy=" + php.Str(buoy)
+	return php.HTMLResponse(cognate_go1, 200)
+}
+
 // DefaultsControllerChart is PHP's `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
 //
 // Routes: `GET|HEAD route-methods/charts/{map?}`.
@@ -139,6 +157,21 @@ func DefaultsControllerShelf(r *web.Request, params []string) *web.Response {
 	}
 	_ = shelf
 	cognate_go1 := "route GET|HEAD route-methods/shelves/{shelf?} shelf=" + shelf
+	return php.HTMLResponse(cognate_go1, 200)
+}
+
+// DefaultsControllerTally is PHP's `App\Http\Controllers\DefaultsController@tally` (app/Http/Controllers/DefaultsController.php:47).
+//
+// Routes: `GET|HEAD route-methods/tallies/{tally}`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func DefaultsControllerTally(r *web.Request, params []string) *web.Response {
+	tally, ok := php.ParamInt(params[0])
+	if !ok {
+		return php.Abort(404, "")
+	}
+	_ = tally
+	cognate_go1 := "route GET|HEAD route-methods/tallies/{tally} tally=" + php.Str(tally)
 	return php.HTMLResponse(cognate_go1, 200)
 }
 

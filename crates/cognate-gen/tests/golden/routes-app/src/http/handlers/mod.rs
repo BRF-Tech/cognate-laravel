@@ -4,6 +4,7 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod anchor_controller;
+pub mod closures;
 pub mod defaults_controller;
 pub mod dispatch;
 pub mod hook_controller;
@@ -14,9 +15,12 @@ pub mod params_controller;
 pub mod pin_controller;
 pub mod ply_controller;
 pub mod quill_controller;
+pub mod raft_controller;
 pub mod reel_controller;
 pub mod spool_controller;
+pub mod strict_controller;
 pub mod tag_controller;
+pub mod tally_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]

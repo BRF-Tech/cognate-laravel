@@ -449,6 +449,90 @@
       },
       {
         "domain": null,
+        "method": "POST",
+        "uri": "route-methods/tallies/new",
+        "name": null,
+        "action": "App\\Http\\Controllers\\TallyController@store",
+        "middleware": [],
+        "path": "app/Http/Controllers/TallyController.php:7",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 32
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/tallies/{tally}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@tally",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:47",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 33
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/buoys/{buoy?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\DefaultsController@buoy",
+        "middleware": [],
+        "path": "app/Http/Controllers/DefaultsController.php:52",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 34
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/sums/{sum}",
+        "name": null,
+        "action": "Closure",
+        "middleware": [],
+        "path": "routes/plain.php:51",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 35
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/stricts/{strict}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\StrictController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/StrictController.php:9",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 36
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "route-methods/rafts/{raft}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\RaftController@show",
+        "middleware": [],
+        "path": "app/Http/Controllers/RaftController.php:9",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 37
+      },
+      {
+        "domain": null,
         "method": "GET|HEAD",
         "uri": "params/swap/{a}/{b}",
         "name": null,
@@ -459,7 +543,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 32
+        "order": 38
       },
       {
         "domain": "{account}.params.test",
@@ -473,7 +557,7 @@
           "pin": "[0-9]+"
         },
         "defaults": [],
-        "order": 33
+        "order": 39
       }
     ],
     "models": []

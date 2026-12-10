@@ -429,15 +429,188 @@ fn another_target_renders_the_same_analysis() {
 }
 
 #[test]
-fn anyone_is_never_generated() {
+fn anyone_is_never_generated_without_an_explicit_answer() {
+    // The generator never derives `anyone` and never defaults to it: an input lets anyone
+    // submit it only when the fixture's own decisions file answers `anyone` for that input
+    // (`input:<Name>`, one handler's input), bound to the handler's file as it is now. The
+    // inputs that let anyone submit them are exactly those, each with the report's warning; a
+    // fixture without a decisions file has none.
     for fixture in FIXTURES {
-        for (path, contents) in outputs(fixture) {
+        let opts = options(fixture);
+        let expected = answered_anyone(&opts);
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let report = serde_json::to_string_pretty(&generated.report).unwrap();
+        let mut found: BTreeMap<String, String> = BTreeMap::new();
+        let files = generated
+            .files
+            .iter()
+            .map(|f| (f.path.as_str(), f.contents.as_str()))
+            .chain([("cognate/report.json", report.as_str())]);
+        for (path, contents) in files {
+            for (input, from) in anyone_inputs(fixture, path, contents) {
+                let unit = generated
+                    .report
+                    .units
+                    .iter()
+                    .find(|u| u.id == format!("input:{input}"))
+                    .unwrap_or_else(|| panic!("{fixture}/{path}: no unit for {input}"));
+                let source = unit.source.clone().unwrap_or_default();
+                // The decision binds this input's own file: the handler the input belongs to.
+                if let Some(file) = expected.get(&input) {
+                    assert!(
+                        source.starts_with(&format!("{file}:")),
+                        "{fixture}: {input} comes from {source}, its decision binds {file}"
+                    );
+                }
+                let again = found.insert(input.clone(), format!("{from} ({path})"));
+                assert!(again.is_none(), "{fixture}: {input} twice");
+            }
+        }
+        assert_eq!(
+            found.keys().collect::<Vec<_>>(),
+            expected.keys().collect::<Vec<_>>(),
+            "{fixture}: the inputs that let anyone submit them ({found:?}) aren't the ones its decisions file answers `anyone`"
+        );
+        let warned: Vec<&String> = generated
+            .report
+            .warnings
+            .iter()
+            .filter(|w| w.contains("lets anyone submit"))
+            .collect();
+        assert_eq!(warned.len(), expected.len(), "{fixture}: {warned:?}");
+        for input in expected.keys() {
             assert!(
-                !contents.contains("validate(anyone"),
-                "{fixture}/{path} lets anyone submit an input"
+                warned
+                    .iter()
+                    .any(|w| w.contains(&format!("`input:{input}`"))),
+                "{fixture}: no warning for {input}: {warned:?}"
+            );
+        }
+        if *fixture == "routes-app" {
+            // The one input a fixture lets anyone submit: the rafts route's, for the
+            // route-methods table's rows.
+            assert_eq!(
+                found.keys().collect::<Vec<_>>(),
+                ["RaftShowInput"],
+                "{found:?}"
+            );
+            assert!(
+                found["RaftShowInput"].contains(r"`App\Http\Controllers\RaftController@show`"),
+                "{found:?}"
             );
         }
     }
+}
+
+/// The inputs a fixture's decisions file answers `anyone` for, with the file each answer is
+/// bound to, where every file it binds is unchanged.
+fn answered_anyone(opts: &Options) -> BTreeMap<String, String> {
+    let Some(path) = &opts.decisions else {
+        return BTreeMap::new();
+    };
+    let file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let current = |b: &serde_json::Value| {
+        cognate_gen::decisions::file_sha256(&opts.app_dir, b["file"].as_str().unwrap()).as_deref()
+            == b["sha256"].as_str()
+    };
+    let mut out = BTreeMap::new();
+    for d in file["decisions"].as_array().unwrap() {
+        let Some(input) = d["unit"].as_str().and_then(|u| u.strip_prefix("input:")) else {
+            continue;
+        };
+        let binds = &d["binds"];
+        if d["answer"] == "anyone"
+            && current(&binds["input"])
+            && binds["middleware"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(current)
+        {
+            out.insert(
+                input.to_owned(),
+                binds["input"]["file"].as_str().unwrap().to_owned(),
+            );
+        }
+    }
+    out
+}
+
+/// Each `validate(anyone` in a generated file, with the input it marks and the doc line that
+/// names the handler; one anywhere but on an input fails.
+fn anyone_inputs(fixture: &str, path: &str, contents: &str) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for (at, _) in contents.match_indices("validate(anyone") {
+        let rest = &contents[at..];
+        let end = rest
+            .find("pub struct ")
+            .unwrap_or_else(|| panic!("{fixture}/{path}: `validate(anyone` outside an input"));
+        assert!(
+            rest[..end]
+                .lines()
+                .skip(1)
+                .filter(|l| !l.trim().is_empty())
+                .all(|l| l.trim_start().starts_with("#[")),
+            "{fixture}/{path}: `validate(anyone` outside an input"
+        );
+        let name: String = rest[end + "pub struct ".len()..]
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        let doc = &contents[..at];
+        let from = doc
+            .rfind("/// From ")
+            .map(|s| doc[s..].lines().next().unwrap_or_default().to_owned())
+            .unwrap_or_default();
+        found.push((name, from));
+    }
+    found
+}
+
+#[test]
+fn an_anyone_answer_goes_stale_when_its_handler_changes() {
+    // routes-app's decisions file lets anyone submit the rafts input, bound to the handler's
+    // file: once that file changes, the answer no longer applies, the input refuses every
+    // request again and the report asks again, saying why.
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&root().join("tests/fixtures/routes-app/app"), &app);
+    let handler = app.join("app/Http/Controllers/RaftController.php");
+    let mut text = std::fs::read_to_string(&handler).unwrap();
+    text.push_str("// changed after the decision\n");
+    std::fs::write(&handler, text).unwrap();
+    let mut opts = options("routes-app");
+    opts.app_dir = app;
+    assert!(answered_anyone(&opts).is_empty());
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let report = serde_json::to_value(&generated.report).unwrap();
+    let item = report["needs_decision"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["unit"] == "input:RaftShowInput")
+        .unwrap_or_else(|| panic!("{}", report["needs_decision"]));
+    assert!(
+        item["stale"]
+            .as_str()
+            .unwrap()
+            .contains("RaftController.php` changed since the decision"),
+        "{item}"
+    );
+    assert!(report.get("decided").is_none(), "{}", report["decided"]);
+    assert!(
+        !generated
+            .report
+            .warnings
+            .iter()
+            .any(|w| w.contains("lets anyone submit")),
+        "{:?}",
+        generated.report.warnings
+    );
+    let inputs = file_of(&generated, "src/http/inputs/raft_controller_inputs.rs").unwrap();
+    assert!(inputs.contains("cognate: needs_decision"), "{inputs}");
+    assert!(!inputs.contains("validate(anyone"), "{inputs}");
 }
 
 #[test]

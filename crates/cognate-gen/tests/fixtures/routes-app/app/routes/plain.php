@@ -12,7 +12,9 @@ use App\Http\Controllers\PlyController;
 use App\Http\Controllers\QuillController;
 use App\Http\Controllers\ReelController;
 use App\Http\Controllers\SpoolController;
+use App\Http\Controllers\StrictController;
 use App\Http\Controllers\TagController;
+use App\Http\Controllers\TallyController;
 use Illuminate\Support\Facades\Route;
 
 // The routes of php/tests/fixtures/route-methods.json, in its order, outside the middleware groups.
@@ -43,6 +45,12 @@ Route::get('route-methods/lanes/{lane?}', [DefaultsController::class, 'lane'])->
 Route::get('route-methods/badges/{badge?}', [DefaultsController::class, 'badge']);
 Route::get('route-methods/charts/{map?}', [DefaultsController::class, 'chart']);
 Route::get('route-methods/seas/{map?}', [DefaultsController::class, 'chart'])->defaults('map', 'sea');
+Route::post('route-methods/tallies/new', [TallyController::class, 'store']);
+Route::get('route-methods/tallies/{tally}', [DefaultsController::class, 'tally']);
+Route::get('route-methods/buoys/{buoy?}', [DefaultsController::class, 'buoy']);
+Route::get('route-methods/sums/{sum}', fn (int $sum) => 'route GET|HEAD route-methods/sums/{sum} sum='.$sum);
+Route::get('route-methods/stricts/{strict}', [StrictController::class, 'show']);
+Route::get('route-methods/rafts/{raft}', [RaftController::class, 'show']);
 
 // Outside the table: handlers whose parameters PHP passes by position, not by name.
 Route::get('params/swap/{a}/{b}', [ParamsController::class, 'swap']);
