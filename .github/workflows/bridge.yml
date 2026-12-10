@@ -74,9 +74,19 @@ jobs:
           if [ "${{ matrix.laravel }}" = "13" ]; then
             composer install --no-interaction --no-progress --prefer-dist
           else
+            # Laravel 12: Composer refuses packages with security advisories, and the ranges
+            # published for laravel/framework (for example `<12.76.0|<13.46.0`, where `|` means
+            # "or") cover every 12.x release, so none would resolve. This leg installs for tests
+            # only, so it turns the block off; the next step prints the advisories.
+            composer config audit.block-insecure false
             composer update --no-interaction --no-progress --prefer-dist --with-all-dependencies --with "laravel/framework:${{ matrix.laravel }}.*"
           fi
           php artisan --version
+
+      - name: Security advisories of the Laravel 12 install (printed, not blocking)
+        if: matrix.laravel == '12'
+        working-directory: examples/medialibrary/php
+        run: composer audit --no-interaction || true
 
       - name: PHP tests (security, calls, identity, signature vectors)
         working-directory: examples/medialibrary/php
