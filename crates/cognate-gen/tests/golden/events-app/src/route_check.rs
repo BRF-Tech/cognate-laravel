@@ -802,7 +802,24 @@ pub(crate) mod router_errors_tests {
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["POST"], "/api/accounts/{account}/payments", None, Owner::Route("POST api/accounts/{account}/payments")),
+    (&["GET", "HEAD"], "/api/corbels/{id}", None, Owner::Route("GET|HEAD api/corbels/{id}")),
+    (&["GET", "HEAD"], "/api/finials/{id}", None, Owner::Route("GET|HEAD api/finials/{id}")),
+    (&["GET", "HEAD"], "/api/finials/{id}/gloss", None, Owner::Route("GET|HEAD api/finials/{id}/gloss")),
+    (&["GET", "HEAD"], "/api/lintels/{id}", None, Owner::Route("GET|HEAD api/lintels/{id}")),
+    (&["GET", "HEAD"], "/api/ormolus/{id}", None, Owner::Route("GET|HEAD api/ormolus/{id}")),
+    (&["GET", "HEAD"], "/api/plinths", None, Owner::Route("GET|HEAD api/plinths")),
+    (&["GET", "HEAD"], "/api/plinths/{id}", None, Owner::Route("GET|HEAD api/plinths/{id}")),
+    (&["GET", "HEAD"], "/api/plinths/{id}/append", None, Owner::Route("GET|HEAD api/plinths/{id}/append")),
+    (&["GET", "HEAD"], "/api/plinths/{id}/hidden", None, Owner::Route("GET|HEAD api/plinths/{id}/hidden")),
+    (&["GET", "HEAD"], "/api/plinths/{id}/set-hidden", None, Owner::Route("GET|HEAD api/plinths/{id}/set-hidden")),
+    (&["GET", "HEAD"], "/api/plinths/{id}/set-visible", None, Owner::Route("GET|HEAD api/plinths/{id}/set-visible")),
+    (&["GET", "HEAD"], "/api/plinths/{id}/visible", None, Owner::Route("GET|HEAD api/plinths/{id}/visible")),
+    (&["GET", "HEAD"], "/api/quillons/{id}", None, Owner::Route("GET|HEAD api/quillons/{id}")),
+    (&["GET", "HEAD"], "/api/quillons/{id}/crest", None, Owner::Route("GET|HEAD api/quillons/{id}/crest")),
+    (&["GET", "HEAD"], "/api/quillons/{id}/gloss", None, Owner::Route("GET|HEAD api/quillons/{id}/gloss")),
+    (&["GET", "HEAD"], "/api/quillons/{id}/motto", None, Owner::Route("GET|HEAD api/quillons/{id}/motto")),
     (&["GET", "HEAD"], "/api/rates", None, Owner::Route("GET|HEAD api/rates")),
+    (&["GET", "HEAD"], "/api/tessels/{id}", None, Owner::Route("GET|HEAD api/tessels/{id}")),
 ];
 
 /// The app forwards no path to PHP (it has no bridge).

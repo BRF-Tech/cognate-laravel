@@ -1029,6 +1029,11 @@ struct T<'c, 'a> {
     /// leaves out and PHP's JSON shows (`json()`, `T::note_left_out_json`): the statement
     /// fails closed (`T::stmt`).
     json_left_out: std::cell::RefCell<Vec<String>>,
+    /// Models made JSON while translating the current statement whose JSON PHP builds with
+    /// what the generated model doesn't hold (`$appends`, the model's own serialization
+    /// methods, a call in its own source that changes what it shows; `T::json_extras`), as
+    /// (gap construct, evidence): the statement fails closed (`T::stmt`).
+    json_extras: std::cell::RefCell<Vec<(&'static str, String)>>,
     input: Option<(String, String, String)>,
     /// Field name -> type of the validated input.
     input_fields: BTreeMap<String, Ty>,
@@ -2516,6 +2521,7 @@ impl<'c, 'a> T<'c, 'a> {
             gaps: Vec::new(),
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
+            json_extras: std::cell::RefCell::new(Vec::new()),
             input: None,
             input_fields: BTreeMap::new(),
             counts: Counts::default(),
@@ -3223,6 +3229,7 @@ impl T<'_, '_> {
         let out = self.stmt_rules(s);
         let serialized = std::mem::take(&mut *self.json_gaps.borrow_mut());
         let left_out = std::mem::take(&mut *self.json_left_out.borrow_mut());
+        let extras = std::mem::take(&mut *self.json_extras.borrow_mut());
         let out = out?;
         if !serialized.is_empty() {
             self.gap(
@@ -3247,7 +3254,22 @@ impl T<'_, '_> {
                 ),
             );
         }
-        if !serialized.is_empty() || !left_out.is_empty() {
+        // What PHP's JSON of a model shows beyond its columns' values: one gap per construct.
+        let mut constructs: Vec<&'static str> = Vec::new();
+        for (construct, _) in &extras {
+            if !constructs.contains(construct) {
+                constructs.push(construct);
+            }
+        }
+        for construct in constructs {
+            let evidence: Vec<&str> = extras
+                .iter()
+                .filter(|(c, _)| *c == construct)
+                .map(|(_, e)| e.as_str())
+                .collect();
+            self.gap(s.line(), GapClass::NotYet, construct, evidence.join(", "));
+        }
+        if !serialized.is_empty() || !left_out.is_empty() || !extras.is_empty() {
             return None;
         }
         // A rule that gave up after translating the call may have counted it once more: the

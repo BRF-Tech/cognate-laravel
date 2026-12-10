@@ -11,6 +11,22 @@ use laravel::prelude::*;
 use super::PHP_WHITESPACE;
 use crate::models::*;
 
+/// PHP: `App\Http\Controllers\OrderController@conceal` (app/Http/Controllers/OrderController.php:40).
+///
+/// Routes: `POST api/orders/{order}/conceal`.
+///
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/OrderController.php:42` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - ->makeHiddenIf() at app/Http/Controllers/OrderController.php:42
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn conceal(Params(order_key): Params<i64>) -> laravel::Result<Response> {
+    let order = match Order::find(order_key).await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+    };
+    return Err(laravel::abort(501));
+}
+
 /// PHP: `App\Http\Controllers\OrderController@label` (app/Http/Controllers/OrderController.php:15).
 ///
 /// Routes: `POST api/orders/{order}/label`.

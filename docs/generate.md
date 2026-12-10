@@ -247,8 +247,22 @@ One `#[model]` struct per PHP model:
   one variant per case, `#[serde(rename)]` to the stored value). A cast that doesn't fit the
   column is kept as the column type and noted. `encrypted` casts are kept as stored text and
   left out of JSON (decrypting them isn't generated yet).
-- **Hidden** attributes (`$hidden`) get `#[serde(skip)]`. Appended attributes and accessors are
-  listed as gaps: their bodies aren't translated into models.
+- **Hidden** attributes (`$hidden`) get `#[serde(skip)]`.
+- **Accessors and mutators** aren't translated into models. A column with one
+  (`get…Attribute()`, `set…Attribute()` or a method returning `Attribute`, as `model:show`
+  reports it or, for a model it reported no attributes for, as the model's own source declares
+  it) is left out with a gap, so its JSON, a read and a write answer 501 as for any left-out
+  column; the model's key column is kept. An appended attribute (`$appends`, from `model:show`
+  or the model's source) and an accessor on no column are gaps on the model.
+- **JSON beyond the columns**: PHP's JSON of a model also shows its appended attributes, goes
+  through the model's own `serializeDate()`, `toArray()`, `toJson()`, `jsonSerialize()`,
+  `attributesToArray()`, `relationsToArray()`, `getArrayable…()`, `getHidden()` or
+  `getVisible()` when the model, a parent or a trait in the app declares one, and shows what the
+  model's own code hides or makes visible (a `makeHidden()` in `booted()`). A statement that
+  makes such a model JSON answers 501 naming the attribute, the method or the call. A call that
+  changes at run time what one model shows (`makeHidden()`, `makeVisible()`, `setHidden()`,
+  `setVisible()`, `append()`, their `..If` and `merge..` forms) is a gap where it is made, and is
+  never taken for a package's method.
 - **Relations** from `model:show`, with their arguments read from the relation method's
   `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
   `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when

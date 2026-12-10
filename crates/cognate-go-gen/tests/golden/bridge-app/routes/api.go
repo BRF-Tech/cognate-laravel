@@ -12,6 +12,8 @@ import (
 
 // API registers the routes in PHP's `api` group (stateless, under the API prefix).
 func API(route *routing.Router, _ *config.Config) {
+	// POST api/orders/{order}/conceal (App\Http\Controllers\OrderController@conceal)
+	route.Post("/orders/{order}/conceal", php.Params(handlers.OrderControllerConceal, "order"))
 	// POST api/orders/{order}/label (App\Http\Controllers\OrderController@label)
 	route.Post("/orders/{order}/label", php.Params(handlers.OrderControllerLabel, "order"))
 }

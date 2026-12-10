@@ -47,6 +47,7 @@ pub async fn drift_show(Params(id_text): Params<String>) -> laravel::Result<Resp
 ///
 /// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:48: `kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it
+/// - JSON of a model whose own code changes what it shows at app/Http/Controllers/TideController.php:48: `Kelpbed`: a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn kelp_by_serial() -> laravel::Result<Response> {
     laravel::abort!(501);
@@ -59,6 +60,7 @@ pub async fn kelp_by_serial() -> laravel::Result<Response> {
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/TideController.php:31` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:31
+/// - JSON of a model whose own code changes what it shows at app/Http/Controllers/TideController.php:31
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn kelp_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::kelpShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;

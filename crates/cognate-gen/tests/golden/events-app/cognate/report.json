@@ -16,16 +16,16 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 3,
+      "tables": 10,
       "views": 0
     }
   },
   "summary": {
-    "units": 18,
+    "units": 59,
     "by_status": {
-      "generated": 14,
+      "generated": 21,
       "needs_decision": 1,
-      "partial": 3
+      "partial": 37
     },
     "by_kind": {
       "config": {
@@ -41,7 +41,8 @@
         "generated": 4
       },
       "handler": {
-        "generated": 2
+        "generated": 4,
+        "partial": 15
       },
       "input": {
         "needs_decision": 1
@@ -50,10 +51,12 @@
         "generated": 1
       },
       "model": {
-        "generated": 3
+        "generated": 6,
+        "partial": 4
       },
       "route": {
-        "generated": 2
+        "generated": 4,
+        "partial": 15
       },
       "service": {
         "generated": 1,
@@ -62,18 +65,21 @@
     }
   },
   "routes": {
-    "total": 2,
-    "registered": 2,
-    "complete": 2,
+    "total": 19,
+    "registered": 19,
+    "complete": 4,
     "body_only": 0,
-    "stub_categories": {},
+    "stub_categories": {
+      "guard prefix": 14,
+      "not translated yet: ->…->makeHidden()": 1
+    },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 10,
-    "methods_translated": 9,
-    "expressions_total": 172,
-    "expressions_translated": 126
+    "methods_total": 27,
+    "methods_translated": 11,
+    "expressions_total": 266,
+    "expressions_translated": 157
   },
   "units": [
     {
@@ -84,6 +90,42 @@
       "source": "app/Models/Account.php",
       "details": {
         "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Corbel",
+      "status": "generated",
+      "file": "src/models/corbel.rs",
+      "source": "app/Models/Corbel.php",
+      "details": {
+        "fields": 2,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Finial",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column with a PHP accessor or mutator",
+          "location": "app/Models/Finial.php",
+          "evidence": "`finials.gloss`: PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated; the field is left out"
+        },
+        {
+          "class": "not_yet",
+          "construct": "appended attribute (accessor in $appends)",
+          "location": "app/Models/Finial.php",
+          "evidence": "`gleam` is computed by a PHP accessor and serialized with the model; accessor bodies aren't translated into models yet"
+        }
+      ],
+      "file": "src/models/finial.rs",
+      "source": "app/Models/Finial.php",
+      "details": {
+        "fields": 1,
         "relations": 0
       }
     },
@@ -100,6 +142,28 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Lintel",
+      "status": "generated",
+      "file": "src/models/lintel.rs",
+      "source": "app/Models/Lintel.php",
+      "details": {
+        "fields": 2,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Ormolu",
+      "status": "generated",
+      "file": "src/models/ormolu.rs",
+      "source": "app/Models/Ormolu.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Payment",
       "status": "generated",
       "file": "src/models/payment.rs",
@@ -110,12 +174,75 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Plinth",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "attribute accessor/mutator",
+          "location": "app/Models/Plinth.php",
+          "evidence": "`shimmer` has a PHP accessor or mutator"
+        }
+      ],
+      "file": "src/models/plinth.rs",
+      "source": "app/Models/Plinth.php",
+      "details": {
+        "fields": 2,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Quillon",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column with a PHP accessor or mutator",
+          "location": "app/Models/Quillon.php",
+          "evidence": "`quillons.motto`: PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated; the field is left out"
+        },
+        {
+          "class": "not_yet",
+          "construct": "column with a PHP accessor or mutator",
+          "location": "app/Models/Quillon.php",
+          "evidence": "`quillons.crest`: PHP reads or writes it through the model's accessor or mutator (`attribute`), which isn't translated; the field is left out"
+        }
+      ],
+      "file": "src/models/quillon.rs",
+      "source": "app/Models/Quillon.php",
+      "details": {
+        "fields": 2,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Tessel",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "appended attribute (accessor in $appends)",
+          "location": "app/Models/Tessel.php",
+          "evidence": "`gleam` is computed by a PHP accessor and serialized with the model; accessor bodies aren't translated into models yet"
+        }
+      ],
+      "file": "src/models/tessel.rs",
+      "source": "app/Models/Tessel.php",
+      "details": {
+        "fields": 2,
+        "relations": 0
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 3,
+        "tables": 10,
         "views": 0
       }
     },
@@ -127,6 +254,240 @@
         "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
       ],
       "source": "config/queue.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/corbels/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:61",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/corbels/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@corbel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/finials/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:67",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/finials/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@finial"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/finials/{id}/gloss",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:72",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/finials/{id}/gloss",
+        "php": "App\\Http\\Controllers\\GlazeController@finialGloss"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lintels/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:78",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/lintels/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@lintel"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/ormolus/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:55",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/ormolus/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@ormolu"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:120",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/plinths",
+        "php": "App\\Http\\Controllers\\GlazeController@plinthsHidden"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:84",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/plinths/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@plinth"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths/{id}/append",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:115",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/plinths/{id}/append",
+        "php": "App\\Http\\Controllers\\GlazeController@plinthAppend"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths/{id}/hidden",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:89",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/plinths/{id}/hidden",
+        "php": "App\\Http\\Controllers\\GlazeController@plinthHidden"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths/{id}/set-hidden",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:102",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/plinths/{id}/set-hidden",
+        "php": "App\\Http\\Controllers\\GlazeController@plinthSetHidden"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths/{id}/set-visible",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:110",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/plinths/{id}/set-visible",
+        "php": "App\\Http\\Controllers\\GlazeController@plinthSetVisible"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/plinths/{id}/visible",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:97",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/plinths/{id}/visible",
+        "php": "App\\Http\\Controllers\\GlazeController@plinthVisible"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/quillons/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:21",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/quillons/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@quillon"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/quillons/{id}/crest",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:33",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/quillons/{id}/crest",
+        "php": "App\\Http\\Controllers\\GlazeController@quillonCrest"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/quillons/{id}/gloss",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:43",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/quillons/{id}/gloss",
+        "php": "App\\Http\\Controllers\\GlazeController@quillonGloss"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/quillons/{id}/motto",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:27",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/quillons/{id}/motto",
+        "php": "App\\Http\\Controllers\\GlazeController@quillonMotto"
+      }
     },
     {
       "kind": "route",
@@ -142,6 +503,21 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/tessels/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/GlazeController.php:49",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/tessels/{id}",
+        "php": "App\\Http\\Controllers\\GlazeController@tessel"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/accounts/{account}/payments",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -150,6 +526,392 @@
         "body": "translated",
         "diff_key": "POST api/accounts/{account}/payments",
         "php": "App\\Http\\Controllers\\PaymentController@pay"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@corbel",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:63 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model its own code serializes",
+          "location": "app/Http/Controllers/GlazeController.php:63",
+          "evidence": "`Corbel::toArray()` (app/Models/Corbel.php:14): PHP's JSON of the model goes through it"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:61",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:63",
+        "cut_reason": "gap",
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@finial",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:69 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/GlazeController.php:69",
+          "evidence": "`finials.gloss` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with an appended attribute",
+          "location": "app/Http/Controllers/GlazeController.php:69",
+          "evidence": "`Finial::gleam` (`$appends`): PHP's JSON shows what its accessor computes"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:67",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:69",
+        "cut_reason": "gap",
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@finialGloss",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:74 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column the model leaves out",
+          "location": "app/Http/Controllers/GlazeController.php:74",
+          "evidence": "`finials.gloss` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated)"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:72",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:74",
+        "cut_reason": "gap",
+        "expressions": 6,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@lintel",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:80 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model whose own code changes what it shows",
+          "location": "app/Http/Controllers/GlazeController.php:80",
+          "evidence": "`Lintel`: a call of `makeHidden()` may change what it shows (app/Models/Lintel.php:16)"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:78",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:80",
+        "cut_reason": "gap",
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@ormolu",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:57 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model its own code serializes",
+          "location": "app/Http/Controllers/GlazeController.php:57",
+          "evidence": "`Ormolu::serializeDate()` (app/Models/Ormolu.php:13): PHP's JSON of the model goes through it"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:55",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:57",
+        "cut_reason": "gap",
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinth",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:84",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinthAppend",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:117 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->…->append()",
+          "location": "app/Http/Controllers/GlazeController.php:117",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:115",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:117",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinthHidden",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:92 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->makeHidden()",
+          "location": "app/Http/Controllers/GlazeController.php:92",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:89",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:92",
+        "cut_reason": "gap",
+        "expressions": 9,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinthSetHidden",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:105 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->setHidden()",
+          "location": "app/Http/Controllers/GlazeController.php:105",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:102",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:105",
+        "cut_reason": "gap",
+        "expressions": 10,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinthSetVisible",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:112 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->…->setVisible()",
+          "location": "app/Http/Controllers/GlazeController.php:112",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:110",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:112",
+        "cut_reason": "gap",
+        "expressions": 6,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinthVisible",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:99 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->…->makeVisible()",
+          "location": "app/Http/Controllers/GlazeController.php:99",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:97",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:99",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@plinthsHidden",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: ->…->makeHidden()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->…->makeHidden()",
+          "location": "app/Http/Controllers/GlazeController.php:122",
+          "evidence": ""
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:120",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@quillon",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:23 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/GlazeController.php:23",
+          "evidence": "`quillons.motto` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated), `quillons.crest` (PHP reads or writes it through the model's accessor or mutator (`attribute`), which isn't translated): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:21",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:23",
+        "cut_reason": "gap",
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@quillonCrest",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:36 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/GlazeController.php:36",
+          "evidence": "`Quillon::crest`: the model leaves it out (PHP reads or writes it through the model's accessor or mutator (`attribute`), which isn't translated)"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:33",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:36",
+        "cut_reason": "gap",
+        "expressions": 14,
+        "expressions_translated": 10
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@quillonGloss",
+      "status": "generated",
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:43",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@quillonMotto",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:29 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column the model leaves out",
+          "location": "app/Http/Controllers/GlazeController.php:29",
+          "evidence": "`quillons.motto` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated)"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:27",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:29",
+        "cut_reason": "gap",
+        "expressions": 6,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\GlazeController@tessel",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/GlazeController.php:51 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with an appended attribute",
+          "location": "app/Http/Controllers/GlazeController.php:51",
+          "evidence": "`Tessel::gleam` (`$appends`): PHP's JSON shows what its accessor computes"
+        }
+      ],
+      "file": "src/http/handlers/glaze_controller.rs",
+      "source": "app/Http/Controllers/GlazeController.php:49",
+      "details": {
+        "cut": "app/Http/Controllers/GlazeController.php:51",
+        "cut_reason": "gap",
+        "expressions": 3,
+        "expressions_translated": 0
       }
     },
     {
@@ -374,6 +1136,84 @@
   "gaps": [
     {
       "class": "not_yet",
+      "construct": "column with a PHP accessor or mutator",
+      "count": 3,
+      "first": "app/Models/Finial.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model its own code serializes",
+      "count": 2,
+      "first": "app/Http/Controllers/GlazeController.php:63"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a column the model leaves out",
+      "count": 2,
+      "first": "app/Http/Controllers/GlazeController.php:69"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with an appended attribute",
+      "count": 2,
+      "first": "app/Http/Controllers/GlazeController.php:69"
+    },
+    {
+      "class": "not_yet",
+      "construct": "appended attribute (accessor in $appends)",
+      "count": 2,
+      "first": "app/Models/Finial.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column the model leaves out",
+      "count": 2,
+      "first": "app/Http/Controllers/GlazeController.php:74"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->makeHidden()",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:92"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->setHidden()",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:105"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->append()",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:117"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->makeHidden()",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:122"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->makeVisible()",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:99"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->setVisible()",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:112"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model whose own code changes what it shows",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:80"
+    },
+    {
+      "class": "not_yet",
       "construct": "Laravel's error view of a Laravel major the generator has no copy of",
       "count": 1,
       "first": "templates/laravel/errors/minimal.blade.php"
@@ -386,9 +1226,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "attribute accessor/mutator",
+      "count": 1,
+      "first": "app/Models/Plinth.php"
+    },
+    {
+      "class": "not_yet",
       "construct": "parameter or return type",
       "count": 1,
       "first": "app/Services/Ledger.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a column the model doesn't map",
+      "count": 1,
+      "first": "app/Http/Controllers/GlazeController.php:36"
     }
   ],
   "bridge": {

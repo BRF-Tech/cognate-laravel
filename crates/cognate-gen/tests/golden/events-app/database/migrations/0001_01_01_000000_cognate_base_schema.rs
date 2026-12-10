@@ -20,10 +20,36 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("corbels", |table| {
+            table.id();
+            table.string("gloss");
+        })
+        .await?;
+    tx.schema()
+        .create("finials", |table| {
+            table.id();
+            table.string("gloss");
+        })
+        .await?;
+    tx.schema()
         .create("ledger_notes", |table| {
             table.id();
             table.big_integer("payment_id");
             table.string("text");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("lintels", |table| {
+            table.id();
+            table.string("gloss");
+        })
+        .await?;
+    tx.schema()
+        .create("ormolus", |table| {
+            table.id();
+            table.string("gloss");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })
@@ -35,6 +61,26 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("amount");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("plinths", |table| {
+            table.id();
+            table.string("gloss");
+        })
+        .await?;
+    tx.schema()
+        .create("quillons", |table| {
+            table.id();
+            table.string("gloss");
+            table.string("motto").nullable();
+            table.string("crest");
+        })
+        .await?;
+    tx.schema()
+        .create("tessels", |table| {
+            table.id();
+            table.string("gloss");
         })
         .await?;
     tx.schema()

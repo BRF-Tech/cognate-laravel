@@ -1506,6 +1506,12 @@
           "construct": "JSON of a model with a column the model leaves out",
           "location": "app/Http/Controllers/TideController.php:48",
           "evidence": "`kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model whose own code changes what it shows",
+          "location": "app/Http/Controllers/TideController.php:48",
+          "evidence": "`Kelpbed`: a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)"
         }
       ],
       "file": "handlers/tide_controller.go",
@@ -1528,6 +1534,12 @@
           "construct": "JSON of a model with a column the model leaves out",
           "location": "app/Http/Controllers/TideController.php:31",
           "evidence": "`kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model whose own code changes what it shows",
+          "location": "app/Http/Controllers/TideController.php:31",
+          "evidence": "`Kelpbed`: a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)"
         }
       ],
       "file": "handlers/tide_controller.go",
@@ -1741,6 +1753,12 @@
       "construct": "column type `timestamp(0) with time zone`",
       "count": 3,
       "first": "app/Models/Driftlog.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model whose own code changes what it shows",
+      "count": 2,
+      "first": "app/Http/Controllers/TideController.php:48"
     },
     {
       "class": "not_yet",

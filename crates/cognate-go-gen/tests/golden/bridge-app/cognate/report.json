@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 15,
+    "units": 17,
     "by_status": {
       "generated": 11,
-      "partial": 4
+      "partial": 6
     },
     "by_kind": {
       "config": {
@@ -35,7 +35,7 @@
       },
       "handler": {
         "generated": 3,
-        "partial": 1
+        "partial": 2
       },
       "middleware": {
         "generated": 2
@@ -48,23 +48,25 @@
       },
       "route": {
         "generated": 4,
-        "partial": 1
+        "partial": 2
       }
     }
   },
   "routes": {
-    "total": 5,
-    "registered": 5,
+    "total": 6,
+    "registered": 6,
     "complete": 5,
     "body_only": 0,
-    "stub_categories": {},
+    "stub_categories": {
+      "guard prefix": 1
+    },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 6,
+    "methods_total": 7,
     "methods_translated": 6,
-    "expressions_total": 72,
-    "expressions_translated": 72
+    "expressions_total": 77,
+    "expressions_translated": 73
   },
   "units": [
     {
@@ -154,6 +156,21 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/orders/{order}/conceal",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/OrderController.php:40",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/orders/{order}/conceal",
+        "php": "App\\Http\\Controllers\\OrderController@conceal"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/orders/{order}/label",
       "status": "partial",
       "gaps": [
@@ -191,6 +208,30 @@
       ],
       "file": "handlers/middleware.go",
       "source": "app/Http/Middleware/StampReport.php:11"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\OrderController@conceal",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/OrderController.php:42 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "->makeHiddenIf()",
+          "location": "app/Http/Controllers/OrderController.php:42",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/order_controller.go",
+      "source": "app/Http/Controllers/OrderController.php:40",
+      "details": {
+        "cut": "app/Http/Controllers/OrderController.php:42",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 1
+      }
     },
     {
       "kind": "handler",
@@ -311,6 +352,12 @@
       "construct": "laravel-go-0.2: this statement",
       "count": 2,
       "first": "app/Http/Controllers/OrderController.php:15"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->makeHiddenIf()",
+      "count": 1,
+      "first": "app/Http/Controllers/OrderController.php:42"
     },
     {
       "class": "not_yet",

@@ -76,6 +76,8 @@ pub struct PhpAttribute {
     pub name: String,
     pub cast: Option<String>,
     pub hidden: bool,
+    /// In the model's `$appends`. model:show gives `null` for a column and `true` or `false`
+    /// for an accessor that isn't one.
     pub appended: bool,
     pub fillable: bool,
     /// model:show gave it a column type: a column of the table (an accessor has none).
@@ -312,7 +314,7 @@ impl Facts {
                                             name: string(&a["name"]).unwrap_or_default(),
                                             cast: string(&a["cast"]),
                                             hidden: a["hidden"].as_bool().unwrap_or(false),
-                                            appended: !a["appended"].is_null(),
+                                            appended: a["appended"].as_bool().unwrap_or(false),
                                             fillable: a["fillable"].as_bool().unwrap_or(false),
                                             column: !a["type"].is_null(),
                                         })
