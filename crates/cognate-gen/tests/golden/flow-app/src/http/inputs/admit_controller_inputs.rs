@@ -23,6 +23,11 @@ pub struct AdmitStoreInput {
     pub note: Option<String>,
 }
 
+impl AdmitStoreInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}
+
 impl ValidatesRequest for AdmitStoreInput {
     /// Decision `D-1`: one of these middleware let the request through.
     async fn authorize(request: &Request) -> laravel::Result<bool> {

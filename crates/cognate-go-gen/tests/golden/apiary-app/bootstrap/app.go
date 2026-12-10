@@ -63,6 +63,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	// A tenant's connection is the default one on the tenant's schema.
 	bridgeapp.Database = cfg.Database.Connection
 	php.AppDebug = env.Bool("APP_DEBUG", false)
+	php.LaravelMajor = 13
 	if zone, err := time.LoadLocation(env.String("APP_TIMEZONE", "UTC")); err == nil {
 		php.Zone = zone
 	}

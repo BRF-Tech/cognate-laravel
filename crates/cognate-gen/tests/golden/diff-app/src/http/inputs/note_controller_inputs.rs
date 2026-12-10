@@ -18,6 +18,11 @@ pub struct NoteStoreInput {
     pub body: Option<String>,
 }
 
+impl NoteStoreInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}
+
 /// From `$request->validate([...])` in `App\Http\Controllers\NoteController@update` (app/Http/Controllers/NoteController.php:56).
 ///
 /// Who may submit it: any logged-in user, from the route middleware (PATCH api/notes/{note}: auth).
@@ -28,6 +33,11 @@ pub struct NoteUpdateInput {
     pub title: String,
 }
 
+impl NoteUpdateInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}
+
 /// From `$request->validate([...])` in `App\Http\Controllers\NoteController@attach` (app/Http/Controllers/NoteController.php:73).
 ///
 /// Who may submit it: any logged-in user, from the route middleware (POST api/notes/{note}/attachments: auth).
@@ -36,4 +46,9 @@ pub struct NoteUpdateInput {
 pub struct NoteAttachInput {
     #[validate(required, max_kilobytes(1024))]
     pub file: UploadedFile,
+}
+
+impl NoteAttachInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
 }

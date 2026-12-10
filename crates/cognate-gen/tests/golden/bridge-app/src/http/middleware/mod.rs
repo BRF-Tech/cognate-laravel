@@ -150,8 +150,8 @@ pub fn attribute<T: Clone + 'static>(request: &laravel::http::Request, name: &st
 }
 
 /// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
-/// `ConvertEmptyStringsToNull`: the body's field (JSON or a form) before the query string's, text
-/// trimmed, `None` when it is missing, empty or not a scalar. The body is read and put back.
+/// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
+/// or not a scalar.
 pub async fn input_text(
     request: &mut laravel::http::Request,
     key: &str,
@@ -164,45 +164,39 @@ pub async fn input_text(
     })
 }
 
-/// `$request->input($key)`'s value, `None` when the request doesn't have the key: the body's
-/// field (JSON or a form) before the query string's, as `TrimStrings` and
-/// `ConvertEmptyStringsToNull` leave it (text trimmed, `""` null, inside arrays too). In a form
-/// or a query string, `key[..]=` makes the key an array (PHP's `parse_str`; the last of `key=` and
-/// `key[..]=` wins). The body is read and put back.
+/// `$request->input($key)`'s value, `None` when the request doesn't have the key: PHP's
+/// `input()` (src/http/php_input.rs: the source PHP reads for the request, then the query's keys
+/// it lacks), as `TrimStrings` and `ConvertEmptyStringsToNull` leave it (text trimmed, `""` null,
+/// inside arrays too). A key the input tree keeps with brackets (`key[..]=`) is an array, as
+/// PHP's `parse_str` makes it. A key that is a number answers 501 for a JSON body that is a list
+/// or a scalar (PHP's input has its keys `0`, `1`, ..; laravel-rust's none).
 #[allow(dead_code)]
 pub async fn input_value(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<serde_json::Value>> {
-    let placeholder = laravel::http::Request::from_http(laravel::axum::http::Request::new(
-        laravel::axum::body::Body::empty(),
-    ));
-    let mut http = std::mem::replace(request, placeholder).into_http();
-    let body = std::mem::take(http.body_mut());
-    let bytes = laravel::axum::body::to_bytes(body, 2 * 1024 * 1024)
-        .await
-        .map_err(|_| laravel::abort(413))?;
-    *http.body_mut() = laravel::axum::body::Body::from(bytes.clone());
-    let content_type = http
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let query = http.uri().query().unwrap_or("").to_owned();
-    *request = laravel::http::Request::from_http(http);
-    let mut value = None;
-    if content_type.contains("json") {
-        if let Ok(serde_json::Value::Object(map)) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-            value = map.get(key).cloned();
-        }
-    } else if content_type.starts_with("application/x-www-form-urlencoded") {
-        value = form_value(&String::from_utf8_lossy(&bytes), key);
+    if !key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()) {
+        crate::http::php_input::before_validate(request, true).await?;
     }
-    if value.is_none() {
-        value = form_value(&query, key);
-    }
-    Ok(value.map(input_clean))
+    let tree = crate::http::php_input::input_tree(request).await?;
+    Ok(tree
+        .get(key)
+        .cloned()
+        .or_else(|| bracketed(&tree, key))
+        .map(input_clean))
+}
+
+/// The values of the keys `key[..]` in order, when there are any: an array.
+fn bracketed(
+    tree: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+) -> Option<serde_json::Value> {
+    let values: Vec<serde_json::Value> = tree
+        .iter()
+        .filter(|(k, _)| k.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')))
+        .map(|(_, v)| v.clone())
+        .collect();
+    (!values.is_empty()).then_some(serde_json::Value::Array(values))
 }
 
 /// What `TrimStrings` and `ConvertEmptyStringsToNull` make of an input value.
@@ -224,122 +218,21 @@ fn input_clean(v: serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// A form's or a query string's value of a top-level key: its text, or (when the last pair of the
-/// key is `key[..]=`) an array, which is never empty.
-fn form_value(query: &str, key: &str) -> Option<serde_json::Value> {
-    let mut found = None;
-    for pair in query.split('&') {
-        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let k = form_decode(k);
-        if k == key {
-            found = Some(serde_json::Value::String(form_decode(v)));
-        } else if k.strip_prefix(key).is_some_and(|rest| rest.starts_with('[')) {
-            found = Some(serde_json::Value::Array(vec![serde_json::Value::String(form_decode(v))]));
-        }
-    }
-    found
-}
-
 /// `$request->validate([...])`'s array, as Laravel's `Validator::validated()` builds it: each
-/// rule's key the request has (the body's field before the query string's), in the rules' order,
-/// as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""` null,
-/// inside arrays too). The body is read and put back.
+/// rule's key the request's input has (PHP's `input()`, src/http/php_input.rs), in the rules'
+/// order, as the global `TrimStrings` and `ConvertEmptyStringsToNull` left it (text trimmed, `""`
+/// null, inside arrays too).
 #[allow(dead_code)]
 pub async fn validated_json(
     request: &mut laravel::http::Request,
     keys: &[&str],
 ) -> laravel::Result<serde_json::Value> {
-    let placeholder = laravel::http::Request::from_http(laravel::axum::http::Request::new(
-        laravel::axum::body::Body::empty(),
-    ));
-    let mut http = std::mem::replace(request, placeholder).into_http();
-    let body = std::mem::take(http.body_mut());
-    let bytes = laravel::axum::body::to_bytes(body, 2 * 1024 * 1024)
-        .await
-        .map_err(|_| laravel::abort(413))?;
-    *http.body_mut() = laravel::axum::body::Body::from(bytes.clone());
-    let content_type = http
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let query = http.uri().query().unwrap_or("").to_owned();
-    *request = laravel::http::Request::from_http(http);
-    let json = if content_type.contains("json") {
-        match serde_json::from_slice::<serde_json::Value>(&bytes) {
-            Ok(serde_json::Value::Object(map)) => map,
-            _ => serde_json::Map::new(),
-        }
-    } else {
-        serde_json::Map::new()
-    };
-    let form = content_type
-        .starts_with("application/x-www-form-urlencoded")
-        .then(|| String::from_utf8_lossy(&bytes).into_owned());
+    let tree = crate::http::php_input::input_tree(request).await?;
     let mut out = serde_json::Map::new();
     for key in keys {
-        let value = json
-            .get(*key)
-            .cloned()
-            .or_else(|| form.as_deref().and_then(|f| form_get(f, key)).map(serde_json::Value::String))
-            .or_else(|| form_get(&query, key).map(serde_json::Value::String));
-        if let Some(v) = value {
-            out.insert((*key).to_owned(), cleaned(v));
+        if let Some(v) = tree.get(*key) {
+            out.insert((*key).to_owned(), input_clean(v.clone()));
         }
     }
     Ok(serde_json::Value::Object(out))
-}
-
-/// A value after `TrimStrings` and `ConvertEmptyStringsToNull`.
-fn cleaned(v: serde_json::Value) -> serde_json::Value {
-    match v {
-        serde_json::Value::String(s) => {
-            let t = s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{feff}' | '\u{200b}' | '\u{200e}'));
-            if t.is_empty() {
-                serde_json::Value::Null
-            } else {
-                serde_json::Value::String(t.to_owned())
-            }
-        }
-        serde_json::Value::Array(a) => serde_json::Value::Array(a.into_iter().map(cleaned).collect()),
-        serde_json::Value::Object(o) => {
-            serde_json::Value::Object(o.into_iter().map(|(k, v)| (k, cleaned(v))).collect())
-        }
-        other => other,
-    }
-}
-
-/// A field of a query string or a form body, decoded like PHP's `parse_str` (the last one wins).
-fn form_get(query: &str, key: &str) -> Option<String> {
-    let mut found = None;
-    for pair in query.split('&') {
-        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        if form_decode(k) == key {
-            found = Some(form_decode(v));
-        }
-    }
-    found
-}
-
-fn form_decode(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'+' => out.push(b' '),
-            b'%' if i + 2 < bytes.len()
-                && bytes[i + 1].is_ascii_hexdigit()
-                && bytes[i + 2].is_ascii_hexdigit() =>
-            {
-                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("00");
-                out.push(u8::from_str_radix(hex, 16).unwrap_or(0));
-                i += 2;
-            }
-            b => out.push(b),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }

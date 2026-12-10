@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -2948,5 +2949,277 @@ func TestUncastTimeTextIsPHPs(t *testing.T) {
 	}
 	if written != 8 {
 		t.Errorf("wrote %d texts; want 8", written)
+	}
+}
+
+// withMajor runs f with LaravelMajor set to major.
+func withMajor(major int, f func()) {
+	was := LaravelMajor
+	LaravelMajor = major
+	defer func() { LaravelMajor = was }()
+	f()
+}
+
+// sourceRequest is a request with these headers and a body of size bytes (chunked: no length).
+func sourceRequest(method string, headers map[string]string, size int, chunked bool) *web.Request {
+	hr := httptest.NewRequest(method, "/x", strings.NewReader(strings.Repeat("a", size)))
+	for k, v := range headers {
+		hr.Header.Set(k, v)
+	}
+	if chunked {
+		hr.ContentLength = -1
+		hr.TransferEncoding = []string{"chunked"}
+	}
+
+	return web.NewRequest(hr)
+}
+
+// TestIsJSONByLaravelMajor: PHP's isJson() is case-insensitive on Laravel 13, exact on Laravel
+// 12, and not known for a mixed-case type when the app's major isn't.
+func TestIsJSONByLaravelMajor(t *testing.T) {
+	cases := []struct {
+		contentType string
+		major       int
+		json, ok    bool
+	}{
+		{"application/json", 0, true, true},
+		{"text/json", 13, true, true},
+		{"application/vnd.api+json", 12, true, true},
+		{"Application/JSON", 13, true, true},
+		{"Application/JSON", 12, false, true},
+		{"Application/JSON", 0, false, false},
+		{"text/plain", 0, false, true},
+		{"", 13, false, true},
+	}
+	for _, c := range cases {
+		withMajor(c.major, func() {
+			if json, ok := IsJSON(c.contentType); json != c.json || ok != c.ok {
+				t.Errorf("IsJSON(%q) on %d = %v, %v; want %v, %v", c.contentType, c.major, json, ok, c.json, c.ok)
+			}
+		})
+	}
+}
+
+// TestPHPReadsEachShapeFromThisSource: getInputSource() of each shape PHP reads the same way on
+// every version (the Rust target's php_reads_each_shape_from_this_source, and the shapes this
+// target reads as PHP does where laravel-rust can't).
+func TestPHPReadsEachShapeFromThisSource(t *testing.T) {
+	cases := []struct {
+		method  string
+		headers map[string]string
+		size    int
+		major   int
+		want    Source
+	}{
+		{"GET", nil, 0, 13, SourceQuery},
+		{"GET", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, 6, 13, SourceQuery},
+		{"POST", map[string]string{"Content-Type": "application/json"}, 2, 12, SourceJSON},
+		{"POST", map[string]string{"Content-Type": "Application/JSON"}, 2, 13, SourceJSON},
+		{"POST", map[string]string{"Content-Type": "multipart/form-data; boundary=X"}, 0, 13, SourceForm},
+		{"POST", map[string]string{"Content-Type": "text/plain"}, 6, 13, SourceEmpty},
+		{"POST", nil, 0, 13, SourceEmpty},
+		{"PUT", map[string]string{"Content-Type": "application/x-www-form-urlencoded; charset=utf-8"}, 6, 13, SourceForm},
+		{"PUT", map[string]string{"Content-Type": "text/plain"}, 6, 13, SourceEmpty},
+		// No Content-Type and no body: an empty bag on PHP 8.3 and 8.4.
+		{"PUT", nil, 0, 13, SourceEmpty},
+		{"DELETE", nil, 0, 13, SourceEmpty},
+		{"OPTIONS", map[string]string{"Content-Type": "text/plain"}, 6, 13, SourceEmpty},
+		// Laravel 12's isJson() is case-sensitive: $_POST, which PHP's SAPI leaves empty.
+		{"POST", map[string]string{"Content-Type": "Application/JSON"}, 2, 12, SourceEmpty},
+		{"POST", map[string]string{"Content-Type": "text/json"}, 2, 13, SourceJSON},
+		{"OPTIONS", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, 6, 13, SourceEmpty},
+	}
+	for _, c := range cases {
+		withMajor(c.major, func() {
+			got, why := InputSource(sourceRequest(c.method, c.headers, c.size, false))
+			if got != c.want || why != "" {
+				t.Errorf("%s %v on %d: %v %q, want %v", c.method, c.headers, c.major, got, why, c.want)
+			}
+		})
+	}
+}
+
+// TestAShapePHPReadsByVersionIsNotHere: the shapes PHP reads differently by its version or the
+// app's Laravel major are not read here (501 where the input is read), with the Rust target's
+// reasons (a_shape_php_reads_by_version_is_not_here).
+func TestAShapePHPReadsByVersionIsNotHere(t *testing.T) {
+	cases := []struct {
+		method  string
+		headers map[string]string
+		size    int
+		chunked bool
+		major   int
+		rule    string
+	}{
+		// Symfony Request.php:300-323: PHP 8.3 parses a PUT/PATCH/DELETE body without a
+		// Content-Type as a form, PHP 8.4 doesn't.
+		{"PUT", nil, 6, false, 13, "a non-POST body without a Content-Type"},
+		{"PATCH", nil, 1, true, 13, "a non-POST body without a Content-Type"},
+		{"DELETE", nil, 1, false, 12, "a non-POST body without a Content-Type"},
+		// PHP 8.4's request_parse_body() reads any letter case, 8.3's parse_str only lowercase.
+		{"PUT", map[string]string{"Content-Type": "Application/x-www-form-urlencoded"}, 6, false, 13, "a non-POST form whose Content-Type isn't lowercase"},
+		// PHP 8.4 reads a PUT multipart form, 8.3 doesn't.
+		{"PUT", map[string]string{"Content-Type": "multipart/form-data; boundary=X"}, 6, false, 13, "a non-POST multipart form"},
+		{"POST", map[string]string{"Content-Type": "APPLICATION/JSON"}, 2, false, 0, "a JSON Content-Type in mixed case"},
+		{"POST", map[string]string{"Content-Type": "application/x-www-form-urlencoded,text/plain"}, 6, false, 13, "a Content-Type PHP's SAPI cuts"},
+		{"POST", map[string]string{"Content-Type": "text/plain; x=" + string([]byte{0xe9})}, 6, false, 13, "a Content-Type that isn't plain text"},
+	}
+	for _, c := range cases {
+		withMajor(c.major, func() {
+			got, why := InputSource(sourceRequest(c.method, c.headers, c.size, c.chunked))
+			if !strings.HasPrefix(why, c.rule) {
+				t.Errorf("%s %v on %d: %v %q, want %s", c.method, c.headers, c.major, got, why, c.rule)
+			}
+		})
+	}
+	// A reader answers 501 for it before it reads anything (Render answers NotTranslatedClass
+	// with 501).
+	r := sourceRequest("PUT", map[string]string{"Content-Type": "multipart/form-data; boundary=X"}, 6, false)
+	if e, ok := errors.AsType[*Exception](NewValidator(r).Err()); !ok || !e.InstanceOf(NotTranslatedClass) || !strings.HasPrefix(e.Message, "a non-POST multipart form") {
+		t.Errorf("a validator of a PUT multipart form: %v, want a 501", NewValidator(r).Err())
+	}
+	if InputNotHere(r) == "" {
+		t.Errorf("InputNotHere of a PUT multipart form: none")
+	}
+}
+
+// appLimits is a generated app's request limits (Laravel Go's defaults, MaxInputVars 1000,
+// web/kernel.go:293-298); web.NewRequest alone has Fields and Files 0.
+var appLimits = web.Limits{Body: 2 << 20, Uploads: 16 << 20, Fields: 1000, Files: 20}
+
+// multipartOf is a multipart body of these parts (each its Content-Disposition's parameters and
+// its content), boundary "b".
+func multipartOf(parts ...[2]string) string {
+	var b strings.Builder
+	for _, p := range parts {
+		b.WriteString("--b\r\nContent-Disposition: form-data; " + p[0] + "\r\n\r\n" + p[1] + "\r\n")
+	}
+	b.WriteString("--b--\r\n")
+
+	return b.String()
+}
+
+// TestAPostsMultipartTextFieldsAreItsInput: a multipart POST's text fields are PHP's $_POST, in
+// the body's order, its names read as parse_str() reads keys; the query fills the keys the body
+// lacks. A file is read by $request->all() (not here); a file input left empty is no field.
+func TestAPostsMultipartTextFieldsAreItsInput(t *testing.T) {
+	post := func(target, body string) *web.Request {
+		r := csrfRequest("POST", target, "multipart/form-data; boundary=b", body, nil)
+		r.SetLimits(appLimits)
+		r, refused := parseCheck(r)
+		if refused != nil {
+			t.Fatalf("parse check refused %q: %v", body, refused.Cause())
+		}
+
+		return r
+	}
+	r := post("/x?name=q&kept=1", multipartOf([2]string{`name="name"`, " m "}, [2]string{`name="opts[size]"`, "l"}, [2]string{`name="doc"; filename=""`, ""}))
+	if why := InputNotHere(r); why != "" {
+		t.Fatalf("not here: %s", why)
+	}
+	in := Input(r)
+	var keys []string
+	for _, p := range in {
+		keys = append(keys, p.Key)
+	}
+	name, _ := in.Get("name")
+	opts, _ := in.Get("opts")
+	nested, _ := opts.(Object)
+	size, _ := nested.Get("size")
+	if strings.Join(keys, ",") != "name,opts,kept" || name != "m" || size != "l" {
+		t.Errorf("input: %v", in)
+	}
+	r = post("/x", multipartOf([2]string{`name="name"`, "m"}, [2]string{`name="doc"; filename="a.txt"`, "hello"}))
+	if why := InputNotHere(r); !strings.HasPrefix(why, "a multipart body with a file") {
+		t.Errorf("a file: %q", why)
+	}
+	// Without the route check's copy of the body (Laravel Go's parser reads it away): not here.
+	unkept := csrfRequest("POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="name"`, "m"}), nil)
+	unkept.SetLimits(appLimits)
+	if err := unkept.ParseInput(); err != nil {
+		t.Fatal(err)
+	}
+	if why := InputNotHere(unkept); !strings.HasPrefix(why, "a multipart body the route check didn't keep") {
+		t.Errorf("unkept: %q", why)
+	}
+}
+
+// TestTheParseCheckAnswers501ForEveryBodyLaravelGoRefuses: Laravel Go v0.2.0's router parses
+// every body before the route's handler and answers what it refuses with an error PHP never
+// gives; the parse check, first in the route's stack, answers 501 for each, whether the route
+// reads its input or not. The one exception: a body over Laravel Go's byte limits keeps its 413
+// (web/body.go:544 and :372), matched on the error's context, and a reworded one fails safe (501).
+func TestTheParseCheckAnswers501ForEveryBodyLaravelGoRefuses(t *testing.T) {
+	bs := string(rune(92))
+	deep := func(n int) string { return `{"d":` + strings.Repeat("[", n-1) + strings.Repeat("]", n-1) + `}` }
+	long := strings.Repeat(`{"`+strings.Repeat("k", 50)+`":`, 30) + "1" + strings.Repeat("}", 30)
+	limits := appLimits
+	small := web.Limits{Body: 8, Uploads: 1 << 10, Fields: 3, Files: 1}
+	cases := []struct {
+		name, method, target, contentType, body string
+		limits                                  web.Limits
+		want                                    int
+	}{
+		{"valid JSON", "POST", "/x", "application/json", `{"name":"j"}`, limits, 0},
+		{"blank JSON", "POST", "/x", "application/json", " ", limits, 0},
+		{"no body", "GET", "/x?name=q", "", "", limits, 0},
+		{"a type Laravel Go doesn't parse", "POST", "/x", "text/json", `{"name":`, limits, 0},
+		{"nesting 64 deep", "POST", "/x", "application/json", deep(64), limits, 0},
+		{"syntax error", "POST", "/x?name=q", "application/json", `{"name":`, limits, 501},
+		{"syntax error on GET", "GET", "/x", "application/json", `{"name":`, limits, 501},
+		{"invalid UTF-8", "POST", "/x", "application/json", `{"name":"` + string([]byte{0xff}) + `"}`, limits, 501},
+		{"a lone surrogate", "POST", "/x", "application/json", `{"name":"` + bs + `ud800"}`, limits, 501},
+		{"duplicate keys", "POST", "/x", "application/json", `{"name":"j","name":"k"}`, limits, 501},
+		{"nesting 65 deep", "POST", "/x", "application/json", deep(65), limits, 501},
+		{"nesting 513 deep", "POST", "/x", "application/json", deep(513), limits, 501},
+		{"an unreadable form", "POST", "/x", "application/x-www-form-urlencoded", "name=%zz", limits, 501},
+		{"multipart without a boundary", "POST", "/x", "multipart/form-data", "--b--\r\n", limits, 501},
+		{"an unreadable multipart body", "POST", "/x", "multipart/form-data; boundary=b", "--b\r\nContent-Disposition form-data\r\n\r\nx\r\n--b--\r\n", limits, 501},
+		// postTooLarge's 413s (web/body.go:461): Limits.Fields (:455) for JSON (:200), a form
+		// (:288), a multipart body (:327) and the query (web/input.go:61); JSON keys (:213);
+		// Limits.Files (:338).
+		{"JSON fields", "POST", "/x", "application/json", `{"a":1,"b":2,"c":3,"d":4}`, web.Limits{Body: 1 << 10, Uploads: 1 << 10, Fields: 3, Files: 1}, 501},
+		{"form fields", "POST", "/x", "application/x-www-form-urlencoded", "a=1&b=2&c=3&d=4", web.Limits{Body: 1 << 10, Uploads: 1 << 10, Fields: 3, Files: 1}, 501},
+		{"multipart fields", "POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="a"`, "1"}, [2]string{`name="b"`, "2"}), web.Limits{Body: 1 << 10, Uploads: 1 << 10, Fields: 1, Files: 1}, 501},
+		{"query pairs", "GET", "/x?a&b&c&d", "", "", small, 501},
+		{"JSON key bytes", "POST", "/x", "application/json", long, web.Limits{Body: 2000, Uploads: 1 << 10, Fields: 1000, Files: 1}, 501},
+		{"files", "POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="a"; filename="a.txt"`, "1"}, [2]string{`name="b"; filename="b.txt"`, "2"}), small, 501},
+		// Laravel Go's byte limits: its own 413.
+		{"a body over Limits.Body", "POST", "/x", "application/json", `{"name":"abcdefgh"}`, small, 413},
+		{"a multipart body over Limits.Uploads", "POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="a"; filename="a.txt"`, strings.Repeat("x", 2<<10)}), small, 413},
+		{"multipart text over Limits.Body", "POST", "/x", "multipart/form-data; boundary=b", multipartOf([2]string{`name="a"`, "abcdefghijk"}), small, 413},
+	}
+	for _, c := range cases {
+		r := csrfRequest(c.method, c.target, c.contentType, c.body, nil)
+		r.SetLimits(c.limits)
+		_, refused := parseCheck(r)
+		status := 0
+		switch {
+		case refused == nil:
+		case c.want == 413:
+			status = refused.Status
+			if !overByteLimit(refused.Cause()) {
+				status = -1
+			}
+		default:
+			// Render answers NotTranslatedClass with 501.
+			if e, ok := errors.AsType[*Exception](refused.Cause()); ok && e.InstanceOf(NotTranslatedClass) && strings.Contains(e.Message, "Laravel Go v0.2.0's input parser") {
+				status = http.StatusNotImplemented
+			} else {
+				status = -1
+			}
+		}
+		if status != c.want {
+			cause := error(nil)
+			if refused != nil {
+				cause = refused.Cause()
+			}
+			t.Errorf("%s: %d (%v), want %d", c.name, status, cause, c.want)
+		}
+	}
+	// A 413 whose context reads otherwise is no byte limit: 501, never 413.
+	reworded := fmt.Errorf("the body is too big: %w", &web.Error{Status: http.StatusRequestEntityTooLarge, Message: "The POST data is too large."})
+	if overByteLimit(reworded) || !overByteLimit(fmt.Errorf("the request body is larger than its 8 B limit (Limits.Body or Limits.Uploads): %w", &web.Error{Status: http.StatusRequestEntityTooLarge})) {
+		t.Errorf("the byte-limit match isn't exact")
 	}
 }

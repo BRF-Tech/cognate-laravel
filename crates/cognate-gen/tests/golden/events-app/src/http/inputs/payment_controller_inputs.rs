@@ -19,6 +19,11 @@ pub struct PaymentPayInput {
     pub amount: i64,
 }
 
+impl PaymentPayInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}
+
 impl ValidatesRequest for PaymentPayInput {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
         Ok(false)

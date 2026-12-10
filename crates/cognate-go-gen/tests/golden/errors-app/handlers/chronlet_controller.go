@@ -273,6 +273,9 @@ func ChronletControllerSaveJstamp(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ChronletControllerSaveJstampText(r *web.Request, params []string) *web.Response {
+	if why := php.InputNotHere(r); why != "" {
+		return web.Fail(php.NotTranslatedHere(why))
+	}
 	chronlet_key, ok := php.ParamInt(params[0])
 	if !ok {
 		return web.Fail(php.ModelNotFound("App\\Models\\Chronlet", params[0]))

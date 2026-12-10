@@ -16,3 +16,8 @@ pub struct RaftShowInput {
     #[validate(required)]
     pub name: String,
 }
+
+impl RaftShowInput {
+    /// A rule key is a number or starts with `*` (src/http/php_input.rs `before_validate`).
+    pub const PHP_ODD_KEYS: bool = false;
+}

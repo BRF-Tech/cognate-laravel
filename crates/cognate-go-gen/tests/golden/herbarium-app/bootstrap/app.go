@@ -65,6 +65,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
 	php.AppDebug = env.Bool("APP_DEBUG", false)
+	php.LaravelMajor = 13
 	if zone, err := time.LoadLocation(env.String("APP_TIMEZONE", "UTC")); err == nil {
 		php.Zone = zone
 	}

@@ -181,12 +181,14 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                             );
                         }
                     }
+                    let guard = b.input_guard();
                     imports.extend(b.imports);
                     let body = if b.session {
                         session_scope(&body)
                     } else {
                         body
                     };
+                    let body = format!("{guard}{body}");
                     Rendered {
                         code: format!("{}{sig}{body}}}\n", golang::comment(&doc, "")),
                         imports,
@@ -333,10 +335,11 @@ pub(super) fn app_function(
         );
     }
     let code = format!(
-        "{}func {}({}) {ret} {{\n{}}}\n",
+        "{}func {}({}) {ret} {{\n{}{}}}\n",
         golang::comment(&doc, ""),
         sig.go,
         params.join(", "),
+        g.input_guard(),
         g.out
     );
     Ok(Rendered {
@@ -413,8 +416,9 @@ pub(super) fn middleware(
     );
     let code = if m.params.is_empty() {
         format!(
-            "{}var {name} web.Middleware = web.MiddlewareFunc({inner})\n\nfunc {inner}(r *web.Request, next web.Next) *web.Response {{\n{}}}\n",
+            "{}var {name} web.Middleware = web.MiddlewareFunc({inner})\n\nfunc {inner}(r *web.Request, next web.Next) *web.Response {{\n{}{}}}\n",
             golang::comment(&doc, ""),
+            g.input_guard(),
             g.out
         )
     } else {
@@ -433,8 +437,9 @@ pub(super) fn middleware(
             list.join(", ")
         );
         format!(
-            "{}func {name}(params ...string) web.Middleware {{\n\treturn web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {{\n\t\treturn {inner}(r, next, params)\n\t}})\n}}\n\nfunc {inner}(r *web.Request, next web.Next, params []string) *web.Response {{\n{}}}\n",
+            "{}func {name}(params ...string) web.Middleware {{\n\treturn web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {{\n\t\treturn {inner}(r, next, params)\n\t}})\n}}\n\nfunc {inner}(r *web.Request, next web.Next, params []string) *web.Response {{\n{}{}}}\n",
             golang::comment(&doc, ""),
+            g.input_guard(),
             g.out
         )
     };
@@ -604,6 +609,9 @@ struct Gen<'a, 'c> {
     /// `AppS::Snapshot`: a model variable's attribute before its first change (Eloquent's
     /// `original`), by (variable, field): the Go variable that holds it, for `save()`.
     snapshots: BTreeMap<(String, String), String>,
+    /// The body reads the request's input by key (`php.InputText`, `php.InputOpt`): it answers
+    /// 501 first for an input not read here (`input_guard`).
+    reads_input: bool,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -626,7 +634,27 @@ impl<'a, 'c> Gen<'a, 'c> {
             all_gaps: false,
             passed: Vec::new(),
             snapshots: BTreeMap::new(),
+            reads_input: false,
         }
+    }
+
+    /// The lines a body that reads the request's input by key starts with: PHP's input() of a
+    /// request whose input isn't read here (`php.InputNotHere`: a shape PHP reads by its version
+    /// or the app's Laravel major) answers 501 before anything runs. None for another body.
+    fn input_guard(&self) -> String {
+        if !self.reads_input {
+            return String::new();
+        }
+        let fail = match &self.mode {
+            Mode::Handler | Mode::Middleware => {
+                "return web.Fail(php.NotTranslatedHere(why))".to_owned()
+            }
+            Mode::Function { zero: None } => self.ret("php.NotTranslatedHere(why)"),
+            Mode::Function { zero: Some(z) } => {
+                self.ret(&format!("{z}, php.NotTranslatedHere(why)"))
+            }
+        };
+        format!("\tif why := php.InputNotHere(r); why != \"\" {{\n\t\t{fail}\n\t}}\n")
     }
 
     /// A body's result with the gaps of the statements it went past (`all_gaps`): the first gap
@@ -745,6 +773,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.line(&format!("return {}, nil", bare(code)));
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.reads_input |= sub.reads_input;
         self.uses("app/php");
         self.uses("go.laravel.com/web");
         let t = self.temp();
@@ -816,6 +845,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.reads_input |= sub.reads_input;
         self.uses("context");
         self.uses("go.laravel.com/db");
         match &go {
@@ -948,6 +978,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.reads_input |= sub.reads_input;
         self.uses("go.laravel.com/web");
         let t = self.temp();
         self.line(&format!(
@@ -1003,6 +1034,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         self.tmp = sub.tmp;
         self.imports.extend(std::mem::take(&mut sub.imports));
+        self.reads_input |= sub.reads_input;
         // The error goes by the IR's name for it (`TryS::error`): `throw $e` of a caught
         // exception (AppE::Rethrow) returns it as it came.
         let err = local(&t.error);
@@ -2924,6 +2956,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             E::Input(key) => {
                 self.uses("app/php");
+                self.reads_input = true;
                 (
                     format!("php.InputText(r, {})", quote(key)),
                     Ty::Opt(Box::new(Ty::Str)),
@@ -3417,6 +3450,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 // `$request->integer()`): nil then.
                 AppE::InputValue(key) => {
                     self.uses("app/php");
+                    self.reads_input = true;
                     (
                         format!("php.InputOpt(r, {})", quote(key)),
                         Ty::Opt(Box::new(Ty::Json)),

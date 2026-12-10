@@ -195,3 +195,43 @@ async fn the_router_answers_as_php(app: laravel::Application) {
         }
     }
 }
+
+/// PHP's `input()` on a `web` route that reads it (src/http/php_input.rs): a JSON body that isn't
+/// JSON answers 501 before the session and the CSRF check read it (laravel-rust 0.1.5 answers 400
+/// there, where PHP's `json_decode()` gives null and the route answers), and the same body on a
+/// path no route answers leaves the router's answer as it is.
+#[laravel::test(app = boot_app)]
+async fn boot_php_input(app: laravel::Application) {
+    app.request(laravel::http::Method::POST, "/chronlets/upsert/created_at")
+        .header("accept", "application/json")
+        .header("content-type", "application/json")
+        .body("{\"name\":")
+        .await
+        .assert_status(501_u16);
+    app.post("/cognate-boot-check")
+        .header("accept", "application/json")
+        .header("content-type", "application/json")
+        .body("{\"name\":")
+        .await
+        .assert_status(404_u16);
+}
+
+/// laravel-rust's CSRF check reads `_token` from PHP's `input()`, the query's included, as PHP's
+/// `VerifyCsrfToken` does with `$request->input('_token')` (the observatory fixture's CSRF cases,
+/// `query_token`: a JSON body with the page's token in the query passes in PHP). A cross-site
+/// request with the session's token in the query passes the check; one with another token answers
+/// 419.
+#[laravel::test(app = boot_app)]
+async fn boot_php_input_csrf_query_token(app: laravel::Application) {
+    let send = |token: &str| {
+        app.request(laravel::http::Method::POST, format!("/chronlets/upsert/created_at?_token={token}"))
+            .with_session(serde_json::json!({ "_token": "cognate-boot-token" }))
+            .header("sec-fetch-site", "cross-site")
+            .header("accept", "application/json")
+            .header("content-type", "application/json")
+            .body("{}")
+    };
+    let passed = send("cognate-boot-token").await;
+    assert_ne!(passed.status().as_u16(), 419, "{}", passed.text());
+    send("forged").await.assert_status(419_u16);
+}

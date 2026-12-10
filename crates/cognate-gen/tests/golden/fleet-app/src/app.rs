@@ -18,6 +18,12 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .routes(routes::plain::routes);
         })
+        // PHP's `input()`: the query added to the body's input when it is read, from the
+        // request's real method and Content-Type, before any middleware reads it
+        // (src/http/php_input.rs).
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::http::php_input::merge_input);
+        })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
         })
@@ -28,6 +34,16 @@ pub fn configure() -> ApplicationBuilder {
             if let Ok(proxies) = std::env::var("TRUSTED_PROXIES") {
                 middleware.trust_proxies(proxies.split(',').map(str::trim).filter(|p| !p.is_empty()));
             }
+        })
+        // The input check on the routes that read their input, right after the route check
+        // and before sessions and CSRF read the body (src/http/php_input.rs).
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.prepend(crate::http::php_input::input_check);
+            });
+            middleware.api(|api| {
+                api.prepend(crate::http::php_input::input_check);
+            });
         })
         // The connector's route check: this app's match must be the route the connector named
         // (X-Cognate-Route; src/route_check.rs), before sessions and everything else.

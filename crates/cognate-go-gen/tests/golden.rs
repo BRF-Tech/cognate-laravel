@@ -958,10 +958,28 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
     );
 }
 
+/// A route-methods case's body encoding as the boot test's column has it: none (`""`) or
+/// `base64`, the table's only encoding (a body that isn't UTF-8 text). Any other value fails the
+/// copy check; it is never copied as text.
+fn route_methods_encoding(encoding: &serde_json::Value) -> &'static str {
+    match encoding.as_str() {
+        None if encoding.is_null() => "",
+        Some("base64") => "base64",
+        _ => panic!("body_encoding {encoding}, which the boot tests don't know"),
+    }
+}
+
+/// The copy check refuses a body encoding the boot tests don't know.
+#[test]
+#[should_panic(expected = "body_encoding \"gzip\", which the boot tests don't know")]
+fn the_route_methods_copy_check_refuses_an_unknown_body_encoding() {
+    route_methods_encoding(&serde_json::json!("gzip"));
+}
+
 /// The Go boot test's copy of php/tests/fixtures/route-methods.json
 /// (templates/laravel-go-0.2/route_methods_test.go's routeMethodsCases) is the table PHP wrote (a
-/// character past printable ASCII escaped), and only an app with the table's routes (the
-/// routes-app fixture) gets that test.
+/// character past printable ASCII escaped; a body that isn't UTF-8 text in base64, with its
+/// encoding), and only an app with the table's routes (the routes-app fixture) gets that test.
 #[test]
 fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
     let template = include_str!("../templates/laravel-go-0.2/route_methods_test.go");
@@ -982,11 +1000,12 @@ fn the_go_boot_tests_route_methods_table_is_the_shared_one() {
         .iter()
         .map(|c| {
             format!(
-                "\t{{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}}},",
+                "\t{{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}}},",
                 text(&c["method"]),
                 text(&c["path"]),
                 text(&c["request"]["content_type"]),
                 text(&c["request"]["body"]),
+                secure_literal(route_methods_encoding(&c["request"]["body_encoding"]), true),
                 c["status"].as_u64().unwrap(),
                 text(&c["allow"]),
                 text(&c["content_type"]),

@@ -3536,6 +3536,15 @@ differential test covers behaviour, on the same requests.
   `ConvertEmptyStringsToNull`); `post_max_size` isn't applied to uploads. Files a web server
   serves before PHP (the `public/storage` link of `storage:link`) aren't routes: serve `public/`
   in front of the Rust app the way it was served in front of PHP.
+- Request body size: the generated app answers a body over 2 MB with `413` once a route matches
+  (laravel-rust's `LimitBody`, which the app never changes). PHP's limit comes from the deployment:
+  `post_max_size` (8 MB by PHP's default) and the web server in front of it; Laravel's global
+  `ValidatePostSize` compares the request's `Content-Length` with `post_max_size` before routing,
+  for every method (Laravel 13 `Http/Middleware/ValidatePostSize.php:19-24`, the same in
+  Laravel 12). So a body between the two limits gets `413` from the generated app where PHP serves
+  the route; over PHP's limit, PHP answers `413` before routing, a missing route included, where
+  the generated app answers `404`. Both say `The POST data is too large.`, but the generated
+  app's `413` body adds laravel-rust's own text about its limit.
 
 ## Tests
 
