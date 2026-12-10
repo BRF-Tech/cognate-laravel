@@ -21,6 +21,7 @@ pub mod cowl_controller;
 pub mod crate_controller;
 pub mod cuisse_controller;
 pub mod drape_controller;
+pub mod fathomlet_controller;
 pub mod ferrule_controller;
 pub mod gambeson_controller;
 pub mod gauge_controller;

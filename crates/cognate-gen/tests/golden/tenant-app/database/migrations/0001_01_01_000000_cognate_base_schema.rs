@@ -73,6 +73,27 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("fathomdecks", |table| {
+            table.id();
+            table.double("ddouble").nullable();
+            table.double("dcast").nullable();
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("fathomlets", |table| {
+            table.id();
+            table.string("fname");
+            table.double("fdouble").nullable();
+            table.float("freal").nullable();
+            table.double("fcast").nullable();
+            table.double("fhide").nullable();
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
         .create("ferrules", |table| {
             table.id();
             table.integer("flag").nullable();

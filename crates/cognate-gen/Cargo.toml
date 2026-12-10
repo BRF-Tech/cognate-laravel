@@ -10,6 +10,9 @@ authors.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
+# Unicode data under its own license, read only by another crate's test: kept out of the package,
+# so the crate's license stays the workspace's.
+exclude = ["tests/fixtures/unicode-special-casing.txt"]
 
 [dependencies]
 # The PHP parser, pinned exactly like the auditor's (see crates/cognate-audit/Cargo.toml).

@@ -20,14 +20,14 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 64,
+      "tables": 66,
       "views": 0
     }
   },
   "summary": {
-    "units": 496,
+    "units": 526,
     "by_status": {
-      "generated": 153,
+      "generated": 183,
       "kept-in-PHP": 18,
       "partial": 325
     },
@@ -42,7 +42,7 @@
         "generated": 1
       },
       "handler": {
-        "generated": 57,
+        "generated": 71,
         "partial": 151
       },
       "input": {
@@ -59,12 +59,12 @@
         "partial": 1
       },
       "model": {
-        "generated": 32,
+        "generated": 34,
         "kept-in-PHP": 18,
         "partial": 15
       },
       "route": {
-        "generated": 56,
+        "generated": 70,
         "partial": 152
       },
       "service": {
@@ -74,9 +74,9 @@
     }
   },
   "routes": {
-    "total": 208,
-    "registered": 208,
-    "complete": 56,
+    "total": 222,
+    "registered": 222,
+    "complete": 70,
     "body_only": 1,
     "stub_categories": {
       "guard prefix": 101,
@@ -121,10 +121,10 @@
     ]
   },
   "coverage": {
-    "methods_total": 216,
-    "methods_translated": 64,
-    "expressions_total": 1408,
-    "expressions_translated": 610
+    "methods_total": 230,
+    "methods_translated": 78,
+    "expressions_total": 1497,
+    "expressions_translated": 699
   },
   "units": [
     {
@@ -455,6 +455,28 @@
       "source": "app/Models/Driftlog.php",
       "details": {
         "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Fathomdeck",
+      "status": "generated",
+      "file": "models/fathomdeck.go",
+      "source": "app/Models/Fathomdeck.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Fathomlet",
+      "status": "generated",
+      "file": "models/fathomlet.go",
+      "source": "app/Models/Fathomlet.php",
+      "details": {
+        "fields": 8,
         "relations": 0
       }
     },
@@ -1441,7 +1463,7 @@
       ],
       "file": "database/migrations/migrations.go",
       "details": {
-        "tables": 11,
+        "tables": 13,
         "views": 0
       }
     },
@@ -2003,6 +2025,162 @@
         "body": "translated",
         "diff_key": "GET api/v1/driftlogs/{id}",
         "php": "App\\Http\\Controllers\\TideController@driftShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomdecks/{id}/cast",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:84",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomdecks/{id}/cast",
+        "php": "App\\Http\\Controllers\\FathomletController@deckCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomdecks/{id}/double",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:77",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomdecks/{id}/double",
+        "php": "App\\Http\\Controllers\\FathomletController@deckDouble"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}",
+        "php": "App\\Http\\Controllers\\FathomletController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast",
+        "php": "App\\Http\\Controllers\\FathomletController@readCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/double",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:22",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/double",
+        "php": "App\\Http\\Controllers\\FathomletController@readDouble"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/double-set",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:43",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/double-set",
+        "php": "App\\Http\\Controllers\\FathomletController@doubleSet"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/real",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:29",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/real",
+        "php": "App\\Http\\Controllers\\FathomletController@readReal"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/columns",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:55",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/columns",
+        "php": "App\\Http\\Controllers\\FathomletController@columns"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/columns-cast",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:60",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/columns-cast",
+        "php": "App\\Http\\Controllers\\FathomletController@columnsCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/pluck",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:50",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/pluck",
+        "php": "App\\Http\\Controllers\\FathomletController@pluck"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/since",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:72",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/since",
+        "php": "App\\Http\\Controllers\\FathomletController@since"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomwords/lower",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:91",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomwords/lower",
+        "php": "App\\Http\\Controllers\\FathomletController@lower"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomwords/upper",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:96",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomwords/upper",
+        "php": "App\\Http\\Controllers\\FathomletController@upper"
       }
     },
     {
@@ -3878,6 +4056,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/v1/fathomlets",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/FathomletController.php:65",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/fathomlets",
+        "php": "App\\Http\\Controllers\\FathomletController@store"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/gauges/armed",
       "status": "generated",
       "file": "routes/api.go",
@@ -5742,6 +5932,188 @@
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@columns",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:55",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@columnsCast",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:60",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@deckCast",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:84",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@deckDouble",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:77",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@doubleSet",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:43",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@lower",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:91",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@pluck",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:50",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@readCast",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:36",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@readDouble",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:22",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@readReal",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:29",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@show",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:17",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@since",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:72",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@store",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:65",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@upper",
+      "status": "generated",
+      "file": "handlers/fathomlet_controller.go",
+      "source": "app/Http/Controllers/FathomletController.php:96",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
