@@ -16,30 +16,22 @@ import (
 //
 // Routes: `GET|HEAD api/v1/access-keys`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: get() of a hidden model column).
+// - get() of a hidden model column at app/Http/Controllers/AccessKeyController.php:25
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func AccessKeyControllerListing(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Get(r, model.Query[models.AccessKey]().OrderBy("id"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go2 := make([]any, 0, len(cognate_go1))
-	for _, row := range cognate_go1 {
-		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "digest", Value: row.Digest}})
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // AccessKeyControllerDigests is PHP's `App\Http\Controllers\AccessKeyController@digests` (app/Http/Controllers/AccessKeyController.php:18).
 //
 // Routes: `GET|HEAD api/v1/access-keys/digests`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a hidden model column).
+// - pluck() of a hidden model column at app/Http/Controllers/AccessKeyController.php:20
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func AccessKeyControllerDigests(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.AccessKey](), "digest")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // AccessKeyControllerByDigest is PHP's `App\Http\Controllers\AccessKeyController@byDigest` (app/Http/Controllers/AccessKeyController.php:13).

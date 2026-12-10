@@ -6532,6 +6532,26 @@ impl T<'_, '_> {
         Some((kind, label))
     }
 
+    /// The `$hidden` columns of the model struct `name` a query may filter or order by, as
+    /// (column, field). PHP's `$hidden` leaves a column out of `toArray()` and JSON only, so
+    /// `where()` and `orderBy()` on one are plain SQL (Laravel 13
+    /// `Eloquent\Concerns\HasAttributes::getArrayableAttributes`). A column the model keeps out of
+    /// JSON for its security cast isn't one of them: its rules are its cast's (`secure_cast_of`).
+    pub(super) fn hidden_query_columns(&self, name: &str) -> Vec<(String, String)> {
+        let Some(m) = self.app().and_then(|a| a.model(name)).cloned() else {
+            return Vec::new();
+        };
+        m.fields
+            .iter()
+            .filter(|f| {
+                f.hidden
+                    && f.ty != FieldType::PasswordHash
+                    && self.secure_cast_of(&m, column_of(f)).is_none()
+            })
+            .map(|f| (column_of(f).to_owned(), f.name.clone()))
+            .collect()
+    }
+
     /// The gap of a security cast's column on a path not modelled exactly: `what` (`read`,
     /// `write`, ...) of `model`'s `column`, its cast named.
     pub(super) fn secure_gap(
@@ -7472,7 +7492,18 @@ impl T<'_, '_> {
                 };
                 let mut cols = Vec::new();
                 for item in items {
-                    cols.push(field(self, &item.value)?.name);
+                    let f = field(self, &item.value)?;
+                    // The models' JSON leaves a hidden column out (`$hidden`), or shows its
+                    // cast's value (a security cast), not the column as it's stored.
+                    if f.hidden {
+                        self.app_gap(
+                            line,
+                            "get() of a hidden model column",
+                            format!("`{}::{}`", m.name, column_of(&f)),
+                        );
+                        return None;
+                    }
+                    cols.push(f.name);
                 }
                 q.end = QEnd::GetFields(cols);
                 *ty = Ty::Json;
@@ -7533,6 +7564,15 @@ impl T<'_, '_> {
                     }
                     Some((crate::models::SecureCast::Hashed, _)) => {
                         q.end = QEnd::PluckCast(f.name.clone(), "hash")
+                    }
+                    // A `$hidden` column's values: not translated until a PHP table proves them.
+                    None if f.hidden => {
+                        self.app_gap(
+                            line,
+                            "pluck() of a hidden model column",
+                            format!("`{}::{column}`", m.name),
+                        );
+                        return None;
                     }
                     None => q.end = QEnd::Pluck(f.name.clone()),
                 }

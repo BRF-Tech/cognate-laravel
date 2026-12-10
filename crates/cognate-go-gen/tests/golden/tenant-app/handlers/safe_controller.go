@@ -17,17 +17,11 @@ import (
 //
 // Routes: `GET|HEAD api/v1/safe-secrets`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: get() of a hidden model column).
+// - get() of a hidden model column at app/Http/Controllers/SafeController.php:102
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerSecrets(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Get(r, model.Query[models.Safe]().OrderBy("id"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go2 := make([]any, 0, len(cognate_go1))
-	for _, row := range cognate_go1 {
-		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "secret", Value: row.Secret}})
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerCreateBag is PHP's `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).

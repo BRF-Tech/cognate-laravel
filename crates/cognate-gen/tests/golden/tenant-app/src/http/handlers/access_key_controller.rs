@@ -15,18 +15,22 @@ use crate::models::*;
 ///
 /// Routes: `GET|HEAD api/v1/access-keys`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: get() of a hidden model column).
+/// - get() of a hidden model column at app/Http/Controllers/AccessKeyController.php:25: `AccessKey::digest`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn listing() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::Value::Array(AccessKey::query().order_by(AccessKey::id).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "digest": (row.digest) })).collect::<Vec<_>>()))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\AccessKeyController@digests` (app/Http/Controllers/AccessKeyController.php:18).
 ///
 /// Routes: `GET|HEAD api/v1/access-keys/digests`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: pluck() of a hidden model column).
+/// - pluck() of a hidden model column at app/Http/Controllers/AccessKeyController.php:20: `AccessKey::digest`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn digests() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::json!(AccessKey::query().pluck(AccessKey::digest).await?))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\AccessKeyController@byDigest` (app/Http/Controllers/AccessKeyController.php:13).

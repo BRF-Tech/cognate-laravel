@@ -15,9 +15,11 @@ use crate::models::*;
 ///
 /// Routes: `GET|HEAD api/v1/safe-secrets`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: get() of a hidden model column).
+/// - get() of a hidden model column at app/Http/Controllers/SafeController.php:102: `Safe::secret`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn secrets() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::Value::Array(Safe::query().order_by(Safe::id).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "secret": (row.secret) })).collect::<Vec<_>>()))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).
