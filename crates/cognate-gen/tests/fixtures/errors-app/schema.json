@@ -83,6 +83,101 @@
       "primary_key": ["id"],
       "indexes": [],
       "foreign_keys": []
+    },
+    {
+      "name": "timelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": false},
+        {"name": "ustamp", "type": "datetime", "nullable": true},
+        {"name": "rstamp", "type": "timestamp", "nullable": true},
+        {"name": "mstamp", "type": "datetime", "nullable": true},
+        {"name": "udate", "type": "date", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "hidelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": false},
+        {"name": "hstamp", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "stampsets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": true},
+        {"name": "astamp", "type": "datetime", "nullable": true},
+        {"name": "bstamp", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "formatsets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": true},
+        {"name": "fstamp", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "traitsets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": true},
+        {"name": "tstamp", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "mergesets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": true},
+        {"name": "mstamp", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "logicsets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "label", "type": "varchar", "nullable": true},
+        {"name": "lstamp", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []

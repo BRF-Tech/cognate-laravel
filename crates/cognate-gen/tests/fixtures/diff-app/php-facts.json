@@ -1313,7 +1313,7 @@
                             "fillable": false,
                             "hidden": false,
                             "appended": null,
-                            "cast": null
+                            "cast": "datetime"
                         },
                         {
                             "name": "password",

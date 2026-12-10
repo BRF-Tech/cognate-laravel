@@ -1497,9 +1497,11 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // paths, and the success path answers 501. The other four note routes are complete, so is
     // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
     // of the security-cast controller (`SafeController`) whose body is translated in full, the
-    // six of the JSON columns whose cast model:show doesn't report, and the two JSONs of a model
+    // six of the JSON columns whose cast model:show doesn't report, the two JSONs of a model
     // whose left-out column PHP's JSON leaves out too (`TideController@driftShow` and
-    // `@driftBySerial`).
+    // `@driftBySerial`), and the read and the write of a column model:show didn't report whose
+    // type the migrated database gives and whose cast the model's own literal `casts()` gives
+    // (`ReefController`).
     let safe = generated
         .report
         .units
@@ -1509,7 +1511,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
                 && u.status == cognate_gen::report::Status::Generated
         })
         .count();
-    assert_eq!(generated.report.routes.complete, 4 + 1 + safe + 6 + 2);
+    assert_eq!(generated.report.routes.complete, 4 + 1 + safe + 6 + 2 + 2);
 }
 
 /// v0.11: a middleware that reads the tenant after `$next` (the handler started it, stancl keeps
@@ -4588,6 +4590,7 @@ fn time_writes_rows(path: PathBuf) -> Vec<String> {
         let g = &c["given"];
         let kind = match g["kind"].as_str().unwrap() {
             "carbon" if g["zone"] == c["zone"] => "now",
+            "carbon" => "zone",
             "text" => "text",
             _ => continue,
         };
@@ -4636,7 +4639,54 @@ fn the_rust_runtimes_time_writes_table_is_the_shared_one() {
         .lines()
         .collect();
     let shared = time_writes_rows(root().join("../../php/tests/fixtures/time-writes.json"));
-    assert_eq!(rows.len(), 54);
+    assert_eq!(rows.len(), 60);
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/time-writes.json into clock.rs"
+    );
+}
+
+/// php/tests/fixtures/time-writes.json's text written to a time column without a date cast
+/// (`c_plain`), as clock.rs's `UNCAST_TEXT_WRITES` writes it.
+fn uncast_text_rows(path: PathBuf) -> Vec<String> {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let s = |v: &serde_json::Value| table_literal(v.as_str().unwrap_or(""));
+    t["creates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["column"] == "c_plain" && c["given"]["kind"] == "text")
+        .map(|c| {
+            let thrown = !c["thrown"].is_null();
+            let stored = if thrown {
+                table_literal("")
+            } else {
+                s(&c["stored"])
+            };
+            format!(
+                "        ({}, {}, {}, {}, {thrown}, {stored}),",
+                s(&c["driver"]),
+                s(&c["zone"]),
+                s(&c["label"]),
+                s(&c["given"]["value"])
+            )
+        })
+        .collect()
+}
+
+/// The Rust runtime's table of text written to a time column without a date cast (src/clock.rs's
+/// `UNCAST_TEXT_WRITES`) is the shared one PHP wrote (php/tests/fixtures/time-writes.json).
+#[test]
+fn the_rust_runtimes_uncast_text_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-rust-0.1/clock.rs");
+    let from = "    const UNCAST_TEXT_WRITES: &[(&str, &str, &str, &str, bool, &str)] = &[\n";
+    let start = template.find(from).expect("UNCAST_TEXT_WRITES") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("    ];").unwrap()]
+        .lines()
+        .collect();
+    let shared = uncast_text_rows(root().join("../../php/tests/fixtures/time-writes.json"));
+    assert_eq!(rows.len(), 32);
     assert_eq!(
         rows, shared,
         "copy php/tests/fixtures/time-writes.json into clock.rs"
@@ -5061,4 +5111,123 @@ fn an_eloquent_call_on_a_model_with_a_package_trait_isn_t_a_package_call() {
         "{gaps:?}"
     );
     assert!(gaps.iter().all(|g| g["bridge"].is_null()), "{gaps:?}");
+}
+
+type UncastRow = (String, String, String, String, Vec<String>);
+
+/// Time and `date` columns without a date cast, whose attribute PHP holds as the text given or
+/// stored: errors-app's `TimeletController` (SQLite) and `StampsetController` (models model:show
+/// reported no attributes for), tenant-app's `ShoalController` (PostgreSQL) and `ReefController`
+/// (PostgreSQL, a model model:show reported no attributes for, in an app whose zone comes from the
+/// environment). (fixture, controller, method, what the target writes, words): `exact`,
+/// translated in full; `text`, translated with text written or compared through the runtime's
+/// table-proven op (the first word is the call) and that runtime gap only; `501`, a 501 whose
+/// gaps name every word; `left`, the same for a column the model leaves out before its cast is
+/// looked at (no gap speaks of a date cast). The rows are tests/fixtures/uncast-time-paths.json,
+/// which cognate-go-gen's golden.rs reads too.
+fn uncast_time_paths() -> Vec<UncastRow> {
+    serde_json::from_str(include_str!("fixtures/uncast-time-paths.json")).unwrap()
+}
+
+/// The runtime gap of text written to (or compared with) a time column without a date cast.
+const UNCAST_TEXT_GAP: &str =
+    "text for a time column without a date cast in a form the time table doesn't prove";
+
+/// A time or `date` column without a date cast holds the text PHP was given: every use of its
+/// value (a read, the model's JSON, pluck(), get() of columns) answers 501 naming the column, a
+/// handler that never uses it (or only compares it with null) is translated, a `$hidden` one
+/// nothing makes visible stays out of the JSON as in PHP, and text is written or compared only
+/// through the runtime's table-proven op, on the column types the time table covers, never for a
+/// column whose cast status is unknown nor a `date` column. A column model:show didn't report
+/// takes the model's own literal `datetime` cast only when no mutator, date format,
+/// `mergeCasts()`, computed `casts()` or class outside the app can change it, and its type is the
+/// migrated database's: a `timestamp with time zone` column outside a fixed-UTC app is left out
+/// before its cast is looked at.
+#[test]
+fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
+    let rows = uncast_time_paths();
+    let mut bad: Vec<String> = Vec::new();
+    let mut outs: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for (fixture, controller, method, want, words) in &rows {
+        let out = outs
+            .entry(fixture.clone())
+            .or_insert_with(|| outputs(fixture));
+        let file = format!(
+            "src/http/handlers/{}_controller.rs",
+            cognate_gen::names::snake(controller)
+        );
+        let src = &out[&file];
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let id = format!("handler:App\\Http\\Controllers\\{controller}Controller@{method}");
+        let u = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let from = format!("pub async fn {}(", cognate_gen::names::snake(method));
+        let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        let status = u["status"].as_str().unwrap_or("");
+        let stub = body.contains("abort!(501)") || body.contains("abort(501)");
+        let gaps: Vec<&serde_json::Value> = u["gaps"].as_array().into_iter().flatten().collect();
+        let constructs: Vec<&str> = gaps
+            .iter()
+            .filter_map(|g| g["construct"].as_str())
+            .collect();
+        let text = gaps
+            .iter()
+            .map(|g| {
+                format!(
+                    "{} | {}",
+                    g["construct"].as_str().unwrap_or(""),
+                    g["evidence"].as_str().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let missing: Vec<&String> = words
+            .iter()
+            .filter(|w| !text.contains(w.as_str()))
+            .collect();
+        let driver = if fixture == "tenant-app" {
+            "\"pgsql\""
+        } else {
+            "\"sqlite\""
+        };
+        let row = format!("{fixture} {controller}Controller@{method}");
+        match want.as_str() {
+            "exact" if status != "generated" || stub || !gaps.is_empty() => {
+                bad.push(format!("{row}: {status}, want translated: {text}"))
+            }
+            "text" => {
+                let call = format!("crate::php::{}", words[0]);
+                if stub
+                    || !body.contains(&call)
+                    || !body.contains(driver)
+                    || constructs.is_empty()
+                    || constructs.iter().any(|g| *g != UNCAST_TEXT_GAP)
+                {
+                    bad.push(format!(
+                        "{row}: {status}, want translated with {call} on {driver} and the text's runtime gap only: {text}"
+                    ));
+                }
+            }
+            "501" | "left" if status != "partial" || !stub || !missing.is_empty() => bad.push(
+                format!("{row}: {status}, want a 501 naming {missing:?}: {text}"),
+            ),
+            "left" if text.contains("cast status") || text.contains("without a date cast") => bad
+                .push(format!(
+                    "{row}: the left-out column reached the cast rule: {text}"
+                )),
+            _ => {}
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {} paths:\n{}",
+        bad.len(),
+        rows.len(),
+        bad.join("\n")
+    );
 }

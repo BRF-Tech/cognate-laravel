@@ -550,6 +550,126 @@
         }
       ],
       "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "shoals",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('shoals_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "spotted_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "fine_at",
+          "type": "timestamp(6) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "spotted_on",
+          "type": "date",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "shoals_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "reefs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('reefs_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "sighted_at",
+          "type": "timestamp(0) with time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "logged_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "reefs_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
     }
   ],
   "views": []

@@ -22,8 +22,15 @@ func baseSchema(ctx context.Context) error {
 		"create table \"cards\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"pin\" varchar, \"code\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"chronlets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"jstamp\" datetime, \"kstamp\" datetime not null default CURRENT_TIMESTAMP, \"wstamp\" datetime, \"pstamp\" timestamp, \"fstamp\" datetime, \"tstamp\" datetime, \"vstamp\" datetime, \"qday\" datetime, \"qrate\" float, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"chronsets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"xstamp\" datetime, \"ystamp\" datetime, \"zstamp\" datetimeoffset, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"formatsets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar, \"fstamp\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"hidelets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"hstamp\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"lockers\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"secret\" varchar, \"tags\" text, \"jnote\" text, \"items\" text, \"shape\" text, \"vault\" text, \"bag\" text, \"pin\" varchar, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"logicsets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar, \"lstamp\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"mergesets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar, \"mstamp\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"notes\" (\"id\" integer primary key autoincrement not null, \"title\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"stampsets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar, \"astamp\" datetime, \"bstamp\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"timelets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"ustamp\" datetime, \"rstamp\" timestamp, \"mstamp\" datetime, \"udate\" date, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"traitsets\" (\"id\" integer primary key autoincrement not null, \"label\" varchar, \"tstamp\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {
 			return err

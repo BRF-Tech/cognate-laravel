@@ -2004,6 +2004,92 @@ fn the_go_runtimes_date_changes_table_is_the_shared_one() {
     );
 }
 
+/// php/tests/fixtures/time-writes.json's rows the Go runtime's tests take, as php/php_test.go
+/// writes them: `timeZoneWrites` (a Carbon in another zone than the app's, written to `c_cast`
+/// and `c_plain`) and `uncastTextCases` (text written to `c_plain`).
+fn time_writes_go_rows(path: PathBuf) -> (Vec<String>, Vec<String>) {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let s = |v: &serde_json::Value| go_literal(v.as_str().unwrap_or(""));
+    let creates = t["creates"].as_array().unwrap();
+    let zones = creates
+        .iter()
+        .filter(|c| {
+            c["given"]["kind"] == "carbon"
+                && c["given"]["zone"] != c["zone"]
+                && (c["column"] == "c_cast" || c["column"] == "c_plain")
+        })
+        .map(|c| {
+            assert!(c["thrown"].is_null(), "{c}");
+            let items = [
+                s(&c["driver"]),
+                s(&c["zone"]),
+                s(&c["column"]),
+                s(&c["label"]),
+                s(&c["given"]["value"]),
+                s(&c["given"]["zone"]),
+                s(&c["stored"]),
+            ]
+            .join(", ");
+            format!("\t{{{items}}},")
+        })
+        .collect();
+    let texts = creates
+        .iter()
+        .filter(|c| c["column"] == "c_plain" && c["given"]["kind"] == "text")
+        .map(|c| {
+            let thrown = !c["thrown"].is_null();
+            let stored = if thrown {
+                go_literal("")
+            } else {
+                s(&c["stored"])
+            };
+            let items = [
+                s(&c["driver"]),
+                s(&c["zone"]),
+                s(&c["label"]),
+                s(&c["given"]["value"]),
+                thrown.to_string(),
+                stored,
+            ]
+            .join(", ");
+            format!("\t{{{items}}},")
+        })
+        .collect();
+    (zones, texts)
+}
+
+/// The Go runtime's time tables of the zone a time is written in and of text written to a time
+/// column without a date cast (php/php_test.go's timeZoneWrites and uncastTextCases) are the
+/// shared one PHP wrote (php/tests/fixtures/time-writes.json).
+#[test]
+fn the_go_runtimes_time_writes_tables_are_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let block = |name: &str| -> Vec<&str> {
+        let at = template
+            .find(&format!("var {name} = "))
+            .unwrap_or_else(|| panic!("{name}"));
+        let start = at + template[at..].find("}{\n").unwrap() + 3;
+        template[start..start + template[start..].find("\n}\n").unwrap()]
+            .lines()
+            .collect()
+    };
+    let (zones, texts) =
+        time_writes_go_rows(cognate_dir().join("php/tests/fixtures/time-writes.json"));
+    assert_eq!(zones.len(), 8);
+    assert_eq!(texts.len(), 32);
+    assert_eq!(
+        block("timeZoneWrites"),
+        zones,
+        "copy php/tests/fixtures/time-writes.json into php_test.go"
+    );
+    assert_eq!(
+        block("uncastTextCases"),
+        texts,
+        "copy php/tests/fixtures/time-writes.json into php_test.go"
+    );
+}
+
 /// tenant-app's `TideController`: central models with a PostgreSQL `timestamp(0) with time zone`
 /// column a migration adds with `DB::statement` (the type is the migrated database's, schema.json),
 /// in an app whose zone comes from the environment, so the models leave the column out. (method,
@@ -2260,4 +2346,118 @@ fn an_eloquent_call_on_a_model_with_a_package_trait_isn_t_a_package_call_on_go()
         "{gaps:?}"
     );
     assert!(gaps.iter().all(|g| g["bridge"].is_null()), "{gaps:?}");
+}
+
+type UncastRow = (String, String, String, String, Vec<String>);
+
+/// cognate-gen's rows of time and `date` columns without a date cast
+/// (tests/fixtures/uncast-time-paths.json, its generate.rs reads them too), on the Go target:
+/// `text` rows write or compare text through `php.UncastTimeText` / `php.OptUncastTimeText` (the
+/// Go app's driver is compiled in).
+fn uncast_time_paths() -> Vec<UncastRow> {
+    serde_json::from_str(include_str!(
+        "../../cognate-gen/tests/fixtures/uncast-time-paths.json"
+    ))
+    .unwrap()
+}
+
+/// The runtime gap of text written to (or compared with) a time column without a date cast.
+const UNCAST_TEXT_GAP: &str =
+    "text for a time column without a date cast in a form the time table doesn't prove";
+
+/// cognate-gen's `time_columns_without_a_date_cast_answer_501_where_php_shows_the_text` on the
+/// Go target: every use of the value of a time or `date` column without a date cast answers 501
+/// naming the column, text is written or compared only through the table-proven op, and a
+/// column model:show didn't report takes the model's own literal `datetime` cast only when
+/// nothing else can change it.
+#[test]
+fn time_columns_without_a_date_cast_answer_501_where_php_shows_the_text() {
+    let rows = uncast_time_paths();
+    assert!(rows.len() > 30, "{} rows", rows.len());
+    let mut bad: Vec<String> = Vec::new();
+    let mut outs: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for (fixture, controller, method, want, words) in &rows {
+        let out = outs
+            .entry(fixture.clone())
+            .or_insert_with(|| outputs(fixture));
+        let file = format!(
+            "handlers/{}_controller.go",
+            cognate_gen::names::snake(controller)
+        );
+        let src = &out[&file];
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let id = format!("handler:App\\Http\\Controllers\\{controller}Controller@{method}");
+        let u = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let from = format!(
+            "func {controller}Controller{}{}(",
+            method[..1].to_uppercase(),
+            &method[1..]
+        );
+        let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        let status = u["status"].as_str().unwrap_or("");
+        let stub = body.contains("php.NotTranslated()");
+        let gaps: Vec<&serde_json::Value> = u["gaps"].as_array().into_iter().flatten().collect();
+        let constructs: Vec<&str> = gaps
+            .iter()
+            .filter_map(|g| g["construct"].as_str())
+            .collect();
+        let text = gaps
+            .iter()
+            .map(|g| {
+                format!(
+                    "{} | {}",
+                    g["construct"].as_str().unwrap_or(""),
+                    g["evidence"].as_str().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let missing: Vec<&String> = words
+            .iter()
+            .filter(|w| !text.contains(w.as_str()))
+            .collect();
+        let row = format!("{fixture} {controller}Controller@{method}");
+        match want.as_str() {
+            "exact" if status != "generated" || stub || !gaps.is_empty() => {
+                bad.push(format!("{row}: {status}, want translated: {text}"))
+            }
+            "text" => {
+                let call = if words[0].starts_with("opt_") {
+                    "php.OptUncastTimeText("
+                } else {
+                    "php.UncastTimeText("
+                };
+                if stub
+                    || !body.contains(call)
+                    || constructs.is_empty()
+                    || constructs.iter().any(|g| *g != UNCAST_TEXT_GAP)
+                {
+                    bad.push(format!(
+                        "{row}: {status}, want translated with {call} and the text's runtime gap only: {text}"
+                    ));
+                }
+            }
+            "501" | "left" if status != "partial" || !stub || !missing.is_empty() => bad.push(
+                format!("{row}: {status}, want a 501 naming {missing:?}: {text}"),
+            ),
+            "left" if text.contains("cast status") || text.contains("without a date cast") => bad
+                .push(format!(
+                    "{row}: the left-out column reached the cast rule: {text}"
+                )),
+            _ => {}
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} of {} paths:\n{}",
+        bad.len(),
+        rows.len(),
+        bad.join("\n")
+    );
 }

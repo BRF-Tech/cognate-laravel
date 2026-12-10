@@ -60,6 +60,8 @@ pub fn routes(route: &mut Router) {
     route.post("/chronlets/{chronlet}/save-vstamp", handlers::chronlet_controller::save_vstamp);
     // POST chronlets/{chronlet}/save-wstamp
     route.post("/chronlets/{chronlet}/save-wstamp", handlers::chronlet_controller::save_wstamp);
+    // GET chronlets/{chronlet}/tstamp
+    route.get("/chronlets/{chronlet}/tstamp", handlers::timelet_controller::chronlet_tstamp);
     // POST chronlets/{chronlet}/update-created_at
     route.post("/chronlets/{chronlet}/update-created_at", handlers::chronlet_controller::update_created_at);
     // POST chronlets/{chronlet}/update-fstamp
@@ -116,6 +118,10 @@ pub fn routes(route: &mut Router) {
     route.get("/forbidden", handlers::closures::get_forbidden);
     // GET|HEAD forbidden-plain
     route.get("/forbidden-plain", handlers::closures::get_forbidden_plain);
+    // GET formatsets/{formatset}
+    route.get("/formatsets/{formatset}", handlers::stampset_controller::format_read);
+    // GET hidelets/{hidelet}
+    route.get("/hidelets/{hidelet}", handlers::timelet_controller::hidden);
     // POST lockers/create/bag
     route.post("/lockers/create/bag", handlers::locker_controller::create_bag);
     // POST lockers/create/bag-text
@@ -276,6 +282,10 @@ pub fn routes(route: &mut Router) {
     route.post("/lockers/{locker}/update-tags", handlers::locker_controller::update_tags);
     // POST lockers/{locker}/update-vault
     route.post("/lockers/{locker}/update-vault", handlers::locker_controller::update_vault);
+    // GET logicsets/{logicset}
+    route.get("/logicsets/{logicset}", handlers::stampset_controller::logic_read);
+    // GET mergesets/{mergeset}
+    route.get("/mergesets/{mergeset}", handlers::stampset_controller::merge_read);
     // GET|HEAD missing
     route.get("/missing", handlers::closures::get_missing);
     // POST notes
@@ -284,8 +294,48 @@ pub fn routes(route: &mut Router) {
     route.get("/notes/{note}", handlers::closures::get_notes_note);
     // GET|HEAD payment
     route.get("/payment", handlers::closures::get_payment);
+    // POST stampsets/a
+    route.post("/stampsets/a", handlers::stampset_controller::a_write);
+    // POST stampsets/b
+    route.post("/stampsets/b", handlers::stampset_controller::b_write);
+    // GET stampsets/{stampset}/a
+    route.get("/stampsets/{stampset}/a", handlers::stampset_controller::a_read);
     // GET|HEAD teapot
     route.get("/teapot", handlers::closures::get_teapot);
+    // GET timelet-columns
+    route.get("/timelet-columns", handlers::timelet_controller::columns);
+    // GET timelet-day-since
+    route.get("/timelet-day-since", handlers::timelet_controller::day_since);
+    // GET timelet-since
+    route.get("/timelet-since", handlers::timelet_controller::since);
+    // GET timelet-since/{at}
+    route.get("/timelet-since/{at}", handlers::timelet_controller::since_given);
+    // GET timelet-stamps
+    route.get("/timelet-stamps", handlers::timelet_controller::pluck);
+    // POST timelets/day
+    route.post("/timelets/day", handlers::timelet_controller::store_day);
+    // POST timelets/literal
+    route.post("/timelets/literal", handlers::timelet_controller::store_literal);
+    // POST timelets/mstamp
+    route.post("/timelets/mstamp", handlers::timelet_controller::store_mstamp);
+    // POST timelets/now
+    route.post("/timelets/now", handlers::timelet_controller::store_now);
+    // POST timelets/rstamp
+    route.post("/timelets/rstamp", handlers::timelet_controller::store_rstamp);
+    // POST timelets/shown
+    route.post("/timelets/shown", handlers::timelet_controller::store_shown);
+    // POST timelets/text
+    route.post("/timelets/text", handlers::timelet_controller::store_text);
+    // GET timelets/{timelet}
+    route.get("/timelets/{timelet}", handlers::timelet_controller::show);
+    // GET timelets/{timelet}/day
+    route.get("/timelets/{timelet}/day", handlers::timelet_controller::day);
+    // GET timelets/{timelet}/label
+    route.get("/timelets/{timelet}/label", handlers::timelet_controller::label);
+    // GET timelets/{timelet}/stamp
+    route.get("/timelets/{timelet}/stamp", handlers::timelet_controller::stamp);
+    // GET timelets/{timelet}/stamp-set
+    route.get("/timelets/{timelet}/stamp-set", handlers::timelet_controller::stamp_set);
     // GET|HEAD too-many
     route.get("/too-many", handlers::closures::get_too_many);
     // GET|HEAD tr/boom
@@ -297,6 +347,8 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD tr/missing
     route.get("/tr/missing", handlers::closures::get_tr_missing)
         .middleware(middleware::set_turkish::set_turkish);
+    // GET traitsets/{traitset}
+    route.get("/traitsets/{traitset}", handlers::stampset_controller::trait_read);
     // GET|HEAD unauthorized
     route.get("/unauthorized", handlers::closures::get_unauthorized);
     // GET|HEAD unavailable

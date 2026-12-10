@@ -6,6 +6,8 @@
 pub mod chronlet_controller;
 pub mod closures;
 pub mod locker_controller;
+pub mod stampset_controller;
+pub mod timelet_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]
