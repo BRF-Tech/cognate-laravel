@@ -7,8 +7,10 @@ mod enums;
 mod crossing;
 mod fare;
 mod ferry;
+mod galley;
 
 pub use enums::*;
 pub use crossing::Crossing;
 pub use fare::Fare;
 pub use ferry::Ferry;
+pub use galley::Galley;

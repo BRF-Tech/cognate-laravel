@@ -923,7 +923,13 @@ impl T<'_, '_> {
             }
             _ => {}
         }
-        match self.source_cast(class, name) {
+        // The field's cast (`field_cast`): one the model takes from a trait or a parent class
+        // too; a source that contradicts model:show's is the gap.
+        let cast = match self.field_cast(model, name) {
+            Ok(cast) => cast,
+            Err(why) => return K::Other(why),
+        };
+        match cast {
             Some(cast) if !plain_cast(&cast) => {
                 K::Other(format!("`{class}::${name}` (cast `{cast}`)"))
             }

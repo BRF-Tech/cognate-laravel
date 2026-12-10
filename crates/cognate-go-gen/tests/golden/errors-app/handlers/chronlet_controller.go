@@ -160,8 +160,8 @@ func ChronletControllerUpsertTstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronlets/upsert/vstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:166
+// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast can't be told).
+// - write of a column whose cast can't be told at app/Http/Controllers/ChronletController.php:166
 // - undefined variable at app/Http/Controllers/ChronletController.php:168
 // - undefined variable at app/Http/Controllers/ChronletController.php:168
 // Until it is, the handler answers 501 Not Implemented (fails closed).

@@ -103,8 +103,20 @@ impl T<'_, '_> {
                 return None;
             };
             // The query builder binds the value as it is: an array, a hashed or an encrypted
-            // column would need the cast the model's own write runs.
-            let cast = self.source_cast(&m.class, col).unwrap_or_default();
+            // column would need the cast the model's own write runs. The cast is the field's
+            // (`field_cast`): one the model takes from a trait or a parent class too.
+            let cast = match self.field_cast(m, col) {
+                Ok(cast) => cast.unwrap_or_default().to_ascii_lowercase(),
+                Err(why) => {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "update() on a query of a column whose cast can't be told",
+                        why,
+                    );
+                    return None;
+                }
+            };
             if matches!(f.ty, FieldType::Json | FieldType::PasswordHash)
                 || cast.starts_with("encrypted")
                 || cast == "hashed"

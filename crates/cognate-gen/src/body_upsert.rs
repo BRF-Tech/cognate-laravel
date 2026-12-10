@@ -215,9 +215,7 @@ impl T<'_, '_> {
     /// change check isn't generated for it.
     pub(super) fn compare_of(&self, m: &ir::Model, field: &ir::Field) -> Result<Cmp, String> {
         let col = column_of(field);
-        let cast = self
-            .attr_cast(&m.class, col)
-            .map(|c| c.to_ascii_lowercase());
+        let cast = self.field_cast(m, col)?.map(|c| c.to_ascii_lowercase());
         match &field.ty {
             // A `hashed` column compares the hashes (the cast keeps a value it recognizes as a
             // hash, so only a new hash of plain text differs: Laravel 13
@@ -271,8 +269,8 @@ impl T<'_, '_> {
     /// the check is generated for the field's cast (`Field::cast`: model:show's, or for a column
     /// model:show didn't list the one the model's provable cast set gives, `getDates()`'
     /// timestamps and `SoftDeletes`' column included: `models::cast_set`), which the model's
-    /// source, when it declares one, agrees with. Every other date column keeps the gap, naming
-    /// why.
+    /// source, when it declares one, agrees with (`field_cast`, which `compare_of` reads first).
+    /// Every other date column keeps the gap, naming why.
     fn date_compare(&self, m: &ir::Model, field: &ir::Field, col: &str) -> Result<Cmp, String> {
         let name = format!("`{}::{col}` ({:?}", m.name, field.ty);
         let Some(shown) = field.cast.as_deref() else {
@@ -280,24 +278,13 @@ impl T<'_, '_> {
                 "{name}): no date cast: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
             ));
         };
-        let source = self.source_cast(&m.class, col);
         let cast = shown.to_ascii_lowercase();
         match cast.as_str() {
-            "datetime" | "immutable_datetime"
-                if source
-                    .as_deref()
-                    .is_none_or(|c| c.eq_ignore_ascii_case(shown)) =>
-            {
-                Ok(if field.nullable {
-                    Cmp::TimeOpt
-                } else {
-                    Cmp::Time
-                })
-            }
-            "datetime" | "immutable_datetime" => Err(format!(
-                "{name}, cast `{shown}`): the model's source declares `{}`, so model:show's cast is stale",
-                source.unwrap_or_default()
-            )),
+            "datetime" | "immutable_datetime" => Ok(if field.nullable {
+                Cmp::TimeOpt
+            } else {
+                Cmp::Time
+            }),
             "date" | "immutable_date" => Err(format!(
                 "{name}, cast `{shown}`): Eloquent reads the cast as the start of its day, so the value the model read differs from the row; the change check isn't generated for it"
             )),
@@ -311,23 +298,6 @@ impl T<'_, '_> {
                 "{name}, cast `{shown}`): the change check `save()` runs isn't generated for this cast"
             )),
         }
-    }
-
-    /// A column's cast: the model's source (`casts()`, `$casts`), else what `model:show` reported.
-    fn attr_cast(&self, class: &str, column: &str) -> Option<String> {
-        if let Some(c) = self.source_cast(class, column) {
-            return Some(c);
-        }
-        let app = self.ctx.app?;
-        app.facts
-            .models
-            .iter()
-            .find(|m| m.class == class)?
-            .attributes
-            .iter()
-            .find(|a| a.name == column)?
-            .cast
-            .clone()
     }
 
     /// Whether a value written to a column is compared as PHP compares it: the value is of the
@@ -1064,9 +1034,16 @@ impl T<'_, '_> {
                     continue;
                 }
                 // A value only known as PHP's value (a key of an array, say) into a column
-                // without a cast: `fill()` keeps it as given, so `getAttributes()` gives that
-                // value, whatever its type (the temporary that holds it).
-                if self.vars.get(temp) == Some(&Ty::Json) && self.source_cast(&m.class, k).is_none()
+                // whose cast, if it has one, doesn't change a value it is set to (`field_cast`,
+                // `sets_through_cast`): `fill()` keeps it as given, so `getAttributes()` gives
+                // that value, whatever its type (the temporary that holds it). Into a column
+                // whose cast does (`encrypted`, `hashed`, a JSON cast, a date), PHP keeps what
+                // the cast makes of it: `raw_kind` decides.
+                if self.vars.get(temp) == Some(&Ty::Json)
+                    && self.field_cast(&m, k).is_ok_and(|c| {
+                        c.as_deref()
+                            .is_none_or(|c| !super::app::sets_through_cast(c))
+                    })
                 {
                     r.push((k.clone(), temp.clone(), "given_json"));
                     continue;

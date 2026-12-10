@@ -4,6 +4,7 @@
 //! Console commands (Laravel Rust discovers every `#[command]`), from the PHP app.
 
 mod count_fares;
+mod galley_stores;
 mod line_since;
 mod print_timetable;
 mod refresh_timetable;

@@ -57,6 +57,27 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("heirlets", |table| {
+            table.id();
+            table.string("code");
+            table.string("hnote").nullable();
+            table.string("hpin").nullable();
+            table.text("hlist").nullable();
+            table.timestamp("hat").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("heirlogs", |table| {
+            table.id();
+            table.string("kind");
+            table.text("noted").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("hidelets", |table| {
             table.id();
             table.string("label");

@@ -110,8 +110,8 @@ pub async fn upsert_tstamp() -> laravel::Result<Response> {
 ///
 /// Routes: `POST chronlets/upsert/vstamp`.
 ///
-/// cognate: body not translated (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-/// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:166: `Chronlet::vstamp` (Timestamp, cast `datetime`): the model's source declares `datetime:Y-m-d`, so model:show's cast is stale
+/// cognate: body not translated (not translated yet: write of a column whose cast can't be told).
+/// - write of a column whose cast can't be told at app/Http/Controllers/ChronletController.php:166: `Chronlet::vstamp` (Timestamp, cast `datetime`): the model's source declares `datetime:Y-m-d`, so model:show's cast is stale
 /// - undefined variable at app/Http/Controllers/ChronletController.php:168: `$chronlet`
 /// - undefined variable at app/Http/Controllers/ChronletController.php:168: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -563,7 +563,8 @@ pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:159` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - update() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:159
+/// - write of a column whose cast can't be told at app/Http/Controllers/ChronletController.php:159
+/// - ->update() at app/Http/Controllers/ChronletController.php:159
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
