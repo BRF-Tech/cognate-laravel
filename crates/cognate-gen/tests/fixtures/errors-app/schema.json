@@ -178,6 +178,35 @@
       "primary_key": ["id"],
       "indexes": [],
       "foreign_keys": []
+    },
+    {
+      "name": "heirlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "hnote", "type": "varchar", "nullable": true},
+        {"name": "hpin", "type": "varchar", "nullable": true},
+        {"name": "hlist", "type": "text", "nullable": true},
+        {"name": "hat", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "heirlogs",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "kind", "type": "varchar", "nullable": false},
+        {"name": "noted", "type": "text", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []
