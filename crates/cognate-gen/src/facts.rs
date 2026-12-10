@@ -186,6 +186,22 @@ fn read_json(path: &Path) -> Result<Value> {
         .map_err(|e| Error::new(format!("{} isn't JSON: {e}", path.display())))
 }
 
+/// Reads a php-facts file, refusing one cognate-facts marked incomplete (`"status": "incomplete"`,
+/// it exited 4: setup failed, model:show showed none of the app's models, or every artisan stage
+/// failed). Generating from it would treat every model as one without columns or casts.
+fn read_facts(path: &Path) -> Result<Value> {
+    let facts = read_json(path)?;
+    if facts["status"].as_str() == Some("incomplete") {
+        return Err(Error::new(format!(
+            "{} is incomplete: {}. cognate-facts exited 4 for it; make the app boot in the \
+             work copy and collect the facts again (its errors[] say what failed).",
+            path.display(),
+            facts["status_reason"].as_str().unwrap_or("no reason given")
+        )));
+    }
+    Ok(facts)
+}
+
 fn string(v: &Value) -> Option<String> {
     v.as_str().map(str::to_owned)
 }
@@ -248,13 +264,13 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
 
 /// Reads a php-facts file's routes only (what the connector's table needs).
 pub fn load_routes(php_facts: &Path) -> Result<Vec<PhpRoute>> {
-    Ok(routes_of(&read_json(php_facts)?))
+    Ok(routes_of(&read_facts(php_facts)?))
 }
 
 impl Facts {
     pub fn load(app_dir: &Path, php_facts: &Path, audit: Option<&Path>) -> Result<Facts> {
         let mut warnings = Vec::new();
-        let facts = read_json(php_facts)?;
+        let facts = read_facts(php_facts)?;
         let schema = facts["schema"].as_str().unwrap_or("").to_owned();
         if schema != "cognate.php-facts/1" {
             warnings.push(format!(
@@ -522,4 +538,49 @@ fn read_psr4(app_dir: &Path) -> Vec<(String, PathBuf)> {
     // nwidart modules are often autoloaded as `Modules\` => `Modules/` by the app itself.
     out.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A facts file cognate-facts marked incomplete (it exited 4: the app has models and
+    /// model:show showed none of them, or every artisan stage failed) is refused with its reason,
+    /// where both generators read the facts and where the connector reads the routes. Generating
+    /// from it would treat every model as one without columns or casts.
+    #[test]
+    fn an_incomplete_facts_file_is_refused_with_its_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let facts = dir.path().join("php-facts.json");
+        std::fs::write(
+            &facts,
+            r#"{"schema": "cognate.php-facts/1", "status": "incomplete", "status_reason": "model:show showed none of the app's 3 models", "laravel": {"routes": [], "models": []}}"#,
+        )
+        .unwrap();
+        let refused = match Facts::load(dir.path(), &facts, None) {
+            Ok(_) => panic!("an incomplete facts file was loaded"),
+            Err(e) => e.to_string(),
+        };
+        assert!(
+            refused.contains("incomplete")
+                && refused.contains("model:show showed none of the app's 3 models"),
+            "{refused}"
+        );
+        let refused = match load_routes(&facts) {
+            Ok(_) => panic!("the routes of an incomplete facts file were read"),
+            Err(e) => e.to_string(),
+        };
+        assert!(
+            refused.contains("model:show showed none of the app's 3 models"),
+            "{refused}"
+        );
+
+        std::fs::write(
+            &facts,
+            r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": []}}"#,
+        )
+        .unwrap();
+        assert!(Facts::load(dir.path(), &facts, None).is_ok());
+        assert!(load_routes(&facts).is_ok());
+    }
 }

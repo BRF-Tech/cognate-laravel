@@ -16,6 +16,9 @@ pub const HOW_TO_COLLECT: &str = "Not collected. Types, routes and models need t
 #[derive(Debug, Deserialize)]
 struct File {
     schema: Option<String>,
+    /// `"incomplete"` when cognate-facts failed closed (exit 4); absent otherwise.
+    status: Option<String>,
+    status_reason: Option<String>,
     generated_at: Option<String>,
     #[serde(default)]
     generator: Value,
@@ -191,6 +194,13 @@ pub fn read(text: &str, warnings: &mut Vec<String>) -> Result<Summary, String> {
                 .map_or("missing".to_owned(), |s| format!("`{s}`"))
         ));
     }
+    if file.status.as_deref() == Some("incomplete") {
+        warnings.push(format!(
+            "php-facts file is incomplete ({}): cognate-facts exited 4 for it and the generators \
+             refuse it; its errors say what failed",
+            file.status_reason.as_deref().unwrap_or("no reason given")
+        ));
+    }
 
     let types = file.types.map(|t| {
         let s = t.summary.unwrap_or_default();
@@ -356,5 +366,29 @@ fn models_summary(models: &[ModelIn]) -> ModelsSummary {
         relations: total,
         relations_by_type: by_type,
         models: entries,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The audit still reads a facts file cognate-facts marked incomplete (its errors explain
+    /// the app), and says that it is incomplete.
+    #[test]
+    fn an_incomplete_facts_file_is_reported_as_incomplete() {
+        let mut warnings = Vec::new();
+        let text = r#"{"schema": "cognate.php-facts/1", "status": "incomplete", "status_reason": "model:show showed none of the app's 3 models", "laravel": {"routes": [], "models": []}, "errors": []}"#;
+        assert!(read(text, &mut warnings).is_ok());
+        assert!(
+            warnings.iter().any(|w| w.contains("incomplete")
+                && w.contains("model:show showed none of the app's 3 models")),
+            "{warnings:?}"
+        );
+
+        let mut warnings = Vec::new();
+        let text = r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": []}, "errors": []}"#;
+        assert!(read(text, &mut warnings).is_ok());
+        assert!(warnings.is_empty(), "{warnings:?}");
     }
 }

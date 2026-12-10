@@ -40,7 +40,8 @@ Options:
                            level, so the facts don't change.
   --memory-limit <size>    PHPStan memory limit (default: 4G)
   --migrate / --no-migrate Run the app's migrations on the work copy's empty SQLite
-                           database before model:show (default: on, off with --in-place)
+                           database before model:show, and its tenant migrations on a
+                           second one (default: on, off with --in-place)
   --lazy-loading-log <f>   Fold an existing lazy-loading log (JSON Lines written by
                            Cognate\Audit\LazyLoadingRecorder) into the facts
   --run-tests[=<command>]  Run the app's test suite in the work copy with lazy-loading
@@ -59,7 +60,10 @@ Options:
   --help                   This help
 
 Exit codes: 0 the file was written (stage failures are listed in its `errors`),
-1 bad arguments or nothing could be written, 3 with --strict when a stage failed.
+1 bad arguments or nothing could be written, 3 with --strict when a stage failed,
+4 the facts are incomplete (setup failed, model:show showed none of the app's
+models, or every artisan stage failed): the file is written, marked
+"status": "incomplete", and the generators refuse it.
 TXT;
 
     public string $app = '';

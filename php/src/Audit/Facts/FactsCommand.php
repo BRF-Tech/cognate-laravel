@@ -22,6 +22,9 @@ final class FactsCommand
     /** The work copy's database connection (EnvFile sets DB_CONNECTION to it). */
     private const WORK_CONNECTION = 'sqlite';
 
+    /** The second SQLite database the tenant migrations go into, in the work directory (TenantSchema). */
+    private const TENANT_DATABASE = 'cognate-facts-tenant.sqlite';
+
     private Options $options;
 
     private Shell $shell;
@@ -57,6 +60,15 @@ final class FactsCommand
 
     /** @var array<string, mixed> */
     private array $lazyLoading = ['recorded' => false, 'violations' => []];
+
+    /** @var array{source: string, classes: list<string>}|null the models model:show runs for */
+    private ?array $modelClasses = null;
+
+    /** @var array<string, mixed>|null the tenancy config and the models' connections (tenancy.php) */
+    private ?array $tenancy = null;
+
+    /** The tenant database, once at least one tenant migration ran into it. */
+    private ?string $tenantDatabase = null;
 
     /**
      * @param list<string> $argv without the script name
@@ -128,16 +140,57 @@ final class FactsCommand
         $this->stage('model:show', $ready, fn () => $this->modelShow());
         $this->stage('lazy_loading', $options->lazyLoadingLog !== null || ($ready && $options->runTests !== null), fn () => $this->lazyLoading());
 
-        $document = $this->document($source);
+        // Fail closed: facts without the app's models must not pass for an app without casts.
+        $incomplete = self::unusable($this->stages);
+        if ($incomplete !== null) {
+            $this->error('facts', ucfirst($incomplete).'. The facts are incomplete: the file is written so its errors can be read, marked "status": "incomplete", and the generators refuse it.');
+        }
+
+        $document = $this->document($source, $incomplete);
         $this->write($document);
 
         $failed = array_filter($this->errors, static fn (array $e): bool => $e['severity'] === 'error');
-        $this->log(sprintf('wrote %s (%d errors, %d warnings)', $options->out, count($failed), count($this->errors) - count($failed)));
+        $this->log(sprintf('wrote %s (%d errors, %d warnings)%s', $options->out, count($failed), count($this->errors) - count($failed), $incomplete !== null ? ', incomplete' : ''));
         foreach ($this->errors as $error) {
             $this->log(sprintf('  [%s] %s: %s', $error['severity'], $error['stage'], strtok($error['message'], "\n")));
         }
 
+        if ($incomplete !== null) {
+            return 4;
+        }
+
         return $options->strict && $failed !== [] ? 3 : 0;
+    }
+
+    /**
+     * Why the facts can't be used (cognate-facts then exits 4 and marks the file incomplete), or
+     * null: setup failed, so no stage ran; the app has models and model:show showed none of them;
+     * or every artisan stage that ran (migrate, route:list, model:show) failed. An app without
+     * models, and a run that skipped those stages, are complete.
+     *
+     * @param array<string, array<string, mixed>> $stages
+     */
+    public static function unusable(array $stages): ?string
+    {
+        if (($stages['setup']['status'] ?? null) === 'failed') {
+            return 'setup failed, so no stage ran';
+        }
+        $show = $stages['model:show'] ?? [];
+        if (($show['status'] ?? 'skipped') !== 'skipped' && ($show['models'] ?? 0) > 0 && ($show['ok'] ?? 0) === 0) {
+            return sprintf("model:show showed none of the app's %d models", $show['models']);
+        }
+        $ran = [];
+        foreach (['migrate', 'route:list', 'model:show'] as $name) {
+            $status = $stages[$name]['status'] ?? 'skipped';
+            if ($status !== 'skipped') {
+                $ran[$name] = $status;
+            }
+        }
+        if ($ran !== [] && array_values(array_unique($ran)) === ['failed']) {
+            return 'every artisan stage that ran failed ('.implode(', ', array_keys($ran)).')';
+        }
+
+        return null;
     }
 
     private function setup(string $source): void
@@ -440,13 +493,103 @@ final class FactsCommand
     {
         $this->log('php artisan migrate (work copy database)');
         $result = $this->shell->run($this->artisan(['migrate', '--force']), $this->appDir, $this->childEnv(), 900);
+        $info = ['status' => 'ok'];
         if ($result['exit'] !== 0) {
             $this->error('migrate', 'php artisan migrate failed, model:show sees a partial schema: '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
-
-            return ['status' => 'failed', 'exit' => $result['exit']];
+            $info = ['status' => 'failed', 'exit' => $result['exit']];
+        }
+        $tenant = $this->migrateTenant();
+        if ($tenant !== null) {
+            $info['tenant'] = $tenant;
         }
 
-        return ['status' => 'ok'];
+        return $info;
+    }
+
+    /**
+     * The tenant migrations (TenantSchema) into a second SQLite database in the work directory,
+     * one file at a time: a file that fails there (PostgreSQL-only SQL, say) is a warning, and the
+     * files after it still run. model:show then shows every model against that database too. Null
+     * when the app has no tenant migrations.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function migrateTenant(): ?array
+    {
+        $this->tenancy = $this->tenancyFacts();
+        $found = TenantSchema::directories($this->appDir, array_values(array_filter((array) ($this->tenancy['migration_paths'] ?? []), 'is_string')));
+        if ($found['directories'] === []) {
+            return null;
+        }
+        $files = TenantSchema::files($this->appDir, $found['directories']);
+        $database = $this->workDir.'/'.self::TENANT_DATABASE;
+        // Fresh, empty SQLite file on every run (our own file in our own work directory).
+        file_put_contents($database, '');
+        $this->log(sprintf('php artisan migrate, the %d tenant migrations one at a time (second database)', count($files)));
+
+        $migrated = 0;
+        foreach ($files as $file) {
+            $path = str_starts_with($file, '/') ? $file : $this->appDir.'/'.$file;
+            $result = $this->shell->run($this->artisan(['migrate', '--path='.$path, '--realpath', '--force']), $this->appDir, $this->tenantEnv($database), 900);
+            if ($result['exit'] === 0) {
+                $migrated++;
+
+                continue;
+            }
+            $this->error(
+                'migrate',
+                sprintf("The tenant migration %s failed on the work copy's SQLite database (exit %d). The tenant migrations after it still ran; model:show lacks what this one would have created.", $file, $result['exit']),
+                'warning',
+                $file,
+                Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 12),
+            );
+        }
+        if ($migrated > 0) {
+            $this->tenantDatabase = $database;
+        }
+        $failed = count($files) - $migrated;
+
+        return [
+            'status' => $failed === 0 ? 'ok' : ($migrated > 0 ? 'partial' : 'failed'),
+            'from' => $found['from'],
+            'paths' => $found['directories'],
+            'migrations' => count($files),
+            'migrated' => $migrated,
+            'failed' => $failed,
+        ];
+    }
+
+    /**
+     * The tenancy config and every model's connection name (tenancy.php), as arrays. A failure is
+     * a warning: tenant migrations are then looked for in the conventional directories only, and
+     * the columns decide each model's schema.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function tenancyFacts(): ?array
+    {
+        $list = $this->workDir.'/tenancy-models.json';
+        file_put_contents($list, json_encode($this->modelClasses()['classes'], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $result = $this->shell->run([...$this->copy->script(__DIR__.'/tenancy.php'), $list], $this->appDir, $this->childEnv(), 600);
+        $facts = self::decodeJson($result['stdout'], '{');
+        if (! $facts instanceof stdClass || ! isset($facts->connections)) {
+            $this->error('migrate', "reading the tenancy config and the models' connections failed (exit ".$result['exit']."): tenant migrations are looked for in the conventional directories only, and the columns decide each model's schema. ".Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
+
+            return null;
+        }
+        $tenancy = json_decode(json_encode($facts, JSON_THROW_ON_ERROR), true);
+
+        return is_array($tenancy) ? $tenancy : null;
+    }
+
+    /**
+     * The children's environment for the tenant database: the default connection on that file.
+     *
+     * @return array<string, string>
+     */
+    private function tenantEnv(string $database): array
+    {
+        return $this->childEnv(['DB_CONNECTION' => self::WORK_CONNECTION, 'DB_DATABASE' => $database, 'DB_URL' => '']);
     }
 
     private function routeList(): array
@@ -556,8 +699,17 @@ final class FactsCommand
         return count((array) $events->events);
     }
 
-    private function modelShow(): array
+    /**
+     * The model classes model:show runs for: PHPStan's models, or the scan when PHPStan didn't
+     * run; abstract ones left out.
+     *
+     * @return array{source: string, classes: list<string>}
+     */
+    private function modelClasses(): array
     {
+        if ($this->modelClasses !== null) {
+            return $this->modelClasses;
+        }
         $source = 'phpstan';
         $candidates = $this->phpstanFacts['models'] ?? null;
         if (! is_array($candidates)) {
@@ -571,55 +723,76 @@ final class FactsCommand
             }
         }
 
-        $this->log('php artisan model:show --json ('.count($classes).' models from '.$source.')');
-        $jobs = [];
-        foreach ($classes as $class) {
-            $jobs[] = [$this->artisan(['model:show', $class, '--json']), $this->appDir, $this->childEnv(), 300];
-        }
-        $results = $this->shell->runMany($jobs, $this->options->jobs);
+        return $this->modelClasses = ['source' => $source, 'classes' => $classes];
+    }
 
-        // A model on a connection of its own (PostgreSQL, a tenant connection) can't reach its
-        // database from the work copy. Again on the copy's SQLite database: the relations come
-        // from the model class and are complete; columns only if that table was migrated there.
-        $retry = [];
-        if (! $this->options->inPlace) {
-            foreach ($classes as $index => $class) {
-                $result = $results[$index];
-                if (! self::decodeJson($result['stdout'], '{') instanceof stdClass && preg_match('/SQLSTATE|QueryException|PDOException|could not find driver|Connection refused/i', $result['stdout'].$result['stderr']) === 1) {
-                    $retry[$index] = [$this->artisan(['model:show', $class, '--json', '--database='.self::WORK_CONNECTION]), $this->appDir, $this->childEnv(), 300];
-                }
-            }
+    /**
+     * model:show for every model against the work copy's database, and again against the tenant
+     * database when tenant migrations ran into it. Each model keeps one of the two results
+     * (TenantSchema::pick): its known side's, else the one whose table has more columns, a tie
+     * going to central. A table both found with different columns is a warning.
+     */
+    private function modelShow(): array
+    {
+        ['source' => $source, 'classes' => $classes] = $this->modelClasses();
+
+        $this->log('php artisan model:show --json ('.count($classes).' models from '.$source.')');
+        $central = $this->showModels($classes, $this->childEnv(), ! $this->options->inPlace);
+        $tenant = null;
+        if ($this->tenantDatabase !== null) {
+            $this->log('php artisan model:show --json again, against the tenant database');
+            $tenant = $this->showModels($classes, $this->tenantEnv($this->tenantDatabase), true);
         }
-        $retried = $retry !== [] ? array_combine(array_keys($retry), $this->shell->runMany(array_values($retry), $this->options->jobs)) : [];
 
         $failed = 0;
         $overridden = 0;
+        $tenantShown = 0;
+        $kept = 0;
+        $conflicts = 0;
+        $placedBy = [];
         foreach ($classes as $index => $class) {
-            $result = $results[$index];
-            $raw = self::decodeJson($result['stdout'], '{');
-            if ($raw instanceof stdClass) {
-                $this->models[] = ['class' => $class, 'raw' => $raw];
+            $shown = $central[$index];
+            $placement = [];
+            $conflict = null;
+            if ($tenant !== null) {
+                $other = $tenant[$index];
+                if ($other['raw'] !== null) {
+                    $tenantShown++;
+                }
+                [$known, $knownBy] = TenantSchema::side($class, $this->tenancy);
+                $pick = TenantSchema::pick($known, $knownBy, $shown['raw'], $other['raw']);
+                if ($pick['schema'] === 'tenant') {
+                    $shown = $other;
+                    $kept++;
+                }
+                if ($pick['schema'] !== null) {
+                    $placement = ['schema' => $pick['schema'], 'schema_by' => $pick['by']];
+                    $placedBy[$pick['by']] = ($placedBy[$pick['by']] ?? 0) + 1;
+                }
+                if ($pick['conflict'] !== null) {
+                    $conflicts++;
+                    $conflict = self::conflictMessage($central[$index]['raw'], $pick);
+                }
+            }
+            if ($shown['raw'] === null) {
+                $failed++;
+                $this->error('model:show', (string) $shown['message'], 'error', $class);
 
                 continue;
             }
-            $first = 'php artisan model:show failed (exit '.$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 4);
-            if (isset($retried[$index])) {
-                $raw = self::decodeJson($retried[$index]['stdout'], '{');
-                if ($raw instanceof stdClass) {
-                    $this->models[] = ['class' => $class, 'raw' => $raw, 'database_override' => self::WORK_CONNECTION];
-                    $overridden++;
-                    $this->error('model:show', $first."\nShown with --database=".self::WORK_CONNECTION.' instead (database_override): relations are complete, columns only if the table exists there.', 'warning', $class);
-
-                    continue;
-                }
-                $again = $retried[$index];
-                $first .= "\nAlso failed with --database=".self::WORK_CONNECTION.': '.Shell::tail($again['stderr'] !== '' ? $again['stderr'] : $again['stdout'], 3);
+            $entry = ['class' => $class, 'raw' => $shown['raw']];
+            if ($shown['override']) {
+                $entry['database_override'] = self::WORK_CONNECTION;
+                $overridden++;
+                $this->error('model:show', $shown['message']."\nShown with --database=".self::WORK_CONNECTION.' instead (database_override): relations are complete, columns only if the table exists there.', 'warning', $class);
             }
-            $failed++;
-            $this->error('model:show', $first, 'error', $class);
+            if ($conflict !== null) {
+                $this->error('model:show', $conflict, 'warning', $class);
+            }
+            $this->models[] = $entry + $placement;
         }
 
-        return [
+        $info = [
             'status' => $failed === 0 ? 'ok' : ($failed < count($classes) ? 'partial' : 'failed'),
             'model_source' => $source,
             'models' => count($classes),
@@ -627,6 +800,100 @@ final class FactsCommand
             'database_override' => $overridden,
             'failed' => $failed,
         ];
+        if ($tenant !== null) {
+            ksort($placedBy, SORT_STRING);
+            $info['tenant'] = ['shown' => $tenantShown, 'kept' => $kept, 'conflicts' => $conflicts, 'schema_by' => $placedBy === [] ? new stdClass() : $placedBy];
+        }
+
+        return $info;
+    }
+
+    /**
+     * `model:show --json` for every class in parallel. A model on a connection of its own
+     * (PostgreSQL, a tenant connection) can't reach its database from the work copy: with $retry,
+     * a database error is retried on the SQLite connection of the same environment. The relations
+     * come from the model class and are complete; columns only if that table was migrated there.
+     *
+     * @param list<string> $classes
+     * @param array<string, string> $env
+     * @return list<array{raw: stdClass|null, override: bool, message: string|null}>
+     */
+    private function showModels(array $classes, array $env, bool $retry): array
+    {
+        $jobs = [];
+        foreach ($classes as $class) {
+            $jobs[] = [$this->artisan(['model:show', $class, '--json']), $this->appDir, $env, 300];
+        }
+        $results = $this->shell->runMany($jobs, $this->options->jobs);
+
+        $again = [];
+        if ($retry) {
+            foreach ($classes as $index => $class) {
+                $result = $results[$index];
+                if (! self::decodeJson($result['stdout'], '{') instanceof stdClass && preg_match('/SQLSTATE|QueryException|PDOException|could not find driver|Connection refused/i', $result['stdout'].$result['stderr']) === 1) {
+                    $again[$index] = [$this->artisan(['model:show', $class, '--json', '--database='.self::WORK_CONNECTION]), $this->appDir, $env, 300];
+                }
+            }
+        }
+        $retried = $again !== [] ? array_combine(array_keys($again), $this->shell->runMany(array_values($again), $this->options->jobs)) : [];
+
+        $shown = [];
+        foreach ($classes as $index => $class) {
+            $result = $results[$index];
+            $raw = self::decodeJson($result['stdout'], '{');
+            if ($raw instanceof stdClass) {
+                $shown[] = ['raw' => $raw, 'override' => false, 'message' => null];
+
+                continue;
+            }
+            $first = 'php artisan model:show failed (exit '.$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 4);
+            if (isset($retried[$index])) {
+                $raw = self::decodeJson($retried[$index]['stdout'], '{');
+                if ($raw instanceof stdClass) {
+                    $shown[] = ['raw' => $raw, 'override' => true, 'message' => $first];
+
+                    continue;
+                }
+                $other = $retried[$index];
+                $first .= "\nAlso failed with --database=".self::WORK_CONNECTION.': '.Shell::tail($other['stderr'] !== '' ? $other['stderr'] : $other['stdout'], 3);
+            }
+            $shown[] = ['raw' => null, 'override' => false, 'message' => $first];
+        }
+
+        return $shown;
+    }
+
+    /**
+     * The warning for a table both databases have with different columns, and which side is kept.
+     *
+     * @param array{schema: string|null, by: string|null, conflict: array{central: list<string>, tenant: list<string>}|null} $pick
+     */
+    private static function conflictMessage(?stdClass $central, array $pick): string
+    {
+        $centralColumns = $pick['conflict']['central'] ?? [];
+        $tenantColumns = $pick['conflict']['tenant'] ?? [];
+        $onlyCentral = array_values(array_diff($centralColumns, $tenantColumns));
+        $onlyTenant = array_values(array_diff($tenantColumns, $centralColumns));
+        $why = match ($pick['by']) {
+            'connection' => "the model's connection is the ".$pick['schema'].' connection',
+            'tenancy_config' => 'the tenancy config names it as its tenant or domain model',
+            default => match (true) {
+                count($tenantColumns) > count($centralColumns) => 'side unknown, and the tenant table has more columns',
+                count($tenantColumns) === count($centralColumns) => 'side unknown, and as many columns on both sides: a tie goes to central',
+                default => 'side unknown, and the central table has more columns',
+            },
+        };
+
+        return sprintf(
+            'The table %s is in both the central and the tenant database with different columns (central %d, tenant %d; only central: %s; only tenant: %s). The %s columns are kept: %s.',
+            is_string($central->table ?? null) ? $central->table : '?',
+            count($centralColumns),
+            count($tenantColumns),
+            $onlyCentral === [] ? 'none' : implode(', ', $onlyCentral),
+            $onlyTenant === [] ? 'none' : implode(', ', $onlyTenant),
+            $pick['schema'],
+            $why,
+        );
     }
 
     private function lazyLoading(): array
@@ -683,9 +950,10 @@ final class FactsCommand
     }
 
     /**
+     * @param string|null $incomplete why the facts can't be used (unusable()), or null
      * @return array<string, mixed>
      */
-    private function document(string $source): array
+    private function document(string $source, ?string $incomplete): array
     {
         $types = $this->phpstanFacts['types'] ?? [
             'summary' => [
@@ -698,9 +966,10 @@ final class FactsCommand
         $types['models'] = $this->phpstanFacts['models'] ?? [];
 
         $versions = $this->installedVersions();
+        // Only an incomplete file says so; readers refuse it (cognate-gen's facts reader).
+        $status = $incomplete !== null ? ['status' => 'incomplete', 'status_reason' => $incomplete] : [];
 
-        return [
-            'schema' => self::SCHEMA,
+        return ['schema' => self::SCHEMA] + $status + [
             'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
             'generator' => [
                 'package' => 'brf-tech/cognate-laravel',
@@ -763,11 +1032,18 @@ final class FactsCommand
         $this->stages[$name] = $info;
     }
 
-    private function error(string $stage, string $message, string $severity = 'error', ?string $subject = null): void
+    /**
+     * @param string|null $detail the failing command's own output (it can hold the work copy's
+     *                            paths and timings, so the message itself stays free of it)
+     */
+    private function error(string $stage, string $message, string $severity = 'error', ?string $subject = null, ?string $detail = null): void
     {
         $error = ['stage' => $stage, 'message' => $message, 'severity' => $severity];
         if ($subject !== null) {
             $error['subject'] = $subject;
+        }
+        if ($detail !== null && $detail !== '') {
+            $error['detail'] = $detail;
         }
         $this->errors[] = $error;
     }

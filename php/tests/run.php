@@ -14,6 +14,8 @@ declare(strict_types=1);
  *     changes between runs (time, paths, durations, the PHP patch version).
  *  3. The same analysis at PHPStan level max (with --in-place on the work copy) must give
  *     the same type facts: inference doesn't depend on the level.
+ *  4. An app that doesn't boot (the fixture's COGNATE_FIXTURE_BOOT_FAILS=1): cognate-facts fails
+ *     closed, exit 4 and the file marked incomplete.
  *
  * Needs network for Composer on the first run. Environment:
  *   COGNATE_UPDATE_GOLDEN=1   rewrite the golden file instead of comparing
@@ -21,7 +23,9 @@ declare(strict_types=1);
  */
 
 use Cognate\Audit\Facts\EnvFile;
+use Cognate\Audit\Facts\FactsCommand;
 use Cognate\Audit\Facts\RouteMiddleware;
+use Cognate\Audit\Facts\TenantSchema;
 use Cognate\Audit\Facts\Workspace;
 use Cognate\Audit\LazyLoadingRecorder;
 
@@ -169,13 +173,121 @@ try {
     $check(! file_exists($source.'/inside'), 'workspace: refuses a work directory inside the app');
 }
 
+// 1d. The tenant schema: where an app keeps its tenant migrations, and which of the two
+//     model:show results (central or tenant database) a model's entry keeps.
+if (! class_exists(TenantSchema::class)) {
+    $check(false, 'tenant schema: Cognate\\Audit\\Facts\\TenantSchema exists');
+} else {
+    $layout = $tmp.'/tenant-layout';
+    foreach ([
+        'database/migrations/2026_01_01_000000_central.php',
+        'database/central/2026_01_01_000001_central.php',
+        'database/tenant/2026_01_01_000002_a.php',
+        'database/tenant/notes.txt',
+        'database/migrations/tenant/2026_01_01_000001_b.php',
+        'Modules/Shop/database/migrations/tenant/2026_01_01_000003_c.php',
+        'database/elsewhere/2026_01_01_000004_d.php',
+    ] as $path) {
+        @mkdir(dirname($layout.'/'.$path), 0777, true);
+        file_put_contents($layout.'/'.$path, '<?php');
+    }
+    $found = TenantSchema::directories($layout, []);
+    $check($found === ['from' => 'directories', 'directories' => ['Modules/Shop/database/migrations/tenant', 'database/migrations/tenant', 'database/tenant']], 'tenant schema: the conventional tenant directories; central ones and database/migrations itself are left out');
+    $check(TenantSchema::files($layout, $found['directories']) === ['database/migrations/tenant/2026_01_01_000001_b.php', 'database/tenant/2026_01_01_000002_a.php', 'Modules/Shop/database/migrations/tenant/2026_01_01_000003_c.php'], 'tenant schema: the migration files in the order the migrator runs them (by name, across directories)');
+    $check(TenantSchema::directories($layout, [$layout.'/database/elsewhere', $layout.'/database/missing']) === ['from' => 'tenancy_config', 'directories' => ['database/elsewhere']], 'tenant schema: the tenancy config\'s --path replaces the conventional directories; a path that doesn\'t exist is dropped');
+    $check(TenantSchema::directories($layout, [$layout.'/database/missing']) === $found, 'tenant schema: when no configured path exists, the conventional directories are used');
+    $check(TenantSchema::directories($source, []) === ['from' => 'directories', 'directories' => []], 'tenant schema: an app without tenant migrations has no tenant directories');
+
+    $shown = static function (array $columns, array $virtual = []): stdClass {
+        $attributes = [];
+        foreach ($columns as $name) {
+            $attributes[] = (object) ['name' => $name, 'type' => 'varchar', 'cast' => null];
+        }
+        foreach ($virtual as $name) {
+            $attributes[] = (object) ['name' => $name, 'type' => null, 'cast' => 'accessor'];
+        }
+
+        return (object) ['table' => 'things', 'attributes' => $attributes];
+    };
+    $narrow = $shown(['id', 'name']);
+    $wide = $shown(['id', 'name', 'motif', 'inked_at']);
+    $rows = [
+        'unknown side, the tenant table wider: tenant, with a conflict' => [[null, $narrow, $wide], ['tenant', 'columns', true]],
+        'unknown side, the table only in the tenant database: tenant' => [[null, $shown([]), $wide], ['tenant', 'columns', false]],
+        'unknown side, the table only in the central database: central' => [[null, $narrow, $shown([])], ['central', 'columns', false]],
+        'unknown side, as many columns but other ones: central (a tie), with a conflict' => [[null, $shown(['id', 'name', 'hue']), $shown(['id', 'name', 'tint'])], ['central', 'columns', true]],
+        'unknown side, the same columns: central, no conflict' => [[null, $narrow, $shown(['name', 'id'])], ['central', 'columns', false]],
+        'virtual attributes (accessors) are not columns' => [[null, $shown(['id', 'name'], ['a', 'b', 'c']), $shown(['id', 'name', 'motif'])], ['tenant', 'columns', true]],
+        'central by its connection, although the tenant table is wider' => [[['central', 'connection'], $narrow, $wide], ['central', 'connection', true]],
+        'central by the tenancy config, although the tenant table is wider' => [[['central', 'tenancy_config'], $narrow, $wide], ['central', 'tenancy_config', true]],
+        'tenant by its connection, although the central table is wider' => [[['tenant', 'connection'], $wide, $narrow], ['tenant', 'connection', true]],
+        'shown only by the central pass' => [[null, $narrow, null], ['central', 'shown', false]],
+        'known tenant, but shown only by the central pass' => [[['tenant', 'connection'], $narrow, null], ['central', 'shown', false]],
+        'shown by neither pass' => [[null, null, null], [null, null, false]],
+    ];
+    foreach ($rows as $what => [[$side, $central, $tenant], $expected]) {
+        $picked = TenantSchema::pick($side[0] ?? null, $side[1] ?? null, $central, $tenant);
+        $got = [$picked['schema'], $picked['by'], $picked['conflict'] !== null];
+        $check($got === $expected, 'tenant schema: '.$what.($got === $expected ? '' : ' (got '.json_encode($got).')'));
+    }
+
+    $tenancy = [
+        'central_connection' => 'central',
+        'central_models' => ['App\\Models\\Totem'],
+        'connections' => [
+            'App\\Models\\Totem' => null,
+            'App\\Models\\Sigil' => 'central',
+            'App\\Models\\Glyph' => null,
+            'App\\Models\\Quill' => 'tenant',
+            'App\\Models\\Cairn' => 'elsewhere',
+        ],
+    ];
+    $check(TenantSchema::side('App\\Models\\Totem', $tenancy) === ['central', 'tenancy_config'], 'tenant schema: the tenancy config\'s tenant (or domain) model is central');
+    $check(TenantSchema::side('App\\Models\\Sigil', $tenancy) === ['central', 'connection'], 'tenant schema: a model on the central connection (an explicit $connection or a trait) is central');
+    $check(TenantSchema::side('App\\Models\\Quill', $tenancy) === ['tenant', 'connection'], 'tenant schema: a model on the tenant connection is tenant');
+    $check(TenantSchema::side('App\\Models\\Glyph', $tenancy) === [null, null] && TenantSchema::side('App\\Models\\Cairn', $tenancy) === [null, null], 'tenant schema: the default connection, or another one, leaves the side to the columns');
+    $check(TenantSchema::side('App\\Models\\Sigil', null) === [null, null], 'tenant schema: without the tenancy facts no side is known');
+}
+
+// 1e. Fail closed: when the facts can't be used (FactsCommand::unusable).
+if (! method_exists(FactsCommand::class, 'unusable')) {
+    $check(false, 'fail closed: FactsCommand::unusable exists');
+} else {
+    $ok = ['status' => 'ok'];
+    $skipped = ['status' => 'skipped'];
+    $failed = ['status' => 'failed'];
+    $stages = static fn (array $setup, array $migrate, array $routes, array $show): array => [
+        'setup' => $setup,
+        'phpstan' => ['status' => 'ok'],
+        'migrate' => $migrate,
+        'route:list' => $routes,
+        'model:show' => $show,
+        'lazy_loading' => ['status' => 'skipped'],
+    ];
+    $shownNone = ['status' => 'failed', 'models' => 3, 'ok' => 0];
+    $cases = [
+        'every stage ran and showed the models: usable' => [$stages($ok, $ok, $ok, ['status' => 'ok', 'models' => 4, 'ok' => 4]), false],
+        'an app without models: usable' => [$stages($ok, $ok, $ok, ['status' => 'ok', 'models' => 0, 'ok' => 0]), false],
+        'model:show showed one model of two, the other artisan stages failed: usable' => [$stages($ok, $failed, $failed, ['status' => 'partial', 'models' => 2, 'ok' => 1]), false],
+        'model:show showed none of the models: unusable' => [$stages($ok, $ok, $ok, $shownNone), true],
+        'every artisan stage that ran failed (migrate skipped): unusable' => [$stages($ok, $skipped, $failed, $shownNone), true],
+        'every artisan stage that ran failed (model:show skipped): unusable' => [$stages($ok, $failed, $failed, $skipped), true],
+        'every artisan stage skipped (a PHPStan-only run): usable' => [$stages($ok, $skipped, $skipped, $skipped), false],
+        'setup failed, nothing ran: unusable' => [$stages($failed, $skipped, $skipped, $skipped), true],
+    ];
+    foreach ($cases as $what => [$given, $unusable]) {
+        $reason = FactsCommand::unusable($given);
+        $check(($reason !== null) === $unusable && $reason !== '', 'fail closed: '.$what.($reason !== null ? ' ('.$reason.')' : ''));
+    }
+}
+
 // 2. Golden test on the fixture app
 $work = getenv('COGNATE_TEST_WORK_DIR') ?: rtrim(sys_get_temp_dir(), '/').'/cognate-facts-test-'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION;
 $out = $work.'-out/php-facts.json';
 $bin = $root.'/php/bin/cognate-facts';
 
-$run = static function (array $args): int {
-    $process = proc_open([PHP_BINARY, ...$args], [0 => ['file', '/dev/null', 'r'], 1 => STDOUT, 2 => STDERR], $pipes);
+$run = static function (array $args, array $env = []): int {
+    $process = proc_open([PHP_BINARY, ...$args], [0 => ['file', '/dev/null', 'r'], 1 => STDOUT, 2 => STDERR], $pipes, null, $env === [] ? null : [...getenv(), ...$env]);
     if (! is_resource($process)) {
         return 255;
     }
@@ -191,7 +303,49 @@ $check(is_array($facts), 'golden: the facts file is valid JSON');
 
 if (is_array($facts)) {
     $check($facts['schema'] === 'cognate.php-facts/1', 'golden: schema id');
-    $check($facts['errors'] === [], 'golden: no errors');
+    // The only errors are the expected warnings: the tenant migration with PostgreSQL-only SQL, and
+    // the five tables both schemas create with other columns.
+    $reported = array_map(static fn (array $e): string => $e['severity'].' '.$e['stage'].' '.($e['subject'] ?? ''), $facts['errors']);
+    sort($reported);
+    $expectedErrors = [
+        'warning migrate database/tenant/2026_01_01_000004_add_tag_label_check.php',
+        'warning model:show App\\Models\\Glyph',
+        'warning model:show App\\Models\\Lantern',
+        'warning model:show App\\Models\\Rune',
+        'warning model:show App\\Models\\Sigil',
+        'warning model:show App\\Models\\Totem',
+    ];
+    $check($reported === $expectedErrors, 'golden: the only errors are the expected warnings'.($reported === $expectedErrors ? '' : ' (got '.json_encode($reported).')'));
+    $failedMigration = array_values(array_filter($facts['errors'], static fn (array $e): bool => $e['stage'] === 'migrate'))[0] ?? [];
+    $check(str_contains($failedMigration['message'] ?? '', '2026_01_01_000004_add_tag_label_check.php') && str_contains($failedMigration['detail'] ?? '', 'CONSTRAINT'), 'golden: the failed tenant migration is named in the message, its database error is in detail');
+    $tenantStage = $facts['stages']['migrate']['tenant'] ?? [];
+    $check(array_intersect_key($tenantStage, array_flip(['from', 'paths', 'migrations', 'migrated', 'failed'])) == ['from' => 'tenancy_config', 'paths' => ['database/tenant'], 'migrations' => 3, 'migrated' => 2, 'failed' => 1], 'golden: the tenant migrations come from the tenancy config and run one file at a time (3, 1 failed)');
+    $check(($facts['stages']['model:show']['tenant']['conflicts'] ?? null) === 5, 'golden: the five tables both schemas create with other columns are counted');
+
+    $models = [];
+    foreach ($facts['laravel']['models'] as $model) {
+        $models[$model['class']] = $model;
+    }
+    $columns = static function (?array $model): array {
+        $out = [];
+        foreach ($model['raw']['attributes'] ?? [] as $attribute) {
+            if ($attribute['type'] !== null) {
+                $out[$attribute['name']] = $attribute['cast'];
+            }
+        }
+
+        return $out;
+    };
+    $placed = static fn (string $class): array => [$models[$class]['schema'] ?? null, $models[$class]['schema_by'] ?? null, array_keys($columns($models[$class] ?? null))];
+    $tag = $columns($models['App\\Models\\Tag'] ?? null);
+    $check(array_slice($placed('App\\Models\\Tag'), 0, 2) === ['tenant', 'columns'] && ($tag['swatch'] ?? null) === 'array' && ($tag['uses'] ?? null) === 'integer' && array_key_exists('label', $tag), 'golden: a table only the tenant migrations create gets its columns and casts from the tenant database (Tag)');
+    $glyph = $columns($models['App\\Models\\Glyph'] ?? null);
+    $check(array_slice($placed('App\\Models\\Glyph'), 0, 2) === ['tenant', 'columns'] && ($glyph['inked_at'] ?? null) === 'datetime', 'golden: side unknown, the wider tenant table wins and its datetime cast is confirmed; it comes after the failed tenant migration (Glyph)');
+    $check($placed('App\\Models\\Sigil') === ['central', 'connection', ['id', 'name']], 'golden: a model on the central connection through a trait keeps its central columns against a wider tenant table (Sigil)');
+    $check($placed('App\\Models\\Rune') === ['central', 'connection', ['id', 'name']], 'golden: a model naming the central connection keeps its central columns against a wider tenant table (Rune)');
+    $check($placed('App\\Models\\Totem') === ['central', 'tenancy_config', ['id', 'name']], 'golden: the tenancy config\'s tenant model keeps its central columns against a wider tenant table (Totem)');
+    $check($placed('App\\Models\\Lantern') === ['central', 'columns', ['id', 'name', 'hue']], 'golden: side unknown, as many columns on both sides: central (Lantern)');
+    $check(array_slice($placed('App\\Models\\Post'), 0, 2) === ['central', 'columns'] && in_array('meta', $placed('App\\Models\\Post')[2], true), 'golden: a table only the central migrations create stays central (Post)');
     $summary = $facts['types']['summary'];
     $sums = ['params' => 0, 'params_mixed' => 0, 'returns' => 0, 'returns_mixed' => 0, 'properties' => 0, 'properties_mixed' => 0, 'functions' => 0];
     foreach ($facts['types']['files'] as $file) {
@@ -258,6 +412,18 @@ if (is_array($facts)) {
         $check($level['types'] === $facts['types'], 'level max: the type facts are identical to the run without built-in rules');
         $check(is_int($level['stages']['phpstan']['app_errors'] ?? null), 'level max: the app\'s PHPStan errors are counted ('.($level['stages']['phpstan']['app_errors'] ?? '?').')');
     }
+
+    // 4. An app that doesn't boot: every artisan stage fails and model:show shows none of the
+    //    models. cognate-facts still writes the file, marked incomplete, and exits 4.
+    $brokenOut = $work.'-out/php-facts-boot-fails.json';
+    fwrite(STDOUT, "-- an app that doesn't boot: cognate-facts fails closed (--in-place on the work copy)\n");
+    $started = time();
+    $exit = $run([$bin, $work.'/app', '--in-place', '--work-dir', $work.'-boot-fails', '--out', $brokenOut, '--skip', 'phpstan,lazy_loading', '--quiet'], ['COGNATE_FIXTURE_BOOT_FAILS' => '1']);
+    clearstatcache(true, $brokenOut);
+    $broken = is_file($brokenOut) && filemtime($brokenOut) >= $started ? json_decode((string) file_get_contents($brokenOut), true) : null;
+    $check($exit === 4, 'fail closed: an app that doesn\'t boot makes cognate-facts exit 4 (exit '.$exit.')');
+    $check(is_array($broken) && ($broken['status'] ?? null) === 'incomplete' && is_string($broken['status_reason'] ?? null) && $broken['status_reason'] !== '' && ($broken['laravel']['models'] ?? null) === [], 'fail closed: the file is still written, marked incomplete with the reason, and holds no models');
+    $check(is_array($broken) && ($broken['stages']['model:show']['ok'] ?? null) === 0 && ($broken['stages']['model:show']['models'] ?? 0) > 0 && ($broken['stages']['route:list']['status'] ?? null) === 'failed', 'fail closed: the stages show why (route:list failed, model:show showed none of the models)');
 }
 
 fwrite(STDOUT, $failures === 0 ? "\nall php-facts tests passed\n" : "\n{$failures} php-facts test(s) failed\n");
@@ -271,6 +437,10 @@ function normalize(stdClass $facts): stdClass
     unset($facts->generated_at, $facts->app_root, $facts->generator->php);
     foreach (get_object_vars($facts->stages) as $stage) {
         unset($stage->seconds, $stage->work_dir, $stage->copied_files, $stage->unchanged_files, $stage->excluded_entries, $stage->command);
+    }
+    foreach ($facts->errors as $error) {
+        // The failing command's own output: a database message with the work copy's paths.
+        unset($error->detail);
     }
 
     return $facts;
