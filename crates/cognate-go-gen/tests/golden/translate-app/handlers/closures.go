@@ -16,10 +16,13 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ClosuresGetApplesCount(r *web.Request, params []string) *web.Response {
-	count, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	count_text := params[0]
+	_ = count_text
+	cognate_go1, err := php.RouteInt(count_text, "{closure}(): Argument #1 ($count) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
 	}
+	count := cognate_go1
 	_ = count
 	return php.JSONResponse(php.Object{{Key: "text", Value: php.TransChoice(r, "messages.apples", float64(count), nil, "")}, {Key: "locale", Value: php.Locale(r)}}, 200)
 }

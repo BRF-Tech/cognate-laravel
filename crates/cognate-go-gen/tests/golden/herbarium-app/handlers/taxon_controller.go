@@ -83,35 +83,38 @@ func TaxonControllerBadge(r *web.Request, params []string) *web.Response {
 func TaxonControllerLoan(r *web.Request, params []string) *web.Response {
 	code := params[0]
 	_ = code
-	sheets, ok := php.ParamInt(params[1])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = sheets
-	cognate_go1, err := AppTaxonControllerResolveTaxon(r, code)
+	sheets_text := params[1]
+	_ = sheets_text
+	cognate_go1, err := php.RouteInt(sheets_text, "App\\Http\\Controllers\\TaxonController::loan(): Argument #2 ($sheets) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	taxon := cognate_go1
+	sheets := cognate_go1
+	_ = sheets
+	cognate_go2, err := AppTaxonControllerResolveTaxon(r, code)
+	if err != nil {
+		return web.Fail(err)
+	}
+	taxon := cognate_go2
 	_ = taxon
 	if taxon == nil {
 		return php.Abort(404, "")
 	}
-	cognate_go2 := taxon
-	_ = cognate_go2
-	cognate_go3, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
-		taxon := cognate_go2
+	cognate_go3 := taxon
+	_ = cognate_go3
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		taxon := cognate_go3
 		_ = taxon
 		return taxon.F_code
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go4, err := AppTaxonControllerAllowed(r, cognate_go2, sheets)
+	cognate_go5, err := AppTaxonControllerAllowed(r, cognate_go3, sheets)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "code", Value: cognate_go3}, {Key: "sheets", Value: cognate_go4}}, 200)
+	return php.JSONResponse(php.Object{{Key: "code", Value: cognate_go4}, {Key: "sheets", Value: cognate_go5}}, 200)
 }
 
 // TaxonControllerPeek is PHP's `App\Http\Controllers\TaxonController@peek` (app/Http/Controllers/TaxonController.php:26).

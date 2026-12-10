@@ -18,33 +18,36 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func PostControllerFirst(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Post](), id)
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\PostController::first(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	var cognate_go2 models.Post
-	if cognate_go1 != nil {
-		cognate_go2 = *cognate_go1
+	id := cognate_go1
+	_ = id
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Post](), id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var cognate_go3 models.Post
+	if cognate_go2 != nil {
+		cognate_go3 = *cognate_go2
 	} else {
-		cognate_go3 := int64(1)
-		cognate_go4, err := php.QueryFindOrFail(r, model.Query[models.Post](), cognate_go3, cognate_go3, "App\\Models\\Post")
+		cognate_go4 := int64(1)
+		cognate_go5, err := php.QueryFindOrFail(r, model.Query[models.Post](), cognate_go4, cognate_go4, "App\\Models\\Post")
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go2 = cognate_go4
+		cognate_go3 = cognate_go5
 	}
-	post := cognate_go2
+	post := cognate_go3
 	_ = post
 	if post.Title == "" {
 		return php.Abort(404, "")
 	}
-	cognate_go5 := "/posts/" + php.Str(post.ID)
-	return php.Redirect(r, cognate_go5, 302)
+	cognate_go6 := "/posts/" + php.Str(post.ID)
+	return php.Redirect(r, cognate_go6, 302)
 }
 
 // PostControllerIndex is PHP's `App\Http\Controllers\PostController@index` (app/Http/Controllers/PostController.php:12).

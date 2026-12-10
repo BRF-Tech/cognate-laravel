@@ -69,7 +69,8 @@ pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/taxa/{code}/loan/{sheets}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn loan(Params((code, sheets)): Params<(String, i64)>) -> laravel::Result<Response> {
+pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> laravel::Result<Response> {
+    let sheets = crate::php::route_int(sheets_text.clone(), "App\\Http\\Controllers\\TaxonController::loan(): Argument #2 ($sheets) must be of type int, string given".to_owned())?;
     let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
     let Some(taxon) = taxon.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));

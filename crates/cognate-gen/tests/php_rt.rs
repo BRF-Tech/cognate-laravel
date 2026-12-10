@@ -224,8 +224,8 @@ const INT_CASTS: &[(&str, i64)] = &[
 
 /// An `int` parameter without `strict_types`, given a string (`zend_parse_arg_long_weak`): a
 /// numeric string whose number fits an int; anything else is PHP's `TypeError` (`None`), an
-/// integer or a float that doesn't fit included. (A string with a fraction converts with a
-/// deprecation; it isn't in this table.)
+/// integer or a float that doesn't fit included. (A string with a fraction converts too, with a
+/// deprecation: those are in `FRACTION_INT_PARAMS`.)
 const INT_PARAMS: &[(&str, Option<i64>)] = &[
     ("12", Some(12)),
     (" 12 ", Some(12)),
@@ -262,10 +262,34 @@ const INT_PARAMS: &[(&str, Option<i64>)] = &[
     (".", None),
 ];
 
+/// A string with a fraction into an `int` parameter without `strict_types`: truncated toward
+/// zero where the float fits an int, with PHP's deprecation (which Laravel only logs).
+/// [`php_rt::parse_arg_int_weak`] follows these (a handler's `int` route parameter);
+/// `coerce_int` doesn't take them.
+const FRACTION_INT_PARAMS: &[(&str, Option<i64>)] = &[
+    ("1.5", Some(1)),
+    ("-1.5", Some(-1)),
+    (".5", Some(0)),
+    ("-0.5", Some(0)),
+    (" 2.75 ", Some(2)),
+    ("1.5e0", Some(1)),
+    ("2.5e-1", Some(0)),
+    ("-9223372036854775808.5", Some(i64::MIN)),
+    ("9223372036854775807.5", None),
+    ("1.5abc", None),
+];
+
 #[test]
 fn int_casts_and_int_parameters_follow_php() {
     for &(text, want) in INT_CASTS {
         assert_eq!(php_rt::to_int(&Value::from(text)), want, "(int) {text:?}");
+    }
+    for &(text, want) in INT_PARAMS.iter().chain(FRACTION_INT_PARAMS) {
+        assert_eq!(
+            php_rt::parse_arg_int_weak(text.as_bytes()),
+            want,
+            "int argument {text:?}"
+        );
     }
     let param = |v: Value| php_rt::coerce_int(v).map_err(|e| e.class);
     for &(text, want) in INT_PARAMS {
@@ -310,7 +334,7 @@ fn int_casts_match_php() {
     }
     let cases = serde_json::json!({
         "casts": INT_CASTS.iter().map(|(text, _)| *text).collect::<Vec<_>>(),
-        "params": INT_PARAMS.iter().map(|(text, _)| *text).collect::<Vec<_>>(),
+        "params": INT_PARAMS.iter().chain(FRACTION_INT_PARAMS).map(|(text, _)| *text).collect::<Vec<_>>(),
     });
     // No strict_types: the parameter converts in PHP's weak mode.
     let script = r#"<?php
@@ -351,6 +375,7 @@ foreach ($cases['params'] as $text) {
         .chain(
             INT_PARAMS
                 .iter()
+                .chain(FRACTION_INT_PARAMS)
                 .map(|(_, n)| n.map_or_else(|| "TypeError".to_owned(), |n| n.to_string())),
         )
         .collect();
@@ -359,6 +384,7 @@ foreach ($cases['params'] as $text) {
     let texts = INT_CASTS.iter().map(|(t, _)| format!("(int) {t:?}")).chain(
         INT_PARAMS
             .iter()
+            .chain(FRACTION_INT_PARAMS)
             .map(|(t, _)| format!("int parameter {t:?}")),
     );
     for ((text, got), want) in texts.zip(got).zip(&want) {

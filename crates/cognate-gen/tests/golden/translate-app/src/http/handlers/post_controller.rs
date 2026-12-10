@@ -16,7 +16,8 @@ use crate::models::*;
 /// Routes: `GET|HEAD first/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn first(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn first(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\PostController::first(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let post = match Post::query().filter(Post::id.eq(id)).first().await? { Some(value) => value, None => { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Post::query().filter(Post::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", cognate_find_ids)) } } };
     if post.title.clone() == "".to_owned() {
         return Err(crate::errors::Exception::http(404, String::new()));

@@ -16,7 +16,8 @@ use crate::models::*;
 /// Routes: `GET|HEAD apples/{count}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn get_apples_count(Params(count): Params<i64>, cognate_locale: crate::lang::Locale) -> laravel::Result<Response> {
+pub async fn get_apples_count(Params(count_text): Params<String>, cognate_locale: crate::lang::Locale) -> laravel::Result<Response> {
+    let count = crate::php::route_int(count_text.clone(), "{closure}(): Argument #1 ($count) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!({ "text": (cognate_locale.choice("messages.apples", count, &[], None)), "locale": (cognate_locale.as_str().to_owned()) })).into_response())
 }
 

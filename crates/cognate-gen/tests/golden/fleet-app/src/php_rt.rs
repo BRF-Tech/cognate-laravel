@@ -920,6 +920,20 @@ pub fn string_to_int(s: &[u8]) -> i64 {
     }
 }
 
+/// A string passed to an `int` parameter without `strict_types` (`zend_parse_arg_long_weak`,
+/// Zend/zend_API.c): the whole string is a number, blanks around it allowed. One written as a
+/// float, or an integer too big for an int, is read as a float, which has to fit an int
+/// ([`float_fits_int`]) and is truncated toward zero (a fraction only raises PHP's deprecation,
+/// which Laravel logs). `None` is PHP's `TypeError`: no number, text after it, or a number out
+/// of the int range.
+pub fn parse_arg_int_weak(s: &[u8]) -> Option<i64> {
+    match numeric_prefix(s)? {
+        (Numeric::Int(i), true) => Some(i),
+        (Numeric::Float(f), true) if float_fits_int(f) => Some(f as i64),
+        _ => None,
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Float formatting
 // ---------------------------------------------------------------------------------------------

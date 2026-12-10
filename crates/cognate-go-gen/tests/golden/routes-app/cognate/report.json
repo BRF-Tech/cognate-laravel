@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 71,
+    "units": 84,
     "by_status": {
-      "generated": 63,
+      "generated": 76,
       "partial": 8
     },
     "by_kind": {
@@ -34,22 +34,25 @@
         "generated": 1
       },
       "handler": {
-        "generated": 32,
+        "generated": 38,
         "partial": 2
+      },
+      "input": {
+        "generated": 1
       },
       "migration": {
         "generated": 1
       },
       "route": {
-        "generated": 29,
+        "generated": 35,
         "partial": 5
       }
     }
   },
   "routes": {
-    "total": 34,
-    "registered": 34,
-    "complete": 32,
+    "total": 40,
+    "registered": 40,
+    "complete": 38,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: route parameters that don't equal the route's by position": 2
@@ -57,10 +60,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 34,
-    "methods_translated": 32,
-    "expressions_total": 116,
-    "expressions_translated": 116
+    "methods_total": 40,
+    "methods_translated": 38,
+    "expressions_total": 145,
+    "expressions_translated": 145
   },
   "units": [
     {
@@ -164,6 +167,18 @@
         "body": "translated",
         "diff_key": "GET route-methods/badges/{badge?}",
         "php": "App\\Http\\Controllers\\DefaultsController@badge"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/buoys/{buoy?}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/DefaultsController.php:52",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/buoys/{buoy?}",
+        "php": "App\\Http\\Controllers\\DefaultsController@buoy"
       }
     },
     {
@@ -373,6 +388,18 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD route-methods/rafts/{raft}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/RaftController.php:9",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/rafts/{raft}",
+        "php": "App\\Http\\Controllers\\RaftController@show"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD route-methods/reels/{reel}/wind",
       "status": "generated",
       "file": "routes/plain.go",
@@ -435,6 +462,30 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD route-methods/stricts/{strict}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/StrictController.php:9",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/stricts/{strict}",
+        "php": "App\\Http\\Controllers\\StrictController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/sums/{sum}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "routes/plain.php:51",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/sums/{sum}",
+        "php": "Closure (routes/plain.php:51)"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD route-methods/tags/{tag}",
       "status": "generated",
       "file": "routes/plain.go",
@@ -444,6 +495,18 @@
         "diff_key": "GET route-methods/tags/{tag}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\TagController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD route-methods/tallies/{tally}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/DefaultsController.php:47",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET route-methods/tallies/{tally}",
+        "php": "App\\Http\\Controllers\\DefaultsController@tally"
       }
     },
     {
@@ -508,6 +571,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST route-methods/tallies/new",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/TallyController.php:7",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/tallies/new",
+        "php": "App\\Http\\Controllers\\TallyController@store"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:PUT|PATCH route-methods/kites/{kite}",
       "status": "generated",
       "file": "routes/plain.go",
@@ -549,6 +624,17 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@buoy",
+      "status": "generated",
+      "file": "handlers/defaults_controller.go",
+      "source": "app/Http/Controllers/DefaultsController.php:52",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
       }
     },
     {
@@ -623,6 +709,17 @@
       "status": "generated",
       "file": "handlers/defaults_controller.go",
       "source": "app/Http/Controllers/DefaultsController.php:17",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DefaultsController@tally",
+      "status": "generated",
+      "file": "handlers/defaults_controller.go",
+      "source": "app/Http/Controllers/DefaultsController.php:47",
       "details": {
         "expressions": 3,
         "expressions_translated": 3
@@ -861,6 +958,17 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\RaftController@show",
+      "status": "generated",
+      "file": "handlers/raft_controller.go",
+      "source": "app/Http/Controllers/RaftController.php:9",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ReelController@step",
       "status": "generated",
       "file": "handlers/reel_controller.go",
@@ -905,6 +1013,17 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StrictController@show",
+      "status": "generated",
+      "file": "handlers/strict_controller.go",
+      "source": "app/Http/Controllers/StrictController.php:9",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TagController@show",
       "status": "generated",
       "file": "handlers/tag_controller.go",
@@ -912,6 +1031,41 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TallyController@store",
+      "status": "generated",
+      "file": "handlers/tally_controller.go",
+      "source": "app/Http/Controllers/TallyController.php:7",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:Closure (routes/plain.php:51)",
+      "status": "generated",
+      "file": "handlers/closures.go",
+      "source": "routes/plain.php:51",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:RaftShowInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-1` (fixture at 2026-12-10): anyone"
+      ],
+      "file": "inputs/raft_controller_inputs.go",
+      "source": "app/Http/Controllers/RaftController.php:11",
+      "details": {
+        "fields": 1
       }
     },
     {
@@ -969,6 +1123,15 @@
     }
   ],
   "needs_decision": [],
+  "decided": [
+    {
+      "unit": "input:RaftShowInput",
+      "decision": "D-1",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-10"
+    }
+  ],
   "gaps": [
     {
       "class": "not_yet",
@@ -1003,6 +1166,7 @@
     }
   ],
   "warnings": [
+    "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
     "no audit.json given: package routes and config files are recognised by namespace and name only",
     "cognate-go: the Laravel Go target noted a unit the report doesn't have: route:GET|HEAD route-methods/anchors/{anchor}, route-methods/anchors/{word}"
   ]

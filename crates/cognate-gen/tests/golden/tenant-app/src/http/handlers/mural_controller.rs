@@ -26,7 +26,8 @@ pub async fn store() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/v1/murals/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\MuralController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Mural::query().filter(Mural::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Mural", cognate_find_ids)) } })).into_response())
 }
 
@@ -35,6 +36,7 @@ pub async fn show(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/v1/murals/{id}/layers`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn layers(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn layers(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\MuralController::layers(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!({ "layers": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Mural::query().filter(Mural::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Mural", cognate_find_ids)) } }).layers.clone()) })).into_response())
 }

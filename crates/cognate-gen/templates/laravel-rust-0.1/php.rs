@@ -383,6 +383,18 @@ pub fn route_param(value: &str) -> String {
     out
 }
 
+/// A route parameter's text passed to the handler's `int` parameter: Laravel calls the handler
+/// from code without `strict_types`, so PHP coerces the text ([`parse_arg_int_weak`]) or throws
+/// its `TypeError` with `message`, a 500.
+pub fn route_int(text: String, message: String) -> laravel::Result<i64> {
+    parse_arg_int_weak(text.as_bytes()).ok_or_else(|| type_error(message))
+}
+
+/// [`route_int`] of an optional route parameter's text: PHP's `null` without the parameter.
+pub fn opt_route_int(text: Option<String>, message: String) -> laravel::Result<Option<i64>> {
+    text.map(|text| route_int(text, message)).transpose()
+}
+
 /// `bin2hex(random_bytes($n))`: from the operating system's CSPRNG, lowercase hex.
 pub fn random_hex(n: i64) -> laravel::Result<String> {
     let n = usize::try_from(n).map_err(|_| {
@@ -851,6 +863,12 @@ pub fn unwrap_or_default<T: Default>(v: Option<T>) -> T {
 /// value (`(string) $x`): null is `""`.
 pub fn opt_text_or_empty(v: Option<String>) -> String {
     v.unwrap_or_default()
+}
+
+/// An optional route parameter's `?int` value where `.` or an interpolation reads it: its
+/// text, null `""`.
+pub fn opt_int_text_or_empty(v: Option<i64>) -> String {
+    v.map(|n| n.to_string()).unwrap_or_default()
 }
 
 /// Eloquent's `fromDateTime()` of text written to a date column (Laravel 13

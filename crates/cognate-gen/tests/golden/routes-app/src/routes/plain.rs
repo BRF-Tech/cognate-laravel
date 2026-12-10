@@ -27,6 +27,9 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/badges/{badge?}
     route.get("/route-methods/badges/{badge?}", handlers::defaults_controller::badge)
         .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/buoys/{buoy?}
+    route.get("/route-methods/buoys/{buoy?}", handlers::defaults_controller::buoy)
+        .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/charts/{map?}
     route.get("/route-methods/charts/{map?}", handlers::defaults_controller::chart)
         .middleware(crate::route_check::route_check);
@@ -99,6 +102,9 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/quills/{quill}
     route.get("/route-methods/quills/{quill}", handlers::quill_controller::show)
         .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/rafts/{raft}
+    route.get("/route-methods/rafts/{raft}", handlers::raft_controller::show)
+        .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/reels/{reel}/wind, route-methods/reels/{reel}/{step}
     route.get("/route-methods/reels/{reel}/wind", handlers::dispatch::dispatch_route_methods_reels_reel_wind)
         .middleware(crate::route_check::route_check);
@@ -117,8 +123,23 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD route-methods/spools/{spool}
     route.get("/route-methods/spools/{spool}", handlers::dispatch::dispatch_route_methods_spools_spool)
         .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/stricts/{strict}
+    route.get("/route-methods/stricts/{strict}", handlers::strict_controller::show)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/sums/{sum}
+    route.get("/route-methods/sums/{sum}", handlers::closures::get_route_methods_sums_sum)
+        .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/tags/{tag}
     route.get("/route-methods/tags/{tag}", handlers::dispatch::dispatch_route_methods_tags_tag)
+        .middleware(crate::route_check::route_check);
+    // POST route-methods/tallies/new
+    route.post("/route-methods/tallies/new", handlers::tally_controller::store)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/tallies/{tally}
+    route.get("/route-methods/tallies/new", handlers::dispatch::dispatch_route_methods_tallies_new)
+        .middleware(crate::route_check::route_check);
+    // GET|HEAD route-methods/tallies/{tally}
+    route.get("/route-methods/tallies/{tally}", handlers::defaults_controller::tally)
         .middleware(crate::route_check::route_check);
     // GET|HEAD route-methods/trails/{from?}/{to?}
     route.get("/route-methods/trails/{from?}/{to?}", handlers::defaults_controller::trail)

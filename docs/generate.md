@@ -1632,11 +1632,19 @@ The translator covers:
 - string concatenation and interpolation, comparisons and arithmetic on matching scalar types,
   `(string)`/`(int)` casts of scalars, `Str::uuid()`;
 - route parameters (`string $id`, `int $id`) and route model binding (`Note $note` →
-  `find_or_fail` on the parameter, which answers 404 like PHP's binding). A request that leaves
-  an optional parameter out (`maps/{map?}` on `maps`) gets what PHP passes: the route's
-  `defaults()` value, else the parameter's own literal default (`string $kind = 'all'`,
-  `int $page = 1`), or `null` (`?string $map = null`) where the handler only concatenates or
-  interpolates the parameter, takes it on the left of `??` or compares it with `null`. PHP
+  `find_or_fail` on the parameter, which answers 404 like PHP's binding). An `int` parameter
+  gets the path's text as PHP coerces it at the handler's call (Laravel's dispatcher has no
+  `strict_types`, so a `declare(strict_types=1)` in the controller changes nothing): the whole
+  text a number, blanks around it allowed (`007`, `+7`, `%207` are 7), a float or an integer
+  past the int range read as a float and truncated toward zero where it fits an int (`1.5` is 1,
+  `1e3` is 1000; PHP's deprecation for the fraction is only logged), and anything else (`7abc`,
+  `0x1A`, `1e100`, `9223372036854775808`) PHP's `TypeError`, a 500, after the route's models
+  are bound (a missing model's 404 comes first) and before a `validate()` at the top of the body
+  (its 422 comes after). A request that leaves an optional parameter out (`maps/{map?}` on `maps`) gets
+  what PHP passes: the route's `defaults()` value, else the parameter's own literal default
+  (`string $kind = 'all'`, `int $page = 1`), or `null` (`?string $map = null`,
+  `?int $page = null`) where the handler only concatenates or interpolates the parameter, takes
+  it on the left of `??` or compares it with `null`. PHP
   binds route parameters by position: past what the container injects (the request, a service),
   the handler's k-th parameter gets the k-th value of the route's list, the domain's parameters
   first, then the path's, then the route's `defaults()` (`RouteParameterBinder`). The

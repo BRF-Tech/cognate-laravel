@@ -217,33 +217,39 @@ pub async fn create_vault_text() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD lockers/find/{id}/bag`.
 ///
-/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:380: `Locker::bag` (cast `AsEncryptedCollection`)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn find_bag() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:380` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:380
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn find_bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findBag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findItems` (app/Http/Controllers/LockerController.php:225).
 ///
 /// Routes: `GET|HEAD lockers/find/{id}/items`.
 ///
-/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:227: `Locker::items` (cast `encrypted:collection`)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn find_items() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:227` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:227
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn find_items(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findItems(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findJnote` (app/Http/Controllers/LockerController.php:174).
 ///
 /// Routes: `GET|HEAD lockers/find/{id}/jnote`.
 ///
-/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:176: `Locker::jnote` (cast `encrypted:json`)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn find_jnote() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:176` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:176
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn find_jnote(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findJnote(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findLabel` (app/Http/Controllers/LockerController.php:21).
@@ -251,7 +257,8 @@ pub async fn find_jnote() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD lockers/find/{id}/label`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn find_label(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn find_label(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findLabel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!({ "v": (Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.label)) })).into_response())
 }
 
@@ -260,7 +267,8 @@ pub async fn find_label(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD lockers/find/{id}/pin`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn find_pin(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn find_pin(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findPin(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!({ "v": (crate::php::hash_text_opt(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.pin).flatten())) })).into_response())
 }
 
@@ -269,7 +277,8 @@ pub async fn find_pin(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD lockers/find/{id}/secret`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn find_secret(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn find_secret(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findSecret(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!({ "v": (crate::php::decrypt_opt(Locker::query().filter(Locker::id.eq(id)).first().await?.map(|m| m.secret).flatten())?) })).into_response())
 }
 
@@ -277,33 +286,39 @@ pub async fn find_secret(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD lockers/find/{id}/shape`.
 ///
-/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:278: `Locker::shape` (cast `encrypted:object`)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn find_shape() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:278` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:278
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn find_shape(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findShape(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findTags` (app/Http/Controllers/LockerController.php:123).
 ///
 /// Routes: `GET|HEAD lockers/find/{id}/tags`.
 ///
-/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:125: `Locker::tags` (cast `encrypted:array`)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn find_tags() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:125` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:125
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn find_tags(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findTags(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findVault` (app/Http/Controllers/LockerController.php:327).
 ///
 /// Routes: `GET|HEAD lockers/find/{id}/vault`.
 ///
-/// cognate: body not translated (not translated yet: read of a column whose cast isn't modelled here yet).
-/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:329: `Locker::vault` (cast `AsEncryptedArrayObject`)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn find_vault() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:329` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:329
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn find_vault(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findVault(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckBag` (app/Http/Controllers/LockerController.php:383).
@@ -514,36 +529,42 @@ pub async fn upsert_vault() -> laravel::Result<Response> {
 ///
 /// Routes: `POST lockers/{id}/query-update-bag`.
 ///
-/// cognate: body not translated (not translated yet: write of a column whose cast isn't modelled here yet).
-/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:419: `Locker::bag` (cast `AsEncryptedCollection`)
-/// - undefined variable at app/Http/Controllers/LockerController.php:421: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_bag() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:419` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:419
+/// - undefined variable at app/Http/Controllers/LockerController.php:421
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateBag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateItems` (app/Http/Controllers/LockerController.php:264).
 ///
 /// Routes: `POST lockers/{id}/query-update-items`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:266: `Locker::items` (cast `encrypted:collection`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:268: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_items() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:266` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:266
+/// - undefined variable at app/Http/Controllers/LockerController.php:268
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_items(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateItems(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateJnote` (app/Http/Controllers/LockerController.php:213).
 ///
 /// Routes: `POST lockers/{id}/query-update-jnote`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:215: `Locker::jnote` (cast `encrypted:json`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:217: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_jnote() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:215` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:215
+/// - undefined variable at app/Http/Controllers/LockerController.php:217
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_jnote(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateJnote(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateLabel` (app/Http/Controllers/LockerController.php:60).
@@ -551,7 +572,8 @@ pub async fn query_update_jnote() -> laravel::Result<Response> {
 /// Routes: `POST lockers/{id}/query-update-label`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn query_update_label(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn query_update_label(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateLabel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let n = i64::try_from(Locker::query().filter(Locker::id.eq(id)).update_values(laravel::db::Values::new().set(Locker::label.name(), "a label".to_owned()).set(Locker::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
     Ok(Json(serde_json::json!({ "n": (n) })).into_response())
 }
@@ -560,60 +582,70 @@ pub async fn query_update_label(Params(id): Params<i64>) -> laravel::Result<Resp
 ///
 /// Routes: `POST lockers/{id}/query-update-pin`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:470: `Locker::pin` (cast `hashed`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:472: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_pin() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:470` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:470
+/// - undefined variable at app/Http/Controllers/LockerController.php:472
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_pin(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdatePin(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateSecret` (app/Http/Controllers/LockerController.php:111).
 ///
 /// Routes: `POST lockers/{id}/query-update-secret`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:113: `Locker::secret` (cast `encrypted`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:115: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_secret() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:113` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:113
+/// - undefined variable at app/Http/Controllers/LockerController.php:115
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_secret(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateSecret(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateShape` (app/Http/Controllers/LockerController.php:315).
 ///
 /// Routes: `POST lockers/{id}/query-update-shape`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:317: `Locker::shape` (cast `encrypted:object`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:319: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_shape() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:317` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:317
+/// - undefined variable at app/Http/Controllers/LockerController.php:319
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_shape(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateShape(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateTags` (app/Http/Controllers/LockerController.php:162).
 ///
 /// Routes: `POST lockers/{id}/query-update-tags`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:164: `Locker::tags` (cast `encrypted:array`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:166: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_tags() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:164` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:164
+/// - undefined variable at app/Http/Controllers/LockerController.php:166
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_tags(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateTags(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateVault` (app/Http/Controllers/LockerController.php:366).
 ///
 /// Routes: `POST lockers/{id}/query-update-vault`.
 ///
-/// cognate: body not translated (not translated yet: update() on a query of a column whose model write casts the value).
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:368: `Locker::vault` (cast `AsEncryptedArrayObject`): `Builder::update()` binds the raw value, no cast runs
-/// - undefined variable at app/Http/Controllers/LockerController.php:370: `$n`
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn query_update_vault() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:368` (its first write); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:368
+/// - undefined variable at app/Http/Controllers/LockerController.php:370
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn query_update_vault(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateVault(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@show` (app/Http/Controllers/LockerController.php:517).

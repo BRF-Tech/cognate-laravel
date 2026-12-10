@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Routing\ResourceRegistrar;
 use Illuminate\Support\Facades\Route;
@@ -21,7 +22,8 @@ use Tests\TestCase;
  * test and Go `main_test.go` send these requests in-process.
  *
  * COGNATE_ROUTE_METHODS_WRITE=1 writes the table instead of comparing. Write it on Laravel 13 in a
- * fresh app, then check it on Laravel 12 and 13, each in a fresh app.
+ * fresh app, then check it on Laravel 12 and 13, each in a fresh app, and on PHP 8.3 and 8.4: what
+ * an `int` parameter gets from the text of the path is PHP's own coercion.
  */
 class RouteMethodsTest extends TestCase
 {
@@ -116,6 +118,58 @@ class RouteMethodsTest extends TestCase
         ['GET', '/route-methods/charts'],
         ['GET', '/route-methods/seas'],
         ['GET', '/route-methods/seas/x'],
+        // An `int` handler parameter given the text of the path: tallies' handler, with a literal
+        // route of another method on tallies/new; pages' (`int $page = 1`) and buoys' (`?int`) on
+        // an optional parameter; a closure's (sums); one in a file with strict types (stricts).
+        ['GET', '/route-methods/tallies/7'],
+        ['GET', '/route-methods/tallies/007'],
+        ['GET', '/route-methods/tallies/00000000000000000000007'],
+        ['GET', '/route-methods/tallies/+7'],
+        ['GET', '/route-methods/tallies/-7'],
+        ['GET', '/route-methods/tallies/-0'],
+        ['GET', '/route-methods/tallies/%207'],
+        ['GET', '/route-methods/tallies/7%20'],
+        ['GET', '/route-methods/tallies/%097'],
+        ['GET', '/route-methods/tallies/7%0A'],
+        ['GET', '/route-methods/tallies/%20'],
+        ['GET', '/route-methods/tallies/1.0'],
+        ['GET', '/route-methods/tallies/1.5'],
+        ['GET', '/route-methods/tallies/-1.5'],
+        ['GET', '/route-methods/tallies/.5'],
+        ['GET', '/route-methods/tallies/1e3'],
+        ['GET', '/route-methods/tallies/1E3'],
+        ['GET', '/route-methods/tallies/1e100'],
+        ['GET', '/route-methods/tallies/9223372036854775807'],
+        ['GET', '/route-methods/tallies/9223372036854775808'],
+        ['GET', '/route-methods/tallies/-9223372036854775808'],
+        ['GET', '/route-methods/tallies/-9223372036854775809'],
+        ['GET', '/route-methods/tallies/7abc'],
+        ['GET', '/route-methods/tallies/abc'],
+        ['GET', '/route-methods/tallies/0x1A'],
+        ['GET', '/route-methods/tallies/1_000'],
+        ['GET', '/route-methods/tallies/%D9%A3'],
+        ['GET', '/route-methods/tallies/new'],
+        ['POST', '/route-methods/tallies/new'],
+        ['GET', '/route-methods/pages/abc'],
+        ['GET', '/route-methods/pages/1.5'],
+        ['GET', '/route-methods/pages/%207'],
+        ['GET', '/route-methods/buoys'],
+        ['GET', '/route-methods/buoys/7'],
+        ['GET', '/route-methods/buoys/abc'],
+        ['GET', '/route-methods/buoys/1.5'],
+        ['GET', '/route-methods/sums/7'],
+        ['GET', '/route-methods/sums/abc'],
+        ['GET', '/route-methods/sums/1.5'],
+        ['GET', '/route-methods/sums/7abc'],
+        ['GET', '/route-methods/stricts/7'],
+        ['GET', '/route-methods/stricts/abc'],
+        ['GET', '/route-methods/stricts/1.5'],
+        ['GET', '/route-methods/stricts/%207'],
+        // An int parameter's coercion (at the call) before the body's validate().
+        ['GET', '/route-methods/rafts/abc'],
+        ['GET', '/route-methods/rafts/abc?name=x'],
+        ['GET', '/route-methods/rafts/7'],
+        ['GET', '/route-methods/rafts/1.5'],
     ];
 
     protected function setUp(): void
@@ -152,6 +206,12 @@ class RouteMethodsTest extends TestCase
         Route::get(self::PREFIX.'badges/{badge?}', [$defaults, 'badge']);
         Route::get(self::PREFIX.'charts/{map?}', [$defaults, 'chart']);
         Route::get(self::PREFIX.'seas/{map?}', [$defaults, 'chart'])->defaults('map', 'sea');
+        Route::post(self::PREFIX.'tallies/new', $answer);
+        Route::get(self::PREFIX.'tallies/{tally}', [$defaults, 'tally']);
+        Route::get(self::PREFIX.'buoys/{buoy?}', [$defaults, 'buoy']);
+        Route::get(self::PREFIX.'sums/{sum}', fn (int $sum) => 'route GET|HEAD route-methods/sums/{sum} sum='.$sum);
+        Route::get(self::PREFIX.'stricts/{strict}', [RouteMethodsStrictController::class, 'show']);
+        Route::get(self::PREFIX.'rafts/{raft}', [RouteMethodsRaftController::class, 'show']);
     }
 
     /**
@@ -198,8 +258,8 @@ class RouteMethodsTest extends TestCase
         if (getenv('COGNATE_ROUTE_METHODS_WRITE') === '1') {
             $table = [
                 'format' => 'cognate.route-methods/1',
-                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. The kinds, pages, shelves, trails, docks, lanes and badges routes check optional parameters left out: the handler gets the route\'s default (defaults()), or else no value for that parameter, and then the PHP parameter\'s own default. The charts and seas routes share one action, and only seas has a route default. `routes` are registered in this order (the kites routes by Route::resource), with their where() constraints and defaults; each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent), except the routes of RouteMethodsDefaultsController, which answer with the values their handlers get. Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
-                'produced' => ['laravel'.$major => app()->version()],
+                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. The kinds, pages, shelves, trails, docks, lanes and badges routes check optional parameters left out: the handler gets the route\'s default (defaults()), or else no value for that parameter, and then the PHP parameter\'s own default. The charts and seas routes share one action, and only seas has a route default. The tallies, pages, buoys, sums, stricts and rafts routes check what an int handler parameter gets from the text of the path: tallies with a literal route of another method on tallies/new, pages (int $page = 1) and buoys (?int) on an optional parameter, sums a closure, stricts a controller in a file with declare(strict_types=1), and rafts a handler that validates its input (the query) in its first statement, so the coercion at the call comes before validate()\'s 422; that is PHP\'s own coercion, so `produced` names the PHP version that wrote the table, and the table is checked on PHP 8.3 and 8.4. `routes` are registered in this order (the kites routes by Route::resource), with their where() constraints and defaults; each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent), except the routes of RouteMethodsDefaultsController, RouteMethodsStrictController and RouteMethodsRaftController and the sums closure, which answer with the values their handlers get. Each case is a request with Accept: application/json and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
+                'produced' => ['laravel'.$major => app()->version(), 'php' => PHP_VERSION],
                 'routes' => $routes,
                 'cases' => $cases,
             ];
@@ -210,6 +270,13 @@ class RouteMethodsTest extends TestCase
         $table = json_decode((string) file_get_contents(self::TABLE), true);
         $this->assertSame(json_decode(json_encode($routes), true), $table['routes']);
         $this->assertSame($table['cases'], $cases);
+    }
+
+    /** Whether a route's handler answers with the values its parameters get, not answerOf(). */
+    private static function answersWithItsValues(\Illuminate\Routing\Route $route): bool
+    {
+        return in_array($route->getControllerClass(), [RouteMethodsDefaultsController::class, RouteMethodsStrictController::class, RouteMethodsRaftController::class], true)
+            || $route->uri() === self::PREFIX.'sums/{sum}';
     }
 
     /**
@@ -229,7 +296,7 @@ class RouteMethodsTest extends TestCase
             $route = null;
         }
         $body = (string) $response->getContent();
-        if ($route !== null && $method !== 'HEAD' && $route->getControllerClass() !== RouteMethodsDefaultsController::class) {
+        if ($route !== null && $method !== 'HEAD' && ! self::answersWithItsValues($route)) {
             $this->assertSame(self::answerOf($route), $body, "$method $path");
         }
 
@@ -247,8 +314,8 @@ class RouteMethodsTest extends TestCase
 }
 
 /**
- * The optional parameter routes' controller: each action answers with its route's ID and the
- * values its parameters get. The routes-app fixture's DefaultsController has the same methods.
+ * The optional and `int` parameter routes' controller: each action answers with its route's ID and
+ * the values its parameters get. The routes-app fixture's DefaultsController has the same methods.
  */
 class RouteMethodsDefaultsController extends Controller
 {
@@ -290,6 +357,31 @@ class RouteMethodsDefaultsController extends Controller
     public function chart(?string $map = null): string
     {
         return 'map='.$map;
+    }
+
+    public function tally(int $tally): string
+    {
+        return 'route GET|HEAD route-methods/tallies/{tally} tally='.$tally;
+    }
+
+    public function buoy(?int $buoy = null): string
+    {
+        return 'route GET|HEAD route-methods/buoys/{buoy?} buoy='.$buoy;
+    }
+}
+
+/**
+ * An `int` parameter's handler that validates its input first, for RouteMethodsTest: PHP
+ * coerces `$raft` at the call, so a text it refuses answers its TypeError (a 500) before
+ * validate() can answer 422. The routes-app fixture's RaftController has the same method.
+ */
+class RouteMethodsRaftController extends Controller
+{
+    public function show(Request $request, int $raft): string
+    {
+        $data = $request->validate(['name' => 'required|string']);
+
+        return 'route GET|HEAD route-methods/rafts/{raft} raft='.$raft.' name='.$data['name'];
     }
 }
 

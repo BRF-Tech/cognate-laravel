@@ -616,11 +616,48 @@ func List[T any](rows []T) []any {
 	return out
 }
 
-// ParamInt reads an integer route parameter; ok is false for text PHP wouldn't take as one.
+// ParamInt reads the integer key of a model bound to a route parameter; ok is false for text
+// that isn't an integer's.
 func ParamInt(text string) (int64, bool) {
 	n, err := strconv.ParseInt(text, 10, 64)
 
 	return n, err == nil
+}
+
+// RouteInt is a route parameter's text passed to the handler's `int` parameter: Laravel calls
+// the handler from code without strict_types, so PHP coerces the text (ParseArgIntWeak) or
+// throws its TypeError with message, a 500.
+func RouteInt(text, message string) (int64, error) {
+	n, ok := ParseArgIntWeak(text)
+	if !ok {
+		return 0, Thrown(message, "TypeError", "Error", "Throwable")
+	}
+
+	return n, nil
+}
+
+// OptRouteInt is RouteInt of an optional route parameter's text: PHP's null (nil) without the
+// parameter.
+func OptRouteInt(text *string, message string) (*int64, error) {
+	if text == nil {
+		return nil, nil
+	}
+	n, err := RouteInt(*text, message)
+	if err != nil {
+		return nil, err
+	}
+
+	return &n, nil
+}
+
+// OptIntText is an optional route parameter's ?int value where `.` or an interpolation reads
+// it: its text, nil "".
+func OptIntText(v *int64) string {
+	if v == nil {
+		return ""
+	}
+
+	return strconv.FormatInt(*v, 10)
 }
 
 // TextBindings are whereIn()/whereNotIn()'s values on a text column as PHP binds them

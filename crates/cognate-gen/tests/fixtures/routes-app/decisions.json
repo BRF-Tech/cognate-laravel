@@ -1,0 +1,19 @@
+{
+  "format": "cognate.decisions/1",
+  "decisions": [
+    {
+      "id": "D-1",
+      "unit": "input:RaftShowInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-10",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/RaftController.php",
+          "sha256": "0cb50a744b1171bd952db1385a3fa357f7596a0fb869435477c94ef08684b37d"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the route-methods table's rafts rows (an int parameter coerced before the body validates), so the route takes requests from anyone"
+    }
+  ]
+}

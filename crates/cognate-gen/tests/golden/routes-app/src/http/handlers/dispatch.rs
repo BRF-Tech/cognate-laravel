@@ -500,3 +500,21 @@ pub async fn dispatch_route_methods_tags_tag(method: laravel::http::Method, Para
     }
     Err(crate::route_check::not_found())
 }
+
+/// The PHP route `dispatch_route_methods_tallies_new` answers a request with (`GET|HEAD route-methods/tallies/{tally}`), or none.
+pub fn select_dispatch_route_methods_tallies_new(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("GET|HEAD route-methods/tallies/{tally}")
+}
+
+/// `/route-methods/tallies/new`: `GET|HEAD route-methods/tallies/{tally}`.
+pub async fn dispatch_route_methods_tallies_new() -> laravel::Result<Response> {
+    let chosen = select_dispatch_route_methods_tallies_new("", &|name: &str| { let _ = name; String::new() });
+    // GET|HEAD route-methods/tallies/{tally}
+    if chosen == Some("GET|HEAD route-methods/tallies/{tally}") {
+        let p1 = "new".to_owned();
+        return super::defaults_controller::tally(Params(p1)).await;
+    }
+    Err(crate::route_check::not_found())
+}

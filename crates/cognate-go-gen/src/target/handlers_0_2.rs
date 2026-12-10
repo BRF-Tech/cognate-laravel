@@ -1880,19 +1880,27 @@ impl<'a, 'c> Gen<'a, 'c> {
                     .join("; "),
             );
         }
-        // PHP binds the route's models (SubstituteBindings) before the action validates its
-        // input: the leading bindings first, then the validated input, then the rest.
+        // PHP binds the route's models (SubstituteBindings) and coerces the `int` parameters at
+        // the action's call before the action validates its input: the leading bindings and
+        // coercions first, then the validated input, then the rest.
         let binds = t
             .stmts
             .iter()
-            .take_while(|s| {
-                matches!(
-                    s,
-                    S::Let {
-                        value: E::Bind { .. },
+            .take_while(|s| match s {
+                S::Let {
+                    value: E::Bind { .. },
+                    ..
+                } => true,
+                S::Let {
+                    value: E::App(a), ..
+                } => matches!(
+                    &**a,
+                    AppE::Php {
+                        op: "route_int" | "opt_route_int",
                         ..
                     }
-                )
+                ),
+                _ => false,
             })
             .count();
         for p in t
@@ -2021,7 +2029,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.declare(var, Ty::Input(input.clone()));
                 Ok(())
             }
-            HParam::Request => Ok(()),
+            HParam::Request { .. } => Ok(()),
             // The request's locale lives in its context (php.Localized, php.Locale).
             HParam::Locale { .. } => Ok(()),
         }
@@ -3602,6 +3610,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("opt_text_or_empty", [Ty::Opt(x)]) if **x == Ty::Str => {
                 self.uses("app/php");
                 (format!("php.Deref({})", code(0)), Ty::Str)
+            }
+            ("opt_int_text_or_empty", [Ty::Opt(x)]) if **x == Ty::Int => {
+                self.uses("app/php");
+                (format!("php.OptIntText({})", code(0)), Ty::Str)
+            }
+            // A route parameter's text into the handler's `int` parameter (body.rs `route_int`).
+            ("route_int", [Ty::Str, Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.RouteInt({}, {})", code(0), code(1)));
+                (t, Ty::Int)
+            }
+            ("opt_route_int", [Ty::Opt(x), Ty::Str]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
+                (t, Ty::Opt(Box::new(Ty::Int)))
             }
             ("json_text", [Ty::Json]) => {
                 self.uses("app/php");

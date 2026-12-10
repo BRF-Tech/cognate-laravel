@@ -33,9 +33,7 @@ pub async fn dispatch_orders_number_reopen(Params(segments): Params<HashMap<Stri
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "number").to_owned();
-        let Ok(p2) = "reopen".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "reopen".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     // POST api/orders/{number}/reopen
@@ -59,9 +57,7 @@ pub async fn dispatch_orders_order_bill(Params(segments): Params<HashMap<String,
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "order").to_owned();
-        let Ok(p2) = "bill".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "bill".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     // POST api/orders/{order}/bill
@@ -87,9 +83,7 @@ pub async fn dispatch_orders_order_confirm(Params(segments): Params<HashMap<Stri
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "order").to_owned();
-        let Ok(p2) = "confirm".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "confirm".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     // POST api/orders/{order}/confirm
@@ -115,9 +109,7 @@ pub async fn dispatch_orders_order_parent(Params(segments): Params<HashMap<Strin
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "order").to_owned();
-        let Ok(p2) = "parent".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "parent".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     Err(crate::route_check::not_found())
@@ -136,9 +128,7 @@ pub async fn dispatch_orders_order_reload(Params(segments): Params<HashMap<Strin
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "order").to_owned();
-        let Ok(p2) = "reload".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "reload".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     Err(crate::route_check::not_found())
@@ -157,9 +147,7 @@ pub async fn dispatch_orders_order_revise(Params(segments): Params<HashMap<Strin
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "order").to_owned();
-        let Ok(p2) = "revise".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "revise".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     // POST api/orders/{order}/revise
@@ -185,9 +173,7 @@ pub async fn dispatch_orders_order_ship(Params(segments): Params<HashMap<String,
     // POST api/orders/{number}/{total}
     if chosen == Some("POST api/orders/{number}/{total}") {
         let p1 = segment(&segments, "order").to_owned();
-        let Ok(p2) = "ship".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p2 = "ship".to_owned();
         return super::order_controller::store(Params((p1, p2))).await;
     }
     // POST api/orders/{order}/ship

@@ -238,7 +238,10 @@ pub struct Stub {
 #[derive(Debug, Clone, PartialEq)]
 pub enum HParam {
     /// Route parameters, in URI order: (variable, type, what the variable gets when the request
-    /// leaves its optional URI parameter out). `None` for a parameter the body doesn't use.
+    /// leaves its optional URI parameter out). `None` for a parameter the body doesn't use. A
+    /// model's key is `{name}_key`. An `int` parameter is its text, `{name}_text`: PHP passes the
+    /// handler the text and coerces it at the call, after the model bindings (`route_int` in the
+    /// body's first statements).
     Params(Vec<(Option<String>, Ty, Absent)>),
     /// The request's locale (`crate::lang::Locale`), for `__()`, `trans_choice()`,
     /// `app()->getLocale()` and views that translate. `mutable` when the body calls
@@ -251,8 +254,9 @@ pub enum HParam {
         module: String,
     },
     /// The request itself (last argument): the body reads its attributes, its input, or
-    /// validates it where PHP does.
-    Request,
+    /// validates it where PHP does. `mutable` unless the handler takes it only to validate its
+    /// input after coercing its `int` parameters.
+    Request { mutable: bool },
 }
 
 /// What a handler's route parameter gets when the request leaves its URI parameter out
@@ -265,7 +269,9 @@ pub enum Absent {
     Unused,
     /// This text: the route's `defaults()`, or the PHP parameter's own default.
     Text(String),
-    /// This integer: an `int` parameter's own default, or its route default's text.
+    /// This integer: an `int` parameter's own default, or its route default's text. A
+    /// handler's parameters ([`HParam::Params`]) carry it as its text, which the handler coerces
+    /// as it does the request's.
     Int(i64),
     /// PHP's `null`: the variable is optional (`Ty::Opt`).
     Null,
@@ -347,11 +353,13 @@ pub fn absent_of(
         (None, _) => {
             not_here("the PHP parameter has no default, so PHP's call of the handler fails")
         }
-        (Some(Expr::Null), "string" | "") if nulls => Absent::Null,
-        (Some(Expr::Null), "string" | "") => {
+        (Some(Expr::Null), "string" | "" | "int") if nulls => Absent::Null,
+        (Some(Expr::Null), "string" | "" | "int") => {
             not_here("the handler reads the parameter where a null value isn't translated")
         }
-        (Some(Expr::Null), _) => not_here("a null default of a parameter that isn't text"),
+        (Some(Expr::Null), _) => {
+            not_here("a null default of a parameter that isn't text or an int")
+        }
         (Some(Expr::Str(s)), "string" | "") => Absent::Text(s.clone()),
         (Some(Expr::Int(n)), "int") => Absent::Int(*n),
         _ => not_here("a default that isn't a literal of the parameter's type"),
@@ -1353,6 +1361,9 @@ pub fn translate(
             break;
         }
     }
+    // The coercions of the `int` parameters, after the model bindings: Laravel binds the models
+    // before it calls the handler (`SubstituteBindings`), so a missing model's 404 comes first.
+    let mut int_lets: Vec<S> = Vec::new();
     if !uri_params.is_empty() {
         let mut list: Vec<(Option<String>, Ty, Absent)> = uri_params
             .iter()
@@ -1366,13 +1377,59 @@ pub fn translate(
             })
             .collect();
         for (at, (pos, name, ty, model, p)) in route_vars.iter().enumerate() {
+            let nulls = null_reads_translated(&f.body, name);
+            let absent = absent_of(p, *pos, at, model.is_some(), uri_params, defaults, nulls);
+            if model.is_none() && *ty == Ty::Int {
+                // PHP's router passes the handler the parameter's text; PHP coerces it to the
+                // `int` parameter at the call, or throws its `TypeError` (Laravel's dispatcher
+                // has no `strict_types`). A default is the text of the int it is.
+                let text = format!("{name}_text");
+                let absent = match absent {
+                    Absent::Int(n) => Absent::Text(n.to_string()),
+                    other => other,
+                };
+                let null = absent == Absent::Null;
+                let function = match &ctx.class {
+                    Some(class) => format!("{class}::{}", f.name),
+                    None => "{closure}".to_owned(),
+                };
+                let arg = f
+                    .params
+                    .iter()
+                    .position(|q| q.name == *name)
+                    .map_or(0, |i| i + 1);
+                let message = format!(
+                    "{function}(): Argument #{arg} (${name}) must be of type {}int, string given",
+                    if null || p.nullable { "?" } else { "" }
+                );
+                let (text_ty, int_ty, op) = if null {
+                    t.route_nulls.insert(names::ident(name));
+                    (
+                        Ty::Opt(Box::new(Ty::Str)),
+                        Ty::Opt(Box::new(Ty::Int)),
+                        "opt_route_int",
+                    )
+                } else {
+                    (Ty::Str, Ty::Int, "route_int")
+                };
+                list[*pos] = (Some(text.clone()), text_ty.clone(), absent);
+                t.vars.insert(text.clone(), text_ty.clone());
+                int_lets.push(S::Let {
+                    name: name.clone(),
+                    value: E::App(Box::new(app::AppE::Php {
+                        op,
+                        args: vec![E::Var(text, text_ty), E::Str(message)],
+                    })),
+                    mutable: false,
+                });
+                t.vars.insert(name.clone(), int_ty);
+                continue;
+            }
             let var = if model.is_some() {
                 format!("{name}_key")
             } else {
                 name.clone()
             };
-            let nulls = null_reads_translated(&f.body, name);
-            let absent = absent_of(p, *pos, at, model.is_some(), uri_params, defaults, nulls);
             let ty = if absent == Absent::Null {
                 t.route_nulls.insert(names::ident(&var));
                 Ty::Opt(Box::new(ty.clone()))
@@ -1404,6 +1461,8 @@ pub fn translate(
             t.vars.insert(name.clone(), Ty::Model(model.clone()));
         }
     }
+    let coerces = !int_lets.is_empty();
+    prelude.extend(int_lets);
     if let Some((_, _, input)) = input {
         for field in &input.fields {
             let base = match field.ty {
@@ -1422,6 +1481,7 @@ pub fn translate(
         }
     }
 
+    let prelude_len = prelude.len();
     let mut stmts = prelude;
     let mut ok = true;
     // For a body that isn't translated in full: where its first write and its first gap are
@@ -1482,30 +1542,22 @@ pub fn translate(
         }
     }
     let counts = t.counts;
-    // The body needs the request itself: it takes `Request` last instead of `Valid<T>`, and
-    // validates where PHP did (the first statement).
-    if t.needs_request {
-        if let Some(at) = params
-            .iter()
-            .position(|p| matches!(p, HParam::Valid { .. }))
-        {
+    // The body needs the request itself, or the handler coerces an `int` parameter (PHP does
+    // that at the call, before the body's validate() runs; a `Valid<T>` would validate first):
+    // it takes `Request` last instead of `Valid<T>`, and validates where PHP did (the first
+    // statement).
+    let valid_at = params
+        .iter()
+        .position(|p| matches!(p, HParam::Valid { .. }));
+    if t.needs_request || (coerces && valid_at.is_some()) {
+        if let Some(at) = valid_at {
             let HParam::Valid { var, input, module } = params.remove(at) else {
                 unreachable!()
             };
-            let pos = stmts
-                .iter()
-                .position(|s| {
-                    !matches!(
-                        s,
-                        S::Let {
-                            value: E::Bind { .. },
-                            ..
-                        }
-                    )
-                })
-                .unwrap_or(stmts.len());
+            // After the prelude: PHP binds the models and coerces the `int` parameters before
+            // the body's first statement runs.
             stmts.insert(
-                pos,
+                prelude_len,
                 S::Let {
                     name: var,
                     value: E::App(Box::new(AppE::Validated(format!(
@@ -1514,8 +1566,17 @@ pub fn translate(
                     mutable: false,
                 },
             );
+            // The statements the guard prefix keeps were counted before this one: it keeps
+            // the validation too.
+            for (_, keep, _) in [&mut first_write, &mut first_gap].into_iter().flatten() {
+                if *keep >= prelude_len {
+                    *keep += 1;
+                }
+            }
         }
-        params.push(HParam::Request);
+        params.push(HParam::Request {
+            mutable: t.needs_request,
+        });
     }
     mark_mutable_with(&mut stmts, &t.force_mut);
     if !(ok && t.gaps.is_empty())
@@ -1525,7 +1586,7 @@ pub fn translate(
         if t.uses_locale {
             let at = params
                 .iter()
-                .position(|p| matches!(p, HParam::Valid { .. } | HParam::Request))
+                .position(|p| matches!(p, HParam::Valid { .. } | HParam::Request { .. }))
                 .unwrap_or(params.len());
             params.insert(
                 at,
@@ -1554,7 +1615,7 @@ pub fn translate(
             // An extractor from the request's parts: before the body-reading `Valid<T>`.
             let at = params
                 .iter()
-                .position(|p| matches!(p, HParam::Valid { .. } | HParam::Request))
+                .position(|p| matches!(p, HParam::Valid { .. } | HParam::Request { .. }))
                 .unwrap_or(params.len());
             params.insert(
                 at,
@@ -2058,18 +2119,21 @@ impl T<'_, '_> {
 
     /// An operand of `.` or a part of an interpolation: JSON as its text (`json_as_text`), and
     /// an optional route parameter's variable that is `null` without the parameter
-    /// (`route_nulls`) as PHP reads `null` there, empty.
+    /// (`route_nulls`) as PHP reads `null` there, empty (an `int` one's value as its text).
     fn text_operand(&self, v: E, ty: Ty) -> (E, Ty) {
         let (v, ty) = self.json_as_text(v, ty);
-        if ty == Ty::Opt(Box::new(Ty::Str))
-            && self.ctx.app.is_some()
+        let op = if ty == Ty::Opt(Box::new(Ty::Str)) {
+            "opt_text_or_empty"
+        } else if ty == Ty::Opt(Box::new(Ty::Int)) {
+            "opt_int_text_or_empty"
+        } else {
+            return (v, ty);
+        };
+        if self.ctx.app.is_some()
             && matches!(&v, E::Var(name, _) if self.route_nulls.contains(name))
         {
             return (
-                E::App(Box::new(app::AppE::Php {
-                    op: "opt_text_or_empty",
-                    args: vec![v],
-                })),
+                E::App(Box::new(app::AppE::Php { op, args: vec![v] })),
                 Ty::Str,
             );
         }
@@ -6433,6 +6497,10 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
             Some(none),
             true
         )));
+        assert_eq!(
+            absent_of(&p[6], 0, 0, false, &one, Some(none), true),
+            Absent::Null
+        );
         assert!(not_here(absent_of(
             &p[6],
             0,
@@ -6440,7 +6508,7 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
             false,
             &one,
             Some(none),
-            true
+            false
         )));
         assert!(not_here(absent_of(
             &p[7],
@@ -6649,5 +6717,68 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
         let (body, _) = translate(&ctx(&s, &n), f, &[], None, None);
         let Body::Stub(stub) = body else { panic!() };
         assert_eq!(stub.gaps[0].construct, "Blade view");
+    }
+
+    #[test]
+    fn an_int_parameter_is_coerced_before_the_body_validates() {
+        let (s, n) = (BTreeMap::new(), BTreeMap::new());
+        let none: &[(String, serde_json::Value)] = &[];
+        let input = ir::Input {
+            name: "TallyInput".to_owned(),
+            php: String::new(),
+            source: String::new(),
+            fields: Vec::new(),
+            auth: ir::Authorization::Authenticated {
+                derived_from: Vec::new(),
+            },
+            untranslated: Vec::new(),
+        };
+        let run = |hint: &str| {
+            let file = php::parse(
+                format!(
+                    "<?php\nRoute::get('x/{{n}}', function (\\Illuminate\\Http\\Request $request, {hint} $n) {{ $data = $request->validate(['a' => 'required']); return 'n='.$n; }});\n"
+                )
+                .as_bytes(),
+            );
+            let (body, _) = translate(
+                &ctx(&s, &n),
+                file.closures()[0],
+                &["n".to_owned()],
+                Some(none),
+                Some(("tally_inputs", "TallyInput", &input)),
+            );
+            let Body::Translated(t) = body else {
+                panic!("{body:?}")
+            };
+            t
+        };
+        // PHP coerces `$n` at the call, so its TypeError comes before the body's 422: the
+        // handler takes the request and validates after the coercion.
+        let t = run("int");
+        assert!(
+            matches!(t.params.last(), Some(HParam::Request { mutable: false })),
+            "{:?}",
+            t.params
+        );
+        assert!(
+            matches!(&t.stmts[0], S::Let { name, value: E::App(a), .. }
+                if name == "n" && matches!(&**a, AppE::Php { op: "route_int", .. })),
+            "{:?}",
+            t.stmts
+        );
+        assert!(
+            matches!(&t.stmts[1], S::Let { name, value: E::App(a), .. }
+                if name == "data" && matches!(&**a, AppE::Validated(_))),
+            "{:?}",
+            t.stmts
+        );
+        // A text parameter has nothing to coerce: the input is validated as the handler's
+        // last parameter.
+        let t = run("string");
+        assert!(
+            matches!(t.params.last(), Some(HParam::Valid { var, .. }) if var == "data"),
+            "{:?}",
+            t.params
+        );
     }
 }

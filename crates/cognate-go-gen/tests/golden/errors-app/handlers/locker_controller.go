@@ -258,10 +258,17 @@ func LockerControllerCreateVaultText(r *web.Request, params []string) *web.Respo
 //
 // Routes: `GET|HEAD lockers/find/{id}/bag`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:380
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:380` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerFindBag(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findBag(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -269,10 +276,17 @@ func LockerControllerFindBag(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/find/{id}/items`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:227
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:227` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerFindItems(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findItems(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -280,10 +294,17 @@ func LockerControllerFindItems(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/find/{id}/jnote`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:176
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:176` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerFindJnote(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findJnote(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -293,20 +314,23 @@ func LockerControllerFindJnote(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerFindLabel(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findLabel(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = php.Ptr(cognate_go1.Label)
+	id := cognate_go1
+	_ = id
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Locker](), id)
+	if err != nil {
+		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	var cognate_go3 *string
+	if cognate_go2 != nil {
+		cognate_go3 = php.Ptr(cognate_go2.Label)
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
 }
 
 // LockerControllerFindPin is PHP's `App\Http\Controllers\LockerController@findPin` (app/Http/Controllers/LockerController.php:429).
@@ -315,20 +339,23 @@ func LockerControllerFindLabel(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerFindPin(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findPin(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Pin
+	id := cognate_go1
+	_ = id
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Locker](), id)
+	if err != nil {
+		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2}}, 200)
+	var cognate_go3 *string
+	if cognate_go2 != nil {
+		cognate_go3 = cognate_go2.Pin
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
 }
 
 // LockerControllerFindSecret is PHP's `App\Http\Controllers\LockerController@findSecret` (app/Http/Controllers/LockerController.php:72).
@@ -337,34 +364,44 @@ func LockerControllerFindPin(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LockerControllerFindSecret(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findSecret(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
 	}
+	id := cognate_go1
 	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Locker](), id)
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Locker](), id)
 	if err != nil {
 		return web.Fail(err)
 	}
-	var cognate_go2 *string
-	if cognate_go1 != nil {
-		cognate_go2 = cognate_go1.Secret
+	var cognate_go3 *string
+	if cognate_go2 != nil {
+		cognate_go3 = cognate_go2.Secret
 	}
-	cognate_go3, err := php.DecryptOpt(r, cognate_go2)
+	cognate_go4, err := php.DecryptOpt(r, cognate_go3)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go4}}, 200)
 }
 
 // LockerControllerFindShape is PHP's `App\Http\Controllers\LockerController@findShape` (app/Http/Controllers/LockerController.php:276).
 //
 // Routes: `GET|HEAD lockers/find/{id}/shape`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:278
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:278` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerFindShape(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findShape(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -372,10 +409,17 @@ func LockerControllerFindShape(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/find/{id}/tags`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:125
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:125` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerFindTags(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findTags(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -383,10 +427,17 @@ func LockerControllerFindTags(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD lockers/find/{id}/vault`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:329
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:329` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerFindVault(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::findVault(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -646,11 +697,17 @@ func LockerControllerUpsertVault(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST lockers/{id}/query-update-bag`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
-// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:419
-// - undefined variable at app/Http/Controllers/LockerController.php:421
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:419` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateBag(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateBag(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -658,11 +715,17 @@ func LockerControllerQueryUpdateBag(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST lockers/{id}/query-update-items`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:266
-// - undefined variable at app/Http/Controllers/LockerController.php:268
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:266` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateItems(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateItems(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -670,11 +733,17 @@ func LockerControllerQueryUpdateItems(r *web.Request, params []string) *web.Resp
 //
 // Routes: `POST lockers/{id}/query-update-jnote`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:215
-// - undefined variable at app/Http/Controllers/LockerController.php:217
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:215` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateJnote(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateJnote(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -693,11 +762,17 @@ func LockerControllerQueryUpdateLabel(r *web.Request, params []string) *web.Resp
 //
 // Routes: `POST lockers/{id}/query-update-pin`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:470
-// - undefined variable at app/Http/Controllers/LockerController.php:472
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:470` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdatePin(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdatePin(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -705,11 +780,17 @@ func LockerControllerQueryUpdatePin(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST lockers/{id}/query-update-secret`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:113
-// - undefined variable at app/Http/Controllers/LockerController.php:115
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:113` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateSecret(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateSecret(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -717,11 +798,17 @@ func LockerControllerQueryUpdateSecret(r *web.Request, params []string) *web.Res
 //
 // Routes: `POST lockers/{id}/query-update-shape`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:317
-// - undefined variable at app/Http/Controllers/LockerController.php:319
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:317` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateShape(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateShape(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -729,11 +816,17 @@ func LockerControllerQueryUpdateShape(r *web.Request, params []string) *web.Resp
 //
 // Routes: `POST lockers/{id}/query-update-tags`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:164
-// - undefined variable at app/Http/Controllers/LockerController.php:166
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:164` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateTags(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateTags(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -741,11 +834,17 @@ func LockerControllerQueryUpdateTags(r *web.Request, params []string) *web.Respo
 //
 // Routes: `POST lockers/{id}/query-update-vault`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: update() on a query of a column whose model write casts the value).
-// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:368
-// - undefined variable at app/Http/Controllers/LockerController.php:370
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:368` (its first write); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LockerControllerQueryUpdateVault(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LockerController::queryUpdateVault(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
