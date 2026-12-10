@@ -38,6 +38,8 @@ const FALLIBLE: &[&str] = &[
     "json_get_key",
     "json_index",
     "implode",
+    "route_int",
+    "opt_route_int",
 ];
 
 /// `src/app_code.rs`: one function per translated PHP method.

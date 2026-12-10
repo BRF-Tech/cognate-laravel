@@ -57,7 +57,8 @@ pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response>
 /// Routes: `POST api/orders/{number}/{total}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store(Params((number, total)): Params<(String, i64)>) -> laravel::Result<Response> {
+pub async fn store(Params((number, total_text)): Params<(String, String)>) -> laravel::Result<Response> {
+    let total = crate::php::route_int(total_text.clone(), "App\\Http\\Controllers\\OrderController::store(): Argument #2 ($total) must be of type int, string given".to_owned())?;
     let order = crate::app_code::checkout_place(number.clone(), total).await?;
     Ok(Json(serde_json::json!({ "id": (order.id), "status": (order.status.clone()) })).with_status(201))
 }

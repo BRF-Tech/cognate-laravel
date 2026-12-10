@@ -43,17 +43,20 @@ func SketchControllerStore(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SketchControllerShow(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Sketch](), cognate_go1, cognate_go1, "App\\Models\\Sketch")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SketchController::show(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Sketch](), cognate_go2, cognate_go2, "App\\Models\\Sketch")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // SketchControllerLayers is PHP's `App\Http\Controllers\SketchController@layers` (app/Http/Controllers/SketchController.php:10).
@@ -62,15 +65,18 @@ func SketchControllerShow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SketchControllerLayers(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Sketch](), cognate_go1, cognate_go1, "App\\Models\\Sketch")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SketchController::layers(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "layers", Value: php.JSONColumnPtr(cognate_go2.Layers)}}, 200)
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Sketch](), cognate_go2, cognate_go2, "App\\Models\\Sketch")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "layers", Value: php.JSONColumnPtr(cognate_go3.Layers)}}, 200)
 }

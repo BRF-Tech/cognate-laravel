@@ -16,11 +16,14 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func StrictControllerShow(r *web.Request, params []string) *web.Response {
-	strict, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	strict_text := params[0]
+	_ = strict_text
+	cognate_go1, err := php.RouteInt(strict_text, "App\\Http\\Controllers\\StrictController::show(): Argument #1 ($strict) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
 	}
+	strict := cognate_go1
 	_ = strict
-	cognate_go1 := "route GET|HEAD route-methods/stricts/{strict} strict=" + php.Str(strict)
-	return php.HTMLResponse(cognate_go1, 200)
+	cognate_go2 := "route GET|HEAD route-methods/stricts/{strict} strict=" + php.Str(strict)
+	return php.HTMLResponse(cognate_go2, 200)
 }

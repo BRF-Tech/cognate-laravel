@@ -81,22 +81,25 @@ func NoteControllerIndex(r *web.Request, params []string) *web.Response {
 // cognate-go: guard prefix. Translated up to `app/Http/Controllers/NoteController.php:21` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func NoteControllerArchive(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Note](), id)
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\NoteController::archive(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	note := cognate_go1
+	id := cognate_go1
+	_ = id
+	cognate_go2, err := php.QueryFind(r, model.Query[models.Note](), id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
 	_ = note
 	if note == nil {
 		return php.Abort(404, "")
 	}
-	cognate_go2 := *note
-	_ = cognate_go2
+	cognate_go3 := *note
+	_ = cognate_go3
 	return php.NotTranslated()
 }
 

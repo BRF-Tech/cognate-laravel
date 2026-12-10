@@ -73,11 +73,7 @@
     "complete": 17,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1,
-      "not translated yet: JSON of a model with a column the model leaves out": 2,
-      "not translated yet: JSON of a model with a column whose cast isn't modelled here yet": 1,
-      "not translated yet: read of a column the model leaves out": 1,
-      "not translated yet: read of a column whose cast isn't modelled here yet": 4,
+      "guard prefix": 9,
       "not translated yet: write of a column the model doesn't map": 1,
       "not translated yet: write of a column whose cast isn't modelled here yet": 4
     },
@@ -1000,7 +996,7 @@
       "id": "handler:App\\Http\\Controllers\\SafeController@readBag",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/SafeController.php:48 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1013,6 +1009,8 @@
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:46",
       "details": {
+        "cut": "app/Http/Controllers/SafeController.php:48",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -1022,7 +1020,7 @@
       "id": "handler:App\\Http\\Controllers\\SafeController@readDoc",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/SafeController.php:60 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1035,6 +1033,8 @@
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:58",
       "details": {
+        "cut": "app/Http/Controllers/SafeController.php:60",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -1066,7 +1066,7 @@
       "id": "handler:App\\Http\\Controllers\\SafeController@readStash",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/SafeController.php:84 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1079,6 +1079,8 @@
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:82",
       "details": {
+        "cut": "app/Http/Controllers/SafeController.php:84",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -1099,7 +1101,7 @@
       "id": "handler:App\\Http\\Controllers\\SafeController@readVault",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/SafeController.php:36 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1112,6 +1114,8 @@
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:34",
       "details": {
+        "cut": "app/Http/Controllers/SafeController.php:36",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -1121,7 +1125,7 @@
       "id": "handler:App\\Http\\Controllers\\SafeController@show",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: JSON of a model with a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/SafeController.php:96 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1134,6 +1138,8 @@
       "file": "src/http/handlers/safe_controller.rs",
       "source": "app/Http/Controllers/SafeController.php:94",
       "details": {
+        "cut": "app/Http/Controllers/SafeController.php:96",
+        "cut_reason": "gap",
         "expressions": 2,
         "expressions_translated": 0
       }
@@ -1187,7 +1193,7 @@
       "id": "handler:App\\Http\\Controllers\\TideController@kelpShow",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+        "guard prefix: translated up to app/Http/Controllers/TideController.php:31 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1200,6 +1206,8 @@
       "file": "src/http/handlers/tide_controller.rs",
       "source": "app/Http/Controllers/TideController.php:29",
       "details": {
+        "cut": "app/Http/Controllers/TideController.php:31",
+        "cut_reason": "gap",
         "expressions": 2,
         "expressions_translated": 0
       }
@@ -1243,7 +1251,7 @@
       "id": "handler:App\\Http\\Controllers\\TideController@markNoted",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column the model leaves out"
+        "guard prefix: translated up to app/Http/Controllers/TideController.php:19 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1256,6 +1264,8 @@
       "file": "src/http/handlers/tide_controller.rs",
       "source": "app/Http/Controllers/TideController.php:17",
       "details": {
+        "cut": "app/Http/Controllers/TideController.php:19",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -1265,7 +1275,7 @@
       "id": "handler:App\\Http\\Controllers\\TideController@markShow",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+        "guard prefix: translated up to app/Http/Controllers/TideController.php:14 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -1278,6 +1288,8 @@
       "file": "src/http/handlers/tide_controller.rs",
       "source": "app/Http/Controllers/TideController.php:12",
       "details": {
+        "cut": "app/Http/Controllers/TideController.php:14",
+        "cut_reason": "gap",
         "expressions": 2,
         "expressions_translated": 0
       }

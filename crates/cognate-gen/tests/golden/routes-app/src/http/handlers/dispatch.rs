@@ -513,9 +513,7 @@ pub async fn dispatch_route_methods_tallies_new() -> laravel::Result<Response> {
     let chosen = select_dispatch_route_methods_tallies_new("", &|name: &str| { let _ = name; String::new() });
     // GET|HEAD route-methods/tallies/{tally}
     if chosen == Some("GET|HEAD route-methods/tallies/{tally}") {
-        let Ok(p1) = "new".parse::<i64>() else {
-            return Err(laravel::abort(404));
-        };
+        let p1 = "new".to_owned();
         return super::defaults_controller::tally(Params(p1)).await;
     }
     Err(crate::route_check::not_found())

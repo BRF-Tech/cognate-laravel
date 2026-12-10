@@ -16,6 +16,7 @@ use crate::models::*;
 /// Routes: `GET|HEAD route-methods/sums/{sum}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn get_route_methods_sums_sum(Params(sum): Params<i64>) -> laravel::Result<Response> {
+pub async fn get_route_methods_sums_sum(Params(sum_text): Params<String>) -> laravel::Result<Response> {
+    let sum = crate::php::route_int(sum_text.clone(), "{closure}(): Argument #1 ($sum) must be of type int, string given".to_owned())?;
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/sums/{{sum}} sum={}", sum)).into_response())
 }

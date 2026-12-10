@@ -16,7 +16,8 @@ use crate::models::*;
 /// Routes: `GET|HEAD api/try/aborted/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn aborted(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn aborted(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::aborted(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         if id > 100_i64 {
@@ -51,7 +52,8 @@ pub async fn aborted(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/anything/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn anything(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn anything(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::anything(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -91,7 +93,8 @@ pub async fn database() -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/exact/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn exact(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn exact(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::exact(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -118,7 +121,8 @@ pub async fn exact(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/multi/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn multi(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn multi(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::multi(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -145,7 +149,8 @@ pub async fn multi(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/order/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn order(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn order(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::order(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -185,7 +190,8 @@ pub async fn order(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/parent/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn parent(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn parent(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::parent(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -215,7 +221,8 @@ pub async fn parent(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/replace/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn replace(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn replace(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::replace(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -242,7 +249,8 @@ pub async fn replace(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/rethrow/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn rethrow(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn rethrow(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::rethrow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };
@@ -269,7 +277,8 @@ pub async fn rethrow(Params(id): Params<i64>) -> laravel::Result<Response> {
 /// Routes: `GET|HEAD api/try/uncaught/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn uncaught(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn uncaught(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TryController::uncaught(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     #[allow(unused_mut)]
     let (mut packet,) = match async {
         let packet = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Packet::query().filter(Packet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Packet", cognate_find_ids)) } };

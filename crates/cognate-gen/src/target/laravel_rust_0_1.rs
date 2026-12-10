@@ -3273,7 +3273,7 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                     HParam::Locale { .. } => {
                         args.push(format!("{}.clone()", crate::body::LOCALE_VAR))
                     }
-                    HParam::Valid { .. } | HParam::Request => {
+                    HParam::Valid { .. } | HParam::Request { .. } => {
                         let _ = writeln!(
                             s,
                             "        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.\n        return Err(laravel::abort(501));"
@@ -3858,7 +3858,10 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
             HParam::Valid { var, input, .. } => {
                 args.push(format!("Valid({}): Valid<{input}>", names::ident(var)))
             }
-            HParam::Request => args.push("mut request: laravel::http::Request".to_owned()),
+            HParam::Request { mutable } => args.push(format!(
+                "{}request: laravel::http::Request",
+                if *mutable { "mut " } else { "" }
+            )),
         }
     }
     let mut body = String::new();

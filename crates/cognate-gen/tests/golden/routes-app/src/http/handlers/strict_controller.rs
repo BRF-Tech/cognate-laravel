@@ -16,6 +16,7 @@ use crate::models::*;
 /// Routes: `GET|HEAD route-methods/stricts/{strict}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(strict): Params<i64>) -> laravel::Result<Response> {
+pub async fn show(Params(strict_text): Params<String>) -> laravel::Result<Response> {
+    let strict = crate::php::route_int(strict_text.clone(), "App\\Http\\Controllers\\StrictController::show(): Argument #1 ($strict) must be of type int, string given".to_owned())?;
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/stricts/{{strict}} strict={}", strict)).into_response())
 }

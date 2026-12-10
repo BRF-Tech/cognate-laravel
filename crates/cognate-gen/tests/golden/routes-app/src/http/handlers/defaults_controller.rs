@@ -25,12 +25,9 @@ pub async fn badge(Params(badge): Params<Option<String>>) -> laravel::Result<Res
 /// Routes: `GET|HEAD route-methods/buoys/{buoy?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn buoy(Params(buoy): Params<Option<i64>>) -> laravel::Result<Response> {
-    let Some(buoy) = buoy else {
-        // cognate: not translated here: the request without the route parameter: a null default of a parameter that isn't text
-        return Err(laravel::abort(501));
-    };
-    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/buoys/{{buoy?}} buoy={}", buoy)).into_response())
+pub async fn buoy(Params(buoy_text): Params<Option<String>>) -> laravel::Result<Response> {
+    let buoy = crate::php::opt_route_int(buoy_text.clone(), "App\\Http\\Controllers\\DefaultsController::buoy(): Argument #1 ($buoy) must be of type ?int, string given".to_owned())?;
+    Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/buoys/{{buoy?}} buoy={}", crate::php::opt_int_text_or_empty(buoy.clone()))).into_response())
 }
 
 /// PHP: `App\Http\Controllers\DefaultsController@chart` (app/Http/Controllers/DefaultsController.php:42).
@@ -75,8 +72,9 @@ pub async fn lane(Params(lane): Params<Option<String>>) -> laravel::Result<Respo
 /// Routes: `GET|HEAD route-methods/pages/{page?}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn page(Params(page): Params<Option<i64>>) -> laravel::Result<Response> {
-    let page = page.unwrap_or(1);
+pub async fn page(Params(page_text): Params<Option<String>>) -> laravel::Result<Response> {
+    let page_text = page_text.unwrap_or_else(|| "1".to_owned());
+    let page = crate::php::route_int(page_text.clone(), "App\\Http\\Controllers\\DefaultsController::page(): Argument #1 ($page) must be of type int, string given".to_owned())?;
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/pages/{{page?}} page={}", page)).into_response())
 }
 
@@ -105,7 +103,8 @@ pub async fn shelf(Params(shelf): Params<Option<String>>) -> laravel::Result<Res
 /// Routes: `GET|HEAD route-methods/tallies/{tally}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn tally(Params(tally): Params<i64>) -> laravel::Result<Response> {
+pub async fn tally(Params(tally_text): Params<String>) -> laravel::Result<Response> {
+    let tally = crate::php::route_int(tally_text.clone(), "App\\Http\\Controllers\\DefaultsController::tally(): Argument #1 ($tally) must be of type int, string given".to_owned())?;
     Ok(laravel::view::Html::raw(format!("route GET|HEAD route-methods/tallies/{{tally}} tally={}", tally)).into_response())
 }
 

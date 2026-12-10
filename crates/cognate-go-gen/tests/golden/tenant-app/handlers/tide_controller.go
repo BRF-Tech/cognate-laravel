@@ -18,27 +18,37 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TideControllerDriftShow(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Driftlog](), cognate_go1, cognate_go1, "App\\Models\\Driftlog")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\TideController::driftShow(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Driftlog](), cognate_go2, cognate_go2, "App\\Models\\Driftlog")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go3, 200)
 }
 
 // TideControllerKelpShow is PHP's `App\Http\Controllers\TideController@kelpShow` (app/Http/Controllers/TideController.php:29).
 //
 // Routes: `GET|HEAD api/v1/kelpbeds/{id}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
-// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:31
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TideController.php:31` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func TideControllerKelpShow(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\TideController::kelpShow(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -59,10 +69,17 @@ func TideControllerMarkCreate(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/tidemarks/{id}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
-// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:14
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TideController.php:14` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func TideControllerMarkShow(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\TideController::markShow(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -70,9 +87,16 @@ func TideControllerMarkShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/tidemarks/{id}/noted`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column the model leaves out).
-// - read of a column the model leaves out at app/Http/Controllers/TideController.php:19
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TideController.php:19` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func TideControllerMarkNoted(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\TideController::markNoted(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }

@@ -65,16 +65,14 @@
     "complete": 48,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 44,
+      "guard prefix": 58,
       "not translated yet: pluck() of a column whose cast isn't modelled here yet": 6,
-      "not translated yet: read of a column whose cast isn't modelled here yet": 6,
-      "not translated yet: update() on a query of a column whose model write casts the value": 7,
       "not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet": 6,
       "not translated yet: updateOrCreate() of a value whose change check isn't generated": 8,
       "not translated yet: updateOrCreate() of an `encrypted` column": 1,
       "not translated yet: write of a column of an unsupported type": 1,
       "not translated yet: write of a column the model doesn't map": 1,
-      "not translated yet: write of a column whose cast isn't modelled here yet": 13
+      "not translated yet: write of a column whose cast isn't modelled here yet": 12
     },
     "route_gaps": []
   },
@@ -3601,7 +3599,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@findBag",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:380 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3614,6 +3612,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:378",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:380",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -3623,7 +3623,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@findItems",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:227 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3636,6 +3636,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:225",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:227",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -3645,7 +3647,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@findJnote",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:176 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3658,6 +3660,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:174",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:176",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -3700,7 +3704,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@findShape",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:278 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3713,6 +3717,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:276",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:278",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -3722,7 +3728,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@findTags",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:125 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3735,6 +3741,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:123",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:125",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -3744,7 +3752,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@findVault",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: read of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:329 (its first gap), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3757,6 +3765,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:327",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:329",
+        "cut_reason": "gap",
         "expressions": 5,
         "expressions_translated": 0
       }
@@ -3931,7 +3941,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateBag",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: write of a column whose cast isn't modelled here yet"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:419 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3950,6 +3960,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:417",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:419",
+        "cut_reason": "write",
         "expressions": 15,
         "expressions_translated": 0
       }
@@ -3959,7 +3971,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateItems",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:266 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -3978,6 +3990,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:264",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:266",
+        "cut_reason": "write",
         "expressions": 15,
         "expressions_translated": 0
       }
@@ -3987,7 +4001,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateJnote",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:215 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4006,6 +4020,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:213",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:215",
+        "cut_reason": "write",
         "expressions": 15,
         "expressions_translated": 0
       }
@@ -4026,7 +4042,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdatePin",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:470 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4045,6 +4061,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:468",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:470",
+        "cut_reason": "write",
         "expressions": 13,
         "expressions_translated": 0
       }
@@ -4054,7 +4072,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateSecret",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:113 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4073,6 +4091,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:111",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:113",
+        "cut_reason": "write",
         "expressions": 13,
         "expressions_translated": 0
       }
@@ -4082,7 +4102,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateShape",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:317 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4101,6 +4121,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:315",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:317",
+        "cut_reason": "write",
         "expressions": 15,
         "expressions_translated": 0
       }
@@ -4110,7 +4132,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateTags",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:164 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4129,6 +4151,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:162",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:164",
+        "cut_reason": "write",
         "expressions": 15,
         "expressions_translated": 0
       }
@@ -4138,7 +4162,7 @@
       "id": "handler:App\\Http\\Controllers\\LockerController@queryUpdateVault",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: update() on a query of a column whose model write casts the value"
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:368 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
@@ -4157,6 +4181,8 @@
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:366",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:368",
+        "cut_reason": "write",
         "expressions": 15,
         "expressions_translated": 0
       }

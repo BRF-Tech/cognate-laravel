@@ -133,10 +133,17 @@ func SafeControllerCreateVault(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/safes/{id}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column whose cast isn't modelled here yet).
-// - JSON of a model with a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:96
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:96` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func SafeControllerShow(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::show(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -144,10 +151,17 @@ func SafeControllerShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-bag`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:48
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:48` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func SafeControllerReadBag(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readBag(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -155,10 +169,17 @@ func SafeControllerReadBag(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-doc`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:60
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:60` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func SafeControllerReadDoc(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readDoc(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -168,17 +189,20 @@ func SafeControllerReadDoc(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SafeControllerReadLabel(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readLabel(): Argument #1 ($id) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go2.Label}}, 200)
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go2, cognate_go2, "App\\Models\\Safe")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3.Label}}, 200)
 }
 
 // SafeControllerReadSecret is PHP's `App\Http\Controllers\SafeController@readSecret` (app/Http/Controllers/SafeController.php:22).
@@ -187,31 +211,41 @@ func SafeControllerReadLabel(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SafeControllerReadSecret(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readSecret(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
 	}
+	id := cognate_go1
 	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go2, cognate_go2, "App\\Models\\Safe")
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go3, err := php.DecryptOpt(r, cognate_go2.Secret)
+	cognate_go4, err := php.DecryptOpt(r, cognate_go3.Secret)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go4}}, 200)
 }
 
 // SafeControllerReadStash is PHP's `App\Http\Controllers\SafeController@readStash` (app/Http/Controllers/SafeController.php:82).
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-stash`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:84
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:84` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func SafeControllerReadStash(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readStash(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -221,30 +255,40 @@ func SafeControllerReadStash(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func SafeControllerReadToken(r *web.Request, params []string) *web.Response {
-	id, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readToken(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
 	}
+	id := cognate_go1
 	_ = id
-	cognate_go1 := id
-	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go1, cognate_go1, "App\\Models\\Safe")
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go2, cognate_go2, "App\\Models\\Safe")
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go3, err := php.DecryptOpt(r, cognate_go2.Token)
+	cognate_go4, err := php.DecryptOpt(r, cognate_go3.Token)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go3}}, 200)
+	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go4}}, 200)
 }
 
 // SafeControllerReadVault is PHP's `App\Http\Controllers\SafeController@readVault` (app/Http/Controllers/SafeController.php:34).
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-vault`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: read of a column whose cast isn't modelled here yet).
-// - read of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:36
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:36` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func SafeControllerReadVault(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\SafeController::readVault(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }

@@ -16,7 +16,8 @@ use crate::models::*;
 /// Routes: `GET|HEAD api/v1/driftlogs/{id}`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn drift_show(Params(id): Params<i64>) -> laravel::Result<Response> {
+pub async fn drift_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::driftShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Driftlog::query().filter(Driftlog::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Driftlog", cognate_find_ids)) } })).into_response())
 }
 
@@ -24,11 +25,13 @@ pub async fn drift_show(Params(id): Params<i64>) -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/kelpbeds/{id}`.
 ///
-/// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
-/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:31: `kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn kelp_show() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/TideController.php:31` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:31
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn kelp_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::kelpShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\TideController@markCreate` (app/Http/Controllers/TideController.php:22).
@@ -48,20 +51,24 @@ pub async fn mark_create() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/tidemarks/{id}`.
 ///
-/// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
-/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:14: `tidemarks.noted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal): PHP's JSON of the model can show it, and the generated model doesn't hold it
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn mark_show() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/TideController.php:14` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:14
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn mark_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::markShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\TideController@markNoted` (app/Http/Controllers/TideController.php:17).
 ///
 /// Routes: `GET|HEAD api/v1/tidemarks/{id}/noted`.
 ///
-/// cognate: body not translated (not translated yet: read of a column the model leaves out).
-/// - read of a column the model leaves out at app/Http/Controllers/TideController.php:19: `tidemarks.noted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal)
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn mark_noted() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/TideController.php:19` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column the model leaves out at app/Http/Controllers/TideController.php:19
+#[allow(unused_variables, unused_mut, unreachable_code)]
+pub async fn mark_noted(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::markNoted(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    return Err(laravel::abort(501));
 }

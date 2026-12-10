@@ -61,6 +61,28 @@ func StringToInt(s string) int64 {
 	return int64(f)
 }
 
+// ParseArgIntWeak is a string passed to an `int` parameter without strict_types
+// (zend_parse_arg_long_weak, Zend/zend_API.c): the whole string is a number, blanks around it
+// allowed. One written as a float, or an integer too big for an int, is read as a float, which
+// has to fit an int (-2^63 up to, not including, 2^63) and is truncated toward zero (a fraction
+// only raises PHP's deprecation, which Laravel logs). ok is false where PHP throws its TypeError:
+// no number, text after it, or a number out of the int range.
+func ParseArgIntWeak(s string) (int64, bool) {
+	n, whole, ok := LeadingNumber(s)
+	if !ok || !whole {
+		return 0, false
+	}
+	if i, isInt := n.(int64); isInt {
+		return i, true
+	}
+	f := n.(float64)
+	if math.IsNaN(f) || f < -9.223372036854775808e18 || f >= 9.223372036854775808e18 {
+		return 0, false
+	}
+
+	return int64(f), true
+}
+
 // LeadingNumber is the leading number of a string as PHP reads it ("12abc" is 12, "1e3"
 // 1000.0), and whether the whole string is that number; ok is false without one.
 func LeadingNumber(s string) (n any, whole bool, ok bool) {

@@ -17,16 +17,20 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func RaftControllerShow(r *web.Request, params []string) *web.Response {
-	raft, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
-	}
-	_ = raft
-	data, err := inputs.ValidateRaftShowInput(r)
+	raft_text := params[0]
+	_ = raft_text
+	cognate_go1, err := php.RouteInt(raft_text, "App\\Http\\Controllers\\RaftController::show(): Argument #2 ($raft) must be of type int, string given")
 	if err != nil {
 		return web.Fail(err)
 	}
+	raft := cognate_go1
+	_ = raft
+	cognate_go2, err := inputs.ValidateRaftShowInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data := cognate_go2
 	_ = data
-	cognate_go1 := "route GET|HEAD route-methods/rafts/{raft} raft=" + php.Str(raft) + " name=" + data.Name
-	return php.HTMLResponse(cognate_go1, 200)
+	cognate_go3 := "route GET|HEAD route-methods/rafts/{raft} raft=" + php.Str(raft) + " name=" + data.Name
+	return php.HTMLResponse(cognate_go3, 200)
 }

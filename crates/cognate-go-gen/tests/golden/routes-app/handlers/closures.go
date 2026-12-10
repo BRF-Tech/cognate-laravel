@@ -16,11 +16,14 @@ import (
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ClosuresGetRouteMethodsSumsSum(r *web.Request, params []string) *web.Response {
-	sum, ok := php.ParamInt(params[0])
-	if !ok {
-		return php.Abort(404, "")
+	sum_text := params[0]
+	_ = sum_text
+	cognate_go1, err := php.RouteInt(sum_text, "{closure}(): Argument #1 ($sum) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
 	}
+	sum := cognate_go1
 	_ = sum
-	cognate_go1 := "route GET|HEAD route-methods/sums/{sum} sum=" + php.Str(sum)
-	return php.HTMLResponse(cognate_go1, 200)
+	cognate_go2 := "route GET|HEAD route-methods/sums/{sum} sum=" + php.Str(sum)
+	return php.HTMLResponse(cognate_go2, 200)
 }

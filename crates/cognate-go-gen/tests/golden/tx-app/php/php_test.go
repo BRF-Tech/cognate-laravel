@@ -281,6 +281,82 @@ func TestStringToIntSaturatesLikePHP(t *testing.T) {
 	}
 }
 
+// The cases of the Rust runtime's INT_PARAMS and FRACTION_INT_PARAMS (crates/cognate-gen
+// tests/php_rt.rs), which that test checks against PHP.
+func TestParseArgIntWeakLikePHP(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int64
+		ok   bool
+	}{
+		{"12", 12, true},
+		{" 12 ", 12, true},
+		{"\t\n 42", 42, true},
+		{"+7", 7, true},
+		{"12.", 12, true},
+		{"-12.", -12, true},
+		{"1e3", 1000, true},
+		{"1.5e3", 1500, true},
+		{"-4.9e1", -49, true},
+		{"0000000000000000000001", 1, true},
+		{"9223372036854775807", math.MaxInt64, true},
+		{"9223372036854775808", 0, false},
+		{"-9223372036854775808", math.MinInt64, true},
+		{"-9223372036854775809", math.MinInt64, true},
+		{"1e19", 0, false},
+		{"-1e19", 0, false},
+		{"1e30", 0, false},
+		{"-1e30", 0, false},
+		{"9.2233720368547758e18", 0, false},
+		{"-9.2233720368547758e18", math.MinInt64, true},
+		{"1e1000", 0, false},
+		{"-1e1000", 0, false},
+		{"12abc", 0, false},
+		{" 1e5abc", 0, false},
+		{"99999999999999999999abc", 0, false},
+		{"0x1A", 0, false},
+		{"1_000", 0, false},
+		{"1e", 0, false},
+		{"abc", 0, false},
+		{"", 0, false},
+		{"-", 0, false},
+		{".", 0, false},
+		{"1.5", 1, true},
+		{"-1.5", -1, true},
+		{".5", 0, true},
+		{"-0.5", 0, true},
+		{" 2.75 ", 2, true},
+		{"1.5e0", 1, true},
+		{"2.5e-1", 0, true},
+		{"-9223372036854775808.5", math.MinInt64, true},
+		{"9223372036854775807.5", 0, false},
+		{"1.5abc", 0, false},
+	}
+	for _, c := range cases {
+		got, ok := ParseArgIntWeak(c.in)
+		if ok != c.ok || got != c.want {
+			t.Errorf("ParseArgIntWeak(%q) = %d, %v; want %d, %v", c.in, got, ok, c.want, c.ok)
+		}
+		n, err := RouteInt(c.in, "m")
+		var e *Exception
+		switch {
+		case c.ok && (err != nil || n != c.want):
+			t.Errorf("RouteInt(%q) = %d, %v; want %d", c.in, n, err, c.want)
+		case !c.ok && (!errors.As(err, &e) || e.Classes[0] != "TypeError" || e.Message != "m"):
+			t.Errorf("RouteInt(%q): %v; want PHP's TypeError", c.in, err)
+		}
+	}
+	if n, err := OptRouteInt(nil, "m"); n != nil || err != nil {
+		t.Errorf("OptRouteInt(nil) = %v, %v; want nil, nil", n, err)
+	}
+	if got := OptIntText(nil); got != "" {
+		t.Errorf("OptIntText(nil) = %q", got)
+	}
+	if n := int64(-7); OptIntText(&n) != "-7" {
+		t.Errorf("OptIntText(-7) = %q", OptIntText(&n))
+	}
+}
+
 func TestTextBindingsLikePHP(t *testing.T) {
 	tenth, fifth := 0.1, 0.2
 	got, err := TextBindings([]any{"a", int64(7), 1.5, tenth + fifth, true, false, nil})
