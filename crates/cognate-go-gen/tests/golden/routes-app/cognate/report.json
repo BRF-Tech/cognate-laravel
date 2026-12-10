@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 84,
+    "units": 91,
     "by_status": {
-      "generated": 76,
-      "partial": 8
+      "generated": 80,
+      "partial": 11
     },
     "by_kind": {
       "error_pages": {
@@ -34,25 +34,26 @@
         "generated": 1
       },
       "handler": {
-        "generated": 38,
-        "partial": 2
+        "generated": 39,
+        "partial": 3
       },
       "input": {
-        "generated": 1
+        "generated": 2,
+        "partial": 1
       },
       "migration": {
         "generated": 1
       },
       "route": {
-        "generated": 35,
-        "partial": 5
+        "generated": 37,
+        "partial": 6
       }
     }
   },
   "routes": {
-    "total": 40,
-    "registered": 40,
-    "complete": 38,
+    "total": 43,
+    "registered": 43,
+    "complete": 41,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: route parameters that don't equal the route's by position": 2
@@ -60,10 +61,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 40,
-    "methods_translated": 38,
-    "expressions_total": 145,
-    "expressions_translated": 145
+    "methods_total": 42,
+    "methods_translated": 40,
+    "expressions_total": 171,
+    "expressions_translated": 171
   },
   "units": [
     {
@@ -477,11 +478,11 @@
       "id": "route:GET|HEAD route-methods/sums/{sum}",
       "status": "generated",
       "file": "routes/plain.go",
-      "source": "routes/plain.php:51",
+      "source": "routes/plain.php:53",
       "details": {
         "body": "translated",
         "diff_key": "GET route-methods/sums/{sum}",
-        "php": "Closure (routes/plain.php:51)"
+        "php": "Closure (routes/plain.php:53)"
       }
     },
     {
@@ -559,6 +560,38 @@
     },
     {
       "kind": "route",
+      "id": "route:POST route-methods/skiffs",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/SkiffController.php:9",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/skiffs",
+        "php": "App\\Http\\Controllers\\SkiffController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST route-methods/skiffs/docs",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a validated input the target didn't render",
+          "location": "app/Http/Controllers/SkiffController.php:16",
+          "evidence": "SkiffAttachInput"
+        }
+      ],
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/SkiffController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/skiffs/docs",
+        "php": "App\\Http\\Controllers\\SkiffController@attach"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST route-methods/spools/new",
       "status": "generated",
       "file": "routes/plain.go",
@@ -579,6 +612,18 @@
         "body": "translated",
         "diff_key": "POST route-methods/tallies/new",
         "php": "App\\Http\\Controllers\\TallyController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT route-methods/skiffs",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "app/Http/Controllers/SkiffController.php:9",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT route-methods/skiffs",
+        "php": "App\\Http\\Controllers\\SkiffController@store"
       }
     },
     {
@@ -991,6 +1036,36 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkiffController@attach",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a validated input the target didn't render",
+          "location": "app/Http/Controllers/SkiffController.php:16",
+          "evidence": "SkiffAttachInput"
+        }
+      ],
+      "file": "handlers/skiff_controller.go",
+      "source": "app/Http/Controllers/SkiffController.php:16",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkiffController@store",
+      "status": "generated",
+      "file": "handlers/skiff_controller.go",
+      "source": "app/Http/Controllers/SkiffController.php:9",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SpoolController@show",
       "status": "generated",
       "file": "handlers/spool_controller.go",
@@ -1046,10 +1121,10 @@
     },
     {
       "kind": "handler",
-      "id": "handler:Closure (routes/plain.php:51)",
+      "id": "handler:Closure (routes/plain.php:53)",
       "status": "generated",
       "file": "handlers/closures.go",
-      "source": "routes/plain.php:51",
+      "source": "routes/plain.php:53",
       "details": {
         "expressions": 3,
         "expressions_translated": 3
@@ -1064,6 +1139,39 @@
       ],
       "file": "inputs/raft_controller_inputs.go",
       "source": "app/Http/Controllers/RaftController.php:11",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkiffAttachInput",
+      "status": "partial",
+      "reasons": [
+        "authorization from decision `D-3` (fixture at 2026-12-10): anyone"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go-0.2: a validated input",
+          "evidence": "the uploaded file `doc`"
+        }
+      ],
+      "file": "inputs/skiff_controller_inputs.go",
+      "source": "app/Http/Controllers/SkiffController.php:18",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkiffStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-2` (fixture at 2026-12-10): anyone"
+      ],
+      "file": "inputs/skiff_controller_inputs.go",
+      "source": "app/Http/Controllers/SkiffController.php:11",
       "details": {
         "fields": 1
       }
@@ -1130,6 +1238,20 @@
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-10"
+    },
+    {
+      "unit": "input:SkiffAttachInput",
+      "decision": "D-3",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-10"
+    },
+    {
+      "unit": "input:SkiffStoreInput",
+      "decision": "D-2",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-10"
     }
   ],
   "gaps": [
@@ -1138,6 +1260,12 @@
       "construct": "laravel-go-0.2: a route dispatcher",
       "count": 3,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a validated input the target didn't render",
+      "count": 2,
+      "first": "app/Http/Controllers/SkiffController.php:16"
     },
     {
       "class": "not_yet",
@@ -1150,6 +1278,12 @@
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
       "first": "vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php:1055"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go-0.2: a validated input",
+      "count": 1,
+      "first": null
     }
   ],
   "bridge": {
@@ -1167,6 +1301,8 @@
   ],
   "warnings": [
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
+    "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
+    "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",
     "no audit.json given: package routes and config files are recognised by namespace and name only",
     "cognate-go: the Laravel Go target noted a unit the report doesn't have: route:GET|HEAD route-methods/anchors/{anchor}, route-methods/anchors/{word}"
   ]

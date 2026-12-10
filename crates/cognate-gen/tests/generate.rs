@@ -488,17 +488,29 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
             );
         }
         if *fixture == "routes-app" {
-            // The one input a fixture lets anyone submit: the rafts route's, for the
+            // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
             // route-methods table's rows.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
-                ["RaftShowInput"],
+                ["RaftShowInput", "SkiffAttachInput", "SkiffStoreInput"],
                 "{found:?}"
             );
-            assert!(
-                found["RaftShowInput"].contains(r"`App\Http\Controllers\RaftController@show`"),
-                "{found:?}"
-            );
+            for (input, action) in [
+                (
+                    "RaftShowInput",
+                    r"`App\Http\Controllers\RaftController@show`",
+                ),
+                (
+                    "SkiffAttachInput",
+                    r"`App\Http\Controllers\SkiffController@attach`",
+                ),
+                (
+                    "SkiffStoreInput",
+                    r"`App\Http\Controllers\SkiffController@store`",
+                ),
+            ] {
+                assert!(found[input].contains(action), "{found:?}");
+            }
         }
     }
 }
@@ -573,7 +585,8 @@ fn anyone_inputs(fixture: &str, path: &str, contents: &str) -> Vec<(String, Stri
 fn an_anyone_answer_goes_stale_when_its_handler_changes() {
     // routes-app's decisions file lets anyone submit the rafts input, bound to the handler's
     // file: once that file changes, the answer no longer applies, the input refuses every
-    // request again and the report asks again, saying why.
+    // request again and the report asks again, saying why. The skiffs inputs' answers, bound to
+    // another file, still apply.
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     copy_tree(&root().join("tests/fixtures/routes-app/app"), &app);
@@ -583,7 +596,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
     std::fs::write(&handler, text).unwrap();
     let mut opts = options("routes-app");
     opts.app_dir = app;
-    assert!(answered_anyone(&opts).is_empty());
+    assert_eq!(
+        answered_anyone(&opts).keys().collect::<Vec<_>>(),
+        ["SkiffAttachInput", "SkiffStoreInput"]
+    );
     let generated = cognate_gen::generate(&opts).expect("generate");
     let report = serde_json::to_value(&generated.report).unwrap();
     let item = report["needs_decision"]
@@ -599,15 +615,28 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             .contains("RaftController.php` changed since the decision"),
         "{item}"
     );
-    assert!(report.get("decided").is_none(), "{}", report["decided"]);
+    let decided: Vec<&str> = report["decided"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["unit"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        decided,
+        ["input:SkiffAttachInput", "input:SkiffStoreInput"],
+        "{}",
+        report["decided"]
+    );
+    let warned: Vec<&String> = generated
+        .report
+        .warnings
+        .iter()
+        .filter(|w| w.contains("lets anyone submit"))
+        .collect();
+    assert_eq!(warned.len(), 2, "{warned:?}");
     assert!(
-        !generated
-            .report
-            .warnings
-            .iter()
-            .any(|w| w.contains("lets anyone submit")),
-        "{:?}",
-        generated.report.warnings
+        !warned.iter().any(|w| w.contains("RaftShowInput")),
+        "{warned:?}"
     );
     let inputs = file_of(&generated, "src/http/inputs/raft_controller_inputs.rs").unwrap();
     assert!(inputs.contains("cognate: needs_decision"), "{inputs}");
@@ -3911,6 +3940,8 @@ fn the_rust_boot_tests_route_methods_table_is_the_shared_one() {
     let path = root().join("../../php/tests/fixtures/route-methods.json");
     let table: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // A table of another format may mean something else by its fields: refused.
+    assert_eq!(table["format"], "cognate.route-methods/2");
     let text = |v: &serde_json::Value| secure_literal(v.as_str().unwrap_or(""), false);
     let shared: Vec<String> = table["cases"]
         .as_array()
@@ -3918,9 +3949,11 @@ fn the_rust_boot_tests_route_methods_table_is_the_shared_one() {
         .iter()
         .map(|c| {
             format!(
-                "    ({}, {}, {}, {}, {}, {}, {}, {}),",
+                "    ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}),",
                 text(&c["method"]),
                 text(&c["path"]),
+                text(&c["request"]["content_type"]),
+                text(&c["request"]["body"]),
                 c["status"].as_u64().unwrap(),
                 text(&c["allow"]),
                 text(&c["content_type"]),

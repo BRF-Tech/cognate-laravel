@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// ClosuresGetRouteMethodsSumsSum is PHP's `Closure (routes/plain.php:51)` (routes/plain.php:51).
+// ClosuresGetRouteMethodsSumsSum is PHP's `Closure (routes/plain.php:53)` (routes/plain.php:53).
 //
 // Routes: `GET|HEAD route-methods/sums/{sum}`.
 //

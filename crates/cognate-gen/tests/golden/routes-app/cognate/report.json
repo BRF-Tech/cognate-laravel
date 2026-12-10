@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 84,
+    "units": 91,
     "by_status": {
-      "generated": 77,
+      "generated": 84,
       "partial": 7
     },
     "by_kind": {
@@ -34,25 +34,25 @@
         "generated": 1
       },
       "handler": {
-        "generated": 38,
+        "generated": 40,
         "partial": 2
       },
       "input": {
-        "generated": 1
+        "generated": 3
       },
       "migration": {
         "generated": 1
       },
       "route": {
-        "generated": 36,
+        "generated": 39,
         "partial": 4
       }
     }
   },
   "routes": {
-    "total": 40,
-    "registered": 40,
-    "complete": 38,
+    "total": 43,
+    "registered": 43,
+    "complete": 41,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: route parameters that don't equal the route's by position": 2
@@ -60,10 +60,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 40,
-    "methods_translated": 38,
-    "expressions_total": 145,
-    "expressions_translated": 145
+    "methods_total": 42,
+    "methods_translated": 40,
+    "expressions_total": 171,
+    "expressions_translated": 171
   },
   "units": [
     {
@@ -470,11 +470,11 @@
       "id": "route:GET|HEAD route-methods/sums/{sum}",
       "status": "generated",
       "file": "src/routes/plain.rs",
-      "source": "routes/plain.php:51",
+      "source": "routes/plain.php:53",
       "details": {
         "body": "translated",
         "diff_key": "GET route-methods/sums/{sum}",
-        "php": "Closure (routes/plain.php:51)"
+        "php": "Closure (routes/plain.php:53)"
       }
     },
     {
@@ -552,6 +552,30 @@
     },
     {
       "kind": "route",
+      "id": "route:POST route-methods/skiffs",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/SkiffController.php:9",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/skiffs",
+        "php": "App\\Http\\Controllers\\SkiffController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST route-methods/skiffs/docs",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/SkiffController.php:16",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST route-methods/skiffs/docs",
+        "php": "App\\Http\\Controllers\\SkiffController@attach"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST route-methods/spools/new",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -572,6 +596,18 @@
         "body": "translated",
         "diff_key": "POST route-methods/tallies/new",
         "php": "App\\Http\\Controllers\\TallyController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT route-methods/skiffs",
+      "status": "generated",
+      "file": "src/routes/plain.rs",
+      "source": "app/Http/Controllers/SkiffController.php:9",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT route-methods/skiffs",
+        "php": "App\\Http\\Controllers\\SkiffController@store"
       }
     },
     {
@@ -984,6 +1020,28 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkiffController@attach",
+      "status": "generated",
+      "file": "src/http/handlers/skiff_controller.rs",
+      "source": "app/Http/Controllers/SkiffController.php:16",
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 14
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkiffController@store",
+      "status": "generated",
+      "file": "src/http/handlers/skiff_controller.rs",
+      "source": "app/Http/Controllers/SkiffController.php:9",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SpoolController@show",
       "status": "generated",
       "file": "src/http/handlers/spool_controller.rs",
@@ -1039,10 +1097,10 @@
     },
     {
       "kind": "handler",
-      "id": "handler:Closure (routes/plain.php:51)",
+      "id": "handler:Closure (routes/plain.php:53)",
       "status": "generated",
       "file": "src/http/handlers/closures.rs",
-      "source": "routes/plain.php:51",
+      "source": "routes/plain.php:53",
       "details": {
         "expressions": 3,
         "expressions_translated": 3
@@ -1057,6 +1115,32 @@
       ],
       "file": "src/http/inputs/raft_controller_inputs.rs",
       "source": "app/Http/Controllers/RaftController.php:11",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkiffAttachInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-3` (fixture at 2026-12-10): anyone"
+      ],
+      "file": "src/http/inputs/skiff_controller_inputs.rs",
+      "source": "app/Http/Controllers/SkiffController.php:18",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkiffStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-2` (fixture at 2026-12-10): anyone"
+      ],
+      "file": "src/http/inputs/skiff_controller_inputs.rs",
+      "source": "app/Http/Controllers/SkiffController.php:11",
       "details": {
         "fields": 1
       }
@@ -1120,6 +1204,20 @@
     {
       "unit": "input:RaftShowInput",
       "decision": "D-1",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-10"
+    },
+    {
+      "unit": "input:SkiffAttachInput",
+      "decision": "D-3",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-10"
+    },
+    {
+      "unit": "input:SkiffStoreInput",
+      "decision": "D-2",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-10"
@@ -1194,6 +1292,8 @@
   ],
   "warnings": [
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
+    "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
+    "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }

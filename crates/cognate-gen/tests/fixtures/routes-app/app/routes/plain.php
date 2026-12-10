@@ -10,7 +10,9 @@ use App\Http\Controllers\ParamsController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\PlyController;
 use App\Http\Controllers\QuillController;
+use App\Http\Controllers\RaftController;
 use App\Http\Controllers\ReelController;
+use App\Http\Controllers\SkiffController;
 use App\Http\Controllers\SpoolController;
 use App\Http\Controllers\StrictController;
 use App\Http\Controllers\TagController;
@@ -51,6 +53,9 @@ Route::get('route-methods/buoys/{buoy?}', [DefaultsController::class, 'buoy']);
 Route::get('route-methods/sums/{sum}', fn (int $sum) => 'route GET|HEAD route-methods/sums/{sum} sum='.$sum);
 Route::get('route-methods/stricts/{strict}', [StrictController::class, 'show']);
 Route::get('route-methods/rafts/{raft}', [RaftController::class, 'show']);
+Route::post('route-methods/skiffs', [SkiffController::class, 'store']);
+Route::put('route-methods/skiffs', [SkiffController::class, 'store']);
+Route::post('route-methods/skiffs/docs', [SkiffController::class, 'attach']);
 
 // Outside the table: handlers whose parameters PHP passes by position, not by name.
 Route::get('params/swap/{a}/{b}', [ParamsController::class, 'swap']);

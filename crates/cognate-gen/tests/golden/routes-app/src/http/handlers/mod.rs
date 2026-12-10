@@ -17,6 +17,7 @@ pub mod ply_controller;
 pub mod quill_controller;
 pub mod raft_controller;
 pub mod reel_controller;
+pub mod skiff_controller;
 pub mod spool_controller;
 pub mod strict_controller;
 pub mod tag_controller;
