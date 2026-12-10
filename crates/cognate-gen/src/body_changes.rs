@@ -103,7 +103,7 @@ impl T<'_, '_> {
         var: &str,
         sets: &[(String, &'static str)],
         touch: bool,
-    ) -> E {
+    ) -> Result<E, String> {
         let mut attrs = Vec::new();
         let mut when = Vec::new();
         for f in &m.fields {
@@ -112,16 +112,20 @@ impl T<'_, '_> {
                 attrs.push((column.clone(), f.name.clone(), sets[i].1));
                 when.push((column, dirty_flag(i)));
             } else if touch && f.name == "updated_at" {
+                // PHP holds a stamp without a date cast as the text it wrote.
+                if f.uncast_time.is_some() {
+                    return Err(format!("`{column}`, a time column without a date cast"));
+                }
                 let kind = if f.nullable { "opt_time" } else { "time" };
                 attrs.push((column.clone(), f.name.clone(), kind));
                 when.push((column, TOUCHED.to_owned()));
             }
         }
-        E::App(Box::new(AppE::RawAttributes {
+        Ok(E::App(Box::new(AppE::RawAttributes {
             var: var.to_owned(),
             attrs,
             when,
-        }))
+        })))
     }
 
     /// The changes of a write to a model variable that isn't a `firstOrNew()` or find-or-create
@@ -138,7 +142,7 @@ impl T<'_, '_> {
                 "`${var}` isn't a model a query in this body read, so the order of its attributes (the create's or the table's) isn't known"
             ));
         }
-        Ok(self.changes_map(m, var, sets, touch))
+        self.changes_map(m, var, sets, touch)
     }
 }
 

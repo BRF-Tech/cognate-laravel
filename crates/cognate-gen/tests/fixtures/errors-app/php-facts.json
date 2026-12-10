@@ -38,6 +38,48 @@
                 "file": "app/Models/Chronset.php",
                 "line": 15,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Timelet",
+                "file": "app/Models/Timelet.php",
+                "line": 12,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Hidelet",
+                "file": "app/Models/Hidelet.php",
+                "line": 11,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Stampset",
+                "file": "app/Models/Stampset.php",
+                "line": 12,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Formatset",
+                "file": "app/Models/Formatset.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Traitset",
+                "file": "app/Models/Traitset.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Mergeset",
+                "file": "app/Models/Mergeset.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Logicset",
+                "file": "app/Models/Logicset.php",
+                "line": 8,
+                "abstract": false
             }
         ]
     },
@@ -1648,6 +1690,292 @@
                     "web"
                 ],
                 "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeText",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/literal",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeLiteral",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/now",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeNow",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/rstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeRstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/mstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeMstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/shown",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeShown",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelets/{timelet}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@show",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelets/{timelet}/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@label",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelets/{timelet}/stamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@stamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelets/{timelet}/stamp-set",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@stampSet",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelet-stamps",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@pluck",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelet-columns",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@columns",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelet-since",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@since",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelet-since/{at}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@sinceGiven",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "hidelets/{hidelet}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@hidden",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "chronlets/{chronlet}/tstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@chronletTstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "stampsets/{stampset}/a",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@aRead",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "stampsets/a",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@aWrite",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "stampsets/b",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@bWrite",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "formatsets/{formatset}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@formatRead",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "traitsets/{traitset}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@traitRead",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "mergesets/{mergeset}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@mergeRead",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "logicsets/{logicset}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\StampsetController@logicRead",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "timelets/day",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@storeDay",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelets/{timelet}/day",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@day",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET",
+                "uri": "timelet-day-since",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TimeletController@daySince",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
             }
         ],
         "models": [
@@ -2127,6 +2455,234 @@
                     "class": "App\\Models\\Chronset",
                     "database": "sqlite",
                     "table": "chronsets",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Timelet",
+                "raw": {
+                    "class": "App\\Models\\Timelet",
+                    "database": "sqlite",
+                    "table": "timelets",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "ustamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "rstamp",
+                            "type": "timestamp",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "mstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "accessor"
+                        },
+                        {
+                            "name": "udate",
+                            "type": "date",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Hidelet",
+                "raw": {
+                    "class": "App\\Models\\Hidelet",
+                    "database": "sqlite",
+                    "table": "hidelets",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "hstamp",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Stampset",
+                "raw": {
+                    "class": "App\\Models\\Stampset",
+                    "database": "sqlite",
+                    "table": "stampsets",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Formatset",
+                "raw": {
+                    "class": "App\\Models\\Formatset",
+                    "database": "sqlite",
+                    "table": "formatsets",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Traitset",
+                "raw": {
+                    "class": "App\\Models\\Traitset",
+                    "database": "sqlite",
+                    "table": "traitsets",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Mergeset",
+                "raw": {
+                    "class": "App\\Models\\Mergeset",
+                    "database": "sqlite",
+                    "table": "mergesets",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Logicset",
+                "raw": {
+                    "class": "App\\Models\\Logicset",
+                    "database": "sqlite",
+                    "table": "logicsets",
                     "attributes": [],
                     "relations": []
                 }

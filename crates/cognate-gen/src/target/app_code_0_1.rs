@@ -35,6 +35,8 @@ const FALLIBLE: &[&str] = &[
     "opt_date_from_text",
     "date_cast_from_text",
     "opt_date_cast_from_text",
+    "uncast_time_text",
+    "opt_uncast_time_text",
     "json_get_key",
     "json_index",
     "implode",

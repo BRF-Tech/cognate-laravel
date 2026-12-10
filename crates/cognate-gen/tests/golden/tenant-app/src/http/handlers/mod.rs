@@ -6,7 +6,9 @@
 pub mod access_key_controller;
 pub mod mural_controller;
 pub mod note_controller;
+pub mod reef_controller;
 pub mod safe_controller;
+pub mod shoal_controller;
 pub mod sketch_controller;
 pub mod tide_controller;
 

@@ -44,3 +44,10 @@ Route::get('v1/safe-secrets', [\App\Http\Controllers\SafeController::class, 'sec
 Route::get('v1/driftlogs/by-serial/{serial}', [\App\Http\Controllers\TideController::class, 'driftBySerial']);
 Route::get('v1/kelpbeds/by-serial/{serial}', [\App\Http\Controllers\TideController::class, 'kelpBySerial']);
 Route::get('v1/driftlogs', [\App\Http\Controllers\TideController::class, 'driftBySeal']);
+Route::post('v1/shoals', [\App\Http\Controllers\ShoalController::class, 'store']);
+Route::post('v1/shoals/fine', [\App\Http\Controllers\ShoalController::class, 'storeFine']);
+Route::get('v1/shoals/{id}', [\App\Http\Controllers\ShoalController::class, 'show']);
+Route::get('v1/reefs/{id}', [\App\Http\Controllers\ReefController::class, 'show']);
+Route::get('v1/reefs/{id}/logged', [\App\Http\Controllers\ReefController::class, 'logged']);
+Route::post('v1/reefs', [\App\Http\Controllers\ReefController::class, 'log']);
+Route::post('v1/shoals/day', [\App\Http\Controllers\ShoalController::class, 'storeDay']);

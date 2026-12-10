@@ -20,16 +20,18 @@ use Tests\TestCase;
  * Berlin's autumn fold, the seconds around its spring gap, and fractions before 1970.
  * `creates`: a value given to `create()` (a Carbon in a zone, or text) for a datetime-cast column
  * (`c_cast`) or a timestamp column without a cast (`c_plain`): the stored text, what a fresh
- * model reads and serializes. SQLite keeps the text it is given; a PostgreSQL `timestamp(0)`
- * column parses it.
+ * model reads and serializes, and the JSON of the model `create()` returned. SQLite keeps the
+ * text it is given; a PostgreSQL `timestamp(0)` column parses it. Text into either column
+ * includes wall times Berlin's and New York's spring gap skips or autumn fold repeats.
  * `c_tz` is a datetime-cast `timestampTz` column (PostgreSQL `timestamp(0) with time zone`; on SQLite
  * the same text column as the others).
  * `reads`: text written by the query builder (no model, so no cast) to `c_cast`, `created_at` and `c_tz`,
  * then read by a model in an app zone: wall times a DST gap skips or a fold repeats, a fraction,
  * and ISO 8601 text with an offset.
  *
- * COGNATE_TIME_WRITES_WRITE=1 writes this Laravel major into the table instead of comparing (a
- * second major must give the same results, or the write fails naming the case). The PostgreSQL
+ * COGNATE_TIME_WRITES_WRITE=1 writes this Laravel major and PHP version into the table instead of
+ * comparing (a second major or PHP version must give the same results, or the write fails naming
+ * the case). The PostgreSQL
  * rows need a database (COGNATE_TIME_WRITES_PG_HOST, _PORT, _DATABASE, _USERNAME, _PASSWORD):
  * writing requires it; a check without it compares the SQLite rows only.
  */
@@ -141,10 +143,11 @@ class TimeWritesTest extends TestCase
                 $produced = $old['produced'];
             }
             $produced['laravel_'.$major] = app()->version();
+            $produced['php_'.PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION] = PHP_VERSION;
             ksort($produced);
             $table = [
                 'format' => 'cognate.time-writes/1',
-                'about' => 'The time text Eloquent stores and reads back in an app zone, as the installed Laravel does it, on SQLite (which keeps the text it is given) and PostgreSQL (`timestamp(0) without time zone` columns and c_tz `timestamp(0) with time zone`, which parse it; the session zone UTC). `driver` = sqlite or pgsql; `zone` = the app zone (config app.timezone and date_default_timezone_set). `nows` = the clock frozen at `at` (a point in time, set in the app zone as now() is), then `op`: `create` (create() with a label: the timestamps), `update c_cast` (update([c_cast => now()]) on a row created at `created` in the same zone), `update c_plain` (the same on the column without a cast), `update c_tz` (the same on the timestampTz column) or `touch`; `stored` = the columns\' text after the op, `read` = what a fresh model reads (a date as `Y-m-d\\TH:i:s.uP`, text as it is), `array` = toArray(). `creates` = `given` passed to create([column => given]): a Carbon (`carbon` = Carbon::parse(value)->setTimezone(zone)) or text; `stored`, `read_kind` (get_debug_type), `read`, `array` as above, or `thrown` (class and message, the message up to its connection details). `reads` = `text` inserted by the query builder (no cast) into c_cast, created_at and c_tz, then a fresh model read in the app zone: `stored`, `read_kind`, `read`, `array` per column, or `thrown`. `columns` = each column\'s cast. Written and checked by examples/medialibrary/php/tests/Feature/TimeWritesTest.php.',
+                'about' => 'The time text Eloquent stores and reads back in an app zone, as the installed Laravel does it, on SQLite (which keeps the text it is given) and PostgreSQL (`timestamp(0) without time zone` columns and c_tz `timestamp(0) with time zone`, which parse it; the session zone UTC). `driver` = sqlite or pgsql; `zone` = the app zone (config app.timezone and date_default_timezone_set). `nows` = the clock frozen at `at` (a point in time, set in the app zone as now() is), then `op`: `create` (create() with a label: the timestamps), `update c_cast` (update([c_cast => now()]) on a row created at `created` in the same zone), `update c_plain` (the same on the column without a cast), `update c_tz` (the same on the timestampTz column) or `touch`; `stored` = the columns\' text after the op, `read` = what a fresh model reads (a date as `Y-m-d\\TH:i:s.uP`, text as it is), `array` = toArray(). `creates` = `given` passed to create([column => given]): a Carbon (`carbon` = Carbon::parse(value)->setTimezone(zone)) or text; `stored`, `read_kind` (get_debug_type), `read`, `array` as above, `created_json` = the column in the JSON of the model create() returned (what a create route answers), or `thrown` (class and message, the message up to its connection details). `reads` = `text` inserted by the query builder (no cast) into c_cast, created_at and c_tz, then a fresh model read in the app zone: `stored`, `read_kind`, `read`, `array` per column, or `thrown`. `columns` = each column\'s cast. `produced` = the Laravel majors and PHP versions that wrote the table: each wrote the same rows. Written and checked by examples/medialibrary/php/tests/Feature/TimeWritesTest.php.',
                 'produced' => $produced,
                 'created' => self::CREATED,
                 'columns' => self::COLUMNS,
@@ -218,6 +221,13 @@ class TimeWritesTest extends TestCase
             $cases[] = ['UTC', 'c_plain', $label.' text', self::text($text)];
         }
         $cases[] = ['Europe/Berlin', 'c_plain', 'ISO 8601 with Z text', self::text('2026-01-02T03:04:05.500000Z')];
+        $cases[] = ['UTC', 'c_plain', 'February 30 text', self::text('2026-02-30 03:04:05')];
+        $cases[] = ['Europe/Berlin', 'c_plain', 'Y-m-d H:i:s text', self::text('2026-01-02 03:04:05')];
+        $cases[] = ['Europe/Berlin', 'c_plain', 'a wall time the spring gap skips', self::text('2026-03-29 02:30:00')];
+        $cases[] = ['Europe/Berlin', 'c_plain', 'a wall time the autumn fold repeats', self::text('2026-10-25 02:30:00')];
+        $cases[] = ['America/New_York', 'c_plain', 'a wall time the spring gap skips', self::text('2026-03-08 02:30:00')];
+        $cases[] = ['America/New_York', 'c_plain', 'a wall time the autumn fold repeats', self::text('2026-11-01 01:30:00')];
+        $cases[] = ['Europe/Berlin', 'c_cast', 'Y-m-d H:i:s text', self::text('2026-01-02 03:04:05')];
         $cases[] = ['Europe/Berlin', 'c_cast', 'a wall time the spring gap skips', self::text('2026-03-29 02:30:00')];
         $cases[] = ['Europe/Berlin', 'c_cast', 'a wall time the autumn fold repeats', self::text('2026-10-25 02:30:00')];
         $cases[] = ['America/New_York', 'c_cast', 'a wall time the spring gap skips', self::text('2026-03-08 02:30:00')];
@@ -350,6 +360,7 @@ class TimeWritesTest extends TestCase
                 'read_kind' => null,
                 'read' => null,
                 'array' => null,
+                'created_json' => null,
             ];
             try {
                 $row = TimeRow::on($connection)->create([$column => self::value($given)]);
@@ -358,6 +369,7 @@ class TimeWritesTest extends TestCase
 
                 return $case;
             }
+            $case['created_json'] = json_decode($row->toJson(), true)[$column] ?? null;
             $case['stored'] = $this->raw($connection, $row->id)[$column];
             $fresh = TimeRow::on($connection)->findOrFail($row->id);
             $value = $fresh->{$column};

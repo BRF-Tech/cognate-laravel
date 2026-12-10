@@ -42,6 +42,15 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("reefs", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("logged_at").precision(0).nullable();
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
         .create("safes", |table| {
             table.id();
             table.string("label");
@@ -51,6 +60,17 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.jsonb("doc").nullable();
             table.text("token").nullable();
             table.text("stash").nullable();
+            table.timestamp("created_at").precision(0).nullable();
+            table.timestamp("updated_at").precision(0).nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("shoals", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("spotted_at").precision(0).nullable();
+            table.timestamp("fine_at").precision(6).nullable();
+            table.date("spotted_on").nullable();
             table.timestamp("created_at").precision(0).nullable();
             table.timestamp("updated_at").precision(0).nullable();
         })
@@ -73,6 +93,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
     tx.query(r#"ALTER TABLE "driftlogs" ADD COLUMN "sealed_at" timestamp(0) with time zone"#).statement().await?;
     tx.query(r#"ALTER TABLE "kelpbeds" ADD COLUMN "sealed_at" timestamp(0) with time zone"#).statement().await?;
+    tx.query(r#"ALTER TABLE "reefs" ADD COLUMN "sighted_at" timestamp(0) with time zone"#).statement().await?;
     tx.query(r#"ALTER TABLE "tidemarks" ADD COLUMN "noted_at" timestamp(0) with time zone"#).statement().await?;
     Ok(())
 }

@@ -1034,6 +1034,9 @@ struct T<'c, 'a> {
     /// methods, a call in its own source that changes what it shows; `T::json_extras`), as
     /// (gap construct, evidence): the statement fails closed (`T::stmt`).
     json_extras: std::cell::RefCell<Vec<(&'static str, String)>>,
+    /// The time columns without a date cast (or whose cast status is unknown) a model value
+    /// made JSON shows (`T::note_left_out_json`): the statement answers 501 naming them.
+    json_uncast_time: std::cell::RefCell<Vec<String>>,
     input: Option<(String, String, String)>,
     /// Field name -> type of the validated input.
     input_fields: BTreeMap<String, Ty>,
@@ -1066,6 +1069,9 @@ struct T<'c, 'a> {
     /// Nullable model fields the enclosing `if` checked against null (`$m->f !== null && ..`),
     /// as (variable, field): read as their value inside the branch (`field_null_checks`).
     narrowed_fields: std::collections::BTreeSet<(String, String)>,
+    /// The model field being read is only compared with null (`$m->f === null`): a time column
+    /// without a date cast is read there, its value unused (`T::prop`).
+    null_test: bool,
     /// A statement that writes was translated (a call of a partly translated function after it
     /// would leave the write behind a 501).
     wrote: bool,
@@ -2522,6 +2528,7 @@ impl<'c, 'a> T<'c, 'a> {
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
             json_extras: std::cell::RefCell::new(Vec::new()),
+            json_uncast_time: std::cell::RefCell::new(Vec::new()),
             input: None,
             input_fields: BTreeMap::new(),
             counts: Counts::default(),
@@ -2536,6 +2543,7 @@ impl<'c, 'a> T<'c, 'a> {
             foldable: std::collections::BTreeSet::new(),
             route_nulls: std::collections::BTreeSet::new(),
             narrowed_fields: std::collections::BTreeSet::new(),
+            null_test: false,
             wrote: false,
             inherited_cut: None,
             package_calls: 0,
@@ -3230,6 +3238,7 @@ impl T<'_, '_> {
         let serialized = std::mem::take(&mut *self.json_gaps.borrow_mut());
         let left_out = std::mem::take(&mut *self.json_left_out.borrow_mut());
         let extras = std::mem::take(&mut *self.json_extras.borrow_mut());
+        let times = std::mem::take(&mut *self.json_uncast_time.borrow_mut());
         let out = out?;
         if !serialized.is_empty() {
             self.gap(
@@ -3269,7 +3278,20 @@ impl T<'_, '_> {
                 .collect();
             self.gap(s.line(), GapClass::NotYet, construct, evidence.join(", "));
         }
-        if !serialized.is_empty() || !left_out.is_empty() || !extras.is_empty() {
+        // A model's JSON with a time column PHP shows as the text it holds.
+        if !times.is_empty() {
+            self.gap(
+                s.line(),
+                GapClass::NotYet,
+                "JSON of a model with a time column without a date cast",
+                format!(
+                    "{}: PHP shows the text as stored, and the generated model holds a point in time",
+                    times.join(", ")
+                ),
+            );
+        }
+        if !serialized.is_empty() || !left_out.is_empty() || !extras.is_empty() || !times.is_empty()
+        {
             return None;
         }
         // A rule that gave up after translating the call may have counted it once more: the
@@ -4240,6 +4262,10 @@ impl T<'_, '_> {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
                             let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
                             let mut load = Vec::new();
+                            // A time column without a date cast the view shows.
+                            if self.view_uncast_times(line, m, k, &entry.reads) {
+                                ok = false;
+                            }
                             for (var, prop) in &entry.reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))
@@ -4466,6 +4492,10 @@ impl T<'_, '_> {
                             let rels = self.ctx.relations.get(m).cloned().unwrap_or_default();
                             let fields = self.ctx.fields.get(m).cloned().unwrap_or_default();
                             let mut load = Vec::new();
+                            // A time column without a date cast the view shows.
+                            if self.view_uncast_times(line, m, k, &reads) {
+                                ok = false;
+                            }
                             for (var, prop) in &reads {
                                 if var != k
                                     || fields.iter().any(|(f, _, _)| *f == names::ident(prop))

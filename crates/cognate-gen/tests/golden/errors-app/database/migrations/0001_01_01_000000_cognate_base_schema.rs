@@ -48,6 +48,24 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("formatsets", |table| {
+            table.id();
+            table.string("label").nullable();
+            table.timestamp("fstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("hidelets", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("hstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("lockers", |table| {
             table.id();
             table.string("label");
@@ -64,9 +82,58 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("logicsets", |table| {
+            table.id();
+            table.string("label").nullable();
+            table.timestamp("lstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("mergesets", |table| {
+            table.id();
+            table.string("label").nullable();
+            table.timestamp("mstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("notes", |table| {
             table.id();
             table.string("title");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("stampsets", |table| {
+            table.id();
+            table.string("label").nullable();
+            table.timestamp("astamp").nullable();
+            table.timestamp("bstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("timelets", |table| {
+            table.id();
+            table.string("label");
+            table.timestamp("ustamp").nullable();
+            table.timestamp("rstamp").nullable();
+            table.timestamp("mstamp").nullable();
+            table.date("udate").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("traitsets", |table| {
+            table.id();
+            table.string("label").nullable();
+            table.timestamp("tstamp").nullable();
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })

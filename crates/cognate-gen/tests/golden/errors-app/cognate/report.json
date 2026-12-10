@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 5,
+      "tables": 12,
       "views": 0
     }
   },
   "summary": {
-    "units": 298,
+    "units": 357,
     "by_status": {
-      "generated": 104,
-      "partial": 194
+      "generated": 122,
+      "partial": 235
     },
     "by_kind": {
       "config": {
@@ -37,8 +37,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 48,
-        "partial": 95
+        "generated": 54,
+        "partial": 115
       },
       "lang": {
         "generated": 2
@@ -50,37 +50,44 @@
         "generated": 1
       },
       "model": {
-        "generated": 3,
-        "partial": 2
+        "generated": 9,
+        "partial": 3
       },
       "route": {
-        "generated": 48,
-        "partial": 95
+        "generated": 54,
+        "partial": 115
       }
     }
   },
   "routes": {
-    "total": 143,
-    "registered": 143,
-    "complete": 48,
+    "total": 169,
+    "registered": 169,
+    "complete": 54,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 58,
+      "guard prefix": 66,
+      "not translated yet: JSON of a model with a column the model leaves out": 1,
+      "not translated yet: get() of the columns of a time column without a date cast": 1,
       "not translated yet: pluck() of a column whose cast isn't modelled here yet": 6,
+      "not translated yet: pluck() of a time column without a date cast": 1,
+      "not translated yet: query value of a date column without a date cast": 1,
+      "not translated yet: text for a time column without a date cast, of a type the time table doesn't cover": 1,
       "not translated yet: updateOrCreate() of a column whose cast isn't modelled here yet": 6,
-      "not translated yet: updateOrCreate() of a value whose change check isn't generated": 8,
+      "not translated yet: updateOrCreate() of a value whose change check isn't generated": 5,
       "not translated yet: updateOrCreate() of an `encrypted` column": 1,
       "not translated yet: write of a column of an unsupported type": 1,
-      "not translated yet: write of a column the model doesn't map": 1,
-      "not translated yet: write of a column whose cast isn't modelled here yet": 12
+      "not translated yet: write of a column the model doesn't map": 2,
+      "not translated yet: write of a column whose cast isn't modelled here yet": 12,
+      "not translated yet: write of a date column without a date cast": 1,
+      "not translated yet: write of a time column whose cast status is unknown": 4
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 144,
-    "methods_translated": 51,
-    "expressions_total": 1291,
-    "expressions_translated": 526
+    "methods_total": 170,
+    "methods_translated": 61,
+    "expressions_total": 1448,
+    "expressions_translated": 603
   },
   "lang": {
     "locales": [
@@ -137,6 +144,28 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Formatset",
+      "status": "generated",
+      "file": "src/models/formatset.rs",
+      "source": "app/Models/Formatset.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Hidelet",
+      "status": "generated",
+      "file": "src/models/hidelet.rs",
+      "source": "app/Models/Hidelet.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Locker",
       "status": "partial",
       "reasons": [
@@ -188,6 +217,28 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Logicset",
+      "status": "generated",
+      "file": "src/models/logicset.rs",
+      "source": "app/Models/Logicset.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Mergeset",
+      "status": "generated",
+      "file": "src/models/mergeset.rs",
+      "source": "app/Models/Mergeset.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Note",
       "status": "generated",
       "file": "src/models/note.rs",
@@ -198,12 +249,53 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Stampset",
+      "status": "generated",
+      "file": "src/models/stampset.rs",
+      "source": "app/Models/Stampset.php",
+      "details": {
+        "fields": 6,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Timelet",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column with a PHP accessor or mutator",
+          "location": "app/Models/Timelet.php",
+          "evidence": "`timelets.mstamp`: PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated; the field is left out"
+        }
+      ],
+      "file": "src/models/timelet.rs",
+      "source": "app/Models/Timelet.php",
+      "details": {
+        "fields": 7,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Traitset",
+      "status": "generated",
+      "file": "src/models/traitset.rs",
+      "source": "app/Models/Traitset.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 5,
+        "tables": 12,
         "views": 0
       }
     },
@@ -215,6 +307,232 @@
         "framework configuration: Laravel Rust reads these settings into its built-in section from its own environment variables; compare the variable names (docs/generate.md)"
       ],
       "source": "config/app.php"
+    },
+    {
+      "kind": "route",
+      "id": "route:GET chronlets/{chronlet}/tstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET chronlets/{chronlet}/tstamp",
+        "php": "App\\Http\\Controllers\\TimeletController@chronletTstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET formatsets/{formatset}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET formatsets/{formatset}",
+        "php": "App\\Http\\Controllers\\StampsetController@formatRead"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET hidelets/{hidelet}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET hidelets/{hidelet}",
+        "php": "App\\Http\\Controllers\\TimeletController@hidden"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET logicsets/{logicset}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET logicsets/{logicset}",
+        "php": "App\\Http\\Controllers\\StampsetController@logicRead"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET mergesets/{mergeset}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET mergesets/{mergeset}",
+        "php": "App\\Http\\Controllers\\StampsetController@mergeRead"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET stampsets/{stampset}/a",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET stampsets/{stampset}/a",
+        "php": "App\\Http\\Controllers\\StampsetController@aRead"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelet-columns",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelet-columns",
+        "php": "App\\Http\\Controllers\\TimeletController@columns"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelet-day-since",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelet-day-since",
+        "php": "App\\Http\\Controllers\\TimeletController@daySince"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelet-since",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelet-since",
+        "php": "App\\Http\\Controllers\\TimeletController@since"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelet-since/{at}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelet-since/{at}",
+        "php": "App\\Http\\Controllers\\TimeletController@sinceGiven"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelet-stamps",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelet-stamps",
+        "php": "App\\Http\\Controllers\\TimeletController@pluck"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelets/{timelet}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelets/{timelet}",
+        "php": "App\\Http\\Controllers\\TimeletController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelets/{timelet}/day",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelets/{timelet}/day",
+        "php": "App\\Http\\Controllers\\TimeletController@day"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelets/{timelet}/label",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET timelets/{timelet}/label",
+        "php": "App\\Http\\Controllers\\TimeletController@label"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelets/{timelet}/stamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET timelets/{timelet}/stamp",
+        "php": "App\\Http\\Controllers\\TimeletController@stamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET timelets/{timelet}/stamp-set",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET timelets/{timelet}/stamp-set",
+        "php": "App\\Http\\Controllers\\TimeletController@stampSet"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET traitsets/{traitset}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET traitsets/{traitset}",
+        "php": "App\\Http\\Controllers\\StampsetController@traitRead"
+      }
     },
     {
       "kind": "route",
@@ -2090,6 +2408,126 @@
       }
     },
     {
+      "kind": "route",
+      "id": "route:POST stampsets/a",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST stampsets/a",
+        "php": "App\\Http\\Controllers\\StampsetController@aWrite"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST stampsets/b",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST stampsets/b",
+        "php": "App\\Http\\Controllers\\StampsetController@bWrite"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/day",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST timelets/day",
+        "php": "App\\Http\\Controllers\\TimeletController@storeDay"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/literal",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST timelets/literal",
+        "php": "App\\Http\\Controllers\\TimeletController@storeLiteral"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/mstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST timelets/mstamp",
+        "php": "App\\Http\\Controllers\\TimeletController@storeMstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/now",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST timelets/now",
+        "php": "App\\Http\\Controllers\\TimeletController@storeNow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/rstamp",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST timelets/rstamp",
+        "php": "App\\Http\\Controllers\\TimeletController@storeRstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/shown",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST timelets/shown",
+        "php": "App\\Http\\Controllers\\TimeletController@storeShown"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST timelets/text",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST timelets/text",
+        "php": "App\\Http\\Controllers\\TimeletController@storeText"
+      }
+    },
+    {
       "kind": "middleware",
       "id": "middleware:App\\Http\\Middleware\\SetTurkish",
       "status": "generated",
@@ -2642,9 +3080,15 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "update() of a value whose change check isn't generated",
+          "construct": "write of a time column whose cast status is unknown",
           "location": "app/Http/Controllers/ChronletController.php:137",
-          "evidence": "`Chronlet::tstamp` (Timestamp, cast `timestamp`): PHP compares the Unix timestamps; the change check isn't generated for it"
+          "evidence": "`chronlets.tstamp`: cast status unknown: its cast `timestamp` isn't a `datetime` cast"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->update()",
+          "location": "app/Http/Controllers/ChronletController.php:137",
+          "evidence": ""
         }
       ],
       "file": "src/http/handlers/chronlet_controller.rs",
@@ -2690,9 +3134,15 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "update() of a value whose change check isn't generated",
+          "construct": "write of a time column whose cast status is unknown",
           "location": "app/Http/Controllers/ChronletController.php:71",
-          "evidence": "`Chronlet::wstamp` (Timestamp): its cast `datetime` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
+          "evidence": "`chronlets.wstamp`: cast status unknown: its cast `datetime` is declared in the model's source only"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->update()",
+          "location": "app/Http/Controllers/ChronletController.php:71",
+          "evidence": ""
         }
       ],
       "file": "src/http/handlers/chronlet_controller.rs",
@@ -2725,9 +3175,15 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "update() of a value whose change check isn't generated",
+          "construct": "write of a time column whose cast status is unknown",
           "location": "app/Http/Controllers/ChronletController.php:305",
-          "evidence": "`Chronset::ystamp` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+          "evidence": "`chronsets.ystamp`: cast status unknown: model:show didn't report the column and its own casts declare none (a cast its traits or parents declare doesn't count)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->update()",
+          "location": "app/Http/Controllers/ChronletController.php:305",
+          "evidence": ""
         }
       ],
       "file": "src/http/handlers/chronlet_controller.rs",
@@ -2977,14 +3433,14 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@upsertTstamp",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+        "501 stub: not translated yet: write of a time column whose cast status is unknown"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "construct": "write of a time column whose cast status is unknown",
           "location": "app/Http/Controllers/ChronletController.php:144",
-          "evidence": "`Chronlet::tstamp` (Timestamp, cast `timestamp`): PHP compares the Unix timestamps; the change check isn't generated for it"
+          "evidence": "`chronlets.tstamp`: cast status unknown: its cast `timestamp` isn't a `datetime` cast"
         },
         {
           "class": "not_yet",
@@ -3045,14 +3501,14 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@upsertWstamp",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+        "501 stub: not translated yet: write of a time column whose cast status is unknown"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "construct": "write of a time column whose cast status is unknown",
           "location": "app/Http/Controllers/ChronletController.php:78",
-          "evidence": "`Chronlet::wstamp` (Timestamp): its cast `datetime` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
+          "evidence": "`chronlets.wstamp`: cast status unknown: its cast `datetime` is declared in the model's source only"
         },
         {
           "class": "not_yet",
@@ -3090,14 +3546,14 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@upsertYstamp",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: updateOrCreate() of a value whose change check isn't generated"
+        "501 stub: not translated yet: write of a time column whose cast status is unknown"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "updateOrCreate() of a value whose change check isn't generated",
+          "construct": "write of a time column whose cast status is unknown",
           "location": "app/Http/Controllers/ChronletController.php:312",
-          "evidence": "`Chronset::ystamp` (Timestamp): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
+          "evidence": "`chronsets.ystamp`: cast status unknown: model:show didn't report the column and its own casts declare none (a cast its traits or parents declare doesn't count)"
         },
         {
           "class": "not_yet",
@@ -5078,6 +5534,540 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@aRead",
+      "status": "generated",
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:17",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@aWrite",
+      "status": "generated",
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:22",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@bWrite",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a time column whose cast status is unknown"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a time column whose cast status is unknown",
+          "location": "app/Http/Controllers/StampsetController.php:31",
+          "evidence": "`stampsets.bstamp`: cast status unknown: `App\\Models\\Concerns\\SetsBstamp` sets it through `setBstampAttribute()`"
+        }
+      ],
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:29",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@formatRead",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsetController.php:38 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a time column whose cast status is unknown",
+          "location": "app/Http/Controllers/StampsetController.php:38",
+          "evidence": "`formatsets.fstamp`: cast status unknown: `App\\Models\\Formatset` sets its own `$dateFormat`"
+        }
+      ],
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:36",
+      "details": {
+        "cut": "app/Http/Controllers/StampsetController.php:38",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@logicRead",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsetController.php:53 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a time column whose cast status is unknown",
+          "location": "app/Http/Controllers/StampsetController.php:53",
+          "evidence": "`logicsets.lstamp`: cast status unknown: model:show didn't report the column, and `App\\Models\\Logicset::casts()` computes its array"
+        }
+      ],
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:51",
+      "details": {
+        "cut": "app/Http/Controllers/StampsetController.php:53",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@mergeRead",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsetController.php:48 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a time column whose cast status is unknown",
+          "location": "app/Http/Controllers/StampsetController.php:48",
+          "evidence": "`mergesets.mstamp`: cast status unknown: model:show didn't report the column, and `App\\Models\\Mergeset` merges casts at run time (`mergeCasts()`) or its source isn't readable"
+        }
+      ],
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:46",
+      "details": {
+        "cut": "app/Http/Controllers/StampsetController.php:48",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\StampsetController@traitRead",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/StampsetController.php:43 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a time column whose cast status is unknown",
+          "location": "app/Http/Controllers/StampsetController.php:43",
+          "evidence": "`traitsets.tstamp`: cast status unknown: model:show didn't report the column, and `Vendor\\Stamps\\HasStamps`, which `App\\Models\\Traitset` is built from, isn't the app's own source"
+        }
+      ],
+      "file": "src/http/handlers/stampset_controller.rs",
+      "source": "app/Http/Controllers/StampsetController.php:41",
+      "details": {
+        "cut": "app/Http/Controllers/StampsetController.php:43",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@chronletTstamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TimeletController.php:105 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a time column whose cast status is unknown",
+          "location": "app/Http/Controllers/TimeletController.php:105",
+          "evidence": "`chronlets.tstamp`: cast status unknown: its cast `timestamp` isn't a `datetime` cast"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:103",
+      "details": {
+        "cut": "app/Http/Controllers/TimeletController.php:105",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@columns",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: get() of the columns of a time column without a date cast"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "get() of the columns of a time column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:85",
+          "evidence": "`timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:83",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@day",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TimeletController.php:117 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a date column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:117",
+          "evidence": "`timelets.udate`: PHP shows the text as stored; the generated model holds a date"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:115",
+      "details": {
+        "cut": "app/Http/Controllers/TimeletController.php:117",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@daySince",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query value of a date column without a date cast"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query value of a date column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:122",
+          "evidence": "`timelets.udate`: PHP binds the value as given; the time table has no rows for a `date` column"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:120",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@hidden",
+      "status": "generated",
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:98",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@label",
+      "status": "generated",
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:63",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@pluck",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a time column without a date cast"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a time column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:80",
+          "evidence": "`timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:78",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@show",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TimeletController.php:60 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/TimeletController.php:60",
+          "evidence": "`timelets.mstamp` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:60",
+          "evidence": "`timelets.ustamp` (no date cast), `timelets.rstamp` (no date cast), `timelets.udate` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:58",
+      "details": {
+        "cut": "app/Http/Controllers/TimeletController.php:60",
+        "cut_reason": "gap",
+        "expressions": 1,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@since",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+          "location": "app/Http/Controllers/TimeletController.php:90",
+          "evidence": "`timelets.ustamp`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:88",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@sinceGiven",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+          "location": "app/Http/Controllers/TimeletController.php:95",
+          "evidence": "`timelets.ustamp`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:93",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@stamp",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/TimeletController.php:70 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a time column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:70",
+          "evidence": "`timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:68",
+      "details": {
+        "cut": "app/Http/Controllers/TimeletController.php:70",
+        "cut_reason": "gap",
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@stampSet",
+      "status": "generated",
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:73",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeDay",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a date column without a date cast"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a date column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:110",
+          "evidence": "`timelets.udate`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:108",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeLiteral",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+          "location": "app/Http/Controllers/TimeletController.php:27",
+          "evidence": "`timelets.ustamp`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:25",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeMstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a column the model doesn't map"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a column the model doesn't map",
+          "location": "app/Http/Controllers/TimeletController.php:48",
+          "evidence": "`Timelet::mstamp`: the model leaves it out (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated)"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:46",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeNow",
+      "status": "generated",
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:32",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeRstamp",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: text for a time column without a date cast, of a type the time table doesn't cover"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast, of a type the time table doesn't cover",
+          "location": "app/Http/Controllers/TimeletController.php:41",
+          "evidence": "`timelets.rstamp` is `timestamp`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:39",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeShown",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/TimeletController.php:55",
+          "evidence": "`timelets.mstamp` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/TimeletController.php:55",
+          "evidence": "`timelets.ustamp` (no date cast), `timelets.rstamp` (no date cast), `timelets.udate` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:53",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TimeletController@storeText",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+          "location": "app/Http/Controllers/TimeletController.php:20",
+          "evidence": "`timelets.ustamp`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/timelet_controller.rs",
+      "source": "app/Http/Controllers/TimeletController.php:18",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:Closure (routes/web.php:11)",
       "status": "generated",
       "file": "src/http/handlers/closures.rs",
@@ -5351,18 +6341,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "update() of a value whose change check isn't generated",
-      "count": 9,
-      "first": "app/Http/Controllers/ChronletController.php:349"
-    },
-    {
-      "class": "not_yet",
-      "construct": "updateOrCreate() of a value whose change check isn't generated",
-      "count": 8,
-      "first": "app/Http/Controllers/ChronletController.php:356"
-    },
-    {
-      "class": "not_yet",
       "construct": "update() of a column whose cast isn't modelled here yet",
       "count": 7,
       "first": "app/Http/Controllers/LockerController.php:405"
@@ -5372,6 +6350,12 @@
       "construct": "update() on a query of a column whose model write casts the value",
       "count": 7,
       "first": "app/Http/Controllers/LockerController.php:266"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a time column whose cast status is unknown",
+      "count": 7,
+      "first": "app/Http/Controllers/ChronletController.php:137"
     },
     {
       "class": "not_yet",
@@ -5387,9 +6371,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "update() of a value whose change check isn't generated",
+      "count": 6,
+      "first": "app/Http/Controllers/ChronletController.php:349"
+    },
+    {
+      "class": "not_yet",
       "construct": "updateOrCreate() of a column whose cast isn't modelled here yet",
       "count": 6,
       "first": "app/Http/Controllers/LockerController.php:412"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->update()",
+      "count": 5,
+      "first": "app/Http/Controllers/ChronletController.php:181"
     },
     {
       "class": "not_yet",
@@ -5399,21 +6395,45 @@
     },
     {
       "class": "not_yet",
+      "construct": "read of a time column whose cast status is unknown",
+      "count": 5,
+      "first": "app/Http/Controllers/StampsetController.php:38"
+    },
+    {
+      "class": "not_yet",
+      "construct": "updateOrCreate() of a value whose change check isn't generated",
+      "count": 5,
+      "first": "app/Http/Controllers/ChronletController.php:356"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+      "count": 4,
+      "first": "app/Http/Controllers/TimeletController.php:90"
+    },
+    {
+      "class": "not_yet",
       "construct": "write of a column the model doesn't map",
-      "count": 3,
+      "count": 4,
       "first": "app/Http/Controllers/ChronletController.php:319"
     },
     {
       "class": "not_yet",
-      "construct": "->update()",
+      "construct": "JSON of a model with a column the model leaves out",
       "count": 2,
-      "first": "app/Http/Controllers/ChronletController.php:181"
+      "first": "app/Http/Controllers/TimeletController.php:60"
     },
     {
       "class": "not_yet",
       "construct": "JSON of a model with a column whose cast isn't modelled here yet",
       "count": 2,
       "first": "app/Http/Controllers/LockerController.php:519"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a time column without a date cast",
+      "count": 2,
+      "first": "app/Http/Controllers/TimeletController.php:60"
     },
     {
       "class": "not_yet",
@@ -5453,9 +6473,57 @@
     },
     {
       "class": "not_yet",
+      "construct": "column with a PHP accessor or mutator",
+      "count": 1,
+      "first": "app/Models/Timelet.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "get() of the columns of a time column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:85"
+    },
+    {
+      "class": "not_yet",
+      "construct": "pluck() of a time column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:80"
+    },
+    {
+      "class": "not_yet",
+      "construct": "query value of a date column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:122"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a date column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:117"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a time column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:70"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text for a time column without a date cast, of a type the time table doesn't cover",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:41"
+    },
+    {
+      "class": "not_yet",
       "construct": "updateOrCreate() of an `encrypted` column",
       "count": 1,
       "first": "app/Http/Controllers/LockerController.php:106"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a date column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/TimeletController.php:110"
     }
   ],
   "bridge": {

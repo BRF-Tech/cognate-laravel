@@ -561,9 +561,9 @@ func TestFilterBooleanLikePHP(t *testing.T) {
 	}
 }
 
-// The app's zone in the database: Eloquent writes the wall clock in config('app.timezone')
-// ('Y-m-d H:i:s') and reads it back in that zone; Laravel Go writes and reads a UTC wall
-// clock, so DBTime and FromDBTime move between the two.
+// The app's zone in the database: Eloquent writes a Carbon's own wall clock ('Y-m-d H:i:s'; a
+// time the app makes is in config('app.timezone')) and reads it back in the app's zone; Laravel
+// Go writes and reads a UTC wall clock, so DBTime and FromDBTime move between the two.
 func TestDatabaseTimesInTheAppZone(t *testing.T) {
 	inZone(t, "Europe/Berlin")
 	wall := func(y int, m time.Month, d, h, mi, s int) time.Time {
@@ -573,12 +573,14 @@ func TestDatabaseTimesInTheAppZone(t *testing.T) {
 		in, want time.Time
 	}{
 		// 31 March 2024 00:00 CET (+01:00), the night summer time starts.
-		{at(2024, 3, 30, 23, 0, 0, 0), wall(2024, 3, 31, 0, 0, 0)},
+		{at(2024, 3, 30, 23, 0, 0, 0).In(Zone), wall(2024, 3, 31, 0, 0, 0)},
 		// 03:30:00.5 CEST (+02:00), after it started: the fraction dropped.
-		{at(2024, 3, 31, 1, 30, 0, 500000), wall(2024, 3, 31, 3, 30, 0)},
+		{at(2024, 3, 31, 1, 30, 0, 500000).In(Zone), wall(2024, 3, 31, 3, 30, 0)},
 		// 27 October 2024: 02:30 CEST and 02:30 CET write the same text.
-		{at(2024, 10, 27, 0, 30, 0, 0), wall(2024, 10, 27, 2, 30, 0)},
-		{at(2024, 10, 27, 1, 30, 0, 0), wall(2024, 10, 27, 2, 30, 0)},
+		{at(2024, 10, 27, 0, 30, 0, 0).In(Zone), wall(2024, 10, 27, 2, 30, 0)},
+		{at(2024, 10, 27, 1, 30, 0, 0).In(Zone), wall(2024, 10, 27, 2, 30, 0)},
+		// A time in another zone writes its own wall clock, as a Carbon in UTC does.
+		{at(2024, 3, 30, 23, 0, 0, 0), wall(2024, 3, 30, 23, 0, 0)},
 	}
 	for _, w := range writes {
 		if got := DBTime(w.in); !got.Equal(w.want) || got.Location() != time.UTC {
@@ -605,7 +607,7 @@ func TestDatabaseTimesInTheAppZone(t *testing.T) {
 		}
 	}
 	// A model that wrote 02:30 CEST on 27 October reads back 02:30 CET, as Eloquent's does.
-	if got := ModelTime(at(2024, 10, 27, 0, 30, 0, 0)); !got.Equal(at(2024, 10, 27, 1, 30, 0, 0)) {
+	if got := ModelTime(at(2024, 10, 27, 0, 30, 0, 0).In(Zone)); !got.Equal(at(2024, 10, 27, 1, 30, 0, 0)) {
 		t.Errorf("ModelTime of the fold's first 02:30 = %s", got.UTC().Format(time.RFC3339))
 	}
 	frozen := WithNow(context.Background(), time.Date(2024, 7, 1, 10, 0, 0, 0, time.FixedZone("", 0)))
@@ -2773,21 +2775,17 @@ var dateChangesCases = []struct {
 
 // OptTimeChanged (an attribute set against its original, save()) and OptHeldTimeChanged (a value
 // as it is written against the attribute read, updateOrCreate()) decide each row as PHP's change
-// check did. A Carbon given in another zone than the app's is skipped: zone-carrying values,
-// PHP stores the value's own wall clock.
+// check did, a Carbon in another zone than the app's included: PHP compares its own wall clock,
+// which DBTime writes.
 func TestTheChangeCheckOfADateIsPHPs(t *testing.T) {
 	defer func(z *time.Location) { Zone = z }(Zone)
-	checked, skipped := 0, 0
+	checked := 0
 	for _, c := range dateChangesCases {
 		zone, err := time.LoadLocation(c.zone)
 		if err != nil {
 			t.Fatal(err)
 		}
 		Zone = zone
-		if c.kind == "carbon" && c.valueZone != c.zone {
-			skipped++
-			continue
-		}
 		var was *time.Time
 		if c.stored != "" {
 			held, err := time.Parse(time.DateTime, c.stored)
@@ -2804,7 +2802,11 @@ func TestTheChangeCheckOfADateIsPHPs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			given = given.In(Zone)
+			loc, err := time.LoadLocation(c.valueZone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			given = given.In(loc)
 			cur = &given
 		case "text":
 			given, err := DateFromText(c.value)
@@ -2831,7 +2833,120 @@ func TestTheChangeCheckOfADateIsPHPs(t *testing.T) {
 		}
 		checked++
 	}
-	if checked != 14 || skipped != 1 {
-		t.Errorf("checked %d rows, skipped %d; want 14 and 1", checked, skipped)
+	if checked != 15 {
+		t.Errorf("checked %d rows; want 15", checked)
+	}
+}
+
+// php/tests/fixtures/time-writes.json's Carbons in another zone than the app's, written to a
+// `datetime`-cast column (c_cast) and to one without a cast (c_plain), which PHP wrote (Laravel
+// 13 and 12 on PHP 8.4 and 8.3 wrote the same rows): (driver, the app's zone, column, case, the
+// Carbon as its point in time, its zone, the text the column holds after the write).
+var timeZoneWrites = []struct {
+	driver, zone, column, name, value, valueZone, stored string
+}{
+	{"sqlite", "Europe/Berlin", "c_cast", "a Carbon in UTC", "2026-01-02T02:04:05.250000+00:00", "UTC", "2026-01-02 02:04:05"},
+	{"sqlite", "Europe/Berlin", "c_cast", "a Carbon in Europe/Istanbul", "2026-01-02T02:04:05.250000+00:00", "Europe/Istanbul", "2026-01-02 05:04:05"},
+	{"sqlite", "Europe/Berlin", "c_plain", "a Carbon in UTC", "2026-01-02T02:04:05.250000+00:00", "UTC", "2026-01-02 02:04:05"},
+	{"sqlite", "Europe/Berlin", "c_plain", "a Carbon in Europe/Istanbul", "2026-01-02T02:04:05.250000+00:00", "Europe/Istanbul", "2026-01-02 05:04:05"},
+	{"pgsql", "Europe/Berlin", "c_cast", "a Carbon in UTC", "2026-01-02T02:04:05.250000+00:00", "UTC", "2026-01-02 02:04:05"},
+	{"pgsql", "Europe/Berlin", "c_cast", "a Carbon in Europe/Istanbul", "2026-01-02T02:04:05.250000+00:00", "Europe/Istanbul", "2026-01-02 05:04:05"},
+	{"pgsql", "Europe/Berlin", "c_plain", "a Carbon in UTC", "2026-01-02T02:04:05.250000+00:00", "UTC", "2026-01-02 02:04:05"},
+	{"pgsql", "Europe/Berlin", "c_plain", "a Carbon in Europe/Istanbul", "2026-01-02T02:04:05.250000+00:00", "Europe/Istanbul", "2026-01-02 05:04:05"},
+}
+
+// DBTime writes a time's own wall clock, as Eloquent writes a Carbon's ('Y-m-d H:i:s' in the
+// Carbon's zone), whatever the app's zone.
+func TestDBTimeWritesATimesOwnWallClock(t *testing.T) {
+	for _, w := range timeZoneWrites {
+		inZone(t, w.zone)
+		loc, err := time.LoadLocation(w.valueZone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		given, err := time.Parse(time.RFC3339Nano, w.value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := DBTime(given.In(loc)).Format(time.DateTime); got != w.stored {
+			t.Errorf("%s %s %s: %s: DBTime writes %s; PHP stored %s", w.driver, w.zone, w.column, w.name, got, w.stored)
+		}
+	}
+	if len(timeZoneWrites) != 8 {
+		t.Errorf("%d rows; want 8", len(timeZoneWrites))
+	}
+}
+
+// php/tests/fixtures/time-writes.json's text written to a time column without a date cast
+// (c_plain), which PHP binds as given (Laravel 13 and 12 on PHP 8.4 and 8.3 wrote the same rows):
+// (driver, the app's zone, case, the text, whether PHP threw, the text the column holds after
+// the write).
+var uncastTextCases = []struct {
+	driver, zone, name, given string
+	thrown                    bool
+	stored                    string
+}{
+	{"sqlite", "UTC", "Y-m-d H:i:s text", "2026-01-02 03:04:05", false, "2026-01-02 03:04:05"},
+	{"sqlite", "UTC", "Y-m-d H:i:s with a fraction text", "2026-01-02 03:04:05.5", false, "2026-01-02 03:04:05.5"},
+	{"sqlite", "UTC", "ISO 8601 with a fraction and Z text", "2026-01-02T03:04:05.999999Z", false, "2026-01-02T03:04:05.999999Z"},
+	{"sqlite", "UTC", "ISO 8601 with an offset text", "2026-01-02T03:04:05+05:00", false, "2026-01-02T03:04:05+05:00"},
+	{"sqlite", "UTC", "ISO 8601 without a zone text", "2026-01-02T03:04:05", false, "2026-01-02T03:04:05"},
+	{"sqlite", "UTC", "Y-m-d H:i text", "2026-01-02 03:04", false, "2026-01-02 03:04"},
+	{"sqlite", "UTC", "Y-m-d text", "2026-01-02", false, "2026-01-02"},
+	{"sqlite", "UTC", "empty text text", "", false, ""},
+	{"sqlite", "UTC", "text that is no date text", "not a date", false, "not a date"},
+	{"sqlite", "Europe/Berlin", "ISO 8601 with Z text", "2026-01-02T03:04:05.500000Z", false, "2026-01-02T03:04:05.500000Z"},
+	{"sqlite", "UTC", "February 30 text", "2026-02-30 03:04:05", false, "2026-02-30 03:04:05"},
+	{"sqlite", "Europe/Berlin", "Y-m-d H:i:s text", "2026-01-02 03:04:05", false, "2026-01-02 03:04:05"},
+	{"sqlite", "Europe/Berlin", "a wall time the spring gap skips", "2026-03-29 02:30:00", false, "2026-03-29 02:30:00"},
+	{"sqlite", "Europe/Berlin", "a wall time the autumn fold repeats", "2026-10-25 02:30:00", false, "2026-10-25 02:30:00"},
+	{"sqlite", "America/New_York", "a wall time the spring gap skips", "2026-03-08 02:30:00", false, "2026-03-08 02:30:00"},
+	{"sqlite", "America/New_York", "a wall time the autumn fold repeats", "2026-11-01 01:30:00", false, "2026-11-01 01:30:00"},
+	{"pgsql", "UTC", "Y-m-d H:i:s text", "2026-01-02 03:04:05", false, "2026-01-02 03:04:05"},
+	{"pgsql", "UTC", "Y-m-d H:i:s with a fraction text", "2026-01-02 03:04:05.5", false, "2026-01-02 03:04:06"},
+	{"pgsql", "UTC", "ISO 8601 with a fraction and Z text", "2026-01-02T03:04:05.999999Z", false, "2026-01-02 03:04:06"},
+	{"pgsql", "UTC", "ISO 8601 with an offset text", "2026-01-02T03:04:05+05:00", false, "2026-01-02 03:04:05"},
+	{"pgsql", "UTC", "ISO 8601 without a zone text", "2026-01-02T03:04:05", false, "2026-01-02 03:04:05"},
+	{"pgsql", "UTC", "Y-m-d H:i text", "2026-01-02 03:04", false, "2026-01-02 03:04:00"},
+	{"pgsql", "UTC", "Y-m-d text", "2026-01-02", false, "2026-01-02 00:00:00"},
+	{"pgsql", "UTC", "empty text text", "", true, ""},
+	{"pgsql", "UTC", "text that is no date text", "not a date", true, ""},
+	{"pgsql", "Europe/Berlin", "ISO 8601 with Z text", "2026-01-02T03:04:05.500000Z", false, "2026-01-02 03:04:06"},
+	{"pgsql", "UTC", "February 30 text", "2026-02-30 03:04:05", true, ""},
+	{"pgsql", "Europe/Berlin", "Y-m-d H:i:s text", "2026-01-02 03:04:05", false, "2026-01-02 03:04:05"},
+	{"pgsql", "Europe/Berlin", "a wall time the spring gap skips", "2026-03-29 02:30:00", false, "2026-03-29 02:30:00"},
+	{"pgsql", "Europe/Berlin", "a wall time the autumn fold repeats", "2026-10-25 02:30:00", false, "2026-10-25 02:30:00"},
+	{"pgsql", "America/New_York", "a wall time the spring gap skips", "2026-03-08 02:30:00", false, "2026-03-08 02:30:00"},
+	{"pgsql", "America/New_York", "a wall time the autumn fold repeats", "2026-11-01 01:30:00", false, "2026-11-01 01:30:00"},
+}
+
+// UncastTimeText takes text only where DBTime writes it back byte for byte, as PHP stored it:
+// exact 'Y-m-d H:i:s' text naming a real second the app's zone has, a wall time an autumn fold
+// repeats included; a wall time a DST gap skips (which PHP stores as given) and every other text
+// answer 501.
+func TestUncastTimeTextIsPHPs(t *testing.T) {
+	written := 0
+	for _, c := range uncastTextCases {
+		inZone(t, c.zone)
+		name := c.driver + " " + c.zone + ": " + c.name
+		at, err := UncastTimeText(c.given)
+		if err != nil {
+			e, ok := err.(*Exception)
+			if !ok || !e.InstanceOf(NotTranslatedClass) {
+				t.Errorf("%s: %v, the generated code fails closed there", name, err)
+				continue
+			}
+			if strings.Contains(c.name, "gap") && !strings.Contains(e.Message, "a wall time in the app zone's DST gap") {
+				t.Errorf("%s: %s", name, e.Message)
+			}
+			continue
+		}
+		if c.thrown || c.stored != c.given || DBTime(at).Format(time.DateTime) != c.stored {
+			t.Errorf("%s: writes %s; PHP stored %q (threw: %v)", name, DBTime(at).Format(time.DateTime), c.stored, c.thrown)
+		}
+		written++
+	}
+	if written != 8 {
+		t.Errorf("wrote %d texts; want 8", written)
 	}
 }

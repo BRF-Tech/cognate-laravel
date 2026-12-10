@@ -54,6 +54,12 @@ pub fn routes(route: &mut Router) {
     // POST api/v1/notes/{id}/seen
     route.post("/v1/notes/{id}/seen", handlers::note_controller::seen)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/reefs
+    route.post("/v1/reefs", handlers::reef_controller::log);
+    // GET|HEAD api/v1/reefs/{id}
+    route.get("/v1/reefs/{id}", handlers::reef_controller::show);
+    // GET|HEAD api/v1/reefs/{id}/logged
+    route.get("/v1/reefs/{id}/logged", handlers::reef_controller::logged);
     // GET|HEAD api/v1/safe-secrets
     route.get("/v1/safe-secrets", handlers::safe_controller::secrets);
     // POST api/v1/safes/create/bag
@@ -86,6 +92,14 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/safes/{id}/read-token", handlers::safe_controller::read_token);
     // GET|HEAD api/v1/safes/{id}/read-vault
     route.get("/v1/safes/{id}/read-vault", handlers::safe_controller::read_vault);
+    // POST api/v1/shoals
+    route.post("/v1/shoals", handlers::shoal_controller::store);
+    // POST api/v1/shoals/day
+    route.post("/v1/shoals/day", handlers::shoal_controller::store_day);
+    // POST api/v1/shoals/fine
+    route.post("/v1/shoals/fine", handlers::shoal_controller::store_fine);
+    // GET|HEAD api/v1/shoals/{id}
+    route.get("/v1/shoals/{id}", handlers::shoal_controller::show);
     // POST api/v1/sketches
     route.post("/v1/sketches", handlers::sketch_controller::store)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);

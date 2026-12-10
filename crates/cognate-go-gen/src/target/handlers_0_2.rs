@@ -3728,6 +3728,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptDateFromText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
+            // Text written to (or compared with) a time column without a date cast, where the
+            // time table proves the bytes (php.UncastTimeText). The second argument names the
+            // driver the generator read the column on: the Go app opens only that one.
+            ("uncast_time_text", [Ty::Str, Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.UncastTimeText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_uncast_time_text", [Ty::Opt(v), Ty::Str]) if **v == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
+            }
             // An array value bound to an integer column, as PHP binds it (php.BindInt).
             ("bind_int", [Ty::Json]) => {
                 self.uses("app/php");
@@ -5910,8 +5923,11 @@ fn is_time(ty: &Ty) -> bool {
 /// its own runtime 501: text written to a date column in a form only strtotime() reads
 /// (php.DateFromText). Any other one keeps the whole body a gap.
 fn runtime_gaps_rendered(gaps: &[Gap]) -> bool {
-    gaps.iter()
-        .all(|g| g.construct == "text written to a date column in a form only strtotime() reads")
+    gaps.iter().all(|g| {
+        g.construct == "text written to a date column in a form only strtotime() reads"
+            || g.construct
+                == "text for a time column without a date cast in a form the time table doesn't prove"
+    })
 }
 
 /// The lines that record a query's with() relations as loaded on `target` (`kind`: "rows" a

@@ -20,15 +20,15 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 10,
+      "tables": 12,
       "views": 0
     }
   },
   "summary": {
-    "units": 96,
+    "units": 112,
     "by_status": {
-      "generated": 51,
-      "partial": 45
+      "generated": 56,
+      "partial": 56
     },
     "by_kind": {
       "config": {
@@ -42,8 +42,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 19,
-        "partial": 19
+        "generated": 21,
+        "partial": 24
       },
       "job": {
         "generated": 1
@@ -55,12 +55,12 @@
         "partial": 1
       },
       "model": {
-        "generated": 6,
-        "partial": 4
+        "generated": 7,
+        "partial": 5
       },
       "route": {
-        "generated": 19,
-        "partial": 19
+        "generated": 21,
+        "partial": 24
       },
       "service": {
         "generated": 1
@@ -68,26 +68,28 @@
     }
   },
   "routes": {
-    "total": 38,
-    "registered": 38,
-    "complete": 19,
+    "total": 45,
+    "registered": 45,
+    "complete": 21,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 9,
+      "guard prefix": 11,
       "not translated yet: JSON of a model with a column the model leaves out": 1,
       "not translated yet: get() of a hidden model column": 2,
       "not translated yet: pluck() of a hidden model column": 1,
       "not translated yet: query on a column the model doesn't map": 1,
+      "not translated yet: text for a time column without a date cast, of a type the time table doesn't cover": 1,
       "not translated yet: write of a column the model doesn't map": 1,
-      "not translated yet: write of a column whose cast isn't modelled here yet": 4
+      "not translated yet: write of a column whose cast isn't modelled here yet": 4,
+      "not translated yet: write of a date column without a date cast": 1
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 44,
-    "methods_translated": 25,
-    "expressions_total": 503,
-    "expressions_translated": 376
+    "methods_total": 51,
+    "methods_translated": 28,
+    "expressions_total": 554,
+    "expressions_translated": 407
   },
   "units": [
     {
@@ -174,6 +176,25 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Reef",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "column type `timestamp(0) with time zone`",
+          "location": "app/Models/Reef.php",
+          "evidence": "`reefs.sighted_at`: a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal: PHP writes the app zone's wall clock to it and reads it back with the connection's offset, which the generated code doesn't keep yet; the field is left out"
+        }
+      ],
+      "file": "src/models/reef.rs",
+      "source": "app/Models/Reef.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Safe",
       "status": "partial",
       "reasons": [
@@ -200,6 +221,17 @@
       "source": "app/Models/Safe.php",
       "details": {
         "fields": 10,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Shoal",
+      "status": "generated",
+      "file": "src/models/shoal.rs",
+      "source": "app/Models/Shoal.php",
+      "details": {
+        "fields": 7,
         "relations": 0
       }
     },
@@ -256,7 +288,7 @@
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 6,
+        "tables": 8,
         "views": 0
       }
     },
@@ -441,6 +473,33 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/reefs/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ReefController.php:13",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/reefs/{id}",
+        "php": "App\\Http\\Controllers\\ReefController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/reefs/{id}/logged",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ReefController.php:18",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/reefs/{id}/logged",
+        "php": "App\\Http\\Controllers\\ReefController@logged"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/safe-secrets",
       "status": "partial",
       "reasons": [
@@ -559,6 +618,21 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/shoals/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShoalController.php:25",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/shoals/{id}",
+        "php": "App\\Http\\Controllers\\ShoalController@show"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/sketches/{id}",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -664,6 +738,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/v1/reefs",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ReefController.php:23",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/reefs",
+        "php": "App\\Http\\Controllers\\ReefController@log"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/safes/create/bag",
       "status": "partial",
       "reasons": [
@@ -749,6 +835,51 @@
         "body": "stub",
         "diff_key": "POST api/v1/safes/create/vault",
         "php": "App\\Http\\Controllers\\SafeController@createVault"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/shoals",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShoalController.php:11",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/v1/shoals",
+        "php": "App\\Http\\Controllers\\ShoalController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/shoals/day",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShoalController.php:30",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/v1/shoals/day",
+        "php": "App\\Http\\Controllers\\ShoalController@storeDay"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/v1/shoals/fine",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/ShoalController.php:18",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/v1/shoals/fine",
+        "php": "App\\Http\\Controllers\\ShoalController@storeFine"
       }
     },
     {
@@ -978,6 +1109,52 @@
       "details": {
         "expressions": 4,
         "expressions_translated": 4
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ReefController@log",
+      "status": "generated",
+      "file": "src/http/handlers/reef_controller.rs",
+      "source": "app/Http/Controllers/ReefController.php:23",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ReefController@logged",
+      "status": "generated",
+      "file": "src/http/handlers/reef_controller.rs",
+      "source": "app/Http/Controllers/ReefController.php:18",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ReefController@show",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ReefController.php:15 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/ReefController.php:15",
+          "evidence": "`reefs.sighted_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
+      "file": "src/http/handlers/reef_controller.rs",
+      "source": "app/Http/Controllers/ReefController.php:13",
+      "details": {
+        "cut": "app/Http/Controllers/ReefController.php:15",
+        "cut_reason": "gap",
+        "expressions": 2,
+        "expressions_translated": 0
       }
     },
     {
@@ -1326,6 +1503,96 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShoalController@show",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ShoalController.php:27 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/ShoalController.php:27",
+          "evidence": "`shoals.spotted_at` (no date cast), `shoals.fine_at` (no date cast), `shoals.spotted_on` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
+      "file": "src/http/handlers/shoal_controller.rs",
+      "source": "app/Http/Controllers/ShoalController.php:25",
+      "details": {
+        "cut": "app/Http/Controllers/ShoalController.php:27",
+        "cut_reason": "gap",
+        "expressions": 2,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShoalController@store",
+      "status": "partial",
+      "reasons": [
+        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+          "location": "app/Http/Controllers/ShoalController.php:13",
+          "evidence": "`shoals.spotted_at`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text"
+        }
+      ],
+      "file": "src/http/handlers/shoal_controller.rs",
+      "source": "app/Http/Controllers/ShoalController.php:11",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShoalController@storeDay",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a date column without a date cast"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a date column without a date cast",
+          "location": "app/Http/Controllers/ShoalController.php:32",
+          "evidence": "`shoals.spotted_on`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column"
+        }
+      ],
+      "file": "src/http/handlers/shoal_controller.rs",
+      "source": "app/Http/Controllers/ShoalController.php:30",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ShoalController@storeFine",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: text for a time column without a date cast, of a type the time table doesn't cover"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "text for a time column without a date cast, of a type the time table doesn't cover",
+          "location": "app/Http/Controllers/ShoalController.php:20",
+          "evidence": "`shoals.fine_at` is `timestamp(6) without time zone`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only"
+        }
+      ],
+      "file": "src/http/handlers/shoal_controller.rs",
+      "source": "app/Http/Controllers/ShoalController.php:18",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 3
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SketchController@layers",
       "status": "generated",
       "file": "src/http/handlers/sketch_controller.rs",
@@ -1622,6 +1889,18 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a column the model leaves out",
+      "count": 4,
+      "first": "app/Http/Controllers/ReefController.php:15"
+    },
+    {
+      "class": "not_yet",
+      "construct": "column type `timestamp(0) with time zone`",
+      "count": 4,
+      "first": "app/Models/Driftlog.php"
+    },
+    {
+      "class": "not_yet",
       "construct": "read of a column whose cast isn't modelled here yet",
       "count": 4,
       "first": "app/Http/Controllers/SafeController.php:48"
@@ -1631,18 +1910,6 @@
       "construct": "write of a column whose cast isn't modelled here yet",
       "count": 4,
       "first": "app/Http/Controllers/SafeController.php:53"
-    },
-    {
-      "class": "not_yet",
-      "construct": "JSON of a model with a column the model leaves out",
-      "count": 3,
-      "first": "app/Http/Controllers/TideController.php:48"
-    },
-    {
-      "class": "not_yet",
-      "construct": "column type `timestamp(0) with time zone`",
-      "count": 3,
-      "first": "app/Models/Driftlog.php"
     },
     {
       "class": "not_yet",
@@ -1676,6 +1943,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a time column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:27"
+    },
+    {
+      "class": "not_yet",
       "construct": "Laravel's error view of a Laravel major the generator has no copy of",
       "count": 1,
       "first": "templates/laravel/errors/minimal.blade.php"
@@ -1706,9 +1979,27 @@
     },
     {
       "class": "not_yet",
+      "construct": "text for a time column without a date cast in a form the time table doesn't prove",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:13"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text for a time column without a date cast, of a type the time table doesn't cover",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:20"
+    },
+    {
+      "class": "not_yet",
       "construct": "write of a column the model doesn't map",
       "count": 1,
       "first": "app/Http/Controllers/TideController.php:24"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a date column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:32"
     }
   ],
   "bridge": {

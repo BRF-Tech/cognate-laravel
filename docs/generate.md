@@ -228,6 +228,30 @@ One `#[model]` struct per PHP model:
   is a fixed `'UTC'` literal. Elsewhere, an `env('APP_TIMEZONE', ..)` included, the model leaves
   it out with a gap naming the column type: PHP writes the app zone's wall clock to it and reads
   it back with the connection's offset, which the generated code doesn't keep yet.
+- **Time and `date` columns without a date cast**: PHP holds such an attribute as the text it was
+  given or the database stored, and shows that text; the generated field holds a point in time
+  (or a day). So every use of its value is a 501 naming the column: a read, the model's JSON (with
+  a left-out column's `$hidden` exemption), `pluck()`, `get()` of columns, a view's read.
+  Comparing it with `null` isn't a use. Text written to such a column, or compared with it in a
+  query, goes through `crate::php::uncast_time_text` (Go: `php.UncastTimeText`). It binds exactly
+  `Y-m-d H:i:s` text naming a real second the app's zone has, a wall time a DST fold repeats
+  included, and only on the column types php/tests/fixtures/time-writes.json proves PHP's bytes
+  for: SQLite `datetime` and PostgreSQL `timestamp(0) without time zone` (Laravel 13 and 12 on
+  PHP 8.4 and 8.3 store the same text). Any other text answers 501 at run time, a wall time in a
+  DST gap included. Another column type is a 501 at generation time naming the type, and so is
+  any write to a `date` column.
+- **Cast status**: a time column whose status the generator can't establish is a 501 at
+  generation time naming why. That covers a cast other than `datetime`/`immutable_datetime`
+  (`timestamp`, `date` on a time column, a class), a cast only the source declares, an accessor
+  or mutator on the key column, a set mutator an app parent or trait declares, the model's own
+  `$dateFormat`, and a class the model is built from outside the app. A column whose accessor or
+  mutator `model:show` reports, or the model's own source declares, is left out before its cast
+  is looked at (**Accessors and mutators** below). A column `model:show` didn't report (none of
+  the model's, or this one missing) takes the model's own literal `datetime` cast, or the
+  timestamps Eloquent adds, only when nothing else can change it: no set mutator, `$dateFormat`,
+  `mergeCasts()` or computed `casts()` in the model's own classes, and no class outside the app.
+  Its type is still the migrated database's, and a `timestamp with time zone` column outside a
+  fixed-UTC app is left out before its cast is looked at.
 - **Left-out columns and JSON**: a model's JSON is the struct's, so it lacks a column the model
   leaves out. Every model a statement makes JSON (a returned value, `response()->json()`, a
   view's data, an array literal's items, `json_encode()`), and every model of a relation loaded
@@ -1329,6 +1353,11 @@ that request's future, so two requests never see each other's time).
   text itself, which may carry an offset). A wall time in a gap moves forward, one in a fold
   takes the offset PHP picks. It serializes as the `Timestamp` it holds; the generated code
   reads that instant through `crate::clock::at()`.
+- A time the generated code holds has no zone, and every one it makes is in the app's zone
+  (`now()`, text read in it, a column's value), so `DbTime` writes the app zone's wall clock. PHP
+  writes a Carbon's own wall clock, which differs only for a Carbon in another zone. No translated
+  code makes one, and the runtime's tests pin that case. The Go runtime's `php.DBTime` writes a
+  time's own wall clock, as PHP does.
 - `created_at` and `updated_at` are declared as raw identifiers (`r#created_at`), which
   laravel-rust's `#[model]` derive doesn't stamp (it would bind its own UTC now). The generated
   code sets both on every write it translates, from this clock, which a replay can move.
