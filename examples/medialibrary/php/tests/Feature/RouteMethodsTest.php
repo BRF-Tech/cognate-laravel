@@ -185,8 +185,7 @@ class RouteMethodsTest extends TestCase
         ['GET', '/route-methods/rafts/1.5'],
         // A body, validated: what PHP's SAPI and createFromGlobals() read from it (sapiInput()). A
         // form or JSON body on a POST or a PUT, and a JSON body on a GET (Laravel's isJson() reads
-        // it on any method). The skiffs/docs route, which validates a multipart body with a file,
-        // has no row yet.
+        // it on any method).
         ['POST', '/route-methods/skiffs', 'application/x-www-form-urlencoded', 'name=b'],
         ['POST', '/route-methods/skiffs', 'application/x-www-form-urlencoded', 'name=%20b%20'],
         ['POST', '/route-methods/skiffs', 'application/x-www-form-urlencoded', 'other=1'],
@@ -195,7 +194,68 @@ class RouteMethodsTest extends TestCase
         ['POST', '/route-methods/skiffs'],
         ['PUT', '/route-methods/skiffs', 'application/x-www-form-urlencoded', 'name=b'],
         ['GET', '/route-methods/rafts/7', 'application/json', '{"name":"j"}'],
+        // PHP's input(): the input source, then the query's keys it lacks (getInputSource()->all()
+        // + query->all(), the body's key winning). A GET's source is the query, so its form body
+        // is never read. A JSON body gives its object's keys; one that is a list, a scalar, null,
+        // empty, blank or not JSON at all gives no `name` ((array) json_decode()), so the query's is
+        // validated. A multipart body on a POST gives its text fields, and its file the docs route
+        // validates.
+        ['GET', '/route-methods/rafts/7?name=x'],
+        ['GET', '/route-methods/rafts/1.5?name=x'],
+        ['GET', '/route-methods/rafts/7', 'application/x-www-form-urlencoded', 'name=b'],
+        ['GET', '/route-methods/rafts/7?name=x', 'application/x-www-form-urlencoded', 'name=b'],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', '{"name":"j"}'],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', '[]'],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', 'null'],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', ''],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', ' '],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', '["j"]'],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', '"j"'],
+        ['POST', '/route-methods/skiffs?name=q', 'application/json', '{"name":'],
+        ['POST', '/route-methods/skiffs', 'application/json', '[]'],
+        ['POST', '/route-methods/skiffs', 'application/json', 'null'],
+        // isJson() takes any type with `/json` or `+json` in it, so a `text/json` body is JSON.
+        ['POST', '/route-methods/skiffs', 'text/json', '{"name":"j"}'],
+        ['POST', '/route-methods/skiffs', 'multipart/form-data; boundary='.self::BOUNDARY, '--'.self::BOUNDARY."\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nm\r\n--".self::BOUNDARY."--\r\n"],
+        ['POST', '/route-methods/skiffs?name=q', 'multipart/form-data; boundary='.self::BOUNDARY, '--'.self::BOUNDARY."\r\nContent-Disposition: form-data; name=\"other\"\r\n\r\n1\r\n--".self::BOUNDARY."--\r\n"],
+        ['POST', '/route-methods/skiffs/docs', 'multipart/form-data; boundary='.self::BOUNDARY, '--'.self::BOUNDARY."\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nm\r\n--".self::BOUNDARY."\r\nContent-Disposition: form-data; name=\"doc\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--".self::BOUNDARY."--\r\n"],
+        // A body PHP never reads: on a route whose handler reads no input, and on no route.
+        ['GET', '/route-methods/kites', 'application/json', '{"name":'],
+        ['POST', '/route-methods/kites', 'application/json', '{"name":'],
+        ['POST', '/route-methods/nowhere', 'application/json', '{"name":'],
     ];
+
+    /**
+     * The bodies Laravel Go v0.2.0's input parser refuses (its router parses every request's body
+     * before the route's handler), each on a route whose handler reads no input (kites) and on one
+     * that validates its input (skiffs, with `name` in the query too): JSON that isn't UTF-8 text
+     * (sent as is, base64 in the table), a lone surrogate escape, a key twice, nesting 65 and 513
+     * deep (json_decode()'s limit is 512), more than 1000 fields, and a query of 1000 empty pairs,
+     * which are no input to PHP. PHP reads a JSON body json_decode() refuses as no input.
+     *
+     * @return list<array{0: string, 1: string, 2?: string, 3?: string}>
+     */
+    private static function parserRequests(): array
+    {
+        $nested = fn (int $depth): string => '{"name":"j","d":'.str_repeat('[', $depth - 1).str_repeat(']', $depth - 1).'}';
+        $bodies = [
+            '{"name":"'.chr(0xFF).'"}',
+            '{"name":"'.chr(92).'ud800"}',
+            '{"name":"j","name":"k"}',
+            $nested(65),
+            $nested(513),
+            '{"name":"j","a":['.implode(',', array_fill(0, 1000, '0')).']}',
+        ];
+        $requests = [];
+        foreach (['/route-methods/kites', '/route-methods/skiffs?name=q'] as $path) {
+            foreach ($bodies as $body) {
+                $requests[] = ['POST', $path, 'application/json', $body];
+            }
+            $requests[] = ['POST', $path.(str_contains($path, '?') ? '' : '?').str_repeat('&', 1000)];
+        }
+
+        return $requests;
+    }
 
     protected function setUp(): void
     {
@@ -280,14 +340,14 @@ class RouteMethodsTest extends TestCase
             }
         }
         $cases = [];
-        foreach (self::REQUESTS as $request) {
+        foreach ([...self::REQUESTS, ...self::parserRequests()] as $request) {
             $cases[] = $this->answer(...$request);
         }
 
         if (getenv('COGNATE_ROUTE_METHODS_WRITE') === '1') {
             $table = [
                 'format' => self::FORMAT,
-                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. The kinds, pages, shelves, trails, docks, lanes and badges routes check optional parameters left out: the handler gets the route\'s default (defaults()), or else no value for that parameter, and then the PHP parameter\'s own default. The charts and seas routes share one action, and only seas has a route default. The tallies, pages, buoys, sums, stricts and rafts routes check what an int handler parameter gets from the text of the path: tallies with a literal route of another method on tallies/new, pages (int $page = 1) and buoys (?int) on an optional parameter, sums a closure, stricts a controller in a file with declare(strict_types=1), and rafts a handler that validates its input (the query) in its first statement, so the coercion at the call comes before validate()\'s 422; that is PHP\'s own coercion, so `produced` names the PHP version that wrote the table, and the table is checked on PHP 8.3 and 8.4. `routes` are registered in this order (the kites routes by Route::resource), with their where() constraints and defaults; each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent), except the routes of RouteMethodsDefaultsController, RouteMethodsStrictController, RouteMethodsRaftController and RouteMethodsSkiffController and the sums closure, which answer with the values their handlers get. The skiffs routes validate a request body: the app gets the input PHP\'s SAPI and Symfony\'s Request::createFromGlobals() make of it (a POST\'s form or multipart body, its files as uploads; a PUT\'s form body, read when its Content-Type starts with application/x-www-form-urlencoded; no other body), and Laravel reads a JSON body itself on any method (isJson()), as the rafts case with a JSON body shows. Each case is a request with Accept: application/json (a case with `request` also sends that Content-Type and body; a multipart body\'s lines end in CRLF) and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
+                'about' => 'Which route Laravel answers a request with where routes on more and less specific paths take different methods or have where() constraints: RouteCollection::match takes the routes of the request\'s method first, then the first of them, in registration order, whose regex matches, so a request a more specific route doesn\'t take (another method, or a failing constraint) goes on to a less specific route that does; only when none of the method\'s routes matches does checkForAlternateVerbs list the methods of the routes matching the path (405, or an OPTIONS request\'s 200 with Allow joined by \',\') or find none (404). The tags, notes and pins routes check how a constraint is compiled: \\d under the u modifier against a non-ASCII digit, .* under the s modifier against a newline, and a global Route::pattern() (a where() on every route registered after it). The anchors and plies routes check what Route::sanitizeRequirement leaves of a constraint: it strips one leading ^ (or \\A) and one trailing $ (or \\z), and an anchor left reads the whole path in the compiled regex, not the parameter. The kinds, pages, shelves, trails, docks, lanes and badges routes check optional parameters left out: the handler gets the route\'s default (defaults()), or else no value for that parameter, and then the PHP parameter\'s own default. The charts and seas routes share one action, and only seas has a route default. The tallies, pages, buoys, sums, stricts and rafts routes check what an int handler parameter gets from the text of the path: tallies with a literal route of another method on tallies/new, pages (int $page = 1) and buoys (?int) on an optional parameter, sums a closure, stricts a controller in a file with declare(strict_types=1), and rafts a handler that validates its input (the query) in its first statement, so the coercion at the call comes before validate()\'s 422; that is PHP\'s own coercion, so `produced` names the PHP version that wrote the table, and the table is checked on PHP 8.3 and 8.4. `routes` are registered in this order (the kites routes by Route::resource), with their where() constraints and defaults; each route answers with "route", its ID (its methods joined by |, a space, its URI) and each of its parameters as " name=value" (empty when absent), except the routes of RouteMethodsDefaultsController, RouteMethodsStrictController, RouteMethodsRaftController and RouteMethodsSkiffController and the sums closure, which answer with the values their handlers get. The skiffs routes validate a request body: the app gets the input PHP\'s SAPI and Symfony\'s Request::createFromGlobals() make of it (a POST\'s form or multipart body, its files as uploads; a PUT\'s form body, read when its Content-Type starts with application/x-www-form-urlencoded; no other body), and Laravel reads a JSON body itself on any method (isJson()), as the rafts case with a JSON body shows. Each case is a request with Accept: application/json (a case with `request` also sends that Content-Type and body; a multipart body\'s lines end in CRLF; a body that isn\'t UTF-8 text is base64 there, with body_encoding base64, the only encoding a reader takes) and the answer: status, Allow (null: none), Content-Type, Cache-Control, the route that answered (its ID; null: none) and the body (an error as JSON, with APP_DEBUG off). Written and checked by examples/medialibrary/php/tests/Feature/RouteMethodsTest.php; the Rust and Go apps generated from crates/cognate-gen/tests/fixtures/routes-app carry the same table.',
                 'produced' => ['laravel'.$major => app()->version(), 'php' => PHP_VERSION],
                 'routes' => $routes,
                 'cases' => $cases,
@@ -299,6 +359,10 @@ class RouteMethodsTest extends TestCase
         $table = json_decode((string) file_get_contents(self::TABLE), true);
         $this->assertSame(self::FORMAT, $table['format']);
         $this->assertSame(json_decode(json_encode($routes), true), $table['routes']);
+        foreach ($table['cases'] as $case) {
+            // base64 is the only body encoding: any other is refused, never sent as text.
+            $this->assertContains($case['request']['body_encoding'] ?? null, [null, 'base64'], $case['method'].' '.$case['path']);
+        }
         $this->assertSame($table['cases'], $cases);
     }
 
@@ -396,7 +460,10 @@ class RouteMethodsTest extends TestCase
 
         $case = ['method' => $method, 'path' => $path];
         if ($contentType !== null) {
-            $case['request'] = ['content_type' => $contentType, 'body' => $sent];
+            // A body that isn't UTF-8 text can't be a JSON string: base64, with its encoding.
+            $case['request'] = preg_match('//u', (string) $sent) === 1
+                ? ['content_type' => $contentType, 'body' => $sent]
+                : ['content_type' => $contentType, 'body' => base64_encode((string) $sent), 'body_encoding' => 'base64'];
         }
 
         return $case + [
