@@ -1976,6 +1976,28 @@
                     "web"
                 ],
                 "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "chronlets/{chronlet}/wstamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletReadController@wstamp",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "chronlets/{chronlet}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletReadController@show",
+                "middleware": [
+                    "web"
+                ],
+                "path": null
             }
         ],
         "models": [

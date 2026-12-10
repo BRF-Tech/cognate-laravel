@@ -219,3 +219,5 @@ Route::get('/logicsets/{logicset}', [\App\Http\Controllers\StampsetController::c
 Route::post('/timelets/day', [\App\Http\Controllers\TimeletController::class, 'storeDay']);
 Route::get('/timelets/{timelet}/day', [\App\Http\Controllers\TimeletController::class, 'day']);
 Route::get('/timelet-day-since', [\App\Http\Controllers\TimeletController::class, 'daySince']);
+Route::get('/chronlets/{chronlet}/wstamp', [\App\Http\Controllers\ChronletReadController::class, 'wstamp']);
+Route::get('/chronlets/{chronlet}', [\App\Http\Controllers\ChronletReadController::class, 'show']);

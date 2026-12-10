@@ -670,6 +670,2166 @@
         }
       ],
       "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "gauges",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.gauges_id_seq'::regclass)"
+        },
+        {
+          "name": "pitch",
+          "type": "double precision",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "tally",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "caption",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "armed",
+          "type": "boolean",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "logged_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "logged_on",
+          "type": "date",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "ballast",
+          "type": "numeric(8,2)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "gauges_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "meters",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.meters_id_seq'::regclass)"
+        },
+        {
+          "name": "reading",
+          "type": "numeric(8,2)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "ballast",
+          "type": "numeric(8,3)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "latched",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "stamp",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "remarks",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "mode",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "opts",
+          "type": "jsonb",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "seen",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "caption",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "meters_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "plumbs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('public.plumbs_id_seq'::regclass)"
+        },
+        {
+          "name": "depth",
+          "type": "numeric(8,2)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "plumbs_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "spindles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.spindles_id_seq'::regclass)"
+        },
+        {
+          "name": "fiber",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "spindles_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "ledgers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.ledgers_id_seq'::regclass)"
+        },
+        {
+          "name": "title",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ledgers_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "shelves",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.shelves_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "shelves_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "crates",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.crates_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "archived_at",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "crates_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "bins",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.bins_id_seq'::regclass)"
+        },
+        {
+          "name": "weight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "bins_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "coffers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.coffers_id_seq'::regclass)"
+        },
+        {
+          "name": "cipher",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "bundle",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "pass",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "ledger",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "coffers_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "pennants",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('public.pennants_id_seq'::regclass)"
+        },
+        {
+          "name": "tone",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "pennants_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "veils",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.veils_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "pin",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "veils_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "masks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.masks_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "masks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "shrouds",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.shrouds_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "rack_id",
+          "type": "bigint",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "shrouds_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "cowls",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.cowls_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "cowls_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "hoods",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.hoods_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "hoods_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "racks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.racks_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "racks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "wimples",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.wimples_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "wimples_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "snoods",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.snoods_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "snoods_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "ferrules",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('public.ferrules_id_seq'::regclass)"
+        },
+        {
+          "name": "flag",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "seen_at",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "due_on",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "tags",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "bag",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "crowd",
+          "type": "text",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "level",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "meta",
+          "type": "jsonb",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "motto",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "site",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "opened_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "price",
+          "type": "numeric(8,2)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "rate",
+          "type": "numeric(10,4)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "serial",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "stamp",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ferrules_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "quills",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.quills_id_seq'::regclass)"
+        },
+        {
+          "name": "handle",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "quills_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "ingots",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.ingots_id_seq'::regclass)"
+        },
+        {
+          "name": "title",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ingots_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "visors",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.visors_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "visors_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "cloaks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.cloaks_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "cloaks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "beacons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.beacons_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "beacons_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "drapes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.drapes_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "drapes_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "prisms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.prisms_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "prisms_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "vanes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.vanes_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "vanes_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "mantles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.mantles_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "mantles_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "sashes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.sashes_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "sashes_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "tabards",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.tabards_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "tabards_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "gorgets",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.gorgets_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "gorgets_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "pennons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.pennons_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "pennons_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "gambesons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.gambesons_id_seq'::regclass)"
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "password",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "remember_token",
+          "type": "character varying(100)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "gambesons_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "jupons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.jupons_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "jupons_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "surcoats",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.surcoats_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "surcoats_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "brigandines",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.brigandines_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "brigandines_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "hauberks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.hauberks_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "level",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "hauberks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "camails",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.camails_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "camails_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "aventails",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.aventails_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "aventails_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "coifs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.coifs_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "coifs_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "swords",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.swords_id_seq'::regclass)"
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "swords_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "scabbards",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.scabbards_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "sword_id",
+          "type": "bigint",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "scabbards_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "tassels",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.tassels_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "tasselable_type",
+          "type": "character varying(255)",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "tasselable_id",
+          "type": "bigint",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "tassels_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "bracers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.bracers_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "weight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "bracers_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "vambraces",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.vambraces_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "weight",
+          "type": "integer",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "vambraces_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "besagews",
+      "columns": [
+        {
+          "name": "code",
+          "type": "character varying(32)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "code"
+      ],
+      "indexes": [
+        {
+          "name": "besagews_pkey",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "couters",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.couters_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "level",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": false,
+          "default": "0"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "couters_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "pauldrons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.pauldrons_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "pauldrons_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "cuisses",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.cuisses_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "cuisses_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "poleyns",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.poleyns_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "poleyns_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "tassets",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.tassets_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "tassets_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "tenant_sample",
+      "name": "bevors",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('tenant_sample.bevors_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "rating",
+          "type": "numeric(10,4)",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "bevors_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
     }
   ],
   "views": []
