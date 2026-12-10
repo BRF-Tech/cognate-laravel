@@ -4,9 +4,23 @@
 //! The app's models, one file each.
 
 mod account;
+mod corbel;
+mod finial;
 mod ledger_note;
+mod lintel;
+mod ormolu;
 mod payment;
+mod plinth;
+mod quillon;
+mod tessel;
 
 pub use account::Account;
+pub use corbel::Corbel;
+pub use finial::Finial;
 pub use ledger_note::LedgerNote;
+pub use lintel::Lintel;
+pub use ormolu::Ormolu;
 pub use payment::Payment;
+pub use plinth::Plinth;
+pub use quillon::Quillon;
+pub use tessel::Tessel;

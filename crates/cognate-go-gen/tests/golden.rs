@@ -2065,3 +2065,199 @@ fn a_model_with_a_left_out_column_is_never_serialized_without_it_on_go() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// A row of `GLAZE_PATHS`: (method, `exact` or `501`, the words its report gives).
+type GlazePath = (&'static str, &'static str, &'static [&'static str]);
+
+/// events-app's `GlazeController`: models whose JSON PHP builds beyond the values of their
+/// columns. `Quillon` has an accessor on `motto` and an `Attribute` mutator on `crest`, so the
+/// model leaves both columns out: its JSON, a read of `motto` and a write of `crest` answer 501,
+/// and a read of `gloss` (no accessor) is translated. `Tessel` appends `gleam`, `Ormolu` has its
+/// own `serializeDate()` and `Corbel` its own `toArray()`; `Finial`'s accessor and `$appends` are
+/// only in its source (model:show gave it no attributes); `Lintel`'s `booted()` hides a column on
+/// every model a query gives. `Plinth`'s accessor isn't appended, so its JSON is translated, and
+/// each call that changes at run time what a model shows answers 501 naming the call. None of it
+/// depends on the Laravel major.
+const GLAZE_PATHS: &[GlazePath] = &[
+    (
+        "quillon",
+        "501",
+        &[
+            "`quillons.motto`",
+            "`quillons.crest`",
+            "accessor or mutator",
+        ],
+    ),
+    ("quillonMotto", "501", &["motto"]),
+    ("quillonCrest", "501", &["crest"]),
+    ("quillonGloss", "exact", &[]),
+    ("tessel", "501", &["`Tessel::gleam`", "$appends"]),
+    ("ormolu", "501", &["`Ormolu::serializeDate()`"]),
+    ("corbel", "501", &["`Corbel::toArray()`"]),
+    ("finial", "501", &["`Finial::gleam`", "`finials.gloss`"]),
+    ("finialGloss", "501", &["gloss"]),
+    ("lintel", "501", &["`Lintel`", "makeHidden"]),
+    ("plinth", "exact", &[]),
+    ("plinthHidden", "501", &["makeHidden"]),
+    ("plinthVisible", "501", &["makeVisible"]),
+    ("plinthSetHidden", "501", &["setHidden"]),
+    ("plinthSetVisible", "501", &["setVisible"]),
+    ("plinthAppend", "501", &["append"]),
+    ("plinthsHidden", "501", &["makeHidden"]),
+];
+
+/// A row of `ACCESSOR_MODELS`: (model, the construct and a word of each gap its unit gives).
+type AccessorModel = (&'static str, &'static [(&'static str, &'static str)]);
+
+/// events-app's models (`GLAZE_PATHS`) and the gaps of their model units: a column a PHP accessor
+/// or mutator computes is left out, an appended attribute is named as one, and an accessor that
+/// isn't appended (`Plinth`'s `shimmer`, model:show's `appended: false`) isn't called appended.
+/// `Finial`'s come from its source. A model's own `serializeDate()`, `toArray()` or `booted()`
+/// leaves its unit alone: its JSON answers 501 where a handler builds it.
+const ACCESSOR_MODELS: &[AccessorModel] = &[
+    (
+        "Quillon",
+        &[
+            ("column with a PHP accessor or mutator", "`quillons.motto`"),
+            ("column with a PHP accessor or mutator", "`quillons.crest`"),
+        ],
+    ),
+    (
+        "Tessel",
+        &[("appended attribute (accessor in $appends)", "`gleam`")],
+    ),
+    (
+        "Finial",
+        &[
+            ("column with a PHP accessor or mutator", "`finials.gloss`"),
+            ("appended attribute (accessor in $appends)", "`gleam`"),
+        ],
+    ),
+    ("Plinth", &[("attribute accessor/mutator", "`shimmer`")]),
+    ("Ormolu", &[]),
+    ("Corbel", &[]),
+    ("Lintel", &[]),
+];
+
+/// Each row's handler unit against what it should be: `exact` (generated, no gap) or `501` (gaps
+/// whose constructs and evidence give every word); the rows that aren't.
+fn handler_rows(report: &serde_json::Value, controller: &str, rows: &[GlazePath]) -> Vec<String> {
+    let units = report["units"].as_array().unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(method, want, words) in rows {
+        let id = format!("handler:App\\Http\\Controllers\\{controller}@{method}");
+        let Some(unit) = units.iter().find(|u| u["id"] == id.as_str()) else {
+            bad.push(format!("{method}: no unit"));
+            continue;
+        };
+        let gaps: Vec<&serde_json::Value> = unit["gaps"].as_array().into_iter().flatten().collect();
+        let text = gaps
+            .iter()
+            .map(|g| format!("{} {}", g["construct"], g["evidence"]))
+            .collect::<Vec<_>>()
+            .join("\n");
+        match want {
+            "exact" if !gaps.is_empty() || unit["status"] != "generated" => {
+                bad.push(format!("{method}: {} {text}", unit["status"]))
+            }
+            "501" if gaps.is_empty() => bad.push(format!("{method}: translated")),
+            "501" => {
+                for w in words {
+                    if !text.contains(w) {
+                        bad.push(format!("{method}: no {w:?} in {text}"));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    bad
+}
+
+/// Each model's unit against its `ACCESSOR_MODELS` row: exactly those gaps; the rows that aren't.
+fn accessor_models(report: &serde_json::Value) -> Vec<String> {
+    let units = report["units"].as_array().unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(model, want) in ACCESSOR_MODELS {
+        let id = format!("model:App\\Models\\{model}");
+        let Some(unit) = units.iter().find(|u| u["id"] == id.as_str()) else {
+            bad.push(format!("{model}: no unit"));
+            continue;
+        };
+        let gaps: Vec<(&str, &str)> = unit["gaps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|g| {
+                (
+                    g["construct"].as_str().unwrap_or(""),
+                    g["evidence"].as_str().unwrap_or(""),
+                )
+            })
+            .collect();
+        if gaps.len() != want.len() {
+            bad.push(format!("{model}: {} gaps {gaps:?}", gaps.len()));
+        }
+        for &(construct, word) in want {
+            if !gaps
+                .iter()
+                .any(|&(c, e)| c == construct && e.contains(word))
+            {
+                bad.push(format!(
+                    "{model}: no {construct:?} naming {word} in {gaps:?}"
+                ));
+            }
+        }
+    }
+    bad
+}
+
+/// The Go target, from the same lowering: PHP's JSON of a model can hold more than its columns'
+/// values (an accessor's or a mutator's value, an appended attribute, the model's own serializer,
+/// a call that hides or shows a column at run time). Each answers 501 naming it (`GLAZE_PATHS`),
+/// and the rest is translated.
+#[test]
+fn a_model_s_json_php_builds_beyond_its_columns_answers_501_on_go() {
+    let out = outputs("events-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = handler_rows(&report, "GlazeController", GLAZE_PATHS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The model units name each accessor by what PHP does with it (`ACCESSOR_MODELS`), and the Go
+/// models have no field for a column an accessor or a mutator computes.
+#[test]
+fn a_model_names_its_accessors_by_what_php_does_with_them_on_go() {
+    let out = outputs("events-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = accessor_models(&report);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let quillon = &out["models/quillon.go"];
+    assert!(
+        !quillon.contains("motto") && !quillon.contains("crest"),
+        "{quillon}"
+    );
+    assert!(quillon.contains(r#"`db:"gloss"`"#), "{quillon}");
+    let finial = &out["models/finial.go"];
+    assert!(!finial.contains("gloss"), "{finial}");
+}
+
+/// bridge-app's `OrderController@conceal` on Go: `makeHiddenIf()` is Eloquent's, not the
+/// package's, so it isn't a bridge call to the package; it answers 501 naming the call.
+#[test]
+fn an_eloquent_call_on_a_model_with_a_package_trait_isn_t_a_package_call_on_go() {
+    let out = outputs("bridge-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    let gaps = unit_gaps(
+        units,
+        "handler:App\\Http\\Controllers\\OrderController@conceal",
+    );
+    assert!(
+        gaps.iter().any(|g| g["construct"]
+            .as_str()
+            .is_some_and(|c| c.contains("makeHiddenIf"))),
+        "{gaps:?}"
+    );
+    assert!(gaps.iter().all(|g| g["bridge"].is_null()), "{gaps:?}");
+}

@@ -14,6 +14,40 @@ use crate::http::{handlers, middleware};
 pub fn routes(route: &mut Router) {
     // POST api/accounts/{account}/payments
     route.post("/accounts/{account}/payments", handlers::payment_controller::pay);
+    // GET|HEAD api/corbels/{id}
+    route.get("/corbels/{id}", handlers::glaze_controller::corbel);
+    // GET|HEAD api/finials/{id}
+    route.get("/finials/{id}", handlers::glaze_controller::finial);
+    // GET|HEAD api/finials/{id}/gloss
+    route.get("/finials/{id}/gloss", handlers::glaze_controller::finial_gloss);
+    // GET|HEAD api/lintels/{id}
+    route.get("/lintels/{id}", handlers::glaze_controller::lintel);
+    // GET|HEAD api/ormolus/{id}
+    route.get("/ormolus/{id}", handlers::glaze_controller::ormolu);
+    // GET|HEAD api/plinths
+    route.get("/plinths", handlers::glaze_controller::plinths_hidden);
+    // GET|HEAD api/plinths/{id}
+    route.get("/plinths/{id}", handlers::glaze_controller::plinth);
+    // GET|HEAD api/plinths/{id}/append
+    route.get("/plinths/{id}/append", handlers::glaze_controller::plinth_append);
+    // GET|HEAD api/plinths/{id}/hidden
+    route.get("/plinths/{id}/hidden", handlers::glaze_controller::plinth_hidden);
+    // GET|HEAD api/plinths/{id}/set-hidden
+    route.get("/plinths/{id}/set-hidden", handlers::glaze_controller::plinth_set_hidden);
+    // GET|HEAD api/plinths/{id}/set-visible
+    route.get("/plinths/{id}/set-visible", handlers::glaze_controller::plinth_set_visible);
+    // GET|HEAD api/plinths/{id}/visible
+    route.get("/plinths/{id}/visible", handlers::glaze_controller::plinth_visible);
+    // GET|HEAD api/quillons/{id}
+    route.get("/quillons/{id}", handlers::glaze_controller::quillon);
+    // GET|HEAD api/quillons/{id}/crest
+    route.get("/quillons/{id}/crest", handlers::glaze_controller::quillon_crest);
+    // GET|HEAD api/quillons/{id}/gloss
+    route.get("/quillons/{id}/gloss", handlers::glaze_controller::quillon_gloss);
+    // GET|HEAD api/quillons/{id}/motto
+    route.get("/quillons/{id}/motto", handlers::glaze_controller::quillon_motto);
     // GET|HEAD api/rates
     route.get("/rates", handlers::payment_controller::rates);
+    // GET|HEAD api/tessels/{id}
+    route.get("/tessels/{id}", handlers::glaze_controller::tessel);
 }

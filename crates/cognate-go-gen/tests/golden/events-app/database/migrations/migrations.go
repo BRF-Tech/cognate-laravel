@@ -20,8 +20,15 @@ var All = []db.Migration{
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"accounts\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"balance\" integer not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"corbels\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null)",
+		"create table \"finials\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null)",
 		"create table \"ledger_notes\" (\"id\" integer primary key autoincrement not null, \"payment_id\" integer not null, \"text\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"lintels\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null)",
+		"create table \"ormolus\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"payments\" (\"id\" integer primary key autoincrement not null, \"account_id\" integer not null, \"amount\" integer not null, \"created_at\" datetime, \"updated_at\" datetime, foreign key (\"account_id\") references \"accounts\" (\"id\") on delete cascade on update no action)",
+		"create table \"plinths\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null)",
+		"create table \"quillons\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null, \"motto\" varchar, \"crest\" varchar not null)",
+		"create table \"tessels\" (\"id\" integer primary key autoincrement not null, \"gloss\" varchar not null)",
 	} {
 		if _, err := db.Exec(ctx, statement); err != nil {
 			return err

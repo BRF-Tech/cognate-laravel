@@ -8,5 +8,22 @@ import "app/php"
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
 	{Methods: []string{"POST"}, URI: "/api/accounts/{account}/payments", Domain: "", PHP: "POST api/accounts/{account}/payments"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/corbels/{id}", Domain: "", PHP: "GET|HEAD api/corbels/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/finials/{id}", Domain: "", PHP: "GET|HEAD api/finials/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/finials/{id}/gloss", Domain: "", PHP: "GET|HEAD api/finials/{id}/gloss"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/lintels/{id}", Domain: "", PHP: "GET|HEAD api/lintels/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/ormolus/{id}", Domain: "", PHP: "GET|HEAD api/ormolus/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths", Domain: "", PHP: "GET|HEAD api/plinths"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths/{id}", Domain: "", PHP: "GET|HEAD api/plinths/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths/{id}/append", Domain: "", PHP: "GET|HEAD api/plinths/{id}/append"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths/{id}/hidden", Domain: "", PHP: "GET|HEAD api/plinths/{id}/hidden"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths/{id}/set-hidden", Domain: "", PHP: "GET|HEAD api/plinths/{id}/set-hidden"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths/{id}/set-visible", Domain: "", PHP: "GET|HEAD api/plinths/{id}/set-visible"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/plinths/{id}/visible", Domain: "", PHP: "GET|HEAD api/plinths/{id}/visible"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/quillons/{id}", Domain: "", PHP: "GET|HEAD api/quillons/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/quillons/{id}/crest", Domain: "", PHP: "GET|HEAD api/quillons/{id}/crest"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/quillons/{id}/gloss", Domain: "", PHP: "GET|HEAD api/quillons/{id}/gloss"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/quillons/{id}/motto", Domain: "", PHP: "GET|HEAD api/quillons/{id}/motto"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/rates", Domain: "", PHP: "GET|HEAD api/rates"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/tessels/{id}", Domain: "", PHP: "GET|HEAD api/tessels/{id}"},
 }

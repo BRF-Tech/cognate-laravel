@@ -31,7 +31,7 @@ pub async fn pay(Params(account_key): Params<i64>, Valid(data): Valid<PaymentPay
     {
         Ok(cognate_value) => cognate_value,
         Err(cognate_error_21) => {
-            let cognate_caught = crate::errors::Exception::caught(&cognate_error_21, &[("Account", "App\\Models\\Account"), ("LedgerNote", "App\\Models\\LedgerNote"), ("Payment", "App\\Models\\Payment")]);
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_21, &[("Account", "App\\Models\\Account"), ("Corbel", "App\\Models\\Corbel"), ("Finial", "App\\Models\\Finial"), ("LedgerNote", "App\\Models\\LedgerNote"), ("Lintel", "App\\Models\\Lintel"), ("Ormolu", "App\\Models\\Ormolu"), ("Payment", "App\\Models\\Payment"), ("Plinth", "App\\Models\\Plinth"), ("Quillon", "App\\Models\\Quillon"), ("Tessel", "App\\Models\\Tessel")]);
             if !crate::errors::Exception::raised_as_php(&cognate_error_21, &cognate_caught) {
                 return Err(crate::errors::Exception::not_raised_as_php());
             }

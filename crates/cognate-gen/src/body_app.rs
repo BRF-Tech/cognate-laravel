@@ -6699,16 +6699,91 @@ impl T<'_, '_> {
             shown.extend(cur);
         }
         let mut columns: Vec<String> = Vec::new();
+        let mut extras: Vec<(&'static str, String)> = Vec::new();
         for m in &shown {
             for c in self.left_out_serialized(m) {
                 if !columns.contains(&c) {
                     columns.push(c);
                 }
             }
+            for e in self.json_extras(m) {
+                if !extras.contains(&e) {
+                    extras.push(e);
+                }
+            }
         }
         if !columns.is_empty() {
             self.json_left_out.borrow_mut().push(columns.join(", "));
         }
+        self.json_extras.borrow_mut().extend(extras);
+    }
+
+    /// What PHP's JSON of model `name` shows beyond the values its columns hold, which the
+    /// generated model can't give, as (gap construct, evidence): the attributes it appends
+    /// (`$appends`, [`crate::models::appended`]), a serialization method its own source
+    /// declares (`serializeDate()`, `toArray()`, ...), and a call in its own source that
+    /// changes what it shows (`makeHidden()`, `append()`, ... on any object: a hook such as
+    /// `booted()` runs it on the models a query gives). Its own source is the app's classes in
+    /// [`crate::models::source_chain`]; a class outside the app's source isn't read.
+    pub(super) fn json_extras(&self, name: &str) -> Vec<(&'static str, String)> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        let Some(m) = app.model(name) else {
+            return Vec::new();
+        };
+        let facts = app.facts;
+        let mut out = Vec::new();
+        if let Some(php) = facts.models.iter().find(|p| p.class == m.class) {
+            for a in crate::models::appended(facts, php) {
+                out.push((
+                    JSON_APPENDED,
+                    format!(
+                        "`{}::{a}` (`$appends`): PHP's JSON shows what its accessor computes",
+                        m.name
+                    ),
+                ));
+            }
+        }
+        for (rel, class, file) in crate::models::source_chain(facts, &m.class) {
+            let Some(k) = file.class(&class) else {
+                continue;
+            };
+            for method in &k.methods {
+                if let Some(own) = JSON_SERIALIZERS
+                    .iter()
+                    .find(|s| method.name.eq_ignore_ascii_case(s))
+                {
+                    out.push((
+                        JSON_OWN_SERIALIZER,
+                        format!(
+                            "`{}::{own}()` ({rel}:{}): PHP's JSON of the model goes through it",
+                            names::basename(&class),
+                            method.line
+                        ),
+                    ));
+                }
+            }
+            let Ok(text) = std::fs::read_to_string(facts.app_dir.join(&rel)) else {
+                out.push((
+                    JSON_CHANGED,
+                    format!(
+                        "`{}`: `{rel}` isn't readable, so what it calls isn't known",
+                        m.name
+                    ),
+                ));
+                continue;
+            };
+            let (any, mine) = visibility_calls(&text, false);
+            let first = match (any, mine) {
+                (Some(a), Some(b)) => Some(if a.0 <= b.0 { a } else { b }),
+                (a, b) => a.or(b),
+            };
+            if let Some((line, what)) = first {
+                out.push((JSON_CHANGED, format!("`{}`: {what} ({rel}:{line})", m.name)));
+            }
+        }
+        out
     }
 
     /// The columns of model `name`'s table the model leaves out (`ir::Model::left_out`) that
@@ -6783,7 +6858,7 @@ impl T<'_, '_> {
                     "`{rel}` isn't readable, so what it calls isn't known"
                 ));
             };
-            let (any, mine) = visibility_calls(&text);
+            let (any, mine) = visibility_calls(&text, true);
             let hit = match (any, mine) {
                 (Some(a), _) => Some(a),
                 (None, Some(o)) if own.contains(&rel) => Some(o),
@@ -7793,16 +7868,39 @@ fn m_line(t: &T<'_, '_>) -> u32 {
 /// A place in a PHP file: (line, what is there).
 type Place = Option<(usize, String)>;
 
+/// The gap of a JSON of a model with an attribute PHP appends to it (`$appends`).
+const JSON_APPENDED: &str = "JSON of a model with an appended attribute";
+/// The gap of a JSON of a model whose own source declares a serialization method.
+const JSON_OWN_SERIALIZER: &str = "JSON of a model its own code serializes";
+/// The gap of a JSON of a model whose own source changes what its JSON shows.
+const JSON_CHANGED: &str = "JSON of a model whose own code changes what it shows";
+
+/// Eloquent's methods that build a model's JSON: a model that declares one serializes itself.
+const JSON_SERIALIZERS: &[&str] = &[
+    "serializeDate",
+    "toArray",
+    "toJson",
+    "jsonSerialize",
+    "attributesToArray",
+    "relationsToArray",
+    "getArrayableAttributes",
+    "getArrayableAppends",
+    "getArrayableRelations",
+    "getArrayableItems",
+    "getHidden",
+    "getVisible",
+];
+
 /// The first places in PHP source `text` that may change what a model's JSON shows at run
 /// time, as (line, what): `.0` on any model, `.1` on the object itself only (`$this->..`,
 /// `static::..`, which a model's own class, a parent or a trait calls on its own instances).
 /// That is a call of Eloquent's `makeVisible()`, `makeHidden()`, `setVisible()`, `setHidden()`,
 /// `mergeVisible()`, `mergeHidden()`, `append()`, `setAppends()`, `mergeAppends()` (their `..If`
 /// forms too, and a callable naming one), or a call whose method the source doesn't name
-/// (`->$name()`, `->{..}`, `$class::$name()`, `call_user_func()`). The text is read as it is,
-/// comments and strings included: a mention counts, which only ever keeps a column out of the
-/// exemption.
-fn visibility_calls(text: &str) -> (Place, Place) {
+/// (`->$name()`, `->{..}`, `$class::$name()`, `call_user_func()`), the last kind only with
+/// `unnamed`. The text is read as it is, comments and strings included: a mention counts, which
+/// only ever makes a JSON fail closed.
+fn visibility_calls(text: &str, unnamed: bool) -> (Place, Place) {
     const NAMES: &str = "makeVisible|makeVisibleIf|makeHidden|makeHiddenIf|setVisible|setHidden|mergeVisible|mergeHidden|append|setAppends|mergeAppends";
     let line = |at: usize| text[..at].matches('\n').count() + 1;
     let earlier = |p: &mut Place, at: usize, what: String| {
@@ -7847,7 +7945,7 @@ fn visibility_calls(text: &str) -> (Place, Place) {
             "a call whose method the source doesn't name,",
         ),
     ];
-    for (p, kind) in others {
+    for (p, kind) in others.into_iter().take(if unnamed { 2 } else { 1 }) {
         if let Ok(re) = regex::Regex::new(p)
             && let Some(m) = re.find(text)
         {

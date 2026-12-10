@@ -25,6 +25,48 @@
         "file": "app/Models/Payment.php",
         "line": 7,
         "abstract": false
+      },
+      {
+        "class": "App\\Models\\Corbel",
+        "file": "app/Models/Corbel.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Finial",
+        "file": "app/Models/Finial.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Lintel",
+        "file": "app/Models/Lintel.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Ormolu",
+        "file": "app/Models/Ormolu.php",
+        "line": 9,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Plinth",
+        "file": "app/Models/Plinth.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Quillon",
+        "file": "app/Models/Quillon.php",
+        "line": 9,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Tessel",
+        "file": "app/Models/Tessel.php",
+        "line": 8,
+        "abstract": false
       }
     ]
   },
@@ -53,6 +95,210 @@
         ],
         "path": "app/Http/Controllers/PaymentController.php:30",
         "order": 1
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/quillons/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@quillon",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:21",
+        "order": 2
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/quillons/{id}/motto",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@quillonMotto",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:27",
+        "order": 3
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/quillons/{id}/crest",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@quillonCrest",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:33",
+        "order": 4
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/quillons/{id}/gloss",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@quillonGloss",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:43",
+        "order": 5
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/tessels/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@tessel",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:49",
+        "order": 6
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/ormolus/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@ormolu",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:55",
+        "order": 7
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/corbels/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@corbel",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:61",
+        "order": 8
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/finials/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@finial",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:67",
+        "order": 9
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/finials/{id}/gloss",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@finialGloss",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:72",
+        "order": 10
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/lintels/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@lintel",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:78",
+        "order": 11
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinth",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:84",
+        "order": 12
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths/{id}/hidden",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinthHidden",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:89",
+        "order": 13
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths/{id}/visible",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinthVisible",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:97",
+        "order": 14
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths/{id}/set-hidden",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinthSetHidden",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:102",
+        "order": 15
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths/{id}/set-visible",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinthSetVisible",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:110",
+        "order": 16
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths/{id}/append",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinthAppend",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:115",
+        "order": 17
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/plinths",
+        "name": null,
+        "action": "App\\Http\\Controllers\\GlazeController@plinthsHidden",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/GlazeController.php:120",
+        "order": 18
       }
     ],
     "models": [
@@ -264,6 +510,298 @@
               "hidden": false,
               "appended": null,
               "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Quillon",
+        "raw": {
+          "class": "App\\Models\\Quillon",
+          "database": "sqlite",
+          "table": "quillons",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "gloss",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "motto",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "accessor"
+            },
+            {
+              "name": "crest",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "attribute"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Tessel",
+        "raw": {
+          "class": "App\\Models\\Tessel",
+          "database": "sqlite",
+          "table": "tessels",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "gloss",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "gleam",
+              "type": null,
+              "increments": false,
+              "nullable": null,
+              "default": null,
+              "unique": null,
+              "fillable": true,
+              "hidden": false,
+              "appended": true,
+              "cast": "accessor"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Ormolu",
+        "raw": {
+          "class": "App\\Models\\Ormolu",
+          "database": "sqlite",
+          "table": "ormolus",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "gloss",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Corbel",
+        "raw": {
+          "class": "App\\Models\\Corbel",
+          "database": "sqlite",
+          "table": "corbels",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "gloss",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Finial",
+        "raw": {
+          "class": "App\\Models\\Finial",
+          "database": "sqlite",
+          "table": "finials",
+          "attributes": [],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Lintel",
+        "raw": {
+          "class": "App\\Models\\Lintel",
+          "database": "sqlite",
+          "table": "lintels",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "gloss",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": []
+        }
+      },
+      {
+        "class": "App\\Models\\Plinth",
+        "raw": {
+          "class": "App\\Models\\Plinth",
+          "database": "sqlite",
+          "table": "plinths",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "gloss",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "shimmer",
+              "type": null,
+              "increments": false,
+              "nullable": null,
+              "default": null,
+              "unique": null,
+              "fillable": true,
+              "hidden": false,
+              "appended": false,
+              "cast": "accessor"
             }
           ],
           "relations": []

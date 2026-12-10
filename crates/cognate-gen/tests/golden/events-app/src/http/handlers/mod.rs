@@ -3,6 +3,7 @@
 
 //! Handlers, one module per PHP controller (closures in `closures`).
 
+pub mod glaze_controller;
 pub mod payment_controller;
 
 /// The characters PHP's `trim()` strips.

@@ -11,5 +11,6 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/orders/{order}", Domain: "", PHP: "GET|HEAD orders/{order}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/staff", Domain: "", PHP: "GET|HEAD staff"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/staff/leave", Domain: "", PHP: "GET|HEAD staff/leave"},
+	{Methods: []string{"POST"}, URI: "/api/orders/{order}/conceal", Domain: "", PHP: "POST api/orders/{order}/conceal"},
 	{Methods: []string{"POST"}, URI: "/api/orders/{order}/label", Domain: "", PHP: "POST api/orders/{order}/label"},
 }

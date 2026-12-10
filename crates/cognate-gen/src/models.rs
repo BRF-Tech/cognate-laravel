@@ -170,6 +170,39 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         for column in &p.table.columns {
             let attr = attrs.get(column.name.as_str()).copied();
             let cast = attr.and_then(|a| a.cast.clone());
+            // A column with a PHP accessor or mutator (model:show's cast `accessor` or
+            // `attribute`; for a column model:show didn't report, one the model's own source
+            // declares): PHP reads or writes its value through code that isn't translated, so
+            // the model leaves it out, and a read, a write, or a JSON of the model that shows it
+            // fails closed. The key column keeps its field.
+            let accessor = match cast.as_deref() {
+                Some(c @ ("accessor" | "attribute")) => Some(c),
+                Some(_) => None,
+                None if attr.is_none() => p
+                    .source
+                    .as_deref()
+                    .and_then(|f| source_accessor(f, &p.model.class, &column.name)),
+                None => None,
+            };
+            if let Some(kind) = accessor
+                && key_column.as_deref() != Some(column.name.as_str())
+            {
+                let why = format!(
+                    "PHP reads or writes it through the model's accessor or mutator (`{kind}`), which isn't translated"
+                );
+                p.gaps.push(Gap {
+                    class: GapClass::NotYet,
+                    construct: "column with a PHP accessor or mutator".to_owned(),
+                    location: location.clone(),
+                    evidence: format!(
+                        "`{}.{}`: {why}; the field is left out",
+                        p.table.name, column.name
+                    ),
+                    bridge: None,
+                });
+                p.model.left_out.push((column.name.clone(), why));
+                continue;
+            }
             let zoned = driver == Driver::Postgres
                 && !column.user_defined
                 && with_time_zone(&column.ty)
@@ -305,21 +338,25 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 ));
             }
         }
+        // The attributes PHP appends to the model's JSON: a JSON of the model fails closed
+        // (`T::json_extras`).
+        for name in appended(facts, &p.php) {
+            p.gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "appended attribute (accessor in $appends)".to_owned(),
+                location: location.clone(),
+                evidence: format!(
+                    "`{name}` is computed by a PHP accessor and serialized with the model; accessor bodies aren't translated into models yet"
+                ),
+                bridge: None,
+            });
+        }
         for a in &p.php.attributes {
-            if a.appended {
-                p.gaps.push(Gap {
-                    class: GapClass::NotYet,
-                    construct: "appended attribute (accessor in $appends)".to_owned(),
-                    location: location.clone(),
-                    evidence: format!(
-                        "`{}` is computed by a PHP accessor and serialized with the model; accessor bodies aren't translated into models yet",
-                        a.name
-                    ),
-                    bridge: None,
-                });
-            } else if a.cast.as_deref() == Some("accessor")
-                || a.cast.as_deref() == Some("attribute")
-            {
+            // A column's accessor or mutator leaves the column out (above), the key's aside.
+            if a.appended || (a.column && key_column.as_deref() != Some(a.name.as_str())) {
+                continue;
+            }
+            if a.cast.as_deref() == Some("accessor") || a.cast.as_deref() == Some("attribute") {
                 p.gaps.push(Gap {
                     class: GapClass::NotYet,
                     construct: "attribute accessor/mutator".to_owned(),
@@ -869,6 +906,95 @@ pub(crate) fn cast_label(cast: &str) -> String {
         Some(a) if base.eq_ignore_ascii_case("encrypted") => format!("`{base}:{a}`"),
         _ => format!("`{base}`"),
     }
+}
+
+/// The accessor or mutator `class`'s own source declares for `column`, named as model:show
+/// names it: `get<Column>Attribute()` or `set<Column>Attribute()` (`accessor`), or a method named
+/// after the column that returns `Attribute` (`attribute`). PHP matches method names without
+/// regard to case.
+pub(crate) fn source_accessor(file: &php::File, class: &str, column: &str) -> Option<&'static str> {
+    let c = file.class(class)?;
+    let studly = names::pascal(column);
+    if c.method(&format!("get{studly}Attribute")).is_some()
+        || c.method(&format!("set{studly}Attribute")).is_some()
+    {
+        return Some("accessor");
+    }
+    c.methods
+        .iter()
+        .any(|m| {
+            !m.is_static
+                && m.name.eq_ignore_ascii_case(&studly)
+                && m.returns.as_deref().is_some_and(|r| {
+                    let r = r.trim_start_matches('\\');
+                    r == "Attribute" || r == "Illuminate\\Database\\Eloquent\\Casts\\Attribute"
+                })
+        })
+        .then_some("attribute")
+}
+
+/// The classes model `class` is built from whose source is the app's: the class, its parents and
+/// its traits, the framework's aside, each as (the file, relative to the app, and the class). A
+/// class outside the app's source ends that branch.
+pub(crate) fn source_chain(
+    facts: &Facts,
+    class: &str,
+) -> Vec<(String, String, std::rc::Rc<php::File>)> {
+    let mut out = Vec::new();
+    let mut todo = vec![class.to_owned()];
+    let mut seen = BTreeSet::new();
+    while let Some(c) = todo.pop() {
+        let c = c.trim_start_matches('\\').to_owned();
+        if !seen.insert(c.clone()) || c.starts_with("Illuminate\\") {
+            continue;
+        }
+        let Some((rel, file)) = facts.class(&c) else {
+            continue;
+        };
+        if let Some(k) = file.class(&c) {
+            todo.extend(k.extends.iter().cloned());
+            todo.extend(k.traits.iter().cloned());
+        }
+        out.push((rel, c, file));
+    }
+    out
+}
+
+/// The attributes PHP appends to model `php`'s JSON (`$appends`): those model:show reports
+/// appended; when it reported no attributes for the model, those the `$appends` property of its
+/// source declares (the class's, else a parent's or a trait's: the first in [`source_chain`]
+/// order that declares one).
+pub(crate) fn appended(facts: &Facts, php: &PhpModel) -> Vec<String> {
+    if !php.attributes.is_empty() {
+        return php
+            .attributes
+            .iter()
+            .filter(|a| a.appended)
+            .map(|a| a.name.clone())
+            .collect();
+    }
+    for (_, class, file) in source_chain(facts, &php.class) {
+        let Some(k) = file.class(&class) else {
+            continue;
+        };
+        if let Some(prop) = k
+            .properties
+            .iter()
+            .find(|p| p.name == "appends" && !p.is_static)
+        {
+            return match &prop.default {
+                Some(Expr::Array(items)) => items
+                    .iter()
+                    .filter_map(|i| match &i.value {
+                        Expr::Str(s) => Some(s.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+        }
+    }
+    Vec::new()
 }
 
 /// The cast `class`'s source declares for `column`: in the array its `casts()` method returns,

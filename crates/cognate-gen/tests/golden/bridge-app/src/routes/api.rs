@@ -12,6 +12,8 @@ use laravel::prelude::*;
 use crate::http::{handlers, middleware};
 
 pub fn routes(route: &mut Router) {
+    // POST api/orders/{order}/conceal
+    route.post("/orders/{order}/conceal", handlers::order_controller::conceal);
     // POST api/orders/{order}/label
     route.post("/orders/{order}/label", handlers::order_controller::label);
 }

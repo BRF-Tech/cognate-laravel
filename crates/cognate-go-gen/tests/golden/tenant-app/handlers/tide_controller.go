@@ -66,6 +66,7 @@ func TideControllerDriftShow(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
 // - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:48
+// - JSON of a model whose own code changes what it shows at app/Http/Controllers/TideController.php:48
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TideControllerKelpBySerial(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

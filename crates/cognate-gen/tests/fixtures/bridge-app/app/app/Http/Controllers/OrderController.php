@@ -35,4 +35,12 @@ class OrderController extends Controller
 
         return redirect('/staff');
     }
+
+    /** Eloquent's own `makeHiddenIf()`, not the package trait's: PHP's JSON leaves `reference` out. */
+    public function conceal(Order $order)
+    {
+        $order->makeHiddenIf(true, 'reference');
+
+        return $order;
+    }
 }

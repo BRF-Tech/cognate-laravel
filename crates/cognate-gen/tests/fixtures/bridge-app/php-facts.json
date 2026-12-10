@@ -22,6 +22,17 @@
             {
                 "domain": null,
                 "method": "POST",
+                "uri": "api/orders/{order}/conceal",
+                "name": null,
+                "action": "App\\Http\\Controllers\\OrderController@conceal",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/OrderController.php:40"
+            },
+            {
+                "domain": null,
+                "method": "POST",
                 "uri": "api/orders/{order}/label",
                 "name": null,
                 "action": "App\\Http\\Controllers\\OrderController@label",

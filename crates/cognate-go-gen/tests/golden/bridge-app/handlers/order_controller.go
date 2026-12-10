@@ -12,6 +12,27 @@ import (
 	"go.laravel.com/web"
 )
 
+// OrderControllerConceal is PHP's `App\Http\Controllers\OrderController@conceal` (app/Http/Controllers/OrderController.php:40).
+//
+// Routes: `POST api/orders/{order}/conceal`.
+//
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/OrderController.php:42` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
+func OrderControllerConceal(r *web.Request, params []string) *web.Response {
+	order_key, ok := php.ParamInt(params[0])
+	if !ok {
+		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
+	}
+	_ = order_key
+	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go1
+	_ = order
+	return php.NotTranslated()
+}
+
 // OrderControllerLabel is PHP's `App\Http\Controllers\OrderController@label` (app/Http/Controllers/OrderController.php:15).
 //
 // Routes: `POST api/orders/{order}/label`.
