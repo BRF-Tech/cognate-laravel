@@ -30,7 +30,7 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
     let (cognate_tenant, cognate_connection) = crate::bridge::tenant(&tenant.id.to_string()).await?;
     request.extensions_mut().insert(cognate_tenant.clone());
     crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
-        let key = AccessKey::query().filter(AccessKey::digest.eq(digest.clone())).first().await?;
+        let key = AccessKey::query().filter(AccessKey::digest.eq(digest.clone())).order_by(AccessKey::digest).first().await?;
         let Some(mut key) = key.clone() else {
             return Err(crate::errors::Exception::http(403, "This access key was revoked.".to_owned()));
         };

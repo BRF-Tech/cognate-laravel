@@ -12,6 +12,32 @@ import (
 	"go.laravel.com/web"
 )
 
+// TideControllerDriftBySeal is PHP's `App\Http\Controllers\TideController@driftBySeal` (app/Http/Controllers/TideController.php:52).
+//
+// Routes: `GET|HEAD api/v1/driftlogs`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: query on a column the model doesn't map).
+// - query on a column the model doesn't map at app/Http/Controllers/TideController.php:54
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func TideControllerDriftBySeal(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// TideControllerDriftBySerial is PHP's `App\Http\Controllers\TideController@driftBySerial` (app/Http/Controllers/TideController.php:40).
+//
+// Routes: `GET|HEAD api/v1/driftlogs/by-serial/{serial}`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func TideControllerDriftBySerial(r *web.Request, params []string) *web.Response {
+	serial := params[0]
+	_ = serial
+	cognate_go1, err := php.Get(r, model.Query[models.Driftlog]().Where("serial", "=", serial).OrderBy("serial"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go1, 200)
+}
+
 // TideControllerDriftShow is PHP's `App\Http\Controllers\TideController@driftShow` (app/Http/Controllers/TideController.php:34).
 //
 // Routes: `GET|HEAD api/v1/driftlogs/{id}`.
@@ -32,6 +58,17 @@ func TideControllerDriftShow(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	return php.JSONResponse(cognate_go3, 200)
+}
+
+// TideControllerKelpBySerial is PHP's `App\Http\Controllers\TideController@kelpBySerial` (app/Http/Controllers/TideController.php:46).
+//
+// Routes: `GET|HEAD api/v1/kelpbeds/by-serial/{serial}`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
+// - JSON of a model with a column the model leaves out at app/Http/Controllers/TideController.php:48
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func TideControllerKelpBySerial(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
 }
 
 // TideControllerKelpShow is PHP's `App\Http\Controllers\TideController@kelpShow` (app/Http/Controllers/TideController.php:29).

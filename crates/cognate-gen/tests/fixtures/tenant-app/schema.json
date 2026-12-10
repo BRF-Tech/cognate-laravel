@@ -455,6 +455,12 @@
           "auto_increment": false
         },
         {
+          "name": "serial",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
           "name": "created_at",
           "type": "timestamp(0) without time zone",
           "nullable": true,
@@ -501,6 +507,12 @@
         },
         {
           "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "serial",
           "type": "character varying(255)",
           "nullable": false,
           "auto_increment": false

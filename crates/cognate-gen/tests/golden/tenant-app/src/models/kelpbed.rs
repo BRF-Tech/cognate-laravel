@@ -12,6 +12,8 @@ use super::*;
 pub struct Kelpbed {
     pub id: i64,
     pub label: String,
+    #[serde(skip)]
+    pub serial: String,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

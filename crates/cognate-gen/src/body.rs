@@ -5980,7 +5980,12 @@ impl T<'_, '_> {
     fn query(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
         let (model, class, links) = self.query_chain(e)?;
         let fields = self.ctx.fields.get(&model).cloned().unwrap_or_default();
-        let field = |t: &mut Self, col: &Expr| -> Option<String> {
+        // `$hidden` leaves a column out of the model's JSON only: PHP's `where()` and `orderBy()`
+        // on one are plain SQL, so a filter or an order may name it (`argument`), as a handler's
+        // query does (`query_link`). A value the query returns (`get([..])`) names the visible
+        // fields alone.
+        let hidden = self.hidden_query_columns(&model);
+        let field = |t: &mut Self, col: &Expr, argument: bool| -> Option<String> {
             let Expr::Str(c) = col else {
                 t.gap(
                     line,
@@ -5993,6 +5998,10 @@ impl T<'_, '_> {
             let f = names::ident(c);
             if fields.iter().any(|(n, _, _)| *n == f) {
                 Some(f)
+            } else if let Some((_, name)) =
+                hidden.iter().find(|(column, _)| argument && column == c)
+            {
+                Some(name.clone())
             } else {
                 t.gap(
                     line,
@@ -6024,12 +6033,12 @@ impl T<'_, '_> {
                     }
                 },
                 ("where", 2) => {
-                    let f = field(self, pos(0)?)?;
+                    let f = field(self, pos(0)?, true)?;
                     let (v, _) = self.expr(line, pos(1)?)?;
                     filters.push((f, "eq", v));
                 }
                 ("where", 3) => {
-                    let f = field(self, pos(0)?)?;
+                    let f = field(self, pos(0)?, true)?;
                     let op = match pos(1) {
                         Some(Expr::Str(o)) => match o.as_str() {
                             "=" => "eq",
@@ -6061,17 +6070,21 @@ impl T<'_, '_> {
                     let (v, _) = self.expr(line, pos(2)?)?;
                     filters.push((f, op, v));
                 }
-                ("orderBy", 1) => order.push((field(self, pos(0)?)?, false)),
+                ("orderBy", 1) => order.push((field(self, pos(0)?, true)?, false)),
                 ("orderBy", 2) => {
                     let desc =
                         matches!(pos(1), Some(Expr::Str(d)) if d.eq_ignore_ascii_case("desc"));
-                    order.push((field(self, pos(0)?)?, desc));
+                    order.push((field(self, pos(0)?, true)?, desc));
                 }
-                ("orderByDesc", 1) => order.push((field(self, pos(0)?)?, true)),
-                ("latest", 0) => order.push((field(self, &Expr::Str("created_at".into()))?, true)),
-                ("oldest", 0) => order.push((field(self, &Expr::Str("created_at".into()))?, false)),
-                ("latest", 1) => order.push((field(self, pos(0)?)?, true)),
-                ("oldest", 1) => order.push((field(self, pos(0)?)?, false)),
+                ("orderByDesc", 1) => order.push((field(self, pos(0)?, true)?, true)),
+                ("latest", 0) => {
+                    order.push((field(self, &Expr::Str("created_at".into()), true)?, true))
+                }
+                ("oldest", 0) => {
+                    order.push((field(self, &Expr::Str("created_at".into()), true)?, false))
+                }
+                ("latest", 1) => order.push((field(self, pos(0)?, true)?, true)),
+                ("oldest", 1) => order.push((field(self, pos(0)?, true)?, false)),
                 ("limit" | "take", 1) => match pos(0) {
                     Some(Expr::Int(n)) => limit = Some(*n),
                     _ => {
@@ -6097,7 +6110,7 @@ impl T<'_, '_> {
                     };
                     let mut cols = Vec::new();
                     for item in items {
-                        cols.push(field(self, &item.value)?);
+                        cols.push(field(self, &item.value, false)?);
                     }
                     terminal = Some(QueryEnd::GetFields(cols));
                 }

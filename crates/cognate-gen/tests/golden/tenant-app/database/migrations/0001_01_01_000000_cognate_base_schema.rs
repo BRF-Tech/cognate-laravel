@@ -18,6 +18,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("driftlogs", |table| {
             table.id();
             table.string("label");
+            table.string("serial");
             table.timestamp("created_at").precision(0).nullable();
             table.timestamp("updated_at").precision(0).nullable();
         })
@@ -26,6 +27,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("kelpbeds", |table| {
             table.id();
             table.string("label");
+            table.string("serial");
             table.timestamp("created_at").precision(0).nullable();
             table.timestamp("updated_at").precision(0).nullable();
         })

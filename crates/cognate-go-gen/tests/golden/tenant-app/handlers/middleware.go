@@ -140,7 +140,7 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 		return web.Fail(err)
 	}
 	r = cognate_go8
-	cognate_go9, err := php.First(r, model.Query[models.AccessKey]().Where("digest", "=", digest))
+	cognate_go9, err := php.First(r, model.Query[models.AccessKey]().Where("digest", "=", digest).OrderBy("digest"))
 	if err != nil {
 		return web.Fail(err)
 	}

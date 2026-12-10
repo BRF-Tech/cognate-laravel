@@ -494,7 +494,9 @@ const SECURE_NOT_MODELLED: &[(&str, &str)] = &[
 /// answer 501 and their reports name the `encrypted` cast; `showArray` answers 501 (neither target
 /// translates `->toArray()`); `showCard` answers 501 naming `hashed`: PHP serializes the hash of
 /// the column not in `$hidden`, which laravel-rust's model never serializes (the lowering both
-/// targets share fails closed). The last field is what the 501's report must name.
+/// targets share fails closed); tenant-app's `secrets` (`get()` of the `encrypted` column, whose
+/// JSON PHP shows decrypted) answers 501 naming the hidden column's `get()`. The last field is
+/// what the 501's report must name.
 const SECURE_SERIALIZING: &[(&str, &str, &str, &str, &str)] = &[
     (
         "errors-app",
@@ -518,6 +520,13 @@ const SECURE_SERIALIZING: &[(&str, &str, &str, &str, &str)] = &[
         "`hashed`",
     ),
     ("tenant-app", "SafeController", "show", "501", "`encrypted`"),
+    (
+        "tenant-app",
+        "SafeController",
+        "secrets",
+        "501",
+        "get() of a hidden model column",
+    ),
 ];
 
 /// A column's method as the fixture's controller names it: `read` of `secret` is `readSecret`.
@@ -1688,6 +1697,105 @@ fn a_json_column_whose_cast_a_trait_declares_answers_501() {
         });
         assert!(guarded, "{id}: {gaps:?}");
     }
+}
+
+/// A `$hidden` column leaves the model's JSON only (`toArray()`): PHP's `where()` and `orderBy()`
+/// on one are plain SQL. tenant-app's `AccessKey::digest` is hidden; the access-key middleware
+/// finds its key by it (where and orderBy) and renders on the Go target, as a handler's query
+/// does (`AccessKeyController@byDigest`). A query that returns the column's values answers 501:
+/// `pluck()` and `get()` of the column, whose JSON PHP leaves it out of.
+#[test]
+fn a_query_filters_and_orders_by_a_hidden_column() {
+    let out = outputs("tenant-app");
+    let mw = &out["handlers/middleware.go"];
+    assert!(
+        mw.contains(
+            r#"php.First(r, model.Query[models.AccessKey]().Where("digest", "=", digest).OrderBy("digest"))"#
+        ),
+        "{mw}"
+    );
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    for id in [
+        "middleware:App\\Http\\Middleware\\TenantFromAccessKey",
+        "handler:App\\Http\\Controllers\\AccessKeyController@byDigest",
+    ] {
+        let unit = units
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(unit["status"], "generated", "{unit}");
+        let gaps = unit_gaps(units, id);
+        assert!(gaps.is_empty(), "{id}: {gaps:?}");
+    }
+    for (method, construct) in [
+        ("digests", "pluck() of a hidden model column"),
+        ("listing", "get() of a hidden model column"),
+    ] {
+        let id = format!("handler:App\\Http\\Controllers\\AccessKeyController@{method}");
+        let gaps = unit_gaps(units, &id);
+        assert!(
+            gaps.iter()
+                .any(|g| g["construct"] == construct && g["evidence"] == "`AccessKey::digest`"),
+            "{id}: {gaps:?}"
+        );
+    }
+    let handlers = &out["handlers/access_key_controller.go"];
+    assert!(!handlers.contains("php.Pluck("), "{handlers}");
+    assert!(!handlers.contains(r#"Key: "digest""#), "{handlers}");
+}
+
+/// A query by a `$hidden` column on a model that leaves out another `$hidden` column
+/// (tenant-app's `TideController`), on the Go target: the left-out column stays out of the
+/// model's JSON, as PHP's JSON leaves it out. Both hidden flags are php-facts' (`model:show`'s
+/// attributes).
+/// - `Driftlog` filters and orders by its hidden `serial` (`driftBySerial`): translated in full;
+///   its PHPArray() has neither `serial` (hidden) nor `sealed_at` (left out, no field).
+/// - The same query on `Kelpbed` (`kelpBySerial`), whose own `reveal()` calls
+///   `makeVisible('sealed_at')`, answers 501 naming the column and `makeVisible`.
+/// - A query ordered by the left-out `sealed_at` (`driftBySeal`) stays a gap naming it: a hidden
+///   column a query may use is a field of the model, and a left-out column isn't one.
+#[test]
+fn a_left_out_hidden_column_stays_out_of_json_after_a_hidden_column_query() {
+    let out = outputs("tenant-app");
+    let model = &out["models/driftlog.go"];
+    assert!(model.contains(r#"`db:"serial"`"#), "{model}");
+    assert!(!model.contains(r#"Key: "serial""#), "{model}");
+    assert!(!model.contains("sealed_at"), "{model}");
+    let tide = &out["handlers/tide_controller.go"];
+    assert!(
+        tide.contains(r#"model.Query[models.Driftlog]().Where("serial", "=", "#),
+        "{tide}"
+    );
+    assert!(tide.contains(r#".OrderBy("serial")"#), "{tide}");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let units = report["units"].as_array().unwrap();
+    let id = |method: &str| format!("handler:App\\Http\\Controllers\\TideController@{method}");
+    let drift = units
+        .iter()
+        .find(|u| u["id"] == id("driftBySerial").as_str())
+        .unwrap_or_else(|| panic!("driftBySerial"));
+    assert_eq!(drift["status"], "generated", "{drift}");
+    let gaps = unit_gaps(units, &id("driftBySerial"));
+    assert!(gaps.is_empty(), "driftBySerial: {gaps:?}");
+    let gaps = unit_gaps(units, &id("kelpBySerial"));
+    assert!(
+        gaps.iter().any(|g| {
+            g["construct"] == "JSON of a model with a column the model leaves out"
+                && g["evidence"].as_str().is_some_and(|e| {
+                    e.contains("`kelpbeds.sealed_at`") && e.contains("makeVisible")
+                })
+        }),
+        "kelpBySerial: {gaps:?}"
+    );
+    let gaps = unit_gaps(units, &id("driftBySeal"));
+    assert!(
+        gaps.iter().any(|g| {
+            g["construct"] == "query on a column the model doesn't map"
+                && g["evidence"] == "`Driftlog::sealed_at`"
+        }),
+        "driftBySeal: {gaps:?}"
+    );
 }
 
 /// errors-app's `ChronletController`: each date column of `Chronlet` changed by an attribute and

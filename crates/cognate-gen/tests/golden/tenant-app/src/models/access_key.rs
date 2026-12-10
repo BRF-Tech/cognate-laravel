@@ -11,6 +11,7 @@ use super::*;
 #[model(table = "access_keys", morph = "App\\Models\\AccessKey")]
 pub struct AccessKey {
     pub id: i64,
+    #[serde(skip)]
     pub digest: String,
     pub revoked_at: Option<DbTime>,
     pub last_used_at: Option<DbTime>,

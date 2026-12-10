@@ -13,6 +13,17 @@ import (
 	"go.laravel.com/web"
 )
 
+// SafeControllerSecrets is PHP's `App\Http\Controllers\SafeController@secrets` (app/Http/Controllers/SafeController.php:100).
+//
+// Routes: `GET|HEAD api/v1/safe-secrets`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: get() of a hidden model column).
+// - get() of a hidden model column at app/Http/Controllers/SafeController.php:102
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func SafeControllerSecrets(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
 // SafeControllerCreateBag is PHP's `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).
 //
 // Routes: `POST api/v1/safes/create/bag`.

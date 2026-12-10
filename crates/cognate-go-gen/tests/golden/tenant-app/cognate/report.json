@@ -25,10 +25,10 @@
     }
   },
   "summary": {
-    "units": 82,
+    "units": 96,
     "by_status": {
-      "generated": 35,
-      "partial": 47
+      "generated": 39,
+      "partial": 57
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 12,
-        "partial": 19
+        "generated": 14,
+        "partial": 24
       },
       "job": {
         "partial": 1
@@ -58,8 +58,8 @@
         "partial": 4
       },
       "route": {
-        "generated": 12,
-        "partial": 19
+        "generated": 14,
+        "partial": 24
       },
       "service": {
         "generated": 1
@@ -67,22 +67,26 @@
     }
   },
   "routes": {
-    "total": 31,
-    "registered": 31,
-    "complete": 17,
+    "total": 38,
+    "registered": 38,
+    "complete": 19,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 9,
+      "not translated yet: JSON of a model with a column the model leaves out": 1,
+      "not translated yet: get() of a hidden model column": 2,
+      "not translated yet: pluck() of a hidden model column": 1,
+      "not translated yet: query on a column the model doesn't map": 1,
       "not translated yet: write of a column the model doesn't map": 1,
       "not translated yet: write of a column whose cast isn't modelled here yet": 4
     },
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 37,
-    "methods_translated": 23,
-    "expressions_total": 457,
-    "expressions_translated": 358
+    "methods_total": 44,
+    "methods_translated": 25,
+    "expressions_total": 503,
+    "expressions_translated": 376
   },
   "units": [
     {
@@ -111,7 +115,7 @@
       "file": "models/driftlog.go",
       "source": "app/Models/Driftlog.php",
       "details": {
-        "fields": 4,
+        "fields": 5,
         "relations": 0
       }
     },
@@ -130,7 +134,7 @@
       "file": "models/kelpbed.go",
       "source": "app/Models/Kelpbed.php",
       "details": {
-        "fields": 4,
+        "fields": 5,
         "relations": 0
       }
     },
@@ -290,6 +294,48 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/access-keys",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/AccessKeyController.php:23",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/access-keys",
+        "php": "App\\Http\\Controllers\\AccessKeyController@listing"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/access-keys/digests",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/AccessKeyController.php:18",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/access-keys/digests",
+        "php": "App\\Http\\Controllers\\AccessKeyController@digests"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/access-keys/{digest}/ids",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/AccessKeyController.php:13",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/access-keys/{digest}/ids",
+        "php": "App\\Http\\Controllers\\AccessKeyController@byDigest"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/boards/{tenant}",
       "status": "generated",
       "file": "routes/api.go",
@@ -302,6 +348,33 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/driftlogs",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TideController.php:52",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/driftlogs",
+        "php": "App\\Http\\Controllers\\TideController@driftBySeal"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/driftlogs/by-serial/{serial}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TideController.php:40",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/driftlogs/by-serial/{serial}",
+        "php": "App\\Http\\Controllers\\TideController@driftBySerial"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/driftlogs/{id}",
       "status": "generated",
       "file": "routes/api.go",
@@ -310,6 +383,21 @@
         "body": "translated",
         "diff_key": "GET api/v1/driftlogs/{id}",
         "php": "App\\Http\\Controllers\\TideController@driftShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/kelpbeds/by-serial/{serial}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/TideController.php:46",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/kelpbeds/by-serial/{serial}",
+        "php": "App\\Http\\Controllers\\TideController@kelpBySerial"
       }
     },
     {
@@ -377,6 +465,21 @@
         "body": "translated",
         "diff_key": "GET api/v1/notes",
         "php": "App\\Http\\Controllers\\NoteController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/safe-secrets",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SafeController.php:100",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/safe-secrets",
+        "php": "App\\Http\\Controllers\\SafeController@secrets"
       }
     },
     {
@@ -772,6 +875,61 @@
       ],
       "file": "handlers/middleware.go",
       "source": "app/Http/Middleware/TenantFromSignedToken.php:16"
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AccessKeyController@byDigest",
+      "status": "generated",
+      "file": "handlers/access_key_controller.go",
+      "source": "app/Http/Controllers/AccessKeyController.php:13",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AccessKeyController@digests",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a hidden model column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a hidden model column",
+          "location": "app/Http/Controllers/AccessKeyController.php:20",
+          "evidence": "`AccessKey::digest`"
+        }
+      ],
+      "file": "handlers/access_key_controller.go",
+      "source": "app/Http/Controllers/AccessKeyController.php:18",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\AccessKeyController@listing",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: get() of a hidden model column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "get() of a hidden model column",
+          "location": "app/Http/Controllers/AccessKeyController.php:25",
+          "evidence": "`AccessKey::digest`"
+        }
+      ],
+      "file": "handlers/access_key_controller.go",
+      "source": "app/Http/Controllers/AccessKeyController.php:23",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0
+      }
     },
     {
       "kind": "handler",
@@ -1214,6 +1372,28 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SafeController@secrets",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: get() of a hidden model column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "get() of a hidden model column",
+          "location": "app/Http/Controllers/SafeController.php:102",
+          "evidence": "`Safe::secret`"
+        }
+      ],
+      "file": "handlers/safe_controller.go",
+      "source": "app/Http/Controllers/SafeController.php:100",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SafeController@show",
       "status": "partial",
       "reasons": [
@@ -1271,6 +1451,39 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@driftBySeal",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a column the model doesn't map"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a column the model doesn't map",
+          "location": "app/Http/Controllers/TideController.php:54",
+          "evidence": "`Driftlog::sealed_at`"
+        }
+      ],
+      "file": "handlers/tide_controller.go",
+      "source": "app/Http/Controllers/TideController.php:52",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@driftBySerial",
+      "status": "generated",
+      "file": "handlers/tide_controller.go",
+      "source": "app/Http/Controllers/TideController.php:40",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TideController@driftShow",
       "status": "generated",
       "file": "handlers/tide_controller.go",
@@ -1278,6 +1491,28 @@
       "details": {
         "expressions": 2,
         "expressions_translated": 2
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\TideController@kelpBySerial",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: JSON of a model with a column the model leaves out"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/TideController.php:48",
+          "evidence": "`kelpbeds.sealed_at` (a `timestamp(0) with time zone` column, and `config('app.timezone')` is not a fixed UTC literal; hidden from the model's JSON, but a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
+      "file": "handlers/tide_controller.go",
+      "source": "app/Http/Controllers/TideController.php:46",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 0
       }
     },
     {
@@ -1497,21 +1732,27 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a column the model leaves out",
+      "count": 3,
+      "first": "app/Http/Controllers/TideController.php:48"
+    },
+    {
+      "class": "not_yet",
       "construct": "column type `timestamp(0) with time zone`",
       "count": 3,
       "first": "app/Models/Driftlog.php"
     },
     {
       "class": "not_yet",
-      "construct": "JSON of a model with a column the model leaves out",
-      "count": 2,
-      "first": "app/Http/Controllers/TideController.php:31"
-    },
-    {
-      "class": "not_yet",
       "construct": "encrypted cast",
       "count": 2,
       "first": "app/Models/Safe.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "get() of a hidden model column",
+      "count": 2,
+      "first": "app/Http/Controllers/AccessKeyController.php:25"
     },
     {
       "class": "not_yet",
@@ -1548,6 +1789,18 @@
       "construct": "laravel-go-0.2: queued jobs",
       "count": 1,
       "first": null
+    },
+    {
+      "class": "not_yet",
+      "construct": "pluck() of a hidden model column",
+      "count": 1,
+      "first": "app/Http/Controllers/AccessKeyController.php:20"
+    },
+    {
+      "class": "not_yet",
+      "construct": "query on a column the model doesn't map",
+      "count": 1,
+      "first": "app/Http/Controllers/TideController.php:54"
     },
     {
       "class": "not_yet",

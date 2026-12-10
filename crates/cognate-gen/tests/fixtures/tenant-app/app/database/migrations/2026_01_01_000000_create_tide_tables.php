@@ -11,9 +11,12 @@ return new class extends Migration
     public function up(): void
     {
         foreach (['tidemarks', 'kelpbeds', 'driftlogs'] as $table) {
-            Schema::create($table, function (Blueprint $t) {
+            Schema::create($table, function (Blueprint $t) use ($table) {
                 $t->id();
                 $t->string('label');
+                if ($table !== 'tidemarks') {
+                    $t->string('serial');
+                }
                 $t->timestamps();
             });
         }

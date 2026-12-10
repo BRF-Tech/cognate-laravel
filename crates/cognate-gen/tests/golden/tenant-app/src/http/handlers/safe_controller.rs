@@ -11,6 +11,17 @@ use laravel::prelude::*;
 use super::PHP_WHITESPACE;
 use crate::models::*;
 
+/// PHP: `App\Http\Controllers\SafeController@secrets` (app/Http/Controllers/SafeController.php:100).
+///
+/// Routes: `GET|HEAD api/v1/safe-secrets`.
+///
+/// cognate: body not translated (not translated yet: get() of a hidden model column).
+/// - get() of a hidden model column at app/Http/Controllers/SafeController.php:102: `Safe::secret`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn secrets() -> laravel::Result<Response> {
+    laravel::abort!(501);
+}
+
 /// PHP: `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).
 ///
 /// Routes: `POST api/v1/safes/create/bag`.

@@ -7,9 +7,15 @@ import "app/php"
 
 // Cognate is this app's routes for the connector's route check (php/cognate.go).
 var Cognate = []php.CognateRoute{
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/access-keys", Domain: "", PHP: "GET|HEAD api/v1/access-keys"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/access-keys/digests", Domain: "", PHP: "GET|HEAD api/v1/access-keys/digests"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/access-keys/{digest}/ids", Domain: "", PHP: "GET|HEAD api/v1/access-keys/{digest}/ids"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/boards/{tenant}", Domain: "", PHP: "GET|HEAD api/v1/boards/{tenant}"},
 	{Methods: []string{"POST"}, URI: "/api/v1/central/notes/{id}/seen", Domain: "", PHP: "POST api/v1/central/notes/{id}/seen"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/driftlogs", Domain: "", PHP: "GET|HEAD api/v1/driftlogs"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/driftlogs/by-serial/{serial}", Domain: "", PHP: "GET|HEAD api/v1/driftlogs/by-serial/{serial}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/driftlogs/{id}", Domain: "", PHP: "GET|HEAD api/v1/driftlogs/{id}"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/kelpbeds/by-serial/{serial}", Domain: "", PHP: "GET|HEAD api/v1/kelpbeds/by-serial/{serial}"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/kelpbeds/{id}", Domain: "", PHP: "GET|HEAD api/v1/kelpbeds/{id}"},
 	{Methods: []string{"POST"}, URI: "/api/v1/murals", Domain: "", PHP: "POST api/v1/murals"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/murals/{id}", Domain: "", PHP: "GET|HEAD api/v1/murals/{id}"},
@@ -17,6 +23,7 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/notes", Domain: "", PHP: "GET|HEAD api/v1/notes"},
 	{Methods: []string{"POST"}, URI: "/api/v1/notes/{id}/archive", Domain: "", PHP: "POST api/v1/notes/{id}/archive"},
 	{Methods: []string{"POST"}, URI: "/api/v1/notes/{id}/seen", Domain: "", PHP: "POST api/v1/notes/{id}/seen"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/api/v1/safe-secrets", Domain: "", PHP: "GET|HEAD api/v1/safe-secrets"},
 	{Methods: []string{"POST"}, URI: "/api/v1/safes/create/bag", Domain: "", PHP: "POST api/v1/safes/create/bag"},
 	{Methods: []string{"POST"}, URI: "/api/v1/safes/create/doc", Domain: "", PHP: "POST api/v1/safes/create/doc"},
 	{Methods: []string{"POST"}, URI: "/api/v1/safes/create/label", Domain: "", PHP: "POST api/v1/safes/create/label"},

@@ -40,7 +40,6 @@ func (m *AccessKey) PHPLoaded(relations ...string) {
 func (m AccessKey) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
-	out = append(out, php.Pair{Key: "digest", Value: m.Digest})
 	out = append(out, php.Pair{Key: "revoked_at", Value: m.RevokedAt})
 	out = append(out, php.Pair{Key: "last_used_at", Value: m.LastUsedAt})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
