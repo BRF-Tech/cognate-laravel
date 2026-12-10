@@ -16,7 +16,8 @@ import (
 //
 // Routes: `GET formatsets/{formatset}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:38` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func StampsetControllerFormatRead(r *web.Request, params []string) *web.Response {
 	formatset_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -29,14 +30,15 @@ func StampsetControllerFormatRead(r *web.Request, params []string) *web.Response
 	}
 	formatset := cognate_go1
 	_ = formatset
-	return php.JSONResponse(php.Object{{Key: "at", Value: formatset.Fstamp}}, 200)
+	return php.NotTranslated()
 }
 
 // StampsetControllerLogicRead is PHP's `App\Http\Controllers\StampsetController@logicRead` (app/Http/Controllers/StampsetController.php:51).
 //
 // Routes: `GET logicsets/{logicset}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:53` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func StampsetControllerLogicRead(r *web.Request, params []string) *web.Response {
 	logicset_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -49,14 +51,15 @@ func StampsetControllerLogicRead(r *web.Request, params []string) *web.Response 
 	}
 	logicset := cognate_go1
 	_ = logicset
-	return php.JSONResponse(php.Object{{Key: "at", Value: logicset.Lstamp}}, 200)
+	return php.NotTranslated()
 }
 
 // StampsetControllerMergeRead is PHP's `App\Http\Controllers\StampsetController@mergeRead` (app/Http/Controllers/StampsetController.php:46).
 //
 // Routes: `GET mergesets/{mergeset}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:48` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func StampsetControllerMergeRead(r *web.Request, params []string) *web.Response {
 	mergeset_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -69,7 +72,7 @@ func StampsetControllerMergeRead(r *web.Request, params []string) *web.Response 
 	}
 	mergeset := cognate_go1
 	_ = mergeset
-	return php.JSONResponse(php.Object{{Key: "at", Value: mergeset.Mstamp}}, 200)
+	return php.NotTranslated()
 }
 
 // StampsetControllerAWrite is PHP's `App\Http\Controllers\StampsetController@aWrite` (app/Http/Controllers/StampsetController.php:22).
@@ -93,17 +96,11 @@ func StampsetControllerAWrite(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST stampsets/b`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
+// - write of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:31
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerBWrite(r *web.Request, params []string) *web.Response {
-	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4, err := php.Create[models.Stampset](r, "stampsets", db.Values{"bstamp": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go4
-	return php.JSONResponse(php.Object{{Key: "made", Value: true}}, 200)
+	return php.NotTranslated()
 }
 
 // StampsetControllerARead is PHP's `App\Http\Controllers\StampsetController@aRead` (app/Http/Controllers/StampsetController.php:17).
@@ -130,7 +127,8 @@ func StampsetControllerARead(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET traitsets/{traitset}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:43` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func StampsetControllerTraitRead(r *web.Request, params []string) *web.Response {
 	traitset_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -143,5 +141,5 @@ func StampsetControllerTraitRead(r *web.Request, params []string) *web.Response 
 	}
 	traitset := cognate_go1
 	_ = traitset
-	return php.JSONResponse(php.Object{{Key: "at", Value: traitset.Tstamp}}, 200)
+	return php.NotTranslated()
 }

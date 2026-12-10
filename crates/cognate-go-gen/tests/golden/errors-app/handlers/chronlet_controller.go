@@ -147,8 +147,8 @@ func ChronletControllerUpsertQrate(r *web.Request, params []string) *web.Respons
 //
 // Routes: `POST chronlets/upsert/tstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:144
+// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
+// - write of a time column whose cast status is unknown at app/Http/Controllers/ChronletController.php:144
 // - undefined variable at app/Http/Controllers/ChronletController.php:146
 // - undefined variable at app/Http/Controllers/ChronletController.php:146
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -173,8 +173,8 @@ func ChronletControllerUpsertVstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronlets/upsert/wstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:78
+// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
+// - write of a time column whose cast status is unknown at app/Http/Controllers/ChronletController.php:78
 // - undefined variable at app/Http/Controllers/ChronletController.php:80
 // - undefined variable at app/Http/Controllers/ChronletController.php:80
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -738,8 +738,8 @@ func ChronletControllerUpsertXstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronsets/upsert/ystamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:312
+// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
+// - write of a time column whose cast status is unknown at app/Http/Controllers/ChronletController.php:312
 // - undefined variable at app/Http/Controllers/ChronletController.php:314
 // - undefined variable at app/Http/Controllers/ChronletController.php:314
 // Until it is, the handler answers 501 Not Implemented (fails closed).

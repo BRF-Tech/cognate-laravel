@@ -15,13 +15,16 @@ use crate::models::*;
 ///
 /// Routes: `GET chronlets/{chronlet}/tstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:105` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a time column whose cast status is unknown at app/Http/Controllers/TimeletController.php:105
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
     };
-    Ok(Json(serde_json::json!({ "at": (crate::clock::at(chronlet.tstamp)) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@hidden` (app/Http/Controllers/TimeletController.php:98).
@@ -41,16 +44,19 @@ pub async fn hidden(Params(hidelet_key): Params<i64>) -> laravel::Result<Respons
 ///
 /// Routes: `GET timelet-columns`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: get() of the columns of a time column without a date cast).
+/// - get() of the columns of a time column without a date cast at app/Http/Controllers/TimeletController.php:85: `timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn columns() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::Value::Array(Timelet::query().get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "ustamp": (row.ustamp) })).collect::<Vec<_>>()))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@daySince` (app/Http/Controllers/TimeletController.php:120).
 ///
 /// Routes: `GET timelet-day-since`.
 ///
-/// cognate: body not translated (not translated yet).
+/// cognate: body not translated (not translated yet: query value of a date column without a date cast).
+/// - query value of a date column without a date cast at app/Http/Controllers/TimeletController.php:122: `timelets.udate`: PHP binds the value as given; the time table has no rows for a `date` column
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn day_since() -> laravel::Result<Response> {
     laravel::abort!(501);
@@ -60,41 +66,40 @@ pub async fn day_since() -> laravel::Result<Response> {
 ///
 /// Routes: `GET timelet-since`.
 ///
-/// cognate: body not translated (not translated yet: query value of another type than its column).
-/// - query value of another type than its column at app/Http/Controllers/TimeletController.php:90: `ustamp`: Str
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn since() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Ok(Json(serde_json::json!({ "count": (i64::try_from(Timelet::query().filter(Timelet::ustamp.eq(crate::clock::db_time(crate::php::uncast_time_text("2026-01-02".to_owned(), "sqlite".to_owned())?))).count().await?).unwrap_or(i64::MAX)) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@sinceGiven` (app/Http/Controllers/TimeletController.php:93).
 ///
 /// Routes: `GET timelet-since/{at}`.
 ///
-/// cognate: body not translated (not translated yet: query value of another type than its column).
-/// - query value of another type than its column at app/Http/Controllers/TimeletController.php:95: `ustamp`: Str
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn since_given() -> laravel::Result<Response> {
-    laravel::abort!(501);
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn since_given(Params(at): Params<String>) -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!({ "count": (i64::try_from(Timelet::query().filter(Timelet::ustamp.eq(crate::clock::db_time(crate::php::uncast_time_text(at.clone(), "sqlite".to_owned())?))).count().await?).unwrap_or(i64::MAX)) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@pluck` (app/Http/Controllers/TimeletController.php:78).
 ///
 /// Routes: `GET timelet-stamps`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: pluck() of a time column without a date cast).
+/// - pluck() of a time column without a date cast at app/Http/Controllers/TimeletController.php:80: `timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::json!(Timelet::query().pluck(Timelet::ustamp).await?))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeDay` (app/Http/Controllers/TimeletController.php:108).
 ///
 /// Routes: `POST timelets/day`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store_day(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Timelet { label: "made".to_owned(), udate: crate::php::opt_date_cast_from_text(crate::http::middleware::input_text(&mut request, "on").await?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+/// cognate: body not translated (not translated yet: write of a date column without a date cast).
+/// - write of a date column without a date cast at app/Http/Controllers/TimeletController.php:110: `timelets.udate`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn store_day() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeLiteral` (app/Http/Controllers/TimeletController.php:25).
@@ -103,7 +108,7 @@ pub async fn store_day(mut request: laravel::http::Request) -> laravel::Result<R
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_literal() -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: Some(crate::clock::db_time(crate::php::date_from_text("2026-01-02 03:04:05".to_owned())?)), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: Some(crate::clock::db_time(crate::php::uncast_time_text("2026-01-02 03:04:05".to_owned(), "sqlite".to_owned())?)), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     Ok(Json(serde_json::json!({ "made": (true) })).into_response())
 }
 
@@ -132,10 +137,11 @@ pub async fn store_now() -> laravel::Result<Response> {
 ///
 /// Routes: `POST timelets/rstamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store_rstamp(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Timelet { label: "made".to_owned(), rstamp: crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+/// cognate: body not translated (not translated yet: text for a time column without a date cast, of a type the time table doesn't cover).
+/// - text for a time column without a date cast, of a type the time table doesn't cover at app/Http/Controllers/TimeletController.php:41: `timelets.rstamp` is `timestamp`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn store_rstamp() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeShown` (app/Http/Controllers/TimeletController.php:53).
@@ -144,6 +150,7 @@ pub async fn store_rstamp(mut request: laravel::http::Request) -> laravel::Resul
 ///
 /// cognate: body not translated (not translated yet: JSON of a model with a column the model leaves out).
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/TimeletController.php:55: `timelets.mstamp` (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated): PHP's JSON of the model can show it, and the generated model doesn't hold it
+/// - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:55: `timelets.ustamp` (no date cast), `timelets.rstamp` (no date cast), `timelets.udate` (no date cast): PHP shows the text as stored, and the generated model holds a point in time
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_shown() -> laravel::Result<Response> {
     laravel::abort!(501);
@@ -155,7 +162,7 @@ pub async fn store_shown() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_text(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: crate::php::opt_uncast_time_text(crate::http::middleware::input_text(&mut request, "at").await?, "sqlite".to_owned())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     Ok(Json(serde_json::json!({ "made": (true) })).into_response())
 }
 
@@ -166,6 +173,7 @@ pub async fn store_text(mut request: laravel::http::Request) -> laravel::Result<
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:60` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - JSON of a model with a column the model leaves out at app/Http/Controllers/TimeletController.php:60
+/// - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:60
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
@@ -181,7 +189,7 @@ pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response>
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:117` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a model field of an unsupported type at app/Http/Controllers/TimeletController.php:117
+/// - read of a date column without a date cast at app/Http/Controllers/TimeletController.php:117
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn day(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
@@ -208,13 +216,16 @@ pub async fn label(Params(timelet_key): Params<i64>) -> laravel::Result<Response
 ///
 /// Routes: `GET timelets/{timelet}/stamp`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:70` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a time column without a date cast at app/Http/Controllers/TimeletController.php:70
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn stamp(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Timelet", timelet_key))),
     };
-    Ok(Json(serde_json::json!({ "at": (crate::clock::at(timelet.ustamp)) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@stampSet` (app/Http/Controllers/TimeletController.php:73).

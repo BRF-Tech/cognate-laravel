@@ -17,7 +17,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Shoal { label: "made".to_owned(), spotted_at: crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(Shoal { label: "made".to_owned(), spotted_at: crate::php::opt_uncast_time_text(crate::http::middleware::input_text(&mut request, "at").await?, "pgsql".to_owned())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     Ok(Json(serde_json::json!({ "made": (true) })).into_response())
 }
 
@@ -25,28 +25,33 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 ///
 /// Routes: `POST api/v1/shoals/day`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store_day(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Shoal { label: "made".to_owned(), spotted_on: crate::php::opt_date_cast_from_text(crate::http::middleware::input_text(&mut request, "on").await?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+/// cognate: body not translated (not translated yet: write of a date column without a date cast).
+/// - write of a date column without a date cast at app/Http/Controllers/ShoalController.php:32: `shoals.spotted_on`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn store_day() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\ShoalController@storeFine` (app/Http/Controllers/ShoalController.php:18).
 ///
 /// Routes: `POST api/v1/shoals/fine`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn store_fine(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Shoal { label: "made".to_owned(), fine_at: crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+/// cognate: body not translated (not translated yet: text for a time column without a date cast, of a type the time table doesn't cover).
+/// - text for a time column without a date cast, of a type the time table doesn't cover at app/Http/Controllers/ShoalController.php:20: `shoals.fine_at` is `timestamp(6) without time zone`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn store_fine() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\ShoalController@show` (app/Http/Controllers/ShoalController.php:25).
 ///
 /// Routes: `GET|HEAD api/v1/shoals/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/ShoalController.php:27` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - JSON of a model with a time column without a date cast at app/Http/Controllers/ShoalController.php:27
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShoalController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Shoal::query().filter(Shoal::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shoal", cognate_find_ids)) } })).into_response())
+    return Err(laravel::abort(501));
 }

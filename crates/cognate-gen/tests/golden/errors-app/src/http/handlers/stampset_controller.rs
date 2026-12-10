@@ -15,39 +15,48 @@ use crate::models::*;
 ///
 /// Routes: `GET formatsets/{formatset}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:38` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:38
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn format_read(Params(formatset_key): Params<i64>) -> laravel::Result<Response> {
     let formatset = match Formatset::find(formatset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Formatset", formatset_key))),
     };
-    Ok(Json(serde_json::json!({ "at": (crate::clock::at(formatset.fstamp)) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@logicRead` (app/Http/Controllers/StampsetController.php:51).
 ///
 /// Routes: `GET logicsets/{logicset}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:53` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:53
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn logic_read(Params(logicset_key): Params<i64>) -> laravel::Result<Response> {
     let logicset = match Logicset::find(logicset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Logicset", logicset_key))),
     };
-    Ok(Json(serde_json::json!({ "at": (crate::clock::at(logicset.lstamp)) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@mergeRead` (app/Http/Controllers/StampsetController.php:46).
 ///
 /// Routes: `GET mergesets/{mergeset}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:48` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:48
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn merge_read(Params(mergeset_key): Params<i64>) -> laravel::Result<Response> {
     let mergeset = match Mergeset::find(mergeset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Mergeset", mergeset_key))),
     };
-    Ok(Json(serde_json::json!({ "at": (crate::clock::at(mergeset.mstamp)) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@aWrite` (app/Http/Controllers/StampsetController.php:22).
@@ -64,10 +73,11 @@ pub async fn a_write() -> laravel::Result<Response> {
 ///
 /// Routes: `POST stampsets/b`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a time column whose cast status is unknown).
+/// - write of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:31: `stampsets.bstamp`: cast status unknown: `App\Models\Concerns\SetsBstamp` sets it through `setBstampAttribute()`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn b_write() -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Stampset { bstamp: Some(crate::clock::db_time(crate::clock::now())), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\StampsetController@aRead` (app/Http/Controllers/StampsetController.php:17).
@@ -87,11 +97,14 @@ pub async fn a_read(Params(stampset_key): Params<i64>) -> laravel::Result<Respon
 ///
 /// Routes: `GET traitsets/{traitset}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:43` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:43
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn trait_read(Params(traitset_key): Params<i64>) -> laravel::Result<Response> {
     let traitset = match Traitset::find(traitset_key).await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Traitset", traitset_key))),
     };
-    Ok(Json(serde_json::json!({ "at": (crate::clock::at(traitset.tstamp)) })).into_response())
+    return Err(laravel::abort(501));
 }

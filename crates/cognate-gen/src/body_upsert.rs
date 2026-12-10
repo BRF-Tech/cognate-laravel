@@ -746,8 +746,8 @@ impl T<'_, '_> {
                     Err(why) => sets = Err(why),
                 }
             }
-            match sets {
-                Ok(sets) => Some(self.changes_map(m, UPSERTED, &sets, touch.is_some())),
+            match sets.and_then(|sets| self.changes_map(m, UPSERTED, &sets, touch.is_some())) {
+                Ok(changes) => Some(changes),
                 Err(why) => {
                     self.changes_why = Some(why);
                     None
@@ -1332,8 +1332,21 @@ impl T<'_, '_> {
             .collect();
         // A `created` observer that reads `getAttributes()` (v0.11): the attributes the insert
         // leaves, the ones the code set only when it did, then `updated_at`, `created_at` and
-        // the new key, as `performInsert` adds them.
+        // the new key, as `performInsert` adds them. PHP holds a stamp without a date cast as the
+        // text it wrote.
+        let uncast_stamp = ["updated_at", "created_at"].into_iter().find(|ts| {
+            m.fields
+                .iter()
+                .any(|f| f.name == *ts && f.uncast_time.is_some())
+        });
         let created_raw = match &d.raw {
+            Ok(_) if self.observers_read_attributes(&m.class) && uncast_stamp.is_some() => {
+                self.created_raw = Some(Err(format!(
+                    "`{}`, a time column without a date cast",
+                    uncast_stamp.unwrap_or_default()
+                )));
+                None
+            }
             Ok(r) if self.observers_read_attributes(&m.class) => {
                 let mut attrs = r.clone();
                 let mut when = Vec::new();
@@ -1390,8 +1403,8 @@ impl T<'_, '_> {
                     })
                     .collect::<Result<Vec<_>, String>>()
             });
-            match sets {
-                Ok(sets) => Some(self.changes_map(&m, var, &sets, touch.is_some())),
+            match sets.and_then(|sets| self.changes_map(&m, var, &sets, touch.is_some())) {
+                Ok(changes) => Some(changes),
                 Err(why) => {
                     self.changes_why = Some(why);
                     None

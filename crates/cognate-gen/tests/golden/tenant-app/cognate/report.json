@@ -27,8 +27,8 @@
   "summary": {
     "units": 112,
     "by_status": {
-      "generated": 58,
-      "partial": 54
+      "generated": 56,
+      "partial": 56
     },
     "by_kind": {
       "config": {
@@ -42,8 +42,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 22,
-        "partial": 23
+        "generated": 21,
+        "partial": 24
       },
       "job": {
         "generated": 1
@@ -59,8 +59,8 @@
         "partial": 5
       },
       "route": {
-        "generated": 22,
-        "partial": 23
+        "generated": 21,
+        "partial": 24
       },
       "service": {
         "generated": 1
@@ -70,24 +70,26 @@
   "routes": {
     "total": 45,
     "registered": 45,
-    "complete": 22,
+    "complete": 21,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 10,
+      "guard prefix": 11,
       "not translated yet: JSON of a model with a column the model leaves out": 1,
       "not translated yet: get() of a hidden model column": 2,
       "not translated yet: pluck() of a hidden model column": 1,
       "not translated yet: query on a column the model doesn't map": 1,
+      "not translated yet: text for a time column without a date cast, of a type the time table doesn't cover": 1,
       "not translated yet: write of a column the model doesn't map": 1,
-      "not translated yet: write of a column whose cast isn't modelled here yet": 4
+      "not translated yet: write of a column whose cast isn't modelled here yet": 4,
+      "not translated yet: write of a date column without a date cast": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 51,
-    "methods_translated": 31,
+    "methods_translated": 28,
     "expressions_total": 554,
-    "expressions_translated": 425
+    "expressions_translated": 407
   },
   "units": [
     {
@@ -617,11 +619,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/shoals/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/ShoalController.php:25",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/shoals/{id}",
         "php": "App\\Http\\Controllers\\ShoalController@show"
       }
@@ -1499,12 +1504,25 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\ShoalController@show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/ShoalController.php:27 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a time column without a date cast",
+          "location": "app/Http/Controllers/ShoalController.php:27",
+          "evidence": "`shoals.spotted_at` (no date cast), `shoals.fine_at` (no date cast), `shoals.spotted_on` (no date cast): PHP shows the text as stored, and the generated model holds a point in time"
+        }
+      ],
       "file": "src/http/handlers/shoal_controller.rs",
       "source": "app/Http/Controllers/ShoalController.php:25",
       "details": {
+        "cut": "app/Http/Controllers/ShoalController.php:27",
+        "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 0
       }
     },
     {
@@ -1517,9 +1535,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "text written to a date column in a form only strtotime() reads",
+          "construct": "text for a time column without a date cast in a form the time table doesn't prove",
           "location": "app/Http/Controllers/ShoalController.php:13",
-          "evidence": "`spotted_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+          "evidence": "`shoals.spotted_at`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text"
         }
       ],
       "file": "src/http/handlers/shoal_controller.rs",
@@ -1534,27 +1552,21 @@
       "id": "handler:App\\Http\\Controllers\\ShoalController@storeDay",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "501 stub: not translated yet: write of a date column without a date cast"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "text written to a date column in a form only strtotime() reads",
+          "construct": "write of a date column without a date cast",
           "location": "app/Http/Controllers/ShoalController.php:32",
-          "evidence": "`spotted_on`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
-        },
-        {
-          "class": "not_yet",
-          "construct": "text written to a `date`-cast attribute on a driver other than PostgreSQL",
-          "location": "app/Http/Controllers/ShoalController.php:32",
-          "evidence": "`Shoal::spotted_on`: Eloquent stores `fromDateTime()`'s `Y-m-d H:i:s` text (Laravel 13 `HasAttributes::setAttribute`); a PostgreSQL `date` column keeps its day, as the generated `Date` does, another driver keeps the text: the generated code checks the connection's driver and fails closed off PostgreSQL"
+          "evidence": "`shoals.spotted_on`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column"
         }
       ],
       "file": "src/http/handlers/shoal_controller.rs",
       "source": "app/Http/Controllers/ShoalController.php:30",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 3
       }
     },
     {
@@ -1562,21 +1574,21 @@
       "id": "handler:App\\Http\\Controllers\\ShoalController@storeFine",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "501 stub: not translated yet: text for a time column without a date cast, of a type the time table doesn't cover"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "text written to a date column in a form only strtotime() reads",
+          "construct": "text for a time column without a date cast, of a type the time table doesn't cover",
           "location": "app/Http/Controllers/ShoalController.php:20",
-          "evidence": "`fine_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+          "evidence": "`shoals.fine_at` is `timestamp(6) without time zone`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only"
         }
       ],
       "file": "src/http/handlers/shoal_controller.rs",
       "source": "app/Http/Controllers/ShoalController.php:18",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 3
       }
     },
     {
@@ -1901,12 +1913,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "text written to a date column in a form only strtotime() reads",
-      "count": 3,
-      "first": "app/Http/Controllers/ShoalController.php:13"
-    },
-    {
-      "class": "not_yet",
       "construct": "JSON of a model whose own code changes what it shows",
       "count": 2,
       "first": "app/Http/Controllers/TideController.php:48"
@@ -1934,6 +1940,12 @@
       "construct": "JSON of a model with a column whose cast isn't modelled here yet",
       "count": 1,
       "first": "app/Http/Controllers/SafeController.php:96"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a time column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:27"
     },
     {
       "class": "not_yet",
@@ -1967,15 +1979,27 @@
     },
     {
       "class": "not_yet",
-      "construct": "text written to a `date`-cast attribute on a driver other than PostgreSQL",
+      "construct": "text for a time column without a date cast in a form the time table doesn't prove",
       "count": 1,
-      "first": "app/Http/Controllers/ShoalController.php:32"
+      "first": "app/Http/Controllers/ShoalController.php:13"
+    },
+    {
+      "class": "not_yet",
+      "construct": "text for a time column without a date cast, of a type the time table doesn't cover",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:20"
     },
     {
       "class": "not_yet",
       "construct": "write of a column the model doesn't map",
       "count": 1,
       "first": "app/Http/Controllers/TideController.php:24"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a date column without a date cast",
+      "count": 1,
+      "first": "app/Http/Controllers/ShoalController.php:32"
     }
   ],
   "bridge": {

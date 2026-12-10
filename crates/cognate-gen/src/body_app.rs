@@ -1082,6 +1082,85 @@ impl T<'_, '_> {
         self.gap(line, GapClass::NotYet, construct, evidence);
     }
 
+    /// A model given to a view as `key`: the time columns without a date cast the view shows
+    /// (`$key->column` among its `reads`), and those of a relation it reads (`$key->relation`,
+    /// whose own reads the view's list doesn't name): a gap each, `true` when there is one.
+    pub(super) fn view_uncast_times(
+        &mut self,
+        line: u32,
+        model: &str,
+        key: &str,
+        reads: &BTreeSet<(String, String)>,
+    ) -> bool {
+        let Some(app) = self.app() else {
+            return false;
+        };
+        let Some(m) = app.model(model).cloned() else {
+            return false;
+        };
+        let mut found: Vec<String> = Vec::new();
+        for (var, prop) in reads {
+            if var != key {
+                continue;
+            }
+            if let Some(f) = m.fields.iter().find(|f| column_of(f) == prop.as_str())
+                && f.uncast_time.is_some()
+            {
+                found.push(format!("`${key}->{prop}`"));
+                continue;
+            }
+            for r in m.relations.iter().filter(|r| r.php_name == *prop) {
+                let targets: Vec<String> = if app.model(&r.target).is_some() {
+                    vec![r.target.clone()]
+                } else {
+                    app.models.keys().cloned().collect()
+                };
+                for t in targets {
+                    for c in self.uncast_time_serialized(&t) {
+                        found.push(format!("`${key}->{prop}`: {c}"));
+                    }
+                }
+            }
+        }
+        for what in &found {
+            self.app_gap(
+                line,
+                "view read of a time column without a date cast",
+                format!("{what}: PHP shows the text as stored, and the generated model holds a point in time"),
+            );
+        }
+        !found.is_empty()
+    }
+
+    /// The gap of a use of a time column the model can't hold as PHP does
+    /// ([`ir::Field::uncast_time`]): `what` is the use (`read`, `JSON`, `pluck()`, ...).
+    pub(super) fn uncast_time_gap(&mut self, line: u32, what: &str, m: &ir::Model, f: &ir::Field) {
+        let Some(u) = &f.uncast_time else {
+            return;
+        };
+        let column = column_of(f);
+        let (kind, holds) = if u.date {
+            ("date", "a date")
+        } else {
+            ("time", "a point in time")
+        };
+        match &u.unknown {
+            Some(why) => self.app_gap(
+                line,
+                &format!("{what} of a {kind} column whose cast status is unknown"),
+                format!("`{}.{column}`: cast status unknown: {why}", m.table),
+            ),
+            None => self.app_gap(
+                line,
+                &format!("{what} of a {kind} column without a date cast"),
+                format!(
+                    "`{}.{column}`: PHP shows the text as stored; the generated model holds {holds}",
+                    m.table
+                ),
+            ),
+        }
+    }
+
     /// A statement this module translates, or `None` to leave it to the handler rules.
     pub(super) fn app_stmt(&mut self, s: &Stmt) -> Option<Option<Vec<S>>> {
         self.app()?;
@@ -2374,7 +2453,11 @@ impl T<'_, '_> {
             {
                 let other = if matches!(&**r, Expr::Null) { l } else { r };
                 let is_null = *op == BinOp::Identical;
-                let (v, ty) = self.expr(line, other)?;
+                // `$m->f === null` uses no value of `f` but its nullness.
+                self.null_test = matches!(&**other, Expr::Prop { object, .. } if matches!(&**object, Expr::Var(_)));
+                let read = self.expr(line, other);
+                self.null_test = false;
+                let (v, ty) = read?;
                 match ty {
                     Ty::Opt(_) | Ty::OptModel(_) => {
                         Some(Some((E::IsNull(Box::new(v), is_null), Ty::Bool)))
@@ -3432,6 +3515,7 @@ impl T<'_, '_> {
         name: &str,
         nullsafe: bool,
     ) -> Option<Option<(E, Ty)>> {
+        let null_test = std::mem::take(&mut self.null_test);
         let (o, ty) = self.expr(line, object)?;
         let (model, optional) = match &ty {
             Ty::Model(m) => (m.clone(), false),
@@ -3484,6 +3568,12 @@ impl T<'_, '_> {
                     "read of a hidden model field",
                     format!("`{model}::{name}`"),
                 );
+                return Some(None);
+            }
+            // A time column without a date cast: PHP's attribute is the text, the model holds a
+            // point in time. Only a comparison with null reads it.
+            if f.uncast_time.is_some() && !null_test {
+                self.uncast_time_gap(line, "read", &m, f);
                 return Some(None);
             }
             let base = match &f.ty {
@@ -5581,6 +5671,71 @@ impl T<'_, '_> {
     /// (`crate::php::date_from_text`): the calendar and ISO 8601 forms are translated; text only
     /// Carbon's full `strtotime()` grammar reads (`tomorrow`, `+1 day`, ...) answers 501 there,
     /// a path of this body that isn't translated.
+    /// Text `v` for a time column without a date cast (`f`, `opt`: nullable text), written or
+    /// compared: `crate::php::uncast_time_text` of it, its runtime gap noted. A column type the
+    /// time table doesn't cover, and a model with a connection of its own (the runtime check
+    /// reads the default connection's driver), are a gap.
+    pub(super) fn uncast_text_op(
+        &mut self,
+        line: u32,
+        m: &ir::Model,
+        f: &ir::Field,
+        v: E,
+        opt: bool,
+    ) -> Option<E> {
+        let u = f.uncast_time.as_ref()?;
+        let column = column_of(f);
+        if !u.proven {
+            self.app_gap(
+                line,
+                "text for a time column without a date cast, of a type the time table doesn't cover",
+                format!(
+                    "`{}.{column}` is `{}`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only",
+                    m.table, u.sql_type
+                ),
+            );
+            return None;
+        }
+        if self.source_prop(&m.class, "connection").is_some() {
+            self.app_gap(
+                line,
+                "text for a time column without a date cast on a model with a connection of its own",
+                format!(
+                    "`{}::{column}`: the generated code checks the default connection's driver",
+                    m.name
+                ),
+            );
+            return None;
+        }
+        let g = Gap {
+            class: GapClass::NotYet,
+            construct:
+                "text for a time column without a date cast in a form the time table doesn't prove"
+                    .to_owned(),
+            location: Some(format!("{}:{line}", self.ctx.file)),
+            evidence: format!(
+                "`{}.{column}`: PHP binds the text as given (SQLite keeps it, PostgreSQL's `timestamp(0) without time zone` parses it); the generated code takes exactly `Y-m-d H:i:s` text naming a real second the app's zone has (not in a DST gap), which the column holds byte for byte, and answers 501 for other text",
+                m.table
+            ),
+            bridge: None,
+        };
+        if !self.runtime_gaps.contains(&g) {
+            self.runtime_gaps.push(g);
+        }
+        let driver = match u.driver {
+            ir::Driver::Sqlite => "sqlite",
+            ir::Driver::Postgres => "pgsql",
+        };
+        Some(E::App(Box::new(AppE::Php {
+            op: if opt {
+                "opt_uncast_time_text"
+            } else {
+                "uncast_time_text"
+            },
+            args: vec![v, E::Str(driver.to_owned())],
+        })))
+    }
+
     fn date_text_gap(&mut self, line: u32, column: &str) {
         let g = Gap {
             class: GapClass::NotYet,
@@ -5951,7 +6106,13 @@ impl T<'_, '_> {
             out.push((column_of_name(m, f), f.clone(), kind));
         }
         for ts in ["updated_at", "created_at"] {
-            if m.fields.iter().any(|f| f.name == ts) && !out.iter().any(|(_, x, _)| x == ts) {
+            if let Some(f) = m.fields.iter().find(|f| f.name == ts)
+                && !out.iter().any(|(_, x, _)| x == ts)
+            {
+                // A stamp without a date cast holds what Eloquent set, not its text.
+                if f.uncast_time.is_some() {
+                    return Some(Err(format!("`{ts}`, a time column without a date cast")));
+                }
                 out.push((ts.to_owned(), ts.to_owned(), "opt_time"));
             }
         }
@@ -6113,10 +6274,12 @@ impl T<'_, '_> {
         let Some((_, ty)) = probe else {
             return Err(format!("`{column}`'s value"));
         };
-        let date_cast = matches!(column, "created_at" | "updated_at")
-            || self
-                .source_cast(&m.class, column)
-                .is_some_and(|c| c.starts_with("date") || c.starts_with("immutable_date"));
+        // A time column without a date cast, or whose cast status is unknown, never is.
+        let date_cast = f.uncast_time.is_none()
+            && (matches!(column, "created_at" | "updated_at")
+                || self
+                    .source_cast(&m.class, column)
+                    .is_some_and(|c| c.starts_with("date") || c.starts_with("immutable_date")));
         let opt = |t: &Ty, base: &Ty| matches!(t, Ty::Opt(i) if **i == *base);
         let kind = match (&f.ty, &ty) {
             (_, Ty::Null) if f.nullable => "null",
@@ -6333,8 +6496,12 @@ impl T<'_, '_> {
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
-        // connection of its own keeps the gap (the check reads the default connection).
-        if f.ty == FieldType::Date && self.source_prop(&m.class, "connection").is_none() {
+        // connection of its own keeps the gap (the check reads the default connection). A `date`
+        // column without a date cast takes the rule below.
+        if f.ty == FieldType::Date
+            && f.uncast_time.is_none()
+            && self.source_prop(&m.class, "connection").is_none()
+        {
             let op = match &ty {
                 Ty::Str => Some(("date_cast_from_text", false)),
                 Ty::Opt(inner) if **inner == Ty::Str && f.nullable => {
@@ -6363,6 +6530,53 @@ impl T<'_, '_> {
                     f.name.clone(),
                     E::App(Box::new(AppE::Column {
                         value: Box::new(E::App(Box::new(AppE::Php { op, args: vec![v] }))),
+                        col: ColTy {
+                            ty: f.ty.clone(),
+                            nullable: f.nullable,
+                            from_opt,
+                            encrypted,
+                        },
+                    })),
+                ));
+            }
+        }
+        // A time column without a date cast: PHP keeps the value as given. Text is written
+        // where the time table proves the bytes (`crate::php::uncast_time_text`); a point in
+        // time is written as its wall clock, as PHP formats a Carbon. A column whose cast status
+        // is unknown isn't written.
+        if let Some(u) = &f.uncast_time
+            && !matches!(ty, Ty::Null)
+        {
+            if u.unknown.is_some() {
+                self.uncast_time_gap(line, "write", m, &f);
+                return None;
+            }
+            // A `date` column: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s`
+            // text), which the time table has no rows for.
+            if u.date {
+                self.app_gap(
+                    line,
+                    "write of a date column without a date cast",
+                    format!(
+                        "`{}.{}`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `{}` column",
+                        m.table,
+                        column_of(&f),
+                        u.sql_type
+                    ),
+                );
+                return None;
+            }
+            let text = match &ty {
+                Ty::Str => Some(false),
+                Ty::Opt(inner) if **inner == Ty::Str && f.nullable => Some(true),
+                _ => None,
+            };
+            if let Some(from_opt) = text {
+                let value = self.uncast_text_op(line, m, &f, v, from_opt)?;
+                return Some((
+                    f.name.clone(),
+                    E::App(Box::new(AppE::Column {
+                        value: Box::new(value),
                         col: ColTy {
                             ty: f.ty.clone(),
                             nullable: f.nullable,
@@ -6700,6 +6914,7 @@ impl T<'_, '_> {
         }
         let mut columns: Vec<String> = Vec::new();
         let mut extras: Vec<(&'static str, String)> = Vec::new();
+        let mut times: Vec<String> = Vec::new();
         for m in &shown {
             for c in self.left_out_serialized(m) {
                 if !columns.contains(&c) {
@@ -6711,11 +6926,19 @@ impl T<'_, '_> {
                     extras.push(e);
                 }
             }
+            for c in self.uncast_time_serialized(m) {
+                if !times.contains(&c) {
+                    times.push(c);
+                }
+            }
         }
         if !columns.is_empty() {
             self.json_left_out.borrow_mut().push(columns.join(", "));
         }
         self.json_extras.borrow_mut().extend(extras);
+        if !times.is_empty() {
+            self.json_uncast_time.borrow_mut().push(times.join(", "));
+        }
     }
 
     /// What PHP's JSON of model `name` shows beyond the values its columns hold, which the
@@ -6797,13 +7020,47 @@ impl T<'_, '_> {
         let Some(m) = app.model(name) else {
             return Vec::new();
         };
-        if m.left_out.is_empty() {
+        self.shown_columns(m, &m.left_out)
+    }
+
+    /// The time columns of model `name` it can't show as PHP does (`ir::Field::uncast_time`)
+    /// that PHP's JSON of the model shows, as [`Self::left_out_serialized`] names them: PHP
+    /// shows the text the column holds, the generated model a point in time.
+    pub(super) fn uncast_time_serialized(&self, name: &str) -> Vec<String> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        let Some(m) = app.model(name) else {
+            return Vec::new();
+        };
+        let columns: Vec<(String, String)> = m
+            .fields
+            .iter()
+            .filter_map(|f| {
+                let u = f.uncast_time.as_ref()?;
+                let why = match &u.unknown {
+                    Some(why) => format!("cast status unknown: {why}"),
+                    None => "no date cast".to_owned(),
+                };
+                Some((column_of(f).to_owned(), why))
+            })
+            .collect();
+        self.shown_columns(m, &columns)
+    }
+
+    /// Those of `columns` ((column, why)) of model `m` its JSON shows: a column php-facts
+    /// reports hidden only when something can make it visible ([`Self::visibility_changes`]).
+    fn shown_columns(&self, m: &ir::Model, columns: &[(String, String)]) -> Vec<String> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        if columns.is_empty() {
             return Vec::new();
         }
         let php = app.facts.models.iter().find(|p| p.class == m.class);
         let mut changes: Option<Option<String>> = None;
         let mut out = Vec::new();
-        for (column, why) in &m.left_out {
+        for (column, why) in columns {
             let hidden =
                 php.is_some_and(|p| p.attributes.iter().any(|a| a.name == *column && a.hidden));
             if !hidden {
@@ -6832,26 +7089,15 @@ impl T<'_, '_> {
         let facts = self.app()?.facts;
         // The files of the classes the model is built from: what they call on `$this` runs on
         // the model's own instances.
-        let mut own: BTreeSet<String> = BTreeSet::new();
-        let mut todo = vec![m.class.clone()];
-        let mut seen = BTreeSet::new();
-        while let Some(class) = todo.pop() {
-            let class = class.trim_start_matches('\\').to_owned();
-            if !seen.insert(class.clone()) || class.starts_with("Illuminate\\") {
-                continue;
-            }
-            let Some((rel, file)) = facts.class(&class) else {
+        let own: BTreeSet<String> = match crate::models::app_lineage(facts, &m.class) {
+            Ok(l) => l.into_iter().map(|(_, rel, _)| rel).collect(),
+            Err(class) => {
                 return Some(format!(
                     "`{class}`, which `{}` is built from, isn't the app's own source, so what it calls isn't known",
                     m.class
                 ));
-            };
-            if let Some(c) = file.class(&class) {
-                todo.extend(c.extends.iter().cloned());
-                todo.extend(c.traits.iter().cloned());
             }
-            own.insert(rel);
-        }
+        };
         for rel in facts.app_php_files() {
             let Ok(text) = std::fs::read_to_string(facts.app_dir.join(&rel)) else {
                 return Some(format!(
@@ -7301,6 +7547,21 @@ impl T<'_, '_> {
         };
         // A value in a filter's column's form (`x` of type `xt`, already translated).
         let to_column = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
+            // A `date` column without a date cast: PHP binds the value as given and the column
+            // holds the text as stored, which the time table has no rows for.
+            if let Some(u) = f.uncast_time.as_ref().filter(|u| u.date) {
+                t.app_gap(
+                    line,
+                    "query value of a date column without a date cast",
+                    format!(
+                        "`{}.{}`: PHP binds the value as given; the time table has no rows for a `{}` column",
+                        m.table,
+                        column_of(f),
+                        u.sql_type
+                    ),
+                );
+                return None;
+            }
             let want = match &f.ty {
                 FieldType::Timestamp | FieldType::DateTime => Ty::Time,
                 ft => field_ty(ft)?,
@@ -7330,6 +7591,16 @@ impl T<'_, '_> {
                     })),
                     true,
                 ),
+                // Text compared with a time column without a date cast: PHP binds it as given;
+                // where the time table proves the bytes, the column's own text write binds them
+                // (`crate::php::uncast_time_text`). A known cast's or an unknown status' text
+                // stays a gap: no point in time is bound for text.
+                Ty::Str
+                    if want == Ty::Time
+                        && f.uncast_time.as_ref().is_some_and(|u| u.unknown.is_none()) =>
+                {
+                    (t.uncast_text_op(line, m, f, x, false)?, false)
+                }
                 other => {
                     t.app_gap(
                         line,
@@ -7578,6 +7849,11 @@ impl T<'_, '_> {
                         );
                         return None;
                     }
+                    // Each row's JSON shows the column's text as stored.
+                    if f.uncast_time.is_some() {
+                        self.uncast_time_gap(line, "get() of the columns", m, &f);
+                        return None;
+                    }
                     cols.push(f.name);
                 }
                 q.end = QEnd::GetFields(cols);
@@ -7628,6 +7904,11 @@ impl T<'_, '_> {
             ("pluck", 1) => {
                 let f = field(self, pos(0)?)?;
                 let column = column_of(&f).to_owned();
+                // The values are the column's text as stored.
+                if f.uncast_time.is_some() {
+                    self.uncast_time_gap(line, "pluck()", m, &f);
+                    return None;
+                }
                 // Eloquent's pluck() casts each value: decrypted, or the hash's text.
                 match self.secure_cast_of(m, &column) {
                     Some((crate::models::SecureCast::NotModelled, label)) => {
@@ -7721,6 +8002,19 @@ impl T<'_, '_> {
                             r.push((column_of_name(m, f), f.clone(), kind));
                         }
                     }
+                }
+                // A stamp without a date cast holds what Eloquent set, not its text.
+                if wants_raw
+                    && let Some(ts) = ["updated_at", "created_at"].into_iter().find(|ts| {
+                        m.fields
+                            .iter()
+                            .any(|f| f.name == *ts && f.uncast_time.is_some())
+                            && raw
+                                .as_ref()
+                                .is_ok_and(|r| !r.iter().any(|(_, x, _)| x == ts))
+                    })
+                {
+                    raw = Err(format!("`{ts}`, a time column without a date cast"));
                 }
                 if wants_raw && let Ok(r) = &mut raw {
                     for ts in ["updated_at", "created_at"] {

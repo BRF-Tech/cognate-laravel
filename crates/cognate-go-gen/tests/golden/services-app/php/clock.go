@@ -36,13 +36,14 @@ func Now(ctx context.Context) time.Time {
 }
 
 // DBTime is a time as Eloquent writes it to a date or timestamp column: the grammar's
-// 'Y-m-d H:i:s' of the time in the app's zone, without its fraction. Laravel Go writes a
-// time's UTC wall clock (go.laravel.com db/values.go:102-110; db/postgres/postgres.go:74-82
-// turns it to UTC before pgx writes it), so the result is that wall clock as a UTC time.
+// 'Y-m-d H:i:s' of the time's own wall clock, without its fraction (fromDateTime() formats the
+// Carbon in its own zone; a Carbon in another zone than the app's is written with that zone's
+// wall clock, php/tests/fixtures/time-writes.json). The generated code's times are in the app's
+// zone (Now, DateFromText, UncastTimeText, FromDBTime). Laravel Go writes a time's UTC wall
+// clock (go.laravel.com db/values.go:102-110; db/postgres/postgres.go:74-82 turns it to UTC
+// before pgx writes it), so the result is that wall clock as a UTC time.
 func DBTime(t time.Time) time.Time {
-	w := t.In(Zone)
-
-	return time.Date(w.Year(), w.Month(), w.Day(), w.Hour(), w.Minute(), w.Second(), 0, time.UTC)
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
 }
 
 // FromDBTime is a time Laravel Go read from a date or timestamp column (the stored wall clock
@@ -50,8 +51,14 @@ func DBTime(t time.Time) time.Time {
 // Date::createFromFormat() of the text in the app's zone. The text names no offset, so
 // timelib picks it without a DST flag (do_adjust_timezone without have_zone): a wall time a DST
 // gap skips moves forward by the gap, one a fold repeats takes the offset in effect just after
-// it read as UTC. A time in any other location than UTC has been moved already and stays.
+// it read as UTC. A time pgx read from a `timestamp with time zone` column is in the process's
+// Local location: it moves into the app's zone (the generator maps such a column only where that
+// zone is a fixed UTC, the offset PHP reads). A time in any other location has been moved
+// already and stays.
 func FromDBTime(t time.Time) time.Time {
+	if t.Location() == time.Local {
+		return t.In(Zone)
+	}
 	if t.Location() != time.UTC || Zone == time.UTC {
 		return t
 	}
@@ -124,6 +131,77 @@ func DateFromText(text string) (time.Time, error) {
 	}
 
 	return at, nil
+}
+
+// UncastTimeText is text written to a time column without a date cast. PHP binds the text as it
+// is given: SQLite keeps it, a PostgreSQL `timestamp(0) without time zone` column parses it
+// (php/tests/fixtures/time-writes.json, Laravel 12 and 13 on PHP 8.3 and 8.4). The generated
+// model holds a time, which DBTime writes as its 'Y-m-d H:i:s' wall clock: the given text byte for
+// byte only when the text is exactly 'Y-m-d H:i:s', names a real second, and the app's zone has
+// that wall clock (one a fold repeats is written back the same; one a DST gap skips can't be
+// held). Other text answers 501 (Cognate's runtime gap) instead of writing other bytes. The
+// generator emits it only on the driver whose column type the table proves.
+func UncastTimeText(text string) (time.Time, error) {
+	at, why := uncastTime(text)
+	if why != "" {
+		return time.Time{}, NotTranslatedHere("text written to a time column without a date cast: " + why + ": PHP binds the text as given")
+	}
+
+	return at, nil
+}
+
+// OptUncastTimeText is UncastTimeText of text that may be null (null stays null).
+func OptUncastTimeText(text *string) (*time.Time, error) {
+	if text == nil {
+		return nil, nil
+	}
+	at, err := UncastTimeText(*text)
+	if err != nil {
+		return nil, err
+	}
+
+	return &at, nil
+}
+
+// uncastTime is the time UncastTimeText writes for text, or why it doesn't.
+func uncastTime(text string) (time.Time, string) {
+	const shape = "only 'Y-m-d H:i:s' text is written as PHP writes it"
+	if len(text) != 19 {
+		return time.Time{}, shape
+	}
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		ok := c >= '0' && c <= '9'
+		switch i {
+		case 4, 7:
+			ok = c == '-'
+		case 10:
+			ok = c == ' '
+		case 13, 16:
+			ok = c == ':'
+		}
+		if !ok {
+			return time.Time{}, shape
+		}
+	}
+	n := func(from, to int) int {
+		v := 0
+		for _, c := range text[from:to] {
+			v = v*10 + int(c-'0')
+		}
+
+		return v
+	}
+	y, mo, d, h, mi, s := n(0, 4), n(5, 7), n(8, 10), n(11, 13), n(14, 16), n(17, 19)
+	if y < 1 || mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo) || h > 23 || mi > 59 || s > 59 {
+		return time.Time{}, "text that names no real second (SQLite keeps it, PostgreSQL refuses it)"
+	}
+	at := time.Date(y, time.Month(mo), d, h, mi, s, 0, Zone)
+	if at.Year() != y || int(at.Month()) != mo || at.Day() != d || at.Hour() != h || at.Minute() != mi || at.Second() != s {
+		return time.Time{}, "a wall time in the app zone's DST gap"
+	}
+
+	return at, ""
 }
 
 // OptDateFromText is DateFromText of text that may be null (null stays null).

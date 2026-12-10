@@ -9,7 +9,6 @@ import (
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -20,7 +19,7 @@ import (
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShoalControllerStore(r *web.Request, params []string) *web.Response {
 	cognate_go1 := "made"
-	cognate_go2, err := php.OptDateFromText(php.InputText(r, "at"))
+	cognate_go2, err := php.OptUncastTimeText(php.InputText(r, "at"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -39,8 +38,8 @@ func ShoalControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/shoals/day`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a body that fails closed on some paths (runtime gaps): text written to a date column in a form only strtotime() reads; text written to a `date`-cast attribute on a driver other than PostgreSQL
+// cognate-go: body not translated by Cognate (not translated yet: write of a date column without a date cast).
+// - write of a date column without a date cast at app/Http/Controllers/ShoalController.php:32
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShoalControllerStoreDay(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -50,29 +49,19 @@ func ShoalControllerStoreDay(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/shoals/fine`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: text for a time column without a date cast, of a type the time table doesn't cover).
+// - text for a time column without a date cast, of a type the time table doesn't cover at app/Http/Controllers/ShoalController.php:20
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ShoalControllerStoreFine(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.OptDateFromText(php.InputText(r, "at"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.OptDBTime(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Shoal](r, "shoals", db.Values{"label": cognate_go1, "fine_at": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	return php.JSONResponse(php.Object{{Key: "made", Value: true}}, 200)
+	return php.NotTranslated()
 }
 
 // ShoalControllerShow is PHP's `App\Http\Controllers\ShoalController@show` (app/Http/Controllers/ShoalController.php:25).
 //
 // Routes: `GET|HEAD api/v1/shoals/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ShoalController.php:27` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func ShoalControllerShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -82,10 +71,5 @@ func ShoalControllerShow(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	cognate_go2 := id
-	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Shoal](), cognate_go2, cognate_go2, "App\\Models\\Shoal")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go3, 200)
+	return php.NotTranslated()
 }

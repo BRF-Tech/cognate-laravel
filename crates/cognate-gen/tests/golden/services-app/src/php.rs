@@ -994,6 +994,76 @@ pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<lara
     v.map(date_cast_from_text).transpose()
 }
 
+/// Text written to a time column without a date cast. PHP binds the text as it is given: SQLite
+/// keeps it, a PostgreSQL `timestamp(0) without time zone` column parses it
+/// (php/tests/fixtures/time-writes.json, Laravel 12 and 13 on PHP 8.3 and 8.4). The generated
+/// model holds a `DbTime`, which writes the `Y-m-d H:i:s` wall clock of the app's zone: the given
+/// text byte for byte only when the text is exactly `Y-m-d H:i:s`, names a real second, and the
+/// app's zone has that wall clock (a wall clock a fold repeats binds the same one back; one a DST
+/// gap skips can't be held), on the driver whose column type the generator read (`sqlite`,
+/// `pgsql`). Other text answers 501 (`Cognate\NotTranslated`) instead of writing other bytes.
+/// A query's text compared with such a column is bound the same way (PHP binds it as given).
+pub fn uncast_time_text(v: String, driver: String) -> laravel::Result<laravel::time::Timestamp> {
+    let here = laravel::db::default_connection()?.driver();
+    let on = match driver.as_str() {
+        "sqlite" => matches!(here, laravel::db::Driver::Sqlite),
+        "pgsql" => matches!(here, laravel::db::Driver::Postgres),
+        _ => false,
+    };
+    if !on {
+        return Err(error(
+            &["Cognate\\NotTranslated"],
+            format!("text written to a time column without a date cast is translated on the driver whose column type the generator read ({driver}) only (see cognate/report.json)"),
+        ));
+    }
+    uncast_time_text_in(&v, crate::clock::timezone())
+        .map_err(|why| error(&["Cognate\\NotTranslated"], format!("text written to a time column without a date cast: {why}: PHP binds the text as given (see cognate/report.json)")))
+}
+
+pub fn opt_uncast_time_text(
+    v: Option<String>,
+    driver: String,
+) -> laravel::Result<Option<laravel::time::Timestamp>> {
+    v.map(|v| uncast_time_text(v, driver)).transpose()
+}
+
+/// [`uncast_time_text`]'s value in an app whose zone is `tz`, or why the text isn't written.
+pub fn uncast_time_text_in(
+    v: &str,
+    tz: &laravel::time::tz::TimeZone,
+) -> Result<laravel::time::Timestamp, &'static str> {
+    let b = v.as_bytes();
+    let shaped = b.len() == 19
+        && b.iter().enumerate().all(|(i, c)| match i {
+            4 | 7 => *c == b'-',
+            10 => *c == b' ',
+            13 | 16 => *c == b':',
+            _ => c.is_ascii_digit(),
+        });
+    if !shaped {
+        return Err("only `Y-m-d H:i:s` text is written as PHP writes it");
+    }
+    let n = |r: std::ops::Range<usize>| v[r].parse::<i16>().unwrap_or(0);
+    let (y, mo, d, h, mi, s) = (n(0..4), n(5..7), n(8..10), n(11..13), n(14..16), n(17..19));
+    let wall = if y >= 1 {
+        laravel::time::civil::DateTime::new(y, mo as i8, d as i8, h as i8, mi as i8, s as i8, 0).ok()
+    } else {
+        None
+    };
+    let Some(wall) = wall else {
+        return Err("text that names no real second (SQLite keeps it, PostgreSQL refuses it)");
+    };
+    if matches!(
+        tz.to_ambiguous_timestamp(wall).offset(),
+        laravel::time::tz::AmbiguousOffset::Gap { .. }
+    ) {
+        return Err("a wall time in the app zone's DST gap");
+    }
+    crate::clock::from_db_wall_in(wall, tz)
+        .map(|v| v.at())
+        .map_err(|_| "a wall time the app's zone can't hold")
+}
+
 /// The wall time of a date text in the forms [`date_from_text`] reads.
 fn php_date_parts(v: &str) -> Option<(i16, i8, i8, i8, i8, i8)> {
     fn digits(s: &str, min: usize, max: usize) -> Option<(i64, &str)> {

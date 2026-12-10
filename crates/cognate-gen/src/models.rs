@@ -305,6 +305,24 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
             if matches!(ty, FieldType::Bool) && column.auto_increment {
                 ty = FieldType::I64;
             }
+            let uncast_time = matches!(
+                ty,
+                FieldType::Timestamp | FieldType::DateTime | FieldType::Date
+            )
+            .then(|| {
+                uncast_time(
+                    driver,
+                    &ty,
+                    &column.ty,
+                    &column.name,
+                    cast.as_deref(),
+                    source_cast.as_deref(),
+                    attr.is_some(),
+                    facts,
+                    &p.model.class,
+                )
+            })
+            .flatten();
             p.model.fields.push(ir::Field {
                 column: (name != column.name).then(|| column.name.clone()),
                 ty,
@@ -315,6 +333,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 doc: None,
                 cast,
                 source_cast,
+                uncast_time,
                 name,
             });
         }
@@ -936,11 +955,21 @@ pub(crate) fn source_accessor(file: &php::File, class: &str, column: &str) -> Op
 /// The classes model `class` is built from whose source is the app's: the class, its parents and
 /// its traits, the framework's aside, each as (the file, relative to the app, and the class). A
 /// class outside the app's source ends that branch.
-pub(crate) fn source_chain(
-    facts: &Facts,
-    class: &str,
-) -> Vec<(String, String, std::rc::Rc<php::File>)> {
+pub(crate) fn source_chain(facts: &Facts, class: &str) -> SourceChain {
+    app_classes(facts, class).0
+}
+
+/// A model's classes as [`source_chain`] gives them: (the file, relative to the app, the class,
+/// the parsed file).
+pub(crate) type SourceChain = Vec<(String, String, std::rc::Rc<php::File>)>;
+
+/// The walk [`source_chain`] and [`app_lineage`] share: the classes model `class` is built from
+/// whose source is the app's (the class, its parents and its traits, the framework's aside), each
+/// as (the file, relative to the app, the class, the parsed file), and the first class on the way
+/// whose source isn't the app's, which ends that branch.
+fn app_classes(facts: &Facts, class: &str) -> (SourceChain, Option<String>) {
     let mut out = Vec::new();
+    let mut outside = None;
     let mut todo = vec![class.to_owned()];
     let mut seen = BTreeSet::new();
     while let Some(c) = todo.pop() {
@@ -949,6 +978,9 @@ pub(crate) fn source_chain(
             continue;
         }
         let Some((rel, file)) = facts.class(&c) else {
+            if outside.is_none() {
+                outside = Some(c);
+            }
             continue;
         };
         if let Some(k) = file.class(&c) {
@@ -957,7 +989,7 @@ pub(crate) fn source_chain(
         }
         out.push((rel, c, file));
     }
-    out
+    (out, outside)
 }
 
 /// The attributes PHP appends to model `php`'s JSON (`$appends`): those model:show reports
@@ -1182,6 +1214,222 @@ fn with_time_zone(ty: &str) -> bool {
     ty.starts_with("timestamp") && ty.ends_with(" with time zone")
 }
 
+/// A time or date column the generated model can't hold as PHP does ([`ir::UncastTime`]), or
+/// `None` for one PHP holds as a date. model:show's cast decides: it reports `getDates()`'
+/// timestamps as `datetime` casts. A `datetime` or `immutable_datetime` cast (a format after `:`
+/// too) is a date, and on a `date` column a `date` or `immutable_date` one; no cast is a column
+/// without one; any other cast (`timestamp`, `date` on a time column, `accessor` for a mutator, a
+/// class) leaves its status unknown to the generator. The model's own `$dateFormat` (its class,
+/// or a parent or trait inside the app) leaves it unknown too: PHP writes and reads its dates in
+/// that format. So do, for a column without a date cast, a set mutator for it (PHP runs it
+/// instead of keeping the value as given) and a class the model is built from outside the app
+/// (which may declare either).
+///
+/// A column model:show didn't report (no attributes for the model, or the column missing from
+/// those it reported) takes the class's own literal cast ([`declared_cast`]), and the timestamps
+/// Eloquent's `getDates()` adds (`created_at` and `updated_at` unless `$timestamps` is false or
+/// the class renames them, `deleted_at` with `SoftDeletes`), only when nothing else can change
+/// it: every class the model is built from is the app's own or the framework's ([`app_lineage`],
+/// the proof the JSON's hidden columns take), none of them has a set mutator for the column, its
+/// own `$dateFormat` or a `mergeCasts()` call, and its `casts()` is a literal array. Otherwise
+/// the status is unknown, naming why. The column's type is never the source's: every field's
+/// type is the migrated database's (the schema read, `format_type()` on PostgreSQL), and a
+/// `timestamp with time zone` column is left out before this rule unless the app's zone is a
+/// fixed UTC literal.
+#[allow(clippy::too_many_arguments)]
+fn uncast_time(
+    driver: Driver,
+    ty: &FieldType,
+    sql_type: &str,
+    column: &str,
+    cast: Option<&str>,
+    source_cast: Option<&str>,
+    reported: bool,
+    facts: &Facts,
+    class: &str,
+) -> Option<ir::UncastTime> {
+    let date_column = *ty == FieldType::Date;
+    let dated = |c: &str| {
+        let c = c.to_ascii_lowercase();
+        let head = c.split(':').next().unwrap_or_default().to_owned();
+        matches!(head.as_str(), "datetime" | "immutable_datetime")
+            || (date_column && matches!(head.as_str(), "date" | "immutable_date"))
+    };
+    let lineage = app_lineage(facts, class);
+    // A class built from one outside the app: its own source is still read.
+    let alone = lineage.is_err().then(|| facts.class(class)).flatten();
+    let own: Vec<&php::Class> = match (&lineage, &alone) {
+        (Ok(l), _) => l
+            .iter()
+            .filter_map(|(name, _, file)| file.class(name))
+            .collect(),
+        (Err(_), Some((_, file))) => file.class(class).into_iter().collect(),
+        (Err(_), None) => Vec::new(),
+    };
+    let format = own.iter().find_map(|c| date_format(c));
+    let unknown = match (cast, source_cast) {
+        _ if format.is_some() => format,
+        (Some(c), _) if dated(c) => return None,
+        (Some(c), _) if c == "accessor" || c == "attribute" => {
+            Some("the model has an accessor or mutator for it".to_owned())
+        }
+        (Some(c), _) => Some(format!("its cast `{c}` isn't a `datetime` cast")),
+        (None, Some(c)) if reported => Some(format!(
+            "its cast `{c}` is declared in the model's source only"
+        )),
+        (None, None) if reported => None,
+        (None, own_cast) => match unreported_why(facts, class, &lineage, &own, column) {
+            Some(why) => Some(why),
+            None => match own_cast {
+                Some(c) if dated(c) => return None,
+                Some(c) => Some(format!("its cast `{c}` isn't a `datetime` cast")),
+                None if stamp(&own, column) => return None,
+                None => Some(
+                    "model:show didn't report the column and its own casts declare none (a cast its traits or parents declare doesn't count)"
+                        .to_owned(),
+                ),
+            },
+        },
+    };
+    // A class outside the app may set a mutator or a date format for it.
+    let unknown = unknown
+        .or_else(|| {
+            lineage.as_ref().err().map(|outside| {
+                format!("`{outside}`, which `{class}` is built from, isn't the app's own source")
+            })
+        })
+        .or_else(|| own.iter().find_map(|c| set_mutator(c, column)));
+    let ty = sql_type.trim().to_ascii_lowercase();
+    let proven = !date_column
+        && match driver {
+            Driver::Sqlite => ty == "datetime",
+            Driver::Postgres => ty == "timestamp(0) without time zone",
+        };
+    Some(ir::UncastTime {
+        sql_type: sql_type.to_owned(),
+        unknown,
+        proven,
+        driver,
+        date: date_column,
+    })
+}
+
+/// Why the own literal cast of a column model:show didn't report doesn't settle its status, or
+/// `None`: a class the model is built from outside the app, a set mutator, `mergeCasts()`, a
+/// `casts()` that computes its array.
+fn unreported_why(
+    facts: &Facts,
+    class: &str,
+    lineage: &Result<Lineage, String>,
+    own: &[&php::Class],
+    column: &str,
+) -> Option<String> {
+    let lineage = match lineage {
+        Ok(l) => l,
+        Err(outside) => {
+            return Some(format!(
+                "model:show didn't report the column, and `{outside}`, which `{class}` is built from, isn't the app's own source"
+            ));
+        }
+    };
+    if let Some(why) = own.iter().find_map(|c| set_mutator(c, column)) {
+        return Some(why);
+    }
+    for (name, rel, _) in lineage {
+        let text = std::fs::read_to_string(facts.app_dir.join(rel)).unwrap_or_default();
+        if text.is_empty() || text.contains("mergeCasts") {
+            return Some(format!(
+                "model:show didn't report the column, and `{name}` merges casts at run time (`mergeCasts()`) or its source isn't readable"
+            ));
+        }
+    }
+    if let Some(c) = own.first()
+        && let Some(m) = c.method("casts")
+        && !matches!(
+            m.body.as_slice(),
+            [php::Stmt::Return(_, Some(Expr::Array(_)))]
+        )
+    {
+        return Some(format!(
+            "model:show didn't report the column, and `{class}::casts()` computes its array"
+        ));
+    }
+    None
+}
+
+/// A model's classes as [`app_lineage`] gives them.
+pub(crate) type Lineage = Vec<(String, String, std::rc::Rc<php::File>)>;
+
+/// The classes a model is built from inside the app: the class, its parents and traits, the
+/// framework's (`Illuminate\`) aside, as (class, the file's path relative to the app, the parsed
+/// file); `Err` names the first one whose source isn't the app's. Nothing outside the app shapes
+/// the model when this is `Ok` (`T::visibility_changes` uses the same proof).
+pub(crate) fn app_lineage(facts: &Facts, class: &str) -> Result<Lineage, String> {
+    let (chain, outside) = app_classes(facts, class);
+    if let Some(outside) = outside {
+        return Err(outside);
+    }
+    Ok(chain
+        .into_iter()
+        .map(|(rel, c, file)| (c, rel, file))
+        .collect())
+}
+
+/// The model's own date format, named: a `$dateFormat` property or a `getDateFormat()` method.
+fn date_format(c: &php::Class) -> Option<String> {
+    if c.properties.iter().any(|p| p.name == "dateFormat") {
+        return Some(format!("`{}` sets its own `$dateFormat`", c.fqn));
+    }
+    c.method("getDateFormat")
+        .map(|_| format!("`{}` has its own `getDateFormat()`", c.fqn))
+}
+
+/// A timestamp Eloquent's `getDates()` adds as a date, for the classes the model is built from
+/// inside the app (`own`, the model's first): `created_at` and `updated_at` unless one of them
+/// sets `$timestamps` to false or renames the column (`CREATED_AT`, `UPDATED_AT`), `deleted_at`
+/// when one uses `SoftDeletes`.
+fn stamp(own: &[&php::Class], column: &str) -> bool {
+    if own.is_empty() {
+        return false;
+    }
+    match column {
+        "created_at" | "updated_at" => {
+            let renamed = if column == "created_at" {
+                "CREATED_AT"
+            } else {
+                "UPDATED_AT"
+            };
+            !own.iter().any(|c| {
+                c.properties
+                    .iter()
+                    .any(|p| p.name == "timestamps" && matches!(p.default, Some(Expr::Bool(false))))
+                    || c.constants.iter().any(|(n, _)| n == renamed)
+            })
+        }
+        "deleted_at" => own
+            .iter()
+            .any(|c| c.traits.iter().any(|t| t.ends_with("\\SoftDeletes"))),
+        _ => false,
+    }
+}
+
+/// The set mutator the class declares for `column`, named: `set<Column>Attribute()`, or an
+/// `Attribute` method (`<column>()` returning `Attribute`).
+fn set_mutator(c: &php::Class, column: &str) -> Option<String> {
+    let studly = names::pascal(column);
+    let setter = format!("set{studly}Attribute");
+    if c.method(&setter).is_some() {
+        return Some(format!("`{}` sets it through `{setter}()`", c.fqn));
+    }
+    c.method(&studly)
+        .filter(|m| {
+            m.returns
+                .as_deref()
+                .is_some_and(|r| r.rsplit('\\').next() == Some("Attribute"))
+        })
+        .map(|m| format!("`{}::{}()` is an `Attribute`", c.fqn, m.name))
+}
+
 fn pg_type(ty: &str) -> Option<FieldType> {
     let head = ty.split('(').next().unwrap_or(ty).trim();
     Some(match head {
@@ -1371,6 +1619,83 @@ mod tests {
                     assert!(why.contains(&format!("`{sql}`")), "{case}: {why}");
                     assert!(why.contains("not a fixed UTC literal"), "{case}: {why}");
                 }
+            }
+        }
+    }
+
+    /// One walk gives both views of the classes a model is built from. `source_chain` lists the
+    /// app's own (an app parent, an app trait; the framework's end a branch); `app_lineage` is the
+    /// same list when every class on the way is the app's, and otherwise names the first one that
+    /// isn't (a package parent, a package trait; with both, the trait, which the walk takes
+    /// first), while `source_chain` still lists the app's classes around it.
+    #[test]
+    fn source_chain_and_app_lineage_are_one_walk() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let put = |rel: &str, body: &str| {
+            let path = app.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, body).unwrap();
+        };
+        put(
+            "composer.json",
+            r#"{"autoload": {"psr-4": {"App\\": "app/"}}}"#,
+        );
+        put(
+            "php-facts.json",
+            r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": []}}"#,
+        );
+        for (name, body) in [
+            (
+                "Base",
+                "class Base extends \\Illuminate\\Database\\Eloquent\\Model {}",
+            ),
+            ("Stamps", "trait Stamps {}"),
+            ("Tide", "class Tide extends Base { use Stamps; }"),
+            (
+                "Reef",
+                "use Pkg\\Model;\n\nclass Reef extends Model { use Stamps; }",
+            ),
+            (
+                "Shoal",
+                "use Pkg\\Sluggable;\n\nclass Shoal extends Base { use Sluggable; }",
+            ),
+            (
+                "Wreck",
+                "class Wreck extends \\Pkg\\Model { use \\Pkg\\Sluggable; }",
+            ),
+        ] {
+            put(
+                &format!("app/Models/{name}.php"),
+                &format!("<?php\n\nnamespace App\\Models;\n\n{body}\n"),
+            );
+        }
+        let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        let cases: &[(&str, &[&str], Option<&str>)] = &[
+            ("Tide", &["Tide", "Stamps", "Base"], None),
+            ("Reef", &["Reef", "Stamps"], Some("Pkg\\Model")),
+            ("Shoal", &["Shoal", "Base"], Some("Pkg\\Sluggable")),
+            ("Wreck", &["Wreck"], Some("Pkg\\Sluggable")),
+        ];
+        for &(model, chain, outside) in cases {
+            let class = format!("App\\Models\\{model}");
+            let want: Vec<(String, String)> = chain
+                .iter()
+                .map(|c| (format!("App\\Models\\{c}"), format!("app/Models/{c}.php")))
+                .collect();
+            let listed: Vec<(String, String)> = source_chain(&facts, &class)
+                .into_iter()
+                .map(|(rel, c, _)| (c, rel))
+                .collect();
+            assert_eq!(listed, want, "{model}: source_chain");
+            match (app_lineage(&facts, &class), outside) {
+                (Ok(lineage), None) => {
+                    let lineage: Vec<(String, String)> =
+                        lineage.into_iter().map(|(c, rel, _)| (c, rel)).collect();
+                    assert_eq!(lineage, want, "{model}: app_lineage");
+                }
+                (Err(first), Some(o)) => assert_eq!(first, o, "{model}: app_lineage"),
+                (got, _) => panic!("{model}: app_lineage {:?}", got.map(|l| l.len())),
             }
         }
     }

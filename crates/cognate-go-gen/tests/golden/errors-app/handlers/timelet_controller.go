@@ -17,7 +17,8 @@ import (
 //
 // Routes: `GET chronlets/{chronlet}/tstamp`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:105` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func TimeletControllerChronletTstamp(r *web.Request, params []string) *web.Response {
 	chronlet_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -30,7 +31,7 @@ func TimeletControllerChronletTstamp(r *web.Request, params []string) *web.Respo
 	}
 	chronlet := cognate_go1
 	_ = chronlet
-	return php.JSONResponse(php.Object{{Key: "at", Value: chronlet.Tstamp}}, 200)
+	return php.NotTranslated()
 }
 
 // TimeletControllerHidden is PHP's `App\Http\Controllers\TimeletController@hidden` (app/Http/Controllers/TimeletController.php:98).
@@ -57,24 +58,19 @@ func TimeletControllerHidden(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET timelet-columns`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: get() of the columns of a time column without a date cast).
+// - get() of the columns of a time column without a date cast at app/Http/Controllers/TimeletController.php:85
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerColumns(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Get(r, model.Query[models.Timelet]())
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go2 := make([]any, 0, len(cognate_go1))
-	for _, row := range cognate_go1 {
-		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "ustamp", Value: row.Ustamp}})
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // TimeletControllerDaySince is PHP's `App\Http\Controllers\TimeletController@daySince` (app/Http/Controllers/TimeletController.php:120).
 //
 // Routes: `GET timelet-day-since`.
 //
-// cognate-go: body not translated by Cognate (not translated yet).
+// cognate-go: body not translated by Cognate (not translated yet: query value of a date column without a date cast).
+// - query value of a date column without a date cast at app/Http/Controllers/TimeletController.php:122
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerDaySince(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -84,43 +80,55 @@ func TimeletControllerDaySince(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET timelet-since`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: query value of another type than its column).
-// - query value of another type than its column at app/Http/Controllers/TimeletController.php:90
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerSince(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.UncastTimeText("2026-01-02")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.Count(r, model.Query[models.Timelet]().Where("ustamp", "=", php.DBTime(php.DBTime(cognate_go1))))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "count", Value: cognate_go2}}, 200)
 }
 
 // TimeletControllerSinceGiven is PHP's `App\Http\Controllers\TimeletController@sinceGiven` (app/Http/Controllers/TimeletController.php:93).
 //
 // Routes: `GET timelet-since/{at}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: query value of another type than its column).
-// - query value of another type than its column at app/Http/Controllers/TimeletController.php:95
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerSinceGiven(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	at := params[0]
+	_ = at
+	cognate_go1, err := php.UncastTimeText(at)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.Count(r, model.Query[models.Timelet]().Where("ustamp", "=", php.DBTime(php.DBTime(cognate_go1))))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "count", Value: cognate_go2}}, 200)
 }
 
 // TimeletControllerPluck is PHP's `App\Http\Controllers\TimeletController@pluck` (app/Http/Controllers/TimeletController.php:78).
 //
 // Routes: `GET timelet-stamps`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a time column without a date cast).
+// - pluck() of a time column without a date cast at app/Http/Controllers/TimeletController.php:80
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerPluck(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Timelet](), "ustamp")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // TimeletControllerStoreDay is PHP's `App\Http\Controllers\TimeletController@storeDay` (app/Http/Controllers/TimeletController.php:108).
 //
 // Routes: `POST timelets/day`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a body that fails closed on some paths (runtime gaps): text written to a date column in a form only strtotime() reads; text written to a `date`-cast attribute on a driver other than PostgreSQL
+// cognate-go: body not translated by Cognate (not translated yet: write of a date column without a date cast).
+// - write of a date column without a date cast at app/Http/Controllers/TimeletController.php:110
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerStoreDay(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -133,7 +141,7 @@ func TimeletControllerStoreDay(r *web.Request, params []string) *web.Response {
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerStoreLiteral(r *web.Request, params []string) *web.Response {
 	cognate_go1 := "made"
-	cognate_go2, err := php.DateFromText("2026-01-02 03:04:05")
+	cognate_go2, err := php.UncastTimeText("2026-01-02 03:04:05")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -181,22 +189,11 @@ func TimeletControllerStoreNow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST timelets/rstamp`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: text for a time column without a date cast, of a type the time table doesn't cover).
+// - text for a time column without a date cast, of a type the time table doesn't cover at app/Http/Controllers/TimeletController.php:41
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerStoreRstamp(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.OptDateFromText(php.InputText(r, "at"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.OptDBTime(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Timelet](r, "timelets", db.Values{"label": cognate_go1, "rstamp": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go6
-	return php.JSONResponse(php.Object{{Key: "made", Value: true}}, 200)
+	return php.NotTranslated()
 }
 
 // TimeletControllerStoreShown is PHP's `App\Http\Controllers\TimeletController@storeShown` (app/Http/Controllers/TimeletController.php:53).
@@ -205,6 +202,7 @@ func TimeletControllerStoreRstamp(r *web.Request, params []string) *web.Response
 //
 // cognate-go: body not translated by Cognate (not translated yet: JSON of a model with a column the model leaves out).
 // - JSON of a model with a column the model leaves out at app/Http/Controllers/TimeletController.php:55
+// - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:55
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TimeletControllerStoreShown(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -217,7 +215,7 @@ func TimeletControllerStoreShown(r *web.Request, params []string) *web.Response 
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TimeletControllerStoreText(r *web.Request, params []string) *web.Response {
 	cognate_go1 := "made"
-	cognate_go2, err := php.OptDateFromText(php.InputText(r, "at"))
+	cognate_go2, err := php.OptUncastTimeText(php.InputText(r, "at"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -298,7 +296,8 @@ func TimeletControllerLabel(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET timelets/{timelet}/stamp`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:70` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func TimeletControllerStamp(r *web.Request, params []string) *web.Response {
 	timelet_key, ok := php.ParamInt(params[0])
 	if !ok {
@@ -311,7 +310,7 @@ func TimeletControllerStamp(r *web.Request, params []string) *web.Response {
 	}
 	timelet := cognate_go1
 	_ = timelet
-	return php.JSONResponse(php.Object{{Key: "at", Value: timelet.Ustamp}}, 200)
+	return php.NotTranslated()
 }
 
 // TimeletControllerStampSet is PHP's `App\Http\Controllers\TimeletController@stampSet` (app/Http/Controllers/TimeletController.php:73).

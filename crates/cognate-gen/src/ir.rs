@@ -571,6 +571,35 @@ pub struct Field {
     /// The cast literal from the class's own `casts()`/`$casts` when model:show didn't give
     /// one; consulted only by guards.
     pub source_cast: Option<String>,
+    /// A time column (`Timestamp`, `DateTime`) PHP doesn't hold as a date the generated model
+    /// can hold: no date cast, so the attribute is the text given or stored, or a cast status
+    /// the generator can't establish. `None` for every other field, a time column with a
+    /// `datetime` cast included.
+    pub uncast_time: Option<UncastTime>,
+}
+
+/// A time or `date` column without a date cast, or whose cast status is unknown
+/// ([`Field::uncast_time`]). The generated model holds a `DbTime`, which writes and shows a
+/// point in time: its value is never shown or computed with (PHP shows the text as stored), and
+/// text is written only where the time table proves the bytes (the runtime's
+/// `uncast_time_text`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UncastTime {
+    /// The column's type as the migrated database reports it.
+    pub sql_type: String,
+    /// Why the generator can't tell whether PHP holds the column as a date (a cast other than
+    /// `datetime`, one only the source declares, model:show reporting no attributes, a set
+    /// mutator, the model's own `$dateFormat`): nothing is written to it either.
+    pub unknown: Option<String>,
+    /// The time table (php/tests/fixtures/time-writes.json) proves how PHP writes text to this
+    /// column type on the app's driver: SQLite's `datetime`, PostgreSQL's
+    /// `timestamp(0) without time zone`.
+    pub proven: bool,
+    /// The driver the column's type was read on (the generated code checks it at run time).
+    pub driver: Driver,
+    /// A SQL `date` column: PHP holds its text as well, and the time table has no rows for it,
+    /// so nothing is written to it.
+    pub date: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
