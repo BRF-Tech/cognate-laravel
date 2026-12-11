@@ -73,23 +73,390 @@ pub(crate) const CAST_SET_NOT_PROVABLE: &str = "cast set not provable";
 /// (`visibility_set`).
 pub(crate) const VISIBILITY_NOT_PROVABLE: &str = "visibility not provable";
 
-/// The classes a model whose cast set its source proves extends directly (`cast_set`).
-const CAST_BASES: &[&str] = &[
-    "Illuminate\\Database\\Eloquent\\Model",
-    "Illuminate\\Foundation\\Auth\\User",
-    "Illuminate\\Database\\Eloquent\\Relations\\Pivot",
+/// The Laravel versions the generator supports: the range of every laravel/framework row of
+/// `MODEL_CLASSES` (`supported`), as the shared table records it (`supported_laravel`). Two other
+/// places define the same support: the Laravel legs of `.github/workflows/bridge.yml`'s matrix
+/// (12 and 13) and docs/bridge.md's "Laravel 12 and 13" line. Change the three together.
+pub const SUPPORTED_LARAVEL: &str = ">=12.0 <14";
+
+/// A row of `MODEL_CLASSES`: class, package, range, role, cast, scope, and the class's direct
+/// traits, comma-joined.
+type ClassRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// The package classes a model's parents and traits reach, a copy of
+/// php/tests/fixtures/model-classes.json (the medialibrary example's test checks each row against
+/// the installed class; a generate.rs test checks this copy). `role`: `base` (a model may extend
+/// it), `trait`, `parent`, `concern` and `machinery` (what a base uses), `runtime_scope`. `cast`:
+/// `base`, `none`, `adds <column>: <cast>`, or `unknown`. `scope`: `free`, the scope class it
+/// adds, `scoped-by` (applies the class's own `#[ScopedBy]`) or `deny-only`.
+const MODEL_CLASSES: &[ClassRow] = &[
+    (
+        "Illuminate\\Database\\Eloquent\\Model",
+        "laravel/framework",
+        "supported",
+        "base",
+        "base",
+        "free",
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasAttributes,Illuminate\\Database\\Eloquent\\Concerns\\HasEvents,Illuminate\\Database\\Eloquent\\Concerns\\HasGlobalScopes,Illuminate\\Database\\Eloquent\\Concerns\\HasRelationships,Illuminate\\Database\\Eloquent\\Concerns\\HasTimestamps,Illuminate\\Database\\Eloquent\\Concerns\\HasUniqueIds,Illuminate\\Database\\Eloquent\\Concerns\\HidesAttributes,Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes,Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion,Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource,Illuminate\\Support\\Traits\\ForwardsCalls",
+    ),
+    (
+        "Illuminate\\Foundation\\Auth\\User",
+        "laravel/framework",
+        "supported",
+        "base",
+        "base",
+        "free",
+        "Illuminate\\Auth\\Authenticatable,Illuminate\\Foundation\\Auth\\Access\\Authorizable,Illuminate\\Auth\\Passwords\\CanResetPassword,Illuminate\\Auth\\MustVerifyEmail",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Relations\\Pivot",
+        "laravel/framework",
+        "supported",
+        "base",
+        "base",
+        "free",
+        "Illuminate\\Database\\Eloquent\\Relations\\Concerns\\AsPivot",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasAttributes",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasEvents",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasGlobalScopes",
+        "laravel/framework",
+        "supported",
+        "machinery",
+        "unknown",
+        "scoped-by",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasRelationships",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasTimestamps",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasUniqueIds",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\HidesAttributes",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Support\\Traits\\ForwardsCalls",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Relations\\Concerns\\AsPivot",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\SoftDeletes",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "adds deleted_at: datetime",
+        "Illuminate\\Database\\Eloquent\\SoftDeletingScope",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\Factories\\HasFactory",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "none",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Notifications\\Notifiable",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "none",
+        "free",
+        "Illuminate\\Notifications\\HasDatabaseNotifications,Illuminate\\Notifications\\RoutesNotifications",
+    ),
+    (
+        "Illuminate\\Notifications\\HasDatabaseNotifications",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Notifications\\RoutesNotifications",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Auth\\Authenticatable",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Foundation\\Auth\\Access\\Authorizable",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Auth\\Passwords\\CanResetPassword",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Auth\\MustVerifyEmail",
+        "laravel/framework",
+        "supported",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Models\\Tenant",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "parent",
+        "unknown",
+        "free",
+        "Stancl\\Tenancy\\Database\\Concerns\\CentralConnection,Stancl\\Tenancy\\Database\\Concerns\\GeneratesIds,Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn,Stancl\\Tenancy\\Database\\Concerns\\HasInternalKeys,Stancl\\Tenancy\\Database\\Concerns\\TenantRun,Stancl\\Tenancy\\Database\\Concerns\\InvalidatesResolverCache",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "Stancl\\VirtualColumn\\VirtualColumn",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\HasDatabase",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\HasDomains",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\CentralConnection",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\HasInternalKeys",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\TenantRun",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\GeneratesIds",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\InvalidatesResolverCache",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\VirtualColumn\\VirtualColumn",
+        "stancl/virtualcolumn",
+        ">=1.5.0 <=1.5.0",
+        "trait",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\BelongsToTenant",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "Stancl\\Tenancy\\Database\\TenantScope",
+        "",
+    ),
+    (
+        "Stancl\\Tenancy\\Database\\Concerns\\BelongsToPrimaryModel",
+        "stancl/tenancy",
+        ">=3.10.0 <=3.10.1",
+        "trait",
+        "unknown",
+        "Stancl\\Tenancy\\Database\\ParentModelScope",
+        "",
+    ),
+    (
+        "Filament\\Resources\\Resource\\Concerns\\BelongsToTenant",
+        "filament/filament",
+        "any",
+        "runtime_scope",
+        "unknown",
+        "deny-only",
+        "",
+    ),
 ];
 
-/// Eloquent's soft-delete trait: it casts `DELETED_AT` (`deleted_at`) to `datetime`.
-const SOFT_DELETES: &str = "Illuminate\\Database\\Eloquent\\SoftDeletes";
+/// The row of a package class (full name, no leading `\`) in `MODEL_CLASSES`.
+fn class_row(class: &str) -> Option<&'static ClassRow> {
+    MODEL_CLASSES.iter().find(|r| r.0 == class)
+}
 
-/// The traits a model whose cast set its source proves may use: they add no cast, but
-/// `SoftDeletes`, whose one cast `cast_set` adds.
-const CAST_TRAITS: &[&str] = &[
-    SOFT_DELETES,
-    "Illuminate\\Database\\Eloquent\\Factories\\HasFactory",
-    "Illuminate\\Notifications\\Notifiable",
-];
+/// A class a model whose cast set its source proves may extend directly (`cast_set`): a `base`
+/// row.
+fn cast_base(class: &str) -> bool {
+    class_row(class).is_some_and(|r| r.3 == "base")
+}
+
+/// A trait a model whose cast set its source proves may use (`cast_set`): a `trait` row whose
+/// cast is known. They add no cast, but `SoftDeletes`, whose one cast `cast_set` adds.
+fn cast_trait(class: &str) -> bool {
+    class_row(class).is_some_and(|r| r.3 == "trait" && r.4 != "unknown")
+}
+
+/// Eloquent's soft-delete trait, the row that casts `DELETED_AT` (`deleted_at`) to `datetime`.
+fn soft_deletes(class: &str) -> bool {
+    class_row(class).is_some_and(|r| r.4 == "adds deleted_at: datetime")
+}
+
+/// Eloquent's pivot base, whose key doesn't increment unless the class says so.
+const PIVOT: &str = "Illuminate\\Database\\Eloquent\\Relations\\Pivot";
 
 /// Methods whose override changes a model's casts or the key and timestamp columns they cover.
 const CAST_METHODS: &[&str] = &[
@@ -651,7 +1018,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
             if class
                 .traits
                 .iter()
-                .any(|t| t.trim_start_matches('\\') == SOFT_DELETES)
+                .any(|t| soft_deletes(t.trim_start_matches('\\')))
             {
                 p.model.notes.push(
                     "PHP soft-deletes this model (`SoftDeletes`). Laravel Rust 0.1.4 has the `deleted_at` column but no query-level soft delete: filter `deleted_at` in every query."
@@ -1277,8 +1644,8 @@ fn column_cast(
     Ok((set.get(&column.name).cloned(), false))
 }
 
-/// The casts model:show would report for `class`, when its source proves them. It extends one of
-/// `CAST_BASES` directly and uses only `CAST_TRAITS` (full names); `casts()` returns a literal
+/// The casts model:show would report for `class`, when its source proves them. It extends a
+/// `cast_base` directly and uses only `cast_trait`s (full names); `casts()` returns a literal
 /// array and `$casts` is one (string keys, string or `Foo::class` values, no spread); no method
 /// calls `mergeCasts()` or writes `$this->casts`, none of `CAST_METHODS` is overridden, and
 /// `$primaryKey`, `$keyType`, `$incrementing`, `$timestamps`, `CREATED_AT`, `UPDATED_AT` and
@@ -1294,9 +1661,9 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
     };
     let mut why: Vec<String> = Vec::new();
     let parent = c.extends.as_deref().map(|e| e.trim_start_matches('\\'));
-    let pivot = parent == Some(CAST_BASES[2]);
+    let pivot = parent == Some(PIVOT);
     match parent {
-        Some(p) if CAST_BASES.contains(&p) => {}
+        Some(p) if cast_base(p) => {}
         Some(p) => why.push(format!("parent `{p}`")),
         None => why.push("no parent class".to_owned()),
     }
@@ -1306,7 +1673,7 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
         .map(|t| t.trim_start_matches('\\'))
         .collect();
     for t in &traits {
-        if !CAST_TRAITS.contains(t) {
+        if !cast_trait(t) {
             why.push(format!("trait `{t}`"));
         }
     }
@@ -1404,7 +1771,7 @@ pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String,
         }
     }
     set.extend(declared);
-    if traits.contains(&SOFT_DELETES)
+    if traits.iter().copied().any(soft_deletes)
         && let Some(column) = deleted
     {
         set.entry(column).or_insert_with(|| "datetime".to_owned());
