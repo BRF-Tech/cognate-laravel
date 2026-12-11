@@ -17,6 +17,7 @@ pub mod php;
 pub mod replay;
 pub mod routes;
 pub mod testing;
+pub mod views;
 
 mod app;
 #[cfg(test)]

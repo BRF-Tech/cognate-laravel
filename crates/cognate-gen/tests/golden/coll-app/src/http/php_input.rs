@@ -360,7 +360,7 @@ pub async fn input_tree(request: &mut Request) -> laravel::Result<Map<String, Va
 }
 
 /// The app's Laravel major (php-facts); `None` when the facts don't name it.
-pub const LARAVEL_MAJOR: Option<u64> = None;
+pub const LARAVEL_MAJOR: Option<u64> = Some(13);
 
 /// The routes that read their input before the handler's body runs: (methods, URI, domain).
 pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
