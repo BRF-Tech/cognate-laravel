@@ -611,9 +611,9 @@ final class FactsCommand
 
     /**
      * Adds what `route:list` doesn't print to each route: its `where()` constraints, the order
-     * the router tries it in, its scheme restriction and its middleware with groups and aliases
-     * resolved (route-wheres.php). Returns how many routes it matched; a failure is a warning,
-     * since the routes themselves are complete without it.
+     * the router tries it in, its scheme restriction, its middleware with groups and aliases
+     * resolved, and its route model bindings (route-wheres.php). Returns how many routes it
+     * matched; a failure is a warning, since the routes themselves are complete without it.
      */
     private function routerFacts(): int|string
     {
@@ -631,24 +631,51 @@ final class FactsCommand
                 $this->error('route:list', substr($line, strlen(RouteMiddleware::WARNING)), 'warning');
             }
         }
-        $index = [];
+
+        return self::mergeRouter($this->routes, $router);
+    }
+
+    /**
+     * Gives each route:list entry what route-wheres.php read from the router for the same route
+     * (domain, methods and URI), in place, and returns how many entries it matched. A newer
+     * route:list (Laravel 13) prints a `{x:col}` binding field inside its required parameter, an
+     * older one (Laravel 12) leaves it out (route-wheres.php `listed_uri`): an entry matches either
+     * form, and router entries without `listed_uri` match by `uri`.
+     *
+     * @param  list<object>  $routes  route:list's entries
+     * @param  list<object>  $router  route-wheres.php's routes, in router order
+     */
+    public static function mergeRouter(array $routes, array $router): int
+    {
+        $listed = [];
+        $bare = [];
         foreach ($router as $route) {
-            $key = ($route->domain ?? '').' '.implode('|', (array) $route->methods).' '.$route->uri;
-            $index[$key] ??= $route;
+            $prefix = ($route->domain ?? '').' '.implode('|', (array) $route->methods).' ';
+            $listed[$prefix.($route->listed_uri ?? $route->uri)] ??= $route;
+            $bare[$prefix.$route->uri] ??= $route;
         }
         $matched = 0;
-        foreach ($this->routes as $route) {
+        foreach ($routes as $route) {
             $key = ($route->domain ?? '').' '.$route->method.' '.$route->uri;
-            if (isset($index[$key])) {
-                $route->wheres = $index[$key]->wheres;
-                $route->order = $index[$key]->order;
-                $route->excluded_middleware = $index[$key]->excluded_middleware ?? [];
-                $route->scheme = $index[$key]->scheme ?? null;
-                if (isset($index[$key]->defaults)) {
-                    $route->defaults = $index[$key]->defaults;
+            $found = $listed[$key] ?? $bare[$key] ?? null;
+            if ($found !== null) {
+                $route->wheres = $found->wheres;
+                $route->order = $found->order;
+                $route->excluded_middleware = $found->excluded_middleware ?? [];
+                $route->scheme = $found->scheme ?? null;
+                if (isset($found->defaults)) {
+                    $route->defaults = $found->defaults;
                 }
-                if (isset($index[$key]->middleware_expanded)) {
-                    $route->middleware_expanded = $index[$key]->middleware_expanded;
+                if (isset($found->middleware_expanded)) {
+                    $route->middleware_expanded = $found->middleware_expanded;
+                }
+                // Route model binding (route-wheres.php): absent from facts written before these
+                // fields, and `bindings` absent where the handler's signature couldn't be read.
+                if (isset($found->explicit_bindings)) {
+                    $route->explicit_bindings = $found->explicit_bindings;
+                }
+                if (isset($found->bindings)) {
+                    $route->bindings = $found->bindings;
                 }
                 $matched++;
             }

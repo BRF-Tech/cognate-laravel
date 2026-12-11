@@ -281,6 +281,28 @@ if (! method_exists(FactsCommand::class, 'unusable')) {
     }
 }
 
+// 1f. route:list entries get the router's facts for the same route (FactsCommand::mergeRouter),
+// whichever form route:list prints a `{x:col}` binding field in: Laravel 13 prints it inside a
+// required parameter, Laravel 12 leaves it out, and neither prints it inside an optional one.
+if (! method_exists(FactsCommand::class, 'mergeRouter')) {
+    $check(false, 'router facts: FactsCommand::mergeRouter exists');
+} else {
+    $routerRoutes = static fn (): array => [
+        (object) ['order' => 0, 'domain' => null, 'methods' => ['GET', 'HEAD'], 'uri' => 'posts/{post}', 'listed_uri' => 'posts/{post}', 'wheres' => (object) [], 'bindings' => [['field' => 'id']]],
+        (object) ['order' => 1, 'domain' => null, 'methods' => ['GET', 'HEAD'], 'uri' => 'bound/posts/{post}', 'listed_uri' => 'bound/posts/{post:slug}', 'wheres' => (object) [], 'bindings' => [['field' => 'slug']]],
+        (object) ['order' => 2, 'domain' => null, 'methods' => ['GET', 'HEAD'], 'uri' => 'drafts/{post?}', 'listed_uri' => 'drafts/{post?}', 'wheres' => (object) [], 'bindings' => [['field' => 'slug']]],
+        (object) ['order' => 3, 'domain' => null, 'methods' => ['GET', 'HEAD'], 'uri' => 'notes/{note}', 'wheres' => (object) []],
+    ];
+    $listed = static fn (array $uris): array => array_map(static fn (string $uri): object => (object) ['domain' => null, 'method' => 'GET|HEAD', 'uri' => $uri], $uris);
+    $orders = static fn (array $routes): array => array_map(static fn (object $r): array => [$r->order ?? null, $r->bindings[0]['field'] ?? null], $routes);
+    // Laravel 13: the field in the required parameter, none in the optional one.
+    $l13 = $listed(['bound/posts/{post:slug}', 'drafts/{post?}', 'notes/{note}', 'posts/{post}']);
+    $check(FactsCommand::mergeRouter($l13, $routerRoutes()) === 4 && $orders($l13) === [[1, 'slug'], [2, 'slug'], [3, null], [0, 'id']], 'router facts: route:list printing `{x:col}` (Laravel 13) matches every route, each to its own (got '.json_encode($orders($l13)).')');
+    // Laravel 12: no field anywhere. `bound/posts/{post}` has no plain twin, so it is the field route.
+    $l12 = $listed(['bound/posts/{post}', 'drafts/{post?}', 'notes/{note}', 'posts/{post}']);
+    $check(FactsCommand::mergeRouter($l12, $routerRoutes()) === 4 && $orders($l12) === [[1, 'slug'], [2, 'slug'], [3, null], [0, 'id']], 'router facts: route:list without the fields (Laravel 12) matches every route by its bare URI (got '.json_encode($orders($l12)).')');
+}
+
 // 2. Golden test on the fixture app
 $work = getenv('COGNATE_TEST_WORK_DIR') ?: rtrim(sys_get_temp_dir(), '/').'/cognate-facts-test-'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION;
 $out = $work.'-out/php-facts.json';
@@ -383,6 +405,31 @@ if (is_array($facts)) {
     $check(($facts['laravel']['providers'] ?? null) === ['App\Providers\AppServiceProvider'], "golden: the app's own service providers, in registration order (packages' left out)");
     $digest = ['class' => 'App\Listeners\QueuePostDigest', 'method' => 'handle', 'queued' => false];
     $check(($facts['laravel']['events']['events']['App\Events\PostPublished'] ?? null) === [$digest, $digest] && ($facts['laravel']['events']['wildcards'] ?? null) === [], "golden: an app event's listeners as the dispatcher holds them (found by discovery and registered with Event::listen(): twice)");
+
+    // Route model binding, read from the router: a `{x:col}` field (route:list prints it in a
+    // required parameter only), a route key from the model or a trait, scoped bindings, and the
+    // parameters a router binder resolves, which implicit binding leaves alone.
+    $byUri = [];
+    $described = 0;
+    foreach ($facts['laravel']['routes'] as $route) {
+        $byUri[$route['uri']] = $route;
+        if (is_array($route['explicit_bindings'] ?? null) && is_array($route['bindings'] ?? null)) {
+            $described++;
+        }
+    }
+    $binding = static fn (string $uri, int $i = 0): array => $byUri[$uri]['bindings'][$i] ?? [];
+    $pick = static fn (array $b, array $keys): array => array_intersect_key($b, array_flip($keys));
+    $check($described === count($facts['laravel']['routes']), 'golden: every route carries explicit_bindings and bindings');
+    $routeField = ['parameter' => 'post', 'field_from' => 'route', 'field' => 'slug', 'scoped' => false];
+    $check($pick($binding('bound/posts/{post:slug}'), array_keys($routeField)) == $routeField && isset($byUri['bound/posts/{post:slug}']['order']), 'golden: a `{post:slug}` route binds by the field it names, and keeps its router order');
+    $check($pick($binding('bound/drafts/{post?}'), array_keys($routeField)) == $routeField && isset($byUri['bound/drafts/{post?}']['order']), 'golden: an optional `{post:slug?}` route binds by its field too, though route:list prints it as `{post?}`');
+    $check(($binding('bound/users/{user}/posts/{post:slug}', 0)['scoped'] ?? null) === false && $pick($binding('bound/users/{user}/posts/{post:slug}', 1), ['field', 'scoped']) == ['field' => 'slug', 'scoped' => true], 'golden: a field after a bound parameter scopes the binding to it');
+    $check($pick($binding('bound/scoped/{user}/posts/{post}', 1), ['field_from', 'field', 'scoped']) == ['field_from' => 'model', 'field' => 'id', 'scoped' => true], 'golden: scopeBindings() scopes the binding without a field');
+    $check($pick($binding('bound/lanterns/{lantern}'), ['field_from', 'field', 'route_key_by', 'route_key_at']) == ['field_from' => 'model', 'field' => 'code', 'route_key_by' => 'App\\Models\\Lantern', 'route_key_at' => 'app/Models/Lantern.php:14'], "golden: the model's getRouteKeyName() names the column, with where it is written");
+    $check($pick($binding('bound/runes/{rune}'), ['field', 'route_key_by', 'route_key_at']) == ['field' => 'handle', 'route_key_by' => 'App\\Models\\Rune', 'route_key_at' => 'app/Models/Concerns/RoutesByHandle.php:10'], "golden: a trait's getRouteKeyName() is read where the trait writes it");
+    $check(($byUri['bound/totems/{totem}']['explicit_bindings'] ?? null) === ['totem'] && ($byUri['bound/totems/{totem}']['bindings'] ?? null) === [] && ($byUri['bound/sigils/{sigil}']['explicit_bindings'] ?? null) === ['sigil'] && ($byUri['bound/sigils/{sigil}']['bindings'] ?? null) === [], 'golden: Route::bind() and Route::model() parameters are explicit bindings, not implicit ones');
+    $plain = $binding('posts/{post}');
+    $check($pick($plain, ['field_from', 'field', 'route_key_by', 'scoped']) == ['field_from' => 'model', 'field' => 'id', 'route_key_by' => 'Illuminate\\Database\\Eloquent\\Model', 'scoped' => false] && ! isset($plain['route_key_at']), "golden: a plain model parameter binds by the model's key");
 
     // Decoded as objects, so `{}` and `[]` stay apart in the golden file.
     $normalized = normalize(json_decode((string) file_get_contents($out)));
