@@ -97,4 +97,74 @@ class FathomletController
     {
         return ['upper' => mb_strtoupper('οδος')];
     }
+
+    // A write and a filter on the `real` column, and each way a handler turns a float into its
+    // answer: returned as it is, cast to a string, interpolated, json_encode()d, and echoed by a
+    // view; then the other scalars a handler can return.
+
+    public function storeReal()
+    {
+        Fathomlet::create(['fname' => 'made', 'freal' => 1.5]);
+        return ['made' => true];
+    }
+
+    public function realCount()
+    {
+        return ['count' => Fathomlet::query()->where('freal', 1.5)->count()];
+    }
+
+    public function castReturn(int $id)
+    {
+        $row = Fathomlet::findOrFail($id);
+        return $row->fcast;
+    }
+
+    public function castText(int $id)
+    {
+        $row = Fathomlet::findOrFail($id);
+        return (string) $row->fcast;
+    }
+
+    public function castWords(int $id)
+    {
+        $row = Fathomlet::findOrFail($id);
+        return "v={$row->fcast}";
+    }
+
+    public function castEncoded(int $id)
+    {
+        $row = Fathomlet::findOrFail($id);
+        return json_encode(['v' => $row->fcast]);
+    }
+
+    public function castView(int $id)
+    {
+        $row = Fathomlet::findOrFail($id);
+        return view('fathomlets.cast', ['value' => $row->fcast]);
+    }
+
+    public function intReturn()
+    {
+        return 5;
+    }
+
+    public function trueReturn()
+    {
+        return true;
+    }
+
+    public function falseReturn()
+    {
+        return false;
+    }
+
+    public function nullReturn()
+    {
+        return null;
+    }
+
+    public function castModelView(int $id)
+    {
+        return view('fathomlets.model', ['row' => Fathomlet::findOrFail($id)]);
+    }
 }

@@ -4791,6 +4791,32 @@
             {
                 "domain": null,
                 "method": "GET|HEAD",
+                "uri": "chronrates/count",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ChronletController@qrateCount",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 144,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
                 "uri": "chronlets/{chronlet}",
                 "name": null,
                 "action": "App\\Http\\Controllers\\ChronletReadController@show",

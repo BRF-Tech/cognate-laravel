@@ -25,9 +25,9 @@
     }
   },
   "summary": {
-    "units": 526,
+    "units": 550,
     "by_status": {
-      "generated": 170,
+      "generated": 194,
       "kept-in-PHP": 20,
       "partial": 336
     },
@@ -43,7 +43,7 @@
         "generated": 1
       },
       "handler": {
-        "generated": 64,
+        "generated": 76,
         "partial": 158
       },
       "input": {
@@ -65,7 +65,7 @@
         "partial": 14
       },
       "route": {
-        "generated": 63,
+        "generated": 75,
         "partial": 159
       },
       "service": {
@@ -75,9 +75,9 @@
     }
   },
   "routes": {
-    "total": 222,
-    "registered": 222,
-    "complete": 63,
+    "total": 234,
+    "registered": 234,
+    "complete": 75,
     "body_only": 1,
     "stub_categories": {
       "guard prefix": 109,
@@ -124,10 +124,10 @@
     ]
   },
   "coverage": {
-    "methods_total": 230,
-    "methods_translated": 72,
-    "expressions_total": 1497,
-    "expressions_translated": 697
+    "methods_total": 242,
+    "methods_translated": 84,
+    "expressions_total": 1563,
+    "expressions_translated": 763
   },
   "units": [
     {
@@ -2055,6 +2055,72 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-encoded",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast-encoded",
+        "php": "App\\Http\\Controllers\\FathomletController@castEncoded"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-model-view",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast-model-view",
+        "php": "App\\Http\\Controllers\\FathomletController@castModelView"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-return",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast-return",
+        "php": "App\\Http\\Controllers\\FathomletController@castReturn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-text",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast-text",
+        "php": "App\\Http\\Controllers\\FathomletController@castText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-view",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast-view",
+        "php": "App\\Http\\Controllers\\FathomletController@castView"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast-words",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast-words",
+        "php": "App\\Http\\Controllers\\FathomletController@castWords"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/fathomlets/{id}/double",
       "status": "partial",
       "reasons": [
@@ -2139,6 +2205,17 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/real-count",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/real-count",
+        "php": "App\\Http\\Controllers\\FathomletController@realCount"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD api/v1/fathomlist/since",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -2147,6 +2224,50 @@
         "body": "translated",
         "diff_key": "GET api/v1/fathomlist/since",
         "php": "App\\Http\\Controllers\\FathomletController@since"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomreturns/false",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomreturns/false",
+        "php": "App\\Http\\Controllers\\FathomletController@falseReturn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomreturns/int",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomreturns/int",
+        "php": "App\\Http\\Controllers\\FathomletController@intReturn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomreturns/null",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomreturns/null",
+        "php": "App\\Http\\Controllers\\FathomletController@nullReturn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomreturns/true",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomreturns/true",
+        "php": "App\\Http\\Controllers\\FathomletController@trueReturn"
       }
     },
     {
@@ -4054,6 +4175,17 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/v1/fathomlets/real",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/fathomlets/real",
+        "php": "App\\Http\\Controllers\\FathomletController@storeReal"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/gauges/armed",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -5902,6 +6034,84 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@castEncoded",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:134",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@castModelView",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:166",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@castReturn",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:116",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@castText",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:122",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@castView",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:140",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@castWords",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:128",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@columns",
       "status": "partial",
       "reasons": [
@@ -5991,6 +6201,32 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@falseReturn",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:156",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@intReturn",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:146",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@lower",
       "status": "partial",
       "reasons": [
@@ -6011,6 +6247,19 @@
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@nullReturn",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:161",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6104,6 +6353,19 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@realCount",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:111",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@show",
       "status": "partial",
       "reasons": [
@@ -6150,6 +6412,32 @@
       "details": {
         "expressions": 9,
         "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@storeReal",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:105",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@trueReturn",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:151",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
         "methods": 1,
         "methods_translated": 1
       }

@@ -34,7 +34,10 @@
 //!   `SnoodController`); a listed model with a confirmed cast per family the generator doesn't
 //!   model exactly on its column's type (`FerruleController`); and float columns without a cast
 //!   and `mb_strtolower()`, which PHP changed between minor versions (`FathomletController`,
-//!   generated once per PHP range of tests/fixtures/php-range-paths.json).
+//!   generated once per PHP range of tests/fixtures/php-range-paths.json); the same controller
+//!   writes and filters on a `real` column and turns a float cast into its answer each way a
+//!   handler can (returned, `(string)`, interpolated, json_encode()d, echoed by a view), next to
+//!   the other scalars a handler returns.
 //! - `services-app`: service classes (an interface, value objects, an enum, MT19937 and HMAC
 //!   streams, a signed ticket, a weighted ladder, a tile tray); `tests/services.rs` runs the
 //!   translation against PHP.
@@ -44,7 +47,8 @@
 //!   write Eloquent transforms for security, read and written one way per method
 //!   (`LockerController`, php/tests/fixtures/secure-casts.json PHP's answers); a model with a
 //!   date column per cast, each changed by `save()`, `update()` and `updateOrCreate()`
-//!   (`ChronletController`, php/tests/fixtures/date-changes.json PHP's answers), and a read and
+//!   (`ChronletController`, php/tests/fixtures/date-changes.json PHP's answers, and a filter on its
+//!   SQLite `float` column), and a read and
 //!   the JSON of a date column model:show lists without the cast the model's own source declares
 //!   (`ChronletReadController`); a model that takes its casts (`encrypted`, `hashed`, `array`,
 //!   `datetime`) from a trait, with a `created` observer that logs `getAttributes()` and an
@@ -9447,4 +9451,275 @@ fn names_both_versions(warning: &str, php: &str) -> bool {
             .iter()
             .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
     })
+}
+
+/// One float writer per context, as PHP has: (fixture, controller, method, what the handler's
+/// generated function has, what it hasn't). Text: a float a handler returns, casts to a string or
+/// interpolates is php_rt's `float_to_string` (PHP's `(string)` at precision 14, reached as
+/// `crate::php::float_text` or through `php_rt::to_str`; a `|` in a token: any one of its parts),
+/// and a scalar a handler returns (a float, an int, a bool, null, json_encode()'s string) is
+/// answered as
+/// text/html with PHP's text of it, as `Router::toResponse` does. DB parameter: a float written
+/// or filtered on is bound as the float PHP's text of it parses to (`crate::php::float_param`;
+/// on SQLite `crate::php::sqlite_float_param`, which answers 501 for NAN and INF, which PHP
+/// stores as text there). A float passed to a view (a value, or a model's float field the view
+/// reads) goes through `crate::php::view_float`, which answers 501 for NAN and INF: the view would
+/// print "" and null where PHP prints NAN/INF and its @json throws. JSON is
+/// `every_json_answer_goes_through_phps_float_writer`.
+type FloatWriterPath = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+const FLOAT_WRITER_PATHS: &[FloatWriterPath] = &[
+    (
+        "tenant-app",
+        "FathomletController",
+        "castReturn",
+        &["float_text(|php_rt::to_str(", "Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castText",
+        &["float_text(|php_rt::to_str(", "Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castWords",
+        &["float_text(|php_rt::to_str(", "Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castEncoded",
+        &["Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "intReturn",
+        &["Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "trueReturn",
+        &["Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "falseReturn",
+        &["Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "nullReturn",
+        &["Html::raw("],
+        &["Json("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castView",
+        &["crate::php::view_float("],
+        &[],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castModelView",
+        &["crate::php::view_float("],
+        &[],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "store",
+        &["crate::php::float_param("],
+        &["Some(1.5_f64)"],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "since",
+        &["crate::php::float_param("],
+        &[".eq(1.5_f64)"],
+    ),
+    (
+        "tenant-app",
+        "GaugeController",
+        "storePitch",
+        &["crate::php::float_param("],
+        &["Some(1.5_f64)"],
+    ),
+    (
+        "errors-app",
+        "ChronletController",
+        "qrateCount",
+        &["crate::php::sqlite_float_param("],
+        &[".eq(1.5_f64)"],
+    ),
+];
+
+/// The 501s of a float PHP writes or reads in a way the targets don't model exactly, named by
+/// what PHP does (the first two at generation time; the others at runtime, in the writers and the
+/// view guard).
+const FLOAT_REAL_GAP: &str = "PHP reads real through PostgreSQL's float4 text";
+const FLOAT_NUMERIC_CAST_GAP: &str = "the numeric column needs PHP's (float) of its text";
+const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500";
+const FLOAT_NUMERIC_TEXT_GAP: &str = "PHP reads numeric NaN/Infinity as text";
+const FLOAT_SQLITE_GAP: &str = "PHP stores NAN/INF as text on SQLite";
+const FLOAT_VIEW_GAP: &str = "a view renders NAN/INF: PHP prints NAN/INF, and its @json throws";
+
+/// tenant-app's routes with a 501 of a float: a write and a filter on a PostgreSQL `real`
+/// column (both targets), and a model with a `float` cast on a `numeric(8,2)` column (`Plumb`,
+/// this target: its f64 field is decoded from the numeric, not PHP's `(float)` of its text). A
+/// float a view renders is exact here (`castView`, `castModelView`): its NAN/INF is `view_float`'s
+/// runtime 501.
+const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "FathomletController",
+        "storeReal",
+        "501",
+        &[FLOAT_REAL_GAP, "`fathomlets.freal`"],
+    ),
+    (
+        "FathomletController",
+        "realCount",
+        "501",
+        &[FLOAT_REAL_GAP, "`fathomlets.freal`"],
+    ),
+    (
+        "PlumbController",
+        "show",
+        "501",
+        &[FLOAT_NUMERIC_CAST_GAP, "`plumbs.depth`"],
+    ),
+    (
+        "PlumbController",
+        "depth",
+        "501",
+        &[FLOAT_NUMERIC_CAST_GAP, "`plumbs.depth`"],
+    ),
+    ("FathomletController", "readCast", "exact", &[]),
+    (
+        "FathomletController",
+        "readDouble",
+        "501",
+        &["declares no PHP range"],
+    ),
+    (
+        "GaugeController",
+        "ballast",
+        "501",
+        &["unsupported type", "`Gauge::ballast`"],
+    ),
+    ("FathomletController", "castView", "exact", &[]),
+    ("FathomletController", "castModelView", "exact", &[]),
+];
+
+/// Whether `text` calls `name` (`Json(`) as a name of its own, not as the end of a longer one
+/// (`ToJson(`, `isJson(`).
+fn calls_name(text: &str, name: &str) -> bool {
+    text.match_indices(name).any(|(at, _)| {
+        text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+    })
+}
+
+/// Every answer's JSON goes through one writer, `crate::php::Json`, whose numbers are PHP's
+/// (`php_rt::float_repr`: json_encode with serialize_precision -1, where serde's own writer
+/// differs on 21 of 41 doubles) and which answers 501 for a NAN or INF, where PHP's json_encode
+/// throws: every generated file that answers `Json(..)` imports it over the prelude's.
+#[test]
+fn every_json_answer_goes_through_phps_float_writer() {
+    let mut bad = Vec::new();
+    let mut files = 0;
+    for fixture in FIXTURES {
+        let out = outputs(fixture);
+        for (path, text) in &out {
+            if !path.ends_with(".rs") || path == "src/php.rs" || !calls_name(text, "Json(") {
+                continue;
+            }
+            files += 1;
+            if !text.contains("use crate::php::Json;") {
+                bad.push(format!(
+                    "{fixture}/{path}: `Json(..)` without `use crate::php::Json;`"
+                ));
+            }
+        }
+        let php = &out["src/php.rs"];
+        for (what, words) in [
+            ("the writer", "pub struct Json"),
+            ("its NAN/INF 501", FLOAT_JSON_GAP),
+            ("the numeric NaN/Infinity 501", FLOAT_NUMERIC_TEXT_GAP),
+            ("the SQLite NAN/INF 501", FLOAT_SQLITE_GAP),
+            ("the view NAN/INF 501", FLOAT_VIEW_GAP),
+            ("the DB parameter writer", "pub fn float_param("),
+            (
+                "the SQLite DB parameter writer",
+                "pub fn sqlite_float_param(",
+            ),
+        ] {
+            if !php.contains(words) {
+                bad.push(format!("{fixture}/src/php.rs: no {what} ({words:?})"));
+            }
+        }
+    }
+    assert!(files > 0);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The text and DB-parameter writers on every route of `FLOAT_WRITER_PATHS`, the 501s of
+/// `FLOAT_GAP_PATHS`, and translate-app's health page, whose milliseconds are PHP's text of
+/// `round()` (`float_text`, not Rust's `{:.0}`, which rounds half to even).
+#[test]
+fn every_float_reaches_text_and_the_database_through_phps_writer() {
+    let mut bad = Vec::new();
+    let mut by_fixture: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
+    for &(fixture, controller, method, has, hasnt) in FLOAT_WRITER_PATHS {
+        let out = by_fixture
+            .entry(fixture)
+            .or_insert_with(|| outputs(fixture));
+        let Some(body) = handler_fn(out, controller, method) else {
+            bad.push(format!("{fixture} {controller}@{method}: no handler"));
+            continue;
+        };
+        for w in has {
+            if !w.split('|').any(|one| body.contains(one)) {
+                bad.push(format!("{fixture} {controller}@{method}: no {w:?}"));
+            }
+        }
+        for w in hasnt {
+            if calls_name(&body, w) || (!w.ends_with('(') && body.contains(w)) {
+                bad.push(format!("{fixture} {controller}@{method}: {w:?}"));
+            }
+        }
+    }
+    let tenant = by_fixture
+        .entry("tenant-app")
+        .or_insert_with(|| outputs("tenant-app"));
+    let report: serde_json::Value = serde_json::from_str(&tenant["cognate/report.json"]).unwrap();
+    bad.extend(cast_path_rows(&report, FLOAT_GAP_PATHS));
+    let health = &outputs("translate-app")["src/http/handlers/health.rs"];
+    if health.contains("format!(\"{:.0}\"") || !health.contains("float_text(") {
+        bad.push("translate-app health.rs: the milliseconds aren't `float_text`".to_owned());
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

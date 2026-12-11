@@ -94,6 +94,8 @@ pub fn routes(route: &mut Router) {
     route.post("/chronlets/{chronlet}/update-wstamp", handlers::chronlet_controller::update_wstamp);
     // GET|HEAD chronlets/{chronlet}/wstamp
     route.get("/chronlets/{chronlet}/wstamp", handlers::chronlet_read_controller::wstamp);
+    // GET|HEAD chronrates/count
+    route.get("/chronrates/count", handlers::chronlet_controller::qrate_count);
     // POST chronsets/upsert/created-at
     route.post("/chronsets/upsert/created-at", handlers::chronlet_controller::upsert_chronset_created_at);
     // POST chronsets/upsert/xstamp

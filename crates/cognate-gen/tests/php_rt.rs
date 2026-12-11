@@ -573,3 +573,75 @@ for ($i = 0; $i < 500; $i++) {{
     }
     assert_eq!(rust.lines().count(), php.lines().count());
 }
+
+/// A float as `var_export` writes it in the float tables (`exact`): `NAN`, `INF`, `-INF`, or a
+/// number Rust parses (`1.0E+25`, `-0.0`).
+fn exported_float(text: &str) -> f64 {
+    match text {
+        "NAN" => f64::NAN,
+        "INF" => f64::INFINITY,
+        "-INF" => f64::NEG_INFINITY,
+        _ => text.parse().unwrap_or_else(|e| panic!("{text}: {e}")),
+    }
+}
+
+/// The two float writers against the shared tables PHP wrote: the number in every JSON answer is
+/// `float_repr` (json_encode, serialize_precision -1), every text answer is `float_to_string`
+/// (precision 14), and so is the text Laravel binds for a float write
+/// (php/tests/fixtures/float-answers.json `values`, php/tests/fixtures/float-writes.json `bound`).
+#[test]
+fn float_writers_match_the_float_tables() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../php/tests/fixtures");
+    let table = |name: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap()
+    };
+    let answers = table("float-answers.json");
+    let rows = answers["values"].as_array().unwrap();
+    for row in rows {
+        let exact = row["exact"].as_str().unwrap();
+        let f = exported_float(exact);
+        let cells = &row["cells"];
+        let body = |shape: &str| -> &str {
+            cells[shape]["body"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{exact} {shape}: no body"))
+        };
+        let text = php_rt::float_to_string(f);
+        for shape in ["plain", "string", "blade_echo"] {
+            assert_eq!(text, body(shape), "{exact} {shape}");
+        }
+        for shape in ["interpolated", "concat"] {
+            assert_eq!(format!("v={text}"), body(shape), "{exact} {shape}");
+        }
+        if f.is_finite() {
+            let repr = php_rt::float_repr(f);
+            assert_eq!(format!("{{\"v\":{repr}}}"), body("json"), "{exact} json");
+            assert_eq!(
+                format!("{{\"v\":{repr}}}"),
+                body("encoded"),
+                "{exact} encoded"
+            );
+            assert_eq!(repr, body("blade_json"), "{exact} blade_json");
+        } else {
+            assert!(
+                cells["json"]["thrown"].is_object(),
+                "{exact}: PHP's json answer throws"
+            );
+            assert_eq!("", body("encoded"), "{exact} encoded");
+            assert_eq!("", body("blade_json"), "{exact} blade_json");
+        }
+    }
+    assert_eq!(rows.len(), 47);
+    let writes = table("float-writes.json");
+    let rows = writes["values"].as_array().unwrap();
+    for row in rows {
+        let exact = row["exact"].as_str().unwrap();
+        assert_eq!(
+            php_rt::float_to_string(exported_float(exact)),
+            row["bound"].as_str().unwrap(),
+            "{} {exact}: the text Laravel binds",
+            row["driver"]
+        );
+    }
+    assert_eq!(rows.len(), 94);
+}

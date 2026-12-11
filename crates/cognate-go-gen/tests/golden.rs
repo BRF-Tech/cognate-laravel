@@ -6258,3 +6258,251 @@ fn the_go_runtimes_full_lowercase_is_unicodes() {
         "mbStrToLowerChunk doesn't apply Final_Sigma to U+03A3"
     );
 }
+
+/// The Go runtime's float table (php/php_test.go's floatAnswers: the float, json_encode's number,
+/// the precision-14 text) is the shared one PHP wrote (php/tests/fixtures/float-answers.json's
+/// `values`).
+#[test]
+fn the_go_runtimes_float_table_is_the_shared_one() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let from = "\texact, json, text string\n}{\n";
+    let start = template.find(from).expect("floatAnswers") + from.len();
+    let rows: Vec<&str> = template[start..start + template[start..].find("\n}").unwrap()]
+        .lines()
+        .collect();
+    let path = cognate_dir().join("php/tests/fixtures/float-answers.json");
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let shared: Vec<String> = table["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            let json = r["cells"]["json"]["body"].as_str().map_or("", |b| {
+                b.strip_prefix("{\"v\":")
+                    .and_then(|b| b.strip_suffix('}'))
+                    .unwrap()
+            });
+            format!(
+                "\t{{{}, {}, {}}},",
+                go_literal(r["exact"].as_str().unwrap()),
+                go_literal(json),
+                go_literal(r["cells"]["plain"]["body"].as_str().unwrap())
+            )
+        })
+        .collect();
+    assert_eq!(shared.len(), 47);
+    assert_eq!(
+        rows, shared,
+        "copy php/tests/fixtures/float-answers.json into php_test.go"
+    );
+}
+
+/// One float writer per context, as PHP has: (fixture, controller, method, what the handler's
+/// generated function has, what it hasn't). Text: a float a handler returns, casts to a string or
+/// interpolates is `php.FloatString` (PHP's `(string)` at precision 14, reached through `php.Str` or
+/// `phprt.ToStr`; a `|` in a token: any one of its parts), and a scalar a handler returns
+/// (a float, an int, a bool, null, json_encode()'s string) is answered as text/html with PHP's
+/// text of it, as `Router::toResponse` does. DB parameter: a float written or filtered on is
+/// bound as PHP's text of it (`php.FloatParam`), which the database parses by the column's type,
+/// as it does Laravel's binding.
+type FloatWriterPath = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+const FLOAT_WRITER_PATHS: &[FloatWriterPath] = &[
+    (
+        "tenant-app",
+        "FathomletController",
+        "castReturn",
+        &["php.HTMLResponse(", "php.Str(|phprt.ToStr("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castText",
+        &["php.HTMLResponse(", "php.Str(|phprt.ToStr("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castWords",
+        &["php.HTMLResponse(", "php.Str(|phprt.ToStr("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "castEncoded",
+        &["php.HTMLResponse("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "intReturn",
+        &["php.HTMLResponse("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "trueReturn",
+        &["php.HTMLResponse("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "falseReturn",
+        &["php.HTMLResponse("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "nullReturn",
+        &["php.HTMLResponse("],
+        &["php.JSONResponse("],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "store",
+        &["php.FloatParam("],
+        &["php.Ptr(float64(1.5))"],
+    ),
+    (
+        "tenant-app",
+        "FathomletController",
+        "since",
+        &["php.FloatParam("],
+        &["\"=\", float64(1.5)"],
+    ),
+    (
+        "tenant-app",
+        "GaugeController",
+        "storePitch",
+        &["php.FloatParam("],
+        &["php.Ptr(float64(1.5))"],
+    ),
+    (
+        "errors-app",
+        "ChronletController",
+        "qrateCount",
+        &["php.FloatParam("],
+        &["\"=\", float64(1.5)"],
+    ),
+];
+
+/// The 501s of a float PHP writes or reads in a way the target doesn't model exactly, named by
+/// what PHP does.
+const FLOAT_REAL_GAP: &str = "PHP reads real through PostgreSQL's float4 text";
+const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500";
+
+/// tenant-app's routes with a 501 of a float: a write and a filter on a PostgreSQL `real`
+/// column. `Plumb`'s `float` cast on a `numeric(8,2)` column stays exact here (the column's text
+/// parsed as PHP's `(float)` does).
+const FLOAT_GAP_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "FathomletController",
+        "storeReal",
+        "501",
+        &[FLOAT_REAL_GAP, "`fathomlets.freal`"],
+    ),
+    (
+        "FathomletController",
+        "realCount",
+        "501",
+        &[FLOAT_REAL_GAP, "`fathomlets.freal`"],
+    ),
+    ("PlumbController", "show", "exact", &[]),
+    ("PlumbController", "depth", "exact", &[]),
+    ("FathomletController", "readCast", "exact", &[]),
+    (
+        "FathomletController",
+        "readDouble",
+        "501",
+        &["declares no PHP range"],
+    ),
+    (
+        "FathomletController",
+        "castView",
+        "501",
+        &["a view the target didn't convert", "fathomlets.cast"],
+    ),
+    (
+        "FathomletController",
+        "castModelView",
+        "501",
+        &["fathomlets.model"],
+    ),
+];
+
+/// Every app's JSON writer answers 501 for a NAN or INF, where PHP's json_encode throws (the
+/// finite floats it writes are already json_encode's: the runtime's float table), and its php
+/// package has the DB parameter writer.
+#[test]
+fn every_go_json_answer_refuses_nan_and_inf_like_php() {
+    let mut bad = Vec::new();
+    for fixture in FIXTURES {
+        let out = outputs(fixture);
+        if !out
+            .get("php/json.go")
+            .is_some_and(|t| t.contains(FLOAT_JSON_GAP))
+        {
+            bad.push(format!("{fixture}/php/json.go: no {FLOAT_JSON_GAP:?}"));
+        }
+        if !out
+            .iter()
+            .any(|(p, t)| p.starts_with("php/") && t.contains("func FloatParam("))
+        {
+            bad.push(format!("{fixture}: no php.FloatParam"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The text and DB-parameter writers on every route of `FLOAT_WRITER_PATHS`, the 501s of
+/// `FLOAT_GAP_PATHS`, and translate-app's health page, whose milliseconds are PHP's text of
+/// `round()` (`php.Str`).
+#[test]
+fn every_float_reaches_text_and_the_database_through_phps_writer_on_go() {
+    let mut bad = Vec::new();
+    let mut by_fixture: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
+    for &(fixture, controller, method, has, hasnt) in FLOAT_WRITER_PATHS {
+        let out = by_fixture
+            .entry(fixture)
+            .or_insert_with(|| outputs(fixture));
+        let Some(body) = handler_fn(out, controller, method) else {
+            bad.push(format!("{fixture} {controller}@{method}: no handler"));
+            continue;
+        };
+        for w in has {
+            if !w.split('|').any(|one| body.contains(one)) {
+                bad.push(format!("{fixture} {controller}@{method}: no {w:?}"));
+            }
+        }
+        for w in hasnt {
+            if body.contains(w) {
+                bad.push(format!("{fixture} {controller}@{method}: {w:?}"));
+            }
+        }
+    }
+    let tenant = by_fixture
+        .entry("tenant-app")
+        .or_insert_with(|| outputs("tenant-app"));
+    let report: serde_json::Value = serde_json::from_str(&tenant["cognate/report.json"]).unwrap();
+    bad.extend(cast_path_rows(&report, FLOAT_GAP_PATHS));
+    let health = &outputs("translate-app")["handlers/health.go"];
+    if health.contains("FormatFloat(math.Round(") || !health.contains("php.Str(math.Round(") {
+        bad.push("translate-app health.go: the milliseconds aren't `php.Str`".to_owned());
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

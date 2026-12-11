@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -3516,5 +3517,101 @@ func TestCaseIgnorableAndCased(t *testing.T) {
 		if got := cased(c.r); got != c.isCased {
 			t.Errorf("cased(%U) = %v", c.r, got)
 		}
+	}
+}
+
+// php/tests/fixtures/float-answers.json's floats (its `values`), which PHP wrote (the example app's
+// FloatAnswersTest, Laravel 13 and 12 on PHP 8.4 and 8.3): (the float as var_export writes it,
+// the number json_encode writes for it, the text PHP makes of it at precision 14). json_encode
+// throws on NAN and INF (the app answers 500): their JSON text is "".
+var floatAnswers = []struct {
+	exact, json, text string
+}{
+	{"12.5", "12.5", "12.5"},
+	{"0.1", "0.1", "0.1"},
+	{"123456.78", "123456.78", "123456.78"},
+	{"-0.05", "-0.05", "-0.05"},
+	{"12.0", "12", "12"},
+	{"0.0", "0", "0"},
+	{"-0.0", "-0", "-0"},
+	{"100.0", "100", "100"},
+	{"0.0001", "0.0001", "0.0001"},
+	{"1.0E-5", "1.0e-5", "1.0E-5"},
+	{"1.5E-6", "1.5e-6", "1.5E-6"},
+	{"1.5E-7", "1.5e-7", "1.5E-7"},
+	{"1000000000000000.0", "1000000000000000", "1.0E+15"},
+	{"10000000000000000.0", "10000000000000000", "1.0E+16"},
+	{"1.0E+17", "1.0e+17", "1.0E+17"},
+	{"1.0E+20", "1.0e+20", "1.0E+20"},
+	{"1.0E+21", "1.0e+21", "1.0E+21"},
+	{"1.0E+300", "1.0e+300", "1.0E+300"},
+	{"5.0E-324", "5.0e-324", "4.9406564584125E-324"},
+	{"1.2345678901234566E+17", "1.2345678901234566e+17", "1.2345678901235E+17"},
+	{"123456789012345.67", "123456789012345.67", "1.2345678901235E+14"},
+	{"0.30000000000000004", "0.30000000000000004", "0.3"},
+	{"0.30000000000000004", "0.30000000000000004", "0.3"},
+	{"0.3333333333333333", "0.3333333333333333", "0.33333333333333"},
+	{"0.6666666666666666", "0.6666666666666666", "0.66666666666667"},
+	{"NAN", "", "NAN"},
+	{"INF", "", "INF"},
+	{"-INF", "", "-INF"},
+	{"10000000000000.0", "10000000000000", "10000000000000"},
+	{"100000000000000.0", "100000000000000", "1.0E+14"},
+	{"99999999999999.0", "99999999999999", "99999999999999"},
+	{"999999999999999.0", "999999999999999", "1.0E+15"},
+	{"-1.0E-5", "-1.0e-5", "-1.0E-5"},
+	{"-1500000000000000.0", "-1500000000000000", "-1.5E+15"},
+	{"9.0E-5", "9.0e-5", "9.0E-5"},
+	{"0.5", "0.5", "0.5"},
+	{"-12.5", "-12.5", "-12.5"},
+	{"1.0E+25", "1.0e+25", "1.0E+25"},
+	{"1.0E-7", "1.0e-7", "1.0E-7"},
+	{"1.7976931348623157E+308", "1.7976931348623157e+308", "1.7976931348623E+308"},
+	{"2.2250738585072014E-308", "2.2250738585072014e-308", "2.2250738585072E-308"},
+	{"0.005", "0.005", "0.005"},
+	{"0.015", "0.015", "0.015"},
+	{"2.675", "2.675", "2.675"},
+	{"999999.995", "999999.995", "999999.995"},
+	{"-0.005", "-0.005", "-0.005"},
+	{"0.125", "0.125", "0.125"},
+}
+
+// exportedFloat reads a float as var_export writes it (NAN, INF, -INF, 1.0E+25, -0.0).
+func exportedFloat(t *testing.T, s string) float64 {
+	t.Helper()
+	switch s {
+	case "NAN":
+		return math.NaN()
+	case "INF":
+		return math.Inf(1)
+	case "-INF":
+		return math.Inf(-1)
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// Str writes a float as PHP's (string) does (precision 14), and the JSON encoder writes a
+// finite float as json_encode does (serialize_precision -1), on every float of the shared table.
+func TestFloatWritersLikePHP(t *testing.T) {
+	for _, c := range floatAnswers {
+		f := exportedFloat(t, c.exact)
+		if got := Str(f); got != c.text {
+			t.Errorf("Str(%s) = %q; PHP's text is %q", c.exact, got, c.text)
+		}
+		if c.json == "" {
+			continue
+		}
+		var b strings.Builder
+		encodeFloat(&b, f, 0)
+		if got := b.String(); got != c.json {
+			t.Errorf("encodeFloat(%s) = %q; json_encode writes %q", c.exact, got, c.json)
+		}
+	}
+	if len(floatAnswers) != 47 {
+		t.Errorf("%d rows; want 47", len(floatAnswers))
 	}
 }

@@ -94,6 +94,8 @@ func Web(route *routing.Router, _ *config.Config) {
 	route.Post("/chronlets/{chronlet}/update-wstamp", php.Params(handlers.ChronletControllerUpdateWstamp, "chronlet"))
 	// GET|HEAD chronlets/{chronlet}/wstamp (App\Http\Controllers\ChronletReadController@wstamp)
 	route.Get("/chronlets/{chronlet}/wstamp", php.Params(handlers.ChronletReadControllerWstamp, "chronlet"))
+	// GET|HEAD chronrates/count (App\Http\Controllers\ChronletController@qrateCount)
+	route.Get("/chronrates/count", php.Params(handlers.ChronletControllerQrateCount))
 	// POST chronsets/upsert/created-at (App\Http\Controllers\ChronletController@upsertChronsetCreatedAt)
 	route.Post("/chronsets/upsert/created-at", php.Params(handlers.ChronletControllerUpsertChronsetCreatedAt))
 	// POST chronsets/upsert/xstamp (App\Http\Controllers\ChronletController@upsertXstamp)

@@ -46,6 +46,16 @@ pub async fn store() -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "made": (true) })).into_response())
 }
 
+/// PHP: `App\Http\Controllers\FathomletController@storeReal` (app/Http/Controllers/FathomletController.php:105).
+///
+/// Routes: `POST api/v1/fathomlets/real`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn store_real() -> laravel::Result<Response> {
+    let _ = laravel::model::create!(Fathomlet { fname: "made".to_owned(), freal: Some(1.5_f64), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\FathomletController@show` (app/Http/Controllers/FathomletController.php:17).
 ///
 /// Routes: `GET|HEAD api/v1/fathomlets/{id}`.
@@ -68,6 +78,98 @@ pub async fn read_cast(Params(id_text): Params<String>) -> laravel::Result<Respo
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::readCast(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
     Ok(Json(serde_json::json!({ "value": (row.fcast.clone()) })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@castEncoded` (app/Http/Controllers/FathomletController.php:134).
+///
+/// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-encoded`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn cast_encoded(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castEncoded(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
+    Ok(Json(serde_json::json!(&{
+        let cognate_i0 = crate::errors::php_value(&serde_json::json!({ "v": (row.fcast.clone()) }));
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::json_encode(&cognate_i0, 0_i64)?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_json(&cognate_value)
+    })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@castModelView` (app/Http/Controllers/FathomletController.php:166).
+///
+/// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-model-view`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn cast_model_view(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castModelView(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    Ok(laravel::view::view("fathomlets.model", serde_json::json!({ "row": ({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } }) })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@castReturn` (app/Http/Controllers/FathomletController.php:116).
+///
+/// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-return`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn cast_return(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castReturn(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
+    Ok(Json(serde_json::json!(row.fcast.clone())).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@castText` (app/Http/Controllers/FathomletController.php:122).
+///
+/// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-text`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn cast_text(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castText(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
+    Ok(laravel::view::Html::raw({
+        let cognate_i0 = row.fcast.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::to_str(&match cognate_i0.clone() { Some(v) => php_rt::Value::from(v), None => php_rt::Value::Null })?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value.to_string_lossy()
+    }).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@castView` (app/Http/Controllers/FathomletController.php:140).
+///
+/// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-view`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn cast_view(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castView(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
+    Ok(laravel::view::view("fathomlets.cast", serde_json::json!({ "value": (row.fcast.clone()) })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@castWords` (app/Http/Controllers/FathomletController.php:128).
+///
+/// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-words`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn cast_words(Params(id_text): Params<String>) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::castWords(): Argument #1 ($id) must be of type int, string given".to_owned())?;
+    let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
+    Ok(laravel::view::Html::raw({
+        let cognate_i0 = row.fcast.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[php_rt::Str::from("v="), php_rt::to_str(&match cognate_i0.clone() { Some(v) => php_rt::Value::from(v), None => php_rt::Value::Null })?]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value.to_string_lossy()
+    }).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@readDouble` (app/Http/Controllers/FathomletController.php:22).
@@ -140,6 +242,15 @@ pub async fn pluck() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\FathomletController@pluck isn't translated (see cognate/report.json)"))
 }
 
+/// PHP: `App\Http\Controllers\FathomletController@realCount` (app/Http/Controllers/FathomletController.php:111).
+///
+/// Routes: `GET|HEAD api/v1/fathomlist/real-count`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn real_count() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!({ "count": (i64::try_from(Fathomlet::query().filter(Fathomlet::freal.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\FathomletController@since` (app/Http/Controllers/FathomletController.php:72).
 ///
 /// Routes: `GET|HEAD api/v1/fathomlist/since`.
@@ -147,6 +258,42 @@ pub async fn pluck() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn since() -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "count": (i64::try_from(Fathomlet::query().filter(Fathomlet::fdouble.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@falseReturn` (app/Http/Controllers/FathomletController.php:156).
+///
+/// Routes: `GET|HEAD api/v1/fathomreturns/false`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn false_return() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!(false)).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@intReturn` (app/Http/Controllers/FathomletController.php:146).
+///
+/// Routes: `GET|HEAD api/v1/fathomreturns/int`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn int_return() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!(5_i64)).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@nullReturn` (app/Http/Controllers/FathomletController.php:161).
+///
+/// Routes: `GET|HEAD api/v1/fathomreturns/null`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn null_return() -> laravel::Result<Response> {
+    Ok(laravel::view::Html::raw("".to_owned()).into_response())
+}
+
+/// PHP: `App\Http\Controllers\FathomletController@trueReturn` (app/Http/Controllers/FathomletController.php:151).
+///
+/// Routes: `GET|HEAD api/v1/fathomreturns/true`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn true_return() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!(true)).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@lower` (app/Http/Controllers/FathomletController.php:91).

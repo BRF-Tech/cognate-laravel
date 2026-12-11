@@ -591,6 +591,15 @@ pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:71, isn't translated (see cognate/report.json)"));
 }
 
+/// PHP: `App\Http\Controllers\ChronletController@qrateCount` (app/Http/Controllers/ChronletController.php:363).
+///
+/// Routes: `GET|HEAD chronrates/count`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn qrate_count() -> laravel::Result<Response> {
+    Ok(Json(serde_json::json!({ "count": (i64::try_from(Chronlet::query().filter(Chronlet::qrate.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+}
+
 /// PHP: `App\Http\Controllers\ChronletController@upsertChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:354).
 ///
 /// Routes: `POST chronsets/upsert/created-at`.

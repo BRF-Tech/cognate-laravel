@@ -357,4 +357,11 @@ class ChronletController
 
         return ['id' => $chronset->id];
     }
+
+    // A filter on the SQLite `float` column `qrate`: Laravel binds PHP's text of the float.
+
+    public function qrateCount()
+    {
+        return ['count' => Chronlet::query()->where('qrate', 1.5)->count()];
+    }
 }
