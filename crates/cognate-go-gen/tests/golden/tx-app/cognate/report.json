@@ -65,18 +65,20 @@
   "routes": {
     "total": 11,
     "registered": 11,
-    "complete": 9,
+    "complete": 7,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1
+      "guard prefix": 1,
+      "not translated yet: laravel-go-0.2: a body that fails closed on some paths (runtime gaps)": 1,
+      "not translated yet: laravel-go-0.2: an app-level statement (body_app)": 2
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 21,
-    "methods_translated": 17,
+    "methods_translated": 11,
     "expressions_total": 364,
-    "expressions_translated": 310
+    "expressions_translated": 194
   },
   "units": [
     {
@@ -237,7 +239,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/OrderController.php:34",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/orders/{order}/bill",
         "php": "App\\Http\\Controllers\\OrderController@bill"
       }
@@ -257,7 +259,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/OrderController.php:24",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/orders/{order}/confirm",
         "php": "App\\Http\\Controllers\\OrderController@confirm"
       }
@@ -305,7 +307,9 @@
       "source": "app/Http/Controllers/OrderController.php:34",
       "details": {
         "expressions": 38,
-        "expressions_translated": 38
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -324,7 +328,9 @@
       "source": "app/Http/Controllers/OrderController.php:24",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -335,7 +341,9 @@
       "source": "app/Http/Controllers/OrderController.php:78",
       "details": {
         "expressions": 35,
-        "expressions_translated": 35
+        "expressions_translated": 35,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -346,7 +354,9 @@
       "source": "app/Http/Controllers/OrderController.php:99",
       "details": {
         "expressions": 58,
-        "expressions_translated": 58
+        "expressions_translated": 58,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -357,7 +367,9 @@
       "source": "app/Http/Controllers/OrderController.php:72",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -368,7 +380,9 @@
       "source": "app/Http/Controllers/OrderController.php:111",
       "details": {
         "expressions": 14,
-        "expressions_translated": 14
+        "expressions_translated": 14,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -379,7 +393,9 @@
       "source": "app/Http/Controllers/OrderController.php:58",
       "details": {
         "expressions": 15,
-        "expressions_translated": 15
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -390,7 +406,9 @@
       "source": "app/Http/Controllers/OrderController.php:48",
       "details": {
         "expressions": 21,
-        "expressions_translated": 21
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -414,7 +432,9 @@
         "cut": "app/Http/Controllers/OrderController.php:67",
         "cut_reason": "write",
         "expressions": 5,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -442,7 +462,9 @@
       "source": "app/Http/Controllers/OrderController.php:17",
       "details": {
         "expressions": 17,
-        "expressions_translated": 17
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -453,7 +475,9 @@
       "source": "app/Http/Controllers/OrderController.php:89",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -467,7 +491,13 @@
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Jobs/IssueInvoice.php:10"
+      "source": "app/Jobs/IssueInvoice.php:10",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "job",
@@ -480,7 +510,13 @@
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Jobs/NotifyWarehouse.php:10"
+      "source": "app/Jobs/NotifyWarehouse.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "service",
@@ -537,6 +573,8 @@
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "invoice_observer_created"
       }
     },
@@ -549,6 +587,8 @@
       "details": {
         "expressions": 6,
         "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "checkout_bump"
       }
     },
@@ -576,7 +616,9 @@
       "source": "app/Services/Checkout.php:13",
       "details": {
         "expressions": 27,
-        "expressions_translated": 27,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "checkout_place"
       }
     },
@@ -589,6 +631,8 @@
       "details": {
         "expressions": 18,
         "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "checkout_reopen"
       }
     },

@@ -55,10 +55,11 @@
   "routes": {
     "total": 18,
     "registered": 18,
-    "complete": 10,
+    "complete": 8,
     "body_only": 0,
     "stub_categories": {
       "not translated yet: getRouteKeyName() that doesn't return a literal column": 1,
+      "not translated yet: laravel-go-0.2: a route dispatcher": 2,
       "not translated yet: route model binding a model resolves itself": 1,
       "not translated yet: route model binding on a route without `SubstituteBindings`": 1,
       "not translated yet: route model binding with soft-deleted models": 1,
@@ -71,7 +72,7 @@
     "methods_total": 14,
     "methods_translated": 7,
     "expressions_total": 60,
-    "expressions_translated": 33
+    "expressions_translated": 30
   },
   "units": [
     {
@@ -277,7 +278,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/notes/{note}",
         "php": "App\\Http\\Controllers\\KeyedController@note"
       }
@@ -295,7 +296,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/notes/{post:slug}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\KeyedController@post"
@@ -439,7 +440,9 @@
       "source": "app/Http/Controllers/KeyedController.php:76",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -467,7 +470,9 @@
       "source": "app/Http/Controllers/KeyedController.php:71",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -478,7 +483,9 @@
       "source": "app/Http/Controllers/KeyedController.php:31",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -506,7 +513,9 @@
       "source": "app/Http/Controllers/KeyedController.php:46",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -517,7 +526,9 @@
       "source": "app/Http/Controllers/KeyedController.php:26",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -528,7 +539,9 @@
       "source": "app/Http/Controllers/KeyedController.php:36",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -539,7 +552,9 @@
       "source": "app/Http/Controllers/KeyedController.php:21",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -550,7 +565,9 @@
       "source": "app/Http/Controllers/KeyedController.php:66",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -561,7 +578,9 @@
       "source": "app/Http/Controllers/KeyedController.php:16",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -589,7 +608,9 @@
       "source": "app/Http/Controllers/KeyedController.php:81",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -600,7 +621,9 @@
       "source": "app/Http/Controllers/KeyedController.php:41",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -628,7 +651,9 @@
       "source": "app/Http/Controllers/KeyedController.php:51",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -656,7 +681,9 @@
       "source": "app/Http/Controllers/KeyedController.php:56",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -678,7 +705,9 @@
       "source": "app/Http/Controllers/KeyedController.php:61",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {

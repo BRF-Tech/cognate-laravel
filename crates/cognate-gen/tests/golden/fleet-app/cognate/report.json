@@ -171,7 +171,9 @@
       "source": "app/Http/Controllers/ShipmentController.php:13",
       "details": {
         "expressions": 27,
-        "expressions_translated": 27
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -179,14 +181,26 @@
       "id": "job:App\\Jobs\\RecountDepot",
       "status": "generated",
       "file": "src/jobs/recount_depot.rs",
-      "source": "app/Jobs/RecountDepot.php:12"
+      "source": "app/Jobs/RecountDepot.php:12",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "job",
       "id": "job:App\\Jobs\\SortParcel",
       "status": "generated",
       "file": "src/jobs/sort_parcel.rs",
-      "source": "app/Jobs/SortParcel.php:15"
+      "source": "app/Jobs/SortParcel.php:15",
+      "details": {
+        "expressions": 40,
+        "expressions_translated": 40,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "service",
@@ -571,6 +585,8 @@
       "details": {
         "expressions": 18,
         "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "sort_parcel_recount"
       }
     },
@@ -583,6 +599,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "depot_observer_updated_depot"
       }
     },
@@ -595,6 +613,8 @@
       "details": {
         "expressions": 24,
         "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "shipping_desk_manifest_for"
       }
     },
@@ -607,6 +627,8 @@
       "details": {
         "expressions": 71,
         "expressions_translated": 71,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "shipping_desk_quote"
       }
     },

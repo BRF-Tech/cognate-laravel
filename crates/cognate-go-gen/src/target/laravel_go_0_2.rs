@@ -266,6 +266,12 @@ impl Target for LaravelGo02 {
                     ),
                 );
             }
+            // A method that fails closed here runs none of what the analysis translated.
+            for key in &r.stubbed {
+                if let Some(&(_, methods, _, expressions)) = m.member_counts.get(key) {
+                    n.untranslated(format!("service:{}", key.0), methods, expressions);
+                }
+            }
             add(&file, r.code);
         }
         for (kind, what) in [
@@ -445,13 +451,15 @@ impl Target for LaravelGo02 {
                     if e.services {
                         n.services(&unit, &e.construct, Some(f.source.clone()));
                     }
+                    n.whole(unit, None);
                 }
-                None => {
-                    if let Ok(r) = handlers::app_function(&cx, f) {
+                None => match handlers::app_function(&cx, f) {
+                    Ok(r) => {
                         n.file(unit, "handlers/app_code.go");
                         fn_code.push(r);
                     }
-                }
+                    Err(_) => n.whole(unit, None),
+                },
             }
         }
         if !fn_code.is_empty() {
@@ -483,6 +491,9 @@ impl Target for LaravelGo02 {
                     .collect();
                 for g in &gaps {
                     n.gap(&unit, g.clone());
+                }
+                if let Some(first) = gaps.first() {
+                    n.whole(&unit, Some(crate::notes::category(first)));
                 }
                 for u in r.failed.iter().filter(|u| u.services) {
                     n.services(&unit, &u.construct, h.source.clone());
@@ -586,6 +597,8 @@ impl Target for LaravelGo02 {
                                     r.domain.as_deref(),
                                     &r.php_uri,
                                 ));
+                                // Its handler's unit counts the stub.
+                                n.whole(&unit, None);
                             }
                             for g in gaps {
                                 n.gap(&unit, g.clone());
@@ -602,13 +615,12 @@ impl Target for LaravelGo02 {
                                 name.clone(),
                                 format!("`{module}::{function}` ({})", r.php_action),
                             );
-                            n.gap(
-                                &unit,
-                                not_yet(
-                                    &format!("a `{module}` handler"),
-                                    "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)",
-                                ),
+                            let gap = not_yet(
+                                &format!("a `{module}` handler"),
+                                "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)",
                             );
+                            n.whole(&unit, Some(crate::notes::category(&gap)));
+                            n.gap(&unit, gap);
                             functions
                                 .insert((module.clone(), function.clone()), (name, Vec::new()));
                         }
@@ -622,6 +634,8 @@ impl Target for LaravelGo02 {
                             Some((_, gaps)) => {
                                 if !gaps.is_empty() {
                                     not_rendered.insert(checked.php.clone());
+                                    // Its handler's unit counts the stub.
+                                    n.whole(&unit, None);
                                 }
                                 for g in gaps {
                                     n.gap(&unit, g.clone());
@@ -631,13 +645,12 @@ impl Target for LaravelGo02 {
                                 not_rendered.insert(checked.php.clone());
                                 let name = handlers::function_name(module, function);
                                 stubs.insert(name.clone(), format!("`{module}::{function}`"));
-                                n.gap(
-                                    &unit,
-                                    not_yet(
-                                        &format!("a `{module}` handler"),
-                                        "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)",
-                                    ),
+                                let gap = not_yet(
+                                    &format!("a `{module}` handler"),
+                                    "this kind of handler isn't rendered by the Laravel Go target yet (it answers 501)",
                                 );
+                                n.whole(&unit, Some(crate::notes::category(&gap)));
+                                n.gap(&unit, gap);
                                 functions
                                     .insert((module.clone(), function.clone()), (name, Vec::new()));
                             }
@@ -670,6 +683,7 @@ impl Target for LaravelGo02 {
                         );
                         for u in &units {
                             n.gap(u, gap.clone());
+                            n.whole(u, Some(crate::notes::category(&gap)));
                         }
                     }
                 },

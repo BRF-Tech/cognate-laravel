@@ -226,7 +226,9 @@
       "source": "app/Http/Controllers/BoardController.php:41",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -237,7 +239,9 @@
       "source": "app/Http/Controllers/BoardController.php:14",
       "details": {
         "expressions": 35,
-        "expressions_translated": 35
+        "expressions_translated": 35,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -248,7 +252,9 @@
       "source": "app/Http/Controllers/BoardController.php:32",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -276,7 +282,9 @@
       "source": "app/Http/Controllers/ExportController.php:14",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -306,7 +314,9 @@
         "cut": "app/Http/Controllers/ExportController.php:26",
         "cut_reason": "gap",
         "expressions": 20,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -419,6 +429,8 @@
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "change_log_created_label"
       }
     },

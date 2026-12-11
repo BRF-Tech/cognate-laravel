@@ -280,7 +280,9 @@
       "source": "app/Http/Controllers/SkyController.php:64",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -291,7 +293,9 @@
       "source": "app/Http/Controllers/SkyController.php:32",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -302,7 +306,9 @@
       "source": "app/Http/Controllers/SkyController.php:76",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -324,7 +330,9 @@
       "source": "app/Http/Controllers/SkyController.php:70",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -335,7 +343,9 @@
       "source": "app/Http/Controllers/SkyController.php:94",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -346,7 +356,9 @@
       "source": "app/Http/Controllers/SkyController.php:16",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -371,7 +383,9 @@
       "source": "app/Http/Controllers/SkyController.php:46",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -382,7 +396,9 @@
       "source": "app/Http/Controllers/SkyController.php:88",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -393,7 +409,9 @@
       "source": "app/Http/Controllers/SkyController.php:82",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -412,7 +430,9 @@
       "source": "app/Http/Controllers/SkyController.php:38",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -423,7 +443,9 @@
       "source": "app/Http/Controllers/SkyController.php:22",
       "details": {
         "expressions": 25,
-        "expressions_translated": 25
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -445,7 +467,9 @@
       "source": "app/Http/Controllers/SkyController.php:55",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -456,7 +480,9 @@
       "source": "routes/api.php:7",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {

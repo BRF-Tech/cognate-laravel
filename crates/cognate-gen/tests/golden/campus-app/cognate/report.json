@@ -138,6 +138,10 @@
       "file": "src/console/open_campus.rs",
       "source": "app/Console/Commands/OpenCampus.php:12",
       "details": {
+        "expressions": 49,
+        "expressions_translated": 49,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\OpenCampus"
       }
     },
@@ -160,6 +164,8 @@
       "details": {
         "expressions": 15,
         "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "desk_assign_to"
       }
     },

@@ -53,18 +53,20 @@
   "routes": {
     "total": 43,
     "registered": 43,
-    "complete": 41,
+    "complete": 37,
     "body_only": 0,
     "stub_categories": {
+      "not translated yet: laravel-go-0.2: a route dispatcher": 3,
+      "not translated yet: laravel-go-0.2: a validated input the target didn't render": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 42,
-    "methods_translated": 40,
+    "methods_translated": 39,
     "expressions_total": 171,
-    "expressions_translated": 171
+    "expressions_translated": 147
   },
   "units": [
     {
@@ -133,7 +135,7 @@
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/AnchorController.php:7",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET route-methods/anchors/{anchor}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\AnchorController@show"
@@ -153,7 +155,7 @@
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/AnchorController.php:12",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET route-methods/anchors/{word}",
         "php": "App\\Http\\Controllers\\AnchorController@word"
       }
@@ -369,7 +371,7 @@
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/PlyController.php:7",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET route-methods/plies/{ply}-{fold}",
         "dispatch": "matched against PHP's regex in a generated dispatcher",
         "php": "App\\Http\\Controllers\\PlyController@show"
@@ -585,7 +587,7 @@
       "file": "routes/plain.go",
       "source": "app/Http/Controllers/SkiffController.php:16",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST route-methods/skiffs/docs",
         "php": "App\\Http\\Controllers\\SkiffController@attach"
       }
@@ -646,7 +648,9 @@
       "source": "app/Http/Controllers/AnchorController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -657,7 +661,9 @@
       "source": "app/Http/Controllers/AnchorController.php:12",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -668,7 +674,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:37",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -679,7 +687,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:52",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -690,7 +700,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:42",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -701,7 +713,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:42",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -712,7 +726,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:27",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -723,7 +739,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -734,7 +752,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:32",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -745,7 +765,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:12",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -756,7 +778,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:17",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -767,7 +791,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:47",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -778,7 +804,9 @@
       "source": "app/Http/Controllers/DefaultsController.php:22",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -789,7 +817,9 @@
       "source": "app/Http/Controllers/HookController.php:12",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -800,7 +830,9 @@
       "source": "app/Http/Controllers/HookController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -811,7 +843,9 @@
       "source": "app/Http/Controllers/KiteController.php:12",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -822,7 +856,9 @@
       "source": "app/Http/Controllers/KiteController.php:37",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -833,7 +869,9 @@
       "source": "app/Http/Controllers/KiteController.php:27",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -844,7 +882,9 @@
       "source": "app/Http/Controllers/KiteController.php:7",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -855,7 +895,9 @@
       "source": "app/Http/Controllers/KiteController.php:22",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -866,7 +908,9 @@
       "source": "app/Http/Controllers/KiteController.php:17",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -877,7 +921,9 @@
       "source": "app/Http/Controllers/KiteController.php:32",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -888,7 +934,9 @@
       "source": "app/Http/Controllers/MapController.php:12",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -899,7 +947,9 @@
       "source": "app/Http/Controllers/MapController.php:7",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -910,7 +960,9 @@
       "source": "app/Http/Controllers/NoteController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -932,7 +984,9 @@
       "source": "app/Http/Controllers/ParamsController.php:13",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -954,7 +1008,9 @@
       "source": "app/Http/Controllers/ParamsController.php:8",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -965,7 +1021,9 @@
       "source": "app/Http/Controllers/PinController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -976,7 +1034,9 @@
       "source": "app/Http/Controllers/PlyController.php:7",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -987,7 +1047,9 @@
       "source": "app/Http/Controllers/QuillController.php:12",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -998,7 +1060,9 @@
       "source": "app/Http/Controllers/QuillController.php:7",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1009,7 +1073,9 @@
       "source": "app/Http/Controllers/RaftController.php:9",
       "details": {
         "expressions": 16,
-        "expressions_translated": 16
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1020,7 +1086,9 @@
       "source": "app/Http/Controllers/ReelController.php:12",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1031,7 +1099,9 @@
       "source": "app/Http/Controllers/ReelController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1050,7 +1120,9 @@
       "source": "app/Http/Controllers/SkiffController.php:16",
       "details": {
         "expressions": 14,
-        "expressions_translated": 14
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -1061,7 +1133,9 @@
       "source": "app/Http/Controllers/SkiffController.php:9",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1072,7 +1146,9 @@
       "source": "app/Http/Controllers/SpoolController.php:12",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1083,7 +1159,9 @@
       "source": "app/Http/Controllers/SpoolController.php:7",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1094,7 +1172,9 @@
       "source": "app/Http/Controllers/StrictController.php:9",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1105,7 +1185,9 @@
       "source": "app/Http/Controllers/TagController.php:7",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1116,7 +1198,9 @@
       "source": "app/Http/Controllers/TallyController.php:7",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1127,7 +1211,9 @@
       "source": "routes/plain.php:53",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {

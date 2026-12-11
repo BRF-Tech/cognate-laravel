@@ -550,6 +550,7 @@ impl Report {
             }
         }
         self.summary = summary;
+        self.recount();
         let mut gaps: Vec<GapCount> = counts
             .into_iter()
             .map(|((class, construct), (count, first, bridge))| GapCount {
@@ -574,4 +575,78 @@ impl Report {
             .route_gaps
             .sort_by(|a, b| (&a.route, &a.gap).cmp(&(&b.route, &b.gap)));
     }
+
+    /// The figures the units decide, counted from the units, so they are each target's own once
+    /// a target has set its units' status and counts: the complete routes (the route units
+    /// generated), the coverage totals (the sums of the units' own `methods`, `methods_translated`,
+    /// `expressions` and `expressions_translated`) and the diff coverage's split of the judged
+    /// routes by status.
+    fn recount(&mut self) {
+        self.routes.complete = self
+            .units
+            .iter()
+            .filter(|u| u.kind == Kind::Route && u.status == Status::Generated)
+            .count();
+        let sum = |key: &str| -> usize {
+            self.units
+                .iter()
+                .map(|u| {
+                    u.details
+                        .get(key)
+                        .and_then(serde_json::Value::as_u64)
+                        .unwrap_or(0) as usize
+                })
+                .sum()
+        };
+        self.coverage.methods_total = sum("methods");
+        self.coverage.methods_translated = sum("methods_translated");
+        self.coverage.expressions_total = sum("expressions");
+        self.coverage.expressions_translated = sum("expressions_translated");
+        if let Some(dc) = &mut self.diff_coverage {
+            dc.complete = crate::diff_coverage::ClassCounts::default();
+            dc.not_complete = crate::diff_coverage::ClassCounts::default();
+            for u in self.units.iter().filter(|u| u.kind == Kind::Route) {
+                let Some(d) = u.details.get("diff") else {
+                    continue;
+                };
+                let class = d["class"].as_str().unwrap_or_default();
+                let by = d["by"].as_str();
+                if u.status == Status::Generated {
+                    dc.complete.add_class(class, by);
+                } else {
+                    dc.not_complete.add_class(class, by);
+                }
+            }
+        }
+    }
+
+    /// A unit the target answers 501 for as a whole, or doesn't write: none of its code runs, so
+    /// nothing of it counts as translated, and a route's body is a stub.
+    pub fn whole_stub(unit: &mut Unit) {
+        if unit.kind == Kind::Route {
+            unit.details
+                .insert("body".to_owned(), serde_json::json!("stub"));
+        }
+        for key in ["expressions_translated", "methods_translated"] {
+            if let Some(v) = unit.details.get_mut(key) {
+                *v = serde_json::json!(0);
+            }
+        }
+    }
+}
+
+/// A unit's own coverage counts, in its `details` (`Report::finish` sums them): `methods` it
+/// attempted, `methods_translated` in full, its PHP `expressions` and `expressions_translated`,
+/// those inside statements translated in full that the generated code runs.
+pub fn counts(
+    unit: Unit,
+    methods: usize,
+    methods_translated: usize,
+    expressions: usize,
+    expressions_translated: usize,
+) -> Unit {
+    unit.detail("methods", methods)
+        .detail("methods_translated", methods_translated)
+        .detail("expressions", expressions)
+        .detail("expressions_translated", expressions_translated)
 }

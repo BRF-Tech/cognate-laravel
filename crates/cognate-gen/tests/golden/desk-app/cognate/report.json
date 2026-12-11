@@ -60,7 +60,7 @@
     "methods_total": 3,
     "methods_translated": 2,
     "expressions_total": 58,
-    "expressions_translated": 49
+    "expressions_translated": 44
   },
   "units": [
     {
@@ -149,7 +149,9 @@
       "source": "app/Http/Controllers/DeskController.php:17",
       "details": {
         "expressions": 24,
-        "expressions_translated": 24
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -174,7 +176,9 @@
       "source": "app/Http/Controllers/DeskController.php:28",
       "details": {
         "expressions": 20,
-        "expressions_translated": 20
+        "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -196,7 +200,9 @@
       "source": "app/Http/Controllers/DeskController.php:42",
       "details": {
         "expressions": 14,
-        "expressions_translated": 5
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {

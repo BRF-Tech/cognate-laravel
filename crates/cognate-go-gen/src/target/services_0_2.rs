@@ -38,6 +38,9 @@ pub(super) struct Module {
     pub code: String,
     /// `(PHP class, member or "__construct", construct)`.
     pub gaps: Vec<(String, String, String)>,
+    /// `(PHP class, method or "__construct")` of each method written as a stub or left out: its
+    /// translated counts don't run.
+    pub stubbed: BTreeSet<(String, String)>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -214,6 +217,8 @@ pub(super) struct P {
     /// The variables holding the left sides of the `?:` being printed, innermost last
     /// (`ExprKind::Bound` reads the last).
     bound: Vec<String>,
+    /// `(PHP class, method or "__construct")` of each member written as a stub or left out.
+    stubbed: BTreeSet<(String, String)>,
 }
 
 impl P {
@@ -227,6 +232,7 @@ impl P {
             depth: 1,
             pkg: String::new(),
             bound: Vec::new(),
+            stubbed: BTreeSet::new(),
         }
     }
 
@@ -1394,7 +1400,11 @@ pub(super) fn module(header: &str, m: &ServiceModule) -> Module {
     );
     code.push_str(&golang::imports(&p.imports));
     code.push_str(&body);
-    Module { code, gaps }
+    Module {
+        code,
+        gaps,
+        stubbed: p.stubbed,
+    }
 }
 
 fn doc(item: &ClassItem, what: &str) -> String {
@@ -1677,6 +1687,7 @@ fn ctor_code(
     let ps = match params(&ctor.sig) {
         Ok(ps) => ps,
         Err(why) => {
+            p.stubbed.insert((c.fqn.clone(), "__construct".to_owned()));
             gaps.push((c.fqn.clone(), "__construct".to_owned(), why));
             return format!(
                 "{}{}}}\n",
@@ -1718,6 +1729,7 @@ fn ctor_code(
     match rendered {
         Ok(body) => format!("{}{body}}}\n", head(&ps)),
         Err(why) => {
+            p.stubbed.insert((c.fqn.clone(), "__construct".to_owned()));
             if !matches!(ctor.body, CtorBody::NotTranslated { .. }) {
                 gaps.push((c.fqn.clone(), "__construct".to_owned(), why));
             }
@@ -1759,6 +1771,7 @@ fn method_code(
     let (ps, r) = match (params(&m.sig), ret(&m.sig)) {
         (Ok(ps), Ok(r)) => (ps, r),
         (Err(why), _) | (_, Err(why)) => {
+            p.stubbed.insert((c.fqn.clone(), m.member.php.clone()));
             gaps.push((c.fqn.clone(), m.member.php.clone(), why));
             return String::new();
         }
@@ -1795,6 +1808,7 @@ fn method_code(
             match p.block(b, &m.sig.ret) {
                 Ok(body) => format!("{head}{body}}}\n"),
                 Err(why) => {
+                    p.stubbed.insert((c.fqn.clone(), m.member.php.clone()));
                     gaps.push((c.fqn.clone(), m.member.php.clone(), why));
                     format!("{head}{}}}\n", not_translated(&what))
                 }

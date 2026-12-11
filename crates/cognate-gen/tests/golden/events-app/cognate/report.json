@@ -564,7 +564,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:63",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -594,7 +596,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:69",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -618,7 +622,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:74",
         "cut_reason": "gap",
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -642,7 +648,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:80",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -666,7 +674,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:57",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -677,7 +687,9 @@
       "source": "app/Http/Controllers/GlazeController.php:84",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -701,7 +713,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:117",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -725,7 +739,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:92",
         "cut_reason": "gap",
         "expressions": 9,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -749,7 +765,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:105",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -773,7 +791,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:112",
         "cut_reason": "gap",
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -797,7 +817,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:99",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -819,7 +841,9 @@
       "source": "app/Http/Controllers/GlazeController.php:120",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -843,7 +867,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:23",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -867,7 +893,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:36",
         "cut_reason": "gap",
         "expressions": 14,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -878,7 +906,9 @@
       "source": "app/Http/Controllers/GlazeController.php:43",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -902,7 +932,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:29",
         "cut_reason": "gap",
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -926,7 +958,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:51",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -937,7 +971,9 @@
       "source": "app/Http/Controllers/PaymentController.php:17",
       "details": {
         "expressions": 30,
-        "expressions_translated": 30
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -948,7 +984,9 @@
       "source": "app/Http/Controllers/PaymentController.php:30",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -972,7 +1010,9 @@
         "cut": "app/Http/Controllers/RefundController.php:12",
         "cut_reason": "write",
         "expressions": 5,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -1044,6 +1084,8 @@
       "details": {
         "expressions": 22,
         "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "payment_controller_refusal"
       }
     },
@@ -1056,6 +1098,8 @@
       "details": {
         "expressions": 21,
         "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "payment_controller_scaled"
       }
     },
@@ -1068,6 +1112,8 @@
       "details": {
         "expressions": 16,
         "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "write_ledger_note_handle"
       }
     },
@@ -1080,6 +1126,8 @@
       "details": {
         "expressions": 33,
         "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "ledger_charge"
       }
     },

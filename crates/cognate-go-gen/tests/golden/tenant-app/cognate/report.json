@@ -76,10 +76,10 @@
   "routes": {
     "total": 208,
     "registered": 208,
-    "complete": 60,
+    "complete": 56,
     "body_only": 1,
     "stub_categories": {
-      "guard prefix": 102,
+      "guard prefix": 101,
       "not translated yet: Besagew::findOrFail()": 1,
       "not translated yet: Bin::create()": 1,
       "not translated yet: Ingot::create()": 1,
@@ -97,6 +97,8 @@
       "not translated yet: firstOrNew() with a computed array": 1,
       "not translated yet: form request parameter": 1,
       "not translated yet: get() of a hidden model column": 2,
+      "not translated yet: laravel-go-0.2: a view the target didn't convert": 1,
+      "not translated yet: laravel-go-0.2: an app-level statement (body_app)": 4,
       "not translated yet: pluck() of a hidden model column": 1,
       "not translated yet: query on a column the model doesn't map": 1,
       "not translated yet: route parameter of an unsupported type": 1,
@@ -120,9 +122,9 @@
   },
   "coverage": {
     "methods_total": 216,
-    "methods_translated": 69,
+    "methods_translated": 64,
     "expressions_total": 1408,
-    "expressions_translated": 678
+    "expressions_translated": 610
   },
   "units": [
     {
@@ -1608,7 +1610,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/BevorController.php:15",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/bevors/labels",
         "php": "App\\Http\\Controllers\\BevorController@labels"
       }
@@ -3672,7 +3674,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/NoteController.php:34",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/central/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seenCentral"
       }
@@ -4066,7 +4068,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/NoteController.php:26",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seen"
       }
@@ -4280,7 +4282,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ScabbardController.php:35",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/scabbards/relabel/{id}",
         "php": "App\\Http\\Controllers\\ScabbardController@relabel"
       }
@@ -4460,7 +4462,13 @@
           "location": "app/Http/Middleware/StampAudit.php:14",
           "evidence": "attribute `App\\Attributes\\Audited`: the framework, a package or the app's own code may read it and change what PHP does; the generator doesn't read it, so nothing of the class is translated"
         }
-      ]
+      ],
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "middleware",
@@ -4470,7 +4478,13 @@
         "`handle()` translated"
       ],
       "file": "handlers/middleware.go",
-      "source": "app/Http/Middleware/StampNoteTitles.php:18"
+      "source": "app/Http/Middleware/StampNoteTitles.php:18",
+      "details": {
+        "expressions": 46,
+        "expressions_translated": 46,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "middleware",
@@ -4488,7 +4502,13 @@
         }
       ],
       "file": "handlers/middleware.go",
-      "source": "app/Http/Middleware/TenantFromAccessKey.php:15"
+      "source": "app/Http/Middleware/TenantFromAccessKey.php:15",
+      "details": {
+        "expressions": 77,
+        "expressions_translated": 77,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "middleware",
@@ -4506,7 +4526,13 @@
         }
       ],
       "file": "handlers/middleware.go",
-      "source": "app/Http/Middleware/TenantFromSignedToken.php:16"
+      "source": "app/Http/Middleware/TenantFromSignedToken.php:16",
+      "details": {
+        "expressions": 49,
+        "expressions_translated": 49,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "handler",
@@ -4516,7 +4542,9 @@
       "source": "app/Http/Controllers/AccessKeyController.php:13",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4538,7 +4566,9 @@
       "source": "app/Http/Controllers/AccessKeyController.php:18",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4560,7 +4590,9 @@
       "source": "app/Http/Controllers/AccessKeyController.php:23",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4590,7 +4622,9 @@
         "cut": "app/Http/Controllers/AventailController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4614,7 +4648,9 @@
         "cut": "app/Http/Controllers/AventailController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4638,7 +4674,9 @@
         "cut": "app/Http/Controllers/BeaconController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4666,7 +4704,9 @@
       "source": "app/Http/Controllers/BesagewController.php:10",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4688,7 +4728,9 @@
       "source": "app/Http/Controllers/BevorController.php:10",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4707,7 +4749,9 @@
       "source": "app/Http/Controllers/BevorController.php:15",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4731,7 +4775,9 @@
         "cut": "app/Http/Controllers/BinController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4765,7 +4811,9 @@
       "source": "app/Http/Controllers/BinController.php:20",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4795,7 +4843,9 @@
         "cut": "app/Http/Controllers/BinController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4806,7 +4856,9 @@
       "source": "app/Http/Controllers/BracerController.php:11",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4817,7 +4869,9 @@
       "source": "app/Http/Controllers/BracerController.php:16",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4847,7 +4901,9 @@
         "cut": "app/Http/Controllers/BrigandineController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4871,7 +4927,9 @@
         "cut": "app/Http/Controllers/BrigandineController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4895,7 +4953,9 @@
         "cut": "app/Http/Controllers/CairnController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4925,7 +4985,9 @@
         "cut": "app/Http/Controllers/CamailController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4949,7 +5011,9 @@
         "cut": "app/Http/Controllers/CamailController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4973,7 +5037,9 @@
         "cut": "app/Http/Controllers/CloakController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4997,7 +5063,9 @@
         "cut": "app/Http/Controllers/CofferController.php:24",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5008,7 +5076,9 @@
       "source": "app/Http/Controllers/CofferController.php:10",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5032,7 +5102,9 @@
         "cut": "app/Http/Controllers/CofferController.php:48",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5043,7 +5115,9 @@
       "source": "app/Http/Controllers/CofferController.php:34",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5077,7 +5151,9 @@
       "source": "app/Http/Controllers/CofferController.php:27",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5088,7 +5164,9 @@
       "source": "app/Http/Controllers/CofferController.php:15",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5122,7 +5200,9 @@
       "source": "app/Http/Controllers/CofferController.php:51",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5133,7 +5213,9 @@
       "source": "app/Http/Controllers/CofferController.php:39",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5144,7 +5226,9 @@
       "source": "app/Http/Controllers/CoifController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5168,7 +5252,9 @@
         "cut": "app/Http/Controllers/CoifController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5190,7 +5276,9 @@
       "source": "app/Http/Controllers/CouterController.php:50",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5226,7 +5314,9 @@
         "cut": "app/Http/Controllers/CouterController.php:70",
         "cut_reason": "write",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5260,7 +5350,9 @@
       "source": "app/Http/Controllers/CouterController.php:55",
       "details": {
         "expressions": 8,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5271,7 +5363,9 @@
       "source": "app/Http/Controllers/CouterController.php:10",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5305,7 +5399,9 @@
       "source": "app/Http/Controllers/CouterController.php:61",
       "details": {
         "expressions": 11,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5329,7 +5425,9 @@
         "cut": "app/Http/Controllers/CouterController.php:39",
         "cut_reason": "write",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5353,7 +5451,9 @@
         "cut": "app/Http/Controllers/CouterController.php:46",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5377,7 +5477,9 @@
         "cut": "app/Http/Controllers/CouterController.php:24",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5401,7 +5503,9 @@
         "cut": "app/Http/Controllers/CouterController.php:32",
         "cut_reason": "write",
         "expressions": 12,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5425,7 +5529,9 @@
         "cut": "app/Http/Controllers/CouterController.php:77",
         "cut_reason": "gap",
         "expressions": 7,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5436,7 +5542,9 @@
       "source": "app/Http/Controllers/CouterController.php:80",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5470,7 +5578,9 @@
       "source": "app/Http/Controllers/CouterController.php:15",
       "details": {
         "expressions": 8,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5481,7 +5591,9 @@
       "source": "app/Http/Controllers/CowlController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5505,7 +5617,9 @@
         "cut": "app/Http/Controllers/CowlController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5529,7 +5643,9 @@
         "cut": "app/Http/Controllers/CrateController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5553,7 +5669,9 @@
         "cut": "app/Http/Controllers/CrateController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5595,7 +5713,9 @@
         "cut": "app/Http/Controllers/CuisseController.php:13",
         "cut_reason": "gap",
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5619,7 +5739,9 @@
         "cut": "app/Http/Controllers/DrapeController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5643,7 +5765,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:37",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5667,7 +5791,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:82",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5691,7 +5817,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:42",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5715,7 +5843,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:27",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5739,7 +5869,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5763,7 +5895,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:47",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5787,7 +5921,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:52",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5811,7 +5947,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:57",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5835,7 +5973,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:67",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5859,7 +5999,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:72",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5883,7 +6025,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:77",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5907,7 +6051,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:22",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5931,7 +6077,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:87",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5955,7 +6103,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5979,7 +6129,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:62",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6003,7 +6155,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:92",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6027,7 +6181,9 @@
         "cut": "app/Http/Controllers/FerruleController.php:32",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6038,7 +6194,9 @@
       "source": "app/Http/Controllers/GambesonController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6049,7 +6207,9 @@
       "source": "app/Http/Controllers/GambesonController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6060,7 +6220,9 @@
       "source": "app/Http/Controllers/GaugeController.php:51",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6084,7 +6246,9 @@
         "cut": "app/Http/Controllers/GaugeController.php:89",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6095,7 +6259,9 @@
       "source": "app/Http/Controllers/GaugeController.php:39",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6106,7 +6272,9 @@
       "source": "app/Http/Controllers/GaugeController.php:63",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6130,7 +6298,9 @@
         "cut": "app/Http/Controllers/GaugeController.php:77",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6141,7 +6311,9 @@
       "source": "app/Http/Controllers/GaugeController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6152,7 +6324,9 @@
       "source": "app/Http/Controllers/GaugeController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6163,7 +6337,9 @@
       "source": "app/Http/Controllers/GaugeController.php:56",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6197,7 +6373,9 @@
       "source": "app/Http/Controllers/GaugeController.php:92",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6208,7 +6386,9 @@
       "source": "app/Http/Controllers/GaugeController.php:44",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6219,7 +6399,9 @@
       "source": "app/Http/Controllers/GaugeController.php:68",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6253,7 +6435,9 @@
       "source": "app/Http/Controllers/GaugeController.php:80",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6264,7 +6448,9 @@
       "source": "app/Http/Controllers/GaugeController.php:20",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6275,7 +6461,9 @@
       "source": "app/Http/Controllers/GaugeController.php:32",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6286,7 +6474,9 @@
       "source": "app/Http/Controllers/GaugeController.php:27",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6297,7 +6487,9 @@
       "source": "app/Http/Controllers/GauntletController.php:8",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6321,7 +6513,9 @@
         "cut": "app/Http/Controllers/GorgetController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6343,7 +6537,9 @@
       "source": "app/Http/Controllers/GreaveController.php:19",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6365,7 +6561,9 @@
       "source": "app/Http/Controllers/GreaveController.php:14",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6395,7 +6593,9 @@
         "cut": "app/Http/Controllers/HauberkController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6419,7 +6619,9 @@
         "cut": "app/Http/Controllers/HauberkController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6430,7 +6632,9 @@
       "source": "app/Http/Controllers/HoodController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6454,7 +6658,9 @@
         "cut": "app/Http/Controllers/HoodController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6478,7 +6684,9 @@
         "cut": "app/Http/Controllers/IngotController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6512,7 +6720,9 @@
       "source": "app/Http/Controllers/IngotController.php:20",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6542,7 +6752,9 @@
         "cut": "app/Http/Controllers/IngotController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6553,7 +6765,9 @@
       "source": "app/Http/Controllers/JuponController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6564,7 +6778,9 @@
       "source": "app/Http/Controllers/JuponController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6594,7 +6810,9 @@
         "cut": "app/Http/Controllers/LedgerController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6618,7 +6836,9 @@
         "cut": "app/Http/Controllers/LedgerController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6652,7 +6872,9 @@
       "source": "app/Http/Controllers/LedgerController.php:20",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6676,7 +6898,9 @@
         "cut": "app/Http/Controllers/MantleController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6687,7 +6911,9 @@
       "source": "app/Http/Controllers/MaskController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6698,7 +6924,9 @@
       "source": "app/Http/Controllers/MaskController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6709,7 +6937,9 @@
       "source": "app/Http/Controllers/MeterController.php:20",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6733,7 +6963,9 @@
         "cut": "app/Http/Controllers/MeterController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6757,7 +6989,9 @@
         "cut": "app/Http/Controllers/MeterController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6768,7 +7002,9 @@
       "source": "app/Http/Controllers/MeterController.php:32",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6802,7 +7038,9 @@
       "source": "app/Http/Controllers/MeterController.php:25",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6832,7 +7070,9 @@
         "cut": "app/Http/Controllers/MuralController.php:12",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6856,7 +7096,9 @@
         "cut": "app/Http/Controllers/MuralController.php:17",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6890,7 +7132,9 @@
       "source": "app/Http/Controllers/MuralController.php:20",
       "details": {
         "expressions": 18,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6914,7 +7158,9 @@
         "cut": "app/Http/Controllers/NoteController.php:21",
         "cut_reason": "write",
         "expressions": 13,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6925,7 +7171,9 @@
       "source": "app/Http/Controllers/NoteController.php:35",
       "details": {
         "expressions": 24,
-        "expressions_translated": 24
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6936,7 +7184,9 @@
       "source": "app/Http/Controllers/NoteController.php:11",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6955,7 +7205,9 @@
       "source": "app/Http/Controllers/NoteController.php:27",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6974,7 +7226,9 @@
       "source": "app/Http/Controllers/NoteController.php:46",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6985,7 +7239,9 @@
       "source": "app/Http/Controllers/PennantController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7009,7 +7265,9 @@
         "cut": "app/Http/Controllers/PennonController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7031,7 +7289,9 @@
       "source": "app/Http/Controllers/PingController.php:10",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7042,7 +7302,9 @@
       "source": "app/Http/Controllers/PlumbController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7053,7 +7315,9 @@
       "source": "app/Http/Controllers/PlumbController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7077,7 +7341,9 @@
         "cut": "app/Http/Controllers/PrismController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7107,7 +7373,9 @@
         "cut": "app/Http/Controllers/QuillController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7131,7 +7399,9 @@
         "cut": "app/Http/Controllers/QuillController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7165,7 +7435,9 @@
       "source": "app/Http/Controllers/QuillController.php:20",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7189,7 +7461,9 @@
         "cut": "app/Http/Controllers/RackController.php:12",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7200,7 +7474,9 @@
       "source": "app/Http/Controllers/ReefController.php:23",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7211,7 +7487,9 @@
       "source": "app/Http/Controllers/ReefController.php:18",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7235,7 +7513,9 @@
         "cut": "app/Http/Controllers/ReefController.php:15",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7269,7 +7549,9 @@
       "source": "app/Http/Controllers/SafeController.php:51",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7303,7 +7585,9 @@
       "source": "app/Http/Controllers/SafeController.php:63",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7314,7 +7598,9 @@
       "source": "app/Http/Controllers/SafeController.php:15",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7325,7 +7611,9 @@
       "source": "app/Http/Controllers/SafeController.php:27",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7359,7 +7647,9 @@
       "source": "app/Http/Controllers/SafeController.php:87",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7393,7 +7683,9 @@
       "source": "app/Http/Controllers/SafeController.php:75",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7427,7 +7719,9 @@
       "source": "app/Http/Controllers/SafeController.php:39",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7451,7 +7745,9 @@
         "cut": "app/Http/Controllers/SafeController.php:48",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7475,7 +7771,9 @@
         "cut": "app/Http/Controllers/SafeController.php:60",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7486,7 +7784,9 @@
       "source": "app/Http/Controllers/SafeController.php:10",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7497,7 +7797,9 @@
       "source": "app/Http/Controllers/SafeController.php:22",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7521,7 +7823,9 @@
         "cut": "app/Http/Controllers/SafeController.php:84",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7545,7 +7849,9 @@
         "cut": "app/Http/Controllers/SafeController.php:72",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7569,7 +7875,9 @@
         "cut": "app/Http/Controllers/SafeController.php:36",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7591,7 +7899,9 @@
       "source": "app/Http/Controllers/SafeController.php:100",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7621,7 +7931,9 @@
         "cut": "app/Http/Controllers/SafeController.php:96",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7645,7 +7957,9 @@
         "cut": "app/Http/Controllers/SashController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7667,7 +7981,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:69",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7707,7 +8023,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:62",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7731,7 +8049,9 @@
         "cut": "app/Http/Controllers/ScabbardController.php:45",
         "cut_reason": "write",
         "expressions": 12,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7765,7 +8085,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:50",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7799,7 +8121,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:56",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7818,7 +8142,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:35",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7842,7 +8168,9 @@
         "cut": "app/Http/Controllers/ScabbardController.php:31",
         "cut_reason": "write",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7876,7 +8204,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:16",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7887,7 +8217,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:22",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7917,7 +8249,9 @@
         "cut": "app/Http/Controllers/ScabbardController.php:13",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7951,7 +8285,9 @@
       "source": "app/Http/Controllers/ScabbardController.php:74",
       "details": {
         "expressions": 13,
-        "expressions_translated": 7
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7962,7 +8298,9 @@
       "source": "app/Http/Controllers/ShelfController.php:20",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7973,7 +8311,9 @@
       "source": "app/Http/Controllers/ShelfController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7984,7 +8324,9 @@
       "source": "app/Http/Controllers/ShelfController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7995,7 +8337,9 @@
       "source": "app/Http/Controllers/ShelfController.php:25",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8019,7 +8363,9 @@
         "cut": "app/Http/Controllers/ShoalController.php:27",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8041,7 +8387,9 @@
       "source": "app/Http/Controllers/ShoalController.php:11",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8063,7 +8411,9 @@
       "source": "app/Http/Controllers/ShoalController.php:30",
       "details": {
         "expressions": 11,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8085,7 +8435,9 @@
       "source": "app/Http/Controllers/ShoalController.php:18",
       "details": {
         "expressions": 11,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8109,7 +8461,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:33",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8133,7 +8487,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:38",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8157,7 +8513,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:43",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8168,7 +8526,9 @@
       "source": "app/Http/Controllers/ShroudController.php:16",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8192,7 +8552,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:48",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8214,7 +8576,9 @@
       "source": "app/Http/Controllers/ShroudController.php:21",
       "details": {
         "expressions": 1,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8236,7 +8600,9 @@
       "source": "app/Http/Controllers/ShroudController.php:56",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8260,7 +8626,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:63",
         "cut_reason": "gap",
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8282,7 +8650,9 @@
       "source": "app/Http/Controllers/ShroudController.php:66",
       "details": {
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8306,7 +8676,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:53",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8330,7 +8702,9 @@
         "cut": "app/Http/Controllers/ShroudController.php:13",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8352,7 +8726,9 @@
       "source": "app/Http/Controllers/ShroudController.php:26",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8363,7 +8739,9 @@
       "source": "app/Http/Controllers/SketchController.php:10",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8374,7 +8752,9 @@
       "source": "app/Http/Controllers/SketchController.php:15",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8385,7 +8765,9 @@
       "source": "app/Http/Controllers/SketchController.php:20",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8415,7 +8797,9 @@
         "cut": "app/Http/Controllers/SnoodController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8439,7 +8823,9 @@
         "cut": "app/Http/Controllers/SnoodController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8467,7 +8853,9 @@
       "source": "app/Http/Controllers/SpindleController.php:15",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8491,7 +8879,9 @@
         "cut": "app/Http/Controllers/SpindleController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8525,7 +8915,9 @@
       "source": "app/Http/Controllers/SpindleController.php:20",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8555,7 +8947,9 @@
         "cut": "app/Http/Controllers/SurcoatController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8579,7 +8973,9 @@
         "cut": "app/Http/Controllers/SurcoatController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8603,7 +8999,9 @@
         "cut": "app/Http/Controllers/SwordController.php:17",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8627,7 +9025,9 @@
         "cut": "app/Http/Controllers/SwordController.php:22",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8657,7 +9057,9 @@
         "cut": "app/Http/Controllers/SwordController.php:32",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8668,7 +9070,9 @@
       "source": "app/Http/Controllers/SwordController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8692,7 +9096,9 @@
         "cut": "app/Http/Controllers/SwordController.php:27",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8716,7 +9122,9 @@
         "cut": "app/Http/Controllers/SwordController.php:37",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8740,7 +9148,9 @@
         "cut": "app/Http/Controllers/SwordController.php:42",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8764,7 +9174,9 @@
         "cut": "app/Http/Controllers/TabardController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8794,7 +9206,9 @@
         "cut": "app/Http/Controllers/TasselController.php:12",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8816,7 +9230,9 @@
       "source": "app/Http/Controllers/TideController.php:52",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8827,7 +9243,9 @@
       "source": "app/Http/Controllers/TideController.php:40",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8838,7 +9256,9 @@
       "source": "app/Http/Controllers/TideController.php:34",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -8866,7 +9286,9 @@
       "source": "app/Http/Controllers/TideController.php:46",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8896,7 +9318,9 @@
         "cut": "app/Http/Controllers/TideController.php:31",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8930,7 +9354,9 @@
       "source": "app/Http/Controllers/TideController.php:22",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8954,7 +9380,9 @@
         "cut": "app/Http/Controllers/TideController.php:19",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -8978,7 +9406,9 @@
         "cut": "app/Http/Controllers/TideController.php:14",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -9002,7 +9432,9 @@
         "cut": "app/Http/Controllers/VaneController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -9013,7 +9445,9 @@
       "source": "app/Http/Controllers/VeilController.php:15",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -9024,7 +9458,9 @@
       "source": "app/Http/Controllers/VeilController.php:10",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -9048,7 +9484,9 @@
         "cut": "app/Http/Controllers/VisorController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -9078,7 +9516,9 @@
         "cut": "app/Http/Controllers/WimpleController.php:17",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -9102,7 +9542,9 @@
         "cut": "app/Http/Controllers/WimpleController.php:12",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -9129,7 +9571,13 @@
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Jobs/MarkNoteSeen.php:13"
+      "source": "app/Jobs/MarkNoteSeen.php:13",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "service",

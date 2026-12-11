@@ -148,6 +148,10 @@
       "file": "src/console/open_harbour.rs",
       "source": "app/Console/Commands/OpenHarbour.php:11",
       "details": {
+        "expressions": 117,
+        "expressions_translated": 117,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\OpenHarbour"
       }
     },
@@ -158,6 +162,10 @@
       "file": "src/console/sync_beacons.rs",
       "source": "app/Console/Commands/SyncBeacons.php:9",
       "details": {
+        "expressions": 42,
+        "expressions_translated": 42,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\SyncBeacons"
       }
     },
@@ -204,6 +212,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_created_beacon"
       }
     },
@@ -216,6 +226,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_created_mooring"
       }
     },
@@ -228,6 +240,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_created_quay"
       }
     },
@@ -240,6 +254,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_created_warden"
       }
     },
@@ -252,6 +268,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_updated_beacon"
       }
     },
@@ -264,6 +282,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_updated_hull"
       }
     },
@@ -276,6 +296,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_updated_mooring"
       }
     },
@@ -288,6 +310,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_observer_updated_warden"
       }
     },
@@ -300,6 +324,8 @@
       "details": {
         "expressions": 25,
         "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "warden_observer_creating"
       }
     },
@@ -312,6 +338,8 @@
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_write_beacon"
       }
     },
@@ -324,6 +352,8 @@
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_write_hull"
       }
     },
@@ -336,6 +366,8 @@
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_write_mooring"
       }
     },
@@ -348,6 +380,8 @@
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_write_quay"
       }
     },
@@ -360,6 +394,8 @@
       "details": {
         "expressions": 13,
         "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "logbook_write_warden"
       }
     },

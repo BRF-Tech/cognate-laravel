@@ -227,7 +227,9 @@
       "source": "app/Http/Controllers/GlazeController.php:39",
       "details": {
         "expressions": 35,
-        "expressions_translated": 35
+        "expressions_translated": 35,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -238,7 +240,9 @@
       "source": "app/Http/Controllers/GlazeController.php:63",
       "details": {
         "expressions": 22,
-        "expressions_translated": 22
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -249,7 +253,9 @@
       "source": "app/Http/Controllers/GlazeController.php:73",
       "details": {
         "expressions": 22,
-        "expressions_translated": 22
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -260,7 +266,9 @@
       "source": "app/Http/Controllers/GlazeController.php:27",
       "details": {
         "expressions": 30,
-        "expressions_translated": 30
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -271,7 +279,9 @@
       "source": "app/Http/Controllers/GlazeController.php:51",
       "details": {
         "expressions": 32,
-        "expressions_translated": 32
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -282,7 +292,9 @@
       "source": "app/Http/Controllers/GlazeController.php:18",
       "details": {
         "expressions": 19,
-        "expressions_translated": 19
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -306,7 +318,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:97",
         "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 21
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -330,7 +344,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:87",
         "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 21
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -341,7 +357,9 @@
       "source": "app/Http/Controllers/GlazeController.php:103",
       "details": {
         "expressions": 27,
-        "expressions_translated": 27
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {

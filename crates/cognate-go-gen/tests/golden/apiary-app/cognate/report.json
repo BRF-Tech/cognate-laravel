@@ -76,7 +76,7 @@
     "methods_total": 16,
     "methods_translated": 7,
     "expressions_total": 183,
-    "expressions_translated": 89
+    "expressions_translated": 75
   },
   "units": [
     {
@@ -380,7 +380,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:56",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -402,7 +404,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:85",
       "details": {
         "expressions": 6,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -430,7 +434,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:62",
       "details": {
         "expressions": 8,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -441,7 +447,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:20",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -452,7 +460,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:29",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -480,7 +490,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:94",
       "details": {
         "expressions": 10,
-        "expressions_translated": 4
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -508,7 +520,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:74",
       "details": {
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -519,7 +533,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:38",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -530,7 +546,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:47",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -552,7 +570,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:115",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -580,7 +600,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:106",
       "details": {
         "expressions": 10,
-        "expressions_translated": 4
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -630,6 +652,8 @@
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "apiary_controller_open_apiary"
       }
     },
@@ -652,6 +676,8 @@
       "details": {
         "expressions": 24,
         "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "apiary_controller_open_from_central"
       }
     },
@@ -673,7 +699,9 @@
       "source": "app/Http/Controllers/ApiaryController.php:120",
       "details": {
         "expressions": 23,
-        "expressions_translated": 9,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "apiary_controller_open_in_transaction"
       }
     },
@@ -686,6 +714,8 @@
       "details": {
         "expressions": 4,
         "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "apiary_controller_pick"
       }
     },
@@ -698,6 +728,8 @@
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "apiary_controller_start_round"
       }
     },

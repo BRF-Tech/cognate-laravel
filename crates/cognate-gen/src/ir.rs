@@ -367,6 +367,11 @@ pub struct ServiceModule {
     /// The container singletons the app's service providers fill (`cognate_booted()`), by PHP
     /// name.
     pub booted: Vec<crate::php_ir::Booted>,
+    /// Each member's own coverage counts, by (PHP class, PHP member; `__construct` for the
+    /// constructor): methods, methods translated in full, expressions, expressions translated.
+    /// The class's service unit sums them; a target that leaves a member out leaves its
+    /// translated counts out.
+    pub member_counts: std::collections::BTreeMap<(String, String), (usize, usize, usize, usize)>,
 }
 
 /// A queued job: a `Queueable` struct with a `#[job]` `handle`.

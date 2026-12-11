@@ -227,6 +227,10 @@
       "file": "src/console/fill_register.rs",
       "source": "app/Console/Commands/FillRegister.php:12",
       "details": {
+        "expressions": 95,
+        "expressions_translated": 95,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\FillRegister"
       }
     },
@@ -237,6 +241,10 @@
       "file": "src/console/open_reading_room.rs",
       "source": "app/Console/Commands/OpenReadingRoom.php:13",
       "details": {
+        "expressions": 115,
+        "expressions_translated": 115,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\OpenReadingRoom"
       }
     },
@@ -247,6 +255,10 @@
       "file": "src/console/sync_formats.rs",
       "source": "app/Console/Commands/SyncFormats.php:12",
       "details": {
+        "expressions": 59,
+        "expressions_translated": 59,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\SyncFormats"
       }
     },
@@ -364,6 +376,8 @@
       "details": {
         "expressions": 15,
         "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "branch_format_assign_all"
       }
     },
@@ -376,6 +390,8 @@
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "chapter_to_outline_row"
       }
     },
@@ -388,6 +404,8 @@
       "details": {
         "expressions": 39,
         "expressions_translated": 39,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "edition_outline"
       }
     },
@@ -400,6 +418,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "edition_outline_key"
       }
     },

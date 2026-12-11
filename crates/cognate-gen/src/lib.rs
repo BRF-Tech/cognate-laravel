@@ -185,6 +185,13 @@ fn route_order_notes(generated: &mut Generated, not_here: &[(String, String)]) {
         if u.status == Status::Generated {
             u.status = Status::Partial;
         }
+        // The route answers 501 as a whole.
+        report::Report::whole_stub(u);
+        *report
+            .routes
+            .stub_categories
+            .entry("route order".to_owned())
+            .or_default() += 1;
         u.gaps.push(report::Gap {
             class: report::GapClass::NoEquivalent,
             construct: "a route PHP orders differently from Laravel Rust's router".to_owned(),
@@ -336,9 +343,19 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         )
         .file("src/app_code.rs")
         .source(Some(f.source.clone()))
-        .detail("rust", &f.rust)
-        .detail("expressions", f.counts.expressions)
-        .detail("expressions_translated", f.counts.translated);
+        .detail("rust", &f.rust);
+        // A function whose body isn't translated isn't written: nothing of it runs.
+        unit = report::counts(
+            unit,
+            1,
+            usize::from(f.body.is_ok() && f.cut.is_none()),
+            f.counts.expressions,
+            if f.body.is_ok() {
+                f.counts.translated
+            } else {
+                0
+            },
+        );
         if let Err(gaps) = &f.body {
             unit = unit.reason("not translated: the calls of it are gaps");
             unit.gaps = gaps.clone();

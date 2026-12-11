@@ -71,7 +71,7 @@
     "methods_total": 14,
     "methods_translated": 7,
     "expressions_total": 60,
-    "expressions_translated": 33
+    "expressions_translated": 30
   },
   "units": [
     {
@@ -425,7 +425,9 @@
       "source": "app/Http/Controllers/KeyedController.php:76",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -453,7 +455,9 @@
       "source": "app/Http/Controllers/KeyedController.php:71",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -464,7 +468,9 @@
       "source": "app/Http/Controllers/KeyedController.php:31",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -492,7 +498,9 @@
       "source": "app/Http/Controllers/KeyedController.php:46",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -503,7 +511,9 @@
       "source": "app/Http/Controllers/KeyedController.php:26",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -514,7 +524,9 @@
       "source": "app/Http/Controllers/KeyedController.php:36",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -525,7 +537,9 @@
       "source": "app/Http/Controllers/KeyedController.php:21",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -536,7 +550,9 @@
       "source": "app/Http/Controllers/KeyedController.php:66",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -547,7 +563,9 @@
       "source": "app/Http/Controllers/KeyedController.php:16",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -575,7 +593,9 @@
       "source": "app/Http/Controllers/KeyedController.php:81",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -586,7 +606,9 @@
       "source": "app/Http/Controllers/KeyedController.php:41",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -614,7 +636,9 @@
       "source": "app/Http/Controllers/KeyedController.php:51",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -642,7 +666,9 @@
       "source": "app/Http/Controllers/KeyedController.php:56",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -664,7 +690,9 @@
       "source": "app/Http/Controllers/KeyedController.php:61",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {

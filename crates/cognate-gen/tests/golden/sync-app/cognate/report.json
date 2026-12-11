@@ -168,7 +168,9 @@
       "source": "app/Http/Controllers/BedController.php:12",
       "details": {
         "expressions": 24,
-        "expressions_translated": 24
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -176,7 +178,13 @@
       "id": "job:App\\Jobs\\PollStation",
       "status": "generated",
       "file": "src/jobs/poll_station.rs",
-      "source": "app/Jobs/PollStation.php:18"
+      "source": "app/Jobs/PollStation.php:18",
+      "details": {
+        "expressions": 53,
+        "expressions_translated": 53,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "command",
@@ -185,6 +193,10 @@
       "file": "src/console/claim_tray.rs",
       "source": "app/Console/Commands/ClaimTray.php:10",
       "details": {
+        "expressions": 57,
+        "expressions_translated": 57,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\ClaimTray"
       }
     },
@@ -195,6 +207,10 @@
       "file": "src/console/poll_stations.rs",
       "source": "app/Console/Commands/PollStations.php:8",
       "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\PollStations"
       }
     },
@@ -205,6 +221,10 @@
       "file": "src/console/sync_greenhouse.rs",
       "source": "app/Console/Commands/SyncGreenhouse.php:14",
       "details": {
+        "expressions": 212,
+        "expressions_translated": 212,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\SyncGreenhouse"
       }
     },
@@ -215,6 +235,10 @@
       "file": "src/console/pull_weather.rs",
       "source": "app/Console/Commands/PullWeather.php:16",
       "details": {
+        "expressions": 144,
+        "expressions_translated": 144,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\PullWeather"
       }
     },
@@ -237,6 +261,8 @@
       "details": {
         "expressions": 8,
         "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "pull_weather_impatiently"
       }
     },
@@ -249,6 +275,8 @@
       "details": {
         "expressions": 16,
         "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "pull_weather_insist"
       }
     },
@@ -261,6 +289,8 @@
       "details": {
         "expressions": 16,
         "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "pull_weather_only_when_unreachable"
       }
     },
@@ -273,6 +303,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "bed_tallest_seedling"
       }
     },
@@ -285,6 +317,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "growth_ledger_saved"
       }
     },
@@ -297,6 +331,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "seedling_observer_created"
       }
     },
@@ -309,6 +345,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "seedling_observer_saved"
       }
     },
@@ -321,6 +359,8 @@
       "details": {
         "expressions": 14,
         "expressions_translated": 14,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "seedling_observer_updated"
       }
     },
@@ -333,6 +373,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "station_observer_created"
       }
     },
@@ -345,6 +387,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "station_observer_saved"
       }
     },
@@ -357,6 +401,8 @@
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "station_observer_updated"
       }
     },

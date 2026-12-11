@@ -59,20 +59,21 @@
   "routes": {
     "total": 21,
     "registered": 21,
-    "complete": 9,
+    "complete": 8,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 3,
       "not translated yet: call of `NoteController::create()`, not translated": 2,
-      "not translated yet: config() in an app without translated services": 1
+      "not translated yet: config() in an app without translated services": 1,
+      "not translated yet: laravel-go-0.2: Laravel's HTTP client": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 14,
-    "methods_translated": 7,
+    "methods_translated": 6,
     "expressions_total": 224,
-    "expressions_translated": 108
+    "expressions_translated": 64
   },
   "units": [
     {
@@ -594,7 +595,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff": {
           "class": "no_recorded_request",
           "requests": 0,
@@ -694,7 +695,9 @@
         "cut": "app/Http/Controllers/NoteController.php:73",
         "cut_reason": "gap",
         "expressions": 37,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -730,7 +733,9 @@
         "cut": "app/Http/Controllers/NoteController.php:65",
         "cut_reason": "write",
         "expressions": 7,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -741,7 +746,9 @@
       "source": "app/Http/Controllers/NoteController.php:15",
       "details": {
         "expressions": 15,
-        "expressions_translated": 15
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -760,7 +767,9 @@
       "source": "app/Http/Controllers/NoteController.php:36",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -771,7 +780,9 @@
       "source": "app/Http/Controllers/NoteController.php:24",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -799,7 +810,9 @@
       "source": "app/Http/Controllers/NoteController.php:44",
       "details": {
         "expressions": 32,
-        "expressions_translated": 9
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -823,7 +836,9 @@
         "cut": "app/Http/Controllers/NoteController.php:57",
         "cut_reason": "write",
         "expressions": 26,
-        "expressions_translated": 20
+        "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -834,7 +849,9 @@
       "source": "app/Http/Controllers/NotePageController.php:13",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -845,7 +862,9 @@
       "source": "app/Http/Controllers/NotePageController.php:26",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -879,7 +898,9 @@
       "source": "app/Http/Controllers/NotePageController.php:18",
       "details": {
         "expressions": 20,
-        "expressions_translated": 9
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -913,7 +934,9 @@
       "source": "routes/web.php:19",
       "details": {
         "expressions": 13,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -924,7 +947,9 @@
       "source": "routes/web.php:26",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -935,7 +960,9 @@
       "source": "routes/web.php:6",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1072,6 +1099,8 @@
       "details": {
         "expressions": 24,
         "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "note_controller_create"
       }
     },
@@ -1244,24 +1273,24 @@
     "recorded": 12,
     "replayed": 12,
     "complete": {
-      "routes": 9,
+      "routes": 8,
       "verified_by_tests": 3,
       "verified_by_smoke_only": 1,
       "verified_error_path_only": 0,
       "fail": 0,
       "setup_gap": 1,
       "not_judged": 0,
-      "no_recorded_request": 4
+      "no_recorded_request": 3
     },
     "not_complete": {
-      "routes": 12,
+      "routes": 13,
       "verified_by_tests": 2,
       "verified_by_smoke_only": 0,
       "verified_error_path_only": 1,
       "fail": 1,
       "setup_gap": 0,
       "not_judged": 0,
-      "no_recorded_request": 8
+      "no_recorded_request": 9
     },
     "requests": {
       "replayed": 12,

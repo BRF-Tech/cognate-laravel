@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/policy_reach.rs"]
+mod policy_reach;
 #[path = "../../cognate-gen/tests/common/report_counts.rs"]
 mod report_counts;
 
@@ -4943,4 +4945,115 @@ fn every_golden_report_counts_what_its_go_code_runs() {
         bad.len(),
         bad.join("\n")
     );
+}
+
+/// A services class's unit counts what the Go code runs: its members' own counts
+/// (`ir::ServiceModule::member_counts`), less the translated counts of each method the Go code
+/// writes as a stub or leaves out (its `a services method` gap).
+#[test]
+fn every_service_unit_counts_the_go_methods_it_runs() {
+    use std::collections::BTreeSet;
+    // Each unit's members: (member, (methods, translated, expressions, translated)).
+    type Members = BTreeMap<String, Vec<(String, (usize, usize, usize, usize))>>;
+    let mut stubbed_units = 0usize;
+    let mut bad = Vec::new();
+    let mut ladder = None;
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+        let mut members = Members::new();
+        for m in &analysis.app.services {
+            for ((class, member), n) in &m.member_counts {
+                members
+                    .entry(format!("service:{class}"))
+                    .or_default()
+                    .push((member.clone(), *n));
+            }
+        }
+        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+        for u in &generated.report.units {
+            if u.kind != cognate_gen::report::Kind::Service {
+                continue;
+            }
+            let stubbed: BTreeSet<String> = u
+                .gaps
+                .iter()
+                .filter_map(|g| {
+                    let (_, rest) = g.construct.split_once("a services method (`")?;
+                    rest.strip_suffix("`)").map(str::to_owned)
+                })
+                .collect();
+            let mut want = [0usize; 4];
+            let mut off = (0usize, 0usize);
+            for (member, n) in members.get(&u.id).into_iter().flatten() {
+                want[0] += n.0;
+                want[2] += n.2;
+                if stubbed.contains(member) {
+                    off = (off.0 + n.1, off.1 + n.3);
+                } else {
+                    want[1] += n.1;
+                    want[3] += n.3;
+                }
+            }
+            let got = [
+                "methods",
+                "methods_translated",
+                "expressions",
+                "expressions_translated",
+            ]
+            .map(|k| {
+                u.details
+                    .get(k)
+                    .and_then(serde_json::Value::as_u64)
+                    .map_or(usize::MAX, |n| n as usize)
+            });
+            if got != want {
+                bad.push(format!(
+                    "{fixture}: {} counts {got:?}; its members less the Go stubs {stubbed:?}: {want:?}",
+                    u.id
+                ));
+            }
+            if !stubbed.is_empty() {
+                stubbed_units += 1;
+            }
+            if u.id == "service:App\\Services\\Odds\\Ladder" {
+                ladder = Some((got, off, stubbed.clone()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(
+        stubbed_units > 0,
+        "no services unit has a method the Go code stubs"
+    );
+    // services-app's `Ladder::summary()`: translated by the analysis, a stub in the Go code; its
+    // method and its expressions come off the unit's translated counts.
+    let (got, off, stubbed) = ladder.expect("services-app's Ladder unit");
+    assert_eq!(stubbed, BTreeSet::from(["summary".to_owned()]));
+    assert_eq!(off.0, 1, "summary() is translated in full by the analysis");
+    assert!(off.1 > 0, "summary() has translated expressions");
+    assert!(got[1] < got[0] && got[3] < got[2], "Ladder counts {got:?}");
+}
+
+/// No route the Go target generates reaches a policy ability (`common/policy_reach.rs`).
+#[test]
+fn no_generated_go_route_reaches_a_policy_ability() {
+    let mut bad = Vec::new();
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, _) = cognate_gen::load(&options).expect("load");
+        let (facts_a, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts_a, db).expect("analyze");
+        bad.extend(policy_reach::check_ir(fixture, &facts, &analysis.app));
+        let names = policy_reach::policy_names(&analysis.app);
+        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+        let files: BTreeMap<String, String> = generated
+            .files
+            .iter()
+            .map(|f| (f.path.clone(), f.contents.clone()))
+            .collect();
+        bad.extend(policy_reach::check_code(fixture, &files, &names));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

@@ -1134,10 +1134,14 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     for (module, classes) in by_module {
         let mut items = Vec::new();
         let mut php_classes = Vec::new();
+        let mut member_counts = BTreeMap::new();
         for fqn in classes {
             let c = &world.classes[&fqn];
             php_classes.push(fqn.clone());
-            let (item, mut unit, counts, entry) = render_class(&world, c, &binds);
+            let (item, mut unit, counts, entry, members) = render_class(&world, c, &binds);
+            for (member, n) in members {
+                member_counts.insert((fqn.clone(), member), n);
+            }
             if let Some(gs) = boot_gaps.get(&fqn) {
                 unit.gaps.extend(gs.iter().cloned());
                 if unit.status == Status::Generated {
@@ -1157,6 +1161,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             php_classes,
             items,
             booted: Vec::new(),
+            member_counts,
         });
     }
     world.fully = fully_translated(&world, &out.catalog);
@@ -1922,6 +1927,23 @@ fn const_scalar(e: &Expr) -> Option<(pi::ScalarLit, bool)> {
 
 type Counts = (usize, usize, usize, usize);
 
+/// One member's counts (`n`: expressions, expressions translated; `full`: translated in full),
+/// added to its class's and kept as its own.
+fn add_member(
+    counts: &mut Counts,
+    members: &mut Vec<(String, Counts)>,
+    member: &str,
+    n: (usize, usize),
+    full: bool,
+) {
+    let own = (1, usize::from(full), n.0, n.1);
+    counts.0 += own.0;
+    counts.1 += own.1;
+    counts.2 += own.2;
+    counts.3 += own.3;
+    members.push((member.to_owned(), own));
+}
+
 /// Default-deny (`attributes::unread_in_chain`): a class that carries an attribute the
 /// generator doesn't read has every method, its constructor included, fail with
 /// `Cognate\NotTranslated`, which a call of one answers as an untranslated method; the
@@ -1950,9 +1972,17 @@ fn render_class(
     world: &World,
     c: &ClassInfo,
     binds: &BTreeMap<String, Vec<Binding>>,
-) -> (pi::ClassItem, Unit, Counts, CatalogClass) {
+) -> (
+    pi::ClassItem,
+    Unit,
+    Counts,
+    CatalogClass,
+    Vec<(String, Counts)>,
+) {
     let mut gaps = c.gaps.clone();
     let mut counts: Counts = (0, 0, 0, 0);
+    // Each member's own counts (`counts` is their sum).
+    let mut members: Vec<(String, Counts)> = Vec::new();
     let mut catalog = CatalogClass {
         class: world.cref(&c.fqn),
         kind: match c.kind {
@@ -1971,15 +2001,21 @@ fn render_class(
     };
     let body = match c.kind {
         CKind::Interface => pi::ClassBody::Trait(render_trait(world, c, &mut catalog, &mut gaps)),
-        CKind::Enum => {
-            pi::ClassBody::Enum(render_enum(world, c, &mut catalog, &mut gaps, &mut counts))
-        }
+        CKind::Enum => pi::ClassBody::Enum(render_enum(
+            world,
+            c,
+            &mut catalog,
+            &mut gaps,
+            &mut counts,
+            &mut members,
+        )),
         CKind::Class => pi::ClassBody::Struct(Box::new(render_struct(
             world,
             c,
             &mut catalog,
             &mut gaps,
             &mut counts,
+            &mut members,
         ))),
     };
     let status = if gaps.is_empty() {
@@ -2006,7 +2042,7 @@ fn render_class(
         strict: c.strict,
         body,
     };
-    (item, unit, counts, catalog)
+    (item, unit, counts, catalog, members)
 }
 
 fn render_trait(
@@ -2110,6 +2146,7 @@ fn render_enum(
     catalog: &mut CatalogClass,
     gaps: &mut Vec<Gap>,
     counts: &mut Counts,
+    members: &mut Vec<(String, Counts)>,
 ) -> pi::EnumItem {
     let cases = c
         .cases
@@ -2132,13 +2169,8 @@ fn render_enum(
     });
     let mut methods = Vec::new();
     for m in c.methods.values() {
-        counts.0 += 1;
         let (mut method, g, n) = method_code(world, c, m);
-        counts.2 += n.0;
-        counts.3 += n.1;
-        if g.is_empty() {
-            counts.1 += 1;
-        }
+        add_member(counts, members, &m.php, n, g.is_empty());
         gaps.extend(g);
         let (_, entry) = signature(world, m);
         catalog.methods.insert(m.php.to_ascii_lowercase(), entry);
@@ -2160,6 +2192,7 @@ fn render_struct(
     catalog: &mut CatalogClass,
     gaps: &mut Vec<Gap>,
     counts: &mut Counts,
+    members: &mut Vec<(String, Counts)>,
 ) -> pi::StructItem {
     let mut fields = Vec::new();
     for p in &c.props {
@@ -2237,12 +2270,13 @@ fn render_struct(
     // Constructor.
     let ctor = c.method("__construct");
     let (ctor_item, ctor_gaps, ctor_counts) = constructor(world, c, ctor);
-    counts.0 += 1;
-    counts.2 += ctor_counts.0;
-    counts.3 += ctor_counts.1;
-    if ctor_gaps.is_empty() {
-        counts.1 += 1;
-    }
+    add_member(
+        counts,
+        members,
+        "__construct",
+        ctor_counts,
+        ctor_gaps.is_empty(),
+    );
     gaps.extend(ctor_gaps.iter().cloned());
     let ctor_info = ctor_info(c, ctor);
     let (_, ctor_entry) = signature(world, &ctor_info);
@@ -2256,13 +2290,8 @@ fn render_struct(
         if m.php.eq_ignore_ascii_case("__construct") {
             continue;
         }
-        counts.0 += 1;
         let (mut method, g, n) = method_code(world, c, m);
-        counts.2 += n.0;
-        counts.3 += n.1;
-        if g.is_empty() {
-            counts.1 += 1;
-        }
+        add_member(counts, members, &m.php, n, g.is_empty());
         gaps.extend(g.iter().cloned());
         let (_, mut entry) = signature(world, m);
         entry.translated = g.is_empty();
