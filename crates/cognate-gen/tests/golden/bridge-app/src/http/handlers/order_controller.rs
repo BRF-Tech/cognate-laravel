@@ -15,43 +15,37 @@ use crate::models::*;
 ///
 /// Routes: `POST api/orders/{order}/conceal`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/OrderController.php:42` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
+/// - route parameter of an unsupported type at app/Http/Controllers/OrderController.php:40: `App\Models\Order $order`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Acme\Attachments\HasAttachments`: its source isn't in the app, and no checked package class matches it
 /// - ->makeHiddenIf() at app/Http/Controllers/OrderController.php:42
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn conceal(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let order = match Order::find(order_key).await? {
-        Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
-    };
-    return Err(laravel::abort(501));
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn conceal() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\OrderController@label` (app/Http/Controllers/OrderController.php:15).
 ///
 /// Routes: `POST api/orders/{order}/label`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn label(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let order = match Order::find(order_key).await? {
-        Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
-    };
-    crate::bridge::call("acme_attachments", "attachLabel", serde_json::json!({ "order": { "type": ("order".to_owned()), "id": (order.id) }, "arg0": ("urgent".to_owned()), "arg1": (3_i64) })).await?;
-    Ok(Json(serde_json::json!({ "labelled": (order.reference.clone()) })).into_response())
+/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
+/// - route parameter of an unsupported type at app/Http/Controllers/OrderController.php:15: `App\Models\Order $order`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Acme\Attachments\HasAttachments`: its source isn't in the app, and no checked package class matches it
+/// - ->attachLabel() at app/Http/Controllers/OrderController.php:17
+/// - property read on a non-model at app/Http/Controllers/OrderController.php:19: `->reference`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn label() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\OrderController@show` (app/Http/Controllers/OrderController.php:10).
 ///
 /// Routes: `GET|HEAD audit/orders/{order}`, `GET|HEAD orders/{order}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(Params(order_key): Params<i64>) -> laravel::Result<Response> {
-    let order = match Order::find(order_key).await? {
-        Some(found) => found,
-        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
-    };
-    Ok(Json(serde_json::json!({ "reference": (order.reference.clone()) })).into_response())
+/// cognate: body not translated (not translated yet: route parameter of an unsupported type).
+/// - route parameter of an unsupported type at app/Http/Controllers/OrderController.php:10: `App\Models\Order $order`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Acme\Attachments\HasAttachments`: its source isn't in the app, and no checked package class matches it
+/// - property read on a non-model at app/Http/Controllers/OrderController.php:12: `->reference`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn show() -> laravel::Result<Response> {
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\OrderController@staff` (app/Http/Controllers/OrderController.php:22).

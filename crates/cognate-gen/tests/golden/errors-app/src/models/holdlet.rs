@@ -7,11 +7,11 @@ use crate::clock::DbTime;
 #[allow(unused_imports)]
 use super::*;
 
-/// `App\Models\Order` (table `orders`).
-#[model(table = "orders")]
-pub struct Order {
+/// `App\Models\Holdlet` (table `holdlets`).
+#[model(table = "holdlets", morph = "App\\Models\\Holdlet")]
+pub struct Holdlet {
     pub id: i64,
-    pub reference: String,
+    pub code: String,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

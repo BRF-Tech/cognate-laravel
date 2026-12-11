@@ -419,6 +419,10 @@ pub struct Summary {
     pub by_kind: BTreeMap<String, BTreeMap<String, usize>>,
 }
 
+/// The words of a route unit's reason that names its stubbed middleware ("2 middleware stubbed:
+/// ..."), which `Report::body_only` keys on.
+pub const MIDDLEWARE_STUBBED: &str = "middleware stubbed";
+
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct RouteSummary {
     /// Routes in `route:list`.
@@ -428,7 +432,9 @@ pub struct RouteSummary {
     /// Registered, with every middleware mapped and the body translated in full: the routes
     /// the differential test can judge.
     pub complete: usize,
-    /// Body translated in full, but a middleware is a stub.
+    /// The routes whose handler body this target translated in full and that a stubbed
+    /// middleware keeps from being complete: each answers 501 until that middleware is
+    /// translated, and none is counted complete (`Report::body_only`).
     pub body_only: usize,
     /// Stub bodies, by category.
     pub stub_categories: BTreeMap<String, usize>,
@@ -578,15 +584,16 @@ impl Report {
 
     /// The figures the units decide, counted from the units, so they are each target's own once
     /// a target has set its units' status and counts: the complete routes (the route units
-    /// generated), the coverage totals (the sums of the units' own `methods`, `methods_translated`,
-    /// `expressions` and `expressions_translated`) and the diff coverage's split of the judged
-    /// routes by status.
+    /// generated), the body-only routes (`Report::body_only`), the coverage totals (the sums of
+    /// the units' own `methods`, `methods_translated`, `expressions` and
+    /// `expressions_translated`) and the diff coverage's split of the judged routes by status.
     fn recount(&mut self) {
         self.routes.complete = self
             .units
             .iter()
             .filter(|u| u.kind == Kind::Route && u.status == Status::Generated)
             .count();
+        self.routes.body_only = self.units.iter().filter(|u| Self::body_only(u)).count();
         let sum = |key: &str| -> usize {
             self.units
                 .iter()
@@ -618,6 +625,15 @@ impl Report {
                 }
             }
         }
+    }
+
+    /// A route unit whose handler body the target translated in full (its `body` detail, which
+    /// `whole_stub` turns to `stub`) and that names a stubbed middleware (`MIDDLEWARE_STUBBED`):
+    /// one `routes.body_only` counts.
+    pub fn body_only(unit: &Unit) -> bool {
+        unit.kind == Kind::Route
+            && unit.details.get("body").and_then(serde_json::Value::as_str) == Some("translated")
+            && unit.reasons.iter().any(|r| r.contains(MIDDLEWARE_STUBBED))
     }
 
     /// A unit the target answers 501 for as a whole, or doesn't write: none of its code runs, so

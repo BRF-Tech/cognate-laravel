@@ -733,8 +733,9 @@ pub fn analyze(
             .detail("php", &action_label);
         if !stubbed.is_empty() {
             unit = unit.reason(format!(
-                "{} middleware stubbed: {}",
+                "{} {}: {}",
                 stubbed.len(),
+                crate::report::MIDDLEWARE_STUBBED,
                 stubbed
                     .iter()
                     .map(|(m, _, _)| m.as_str())

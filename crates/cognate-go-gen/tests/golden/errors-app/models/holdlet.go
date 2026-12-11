@@ -10,25 +10,22 @@ import (
 	"app/php"
 )
 
-// Shelf is `App\Models\Shelf` (table `shelves`).
-//
-// PHP soft-deletes this model (`SoftDeletes`). Laravel Rust 0.1.4 has the `deleted_at` column but no query-level soft delete: filter `deleted_at` in every query.
-type Shelf struct {
+// Holdlet is `App\Models\Holdlet` (table `holdlets`).
+type Holdlet struct {
 	ID               int64      `db:"id"`
-	Label            *string    `db:"label"`
+	Code             string     `db:"code"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
-	DeletedAt        *time.Time `db:"deleted_at"`
 	cognate_goLoaded []string
 }
 
 // TableName is the model's table.
-func (Shelf) TableName() string {
-	return "shelves"
+func (Holdlet) TableName() string {
+	return "holdlets"
 }
 
 // PHPLoaded records relations as loaded, in the order PHP loads them.
-func (m *Shelf) PHPLoaded(relations ...string) {
+func (m *Holdlet) PHPLoaded(relations ...string) {
 	for _, name := range relations {
 		if !slices.Contains(m.cognate_goLoaded, name) {
 			m.cognate_goLoaded = append(m.cognate_goLoaded, name)
@@ -38,13 +35,12 @@ func (m *Shelf) PHPLoaded(relations ...string) {
 
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
-func (m Shelf) PHPArray() php.Object {
+func (m Holdlet) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
-	out = append(out, php.Pair{Key: "label", Value: m.Label})
+	out = append(out, php.Pair{Key: "code", Value: m.Code})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
-	out = append(out, php.Pair{Key: "deleted_at", Value: m.DeletedAt})
 
 	return out
 }

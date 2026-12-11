@@ -16,8 +16,8 @@ import (
 //
 // Routes: `GET|HEAD api/archived/{post}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route model binding with soft-deleted models).
-// - route model binding with soft-deleted models at app/Http/Controllers/KeyedController.php:76
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:76
 // - property read on a non-model at app/Http/Controllers/KeyedController.php:78
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func KeyedControllerArchived(r *web.Request, params []string) *web.Response {
@@ -28,8 +28,8 @@ func KeyedControllerArchived(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/authors/{author}/entries/{post}`, `GET|HEAD api/authors/{author}/posts/{post:slug}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: scoped route model binding).
-// - scoped route model binding at app/Http/Controllers/KeyedController.php:71
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:71
 // - property read on a non-model at app/Http/Controllers/KeyedController.php:73
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func KeyedControllerAuthorPost(r *web.Request, params []string) *web.Response {
@@ -94,24 +94,12 @@ func KeyedControllerCrest(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/drafts/{post?}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:21
+// - ->title at app/Http/Controllers/KeyedController.php:23
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func KeyedControllerDraft(r *web.Request, params []string) *web.Response {
-	if params[0] == "" {
-		return web.Fail(php.NotTranslatedHere("the request without the route parameter: a model bound to an optional route parameter"))
-	}
-	post_key := params[0]
-	_ = post_key
-	cognate_go1, err := php.First(r, model.Query[models.Post]().Where("slug", "=", post_key))
-	if err != nil {
-		return web.Fail(err)
-	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Post", post_key))
-	}
-	cognate_go2 := *cognate_go1
-	post := cognate_go2
-	_ = post
-	return php.JSONResponse(php.Object{{Key: "title", Value: post.Title}}, 200)
+	return php.NotTranslated()
 }
 
 // KeyedControllerNote is PHP's `App\Http\Controllers\KeyedController@note` (app/Http/Controllers/KeyedController.php:66).
@@ -129,49 +117,32 @@ func KeyedControllerNote(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/notes/{post:slug}`, `GET|HEAD api/posts/{post:slug}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:16
+// - property read on a non-model at app/Http/Controllers/KeyedController.php:18
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func KeyedControllerPost(r *web.Request, params []string) *web.Response {
-	post_key := params[0]
-	_ = post_key
-	cognate_go1, err := php.First(r, model.Query[models.Post]().Where("slug", "=", post_key))
-	if err != nil {
-		return web.Fail(err)
-	}
-	if cognate_go1 == nil {
-		return web.Fail(php.ModelNotFound("App\\Models\\Post", post_key))
-	}
-	cognate_go2 := *cognate_go1
-	post := cognate_go2
-	_ = post
-	return php.JSONResponse(php.Object{{Key: "id", Value: post.ID}, {Key: "title", Value: post.Title}}, 200)
+	return php.NotTranslated()
 }
 
 // KeyedControllerById is PHP's `App\Http\Controllers\KeyedController@byId` (app/Http/Controllers/KeyedController.php:26).
 //
 // Routes: `GET|HEAD api/posts-by-id/{post}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:26
+// - property read on a non-model at app/Http/Controllers/KeyedController.php:28
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func KeyedControllerById(r *web.Request, params []string) *web.Response {
-	post_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Post", params[0]))
-	}
-	_ = post_key
-	cognate_go1, err := php.Bind[models.Post](r, post_key, "App\\Models\\Post")
-	if err != nil {
-		return web.Fail(err)
-	}
-	post := cognate_go1
-	_ = post
-	return php.JSONResponse(php.Object{{Key: "slug", Value: post.Slug}}, 200)
+	return php.NotTranslated()
 }
 
 // KeyedControllerRaw is PHP's `App\Http\Controllers\KeyedController@raw` (app/Http/Controllers/KeyedController.php:81).
 //
 // Routes: `GET|HEAD api/raw/{post}`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: route model binding on a route without `SubstituteBindings`).
-// - route model binding on a route without `SubstituteBindings` at app/Http/Controllers/KeyedController.php:81
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/KeyedController.php:81
 // - property read on a non-model at app/Http/Controllers/KeyedController.php:83
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func KeyedControllerRaw(r *web.Request, params []string) *web.Response {

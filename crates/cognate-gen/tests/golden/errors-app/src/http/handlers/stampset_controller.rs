@@ -90,7 +90,7 @@ pub async fn a_read() -> laravel::Result<Response> {
 /// Routes: `GET traitsets/{traitset}`.
 ///
 /// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:41: `App\Models\Traitset $traitset`: PHP keeps the model: its key `traitsets.id` is left out (cast set not provable: trait `Vendor\Stamps\HasStamps`), and a generated model needs one
+/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:41: `App\Models\Traitset $traitset`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Vendor\Stamps\HasStamps`: its source isn't in the app, and no checked package class matches it
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:43: `->tstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn trait_read() -> laravel::Result<Response> {

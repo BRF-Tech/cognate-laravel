@@ -7,7 +7,8 @@
 //! exactly (`exact_cast`), as if model:show had confirmed it; any other such column, and one
 //! model:show lists without the cast the model's source declares, is left out with a gap naming
 //! why (`column_cast`). A model that leaves out its key stays in PHP (`kept_without_key`), and so
-//! does one that carries an attribute the generator doesn't read exactly (`kept_by_attributes`).
+//! does one that carries an attribute the generator doesn't read exactly (`kept_by_attributes`)
+//! and one a global scope may reach (`global_scope`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,8 +55,9 @@ pub struct Output {
     /// PHP class -> Rust struct, for the generated models.
     pub structs: BTreeMap<String, String>,
     /// PHP class -> why PHP keeps it, for a model whose key column the model leaves out
-    /// (`kept_without_key`) or that carries an attribute the generator doesn't read exactly
-    /// (`kept_by_attributes`): a gap on code that uses it names the reason.
+    /// (`kept_without_key`), that carries an attribute the generator doesn't read exactly
+    /// (`kept_by_attributes`) or that a global scope may reach (`global_scope`): a gap on code
+    /// that uses it, a generated model's relation to it included, names the reason.
     pub kept: BTreeMap<String, String>,
 }
 
@@ -1049,10 +1051,14 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
 
     // A model that carries an attribute the generator doesn't read exactly stays in PHP
     // (`kept_by_attributes`), its reason first, as it holds whatever model:show lists; so does
-    // one whose key column it leaves out (`kept_without_key`).
+    // one a global scope may reach (`global_scope`), and one whose key column it leaves out
+    // (`kept_without_key`).
+    let sites = ScopeSites::read(facts);
     let mut kept = BTreeMap::new();
     pending.retain(|p| {
-        match kept_by_attributes(facts, &p.php.class, &p.table.name).or_else(|| kept_without_key(p))
+        match kept_by_attributes(facts, &p.php.class, &p.table.name)
+            .or_else(|| global_scope(facts, &sites, &p.php.class))
+            .or_else(|| kept_without_key(p))
         {
             None => true,
             Some(why) => {
@@ -1586,6 +1592,423 @@ fn kept_by_attributes(facts: &Facts, class: &str, table: &str) -> Option<String>
         format!(
             "it carries {}, which the generator doesn't read exactly",
             out.join(", ")
+        )
+    })
+}
+
+/// Why a package class isn't checked in an app without a composer.lock.
+const NO_LOCK: &str = "no composer.lock to verify the package version";
+
+/// Eloquent's attribute that names a model's global scopes.
+const SCOPED_BY: &str = "Illuminate\\Database\\Eloquent\\Attributes\\ScopedBy";
+
+/// Filament's panel builder, the type of a panel provider's `panel()` parameter.
+const FILAMENT_PANEL: &str = "Filament\\Panel";
+
+/// Filament's resource base class: a resource names its model in `$model`.
+const FILAMENT_RESOURCE: &str = "Filament\\Resources\\Resource";
+
+/// An `addGlobalScope()` call in the app: the class it names (`None`: a variable or an object
+/// gives it), the method, its file, and the class whose method makes it.
+struct ScopeCall {
+    class: Option<String>,
+    method: String,
+    file: String,
+    within: Option<String>,
+}
+
+/// Filament's panel tenancy: `->tenant()` in a panel provider's `panel(Panel $panel)` under
+/// app/Providers/.
+struct Panel {
+    /// The provider's file.
+    provider: String,
+    /// Its resources' models, each with its resource; `Err`: why every model is reached.
+    models: Result<BTreeMap<String, String>, &'static str>,
+}
+
+/// What may add a global scope to a model from outside its own classes, read once from the app's
+/// app/, routes/ and bootstrap/, and what its package classes are checked against.
+struct ScopeSites {
+    calls: Vec<ScopeCall>,
+    panel: Option<Panel>,
+    /// The package versions composer.lock pins, by name (`None`: the app has no composer.lock).
+    lock: Option<BTreeMap<String, String>>,
+    /// Why laravel/framework's classes aren't checked: the Laravel version php-facts records
+    /// (`generator.laravel`) is missing, doesn't parse or is outside `SUPPORTED_LARAVEL`.
+    laravel: Option<String>,
+}
+
+impl ScopeSites {
+    fn read(facts: &Facts) -> ScopeSites {
+        let mut calls = Vec::new();
+        let mut provider: Option<String> = None;
+        let mut resources: Vec<(String, Option<String>)> = Vec::new();
+        for rel in facts.app_php_files() {
+            if !["app/", "routes/", "bootstrap/"]
+                .iter()
+                .any(|d| rel.starts_with(d))
+            {
+                continue;
+            }
+            let Some(file) = facts.parse(&rel) else {
+                continue;
+            };
+            let mut bodies: Vec<(Option<&str>, &[php::Stmt])> =
+                vec![(None, file.statements.as_slice())];
+            bodies.extend(file.functions.iter().map(|f| (None, f.body.as_slice())));
+            for c in &file.classes {
+                bodies.extend(
+                    c.methods
+                        .iter()
+                        .map(|m| (Some(c.fqn.as_str()), m.body.as_slice())),
+                );
+                if provider.is_none()
+                    && rel.starts_with("app/Providers/")
+                    && c.methods.iter().any(|m| {
+                        m.name.eq_ignore_ascii_case("panel")
+                            && m.params.iter().any(|p| {
+                                p.hint.as_deref().map(|h| h.trim_start_matches('\\'))
+                                    == Some(FILAMENT_PANEL)
+                            })
+                            && calls_tenant(&m.body)
+                    })
+                {
+                    provider = Some(rel.clone());
+                }
+                if rel.starts_with("app/")
+                    && c.kind == php::ClassKind::Class
+                    && facts.ancestors(&c.fqn).last().map(String::as_str) == Some(FILAMENT_RESOURCE)
+                {
+                    let model = c
+                        .property("model")
+                        .filter(|p| p.is_static)
+                        .and_then(|p| match &p.default {
+                            Some(Expr::ClassName(m)) => Some(m.trim_start_matches('\\').to_owned()),
+                            _ => None,
+                        });
+                    resources.push((c.fqn.clone(), model));
+                }
+            }
+            for (within, body) in bodies {
+                for (class, method) in scope_calls(body) {
+                    calls.push(ScopeCall {
+                        class,
+                        method,
+                        file: rel.clone(),
+                        within: within.map(str::to_owned),
+                    });
+                }
+            }
+        }
+        let panel = provider.map(|provider| {
+            let models = if resources.is_empty() {
+                Err("no resource of it is found")
+            } else if resources.iter().any(|(_, m)| m.is_none()) {
+                Err("a resource's `$model` isn't a literal class")
+            } else {
+                Ok(resources
+                    .iter()
+                    .filter_map(|(r, m)| Some((m.clone()?, r.clone())))
+                    .collect())
+            };
+            Panel { provider, models }
+        });
+        let lock = locked_versions(facts);
+        let laravel = match facts.laravel_version.as_deref() {
+            None => Some(format!(
+                "php-facts records no Laravel version (`generator.laravel`) to check Eloquent's classes against the supported range `{SUPPORTED_LARAVEL}`"
+            )),
+            Some(v) => match in_range(SUPPORTED_LARAVEL, v) {
+                Some(true) => None,
+                Some(false) => Some(format!(
+                    "php-facts records Laravel {v}, outside the supported range `{SUPPORTED_LARAVEL}`"
+                )),
+                None => Some(format!(
+                    "php-facts records Laravel `{v}`, not a version to check against the supported range `{SUPPORTED_LARAVEL}`"
+                )),
+            },
+        };
+        ScopeSites {
+            calls,
+            panel,
+            lock,
+            laravel,
+        }
+    }
+}
+
+/// The package versions the app's composer.lock pins (`packages` and `packages-dev`), by name;
+/// `None` when the app has no composer.lock.
+fn locked_versions(facts: &Facts) -> Option<BTreeMap<String, String>> {
+    let text = std::fs::read_to_string(facts.app_dir.join("composer.lock")).ok()?;
+    let lock: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let mut out = BTreeMap::new();
+    for key in ["packages", "packages-dev"] {
+        for p in lock[key].as_array().into_iter().flatten() {
+            if let (Some(n), Some(v)) = (p["name"].as_str(), p["version"].as_str()) {
+                out.insert(n.to_owned(), v.to_owned());
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Whether `method` adds a global scope (`Model::addGlobalScope()`, `addGlobalScopes()`).
+fn adds_scope(method: &str) -> bool {
+    method.eq_ignore_ascii_case("addGlobalScope") || method.eq_ignore_ascii_case("addGlobalScopes")
+}
+
+/// The calls in `body` that add a global scope: the class each names (resolved, so `self` and
+/// `static` are the class whose method makes it; `parent` as written; `None` when a variable or
+/// an object gives it), and the method.
+fn scope_calls(body: &[php::Stmt]) -> Vec<(Option<String>, String)> {
+    let mut out = Vec::new();
+    for s in body {
+        php::visit_stmt(s, &mut |e| match e {
+            Expr::StaticCall { class, method, .. } if adds_scope(method) => {
+                out.push((
+                    Some(class.trim_start_matches('\\').to_owned()),
+                    method.clone(),
+                ));
+            }
+            Expr::VarStaticCall { method, .. } | Expr::MethodCall { method, .. }
+                if adds_scope(method) =>
+            {
+                out.push((None, method.clone()));
+            }
+            _ => {}
+        });
+    }
+    out
+}
+
+/// Whether `body` calls `->tenant()` on an object (a panel builder's chain); a call only in a
+/// comment isn't one.
+fn calls_tenant(body: &[php::Stmt]) -> bool {
+    let mut found = false;
+    for s in body {
+        php::visit_stmt(s, &mut |e| {
+            if let Expr::MethodCall { method, .. } = e
+                && method.eq_ignore_ascii_case("tenant")
+            {
+                found = true;
+            }
+        });
+    }
+    found
+}
+
+/// A version's numbers (`v3.10.1` -> 3, 10, 1); `None` when it isn't only numbers.
+fn version_numbers(version: &str) -> Option<Vec<u64>> {
+    let numbers: Option<Vec<u64>> = version
+        .trim_start_matches(['v', 'V'])
+        .split('.')
+        .map(|p| {
+            if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) {
+                p.parse().ok()
+            } else {
+                None
+            }
+        })
+        .collect();
+    numbers.filter(|n| !n.is_empty())
+}
+
+/// Whether `version` is inside a `MODEL_CLASSES` range: `any`, `supported` (`SUPPORTED_LARAVEL`),
+/// `>=a <b` or `>=a <=b`. `None`: the version or the range doesn't parse.
+fn in_range(range: &str, version: &str) -> Option<bool> {
+    let range = match range {
+        "any" => return Some(true),
+        "supported" => SUPPORTED_LARAVEL,
+        range => range,
+    };
+    let v = version_numbers(version)?;
+    let mut inside = true;
+    let mut bounds = 0;
+    for bound in range.split_whitespace() {
+        let (op, at) = [">=", "<=", "<"]
+            .iter()
+            .find_map(|op| bound.strip_prefix(op).map(|at| (*op, at)))?;
+        let at = version_numbers(at)?;
+        let len = v.len().max(at.len());
+        let pad = |x: &[u64]| {
+            let mut x = x.to_vec();
+            x.resize(len, 0);
+            x
+        };
+        let order = pad(&v).cmp(&pad(&at));
+        inside &= match op {
+            ">=" => order.is_ge(),
+            "<=" => order.is_le(),
+            _ => order.is_lt(),
+        };
+        bounds += 1;
+    }
+    (bounds > 0).then_some(inside)
+}
+
+/// Why the version of `package` composer.lock pins isn't checked for the row of `name`: no lock,
+/// not in it, or outside `range`. `None`: it is inside.
+fn package_unchecked(
+    sites: &ScopeSites,
+    name: &str,
+    package: &str,
+    range: &str,
+    through: &str,
+) -> Option<String> {
+    let Some(lock) = &sites.lock else {
+        return Some(format!("`{name}` of {package}{through}: {NO_LOCK}"));
+    };
+    let Some(version) = lock.get(package) else {
+        return Some(format!(
+            "`{name}` of {package}{through}: {package} isn't in composer.lock to verify the package version"
+        ));
+    };
+    match in_range(range, version) {
+        Some(true) => None,
+        Some(false) => Some(format!(
+            "`{name}` of {package} {version}{through}: outside the checked range `{range}`"
+        )),
+        None => Some(format!(
+            "`{name}` of {package} `{version}`{through}: not a version to check against `{range}`"
+        )),
+    }
+}
+
+/// The `runtime_scope` row: what Filament's panel tenancy adds to its resources' queries.
+fn runtime_scope() -> &'static str {
+    MODEL_CLASSES
+        .iter()
+        .find(|r| r.3 == "runtime_scope")
+        .map_or("", |r| r.0)
+}
+
+/// Why PHP keeps the model `class` for a global scope that may filter its queries, which the
+/// generator doesn't model. Its chain is the class, its parents and every trait of those,
+/// transitively. An app class of it (its source found) adds one with an `addGlobalScope()` call
+/// in a method or a `#[ScopedBy]`. A package class takes its `MODEL_CLASSES` row: its scope must
+/// be free and its package's version inside the row's range (composer.lock's; for
+/// laravel/framework, php-facts' `generator.laravel` against `SUPPORTED_LARAVEL`); the walk takes
+/// its traits from the row and stops at a base row. A class with neither source nor row keeps the
+/// model. Outside the chain (`ScopeSites`), so do an `addGlobalScope()` on the class or an app
+/// parent of it, one on a class the call doesn't name, and Filament's panel tenancy over a
+/// resource of it. `None`: nothing reaches it.
+fn global_scope(facts: &Facts, sites: &ScopeSites, class: &str) -> Option<String> {
+    let class = class.trim_start_matches('\\');
+    let mut hits: Vec<String> = Vec::new();
+    // (class, the app class it is reached through when that isn't the model)
+    let mut queue: std::collections::VecDeque<(String, Option<String>)> =
+        std::collections::VecDeque::from([(class.to_owned(), None)]);
+    let mut seen = BTreeSet::new();
+    while let Some((name, via)) = queue.pop_front() {
+        if !seen.insert(name.to_ascii_lowercase()) {
+            continue;
+        }
+        let through = via
+            .as_ref()
+            .map(|v| format!(" (through `{v}`)"))
+            .unwrap_or_default();
+        if let Some((_, file)) = facts.class(&name)
+            && let Some(c) = file.class(&name)
+        {
+            for m in &c.methods {
+                for (_, method) in scope_calls(&m.body) {
+                    hits.push(format!("`{method}()` in `{name}`"));
+                }
+            }
+            if c.attributes
+                .iter()
+                .any(|a| a.name.trim_start_matches('\\') == SCOPED_BY)
+            {
+                hits.push(format!("`#[ScopedBy]` on `{name}`"));
+            }
+            let next = (name != class).then(|| name.clone());
+            for parent in c.extends.iter().chain(&c.traits) {
+                queue.push_back((parent.trim_start_matches('\\').to_owned(), next.clone()));
+            }
+            continue;
+        }
+        let Some(&(_, package, range, role, _, scope, traits)) = class_row(&name) else {
+            hits.push(format!(
+                "`{name}`{through}: its source isn't in the app, and no checked package class matches it"
+            ));
+            continue;
+        };
+        match scope {
+            "free" | "scoped-by" => {}
+            "deny-only" => {
+                hits.push(format!("`{name}`{through} scopes queries at run time"));
+                continue;
+            }
+            scope => {
+                hits.push(format!("`{name}`{through} adds `{scope}`"));
+                continue;
+            }
+        }
+        let unchecked = if package == "laravel/framework" {
+            sites.laravel.clone()
+        } else {
+            package_unchecked(sites, &name, package, range, &through)
+        };
+        if let Some(why) = unchecked {
+            hits.push(why);
+            continue;
+        }
+        if role == "base" {
+            continue;
+        }
+        for t in traits.split(',').filter(|t| !t.is_empty()) {
+            queue.push_back((t.to_owned(), via.clone()));
+        }
+    }
+    let mut targets = vec![class.to_owned()];
+    targets.extend(
+        facts
+            .ancestors(class)
+            .into_iter()
+            .filter(|a| facts.class(a).is_some()),
+    );
+    for call in &sites.calls {
+        if call
+            .within
+            .as_ref()
+            .is_some_and(|w| seen.contains(&w.to_ascii_lowercase()))
+        {
+            continue;
+        }
+        match &call.class {
+            Some(named) if targets.iter().any(|t| t.eq_ignore_ascii_case(named)) => {
+                hits.push(format!("`{named}::{}()` in {}", call.method, call.file));
+            }
+            Some(_) => {}
+            None => hits.push(format!(
+                "`{}()` in {} on a class the call doesn't name",
+                call.method, call.file
+            )),
+        }
+    }
+    if let Some(panel) = &sites.panel {
+        let concern = runtime_scope();
+        let provider = &panel.provider;
+        match &panel.models {
+            Err(why) => hits.push(format!(
+                "Filament's panel tenancy (`->tenant()` in {provider}) scopes its resources' queries (`{concern}`), and {why}"
+            )),
+            Ok(models) => {
+                if let Some(resource) = models.get(class) {
+                    hits.push(format!(
+                        "Filament's panel tenancy (`->tenant()` in {provider}) scopes the queries of `{resource}` (`{concern}`)"
+                    ));
+                }
+            }
+        }
+    }
+    let mut unique = BTreeSet::new();
+    hits.retain(|h| unique.insert(h.clone()));
+    (!hits.is_empty()).then(|| {
+        format!(
+            "a global scope may filter its queries, which the generator doesn't model: {}",
+            hits.join("; ")
         )
     })
 }

@@ -11,6 +11,26 @@ use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
+        .create("binlets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.timestamp("binned_at").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("bootlets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("cards", |table| {
             table.id();
             table.string("label");
@@ -48,10 +68,30 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("droplets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.timestamp("deleted_at").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("formatsets", |table| {
             table.id();
             table.string("label").nullable();
             table.timestamp("fstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("heaplets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.timestamp("deleted_at").nullable();
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })
@@ -82,6 +122,14 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.id();
             table.string("label");
             table.timestamp("hstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("holdlets", |table| {
+            table.id();
+            table.string("code");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })
@@ -129,11 +177,62 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("pondlets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("scopelets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("sievelets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("sluicelets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("stampsets", |table| {
             table.id();
             table.string("label").nullable();
             table.timestamp("astamp").nullable();
             table.timestamp("bstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("tenantlets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.string("tenant_id").nullable();
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })
@@ -151,10 +250,40 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("tracelets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("traitscopelets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.big_integer("live");
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("traitsets", |table| {
             table.id();
             table.string("label").nullable();
             table.timestamp("tstamp").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("trashlets", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("holdlet_id").nullable();
+            table.timestamp("deleted_at").nullable();
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
         })

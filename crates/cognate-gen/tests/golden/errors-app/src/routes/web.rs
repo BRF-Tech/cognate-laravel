@@ -332,6 +332,358 @@ pub fn routes(route: &mut Router) {
     route.get("/notes/{note}", handlers::closures::get_notes_note);
     // GET|HEAD payment
     route.get("/payment", handlers::closures::get_payment);
+    // GET|HEAD scoped/binlets
+    route.get("/scoped/binlets", handlers::binlet_controller::index);
+    // GET|HEAD scoped/binlets/bound/{binlet}
+    route.get("/scoped/binlets/bound/{binlet}", handlers::binlet_controller::bind);
+    // POST scoped/binlets/bound/{binlet}/delete
+    route.post("/scoped/binlets/bound/{binlet}/delete", handlers::binlet_controller::delete);
+    // POST scoped/binlets/bound/{binlet}/force-delete
+    route.post("/scoped/binlets/bound/{binlet}/force-delete", handlers::binlet_controller::force_delete);
+    // POST scoped/binlets/bound/{binlet}/save
+    route.post("/scoped/binlets/bound/{binlet}/save", handlers::binlet_controller::save);
+    // POST scoped/binlets/create
+    route.post("/scoped/binlets/create", handlers::binlet_controller::create);
+    // POST scoped/binlets/destroy/{id}
+    route.post("/scoped/binlets/destroy/{id}", handlers::binlet_controller::destroy);
+    // GET|HEAD scoped/binlets/fail/{id}
+    route.get("/scoped/binlets/fail/{id}", handlers::binlet_controller::fail);
+    // GET|HEAD scoped/binlets/holdlet-query/{holdlet}
+    route.get("/scoped/binlets/holdlet-query/{holdlet}", handlers::binlet_controller::relation_query);
+    // GET|HEAD scoped/binlets/holdlet/{id}
+    route.get("/scoped/binlets/holdlet/{id}", handlers::binlet_controller::relation);
+    // GET|HEAD scoped/binlets/holdlets-with
+    route.get("/scoped/binlets/holdlets-with", handlers::binlet_controller::relation_with);
+    // POST scoped/binlets/query-delete
+    route.post("/scoped/binlets/query-delete", handlers::binlet_controller::query_delete);
+    // POST scoped/binlets/restore/{id}
+    route.post("/scoped/binlets/restore/{id}", handlers::binlet_controller::restore);
+    // GET|HEAD scoped/binlets/with-trashed
+    route.get("/scoped/binlets/with-trashed", handlers::binlet_controller::with_trashed);
+    // GET|HEAD scoped/bootlets
+    route.get("/scoped/bootlets", handlers::bootlet_controller::index);
+    // GET|HEAD scoped/bootlets/bound/{bootlet}
+    route.get("/scoped/bootlets/bound/{bootlet}", handlers::bootlet_controller::bind);
+    // POST scoped/bootlets/bound/{bootlet}/save
+    route.post("/scoped/bootlets/bound/{bootlet}/save", handlers::bootlet_controller::save);
+    // POST scoped/bootlets/create
+    route.post("/scoped/bootlets/create", handlers::bootlet_controller::create);
+    // POST scoped/bootlets/destroy/{id}
+    route.post("/scoped/bootlets/destroy/{id}", handlers::bootlet_controller::destroy);
+    // GET|HEAD scoped/bootlets/fail/{id}
+    route.get("/scoped/bootlets/fail/{id}", handlers::bootlet_controller::fail);
+    // GET|HEAD scoped/bootlets/holdlet-query/{holdlet}
+    route.get("/scoped/bootlets/holdlet-query/{holdlet}", handlers::bootlet_controller::relation_query);
+    // GET|HEAD scoped/bootlets/holdlet/{id}
+    route.get("/scoped/bootlets/holdlet/{id}", handlers::bootlet_controller::relation);
+    // GET|HEAD scoped/bootlets/holdlets-with
+    route.get("/scoped/bootlets/holdlets-with", handlers::bootlet_controller::relation_with);
+    // POST scoped/bootlets/query-delete
+    route.post("/scoped/bootlets/query-delete", handlers::bootlet_controller::query_delete);
+    // POST scoped/bootlets/query-update
+    route.post("/scoped/bootlets/query-update", handlers::bootlet_controller::query_update);
+    // GET|HEAD scoped/bootlets/without
+    route.get("/scoped/bootlets/without", handlers::bootlet_controller::without);
+    // GET|HEAD scoped/droplets
+    route.get("/scoped/droplets", handlers::droplet_controller::index);
+    // GET|HEAD scoped/droplets/bound/{droplet}
+    route.get("/scoped/droplets/bound/{droplet}", handlers::droplet_controller::bind);
+    // POST scoped/droplets/bound/{droplet}/delete
+    route.post("/scoped/droplets/bound/{droplet}/delete", handlers::droplet_controller::delete);
+    // POST scoped/droplets/bound/{droplet}/force-delete
+    route.post("/scoped/droplets/bound/{droplet}/force-delete", handlers::droplet_controller::force_delete);
+    // POST scoped/droplets/bound/{droplet}/save
+    route.post("/scoped/droplets/bound/{droplet}/save", handlers::droplet_controller::save);
+    // POST scoped/droplets/create
+    route.post("/scoped/droplets/create", handlers::droplet_controller::create);
+    // POST scoped/droplets/destroy/{id}
+    route.post("/scoped/droplets/destroy/{id}", handlers::droplet_controller::destroy);
+    // GET|HEAD scoped/droplets/fail/{id}
+    route.get("/scoped/droplets/fail/{id}", handlers::droplet_controller::fail);
+    // GET|HEAD scoped/droplets/holdlet-query/{holdlet}
+    route.get("/scoped/droplets/holdlet-query/{holdlet}", handlers::droplet_controller::relation_query);
+    // GET|HEAD scoped/droplets/holdlet/{id}
+    route.get("/scoped/droplets/holdlet/{id}", handlers::droplet_controller::relation);
+    // GET|HEAD scoped/droplets/holdlets-with
+    route.get("/scoped/droplets/holdlets-with", handlers::droplet_controller::relation_with);
+    // POST scoped/droplets/query-delete
+    route.post("/scoped/droplets/query-delete", handlers::droplet_controller::query_delete);
+    // POST scoped/droplets/restore/{id}
+    route.post("/scoped/droplets/restore/{id}", handlers::droplet_controller::restore);
+    // GET|HEAD scoped/droplets/with-trashed
+    route.get("/scoped/droplets/with-trashed", handlers::droplet_controller::with_trashed);
+    // GET|HEAD scoped/heaplets
+    route.get("/scoped/heaplets", handlers::heaplet_controller::index);
+    // GET|HEAD scoped/heaplets/bound/{heaplet}
+    route.get("/scoped/heaplets/bound/{heaplet}", handlers::heaplet_controller::bind);
+    // POST scoped/heaplets/bound/{heaplet}/delete
+    route.post("/scoped/heaplets/bound/{heaplet}/delete", handlers::heaplet_controller::delete);
+    // POST scoped/heaplets/bound/{heaplet}/force-delete
+    route.post("/scoped/heaplets/bound/{heaplet}/force-delete", handlers::heaplet_controller::force_delete);
+    // POST scoped/heaplets/bound/{heaplet}/save
+    route.post("/scoped/heaplets/bound/{heaplet}/save", handlers::heaplet_controller::save);
+    // POST scoped/heaplets/create
+    route.post("/scoped/heaplets/create", handlers::heaplet_controller::create);
+    // POST scoped/heaplets/destroy/{id}
+    route.post("/scoped/heaplets/destroy/{id}", handlers::heaplet_controller::destroy);
+    // GET|HEAD scoped/heaplets/fail/{id}
+    route.get("/scoped/heaplets/fail/{id}", handlers::heaplet_controller::fail);
+    // GET|HEAD scoped/heaplets/holdlet-query/{holdlet}
+    route.get("/scoped/heaplets/holdlet-query/{holdlet}", handlers::heaplet_controller::relation_query);
+    // GET|HEAD scoped/heaplets/holdlet/{id}
+    route.get("/scoped/heaplets/holdlet/{id}", handlers::heaplet_controller::relation);
+    // GET|HEAD scoped/heaplets/holdlets-with
+    route.get("/scoped/heaplets/holdlets-with", handlers::heaplet_controller::relation_with);
+    // POST scoped/heaplets/query-delete
+    route.post("/scoped/heaplets/query-delete", handlers::heaplet_controller::query_delete);
+    // POST scoped/heaplets/restore/{id}
+    route.post("/scoped/heaplets/restore/{id}", handlers::heaplet_controller::restore);
+    // GET|HEAD scoped/heaplets/with-trashed
+    route.get("/scoped/heaplets/with-trashed", handlers::heaplet_controller::with_trashed);
+    // GET|HEAD scoped/pondlets
+    route.get("/scoped/pondlets", handlers::pondlet_controller::index);
+    // GET|HEAD scoped/pondlets/bound/{pondlet}
+    route.get("/scoped/pondlets/bound/{pondlet}", handlers::pondlet_controller::bind);
+    // POST scoped/pondlets/bound/{pondlet}/save
+    route.post("/scoped/pondlets/bound/{pondlet}/save", handlers::pondlet_controller::save);
+    // POST scoped/pondlets/create
+    route.post("/scoped/pondlets/create", handlers::pondlet_controller::create);
+    // POST scoped/pondlets/destroy/{id}
+    route.post("/scoped/pondlets/destroy/{id}", handlers::pondlet_controller::destroy);
+    // GET|HEAD scoped/pondlets/fail/{id}
+    route.get("/scoped/pondlets/fail/{id}", handlers::pondlet_controller::fail);
+    // GET|HEAD scoped/pondlets/holdlet-query/{holdlet}
+    route.get("/scoped/pondlets/holdlet-query/{holdlet}", handlers::pondlet_controller::relation_query);
+    // GET|HEAD scoped/pondlets/holdlet/{id}
+    route.get("/scoped/pondlets/holdlet/{id}", handlers::pondlet_controller::relation);
+    // GET|HEAD scoped/pondlets/holdlets-with
+    route.get("/scoped/pondlets/holdlets-with", handlers::pondlet_controller::relation_with);
+    // POST scoped/pondlets/query-delete
+    route.post("/scoped/pondlets/query-delete", handlers::pondlet_controller::query_delete);
+    // POST scoped/pondlets/query-update
+    route.post("/scoped/pondlets/query-update", handlers::pondlet_controller::query_update);
+    // GET|HEAD scoped/pondlets/without
+    route.get("/scoped/pondlets/without", handlers::pondlet_controller::without);
+    // GET|HEAD scoped/scopelets
+    route.get("/scoped/scopelets", handlers::scopelet_controller::index);
+    // GET|HEAD scoped/scopelets/bound/{scopelet}
+    route.get("/scoped/scopelets/bound/{scopelet}", handlers::scopelet_controller::bind);
+    // POST scoped/scopelets/bound/{scopelet}/save
+    route.post("/scoped/scopelets/bound/{scopelet}/save", handlers::scopelet_controller::save);
+    // POST scoped/scopelets/create
+    route.post("/scoped/scopelets/create", handlers::scopelet_controller::create);
+    // POST scoped/scopelets/destroy/{id}
+    route.post("/scoped/scopelets/destroy/{id}", handlers::scopelet_controller::destroy);
+    // GET|HEAD scoped/scopelets/fail/{id}
+    route.get("/scoped/scopelets/fail/{id}", handlers::scopelet_controller::fail);
+    // GET|HEAD scoped/scopelets/holdlet-query/{holdlet}
+    route.get("/scoped/scopelets/holdlet-query/{holdlet}", handlers::scopelet_controller::relation_query);
+    // GET|HEAD scoped/scopelets/holdlet/{id}
+    route.get("/scoped/scopelets/holdlet/{id}", handlers::scopelet_controller::relation);
+    // GET|HEAD scoped/scopelets/holdlets-with
+    route.get("/scoped/scopelets/holdlets-with", handlers::scopelet_controller::relation_with);
+    // POST scoped/scopelets/query-delete
+    route.post("/scoped/scopelets/query-delete", handlers::scopelet_controller::query_delete);
+    // POST scoped/scopelets/query-update
+    route.post("/scoped/scopelets/query-update", handlers::scopelet_controller::query_update);
+    // GET|HEAD scoped/scopelets/without
+    route.get("/scoped/scopelets/without", handlers::scopelet_controller::without);
+    // GET|HEAD scoped/sievelets
+    route.get("/scoped/sievelets", handlers::sievelet_controller::index);
+    // GET|HEAD scoped/sievelets/app-method
+    route.get("/scoped/sievelets/app-method", handlers::sievelet_controller::app_method);
+    // GET|HEAD scoped/sievelets/bound/{sievelet}
+    route.get("/scoped/sievelets/bound/{sievelet}", handlers::sievelet_controller::bind);
+    // POST scoped/sievelets/bound/{sievelet}/delete
+    route.post("/scoped/sievelets/bound/{sievelet}/delete", handlers::sievelet_controller::delete);
+    // POST scoped/sievelets/bound/{sievelet}/save
+    route.post("/scoped/sievelets/bound/{sievelet}/save", handlers::sievelet_controller::save);
+    // GET|HEAD scoped/sievelets/count
+    route.get("/scoped/sievelets/count", handlers::sievelet_controller::count);
+    // POST scoped/sievelets/create
+    route.post("/scoped/sievelets/create", handlers::sievelet_controller::create);
+    // POST scoped/sievelets/destroy/{id}
+    route.post("/scoped/sievelets/destroy/{id}", handlers::sievelet_controller::destroy);
+    // GET|HEAD scoped/sievelets/exists
+    route.get("/scoped/sievelets/exists", handlers::sievelet_controller::exists);
+    // GET|HEAD scoped/sievelets/fail/{id}
+    route.get("/scoped/sievelets/fail/{id}", handlers::sievelet_controller::fail);
+    // GET|HEAD scoped/sievelets/find/{id}
+    route.get("/scoped/sievelets/find/{id}", handlers::sievelet_controller::find);
+    // GET|HEAD scoped/sievelets/first
+    route.get("/scoped/sievelets/first", handlers::sievelet_controller::first);
+    // POST scoped/sievelets/first-or-create
+    route.post("/scoped/sievelets/first-or-create", handlers::sievelet_controller::first_or_create);
+    // GET|HEAD scoped/sievelets/holdlet-query/{holdlet}
+    route.get("/scoped/sievelets/holdlet-query/{holdlet}", handlers::sievelet_controller::relation_query);
+    // GET|HEAD scoped/sievelets/holdlet/{id}
+    route.get("/scoped/sievelets/holdlet/{id}", handlers::sievelet_controller::relation);
+    // GET|HEAD scoped/sievelets/holdlets-with
+    route.get("/scoped/sievelets/holdlets-with", handlers::sievelet_controller::relation_with);
+    // GET|HEAD scoped/sievelets/pluck
+    route.get("/scoped/sievelets/pluck", handlers::sievelet_controller::pluck);
+    // POST scoped/sievelets/query-delete
+    route.post("/scoped/sievelets/query-delete", handlers::sievelet_controller::query_delete);
+    // POST scoped/sievelets/query-update
+    route.post("/scoped/sievelets/query-update", handlers::sievelet_controller::query_update);
+    // GET|HEAD scoped/sievelets/where
+    route.get("/scoped/sievelets/where", handlers::sievelet_controller::where_);
+    // GET|HEAD scoped/sievelets/without
+    route.get("/scoped/sievelets/without", handlers::sievelet_controller::without);
+    // GET|HEAD scoped/sievelets/without-all
+    route.get("/scoped/sievelets/without-all", handlers::sievelet_controller::without_all);
+    // GET|HEAD scoped/sluicelets
+    route.get("/scoped/sluicelets", handlers::sluicelet_controller::index);
+    // GET|HEAD scoped/sluicelets/bound/{sluicelet}
+    route.get("/scoped/sluicelets/bound/{sluicelet}", handlers::sluicelet_controller::bind);
+    // POST scoped/sluicelets/bound/{sluicelet}/save
+    route.post("/scoped/sluicelets/bound/{sluicelet}/save", handlers::sluicelet_controller::save);
+    // POST scoped/sluicelets/create
+    route.post("/scoped/sluicelets/create", handlers::sluicelet_controller::create);
+    // POST scoped/sluicelets/destroy/{id}
+    route.post("/scoped/sluicelets/destroy/{id}", handlers::sluicelet_controller::destroy);
+    // GET|HEAD scoped/sluicelets/fail/{id}
+    route.get("/scoped/sluicelets/fail/{id}", handlers::sluicelet_controller::fail);
+    // GET|HEAD scoped/sluicelets/holdlet-query/{holdlet}
+    route.get("/scoped/sluicelets/holdlet-query/{holdlet}", handlers::sluicelet_controller::relation_query);
+    // GET|HEAD scoped/sluicelets/holdlet/{id}
+    route.get("/scoped/sluicelets/holdlet/{id}", handlers::sluicelet_controller::relation);
+    // GET|HEAD scoped/sluicelets/holdlets-with
+    route.get("/scoped/sluicelets/holdlets-with", handlers::sluicelet_controller::relation_with);
+    // POST scoped/sluicelets/query-delete
+    route.post("/scoped/sluicelets/query-delete", handlers::sluicelet_controller::query_delete);
+    // POST scoped/sluicelets/query-update
+    route.post("/scoped/sluicelets/query-update", handlers::sluicelet_controller::query_update);
+    // GET|HEAD scoped/sluicelets/without
+    route.get("/scoped/sluicelets/without", handlers::sluicelet_controller::without);
+    // GET|HEAD scoped/tenantlets
+    route.get("/scoped/tenantlets", handlers::tenantlet_controller::index);
+    // GET|HEAD scoped/tenantlets/bound/{tenantlet}
+    route.get("/scoped/tenantlets/bound/{tenantlet}", handlers::tenantlet_controller::bind);
+    // POST scoped/tenantlets/bound/{tenantlet}/save
+    route.post("/scoped/tenantlets/bound/{tenantlet}/save", handlers::tenantlet_controller::save);
+    // POST scoped/tenantlets/create
+    route.post("/scoped/tenantlets/create", handlers::tenantlet_controller::create);
+    // POST scoped/tenantlets/destroy/{id}
+    route.post("/scoped/tenantlets/destroy/{id}", handlers::tenantlet_controller::destroy);
+    // GET|HEAD scoped/tenantlets/fail/{id}
+    route.get("/scoped/tenantlets/fail/{id}", handlers::tenantlet_controller::fail);
+    // GET|HEAD scoped/tenantlets/holdlet-query/{holdlet}
+    route.get("/scoped/tenantlets/holdlet-query/{holdlet}", handlers::tenantlet_controller::relation_query);
+    // GET|HEAD scoped/tenantlets/holdlet/{id}
+    route.get("/scoped/tenantlets/holdlet/{id}", handlers::tenantlet_controller::relation);
+    // GET|HEAD scoped/tenantlets/holdlets-with
+    route.get("/scoped/tenantlets/holdlets-with", handlers::tenantlet_controller::relation_with);
+    // POST scoped/tenantlets/query-delete
+    route.post("/scoped/tenantlets/query-delete", handlers::tenantlet_controller::query_delete);
+    // POST scoped/tenantlets/query-update
+    route.post("/scoped/tenantlets/query-update", handlers::tenantlet_controller::query_update);
+    // GET|HEAD scoped/tenantlets/without
+    route.get("/scoped/tenantlets/without", handlers::tenantlet_controller::without);
+    // GET|HEAD scoped/tracelets
+    route.get("/scoped/tracelets", handlers::tracelet_controller::index);
+    // GET|HEAD scoped/tracelets/bound/{tracelet}
+    route.get("/scoped/tracelets/bound/{tracelet}", handlers::tracelet_controller::bind);
+    // POST scoped/tracelets/bound/{tracelet}/save
+    route.post("/scoped/tracelets/bound/{tracelet}/save", handlers::tracelet_controller::save);
+    // POST scoped/tracelets/create
+    route.post("/scoped/tracelets/create", handlers::tracelet_controller::create);
+    // POST scoped/tracelets/destroy/{id}
+    route.post("/scoped/tracelets/destroy/{id}", handlers::tracelet_controller::destroy);
+    // GET|HEAD scoped/tracelets/fail/{id}
+    route.get("/scoped/tracelets/fail/{id}", handlers::tracelet_controller::fail);
+    // GET|HEAD scoped/tracelets/holdlet-query/{holdlet}
+    route.get("/scoped/tracelets/holdlet-query/{holdlet}", handlers::tracelet_controller::relation_query);
+    // GET|HEAD scoped/tracelets/holdlet/{id}
+    route.get("/scoped/tracelets/holdlet/{id}", handlers::tracelet_controller::relation);
+    // GET|HEAD scoped/tracelets/holdlets-with
+    route.get("/scoped/tracelets/holdlets-with", handlers::tracelet_controller::relation_with);
+    // POST scoped/tracelets/query-delete
+    route.post("/scoped/tracelets/query-delete", handlers::tracelet_controller::query_delete);
+    // POST scoped/tracelets/query-update
+    route.post("/scoped/tracelets/query-update", handlers::tracelet_controller::query_update);
+    // GET|HEAD scoped/tracelets/without
+    route.get("/scoped/tracelets/without", handlers::tracelet_controller::without);
+    // GET|HEAD scoped/traitscopelets
+    route.get("/scoped/traitscopelets", handlers::traitscopelet_controller::index);
+    // GET|HEAD scoped/traitscopelets/bound/{traitscopelet}
+    route.get("/scoped/traitscopelets/bound/{traitscopelet}", handlers::traitscopelet_controller::bind);
+    // POST scoped/traitscopelets/bound/{traitscopelet}/save
+    route.post("/scoped/traitscopelets/bound/{traitscopelet}/save", handlers::traitscopelet_controller::save);
+    // POST scoped/traitscopelets/create
+    route.post("/scoped/traitscopelets/create", handlers::traitscopelet_controller::create);
+    // POST scoped/traitscopelets/destroy/{id}
+    route.post("/scoped/traitscopelets/destroy/{id}", handlers::traitscopelet_controller::destroy);
+    // GET|HEAD scoped/traitscopelets/fail/{id}
+    route.get("/scoped/traitscopelets/fail/{id}", handlers::traitscopelet_controller::fail);
+    // GET|HEAD scoped/traitscopelets/holdlet-query/{holdlet}
+    route.get("/scoped/traitscopelets/holdlet-query/{holdlet}", handlers::traitscopelet_controller::relation_query);
+    // GET|HEAD scoped/traitscopelets/holdlet/{id}
+    route.get("/scoped/traitscopelets/holdlet/{id}", handlers::traitscopelet_controller::relation);
+    // GET|HEAD scoped/traitscopelets/holdlets-with
+    route.get("/scoped/traitscopelets/holdlets-with", handlers::traitscopelet_controller::relation_with);
+    // POST scoped/traitscopelets/query-delete
+    route.post("/scoped/traitscopelets/query-delete", handlers::traitscopelet_controller::query_delete);
+    // POST scoped/traitscopelets/query-update
+    route.post("/scoped/traitscopelets/query-update", handlers::traitscopelet_controller::query_update);
+    // GET|HEAD scoped/traitscopelets/without
+    route.get("/scoped/traitscopelets/without", handlers::traitscopelet_controller::without);
+    // GET|HEAD scoped/trashlets
+    route.get("/scoped/trashlets", handlers::trashlet_controller::index);
+    // GET|HEAD scoped/trashlets/app-method
+    route.get("/scoped/trashlets/app-method", handlers::trashlet_controller::app_method);
+    // GET|HEAD scoped/trashlets/bound-trashed/{trashlet}
+    route.get("/scoped/trashlets/bound-trashed/{trashlet}", handlers::trashlet_controller::bind_trashed);
+    // GET|HEAD scoped/trashlets/bound/{trashlet}
+    route.get("/scoped/trashlets/bound/{trashlet}", handlers::trashlet_controller::bind);
+    // POST scoped/trashlets/bound/{trashlet}/delete
+    route.post("/scoped/trashlets/bound/{trashlet}/delete", handlers::trashlet_controller::delete);
+    // POST scoped/trashlets/bound/{trashlet}/force-delete
+    route.post("/scoped/trashlets/bound/{trashlet}/force-delete", handlers::trashlet_controller::force_delete);
+    // POST scoped/trashlets/bound/{trashlet}/save
+    route.post("/scoped/trashlets/bound/{trashlet}/save", handlers::trashlet_controller::save);
+    // GET|HEAD scoped/trashlets/bound/{trashlet}/trashed
+    route.get("/scoped/trashlets/bound/{trashlet}/trashed", handlers::trashlet_controller::trashed);
+    // GET|HEAD scoped/trashlets/count
+    route.get("/scoped/trashlets/count", handlers::trashlet_controller::count);
+    // POST scoped/trashlets/create
+    route.post("/scoped/trashlets/create", handlers::trashlet_controller::create);
+    // POST scoped/trashlets/destroy/{id}
+    route.post("/scoped/trashlets/destroy/{id}", handlers::trashlet_controller::destroy);
+    // GET|HEAD scoped/trashlets/exists
+    route.get("/scoped/trashlets/exists", handlers::trashlet_controller::exists);
+    // GET|HEAD scoped/trashlets/fail/{id}
+    route.get("/scoped/trashlets/fail/{id}", handlers::trashlet_controller::fail);
+    // GET|HEAD scoped/trashlets/find/{id}
+    route.get("/scoped/trashlets/find/{id}", handlers::trashlet_controller::find);
+    // GET|HEAD scoped/trashlets/first
+    route.get("/scoped/trashlets/first", handlers::trashlet_controller::first);
+    // POST scoped/trashlets/first-or-create
+    route.post("/scoped/trashlets/first-or-create", handlers::trashlet_controller::first_or_create);
+    // GET|HEAD scoped/trashlets/holdlet-query/{holdlet}
+    route.get("/scoped/trashlets/holdlet-query/{holdlet}", handlers::trashlet_controller::relation_query);
+    // GET|HEAD scoped/trashlets/holdlet/{id}
+    route.get("/scoped/trashlets/holdlet/{id}", handlers::trashlet_controller::relation);
+    // GET|HEAD scoped/trashlets/holdlets-with
+    route.get("/scoped/trashlets/holdlets-with", handlers::trashlet_controller::relation_with);
+    // GET|HEAD scoped/trashlets/only-trashed
+    route.get("/scoped/trashlets/only-trashed", handlers::trashlet_controller::only_trashed);
+    // GET|HEAD scoped/trashlets/pluck
+    route.get("/scoped/trashlets/pluck", handlers::trashlet_controller::pluck);
+    // POST scoped/trashlets/query-delete
+    route.post("/scoped/trashlets/query-delete", handlers::trashlet_controller::query_delete);
+    // POST scoped/trashlets/query-force-delete
+    route.post("/scoped/trashlets/query-force-delete", handlers::trashlet_controller::query_force_delete);
+    // POST scoped/trashlets/query-restore
+    route.post("/scoped/trashlets/query-restore", handlers::trashlet_controller::query_restore);
+    // POST scoped/trashlets/query-update
+    route.post("/scoped/trashlets/query-update", handlers::trashlet_controller::query_update);
+    // POST scoped/trashlets/restore/{id}
+    route.post("/scoped/trashlets/restore/{id}", handlers::trashlet_controller::restore);
+    // GET|HEAD scoped/trashlets/where
+    route.get("/scoped/trashlets/where", handlers::trashlet_controller::where_);
+    // GET|HEAD scoped/trashlets/with-trashed
+    route.get("/scoped/trashlets/with-trashed", handlers::trashlet_controller::with_trashed);
     // POST stampsets/a
     route.post("/stampsets/a", handlers::stampset_controller::a_write);
     // POST stampsets/b

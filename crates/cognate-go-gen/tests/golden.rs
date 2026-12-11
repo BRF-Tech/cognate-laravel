@@ -5356,6 +5356,103 @@ fn a_scope_free_model_keeps_its_binding_gap_reasons_on_go() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// bridge-app with a package trait the shared table checks, written under `dir`. bridge-app's
+/// `Order` uses `Acme\Attachments\HasAttachments`, which has no row in the table, so PHP keeps it
+/// (`a_model_with_a_global_scope_stays_in_php_naming_it`) and `OrderController@label`'s package
+/// call isn't reached. The copy's `Order` uses stancl/virtualcolumn's `VirtualColumn` instead
+/// (scope-free at v1.5.0), with the minimal composer.lock the stancl fixtures carry and a
+/// composer.json that requires the package. The call `->attachLabel()` stays: the generator takes
+/// a method the class doesn't declare as its one package trait's without reading the package
+/// (`body_adapters.rs`), so the name is the fixture's own. If the generator ever checks the method
+/// against the package, this copy is what changes.
+fn bridge_with_a_checked_trait(dir: &Path) -> Options {
+    let mut opts = options("bridge-app");
+    let app = dir.join("app");
+    copy_tree(&opts.app_dir, &app);
+    let model = app.join("app/Models/Order.php");
+    let source = std::fs::read_to_string(&model).unwrap();
+    let swapped = source
+        .replace(
+            "use Acme\\Attachments\\HasAttachments;",
+            "use Stancl\\VirtualColumn\\VirtualColumn;",
+        )
+        .replace("    use HasAttachments;", "    use VirtualColumn;");
+    assert!(!swapped.contains("HasAttachments"), "{swapped}");
+    assert!(swapped.contains("    use VirtualColumn;"), "{swapped}");
+    std::fs::write(&model, swapped).unwrap();
+    let composer = app.join("composer.json");
+    let json = std::fs::read_to_string(&composer).unwrap();
+    let required = json.replace(
+        "\"acme/attachments\": \"^1.0\"",
+        "\"stancl/virtualcolumn\": \"^1.5\"",
+    );
+    assert_ne!(
+        required, json,
+        "bridge-app's composer.json requires acme/attachments"
+    );
+    std::fs::write(&composer, required).unwrap();
+    std::fs::copy(
+        cognate_dir().join("crates/cognate-gen/tests/fixtures/tenant-app/app/composer.lock"),
+        app.join("composer.lock"),
+    )
+    .unwrap();
+    opts.app_dir = app;
+    opts
+}
+
+/// What `report`'s `OrderController@label` unit breaks of a package call through the bridge: the
+/// unit has `status`, bridges `->attachLabel()` (`adapter_call`), carries the gap evidence `gap`
+/// when one is given, and no gap names a global scope.
+fn package_call_rows(report: &serde_json::Value, status: &str, gap: Option<&str>) -> Vec<String> {
+    let id = "handler:App\\Http\\Controllers\\OrderController@label";
+    let units = report["units"].as_array().unwrap();
+    let Some(u) = units.iter().find(|u| u["id"] == id) else {
+        return vec![format!("{id}: no unit")];
+    };
+    let (gaps, bridged) = (u["gaps"].to_string(), u["bridged"].to_string());
+    let mut bad = Vec::new();
+    if u["status"] != status {
+        bad.push(format!(
+            "{id}: status {}, want {status}: {gaps}",
+            u["status"]
+        ));
+    }
+    if !bridged.contains("\"strategy\":\"adapter_call\"") || !bridged.contains("->attachLabel()") {
+        bad.push(format!(
+            "{id}: no adapter_call for ->attachLabel(): {bridged}"
+        ));
+    }
+    let evidence = gap.map(|e| format!("\"evidence\":\"{e}\""));
+    if evidence.is_some_and(|e| !gaps.contains(&e)) {
+        bad.push(format!("{id}: no gap evidence {gap:?}: {gaps}"));
+    }
+    if gaps.contains("global scope") {
+        bad.push(format!("{id}: a gap names a global scope: {gaps}"));
+    }
+    bad
+}
+
+/// bridge-app with a checked package trait (`bridge_with_a_checked_trait`), on Go: `Order` is
+/// generated, and `OrderController@label` bridges the package call (`adapter_call`) in the
+/// analysis both targets share. The Go target doesn't render the call yet (the `PackageCall` gap),
+/// and the PHP bridge requires the adapters' services. No gap of the handler names a global scope.
+#[test]
+fn a_handlers_package_call_goes_through_the_bridge_on_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = outputs_of(&bridge_with_a_checked_trait(dir.path()), false);
+    let label = "bridge-app with a checked package trait";
+    let none: &[&str] = &[];
+    let mut bad = model_rows(label, &out, &[("Order", "generated", none)]);
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    bad.extend(package_call_rows(&report, "partial", Some("PackageCall")));
+    let path = "cognate/php/cognate-bridge.php";
+    let part = "Cognate/Adapters/services.php";
+    if !out.get(path).is_some_and(|t| t.contains(part)) {
+        bad.push(format!("{label} {path}: no {part:?}"));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// What a Go golden app answers 501 as a whole, read from its source: a function whose body is
 /// `return php.NotTranslated()` (a handler, a closure, the stand-in of an unrendered handler or
 /// dispatcher), the routes registered to one, the handlers documented as one, and the app's

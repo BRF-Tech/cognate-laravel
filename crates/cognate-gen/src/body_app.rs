@@ -240,6 +240,26 @@ impl<'a> AppCtx<'a> {
     pub(super) fn model(&self, name: &str) -> Option<&ir::Model> {
         self.models.get(name)
     }
+
+    /// The relation `relation` of the generated model `model` (a Rust struct) when it points at
+    /// a model PHP keeps (`models::Output::kept`), so the generated model hasn't got it: the
+    /// evidence for a gap on its use, naming why PHP keeps that model.
+    pub(super) fn kept_relation(&self, model: &str, relation: &str) -> Option<String> {
+        let class = &self.model(model)?.class;
+        let rel = self
+            .facts
+            .models
+            .iter()
+            .find(|m| &m.class == class)?
+            .relations
+            .iter()
+            .find(|r| r.name == relation)?;
+        let why = self.kept_models.get(&rel.related)?;
+        Some(format!(
+            "`{model}::{relation}()` -> `{}`: PHP keeps the model: {why}",
+            rel.related
+        ))
+    }
 }
 
 /// The Rust type an attribute value is stored as.
@@ -3701,11 +3721,15 @@ impl T<'_, '_> {
         // A belongs-to or has-one relation, read with a query (Laravel Rust panics on a
         // relation that wasn't loaded; PHP loads it lazily, so the query runs where it does).
         let Some(rel) = m.relations.iter().find(|r| r.php_name == name).cloned() else {
-            self.app_gap(
-                line,
-                "read of a model accessor or unknown property",
-                format!("`{model}->{name}`"),
-            );
+            let kept = self.ctx.app.and_then(|a| a.kept_relation(&model, name));
+            match kept {
+                Some(why) => self.app_gap(line, "read of a relation to a model PHP keeps", why),
+                None => self.app_gap(
+                    line,
+                    "read of a model accessor or unknown property",
+                    format!("`{model}->{name}`"),
+                ),
+            }
             return Some(None);
         };
         // A relation an eager load (`with()`) filled (v0.11): PHP reads what the eager query
@@ -7598,7 +7622,11 @@ impl T<'_, '_> {
         // Not `self.app()`: its borrow of `self` would outlive the write to `rel_order`.
         let app = self.ctx.app?;
         let m = app.model(&model)?.clone();
-        let rel = m.relations.iter().find(|r| r.php_name == method)?.clone();
+        let Some(rel) = m.relations.iter().find(|r| r.php_name == method).cloned() else {
+            let why = app.kept_relation(&model, method)?;
+            self.app_gap(line, "query on a relation to a model PHP keeps", why);
+            return Some(None);
+        };
         self.rel_order = rel.order.clone();
         let Some((fk_col, local_col)) = rel.keys.clone() else {
             self.app_gap(
@@ -7952,11 +7980,37 @@ impl T<'_, '_> {
                             }
                         }
                         _ => {
-                            self.app_gap(
-                                line,
-                                "with() of a nested, constrained or unknown relation",
-                                String::new(),
-                            );
+                            // A segment whose relation points at a model PHP keeps: why.
+                            let kept = match &a.value {
+                                Expr::Str(r) => self.ctx.app.and_then(|app| {
+                                    let mut cur = m.name.clone();
+                                    for seg in r.split('.') {
+                                        match app
+                                            .model(&cur)?
+                                            .relations
+                                            .iter()
+                                            .find(|x| x.php_name == seg)
+                                        {
+                                            Some(rel) => cur = rel.target.clone(),
+                                            None => return app.kept_relation(&cur, seg),
+                                        }
+                                    }
+                                    None
+                                }),
+                                _ => None,
+                            };
+                            match kept {
+                                Some(why) => self.app_gap(
+                                    line,
+                                    "with() of a relation to a model PHP keeps",
+                                    why,
+                                ),
+                                None => self.app_gap(
+                                    line,
+                                    "with() of a nested, constrained or unknown relation",
+                                    String::new(),
+                                ),
+                            }
                             return None;
                         }
                     }
