@@ -1103,6 +1103,7 @@ impl T<'_, '_> {
             return false;
         };
         let mut found: Vec<String> = Vec::new();
+        let mut floats: Vec<String> = Vec::new();
         for (var, prop) in reads {
             if var != key {
                 continue;
@@ -1111,6 +1112,12 @@ impl T<'_, '_> {
                 && f.uncast_time.is_some()
             {
                 found.push(format!("`${key}->{prop}`"));
+                continue;
+            }
+            if let Some(f) = m.fields.iter().find(|f| column_of(f) == prop.as_str())
+                && let Some(why) = &f.version_read
+            {
+                floats.push(format!("`${key}->{prop}`: `{}.{prop}`: {why}", m.table));
                 continue;
             }
             for r in m.relations.iter().filter(|r| r.php_name == *prop) {
@@ -1123,6 +1130,9 @@ impl T<'_, '_> {
                     for c in self.uncast_time_serialized(&t) {
                         found.push(format!("`${key}->{prop}`: {c}"));
                     }
+                    for c in self.version_read_serialized(&t) {
+                        floats.push(format!("`${key}->{prop}`: {c}"));
+                    }
                 }
             }
         }
@@ -1133,7 +1143,23 @@ impl T<'_, '_> {
                 format!("{what}: PHP shows the text as stored, and the generated model holds a point in time"),
             );
         }
-        !found.is_empty()
+        for what in &floats {
+            self.app_gap(line, VERSION_READ_VIEW, what.clone());
+        }
+        !found.is_empty() || !floats.is_empty()
+    }
+
+    /// The gap of a use of the value of a column PHP fetches by PHP version
+    /// ([`ir::Field::version_read`]): `what` is the use (`read`, `pluck()`, ...).
+    pub(super) fn version_read_gap(&mut self, line: u32, what: &str, m: &ir::Model, f: &ir::Field) {
+        let Some(why) = &f.version_read else {
+            return;
+        };
+        self.app_gap(
+            line,
+            &format!("{what} of a float column PHP fetches by PHP version"),
+            format!("`{}.{}`: {why}", m.table, column_of(f)),
+        );
     }
 
     /// The gap of a use of a time column the model can't hold as PHP does
@@ -3587,6 +3613,12 @@ impl T<'_, '_> {
             // point in time. Only a comparison with null reads it.
             if f.uncast_time.is_some() && !null_test {
                 self.uncast_time_gap(line, "read", &m, f);
+                return Some(None);
+            }
+            // A column PHP fetches by PHP version where the app's PHP range doesn't settle it.
+            // Only a comparison with null reads it.
+            if f.version_read.is_some() && !null_test {
+                self.version_read_gap(line, "read", &m, f);
                 return Some(None);
             }
             let base = match &f.ty {
@@ -7001,6 +7033,12 @@ impl T<'_, '_> {
                     times.push(c);
                 }
             }
+            for c in self.version_read_serialized(m) {
+                let e = (VERSION_READ_JSON, c);
+                if !extras.contains(&e) {
+                    extras.push(e);
+                }
+            }
         }
         if !columns.is_empty() {
             self.json_left_out.borrow_mut().push(columns.join(", "));
@@ -7128,6 +7166,24 @@ impl T<'_, '_> {
                 };
                 Some((column_of(f).to_owned(), why))
             })
+            .collect();
+        self.shown_columns(m, &columns)
+    }
+
+    /// The columns of model `name` PHP fetches by PHP version where the app's PHP range doesn't
+    /// settle it (`ir::Field::version_read`) that PHP's JSON of the model shows, as
+    /// [`Self::left_out_serialized`] names them.
+    pub(super) fn version_read_serialized(&self, name: &str) -> Vec<String> {
+        let Some(app) = self.app() else {
+            return Vec::new();
+        };
+        let Some(m) = app.model(name) else {
+            return Vec::new();
+        };
+        let columns: Vec<(String, String)> = m
+            .fields
+            .iter()
+            .filter_map(|f| Some((column_of(f).to_owned(), f.version_read.clone()?)))
             .collect();
         self.shown_columns(m, &columns)
     }
@@ -7942,6 +7998,10 @@ impl T<'_, '_> {
                         self.uncast_time_gap(line, "get() of the columns", m, &f);
                         return None;
                     }
+                    if f.version_read.is_some() {
+                        self.version_read_gap(line, "get() of the columns", m, &f);
+                        return None;
+                    }
                     cols.push(f.name);
                 }
                 q.end = QEnd::GetFields(cols);
@@ -7995,6 +8055,10 @@ impl T<'_, '_> {
                 // The values are the column's text as stored.
                 if f.uncast_time.is_some() {
                     self.uncast_time_gap(line, "pluck()", m, &f);
+                    return None;
+                }
+                if f.version_read.is_some() {
+                    self.version_read_gap(line, "pluck()", m, &f);
                     return None;
                 }
                 // Eloquent's pluck() casts each value: decrypted, or the hash's text.
@@ -8255,6 +8319,13 @@ type Place = Option<(usize, String)>;
 
 /// The gap of a JSON of a model with an attribute PHP appends to it (`$appends`).
 const JSON_APPENDED: &str = "JSON of a model with an appended attribute";
+
+/// The gap of a JSON of a model with a column PHP fetches by PHP version
+/// ([`ir::Field::version_read`]).
+const VERSION_READ_JSON: &str = "JSON of a model with a float column PHP fetches by PHP version";
+
+/// The gap of a view's read of such a column.
+const VERSION_READ_VIEW: &str = "view read of a float column PHP fetches by PHP version";
 /// The gap of a JSON of a model whose own source declares a serialization method.
 const JSON_OWN_SERIALIZER: &str = "JSON of a model its own code serializes";
 /// The gap of a JSON of a model whose own source changes what its JSON shows.

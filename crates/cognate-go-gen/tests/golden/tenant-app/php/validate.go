@@ -383,8 +383,9 @@ func Alpha() Rule     { return patternRule("alpha", alphaPattern) }
 func AlphaNum() Rule  { return patternRule("alpha_num", alphaNumPattern) }
 func AlphaDash() Rule { return patternRule("alpha_dash", alphaDashPattern) }
 
+// Lowercase is Laravel's lowercase rule: Str::lower(), which is mb_strtolower(), leaves the value as it is.
 func Lowercase() Rule {
-	return Rule{Name: "lowercase", Check: func(v any, _ float64, _ Object) bool { return strings.ToLower(Str(v)) == Str(v) }}
+	return Rule{Name: "lowercase", Check: func(v any, _ float64, _ Object) bool { s := Str(v); return MbStrToLower(s) == s }}
 }
 
 func Uppercase() Rule {

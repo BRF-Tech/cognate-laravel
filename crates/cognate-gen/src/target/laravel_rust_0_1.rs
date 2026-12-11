@@ -4823,9 +4823,10 @@ fn expr(e: &E) -> String {
                 ("rtrim", [x]) => format!("{x}.trim_end_matches(PHP_WHITESPACE).to_owned()"),
                 ("strtolower", [x]) => format!("{x}.to_ascii_lowercase()"),
                 ("strtoupper", [x]) => format!("{x}.to_ascii_uppercase()"),
-                // PHP 8's mbstring: Unicode's full case mapping, the Greek final sigma included
-                // (PHP 8.3), as Rust's `str::to_lowercase` / `to_uppercase`.
-                ("mb_strtolower", [x]) => format!("{x}.to_lowercase()"),
+                // PHP 8's mbstring: Unicode's full case mapping; lower case with the Greek final sigma
+                // as PHP 8.3 applies it, 64 code points at a time (`crate::php::mb_strtolower`), upper
+                // case as Rust's `str::to_uppercase`.
+                ("mb_strtolower", [x]) => format!("crate::php::mb_strtolower(&{x})"),
                 ("mb_strtoupper", [x]) => format!("{x}.to_uppercase()"),
                 ("ucfirst", [x]) => format!(
                     "{{ let text = {x}; let mut chars = text.chars(); match chars.next() {{ Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(), None => String::new() }} }}"

@@ -41,7 +41,8 @@ func FathomletControllerDeckCast(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/v1/fathomdecks/{id}/double`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:81` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func FathomletControllerDeckDouble(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -58,7 +59,7 @@ func FathomletControllerDeckDouble(r *web.Request, params []string) *web.Respons
 	}
 	row := cognate_go3
 	_ = row
-	return php.JSONResponse(php.Object{{Key: "value", Value: row.Ddouble}}, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerStore is PHP's `App\Http\Controllers\FathomletController@store` (app/Http/Controllers/FathomletController.php:65).
@@ -83,7 +84,8 @@ func FathomletControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/fathomlets/{id}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:19` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func FathomletControllerShow(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -93,12 +95,7 @@ func FathomletControllerShow(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	cognate_go2 := id
-	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go3, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerReadCast is PHP's `App\Http\Controllers\FathomletController@readCast` (app/Http/Controllers/FathomletController.php:36).
@@ -129,7 +126,8 @@ func FathomletControllerReadCast(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET|HEAD api/v1/fathomlets/{id}/double`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:26` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func FathomletControllerReadDouble(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -146,7 +144,7 @@ func FathomletControllerReadDouble(r *web.Request, params []string) *web.Respons
 	}
 	row := cognate_go3
 	_ = row
-	return php.JSONResponse(php.Object{{Key: "value", Value: row.Fdouble}}, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerDoubleSet is PHP's `App\Http\Controllers\FathomletController@doubleSet` (app/Http/Controllers/FathomletController.php:43).
@@ -177,7 +175,8 @@ func FathomletControllerDoubleSet(r *web.Request, params []string) *web.Response
 //
 // Routes: `GET|HEAD api/v1/fathomlets/{id}/real`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:33` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func FathomletControllerReadReal(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -194,24 +193,18 @@ func FathomletControllerReadReal(r *web.Request, params []string) *web.Response 
 	}
 	row := cognate_go3
 	_ = row
-	return php.JSONResponse(php.Object{{Key: "value", Value: row.Freal}}, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerColumns is PHP's `App\Http\Controllers\FathomletController@columns` (app/Http/Controllers/FathomletController.php:55).
 //
 // Routes: `GET|HEAD api/v1/fathomlist/columns`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: get() of the columns of a float column PHP fetches by PHP version).
+// - get() of the columns of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:57
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func FathomletControllerColumns(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Get(r, model.Query[models.Fathomlet]())
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go2 := make([]any, 0, len(cognate_go1))
-	for _, row := range cognate_go1 {
-		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "fdouble", Value: row.Fdouble}})
-	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerColumnsCast is PHP's `App\Http\Controllers\FathomletController@columnsCast` (app/Http/Controllers/FathomletController.php:60).
@@ -235,13 +228,11 @@ func FathomletControllerColumnsCast(r *web.Request, params []string) *web.Respon
 //
 // Routes: `GET|HEAD api/v1/fathomlist/pluck`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: pluck() of a float column PHP fetches by PHP version).
+// - pluck() of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:52
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func FathomletControllerPluck(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Pluck(r, model.Query[models.Fathomlet](), "fdouble")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerSince is PHP's `App\Http\Controllers\FathomletController@since` (app/Http/Controllers/FathomletController.php:72).
@@ -261,9 +252,11 @@ func FathomletControllerSince(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/fathomwords/lower`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version).
+// - mb_strtolower() where PHP's final-sigma rule depends on the PHP version at app/Http/Controllers/FathomletController.php:93
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func FathomletControllerLower(r *web.Request, params []string) *web.Response {
-	return php.JSONResponse(php.Object{{Key: "lower", Value: php.MbStrToLower("ΟΔΟΣ")}}, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerUpper is PHP's `App\Http\Controllers\FathomletController@upper` (app/Http/Controllers/FathomletController.php:96).

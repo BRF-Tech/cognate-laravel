@@ -203,6 +203,9 @@ pub struct Facts {
     /// The version of `laravel/framework` the facts were taken with (`generator.laravel`,
     /// `FactsCommand`'s installed versions); `None` when php-facts doesn't record one.
     pub laravel_version: Option<String>,
+    /// The PHP versions the app declares it runs on (the root composer.json's `require.php`):
+    /// what keys the behaviour PHP changed between minor versions ([`crate::php_range`]).
+    pub php_range: crate::php_range::Range,
     pub routes: Vec<PhpRoute>,
     pub models: Vec<PhpModel>,
     /// The app's own service providers the PHP app loaded, in registration order
@@ -426,11 +429,15 @@ impl Facts {
             None => None,
         };
         let psr4 = read_psr4(app_dir);
+        let (php_range, stale) =
+            crate::php_range::read(app_dir, string(&facts["generator"]["php"]).as_deref());
+        warnings.extend(stale);
         Ok(Facts {
             app_dir: app_dir.to_path_buf(),
             php_facts_schema: schema,
             php_facts_generated_at: string(&facts["generated_at"]),
             laravel_version: string(&facts["generator"]["laravel"]),
+            php_range,
             providers: facts["laravel"]["providers"].as_array().map(|a| {
                 a.iter()
                     .filter_map(|v| v.as_str().map(|s| s.trim_start_matches('\\').to_owned()))

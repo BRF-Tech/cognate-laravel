@@ -6101,6 +6101,23 @@ impl T<'_, '_> {
                     );
                     return None;
                 }
+                // mb_strtolower() lowers a word-final capital sigma to final sigma from PHP 8.3:
+                // translated only where the app's PHP range settles it as the targets lower it.
+                if name == "mb_strtolower" {
+                    let why = match self.ctx.app {
+                        Some(app) => app.facts.php_range.gap(&crate::php_range::FINAL_SIGMA),
+                        None => Some("the app's PHP range isn't known here".to_owned()),
+                    };
+                    if let Some(why) = why {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "mb_strtolower() where PHP's final-sigma rule depends on the PHP version",
+                            why,
+                        );
+                        return None;
+                    }
+                }
                 let ty = match name.as_str() {
                     "strlen" => Ty::Int,
                     "str_contains" | "str_starts_with" | "str_ends_with" => Ty::Bool,

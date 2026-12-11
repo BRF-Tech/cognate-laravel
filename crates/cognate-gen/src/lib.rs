@@ -40,6 +40,7 @@ pub mod models;
 pub mod names;
 pub mod php;
 pub mod php_ir;
+pub mod php_range;
 pub mod report;
 pub mod resolve;
 pub mod review;

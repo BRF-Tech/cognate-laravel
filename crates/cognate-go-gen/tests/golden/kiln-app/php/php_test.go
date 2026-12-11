@@ -3455,3 +3455,24 @@ func TestMbStrToLowerLikePHP(t *testing.T) {
 		t.Errorf("text %d: mb_strtolower(%+q) = %+q, not PHP's answer (php/tests/fixtures/mb-case.json %s)", i, s, got, where)
 	}
 }
+
+// caseIgnorable and cased are Unicode's Case_Ignorable and Cased properties: characters whose
+// properties are known.
+func TestCaseIgnorableAndCased(t *testing.T) {
+	for _, c := range []struct {
+		r                  rune
+		ignorable, isCased bool
+	}{
+		{'A', false, true}, {'a', false, true}, {'1', false, false}, {' ', false, false},
+		{'Σ', false, true}, {0x1C5, false, true}, {0xAA, false, true}, {0x4E2D, false, false},
+		{0x301, true, false}, {0xAD, true, false}, {0x2019, true, false}, {'.', true, false},
+		{'\'', true, false}, {':', true, false}, {0x2B0, true, true}, {0x345, true, true},
+	} {
+		if got := caseIgnorable(c.r); got != c.ignorable {
+			t.Errorf("caseIgnorable(%U) = %v", c.r, got)
+		}
+		if got := cased(c.r); got != c.isCased {
+			t.Errorf("cased(%U) = %v", c.r, got)
+		}
+	}
+}

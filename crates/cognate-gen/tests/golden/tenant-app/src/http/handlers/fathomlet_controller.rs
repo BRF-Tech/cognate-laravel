@@ -26,11 +26,14 @@ pub async fn deck_cast(Params(id_text): Params<String>) -> laravel::Result<Respo
 ///
 /// Routes: `GET|HEAD api/v1/fathomdecks/{id}/double`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:81` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:81
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn deck_double(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::deckDouble(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomdeck::query().filter(Fathomdeck::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomdeck", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "value": (row.ddouble.clone()) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@store` (app/Http/Controllers/FathomletController.php:65).
@@ -47,10 +50,13 @@ pub async fn store() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/fathomlets/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:19` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - JSON of a model with a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:19
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@readCast` (app/Http/Controllers/FathomletController.php:36).
@@ -68,11 +74,14 @@ pub async fn read_cast(Params(id_text): Params<String>) -> laravel::Result<Respo
 ///
 /// Routes: `GET|HEAD api/v1/fathomlets/{id}/double`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:26` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:26
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_double(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::readDouble(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "value": (row.fdouble.clone()) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@doubleSet` (app/Http/Controllers/FathomletController.php:43).
@@ -90,20 +99,25 @@ pub async fn double_set(Params(id_text): Params<String>) -> laravel::Result<Resp
 ///
 /// Routes: `GET|HEAD api/v1/fathomlets/{id}/real`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:33` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:33
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_real(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::readReal(): Argument #1 ($id) must be of type int, string given".to_owned())?;
     let row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fathomlet::query().filter(Fathomlet::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fathomlet", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "value": (row.freal.clone()) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@columns` (app/Http/Controllers/FathomletController.php:55).
 ///
 /// Routes: `GET|HEAD api/v1/fathomlist/columns`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: get() of the columns of a float column PHP fetches by PHP version).
+/// - get() of the columns of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:57: `fathomlets.fdouble`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn columns() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "fdouble": (row.fdouble) })).collect::<Vec<_>>()))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@columnsCast` (app/Http/Controllers/FathomletController.php:60).
@@ -119,9 +133,11 @@ pub async fn columns_cast() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/fathomlist/pluck`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: pluck() of a float column PHP fetches by PHP version).
+/// - pluck() of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:52: `fathomlets.fdouble`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(serde_json::json!(Fathomlet::query().pluck(Fathomlet::fdouble).await?))).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@since` (app/Http/Controllers/FathomletController.php:72).
@@ -137,9 +153,11 @@ pub async fn since() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/fathomwords/lower`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version).
+/// - mb_strtolower() where PHP's final-sigma rule depends on the PHP version at app/Http/Controllers/FathomletController.php:93: the app declares no PHP range: composer.json has no `require.php`; PHP lowercases a word-final Σ to σ on 7.3 to 8.2, to ς on 8.3 to 8.6
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn lower() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "lower": ("ΟΔΟΣ".to_owned().to_lowercase()) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@upper` (app/Http/Controllers/FathomletController.php:96).

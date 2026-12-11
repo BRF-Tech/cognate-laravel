@@ -329,6 +329,94 @@ pub fn mb_substr(s: &str, start: i64, length: Option<i64>) -> String {
     chars[from as usize..(from + len) as usize].iter().collect()
 }
 
+/// `mb_strtolower($s)` in UTF-8 as PHP 8.3 and later answer it: Unicode's full lowercase mapping
+/// (`char::to_lowercase`), with no language's rules, and the final-sigma condition: a capital
+/// sigma preceded by a cased letter and not followed by one, case-ignorable characters skipped
+/// on either side, lowers to final sigma. mbstring lowers 64 code points at a time, and the
+/// condition sees past a chunk's edge only as `mb_lower_chunk` says. The generator translates
+/// the call only for an app whose PHP range admits no version before 8.3.
+pub fn mb_strtolower(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    const CHUNK: usize = 64;
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let (mut prev, mut cur) = (Vec::new(), Vec::new());
+    for start in (0..chars.len()).step_by(CHUNK) {
+        let end = (start + CHUNK).min(chars.len());
+        cur.clear();
+        mb_lower_chunk(&mut cur, &chars[start..end], &prev, &chars[end..]);
+        out.extend(cur.iter());
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    out
+}
+
+/// One chunk's lowercase, appended to `out`. A capital sigma's final-sigma condition skips
+/// case-ignorable characters and tests cased within the chunk; when that scan reaches the
+/// chunk's start it goes on through `prev` (the previous chunk's lowercase) from its end down to
+/// as many characters as `out` holds, and when it reaches the chunk's end through `rest` (the
+/// input after the chunk); beyond the chunk, a cased character counts even when it is also
+/// case-ignorable.
+fn mb_lower_chunk(out: &mut Vec<char>, chunk: &[char], prev: &[char], rest: &[char]) {
+    for (i, &c) in chunk.iter().enumerate() {
+        if c == 'Σ' && final_sigma(chunk, i, &prev[out.len().min(prev.len())..], rest) {
+            out.push('ς');
+            continue;
+        }
+        out.extend(c.to_lowercase());
+    }
+}
+
+/// The final-sigma condition at `chunk[i]`, as mbstring tests it: a cased letter before it and
+/// none after it, case-ignorable characters skipped within the chunk; before the chunk it reads
+/// `back` (the previous chunk's lowercase not yet overwritten, from its end), after it `rest`,
+/// each up to its first character that is cased or not case-ignorable.
+fn final_sigma(chunk: &[char], i: usize, back: &[char], rest: &[char]) -> bool {
+    let before = match chunk[..i].iter().rev().copied().map(case_properties).find(|p| !p.0) {
+        Some((_, cased)) => cased,
+        None => cased_first(back.iter().rev()),
+    };
+    if !before {
+        return false;
+    }
+    match chunk[i + 1..].iter().copied().map(case_properties).find(|p| !p.0) {
+        Some((_, cased)) => !cased,
+        None => !cased_first(rest.iter()),
+    }
+}
+
+/// Whether the first of `chars` that is cased or not case-ignorable is cased.
+fn cased_first<'a>(chars: impl Iterator<Item = &'a char>) -> bool {
+    for &c in chars {
+        let (ignorable, cased) = case_properties(c);
+        if cased {
+            return true;
+        }
+        if !ignorable {
+            return false;
+        }
+    }
+    false
+}
+
+/// Unicode's Case_Ignorable and Cased properties of `c`, as Rust's standard library holds them,
+/// read through its final-sigma rule (`str::to_lowercase`, which skips case-ignorable characters
+/// and then tests cased): `A{c}Σ` ends in final sigma when `c` is either, `1{c}Σ` when it is
+/// cased and not case-ignorable. A case-ignorable character is cased when it is lowercase or
+/// uppercase: no titlecase letter is case-ignorable.
+fn case_properties(c: char) -> (bool, bool) {
+    let final_after = |head: char| {
+        let text: String = [head, c, 'Σ'].iter().collect();
+        text.to_lowercase().ends_with('ς')
+    };
+    let (either, cased_only) = (final_after('A'), final_after('1'));
+    let ignorable = either && !cased_only;
+    let cased = if ignorable { c.is_lowercase() || c.is_uppercase() } else { cased_only };
+    (ignorable, cased)
+}
+
 /// PHP 8's `(int)` of a float: truncated, out-of-range and non-finite values wrap or give 0.
 fn float_to_int(f: f64) -> i64 {
     if !f.is_finite() {
@@ -3075,7 +3163,7 @@ mod mb_case_tests {
 
     /// The Rust target's translation of `mb_strtolower()`.
     fn lowered(text: &str) -> String {
-        text.to_lowercase()
+        super::mb_strtolower(text)
     }
 
     fn fnv(bytes: &[u8], mut h: u64) -> u64 {
@@ -3250,6 +3338,31 @@ mod mb_case_tests {
             for t in [text.as_str(), lower.as_str()] {
                 assert_eq!(t.to_lowercase() == t, lowered(t) == t, "{t:?}");
             }
+        }
+    }
+
+    /// `case_properties` (Case_Ignorable, Cased) on characters whose properties are known.
+    #[test]
+    fn case_properties_are_unicodes() {
+        for (c, want) in [
+            ('A', (false, true)),
+            ('a', (false, true)),
+            ('1', (false, false)),
+            (' ', (false, false)),
+            ('Σ', (false, true)),
+            ('\u{1C5}', (false, true)),
+            ('\u{AA}', (false, true)),
+            ('\u{4E2D}', (false, false)),
+            ('\u{301}', (true, false)),
+            ('\u{AD}', (true, false)),
+            ('\u{2019}', (true, false)),
+            ('.', (true, false)),
+            ('\'', (true, false)),
+            (':', (true, false)),
+            ('\u{2B0}', (true, true)),
+            ('\u{345}', (true, true)),
+        ] {
+            assert_eq!(super::case_properties(c), want, "{c:?}");
         }
     }
 }
