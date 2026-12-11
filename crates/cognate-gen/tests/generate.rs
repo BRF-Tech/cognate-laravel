@@ -8,11 +8,31 @@
 //! - `translate-app`: a few sources that exercise the body translator, a user's `hashed` and
 //!   `encrypted` casts written and read (`UserController`), and the client's address compared with
 //!   null (`/ip`).
-//! - `tenant-app`: an API-key middleware that starts a stancl/tenancy tenant (`tenant_context`)
-//!   on PostgreSQL and finds its key by a `$hidden` column (`AccessKeyController` queries it
-//!   too), and a handler whose query runs in the tenant's schema; a central model with
-//!   the casts whose write Eloquent transforms for security on `text` and `jsonb` columns
-//!   (`SafeController`), two of them declared only in the model's source.
+//! - `tenant-app`: an API-key middleware that starts a stancl/tenancy tenant (`tenant_context`) on
+//!   PostgreSQL and finds its key by a `$hidden` column (`AccessKeyController` queries it too), and
+//!   a handler whose query runs in the tenant's schema; a central model with the casts whose write
+//!   Eloquent transforms for security on `text` and `jsonb` columns (`SafeController`), two of them
+//!   listed by model:show without the cast the model's source declares; models whose casts only
+//!   their own source declares (model:show reported no attributes), modelled exactly on their
+//!   columns' types (`GaugeController`) or not (`MeterController`), a model whose table the schema
+//!   hasn't got (`CairnController`), a `float` cast model:show confirmed on a `numeric(8,2)` column
+//!   (`PlumbController`), a key whose own cast isn't exact (`SpindleController`), Eloquent's
+//!   `SoftDeletes` with the default and a custom `DELETED_AT` (`ShelfController`,
+//!   `CrateController`), security casts only the model's source declares (`CofferController`),
+//!   models whose cast set isn't provable (an app trait named `SoftDeletes`: `LedgerController`; an
+//!   app parent model: `BinController`; an app trait and an app parent model that declare an
+//!   accessor on a column: `QuillController`, `IngotController`), and an enum cast the model's
+//!   source names through an aliased import (`PennantController`); models whose visibility a column
+//!   model:show didn't list takes from a literal `$hidden` (`VeilController`) or `$visible`
+//!   (`MaskController`); models that override their visibility, one per method of Eloquent's
+//!   `HidesAttributes` (`ShroudController`, with every way PHP serializes one, `CowlController`,
+//!   `HoodController`, `VisorController`, `CloakController`, `BeaconController`, `DrapeController`,
+//!   `PrismController`, `VaneController`, `MantleController`), or the keys `toArray()` picks, one
+//!   per `getArrayable*()` helper (`SashController`, `TabardController`, `GorgetController`,
+//!   `PennonController`), and a listed model that embeds one through a loaded relation
+//!   (`RackController`); models whose visibility data can't be read (`WimpleController`,
+//!   `SnoodController`); and a listed model with a confirmed cast per family the generator doesn't
+//!   model exactly on its column's type (`FerruleController`).
 //! - `services-app`: service classes (an interface, value objects, an enum, MT19937 and HMAC
 //!   streams, a signed ticket, a weighted ladder, a tile tray); `tests/services.rs` runs the
 //!   translation against PHP.
@@ -22,7 +42,9 @@
 //!   write Eloquent transforms for security, read and written one way per method
 //!   (`LockerController`, php/tests/fixtures/secure-casts.json PHP's answers); a model with a
 //!   date column per cast, each changed by `save()`, `update()` and `updateOrCreate()`
-//!   (`ChronletController`, php/tests/fixtures/date-changes.json PHP's answers).
+//!   (`ChronletController`, php/tests/fixtures/date-changes.json PHP's answers), and a read and
+//!   the JSON of a date column model:show lists without the cast the model's own source declares
+//!   (`ChronletReadController`).
 //! - `bridge-app`: a package call in a handler (`adapter_call`), a middleware with parameters, a
 //!   middleware that changes the response `$next` returns, a second session guard, and an
 //!   Eloquent call on that model the package's trait doesn't declare (`makeHiddenIf()`).
@@ -709,10 +731,23 @@ fn the_translator_fixture_is_translated_in_full() {
         .filter(|u| u.gaps.iter().any(|g| g.class == GapClass::Dynamic))
         .count();
     assert_eq!(dynamic, 1, "{:#?}", generated.report.units);
+    // The job, the command and the policy that carry an attribute the generator doesn't read
+    // aren't translated either, one method each (`UNREAD_ATTRIBUTE_UNITS`).
+    let attributed = generated
+        .report
+        .units
+        .iter()
+        .filter(|u| {
+            u.gaps
+                .iter()
+                .any(|g| g.construct == "attribute the generator doesn't read")
+        })
+        .count();
+    assert_eq!(attributed, 3, "{:#?}", generated.report.units);
     // A service only a Livewire component uses runs in PHP: its untranslated method is counted
     // as forwarded (`a_service_only_forwarded_code_uses_runs_in_php`).
     assert_eq!(
-        c.methods_translated + dynamic + c.methods_forwarded,
+        c.methods_translated + dynamic + attributed + c.methods_forwarded,
         c.methods_total,
         "{:#?}",
         generated.report.units
@@ -1496,12 +1531,23 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // A guard prefix is never a complete route: the differential test judges only its error
     // paths, and the success path answers 501. The other four note routes are complete, so is
     // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
-    // of the security-cast controller (`SafeController`) whose body is translated in full, the
-    // six of the JSON columns whose cast model:show doesn't report, the two JSONs of a model
-    // whose left-out column PHP's JSON leaves out too (`TideController@driftShow` and
-    // `@driftBySerial`), and the read and the write of a column model:show didn't report whose
-    // type the migrated database gives and whose cast the model's own literal `casts()` gives
-    // (`ReefController`).
+    // of the security-cast controller (`SafeController`) whose body is translated in full,
+    // Sketch's three (a JSON column whose cast model:show doesn't report), the two JSONs of a
+    // model whose left-out column PHP's JSON leaves out too (`TideController@driftShow` and
+    // `@driftBySerial`), and the routes of models whose casts model:show didn't confirm that are
+    // translated: Gauge's 11 (a handler doesn't read or write its `date` and `decimal:2` columns
+    // yet), Meter's 2 of `caption`, Shelf's 4 and Coffer's 4 of `cipher` and `pass`, Pennant's
+    // JSON (an enum cast named through an aliased import), Veil's and Mask's 4 (a literal
+    // `$hidden` or `$visible` on a column model:show didn't list) and a read of `code` on each of
+    // Shroud, Cowl and Hood (a visibility override), Gambeson's and Jupon's 4 (Laravel 13's
+    // `#[Hidden]` and `#[Visible]`) and Coif's read of `label` (its `#[Appends]` makes only the
+    // JSON 501), Sword's JSON (the relations keyed on columns their models leave out aren't
+    // generated, its own columns are), Bracer's and Vambrace's JSONs (Laravel 13's
+    // mass-assignment attributes), Couter's 2 reads of `label` (its left-out timestamps make only
+    // its writes 501), Scabbard's 2 writes with literal keys and Bevor's view that doesn't read
+    // its left-out `rating`, and the read and the write of a column model:show didn't report
+    // whose type the migrated database gives and whose cast the model's own literal `casts()`
+    // gives (`ReefController`). `plumb` counts PlumbController's routes as they are generated.
     let safe = generated
         .report
         .units
@@ -1511,7 +1557,19 @@ fn a_guard_prefix_stops_before_the_first_write() {
                 && u.status == cognate_gen::report::Status::Generated
         })
         .count();
-    assert_eq!(generated.report.routes.complete, 4 + 1 + safe + 6 + 2 + 2);
+    let plumb = generated
+        .report
+        .units
+        .iter()
+        .filter(|u| {
+            u.id.starts_with("handler:App\\Http\\Controllers\\PlumbController@")
+                && u.status == cognate_gen::report::Status::Generated
+        })
+        .count();
+    assert_eq!(
+        generated.report.routes.complete,
+        4 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 2 + 1 + 2
+    );
 }
 
 /// v0.11: a middleware that reads the tenant after `$next` (the handler started it, stancl keeps
@@ -3283,8 +3341,9 @@ fn secure_casts_rows(path: PathBuf, go: bool) -> (String, Vec<String>, Vec<Strin
 /// write Eloquent transforms for security, and `label` without one) and `App\Models\Card` (a
 /// `hashed` column PHP serializes and a `$hidden` one), and tenant-app's `App\Models\Safe`
 /// (PostgreSQL: `encrypted` on a `text` and a `jsonb` column, the `AsEncrypted*` casts on `text`,
-/// and `token` and `stash`, whose casts only the model's source declares). PHP's answers at run
-/// time are php/tests/fixtures/secure-casts.json's. Per column: its cast, and per controller
+/// and `token` and `stash`, which model:show lists without the casts the model's source
+/// declares, so the model leaves them out). PHP's answers at run time are
+/// php/tests/fixtures/secure-casts.json's. Per column: its cast, and per controller
 /// method what each target translates: `exact` (in full, through the cast's own read or write)
 /// or `501` (a stub whose report names the cast).
 const SECURE_COLUMNS: &[SecureColumn] = &[
@@ -3364,7 +3423,7 @@ const SECURE_COLUMNS: &[SecureColumn] = &[
         "tenant-app",
         "token",
         "`encrypted`",
-        &[("read", "exact"), ("create", "exact")],
+        &[("read", "501"), ("create", "501")],
     ),
     (
         "tenant-app",
@@ -4310,15 +4369,17 @@ fn json_columns_and_nullsafe_chains() {
     }
 }
 
-/// JSON columns whose `array` cast model:show doesn't report (tenant-app's Sketch, the cast in the
-/// model's own `$casts`, and Mural, the cast from a trait's casts(); both on a tenant table, so
-/// php-facts has no attributes for them). The Rust target renders a read of `layers`, the model
-/// as JSON and create() as it renders any `jsonb` column, the field holding a
-/// `serde_json::Value`, with no gap. The Go target's tests are golden.rs'
-/// `a_json_column_cast_only_in_the_model_s_own_source_renders` and
-/// `a_json_column_whose_cast_a_trait_declares_answers_501`.
+/// JSON columns whose `array` cast model:show doesn't report, both on a tenant table, so php-facts
+/// has no attributes for them. tenant-app's Sketch declares the cast in its own `$casts` and
+/// extends Eloquent's `Model` with no trait, so its cast set is provable: the Rust target renders
+/// a read of `layers`, the model as JSON and create() as it renders any `jsonb` column, the field
+/// holding a `serde_json::Value`, with no gap. Mural takes the cast from a trait's casts(), so its
+/// cast set isn't provable and the same three answer 501
+/// (`a_model_whose_cast_set_isn_t_provable_leaves_out_the_columns_model_show_didn_t_list`). The
+/// Go target's tests are golden.rs' `a_json_column_cast_only_in_the_model_s_own_source_renders`
+/// and `a_json_column_whose_cast_a_trait_declares_answers_501`.
 #[test]
-fn json_columns_whose_cast_model_show_doesn_t_report() {
+fn a_json_cast_model_show_doesn_t_report_renders_only_on_a_provable_cast_set() {
     let generated = cognate_gen::generate(&options("tenant-app")).unwrap();
     for model in ["Sketch", "Mural"] {
         for method in ["layers", "show", "store"] {
@@ -4329,20 +4390,19 @@ fn json_columns_whose_cast_model_show_doesn_t_report() {
                 .iter()
                 .find(|u| u.id == id)
                 .expect(&id);
-            assert!(unit.gaps.is_empty(), "{unit:#?}");
+            assert_eq!(unit.gaps.is_empty(), model == "Sketch", "{unit:#?}");
         }
-        let file = format!("src/models/{}.rs", model.to_ascii_lowercase());
-        let code = &generated
-            .files
-            .iter()
-            .find(|f| f.path == file)
-            .expect(&file)
-            .contents;
-        assert!(
-            code.contains("pub layers: Option<serde_json::Value>,"),
-            "{code}"
-        );
     }
+    let code = &generated
+        .files
+        .iter()
+        .find(|f| f.path == "src/models/sketch.rs")
+        .expect("src/models/sketch.rs")
+        .contents;
+    assert!(
+        code.contains("pub layers: Option<serde_json::Value>,"),
+        "{code}"
+    );
 }
 
 /// A copy of a fixture app's sources (its `vendor/` left out).
@@ -4367,10 +4427,12 @@ fn copy_app(from: &Path, to: &Path) {
 /// PHP's answers). (method, what the Rust target writes, the word): `exact`, translated in full
 /// with the change check the word names; `text`, the same with text parsed at run time (its
 /// runtime gap only); `501`, a 501 whose report names the word.
-/// The `Chronset` rows are a model model:show reported no attributes for: its own `casts()` is
-/// trusted for a column the schema gives a date type (`xstamp`), and nothing else (`ystamp`'s
-/// cast comes from a trait, `zstamp`'s column has a type the generator doesn't map,
-/// `created_at` has no cast of the model's own).
+/// The `Chronset` rows are a model model:show reported no attributes for whose cast set isn't
+/// provable (`ystamp`'s cast comes from a trait's casts()): the model leaves out every column and
+/// each write answers 501 naming that. The `wstamp` rows are a column model:show lists without
+/// the `datetime` cast the model's own `casts()` declares: left out too, 501. The `qday` rows are
+/// a `date` cast model:show reports on a `datetime` column, which the generator doesn't model
+/// exactly: left out, 501 naming the cast.
 const DATE_CHANGE_PATHS: &[(&str, &str, &str)] = &[
     ("saveJstamp", "exact", "crate::php::time_changed_opt("),
     ("updateJstamp", "exact", "crate::php::time_changed_opt("),
@@ -4389,9 +4451,9 @@ const DATE_CHANGE_PATHS: &[(&str, &str, &str)] = &[
     ),
     ("saveJstampText", "text", "crate::php::time_changed_opt("),
     ("updateJstampText", "text", "crate::php::time_changed_opt("),
-    ("saveWstamp", "501", "declared in the model's source only"),
-    ("updateWstamp", "501", "declared in the model's source only"),
-    ("upsertWstamp", "501", "declared in the model's source only"),
+    ("saveWstamp", "501", "without a cast"),
+    ("updateWstamp", "501", "without a cast"),
+    ("upsertWstamp", "501", "without a cast"),
     ("savePstamp", "501", "no date cast"),
     ("updatePstamp", "501", "no date cast"),
     ("upsertPstamp", "501", "no date cast"),
@@ -4405,32 +4467,24 @@ const DATE_CHANGE_PATHS: &[(&str, &str, &str)] = &[
     ("updateVstamp", "501", "model:show's cast is stale"),
     ("upsertVstamp", "501", "model:show's cast is stale"),
     ("saveQday", "501", "cast `date`"),
-    ("updateQday", "501", "unsupported type"),
-    ("upsertQday", "501", "unsupported type"),
+    ("updateQday", "501", "cast `date`"),
+    ("upsertQday", "501", "cast `date`"),
     ("saveQrate", "501", "F64"),
     ("updateQrate", "501", "F64"),
     ("upsertQrate", "501", "F64"),
     ("updateLabelQrate", "501", "F64"),
-    ("saveXstamp", "exact", "crate::php::time_changed_opt("),
-    ("updateXstamp", "exact", "crate::php::time_changed_opt("),
-    ("upsertXstamp", "exact", "crate::php::time_changed_opt("),
-    ("saveYstamp", "501", "its own casts declare none"),
-    ("updateYstamp", "501", "its own casts declare none"),
-    ("upsertYstamp", "501", "its own casts declare none"),
-    ("saveChronsetCreatedAt", "501", "its own casts declare none"),
-    (
-        "updateChronsetCreatedAt",
-        "501",
-        "its own casts declare none",
-    ),
-    (
-        "upsertChronsetCreatedAt",
-        "501",
-        "its own casts declare none",
-    ),
-    ("saveZstamp", "501", "column's type is unknown"),
-    ("updateZstamp", "501", "column's type is unknown"),
-    ("upsertZstamp", "501", "column's type is unknown"),
+    ("saveXstamp", "501", "cast set not provable"),
+    ("updateXstamp", "501", "cast set not provable"),
+    ("upsertXstamp", "501", "cast set not provable"),
+    ("saveYstamp", "501", "cast set not provable"),
+    ("updateYstamp", "501", "cast set not provable"),
+    ("upsertYstamp", "501", "cast set not provable"),
+    ("saveChronsetCreatedAt", "501", "cast set not provable"),
+    ("updateChronsetCreatedAt", "501", "cast set not provable"),
+    ("upsertChronsetCreatedAt", "501", "cast set not provable"),
+    ("saveZstamp", "501", "cast set not provable"),
+    ("updateZstamp", "501", "cast set not provable"),
+    ("upsertZstamp", "501", "cast set not provable"),
 ];
 
 /// The runtime gap of text written to a date column (`crate::php::date_from_text`).
@@ -5141,12 +5195,16 @@ type UncastRow = (String, String, String, String, Vec<String>);
 /// stored: errors-app's `TimeletController` (SQLite) and `StampsetController` (models model:show
 /// reported no attributes for), tenant-app's `ShoalController` (PostgreSQL) and `ReefController`
 /// (PostgreSQL, a model model:show reported no attributes for, in an app whose zone comes from the
-/// environment). (fixture, controller, method, what the target writes, words): `exact`,
-/// translated in full; `text`, translated with text written or compared through the runtime's
-/// table-proven op (the first word is the call) and that runtime gap only; `501`, a 501 whose
-/// gaps name every word; `left`, the same for a column the model leaves out before its cast is
-/// looked at (no gap speaks of a date cast). The rows are tests/fixtures/uncast-time-paths.json,
-/// which cognate-go-gen's golden.rs reads too.
+/// environment). `Stampset`, `Traitset`, `Mergeset` and `Logicset` don't prove their cast set from
+/// their source (an app trait, a package trait, `mergeCasts()`, a computed `casts()`), so each
+/// leaves its key out and stays in PHP, and their routes answer 501 naming why; `Chronlet`'s
+/// `timestamp` cast isn't modelled exactly on its `datetime` column, which it leaves out.
+/// (fixture, controller, method, what the target writes, words): `exact`, translated in full;
+/// `text`, translated with text written or compared through the runtime's table-proven op (the
+/// first word is the call) and that runtime gap only; `501`, a 501 whose gaps name every word;
+/// `left`, the same for a column the model leaves out before its cast is looked at (no gap speaks
+/// of a date cast). The rows are tests/fixtures/uncast-time-paths.json, which cognate-go-gen's
+/// golden.rs reads too.
 fn uncast_time_paths() -> Vec<UncastRow> {
     serde_json::from_str(include_str!("fixtures/uncast-time-paths.json")).unwrap()
 }
@@ -5319,4 +5377,2188 @@ fn the_php_input_module_is_the_template() {
         );
     }
     assert!(carried > 0);
+}
+
+/// tenant-app's models with casts only their own source declares (model:show reported no
+/// attributes for them, as for a tenant's table), and one whose table the schema that was read
+/// hasn't got. (controller, method, `exact` or `501`, the words its report gives): `Meter`'s casts
+/// aren't modelled exactly on their columns' types, so the model leaves those columns out and its
+/// JSON, a read of `reading` (`float` on `numeric(8,2)`) and a write of it answer 501 naming the
+/// cast and the column type, while `caption` (`string` on text) is read and written. `Cairn`'s
+/// table isn't in the schema: the model is kept in PHP and its JSON answers 501.
+/// `Spindle`'s key `id` (bigint) has the `string` cast: the model leaves its key out and each
+/// handler of it answers 501. `Crate`'s `DELETED_AT` names `archived_at`, `character
+/// varying(255)`: `SoftDeletes`' `datetime` cast isn't modelled exactly there, so the column is
+/// left out. `Coffer`'s security casts on `text` are adopted and their own rules decide:
+/// `encrypted` and `hashed` are read and written through the cast, `AsEncryptedCollection` and
+/// `encrypted:array` answer 501.
+const UNCONFIRMED_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "MeterController",
+        "show",
+        "501",
+        &[
+            "`meters.reading`",
+            "`meters.ballast`",
+            "`meters.code`",
+            "`meters.latched`",
+            "`meters.stamp`",
+            "`meters.remarks`",
+            "`meters.mode`",
+            "`meters.opts`",
+            "`meters.seen`",
+        ],
+    ),
+    (
+        "MeterController",
+        "reading",
+        "501",
+        &["`meters.reading`", "`float`", "`numeric(8,2)`"],
+    ),
+    ("MeterController", "caption", "exact", &[]),
+    (
+        "MeterController",
+        "storeReading",
+        "501",
+        &["reading", "`float`", "`numeric(8,2)`"],
+    ),
+    ("MeterController", "storeCaption", "exact", &[]),
+    ("CairnController", "show", "501", &["Cairn"]),
+    ("SpindleController", "show", "501", &["Spindle"]),
+    ("SpindleController", "fiber", "501", &["Spindle"]),
+    ("SpindleController", "store", "501", &["Spindle"]),
+    ("CrateController", "show", "501", &["`crates.archived_at`"]),
+    (
+        "CrateController",
+        "archivedAt",
+        "501",
+        &["`crates.archived_at`", "`character varying(255)`"],
+    ),
+    ("CofferController", "cipher", "exact", &[]),
+    ("CofferController", "storeCipher", "exact", &[]),
+    (
+        "CofferController",
+        "bundle",
+        "501",
+        &["AsEncryptedCollection"],
+    ),
+    (
+        "CofferController",
+        "storeBundle",
+        "501",
+        &["AsEncryptedCollection"],
+    ),
+    ("CofferController", "pass", "exact", &[]),
+    ("CofferController", "storePass", "exact", &[]),
+    ("CofferController", "ledger", "501", &["encrypted:array"]),
+    (
+        "CofferController",
+        "storeLedger",
+        "501",
+        &["encrypted:array"],
+    ),
+];
+
+/// The gap a model unit gives a column whose cast only its own source declares and the generator
+/// doesn't model exactly on the column's type.
+const UNCONFIRMED_CAST: &str = "cast model:show didn't confirm, not modelled on the column's type";
+
+/// `Meter`'s columns the model leaves out, with a word of the cast each gap names.
+const METER_LEFT_OUT: &[(&str, &str)] = &[
+    ("reading", "`float`"),
+    ("ballast", "`decimal:2`"),
+    ("code", "`string`"),
+    ("latched", "`boolean`"),
+    ("stamp", "`datetime`"),
+    ("remarks", "`array`"),
+    ("mode", "MeterMode"),
+    ("opts", "`object`"),
+    ("seen", "`timestamp`"),
+];
+
+/// `Gauge`'s columns, each with the cast its own `casts()` declares, modelled exactly on the
+/// column's type.
+const GAUGE_EXACT: &[(&str, &str)] = &[
+    ("pitch", "float"),
+    ("tally", "integer"),
+    ("caption", "string"),
+    ("armed", "boolean"),
+    ("logged_at", "datetime"),
+    ("logged_on", "date"),
+    ("ballast", "decimal:2"),
+];
+
+/// The handler rows of `rows` that aren't what they should be: `exact` (no gap) or `501` (gaps
+/// whose constructs and evidence give every word).
+fn cast_path_rows(report: &serde_json::Value, rows: &[(&str, &str, &str, &[&str])]) -> Vec<String> {
+    let units = report["units"].as_array().unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    for &(controller, method, want, words) in rows {
+        let id = format!("handler:App\\Http\\Controllers\\{controller}@{method}");
+        let Some(unit) = units.iter().find(|u| u["id"] == id.as_str()) else {
+            bad.push(format!("{controller}@{method}: no unit"));
+            continue;
+        };
+        let gaps: Vec<&serde_json::Value> = unit["gaps"].as_array().into_iter().flatten().collect();
+        let text = gaps
+            .iter()
+            .map(|g| {
+                format!(
+                    "{} {}",
+                    g["construct"].as_str().unwrap_or(""),
+                    g["evidence"].as_str().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        match want {
+            "exact" if !gaps.is_empty() || unit["status"] != "generated" => {
+                bad.push(format!("{controller}@{method}: {} {text}", unit["status"]))
+            }
+            "501" if gaps.is_empty() => bad.push(format!(
+                "{controller}@{method}: {} without a gap",
+                unit["status"]
+            )),
+            "501" => {
+                for w in words {
+                    if !text.contains(w) {
+                        bad.push(format!("{controller}@{method}: no {w:?} in {text}"));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    bad
+}
+
+/// A model unit's gaps: (construct, evidence).
+fn model_gaps(report: &serde_json::Value, class: &str) -> Option<Vec<(String, String)>> {
+    let id = format!("model:App\\Models\\{class}");
+    let unit = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == id.as_str())?;
+    Some(
+        unit["gaps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|g| {
+                (
+                    g["construct"].as_str().unwrap_or("").to_owned(),
+                    g["evidence"].as_str().unwrap_or("").to_owned(),
+                )
+            })
+            .collect(),
+    )
+}
+
+/// A cast only the model's own source declares is generated only where the generator models it
+/// exactly on the column's type (`Gauge`); any other is a gap naming the cast and the column, and
+/// the model leaves the column out, so its JSON, a read and a write answer 501 (`Meter`,
+/// `UNCONFIRMED_PATHS`). No such column keeps its bare column type: `numeric(8,2)` with `float`
+/// was `Option<Decimal>`, which renders PHP's `12.5` as `"12.50"`. A model whose table the schema
+/// hasn't got is kept in PHP with its casts (`Cairn`).
+#[test]
+fn an_unconfirmed_cast_is_generated_only_where_it_is_modelled_exactly() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, UNCONFIRMED_PATHS);
+    match model_gaps(&report, "Meter") {
+        None => bad.push("Meter: no unit".to_owned()),
+        Some(gaps) => {
+            if gaps.len() != METER_LEFT_OUT.len() {
+                bad.push(format!("Meter: {} gaps {gaps:?}", gaps.len()));
+            }
+            for &(column, cast) in METER_LEFT_OUT {
+                let at = format!("`meters.{column}`");
+                if !gaps
+                    .iter()
+                    .any(|(c, e)| c == UNCONFIRMED_CAST && e.contains(&at) && e.contains(cast))
+                {
+                    bad.push(format!(
+                        "Meter: no {UNCONFIRMED_CAST:?} naming {at} and {cast} in {gaps:?}"
+                    ));
+                }
+            }
+        }
+    }
+    for class in ["Gauge", "Shelf"] {
+        match model_gaps(&report, class) {
+            None => bad.push(format!("{class}: no unit")),
+            Some(gaps) if !gaps.is_empty() => bad.push(format!("{class}: gaps {gaps:?}")),
+            Some(_) => {}
+        }
+    }
+    match model_gaps(&report, "Spindle") {
+        None => bad.push("Spindle: no unit".to_owned()),
+        Some(gaps) => {
+            if !gaps.iter().any(|(c, e)| {
+                c == UNCONFIRMED_CAST && e.contains("`spindles.id`") && e.contains("`string`")
+            }) {
+                bad.push(format!(
+                    "Spindle: no {UNCONFIRMED_CAST:?} naming `spindles.id` in {gaps:?}"
+                ));
+            }
+        }
+    }
+    let spindle = out.get("src/models/spindle.rs").map_or("", String::as_str);
+    if spindle.contains("pub id:") {
+        bad.push(format!("the Spindle model has an `id` field:\n{spindle}"));
+    }
+    let crates = model_gaps(&report, "Crate").unwrap_or_default();
+    let archived = crates.iter().any(|(c, e)| {
+        c == UNCONFIRMED_CAST && e.contains("`crates.archived_at`") && e.contains("`datetime`")
+    });
+    if !archived || crates.iter().any(|(_, e)| e.contains("deleted_at")) {
+        bad.push(format!("Crate: gaps {crates:?}"));
+    }
+    let cipher = handler_fn(&out, "CofferController", "cipher").unwrap_or_default();
+    let store = handler_fn(&out, "CofferController", "storeCipher").unwrap_or_default();
+    if !cipher.contains("crate::php::decrypt") || !store.contains("crate::php::encrypt") {
+        bad.push(format!(
+            "Coffer: `cipher` isn't read and written through its cast:\n{cipher}\n{store}"
+        ));
+    }
+    let pass = handler_fn(&out, "CofferController", "storePass").unwrap_or_default();
+    if !pass.contains("crate::php::hashed_cast") {
+        bad.push(format!(
+            "Coffer: `pass` isn't written through its cast:\n{pass}"
+        ));
+    }
+    let cairn = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == "model:App\\Models\\Cairn");
+    match cairn {
+        None => bad.push("Cairn: no unit".to_owned()),
+        Some(u) => {
+            if u["status"] != "kept-in-PHP" || !u["reasons"].to_string().contains("`cairns`") {
+                bad.push(format!("Cairn: {u}"));
+            }
+        }
+    }
+    let meter = &out["src/models/meter.rs"];
+    for &(column, _) in METER_LEFT_OUT {
+        if meter.contains(&format!("pub {column}:")) || meter.contains(&format!("pub r#{column}:"))
+        {
+            bad.push(format!("meter.rs has a `{column}` field:\n{meter}"));
+        }
+    }
+    if !meter.contains("pub caption:") {
+        bad.push(format!("meter.rs has no `caption` field:\n{meter}"));
+    }
+    let gauge = &out["src/models/gauge.rs"];
+    for &(column, _) in GAUGE_EXACT {
+        if !gauge.contains(&format!("pub {column}:"))
+            && !gauge.contains(&format!("pub r#{column}:"))
+        {
+            bad.push(format!("gauge.rs has no `{column}` field:\n{gauge}"));
+        }
+    }
+    if out.contains_key("src/models/cairn.rs") {
+        bad.push("src/models/cairn.rs is generated".to_owned());
+    }
+    for (path, text) in &out {
+        if path != "cognate/report.json"
+            && text.contains("Cairn")
+            && !path.starts_with("src/routes")
+        {
+            for line in text.lines().filter(|l| {
+                l.contains("Cairn")
+                    && (l.contains("depth") || l.contains("built_at") || l.contains("open"))
+            }) {
+                bad.push(format!("{path} names a Cairn cast: {line}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A row of `CONFIRM_PAIRS`: (fixture, model, column, the cast the model's own source declares,
+/// the controller and its methods that read, write or show the column).
+type ConfirmPair = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+
+/// The casts only a model's own source declares, or Eloquent adds, that the generator models
+/// exactly on their columns' types, in every fixture that has one (tenant-app): `Gauge`'s (one
+/// per shape), `Sketch`'s `array` on `jsonb`, and `Shelf`'s dates on `timestamp(0)` (`created_at`
+/// and `updated_at` with timestamps on, `deleted_at` from `SoftDeletes`).
+const CONFIRM_PAIRS: &[ConfirmPair] = &[
+    (
+        "tenant-app",
+        "Gauge",
+        "pitch",
+        "float",
+        "GaugeController",
+        &["pitch", "storePitch", "show"],
+    ),
+    (
+        "tenant-app",
+        "Gauge",
+        "tally",
+        "integer",
+        "GaugeController",
+        &["tally", "storeTally", "show"],
+    ),
+    (
+        "tenant-app",
+        "Gauge",
+        "caption",
+        "string",
+        "GaugeController",
+        &["caption", "storeCaption", "show"],
+    ),
+    (
+        "tenant-app",
+        "Gauge",
+        "armed",
+        "boolean",
+        "GaugeController",
+        &["armed", "storeArmed", "show"],
+    ),
+    (
+        "tenant-app",
+        "Gauge",
+        "logged_at",
+        "datetime",
+        "GaugeController",
+        &["loggedAt", "storeLoggedAt", "show"],
+    ),
+    (
+        "tenant-app",
+        "Gauge",
+        "logged_on",
+        "date",
+        "GaugeController",
+        &["loggedOn", "storeLoggedOn", "show"],
+    ),
+    (
+        "tenant-app",
+        "Gauge",
+        "ballast",
+        "decimal:2",
+        "GaugeController",
+        &["ballast", "storeBallast", "show"],
+    ),
+    (
+        "tenant-app",
+        "Sketch",
+        "layers",
+        "array",
+        "SketchController",
+        &["layers", "store", "show"],
+    ),
+    (
+        "tenant-app",
+        "Shelf",
+        "deleted_at",
+        "datetime",
+        "ShelfController",
+        &["deletedAt", "show"],
+    ),
+    (
+        "tenant-app",
+        "Shelf",
+        "created_at",
+        "datetime",
+        "ShelfController",
+        &["createdAt", "storeLabel", "show"],
+    ),
+    (
+        "tenant-app",
+        "Shelf",
+        "updated_at",
+        "datetime",
+        "ShelfController",
+        &["storeLabel", "show"],
+    ),
+    (
+        "tenant-app",
+        "Coffer",
+        "cipher",
+        "encrypted",
+        "CofferController",
+        &["cipher", "storeCipher"],
+    ),
+    (
+        "tenant-app",
+        "Coffer",
+        "bundle",
+        "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+        "CofferController",
+        &["bundle", "storeBundle"],
+    ),
+    (
+        "tenant-app",
+        "Coffer",
+        "pass",
+        "hashed",
+        "CofferController",
+        &["pass", "storePass"],
+    ),
+    (
+        "tenant-app",
+        "Coffer",
+        "ledger",
+        "encrypted:array",
+        "CofferController",
+        &["ledger", "storeLedger"],
+    ),
+];
+
+/// The columns model:show reports with the `datetime` cast on the models of `CONFIRM_PAIRS` it
+/// reported no attributes for: Eloquent's dates (`getDates()`: the timestamps, when they are on)
+/// and the column `SoftDeletes` casts.
+const CONFIRM_DATES: &[(&str, &str, &[&str])] = &[
+    ("tenant-app", "Sketch", &["created_at", "updated_at"]),
+    (
+        "tenant-app",
+        "Shelf",
+        &["created_at", "updated_at", "deleted_at"],
+    ),
+];
+
+/// The fixture's php-facts.json with each of `casts` (column, cast) of `class` confirmed. A model
+/// php-facts lists no attributes for gets them as model:show lists them when it reads the table
+/// first: each column of the schema's table, the auto-increment key cast `int`, the dates of
+/// `CONFIRM_DATES` cast `datetime`, the others without a cast.
+fn facts_confirming(fixture: &str, class: &str, casts: &[(&str, &str)]) -> serde_json::Value {
+    let dir = root().join("tests/fixtures").join(fixture);
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap()
+    };
+    let mut facts = read("php-facts.json");
+    let schema = read("schema.json");
+    let fqn = format!("App\\Models\\{class}");
+    let model = facts["laravel"]["models"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|m| m["class"] == fqn.as_str())
+        .unwrap_or_else(|| panic!("{fqn}"));
+    let raw = &mut model["raw"];
+    if raw["attributes"].as_array().is_none_or(|a| a.is_empty()) {
+        let table = raw["table"].as_str().unwrap().to_owned();
+        let columns = schema["tables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == table.as_str())
+            .unwrap_or_else(|| panic!("{table}"))["columns"]
+            .as_array()
+            .unwrap()
+            .clone();
+        raw["attributes"] = columns
+            .iter()
+            .map(|c| {
+                let increments = c["auto_increment"].as_bool().unwrap_or(false);
+                let name = c["name"].as_str().unwrap_or_default();
+                let dated = CONFIRM_DATES
+                    .iter()
+                    .any(|&(f, m, dates)| f == fixture && m == class && dates.contains(&name));
+                let cast = if increments {
+                    serde_json::json!("int")
+                } else if dated {
+                    serde_json::json!("datetime")
+                } else {
+                    serde_json::Value::Null
+                };
+                serde_json::json!({
+                    "name": c["name"],
+                    "type": c["type"],
+                    "increments": increments,
+                    "nullable": c["nullable"],
+                    "default": null,
+                    "unique": increments,
+                    "fillable": true,
+                    "hidden": false,
+                    "appended": null,
+                    "cast": cast,
+                })
+            })
+            .collect();
+    }
+    for &(column, cast) in casts {
+        let attrs = raw["attributes"].as_array_mut().unwrap();
+        let a = attrs
+            .iter_mut()
+            .find(|a| a["name"] == column)
+            .unwrap_or_else(|| panic!("{class}.{column}"));
+        a["cast"] = cast.into();
+    }
+    facts
+}
+
+/// Every generated file, plus the report, from the fixture with `facts` for its php-facts.json.
+fn outputs_with_facts(fixture: &str, facts: &serde_json::Value) -> BTreeMap<String, String> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("php-facts.json");
+    std::fs::write(&path, facts.to_string()).unwrap();
+    let mut opts = options(fixture);
+    opts.php_facts = path;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.clone()))
+        .collect();
+    out.insert(
+        "cognate/report.json".to_owned(),
+        serde_json::to_string_pretty(&generated.report).unwrap() + "\n",
+    );
+    out
+}
+
+/// `storeLoggedAt` -> `store_logged_at`.
+fn snake_name(name: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A handler's generated function, its doc and attribute lines included, from the controller's
+/// handler file (`None`: not there).
+fn handler_fn(out: &BTreeMap<String, String>, controller: &str, method: &str) -> Option<String> {
+    let text = out.get(&format!("src/http/handlers/{}.rs", snake_name(controller)))?;
+    let lines: Vec<&str> = text.lines().collect();
+    let head = format!("pub async fn {}(", snake_name(method));
+    let at = lines.iter().position(|l| l.starts_with(&head))?;
+    let mut start = at;
+    while start > 0 && (lines[start - 1].starts_with("///") || lines[start - 1].starts_with("#[")) {
+        start -= 1;
+    }
+    let end = lines[at..]
+        .iter()
+        .position(|l| *l == "}")
+        .map_or(lines.len(), |e| at + e + 1);
+    Some(lines[start..end].join("\n"))
+}
+
+/// A unit of the report, as JSON text (`None`: not there).
+fn unit_text(out: &BTreeMap<String, String>, id: &str) -> Option<String> {
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == id)
+        .map(|u| u.to_string())
+}
+
+/// What a column's cast reaches in a generated app: the lines of the model's file that name the
+/// column, and each method's handler function and report unit.
+fn cast_reach(
+    out: &BTreeMap<String, String>,
+    class: &str,
+    column: &str,
+    controller: &str,
+    methods: &[&str],
+) -> Vec<(String, Option<String>)> {
+    let model = out
+        .get(&format!("src/models/{}.rs", snake_name(class)))
+        .map(|t| {
+            t.lines()
+                .filter(|l| l.contains(column))
+                .collect::<Vec<_>>()
+                .join("\n")
+        });
+    let mut parts = vec![(
+        format!("src/models/{}.rs {column} lines", snake_name(class)),
+        model,
+    )];
+    for m in methods {
+        parts.push((
+            format!("fn {controller}@{m}"),
+            handler_fn(out, controller, m),
+        ));
+        let id = format!("handler:App\\Http\\Controllers\\{controller}@{m}");
+        parts.push((format!("unit {controller}@{m}"), unit_text(out, &id)));
+    }
+    parts
+}
+
+/// The column's type in the fixture's schema.
+fn column_type(fixture: &str, class: &str, column: &str) -> String {
+    let dir = root().join("tests/fixtures").join(fixture);
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap()
+    };
+    let (facts, schema) = (read("php-facts.json"), read("schema.json"));
+    let fqn = format!("App\\Models\\{class}");
+    let table = facts["laravel"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["class"] == fqn.as_str())
+        .and_then(|m| m["raw"]["table"].as_str())
+        .unwrap_or_default()
+        .to_owned();
+    schema["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == table.as_str())
+        .and_then(|t| t["columns"].as_array())
+        .and_then(|cs| cs.iter().find(|c| c["name"] == column))
+        .and_then(|c| c["type"].as_str())
+        .unwrap_or("?")
+        .to_owned()
+}
+
+/// A cast only the model's own source declares, modelled exactly on its column's type, is generated
+/// as if model:show had confirmed it. Each model of `CONFIRM_PAIRS` is generated from its fixture
+/// as it is and with model:show confirming its casts there; per pair, the model's lines naming the
+/// column and each handler that reads, writes or shows it (function and report unit) are the same
+/// in both, and `Gauge`'s, `Shelf`'s and `Coffer`'s whole model and handler files are too. The
+/// table it prints (pair, cast, column type, identical or what differs) goes in the push request.
+#[test]
+fn an_exact_unconfirmed_cast_generates_what_a_confirmed_one_does() {
+    let mut bad: Vec<String> = Vec::new();
+    let mut table: Vec<String> = Vec::new();
+    let mut done: Vec<(&str, &str)> = Vec::new();
+    for &(fixture, class, _, _, _, _) in CONFIRM_PAIRS {
+        if done.contains(&(fixture, class)) {
+            continue;
+        }
+        done.push((fixture, class));
+        let casts: Vec<(&str, &str)> = CONFIRM_PAIRS
+            .iter()
+            .filter(|p| p.0 == fixture && p.1 == class)
+            .map(|p| (p.2, p.3))
+            .collect();
+        let as_is = outputs(fixture);
+        let confirmed = outputs_with_facts(fixture, &facts_confirming(fixture, class, &casts));
+        for &(_, _, column, cast, controller, methods) in CONFIRM_PAIRS
+            .iter()
+            .filter(|p| p.0 == fixture && p.1 == class)
+        {
+            let a = cast_reach(&as_is, class, column, controller, methods);
+            let b = cast_reach(&confirmed, class, column, controller, methods);
+            let differs: Vec<String> = a
+                .iter()
+                .zip(&b)
+                .filter(|(x, y)| x.1 != y.1 || x.1.is_none())
+                .map(|(x, y)| match (&x.1, &y.1) {
+                    (None, None) => format!("{} (missing)", x.0),
+                    _ => x.0.clone(),
+                })
+                .collect();
+            table.push(format!(
+                "rust | {fixture} {class}.{column} | `{cast}` | `{}` | {}",
+                column_type(fixture, class, column),
+                if differs.is_empty() {
+                    "identical".to_owned()
+                } else {
+                    format!("DIFFERS: {}", differs.join(", "))
+                }
+            ));
+            if !differs.is_empty() {
+                bad.push(format!("{class}.{column} `{cast}`: {}", differs.join(", ")));
+            }
+        }
+        if matches!(class, "Gauge" | "Shelf" | "Coffer") {
+            let snake = snake_name(class);
+            for path in [
+                format!("src/models/{snake}.rs"),
+                format!("src/http/handlers/{snake}_controller.rs"),
+            ] {
+                if as_is.get(&path) != confirmed.get(&path) {
+                    bad.push(format!("{path} differs"));
+                }
+            }
+        }
+    }
+    eprintln!("{}", table.join("\n"));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// errors-app's `Chronlet`: model:show lists `wstamp` without a cast while the model's own
+/// `casts()` declares `datetime`. Which of the two PHP runs can't be told (stale facts make the
+/// source right, a cast set at run time makes model:show right), so the model leaves the column
+/// out: a read, the model's JSON and each write of `wstamp` answer 501 naming both sides.
+/// (controller, method, `exact` or `501`, the words its report gives.)
+const LISTED_WITHOUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "ChronletReadController",
+        "wstamp",
+        "501",
+        &["`chronlets.wstamp`", "without a cast", "`datetime`"],
+    ),
+    (
+        "ChronletReadController",
+        "show",
+        "501",
+        &["`chronlets.wstamp`"],
+    ),
+    (
+        "ChronletController",
+        "saveWstamp",
+        "501",
+        &["wstamp", "without a cast"],
+    ),
+    (
+        "ChronletController",
+        "updateWstamp",
+        "501",
+        &["wstamp", "without a cast"],
+    ),
+    (
+        "ChronletController",
+        "upsertWstamp",
+        "501",
+        &["wstamp", "without a cast"],
+    ),
+];
+
+/// The gap a model unit gives a column model:show lists without the cast its own source declares.
+const LISTED_WITHOUT_CAST: &str = "column model:show lists without the cast its source declares";
+
+/// A column model:show lists without the cast the model's own source declares is left out, with
+/// a gap naming both sides: neither the cast nor its absence is generated (`LISTED_WITHOUT_PATHS`).
+#[test]
+fn a_column_model_show_lists_without_its_source_cast_is_left_out() {
+    let out = outputs("errors-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, LISTED_WITHOUT_PATHS);
+    match model_gaps(&report, "Chronlet") {
+        None => bad.push("Chronlet: no unit".to_owned()),
+        Some(gaps) => {
+            if !gaps.iter().any(|(c, e)| {
+                c == LISTED_WITHOUT_CAST
+                    && e.contains("`chronlets.wstamp`")
+                    && e.contains("`datetime`")
+            }) {
+                bad.push(format!(
+                    "Chronlet: no {LISTED_WITHOUT_CAST:?} naming wstamp in {gaps:?}"
+                ));
+            }
+        }
+    }
+    let chronlet = out.get("src/models/chronlet.rs").map_or("", String::as_str);
+    if chronlet.is_empty() || chronlet.contains("pub wstamp:") {
+        bad.push(format!(
+            "the Chronlet model has a `wstamp` field or isn't generated:\n{chronlet}"
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Models whose cast set isn't provable, so model:show's silence on a column isn't "no cast":
+/// (fixture, model, table, the columns model:show didn't list, the reason the gap names).
+/// tenant-app's `Ledger` uses an app trait named like Eloquent's `SoftDeletes` that merges a cast,
+/// `Bin` extends an app model, not Eloquent's, `Mural` takes a cast from a trait's casts(), `Quill`
+/// uses an app trait that declares an accessor on `handle` (`getHandleAttribute()`) and `Ingot`
+/// extends an app model that declares an accessor and a mutator on `title` (an `Attribute`):
+/// neither model's own class declares one, so only this rule leaves the column out; errors-app's
+/// `Chronset` too (its date-change rows are in `DATE_CHANGE_PATHS`). PHP 8.4's hooked properties
+/// are read default-deny: tenant-app's `Camail` (a hooked `$hidden`) isn't provable either. A model
+/// carrying an attribute the generator doesn't read exactly stays in PHP (`KEPT_MODELS`).
+const NOT_PROVABLE: &[(&str, &str, &str, &[&str], &str)] = &[
+    (
+        "tenant-app",
+        "Ledger",
+        "ledgers",
+        &["id", "title", "closed_at"],
+        "trait `App\\Models\\Concerns\\SoftDeletes`",
+    ),
+    (
+        "tenant-app",
+        "Bin",
+        "bins",
+        &["id", "weight"],
+        "parent `App\\Models\\BaseRecord`",
+    ),
+    (
+        "tenant-app",
+        "Mural",
+        "murals",
+        &["id", "title", "layers", "created_at", "updated_at"],
+        "trait `App\\Models\\Concerns\\HasLayerCasts`",
+    ),
+    (
+        "tenant-app",
+        "Quill",
+        "quills",
+        &["id", "handle"],
+        "trait `App\\Models\\Concerns\\ShoutsHandle`",
+    ),
+    (
+        "tenant-app",
+        "Ingot",
+        "ingots",
+        &["id", "title"],
+        "parent `App\\Models\\TitledRecord`",
+    ),
+    (
+        "tenant-app",
+        "Camail",
+        "camails",
+        &["id", "label", "code"],
+        "hooked property `$hidden`",
+    ),
+    (
+        "errors-app",
+        "Chronset",
+        "chronsets",
+        &[
+            "id",
+            "label",
+            "xstamp",
+            "ystamp",
+            "zstamp",
+            "created_at",
+            "updated_at",
+        ],
+        "trait `App\\Models\\Concerns\\HasChronsetCasts`",
+    ),
+];
+
+/// The gap a model unit gives each column model:show didn't list when the model's cast set isn't
+/// provable.
+const NOT_PROVABLE_CAST: &str = "cast set not provable";
+
+/// tenant-app's handlers of those models: each answers 501 naming the cast set and the trait or
+/// parent that makes it unprovable.
+const NOT_PROVABLE_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "LedgerController",
+        "show",
+        "501",
+        &["cast set not provable", "Concerns\\SoftDeletes"],
+    ),
+    (
+        "LedgerController",
+        "closedAt",
+        "501",
+        &["cast set not provable", "Concerns\\SoftDeletes"],
+    ),
+    (
+        "LedgerController",
+        "storeClosedAt",
+        "501",
+        &["cast set not provable", "Concerns\\SoftDeletes"],
+    ),
+    (
+        "BinController",
+        "show",
+        "501",
+        &["cast set not provable", "BaseRecord"],
+    ),
+    (
+        "BinController",
+        "weight",
+        "501",
+        &["cast set not provable", "BaseRecord"],
+    ),
+    (
+        "BinController",
+        "storeWeight",
+        "501",
+        &["cast set not provable", "BaseRecord"],
+    ),
+    (
+        "MuralController",
+        "layers",
+        "501",
+        &["cast set not provable", "HasLayerCasts"],
+    ),
+    (
+        "MuralController",
+        "show",
+        "501",
+        &["cast set not provable", "HasLayerCasts"],
+    ),
+    (
+        "MuralController",
+        "store",
+        "501",
+        &["cast set not provable", "HasLayerCasts"],
+    ),
+    (
+        "QuillController",
+        "show",
+        "501",
+        &["cast set not provable", "ShoutsHandle"],
+    ),
+    (
+        "QuillController",
+        "handle",
+        "501",
+        &["cast set not provable", "ShoutsHandle"],
+    ),
+    (
+        "QuillController",
+        "storeHandle",
+        "501",
+        &["cast set not provable", "ShoutsHandle"],
+    ),
+    (
+        "IngotController",
+        "show",
+        "501",
+        &["cast set not provable", "TitledRecord"],
+    ),
+    (
+        "IngotController",
+        "title",
+        "501",
+        &["cast set not provable", "TitledRecord"],
+    ),
+    (
+        "IngotController",
+        "storeTitle",
+        "501",
+        &["cast set not provable", "TitledRecord"],
+    ),
+    (
+        "CamailController",
+        "show",
+        "501",
+        &["cast set not provable", "hooked property `$hidden`"],
+    ),
+    (
+        "CamailController",
+        "code",
+        "501",
+        &["cast set not provable", "hooked property `$hidden`"],
+    ),
+];
+
+/// A report unit's gap constructs and evidence and its reasons, as one text (`None`: no unit).
+fn unit_words(report: &serde_json::Value, id: &str) -> Option<String> {
+    let unit = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == id)?;
+    let mut words: Vec<&str> = Vec::new();
+    for g in unit["gaps"].as_array().into_iter().flatten() {
+        words.extend(g["construct"].as_str());
+        words.extend(g["evidence"].as_str());
+    }
+    for r in unit["reasons"].as_array().into_iter().flatten() {
+        words.extend(r.as_str());
+    }
+    Some(words.join("\n"))
+}
+
+/// The path of the generated model file of `class`.
+fn cast_model_file(class: &str) -> String {
+    format!("src/models/{}.rs", snake_name(class))
+}
+
+/// Whether a generated model has a field for `column`.
+fn cast_has_field(model: &str, column: &str) -> bool {
+    model.contains(&format!("pub {column}:")) || model.contains(&format!("pub r#{column}:"))
+}
+
+/// A model whose cast set isn't provable (`NOT_PROVABLE`): it extends a class other than
+/// Eloquent's `Model`, `User` or `Pivot`, uses a trait off the allow-list (by full name), calls
+/// mergeCasts() or computes its casts. Every column model:show didn't list is left out with a gap
+/// naming why, which says its visibility isn't provable either (`VISIBILITY_NOT_PROVABLE`), and
+/// each handler of the model answers 501 (`NOT_PROVABLE_PATHS`).
+#[test]
+fn a_model_whose_cast_set_isn_t_provable_leaves_out_the_columns_model_show_didn_t_list() {
+    let mut bad: Vec<String> = Vec::new();
+    for fixture in ["tenant-app", "errors-app"] {
+        let out = outputs(fixture);
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        if fixture == "tenant-app" {
+            bad.extend(cast_path_rows(&report, NOT_PROVABLE_PATHS));
+        }
+        for &(_, class, table, columns, why) in NOT_PROVABLE.iter().filter(|r| r.0 == fixture) {
+            let id = format!("model:App\\Models\\{class}");
+            let words = unit_words(&report, &id).unwrap_or_default();
+            if !words.contains(NOT_PROVABLE_CAST) || !words.contains(why) {
+                bad.push(format!(
+                    "{class}: no {NOT_PROVABLE_CAST:?} naming {why}: {words}"
+                ));
+            }
+            if !words.contains(VISIBILITY_NOT_PROVABLE) {
+                bad.push(format!("{class}: no {VISIBILITY_NOT_PROVABLE:?}: {words}"));
+            }
+            let model = out.get(&cast_model_file(class)).map_or("", String::as_str);
+            for column in columns {
+                if !words.contains(&format!("`{table}.{column}`")) {
+                    bad.push(format!(
+                        "{class}: no gap naming `{table}.{column}`: {words}"
+                    ));
+                }
+                if cast_has_field(model, column) {
+                    bad.push(format!(
+                        "{class}: the model has a `{column}` field:\n{model}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's `Pennant`: model:show lists `tone` with its enum cast by the enum's full name
+/// (`App\Enums\MeterMode`), while the model's own `casts()` names it through an aliased import
+/// (`Tone::class`). Both name the same class, so the column is no contradiction: the model keeps
+/// it, with no gap, and its JSON is translated.
+#[test]
+fn a_listed_enum_cast_named_through_an_alias_is_kept() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad: Vec<String> = Vec::new();
+    match model_gaps(&report, "Pennant") {
+        None => bad.push("Pennant: no unit".to_owned()),
+        Some(gaps) if !gaps.is_empty() => bad.push(format!("Pennant: gaps {gaps:?}")),
+        Some(_) => {}
+    }
+    let pennant = out.get("src/models/pennant.rs").map_or("", String::as_str);
+    if !pennant.contains("pub tone: MeterMode") {
+        bad.push(format!("the Pennant model has no `tone` field:\n{pennant}"));
+    }
+    let id = "handler:App\\Http\\Controllers\\PennantController@show";
+    let unit = unit_text(&out, id).unwrap_or_default();
+    if !unit.contains("\"status\":\"generated\"") {
+        bad.push(format!("PennantController@show: {unit}"));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's models whose table model:show reported no attributes for, with a literal
+/// `$hidden` (`Veil`: `pin`) or `$visible` (`Mask`: `code` outside it), or with Laravel 13's
+/// `#[Hidden]` (`Gambeson`: `password` and `remember_token`) or `#[Visible]` (`Jupon`: `code`
+/// outside it): (model, the columns PHP's JSON leaves out, the casts model:show would report).
+type VisibilityLiteral = (
+    &'static str,
+    &'static [&'static str],
+    &'static [(&'static str, &'static str)],
+);
+const VISIBILITY_LITERAL: &[VisibilityLiteral] = &[
+    ("Veil", &["pin"], &[]),
+    ("Mask", &["code"], &[]),
+    (
+        "Gambeson",
+        &["password", "remember_token"],
+        &[("password", "hashed")],
+    ),
+    ("Jupon", &["code"], &[]),
+];
+
+/// Their handlers: the JSON and a read of the column PHP's JSON leaves out, each translated.
+const VISIBILITY_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("VeilController", "show", "exact", &[]),
+    ("VeilController", "pin", "exact", &[]),
+    ("MaskController", "show", "exact", &[]),
+    ("MaskController", "code", "exact", &[]),
+    ("GambesonController", "show", "exact", &[]),
+    ("GambesonController", "name", "exact", &[]),
+    ("JuponController", "show", "exact", &[]),
+    ("JuponController", "code", "exact", &[]),
+];
+
+/// Whether a generated model keeps `column` as a field its JSON leaves out.
+fn json_skips(model: &str, column: &str) -> bool {
+    model.contains(&format!("    #[serde(skip)]\n    pub {column}:"))
+}
+
+/// A column model:show didn't list takes its visibility from the model's own literal `$hidden` or
+/// `$visible` when the model's source proves them, as model:show reports it: each model of
+/// `VISIBILITY_LITERAL` is generated as it is and with model:show listing its columns (the one
+/// PHP's JSON leaves out hidden), and its model and handler files are the same in both; the column
+/// is a field the JSON leaves out, and the handlers are translated (`VISIBILITY_PATHS`). A column
+/// model:show lists keeps model:show's flag: `Kelpbed`'s `serial`, in its `$hidden`, stays a field
+/// the JSON leaves out, though the model's own `reveal()` calls `makeVisible()`.
+#[test]
+fn an_unlisted_column_takes_its_visibility_from_the_model_s_literal_hidden_or_visible() {
+    let as_is = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&as_is["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, VISIBILITY_PATHS);
+    for &(class, columns, casts) in VISIBILITY_LITERAL {
+        let mut facts = facts_confirming("tenant-app", class, casts);
+        let fqn = format!("App\\Models\\{class}");
+        let entry = facts["laravel"]["models"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|m| m["class"] == fqn.as_str())
+            .unwrap();
+        let attrs = entry["raw"]["attributes"].as_array_mut().unwrap();
+        for column in columns {
+            let attr = attrs.iter_mut().find(|a| a["name"] == *column).unwrap();
+            attr["hidden"] = true.into();
+        }
+        let listed = outputs_with_facts("tenant-app", &facts);
+        let snake = snake_name(class);
+        for path in [
+            format!("src/models/{snake}.rs"),
+            format!("src/http/handlers/{snake}_controller.rs"),
+        ] {
+            if !as_is.contains_key(&path) || as_is.get(&path) != listed.get(&path) {
+                bad.push(format!("{path} isn't what model:show's listing generates"));
+            }
+        }
+        let model = as_is
+            .get(&cast_model_file(class))
+            .map_or("", String::as_str);
+        for column in columns {
+            if !json_skips(model, column) {
+                bad.push(format!(
+                    "{class}: `{column}` isn't a field its JSON leaves out:\n{model}"
+                ));
+            }
+        }
+    }
+    let kelpbed = as_is
+        .get(&cast_model_file("Kelpbed"))
+        .map_or("", String::as_str);
+    if !json_skips(kelpbed, "serial") {
+        bad.push(format!(
+            "Kelpbed: `serial` isn't a field its JSON leaves out:\n{kelpbed}"
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's `Coif`, which model:show reported no attributes for, appends its `badge`
+/// accessor with Laravel 13's `#[Appends]`, as a literal `$appends` does: (controller, method,
+/// `exact` or `501`, the words its report gives).
+const APPENDS_ATTRIBUTE_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("CoifController", "show", "501", &["`Coif::badge`"]),
+    ("CoifController", "label", "exact", &[]),
+];
+
+/// A model's `#[Appends]` is read as its `$appends` is: the model names the appended attribute,
+/// its JSON answers 501 naming it, and a read of a column is translated (`APPENDS_ATTRIBUTE_PATHS`).
+#[test]
+fn an_appends_attribute_is_read_as_appends_is() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, APPENDS_ATTRIBUTE_PATHS);
+    let words = unit_words(&report, "model:App\\Models\\Coif").unwrap_or_default();
+    if !words.contains("appended attribute") || !words.contains("`badge`") {
+        bad.push(format!("Coif: no appended `badge`: {words}"));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's models that override how their visibility is read or set, one per method of
+/// Eloquent's `HidesAttributes` (`Shroud` `getHidden()`, `Cowl` `getVisible()`, `Hood`
+/// `setHidden()`, `Visor` `setVisible()`, `Cloak` `makeHidden()`, `Beacon` `makeVisible()`, `Drape`
+/// `mergeHidden()`, `Prism` `mergeVisible()`, `Vane` `makeVisibleIf()`, `Mantle` `makeHiddenIf()`),
+/// or how `toArray()` picks the keys it shows, one per helper (`Sash` `getArrayableAttributes()`,
+/// `Tabard` `getArrayableItems()`, `Gorget` `getArrayableAppends()`, `Pennon`
+/// `getArrayableRelations()`), and `Rack`, listed, whose `shrouds` relation loads them:
+/// (controller, method, `exact` or `501`, the words its report gives). Every way PHP serializes
+/// such a model goes through the override, so each answers 501: the model returned, a collection of
+/// it returned or put into an array, its `toArray()`, `toJson()`, `attributesToArray()`,
+/// `json_encode()` and `response()->json()`, a paginator, a `JsonResource` and its collection (the
+/// default `toArray()`), and a listed model's JSON that embeds it through a loaded relation. A read
+/// of a column isn't serialization: it is translated. Of these, `toArray()`, `toJson()`,
+/// `attributesToArray()`, `json_encode()`, a paginator and a `JsonResource` aren't translated on
+/// either target yet, so those answer 501 with their own gap, which the row names: the day one is
+/// translated, its row fails until its gap names the override.
+const OVERRIDE_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("ShroudController", "show", "501", &["getHidden()"]),
+    ("ShroudController", "code", "exact", &[]),
+    ("ShroudController", "listed", "501", &["getHidden()"]),
+    ("ShroudController", "wrapped", "501", &["getHidden()"]),
+    ("ShroudController", "asArray", "501", &["toArray()"]),
+    ("ShroudController", "asJson", "501", &["toJson()"]),
+    ("ShroudController", "attrs", "501", &["attributesToArray()"]),
+    ("ShroudController", "encoded", "501", &["json_encode()"]),
+    ("ShroudController", "responded", "501", &["getHidden()"]),
+    ("ShroudController", "paged", "501", &["paginate()"]),
+    ("ShroudController", "resource", "501", &["new JsonResource"]),
+    (
+        "ShroudController",
+        "resources",
+        "501",
+        &["JsonResource::collection()"],
+    ),
+    ("RackController", "show", "501", &["getHidden()"]),
+    ("CowlController", "show", "501", &["getVisible()"]),
+    ("CowlController", "code", "exact", &[]),
+    ("HoodController", "show", "501", &["setHidden()"]),
+    ("HoodController", "code", "exact", &[]),
+    ("VisorController", "show", "501", &["setVisible()"]),
+    ("CloakController", "show", "501", &["makeHidden()"]),
+    ("BeaconController", "show", "501", &["makeVisible()"]),
+    ("DrapeController", "show", "501", &["mergeHidden()"]),
+    ("PrismController", "show", "501", &["mergeVisible()"]),
+    ("VaneController", "show", "501", &["makeVisibleIf()"]),
+    ("MantleController", "show", "501", &["makeHiddenIf()"]),
+    (
+        "SashController",
+        "show",
+        "501",
+        &["getArrayableAttributes()"],
+    ),
+    ("TabardController", "show", "501", &["getArrayableItems()"]),
+    (
+        "GorgetController",
+        "show",
+        "501",
+        &["getArrayableAppends()"],
+    ),
+    (
+        "PennonController",
+        "show",
+        "501",
+        &["getArrayableRelations()"],
+    ),
+];
+
+/// A model that overrides how its visibility is read or set keeps its columns, whether model:show
+/// listed them or not: what PHP's JSON shows changes nothing when a column is read, so each read
+/// is translated, while every JSON of the model answers 501 (`OVERRIDE_PATHS`).
+#[test]
+fn a_visibility_override_makes_every_json_of_the_model_answer_501_and_keeps_its_reads() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, OVERRIDE_PATHS);
+    for class in [
+        "Shroud", "Cowl", "Hood", "Visor", "Cloak", "Beacon", "Drape", "Prism", "Vane", "Mantle",
+        "Sash", "Tabard", "Gorget", "Pennon",
+    ] {
+        let model = out.get(&cast_model_file(class)).map_or("", String::as_str);
+        for column in ["id", "label", "code"] {
+            if !cast_has_field(model, column) {
+                bad.push(format!(
+                    "{class}: the model has no `{column}` field:\n{model}"
+                ));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's models whose visibility data can't be read from their source: `Wimple`'s `$hidden`
+/// is a class constant, not a literal array, and `Snood`'s constructor writes `$this->hidden`:
+/// (model, table, the columns model:show didn't list, the words the gap gives).
+const VISIBILITY_UNREADABLE: &[(&str, &str, &[&str], &str)] = &[
+    ("Wimple", "wimples", &["id", "label", "code"], "$hidden"),
+    ("Snood", "snoods", &["id", "label", "code"], "__construct"),
+];
+
+/// The gap a model unit gives each column model:show didn't list when the model's visibility
+/// data (`$hidden`, `$visible`) can't be read from its source.
+const VISIBILITY_NOT_PROVABLE: &str = "visibility not provable";
+
+/// Their handlers: each model leaves out its key, so PHP keeps it, and its JSON and a read of
+/// `code` answer 501 naming why.
+const VISIBILITY_UNREADABLE_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "WimpleController",
+        "show",
+        "501",
+        &["Wimple", "visibility not provable"],
+    ),
+    (
+        "WimpleController",
+        "code",
+        "501",
+        &["Wimple", "visibility not provable"],
+    ),
+    (
+        "SnoodController",
+        "show",
+        "501",
+        &["Snood", "visibility not provable"],
+    ),
+    (
+        "SnoodController",
+        "code",
+        "501",
+        &["Snood", "visibility not provable"],
+    ),
+];
+
+/// A model whose visibility data can't be read from its source (`VISIBILITY_UNREADABLE`) leaves
+/// out every column model:show didn't list, with a gap naming why: whether PHP's JSON has the
+/// column isn't known. It leaves out its key too, so PHP keeps it
+/// (`VISIBILITY_UNREADABLE_PATHS`).
+#[test]
+fn unreadable_visibility_data_leaves_out_the_columns_model_show_didn_t_list() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, VISIBILITY_UNREADABLE_PATHS);
+    for &(class, table, columns, why) in VISIBILITY_UNREADABLE {
+        let id = format!("model:App\\Models\\{class}");
+        let words = unit_words(&report, &id).unwrap_or_default();
+        if !words.contains(VISIBILITY_NOT_PROVABLE) || !words.contains(why) {
+            bad.push(format!(
+                "{class}: no {VISIBILITY_NOT_PROVABLE:?} naming {why}: {words}"
+            ));
+        }
+        let model = out.get(&cast_model_file(class)).map_or("", String::as_str);
+        for column in columns {
+            if !words.contains(&format!("`{table}.{column}`")) {
+                bad.push(format!(
+                    "{class}: no gap naming `{table}.{column}`: {words}"
+                ));
+            }
+            if cast_has_field(model, column) {
+                bad.push(format!(
+                    "{class}: the model has a `{column}` field:\n{model}"
+                ));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's `Ferrule`, central and listed by model:show with a cast on each column: one per
+/// family the generator doesn't model exactly on the column's type (`boolean` on `integer`,
+/// `datetime` and `date` on `character varying(255)`, `array`, `AsArrayObject` and
+/// `AsCollection` on `text`, an int-backed enum on `integer`, `json:unicode` on `jsonb`,
+/// `AsStringable` and `AsUri` on `character varying(255)`, `datetime:Y-m-d` and `timestamp` on a
+/// timestamp, `decimal:2` on `numeric(10,4)`, `string` on `integer`, `integer` on `character
+/// varying(255)`), and `decimal:2` on `numeric(8,2)`, which it does: (controller, method, `exact`
+/// or `501`, the words its report gives). The model keeps `price`, but its read answers 501 for
+/// another reason: a handler doesn't read a `decimal:2` field yet (as `Gauge`'s `ballast`).
+const CONFIRMED_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("FerruleController", "show", "501", &["`ferrules.flag`"]),
+    (
+        "FerruleController",
+        "flag",
+        "501",
+        &["`ferrules.flag`", "boolean"],
+    ),
+    (
+        "FerruleController",
+        "seenAt",
+        "501",
+        &["`ferrules.seen_at`", "datetime"],
+    ),
+    (
+        "FerruleController",
+        "dueOn",
+        "501",
+        &["`ferrules.due_on`", "date"],
+    ),
+    (
+        "FerruleController",
+        "tags",
+        "501",
+        &["`ferrules.tags`", "array"],
+    ),
+    (
+        "FerruleController",
+        "bag",
+        "501",
+        &["`ferrules.bag`", "AsArrayObject"],
+    ),
+    (
+        "FerruleController",
+        "crowd",
+        "501",
+        &["`ferrules.crowd`", "AsCollection"],
+    ),
+    (
+        "FerruleController",
+        "level",
+        "501",
+        &["`ferrules.level`", "Enums\\Level"],
+    ),
+    (
+        "FerruleController",
+        "meta",
+        "501",
+        &["`ferrules.meta`", "json:unicode"],
+    ),
+    (
+        "FerruleController",
+        "motto",
+        "501",
+        &["`ferrules.motto`", "AsStringable"],
+    ),
+    (
+        "FerruleController",
+        "site",
+        "501",
+        &["`ferrules.site`", "AsUri"],
+    ),
+    (
+        "FerruleController",
+        "openedAt",
+        "501",
+        &["`ferrules.opened_at`", "datetime:Y-m-d"],
+    ),
+    (
+        "FerruleController",
+        "price",
+        "501",
+        &["read of a model field of an unsupported type"],
+    ),
+    (
+        "FerruleController",
+        "rate",
+        "501",
+        &["`ferrules.rate`", "decimal:2"],
+    ),
+    (
+        "FerruleController",
+        "code",
+        "501",
+        &["`ferrules.code`", "string"],
+    ),
+    (
+        "FerruleController",
+        "serial",
+        "501",
+        &["`ferrules.serial`", "integer"],
+    ),
+    (
+        "FerruleController",
+        "stamp",
+        "501",
+        &["`ferrules.stamp`", "timestamp"],
+    ),
+];
+
+/// Ferrule's column whose confirmed cast the generator models exactly: the model keeps it.
+const FERRULE_EXACT: &str = "price";
+
+/// The note a cast kept as its column type used to give.
+const KEPT_AS_COLUMN_TYPE: &[&str] = &[
+    "kept as its column type",
+    "; kept as text",
+    "stays its column type",
+];
+
+/// A cast model:show confirms is generated only where the generator models it exactly on the
+/// column's type, the same rule as for a cast it didn't confirm: any other is a gap naming the
+/// column and the cast, the model leaves the column out, and its JSON and a read answer 501
+/// (`CONFIRMED_CAST_PATHS`), while the model keeps `price` (`FERRULE_EXACT`). No column is kept
+/// as its column type with a note.
+#[test]
+fn a_confirmed_cast_is_generated_only_where_it_is_modelled_exactly() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, CONFIRMED_CAST_PATHS);
+    let words = unit_words(&report, "model:App\\Models\\Ferrule").unwrap_or_default();
+    let model = out
+        .get(&cast_model_file("Ferrule"))
+        .map_or("", String::as_str);
+    for &(_, method, _, _) in CONFIRMED_CAST_PATHS.iter().filter(|r| r.1 != "show") {
+        let column = snake_name(method);
+        let at = format!("`ferrules.{column}`");
+        let field = cast_has_field(model, &column);
+        let exact = column == FERRULE_EXACT;
+        if exact != field || (!exact && !words.contains(&at)) {
+            bad.push(format!(
+                "Ferrule `{column}` (exact {exact}): field {field}, gaps {words}"
+            ));
+        }
+    }
+    for (path, text) in &out {
+        for note in KEPT_AS_COLUMN_TYPE {
+            if text.contains(note) {
+                bad.push(format!("{path} has {note:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Classes carrying an attribute the generator doesn't read (default-deny, `attributes.rs`), one
+/// per kind of class it translates: (fixture, unit, the words its report gives). Each unit fails
+/// closed the way that kind does for a construct it doesn't translate, its gaps naming the
+/// attribute where it stands: a handler (an attribute anywhere in the controller stops each of its
+/// handlers, so `plain` too), a middleware, a job, a command, a policy, a service, and a handler
+/// dispatching an event whose listener carries one.
+const UNREAD_ATTRIBUTE_UNITS: &[(&str, &str, &[&str])] = &[
+    (
+        "tenant-app",
+        "handler:App\\Http\\Controllers\\GreaveController@show",
+        &["attribute `App\\Attributes\\Audited` on `show()`"],
+    ),
+    (
+        "tenant-app",
+        "handler:App\\Http\\Controllers\\GreaveController@plain",
+        &["attribute `App\\Attributes\\Audited` on `show()`"],
+    ),
+    (
+        "tenant-app",
+        "middleware:App\\Http\\Middleware\\StampAudit",
+        &["attribute `App\\Attributes\\Audited`"],
+    ),
+    (
+        "translate-app",
+        "job:App\\Jobs\\CheckDraftCount",
+        &["attribute `Illuminate\\Queue\\Attributes\\Tries`"],
+    ),
+    (
+        "translate-app",
+        "command:drafts:count",
+        &["attribute `Illuminate\\Console\\Attributes\\Description`"],
+    ),
+    (
+        "translate-app",
+        "policy:App\\Policies\\DraftPolicy",
+        &["attribute `Illuminate\\Container\\Attributes\\Singleton`"],
+    ),
+    (
+        "services-app",
+        "service:App\\Services\\Tally\\Abacus",
+        &["attribute `Illuminate\\Container\\Attributes\\Scoped`"],
+    ),
+    (
+        "events-app",
+        "handler:App\\Http\\Controllers\\RefundController@note",
+        &[
+            "listener `NoteRefund` with an attribute the generator doesn't read",
+            "attribute `Illuminate\\Container\\Attributes\\Singleton`",
+        ],
+    ),
+];
+
+/// An attribute the generator doesn't read stops the class that carries it, naming the attribute
+/// (`UNREAD_ATTRIBUTE_UNITS`).
+#[test]
+fn an_attribute_the_generator_doesn_t_read_stops_the_class_that_carries_it() {
+    let mut reports: BTreeMap<&str, serde_json::Value> = BTreeMap::new();
+    let mut bad = Vec::new();
+    for &(fixture, id, words) in UNREAD_ATTRIBUTE_UNITS {
+        let report = reports.entry(fixture).or_insert_with(|| {
+            serde_json::from_str(&outputs(fixture)["cognate/report.json"]).unwrap()
+        });
+        let Some(unit) = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+        else {
+            bad.push(format!("{fixture} {id}: no unit"));
+            continue;
+        };
+        if unit["status"] == "generated" {
+            bad.push(format!("{fixture} {id}: generated"));
+        }
+        let text = unit_words(report, id).unwrap_or_default();
+        for w in words {
+            if !text.contains(w) {
+                bad.push(format!("{fixture} {id}: no {w:?} in {text}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// tenant-app's `PingController@show` takes an app form request (`PingRequest`) it never calls:
+/// PHP's container runs its `authorize()` and `rules()` when it resolves it, before the handler,
+/// so the handler answers 501 instead of skipping them.
+#[test]
+fn a_parameter_the_container_validates_when_it_resolves_it_answers_501() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let bad = cast_path_rows(
+        &report,
+        &[(
+            "PingController",
+            "show",
+            "501",
+            &[
+                "form request parameter",
+                "`App\\Http\\Requests\\PingRequest $request`",
+                "is a `FormRequest`",
+            ],
+        )],
+    );
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Relations keyed on a column the model leaves out: tenant-app's `Scabbard` and `Tassel` use the
+/// app's trait `Sheathed`, so their cast sets aren't provable and the columns model:show didn't
+/// list are left out, `scabbards.sword_id` and the morph columns of `tassels` among them. Rows:
+/// (model, relation, the column the model's gap names). None is generated, since the model would
+/// name a field it hasn't got (Laravel Rust's `#[belongs_to]` checks it when it compiles), and the
+/// model's gaps name the relation, the column and why it is left out. Every kind of relation the
+/// generator models is here; belongs-to-many keys its rows on a pivot table, which isn't a model,
+/// and on the two models' keys, whose model leaving one out stays in PHP.
+const LEFT_OUT_KEY_RELATIONS: &[(&str, &str, &str)] = &[
+    ("Scabbard", "sword", "scabbards.sword_id"),
+    ("Sword", "scabbard", "scabbards.sword_id"),
+    ("Sword", "scabbards", "scabbards.sword_id"),
+    ("Sword", "tassel", "tassels.tasselable_type"),
+    ("Sword", "tassels", "tassels.tasselable_type"),
+    ("Tassel", "tasselable", "tassels.tasselable_type"),
+];
+
+/// The gap of a relation keyed on a column its model leaves out.
+const LEFT_OUT_KEY: &str = "relation whose key column the model leaves out";
+
+/// Why the models of `LEFT_OUT_KEY_RELATIONS` leave the columns out.
+const LEFT_OUT_KEY_WHY: &str = "trait `App\\Models\\Concerns\\Sheathed`";
+
+/// The handlers of those relations, eager-loading, querying and reading them: each answers 501.
+/// `SwordController@show` shows `Sword` itself, which keeps every column: exact.
+const LEFT_OUT_KEY_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("SwordController", "show", "exact", &[]),
+    ("SwordController", "scabbard", "501", &["first()"]),
+    ("SwordController", "scabbards", "501", &["get()"]),
+    (
+        "SwordController",
+        "withScabbards",
+        "501",
+        &["with() of a nested, constrained or unknown relation"],
+    ),
+    (
+        "SwordController",
+        "scabbardsLoaded",
+        "501",
+        &["with() of a nested, constrained or unknown relation"],
+    ),
+    (
+        "SwordController",
+        "withTassel",
+        "501",
+        &["with() of a nested, constrained or unknown relation"],
+    ),
+    (
+        "SwordController",
+        "withTassels",
+        "501",
+        &["with() of a nested, constrained or unknown relation"],
+    ),
+    (
+        "ScabbardController",
+        "sword",
+        "501",
+        &["with() of a nested, constrained or unknown relation"],
+    ),
+    (
+        "TasselController",
+        "owner",
+        "501",
+        &["with() of a nested, constrained or unknown relation"],
+    ),
+];
+
+/// Models carrying Eloquent's `#[Fillable]` and `#[Guarded]` (`Bracer`) or `#[Unguarded]`
+/// (`Vambrace`), model:show listing no attributes: those attributes set only what mass assignment
+/// reads, so the cast set and the visibility stay provable and every column is kept, with no gap.
+const GUARD_ATTRIBUTE_MODELS: &[(&str, &[&str])] = &[
+    ("Bracer", &["id", "label", "weight"]),
+    ("Vambrace", &["id", "label", "weight"]),
+];
+
+/// Their handlers: exact.
+const GUARD_ATTRIBUTE_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("BracerController", "show", "exact", &[]),
+    ("BracerController", "vambrace", "exact", &[]),
+];
+
+/// A relation keyed on a column its model leaves out isn't generated (`LEFT_OUT_KEY_RELATIONS`),
+/// and the handlers using it answer 501 (`LEFT_OUT_KEY_PATHS`).
+#[test]
+fn a_relation_keyed_on_a_left_out_column_isn_t_generated() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, LEFT_OUT_KEY_PATHS);
+    for &(class, relation, column) in LEFT_OUT_KEY_RELATIONS {
+        let words = unit_words(&report, &format!("model:App\\Models\\{class}")).unwrap_or_default();
+        let at = format!("`{class}::{relation}()`: `{column}` is left out");
+        if !words.contains(LEFT_OUT_KEY)
+            || !words.contains(&at)
+            || !words.contains(LEFT_OUT_KEY_WHY)
+        {
+            bad.push(format!("{class}::{relation}(): no {LEFT_OUT_KEY:?} naming {at} ({LEFT_OUT_KEY_WHY}): {words}"));
+        }
+        let model = out.get(&cast_model_file(class)).map_or("", String::as_str);
+        if model.is_empty() {
+            bad.push(format!("{class}: no model file"));
+        }
+        if model.contains(&format!("pub {relation}:")) {
+            bad.push(format!(
+                "{class}: the model has the relation `{relation}`:\n{model}"
+            ));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Eloquent's `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` keep a model's cast set and
+/// visibility provable (`GUARD_ATTRIBUTE_MODELS`, `GUARD_ATTRIBUTE_PATHS`).
+#[test]
+fn a_mass_assignment_attribute_keeps_the_cast_set_and_the_visibility_provable() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, GUARD_ATTRIBUTE_PATHS);
+    for &(class, columns) in GUARD_ATTRIBUTE_MODELS {
+        match model_gaps(&report, class) {
+            None => bad.push(format!("{class}: no unit")),
+            Some(gaps) if !gaps.is_empty() => bad.push(format!("{class}: gaps {gaps:?}")),
+            Some(_) => {}
+        }
+        let model = out.get(&cast_model_file(class)).map_or("", String::as_str);
+        for &column in columns {
+            if !cast_has_field(model, column) {
+                bad.push(format!("{class}: no `{column}` field:\n{model}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Whether PHP keeps a model, one switch per row so exact support for an attribute flips its row:
+/// (fixture, model, kept in PHP, the words its reasons name). A model PHP keeps has no model file,
+/// and its unit's reasons name why; any other has its model file. Kept: a model leaving out its key
+/// (errors-app's `Chronset`) or its table's `id` column beside another key (`Besagew`, keyed on
+/// `code`), and a model carrying an attribute the generator doesn't read exactly, on its class
+/// (`Surcoat`'s `#[WithoutTimestamps]`, `Brigandine`'s `#[Table]` with more than its table,
+/// `Pauldron`'s `#[Connection]`, `Cuisse`'s `#[UsePolicy]` naming another policy than the naming
+/// convention's, `Aventail`'s attribute of the app's own) or on a method (`Hauberk`'s
+/// `#[Initialize]`, `Poleyn`'s `#[Scope]`). Generated: the attributes the generator reads or that
+/// change nothing it translates (`#[Hidden]`, `#[Visible]`, `#[Appends]`, `#[Fillable]`,
+/// `#[Guarded]`, `#[Unguarded]`, marina-app's `#[ObservedBy]`), and a `#[Table]` naming only the
+/// table model:show reports (`Tasset`).
+const KEPT_MODELS: &[(&str, &str, bool, &str)] = &[
+    (
+        "errors-app",
+        "Chronset",
+        true,
+        "its key `chronsets.id` is left out",
+    ),
+    (
+        "tenant-app",
+        "Besagew",
+        true,
+        "its column `besagews.id` is left out",
+    ),
+    (
+        "tenant-app",
+        "Surcoat",
+        true,
+        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\WithoutTimestamps`",
+    ),
+    (
+        "tenant-app",
+        "Brigandine",
+        true,
+        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Table`",
+    ),
+    (
+        "tenant-app",
+        "Pauldron",
+        true,
+        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Connection`",
+    ),
+    (
+        "tenant-app",
+        "Cuisse",
+        true,
+        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\UsePolicy`",
+    ),
+    (
+        "tenant-app",
+        "Aventail",
+        true,
+        "attribute `App\\Attributes\\Audited`",
+    ),
+    (
+        "tenant-app",
+        "Hauberk",
+        true,
+        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Initialize` on `primeLevel()`",
+    ),
+    (
+        "tenant-app",
+        "Poleyn",
+        true,
+        "attribute `Illuminate\\Database\\Eloquent\\Attributes\\Scope` on `plain()`",
+    ),
+    ("tenant-app", "Gambeson", false, ""),
+    ("tenant-app", "Jupon", false, ""),
+    ("tenant-app", "Coif", false, ""),
+    ("tenant-app", "Bracer", false, ""),
+    ("tenant-app", "Vambrace", false, ""),
+    ("tenant-app", "Tasset", false, ""),
+    ("marina-app", "Warden", false, ""),
+];
+
+/// tenant-app's handlers of the models PHP keeps: each answers 501 naming the reason.
+const KEPT_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "SurcoatController",
+        "show",
+        "501",
+        &["PHP keeps the model", "Attributes\\WithoutTimestamps"],
+    ),
+    (
+        "SurcoatController",
+        "label",
+        "501",
+        &["PHP keeps the model", "Attributes\\WithoutTimestamps"],
+    ),
+    (
+        "BrigandineController",
+        "show",
+        "501",
+        &["PHP keeps the model", "Attributes\\Table"],
+    ),
+    (
+        "BrigandineController",
+        "label",
+        "501",
+        &["PHP keeps the model", "Attributes\\Table"],
+    ),
+    (
+        "HauberkController",
+        "show",
+        "501",
+        &["PHP keeps the model", "Attributes\\Initialize"],
+    ),
+    (
+        "HauberkController",
+        "level",
+        "501",
+        &["PHP keeps the model", "Attributes\\Initialize"],
+    ),
+    (
+        "AventailController",
+        "show",
+        "501",
+        &["PHP keeps the model", "App\\Attributes\\Audited"],
+    ),
+    (
+        "AventailController",
+        "label",
+        "501",
+        &["PHP keeps the model", "App\\Attributes\\Audited"],
+    ),
+    (
+        "CuisseController",
+        "show",
+        "501",
+        &["PHP keeps the model", "Attributes\\UsePolicy"],
+    ),
+    (
+        "BesagewController",
+        "show",
+        "501",
+        &["PHP keeps the model", "besagews.id"],
+    ),
+];
+
+/// The rows of `KEPT_MODELS` that `outputs` of one fixture breaks.
+fn kept_rows(fixture: &str, out: &BTreeMap<String, String>) -> Vec<String> {
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = Vec::new();
+    for &(_, class, kept, words) in KEPT_MODELS.iter().filter(|r| r.0 == fixture) {
+        let id = format!("model:App\\Models\\{class}");
+        let Some(unit) = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+        else {
+            bad.push(format!("{class}: no unit"));
+            continue;
+        };
+        let reasons = unit_words(&report, &id).unwrap_or_default();
+        let file = out.contains_key(&cast_model_file(class));
+        if kept && (unit["status"] != "kept-in-PHP" || !reasons.contains(words) || file) {
+            bad.push(format!(
+                "{class}: not kept in PHP naming {words:?} (status {}, model file {file}): {reasons}",
+                unit["status"]
+            ));
+        }
+        if !kept && (unit["status"] == "kept-in-PHP" || !file) {
+            bad.push(format!(
+                "{class}: kept in PHP (status {}, model file {file}): {reasons}",
+                unit["status"]
+            ));
+        }
+    }
+    bad
+}
+
+/// tenant-app's `Couter` leaves out `created_at` and `updated_at` (its cast set isn't provable, a
+/// trait of the app's own), which Eloquent stamps on its writes: each kind of write answers 501
+/// naming the column (`created_at` where it may insert, else `updated_at`), and so does
+/// `getAttribute()` of a left-out column. Reads of kept columns are exact.
+const STAMP_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("CouterController", "label", "exact", &[]),
+    ("CouterController", "stampLabel", "exact", &[]),
+    (
+        "CouterController",
+        "store",
+        "501",
+        &[STAMP_GAP, "`couters.created_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "keep",
+        "501",
+        &[STAMP_GAP, "`couters.created_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "merge",
+        "501",
+        &[STAMP_GAP, "`couters.created_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "draft",
+        "501",
+        &[STAMP_GAP, "`couters.created_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "rename",
+        "501",
+        &[STAMP_GAP, "`couters.updated_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "save",
+        "501",
+        &[STAMP_GAP, "`couters.updated_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "quietly",
+        "501",
+        &[STAMP_GAP, "`couters.updated_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "raise",
+        "501",
+        &[STAMP_GAP, "`couters.updated_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "bulk",
+        "501",
+        &[STAMP_GAP, "`couters.updated_at` is left out"],
+    ),
+    (
+        "CouterController",
+        "stamp",
+        "501",
+        &[
+            "read of a column the model leaves out",
+            "`couters.created_at`",
+        ],
+    ),
+];
+
+/// The gap of a write Eloquent stamps a left-out timestamp column on.
+const STAMP_GAP: &str = "write of a model whose timestamp column it leaves out";
+
+/// tenant-app's views of `Bevor`s, which leave out `rating` (model:show lists it hidden, with a
+/// `decimal:2` cast on `numeric(10,4)`), so their JSON doesn't need it: the view reading `->rating`
+/// inside a `@foreach` answers 501 naming the column; the one reading only `->label` is exact.
+const VIEW_LEFT_OUT_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "BevorController",
+        "index",
+        "501",
+        &[
+            "view reads a column a model of its data leaves out",
+            "`bevors.rating`",
+        ],
+    ),
+    ("BevorController", "labels", "exact", &[]),
+];
+
+/// tenant-app's writes of `Scabbard`, which leaves out `sword_id`, with keys that aren't literal
+/// (the request's input, validated input): each answers 501; the same writes with literal keys
+/// are exact.
+const DYNAMIC_WRITE_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "ScabbardController",
+        "store",
+        "501",
+        &["create() with a computed array"],
+    ),
+    (
+        "ScabbardController",
+        "validatedStore",
+        "501",
+        &["create() with a computed array"],
+    ),
+    (
+        "ScabbardController",
+        "rename",
+        "501",
+        &["update() with a computed array"],
+    ),
+    ("ScabbardController", "fill", "501", &["->fill()"]),
+    (
+        "ScabbardController",
+        "keep",
+        "501",
+        &["firstOrCreate() with a computed array"],
+    ),
+    (
+        "ScabbardController",
+        "merge",
+        "501",
+        &["updateOrCreate() with computed values"],
+    ),
+    (
+        "ScabbardController",
+        "draft",
+        "501",
+        &["firstOrNew() with a computed array"],
+    ),
+    (
+        "ScabbardController",
+        "bulk",
+        "501",
+        &["update() on a query with a computed array"],
+    ),
+    ("ScabbardController", "storeLabel", "exact", &[]),
+    ("ScabbardController", "relabel", "exact", &[]),
+];
+
+/// diff-app with its schema read without `users.remember_token`.
+const NO_GUARD_WHY: &str = "the app has no session guard: its user model `App\\Models\\User` doesn't derive `Authenticatable`";
+
+/// Whether PHP keeps a model (`KEPT_MODELS`), and the handlers of the models it keeps
+/// (`KEPT_PATHS`).
+#[test]
+fn a_model_with_an_attribute_the_generator_doesn_t_read_or_without_its_key_stays_in_php() {
+    let mut bad = Vec::new();
+    for fixture in ["errors-app", "tenant-app", "marina-app"] {
+        let out = outputs(fixture);
+        bad.extend(kept_rows(fixture, &out));
+        if fixture == "tenant-app" {
+            let report: serde_json::Value =
+                serde_json::from_str(&out["cognate/report.json"]).unwrap();
+            bad.extend(cast_path_rows(&report, KEPT_PATHS));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A write Eloquent stamps a left-out timestamp on, a view reading a left-out column, and a write
+/// whose keys aren't literal answer 501 (`STAMP_PATHS`, `VIEW_LEFT_OUT_PATHS`,
+/// `DYNAMIC_WRITE_PATHS`).
+#[test]
+fn a_left_out_column_fails_closed_where_a_write_a_read_or_a_view_needs_it() {
+    let out = outputs("tenant-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, STAMP_PATHS);
+    bad.extend(cast_path_rows(&report, VIEW_LEFT_OUT_PATHS));
+    bad.extend(cast_path_rows(&report, DYNAMIC_WRITE_PATHS));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// diff-app's outputs with its schema read without `users.remember_token`.
+fn outputs_without_remember_token() -> BTreeMap<String, String> {
+    let fixtures = root().join("tests/fixtures/diff-app");
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(fixtures.join("schema.json")).unwrap())
+            .unwrap();
+    let users = schema["tables"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|t| t["name"] == "users")
+        .unwrap();
+    let columns = users["columns"].as_array_mut().unwrap();
+    let before = columns.len();
+    columns.retain(|c| c["name"] != "remember_token");
+    assert_eq!(columns.len() + 1, before);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("schema.json");
+    std::fs::write(&path, schema.to_string()).unwrap();
+    let mut opts = options("diff-app");
+    opts.schema = SchemaSource::File(path);
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.clone()))
+        .collect();
+    out.insert(
+        "cognate/report.json".to_owned(),
+        serde_json::to_string_pretty(&generated.report).unwrap() + "\n",
+    );
+    out
+}
+
+/// Every route gap of a report, as its text.
+fn route_gap_texts(report: &serde_json::Value) -> Vec<String> {
+    report["routes"]["route_gaps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|g| format!("{} {}", g["route"], g["gap"].as_str().unwrap_or("")))
+        .collect()
+}
+
+/// A user model that leaves out `remember_token` doesn't derive `Authenticatable` (Laravel
+/// Rust's derive requires the field, laravel-rust-http-macros 0.1.5), so the app registers no
+/// session guard and each route that runs `auth` answers 501 naming why; diff-app as it is keeps
+/// both.
+#[test]
+fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guard() {
+    let mut bad = Vec::new();
+    let out = outputs_without_remember_token();
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let words = unit_words(&report, "model:App\\Models\\User").unwrap_or_default();
+    for w in [
+        "doesn't derive `Authenticatable`",
+        "`users.remember_token` is left out",
+    ] {
+        if !words.contains(w) {
+            bad.push(format!("User: no {w:?}: {words}"));
+        }
+    }
+    let user = out.get("src/models/user.rs").map_or("", String::as_str);
+    if user.is_empty() || user.contains("derive(laravel::auth::Authenticatable)") {
+        bad.push(format!("user.rs derives Authenticatable:\n{user}"));
+    }
+    if out
+        .get("src/app.rs")
+        .is_none_or(|a| a.contains("with_auth"))
+    {
+        bad.push("src/app.rs registers a session guard".to_owned());
+    }
+    let gaps = route_gap_texts(&report);
+    if !gaps.iter().any(|g| {
+        g.contains("middleware `auth` is a stub that answers 501") && g.contains(NO_GUARD_WHY)
+    }) {
+        bad.push(format!(
+            "no `auth` route answering 501 for {NO_GUARD_WHY:?}:\n{}",
+            gaps.join("\n")
+        ));
+    }
+    let whole = outputs("diff-app");
+    let report: serde_json::Value = serde_json::from_str(&whole["cognate/report.json"]).unwrap();
+    if !whole
+        .get("src/models/user.rs")
+        .is_some_and(|u| u.contains("derive(laravel::auth::Authenticatable)"))
+    {
+        bad.push("diff-app's user.rs doesn't derive Authenticatable".to_owned());
+    }
+    if route_gap_texts(&report)
+        .iter()
+        .any(|g| g.contains("no session guard"))
+    {
+        bad.push("diff-app has a route without a session guard".to_owned());
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

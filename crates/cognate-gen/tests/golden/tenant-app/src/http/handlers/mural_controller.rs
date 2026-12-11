@@ -15,28 +15,38 @@ use crate::models::*;
 ///
 /// Routes: `POST api/v1/murals`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: Mural::create()).
+/// - Mural::create() at app/Http/Controllers/MuralController.php:22: `App\Models\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\Models\Concerns\HasLayerCasts`), and a Laravel Rust model needs one
+/// - undefined variable at app/Http/Controllers/MuralController.php:24: `$mural`
+/// - undefined variable at app/Http/Controllers/MuralController.php:24: `$mural`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store() -> laravel::Result<Response> {
-    let mural = laravel::model::create!(Mural { title: "made".to_owned(), layers: Some(serde_json::json!({ "grid": (true), "marks": [(1_i64), (2_i64)] })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (mural.id) })).into_response())
+    laravel::abort!(501);
 }
 
 /// PHP: `App\Http\Controllers\MuralController@show` (app/Http/Controllers/MuralController.php:15).
 ///
 /// Routes: `GET|HEAD api/v1/murals/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/MuralController.php:17` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - Mural::findOrFail() at app/Http/Controllers/MuralController.php:17
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\MuralController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Mural::query().filter(Mural::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Mural", cognate_find_ids)) } })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\MuralController@layers` (app/Http/Controllers/MuralController.php:10).
 ///
 /// Routes: `GET|HEAD api/v1/murals/{id}/layers`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/MuralController.php:12` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - Mural::findOrFail() at app/Http/Controllers/MuralController.php:12
+/// - Mural::findOrFail() at app/Http/Controllers/MuralController.php:12
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn layers(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\MuralController::layers(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "layers": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Mural::query().filter(Mural::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Mural", cognate_find_ids)) } }).layers.clone()) })).into_response())
+    return Err(laravel::abort(501));
 }

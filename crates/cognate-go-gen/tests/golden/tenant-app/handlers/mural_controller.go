@@ -14,8 +14,10 @@ import (
 //
 // Routes: `POST api/v1/murals`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Mural::layers: no cast
+// cognate-go: body not translated by Cognate (not translated yet: Mural::create()).
+// - Mural::create() at app/Http/Controllers/MuralController.php:22
+// - undefined variable at app/Http/Controllers/MuralController.php:24
+// - undefined variable at app/Http/Controllers/MuralController.php:24
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func MuralControllerStore(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -25,10 +27,17 @@ func MuralControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/murals/{id}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Mural::layers: no cast
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MuralController.php:17` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func MuralControllerShow(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\MuralController::show(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -36,9 +45,16 @@ func MuralControllerShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/murals/{id}/layers`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a model whose toArray() shows a JSON column whose cast isn't `array` or `json`: App\Models\Mural::layers: no cast
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/MuralController.php:12` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func MuralControllerLayers(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\MuralController::layers(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }

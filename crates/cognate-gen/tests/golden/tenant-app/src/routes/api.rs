@@ -21,21 +21,311 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD api/v1/access-keys/{digest}/ids
     route.get("/v1/access-keys/{digest}/ids", handlers::access_key_controller::by_digest)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/aventails/{id}
+    route.get("/v1/aventails/{id}", handlers::aventail_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/aventails/{id}/label
+    route.get("/v1/aventails/{id}/label", handlers::aventail_controller::label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/beacons/{id}
+    route.get("/v1/beacons/{id}", handlers::beacon_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/besagews/{code}
+    route.get("/v1/besagews/{code}", handlers::besagew_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/bevors/index
+    route.get("/v1/bevors/index", handlers::bevor_controller::index)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/bevors/labels
+    route.get("/v1/bevors/labels", handlers::bevor_controller::labels)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/bins/weight
+    route.post("/v1/bins/weight", handlers::bin_controller::store_weight)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/bins/{id}
+    route.get("/v1/bins/{id}", handlers::bin_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/bins/{id}/weight
+    route.get("/v1/bins/{id}/weight", handlers::bin_controller::weight)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // GET|HEAD api/v1/boards/{tenant}
     route.get("/v1/boards/{tenant}", handlers::note_controller::board)
         .middleware(middleware::stamp_note_titles::stamp_note_titles);
+    // GET|HEAD api/v1/bracers/{id}
+    route.get("/v1/bracers/{id}", handlers::bracer_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/brigandines/{id}
+    route.get("/v1/brigandines/{id}", handlers::brigandine_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/brigandines/{id}/label
+    route.get("/v1/brigandines/{id}/label", handlers::brigandine_controller::label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/cairns/{id}
+    route.get("/v1/cairns/{id}", handlers::cairn_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/camails/{id}
+    route.get("/v1/camails/{id}", handlers::camail_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/camails/{id}/code
+    route.get("/v1/camails/{id}/code", handlers::camail_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/central/notes/{id}/seen
     route.post("/v1/central/notes/{id}/seen", handlers::note_controller::seen_central);
+    // GET|HEAD api/v1/cloaks/{id}
+    route.get("/v1/cloaks/{id}", handlers::cloak_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/coffers/bundle
+    route.post("/v1/coffers/bundle", handlers::coffer_controller::store_bundle)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/coffers/cipher
+    route.post("/v1/coffers/cipher", handlers::coffer_controller::store_cipher)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/coffers/ledger
+    route.post("/v1/coffers/ledger", handlers::coffer_controller::store_ledger)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/coffers/pass
+    route.post("/v1/coffers/pass", handlers::coffer_controller::store_pass)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/coffers/{id}/bundle
+    route.get("/v1/coffers/{id}/bundle", handlers::coffer_controller::bundle)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/coffers/{id}/cipher
+    route.get("/v1/coffers/{id}/cipher", handlers::coffer_controller::cipher)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/coffers/{id}/ledger
+    route.get("/v1/coffers/{id}/ledger", handlers::coffer_controller::ledger)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/coffers/{id}/pass
+    route.get("/v1/coffers/{id}/pass", handlers::coffer_controller::pass)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/coifs/{id}
+    route.get("/v1/coifs/{id}", handlers::coif_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/coifs/{id}/label
+    route.get("/v1/coifs/{id}/label", handlers::coif_controller::label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/bulk
+    route.post("/v1/couters/bulk", handlers::couter_controller::bulk)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/draft
+    route.post("/v1/couters/draft", handlers::couter_controller::draft)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/keep
+    route.post("/v1/couters/keep", handlers::couter_controller::keep)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/couters/label/{id}
+    route.get("/v1/couters/label/{id}", handlers::couter_controller::label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/merge
+    route.post("/v1/couters/merge", handlers::couter_controller::merge)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/quietly/{id}
+    route.post("/v1/couters/quietly/{id}", handlers::couter_controller::quietly)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/raise/{id}
+    route.post("/v1/couters/raise/{id}", handlers::couter_controller::raise)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/rename/{id}
+    route.post("/v1/couters/rename/{id}", handlers::couter_controller::rename)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/save/{id}
+    route.post("/v1/couters/save/{id}", handlers::couter_controller::save)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/couters/stamp/{id}
+    route.get("/v1/couters/stamp/{id}", handlers::couter_controller::stamp)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/couters/stampLabel/{id}
+    route.get("/v1/couters/stampLabel/{id}", handlers::couter_controller::stamp_label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/couters/store
+    route.post("/v1/couters/store", handlers::couter_controller::store)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/cowls/{id}
+    route.get("/v1/cowls/{id}", handlers::cowl_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/cowls/{id}/code
+    route.get("/v1/cowls/{id}/code", handlers::cowl_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/crates/{id}
+    route.get("/v1/crates/{id}", handlers::crate_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/crates/{id}/archived-at
+    route.get("/v1/crates/{id}/archived-at", handlers::crate_controller::archived_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/cuisses/{id}
+    route.get("/v1/cuisses/{id}", handlers::cuisse_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/drapes/{id}
+    route.get("/v1/drapes/{id}", handlers::drape_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // GET|HEAD api/v1/driftlogs
     route.get("/v1/driftlogs", handlers::tide_controller::drift_by_seal);
     // GET|HEAD api/v1/driftlogs/by-serial/{serial}
     route.get("/v1/driftlogs/by-serial/{serial}", handlers::tide_controller::drift_by_serial);
     // GET|HEAD api/v1/driftlogs/{id}
     route.get("/v1/driftlogs/{id}", handlers::tide_controller::drift_show);
+    // GET|HEAD api/v1/ferrules/{id}
+    route.get("/v1/ferrules/{id}", handlers::ferrule_controller::show);
+    // GET|HEAD api/v1/ferrules/{id}/bag
+    route.get("/v1/ferrules/{id}/bag", handlers::ferrule_controller::bag);
+    // GET|HEAD api/v1/ferrules/{id}/code
+    route.get("/v1/ferrules/{id}/code", handlers::ferrule_controller::code);
+    // GET|HEAD api/v1/ferrules/{id}/crowd
+    route.get("/v1/ferrules/{id}/crowd", handlers::ferrule_controller::crowd);
+    // GET|HEAD api/v1/ferrules/{id}/due-on
+    route.get("/v1/ferrules/{id}/due-on", handlers::ferrule_controller::due_on);
+    // GET|HEAD api/v1/ferrules/{id}/flag
+    route.get("/v1/ferrules/{id}/flag", handlers::ferrule_controller::flag);
+    // GET|HEAD api/v1/ferrules/{id}/level
+    route.get("/v1/ferrules/{id}/level", handlers::ferrule_controller::level);
+    // GET|HEAD api/v1/ferrules/{id}/meta
+    route.get("/v1/ferrules/{id}/meta", handlers::ferrule_controller::meta);
+    // GET|HEAD api/v1/ferrules/{id}/motto
+    route.get("/v1/ferrules/{id}/motto", handlers::ferrule_controller::motto);
+    // GET|HEAD api/v1/ferrules/{id}/opened-at
+    route.get("/v1/ferrules/{id}/opened-at", handlers::ferrule_controller::opened_at);
+    // GET|HEAD api/v1/ferrules/{id}/price
+    route.get("/v1/ferrules/{id}/price", handlers::ferrule_controller::price);
+    // GET|HEAD api/v1/ferrules/{id}/rate
+    route.get("/v1/ferrules/{id}/rate", handlers::ferrule_controller::rate);
+    // GET|HEAD api/v1/ferrules/{id}/seen-at
+    route.get("/v1/ferrules/{id}/seen-at", handlers::ferrule_controller::seen_at);
+    // GET|HEAD api/v1/ferrules/{id}/serial
+    route.get("/v1/ferrules/{id}/serial", handlers::ferrule_controller::serial);
+    // GET|HEAD api/v1/ferrules/{id}/site
+    route.get("/v1/ferrules/{id}/site", handlers::ferrule_controller::site);
+    // GET|HEAD api/v1/ferrules/{id}/stamp
+    route.get("/v1/ferrules/{id}/stamp", handlers::ferrule_controller::stamp);
+    // GET|HEAD api/v1/ferrules/{id}/tags
+    route.get("/v1/ferrules/{id}/tags", handlers::ferrule_controller::tags);
+    // GET|HEAD api/v1/gambesons/{id}
+    route.get("/v1/gambesons/{id}", handlers::gambeson_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gambesons/{id}/name
+    route.get("/v1/gambesons/{id}/name", handlers::gambeson_controller::name)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/armed
+    route.post("/v1/gauges/armed", handlers::gauge_controller::store_armed)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/ballast
+    route.post("/v1/gauges/ballast", handlers::gauge_controller::store_ballast)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/caption
+    route.post("/v1/gauges/caption", handlers::gauge_controller::store_caption)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/logged-at
+    route.post("/v1/gauges/logged-at", handlers::gauge_controller::store_logged_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/logged-on
+    route.post("/v1/gauges/logged-on", handlers::gauge_controller::store_logged_on)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/pitch
+    route.post("/v1/gauges/pitch", handlers::gauge_controller::store_pitch)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/gauges/tally
+    route.post("/v1/gauges/tally", handlers::gauge_controller::store_tally)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}
+    route.get("/v1/gauges/{id}", handlers::gauge_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/armed
+    route.get("/v1/gauges/{id}/armed", handlers::gauge_controller::armed)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/ballast
+    route.get("/v1/gauges/{id}/ballast", handlers::gauge_controller::ballast)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/caption
+    route.get("/v1/gauges/{id}/caption", handlers::gauge_controller::caption)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/logged-at
+    route.get("/v1/gauges/{id}/logged-at", handlers::gauge_controller::logged_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/logged-on
+    route.get("/v1/gauges/{id}/logged-on", handlers::gauge_controller::logged_on)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/pitch
+    route.get("/v1/gauges/{id}/pitch", handlers::gauge_controller::pitch)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauges/{id}/tally
+    route.get("/v1/gauges/{id}/tally", handlers::gauge_controller::tally)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/gauntlets/{id}
+    route.get("/v1/gauntlets/{id}", handlers::gauntlet_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key)
+        .middleware(middleware::stamp_audit::stamp_audit);
+    // GET|HEAD api/v1/gorgets/{id}
+    route.get("/v1/gorgets/{id}", handlers::gorget_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/greaves/{id}
+    route.get("/v1/greaves/{id}", handlers::greave_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/greaves/{id}/plain
+    route.get("/v1/greaves/{id}/plain", handlers::greave_controller::plain)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/hauberks/{id}
+    route.get("/v1/hauberks/{id}", handlers::hauberk_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/hauberks/{id}/level
+    route.get("/v1/hauberks/{id}/level", handlers::hauberk_controller::level)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/hoods/{id}
+    route.get("/v1/hoods/{id}", handlers::hood_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/hoods/{id}/code
+    route.get("/v1/hoods/{id}/code", handlers::hood_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/ingots/title
+    route.post("/v1/ingots/title", handlers::ingot_controller::store_title)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/ingots/{id}
+    route.get("/v1/ingots/{id}", handlers::ingot_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/ingots/{id}/title
+    route.get("/v1/ingots/{id}/title", handlers::ingot_controller::title)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/jupons/{id}
+    route.get("/v1/jupons/{id}", handlers::jupon_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/jupons/{id}/code
+    route.get("/v1/jupons/{id}/code", handlers::jupon_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // GET|HEAD api/v1/kelpbeds/by-serial/{serial}
     route.get("/v1/kelpbeds/by-serial/{serial}", handlers::tide_controller::kelp_by_serial);
     // GET|HEAD api/v1/kelpbeds/{id}
     route.get("/v1/kelpbeds/{id}", handlers::tide_controller::kelp_show);
+    // POST api/v1/ledgers/closed-at
+    route.post("/v1/ledgers/closed-at", handlers::ledger_controller::store_closed_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/ledgers/{id}
+    route.get("/v1/ledgers/{id}", handlers::ledger_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/ledgers/{id}/closed-at
+    route.get("/v1/ledgers/{id}/closed-at", handlers::ledger_controller::closed_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/mantles/{id}
+    route.get("/v1/mantles/{id}", handlers::mantle_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/masks/{id}
+    route.get("/v1/masks/{id}", handlers::mask_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/masks/{id}/code
+    route.get("/v1/masks/{id}/code", handlers::mask_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/meters/caption
+    route.post("/v1/meters/caption", handlers::meter_controller::store_caption)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/meters/reading
+    route.post("/v1/meters/reading", handlers::meter_controller::store_reading)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/meters/{id}
+    route.get("/v1/meters/{id}", handlers::meter_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/meters/{id}/caption
+    route.get("/v1/meters/{id}/caption", handlers::meter_controller::caption)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/meters/{id}/reading
+    route.get("/v1/meters/{id}/reading", handlers::meter_controller::reading)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/murals
     route.post("/v1/murals", handlers::mural_controller::store)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
@@ -53,6 +343,33 @@ pub fn routes(route: &mut Router) {
         .middleware(middleware::tenant_from_signed_token::tenant_from_signed_token);
     // POST api/v1/notes/{id}/seen
     route.post("/v1/notes/{id}/seen", handlers::note_controller::seen)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/pennants/{id}
+    route.get("/v1/pennants/{id}", handlers::pennant_controller::show);
+    // GET|HEAD api/v1/pennons/{id}
+    route.get("/v1/pennons/{id}", handlers::pennon_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/pings/{id}
+    route.get("/v1/pings/{id}", handlers::ping_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/plumbs/{id}
+    route.get("/v1/plumbs/{id}", handlers::plumb_controller::show);
+    // GET|HEAD api/v1/plumbs/{id}/depth
+    route.get("/v1/plumbs/{id}/depth", handlers::plumb_controller::depth);
+    // GET|HEAD api/v1/prisms/{id}
+    route.get("/v1/prisms/{id}", handlers::prism_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/quills/handle
+    route.post("/v1/quills/handle", handlers::quill_controller::store_handle)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/quills/{id}
+    route.get("/v1/quills/{id}", handlers::quill_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/quills/{id}/handle
+    route.get("/v1/quills/{id}/handle", handlers::quill_controller::handle)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/racks/{id}
+    route.get("/v1/racks/{id}", handlers::rack_controller::show)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/reefs
     route.post("/v1/reefs", handlers::reef_controller::log);
@@ -92,6 +409,54 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/safes/{id}/read-token", handlers::safe_controller::read_token);
     // GET|HEAD api/v1/safes/{id}/read-vault
     route.get("/v1/safes/{id}/read-vault", handlers::safe_controller::read_vault);
+    // GET|HEAD api/v1/sashes/{id}
+    route.get("/v1/sashes/{id}", handlers::sash_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/bulk
+    route.post("/v1/scabbards/bulk", handlers::scabbard_controller::bulk)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/draft
+    route.post("/v1/scabbards/draft", handlers::scabbard_controller::draft)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/fill/{id}
+    route.post("/v1/scabbards/fill/{id}", handlers::scabbard_controller::fill)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/keep
+    route.post("/v1/scabbards/keep", handlers::scabbard_controller::keep)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/merge
+    route.post("/v1/scabbards/merge", handlers::scabbard_controller::merge)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/relabel/{id}
+    route.post("/v1/scabbards/relabel/{id}", handlers::scabbard_controller::relabel)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/rename/{id}
+    route.post("/v1/scabbards/rename/{id}", handlers::scabbard_controller::rename)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/store
+    route.post("/v1/scabbards/store", handlers::scabbard_controller::store)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/storeLabel
+    route.post("/v1/scabbards/storeLabel", handlers::scabbard_controller::store_label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/scabbards/validatedStore
+    route.post("/v1/scabbards/validatedStore", handlers::scabbard_controller::validated_store)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/scabbards/{id}/sword
+    route.get("/v1/scabbards/{id}/sword", handlers::scabbard_controller::sword)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/shelves/label
+    route.post("/v1/shelves/label", handlers::shelf_controller::store_label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shelves/{id}
+    route.get("/v1/shelves/{id}", handlers::shelf_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shelves/{id}/created-at
+    route.get("/v1/shelves/{id}/created-at", handlers::shelf_controller::created_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shelves/{id}/deleted-at
+    route.get("/v1/shelves/{id}/deleted-at", handlers::shelf_controller::deleted_at)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/shoals
     route.post("/v1/shoals", handlers::shoal_controller::store);
     // POST api/v1/shoals/day
@@ -100,6 +465,42 @@ pub fn routes(route: &mut Router) {
     route.post("/v1/shoals/fine", handlers::shoal_controller::store_fine);
     // GET|HEAD api/v1/shoals/{id}
     route.get("/v1/shoals/{id}", handlers::shoal_controller::show);
+    // GET|HEAD api/v1/shrouds
+    route.get("/v1/shrouds", handlers::shroud_controller::listed)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds-paged
+    route.get("/v1/shrouds-paged", handlers::shroud_controller::paged)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds-resources
+    route.get("/v1/shrouds-resources", handlers::shroud_controller::resources)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds-wrapped
+    route.get("/v1/shrouds-wrapped", handlers::shroud_controller::wrapped)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}
+    route.get("/v1/shrouds/{id}", handlers::shroud_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/array
+    route.get("/v1/shrouds/{id}/array", handlers::shroud_controller::as_array)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/attrs
+    route.get("/v1/shrouds/{id}/attrs", handlers::shroud_controller::attrs)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/code
+    route.get("/v1/shrouds/{id}/code", handlers::shroud_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/encoded
+    route.get("/v1/shrouds/{id}/encoded", handlers::shroud_controller::encoded)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/json
+    route.get("/v1/shrouds/{id}/json", handlers::shroud_controller::as_json)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/resource
+    route.get("/v1/shrouds/{id}/resource", handlers::shroud_controller::resource)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/shrouds/{id}/responded
+    route.get("/v1/shrouds/{id}/responded", handlers::shroud_controller::responded)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/sketches
     route.post("/v1/sketches", handlers::sketch_controller::store)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
@@ -109,10 +510,79 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD api/v1/sketches/{id}/layers
     route.get("/v1/sketches/{id}/layers", handlers::sketch_controller::layers)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/snoods/{id}
+    route.get("/v1/snoods/{id}", handlers::snood_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/snoods/{id}/code
+    route.get("/v1/snoods/{id}/code", handlers::snood_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // POST api/v1/spindles
+    route.post("/v1/spindles", handlers::spindle_controller::store)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/spindles/{id}
+    route.get("/v1/spindles/{id}", handlers::spindle_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/spindles/{spindle}/fiber
+    route.get("/v1/spindles/{spindle}/fiber", handlers::spindle_controller::fiber)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/surcoats/{id}
+    route.get("/v1/surcoats/{id}", handlers::surcoat_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/surcoats/{id}/label
+    route.get("/v1/surcoats/{id}/label", handlers::surcoat_controller::label)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}
+    route.get("/v1/swords/{id}", handlers::sword_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}/scabbard
+    route.get("/v1/swords/{id}/scabbard", handlers::sword_controller::scabbard)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}/scabbards
+    route.get("/v1/swords/{id}/scabbards", handlers::sword_controller::scabbards)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}/scabbards-loaded
+    route.get("/v1/swords/{id}/scabbards-loaded", handlers::sword_controller::scabbards_loaded)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}/with-scabbards
+    route.get("/v1/swords/{id}/with-scabbards", handlers::sword_controller::with_scabbards)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}/with-tassel
+    route.get("/v1/swords/{id}/with-tassel", handlers::sword_controller::with_tassel)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/swords/{id}/with-tassels
+    route.get("/v1/swords/{id}/with-tassels", handlers::sword_controller::with_tassels)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/tabards/{id}
+    route.get("/v1/tabards/{id}", handlers::tabard_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/tassels/{id}/owner
+    route.get("/v1/tassels/{id}/owner", handlers::tassel_controller::owner)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/tidemarks
     route.post("/v1/tidemarks", handlers::tide_controller::mark_create);
     // GET|HEAD api/v1/tidemarks/{id}
     route.get("/v1/tidemarks/{id}", handlers::tide_controller::mark_show);
     // GET|HEAD api/v1/tidemarks/{id}/noted
     route.get("/v1/tidemarks/{id}/noted", handlers::tide_controller::mark_noted);
+    // GET|HEAD api/v1/vambraces/{id}
+    route.get("/v1/vambraces/{id}", handlers::bracer_controller::vambrace)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/vanes/{id}
+    route.get("/v1/vanes/{id}", handlers::vane_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/veils/{id}
+    route.get("/v1/veils/{id}", handlers::veil_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/veils/{id}/pin
+    route.get("/v1/veils/{id}/pin", handlers::veil_controller::pin)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/visors/{id}
+    route.get("/v1/visors/{id}", handlers::visor_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/wimples/{id}
+    route.get("/v1/wimples/{id}", handlers::wimple_controller::show)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/wimples/{id}/code
+    route.get("/v1/wimples/{id}/code", handlers::wimple_controller::code)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
 }

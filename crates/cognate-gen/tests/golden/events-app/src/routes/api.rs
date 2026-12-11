@@ -48,6 +48,8 @@ pub fn routes(route: &mut Router) {
     route.get("/quillons/{id}/motto", handlers::glaze_controller::quillon_motto);
     // GET|HEAD api/rates
     route.get("/rates", handlers::payment_controller::rates);
+    // POST api/refunds/{id}
+    route.post("/refunds/{id}", handlers::refund_controller::note);
     // GET|HEAD api/tessels/{id}
     route.get("/tessels/{id}", handlers::glaze_controller::tessel);
 }

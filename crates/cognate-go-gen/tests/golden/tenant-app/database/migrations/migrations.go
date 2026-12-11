@@ -18,14 +18,66 @@ var All = []db.Migration{
 }
 
 // cognate-go: `tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.aventails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.beacons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.besagews` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.bevors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.bins` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.bracers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.brigandines` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.camails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.cloaks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.coffers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.coifs` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.couters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.cowls` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.crates` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.cuisses` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.drapes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.gambesons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.gauges` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.gorgets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.hauberks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.hoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.ingots` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.jupons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.ledgers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.mantles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.masks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.meters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
 // cognate-go: `tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
 // cognate-go: `tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.pauldrons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.pennons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.poleyns` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.prisms` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.quills` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.racks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.sashes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.scabbards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.shelves` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.shrouds` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
 // cognate-go: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.snoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.spindles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.surcoats` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.swords` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.tabards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.tassels` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.tassets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.vambraces` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.vanes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.veils` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"driftlogs\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"serial\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
+		"create table \"ferrules\" (\"id\" bigserial primary key not null, \"flag\" integer, \"seen_at\" character varying(255), \"due_on\" character varying(255), \"tags\" text, \"bag\" text, \"crowd\" text, \"level\" integer, \"meta\" jsonb, \"motto\" character varying(255), \"site\" character varying(255), \"opened_at\" timestamp(0) without time zone, \"price\" numeric(8,2), \"rate\" numeric(10,4), \"code\" integer, \"serial\" character varying(255), \"stamp\" timestamp(0) without time zone)",
 		"create table \"kelpbeds\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"serial\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
 		"create table \"key_index\" (\"id\" bigserial primary key not null, \"digest\" character varying(64) not null, \"tenant_id\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
+		"create table \"pennants\" (\"id\" bigserial primary key not null, \"tone\" character varying(255) not null)",
+		"create table \"plumbs\" (\"id\" bigserial primary key not null, \"depth\" numeric(8,2))",
 		"create table \"reefs\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"sighted_at\" timestamp(0) with time zone, \"logged_at\" timestamp(0) without time zone, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"safes\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"secret\" text, \"vault\" text, \"bag\" text, \"doc\" jsonb, \"token\" text, \"stash\" text, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
 		"create table \"shoals\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"spotted_at\" timestamp(0) without time zone, \"fine_at\" timestamp(6) without time zone, \"spotted_on\" date, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",

@@ -640,7 +640,7 @@ pub async fn query_update_tags(Params(id_text): Params<String>) -> laravel::Resu
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:368` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - update() on a query of a column whose model write casts the value at app/Http/Controllers/LockerController.php:368
+/// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:368
 /// - undefined variable at app/Http/Controllers/LockerController.php:370
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_vault(Params(id_text): Params<String>) -> laravel::Result<Response> {

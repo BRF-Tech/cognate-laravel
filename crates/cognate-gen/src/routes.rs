@@ -144,6 +144,7 @@ pub type Relations = BTreeMap<String, BTreeMap<String, String>>;
 pub fn analyze(
     facts: &Facts,
     structs: &BTreeMap<String, String>,
+    kept: &BTreeMap<String, String>,
     fields: Fields,
     relations: Relations,
     services: Option<&crate::services::Catalog>,
@@ -166,6 +167,21 @@ pub fn analyze(
         })
         .collect();
     let redirects = redirect_sources(facts);
+    // Laravel Rust's session guard needs a user model that derives `Authenticatable`
+    // (`models::analyze`): without one, `auth`, `guest` and `verified` can't answer as PHP's do,
+    // and each route that runs one answers 501 (`Builder::guardless_stub`).
+    let no_guard: Option<String> = (!models.iter().any(|m| m.authenticatable)).then(|| {
+        let user = crate::models::auth_model(facts);
+        match kept.get(&user) {
+            Some(why) => format!(
+                "the app has no session guard: PHP keeps its user model `{user}` ({why})"
+            ),
+            None if models.iter().any(|m| m.class == user) => format!(
+                "the app has no session guard: its user model `{user}` doesn't derive `Authenticatable` (that needs a non-null hashed `password` and a text `remember_token`, both kept)"
+            ),
+            None => format!("the app has no session guard: its user model `{user}` isn't generated"),
+        }
+    });
     let mut redirect_routes: Vec<ir::RedirectRoute> = Vec::new();
     let mut redirect_names: BTreeSet<String> = BTreeSet::new();
 
@@ -210,7 +226,8 @@ pub fn analyze(
     // The app-level rules: the app's own methods a handler calls, its models, and the request
     // attributes its translated middleware set (every app middleware is translated first, so a
     // handler reached by several routes knows them all).
-    let app = body::AppCtx::new(facts, structs, models, &route_names, services);
+    let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
+    app.kept_models = kept.clone();
     *app.resolve_answers.borrow_mut() = answers
         .iter()
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
@@ -446,7 +463,23 @@ pub fn analyze(
             {
                 continue;
             }
-            match map_middleware(m) {
+            let mapped = map_middleware(m);
+            // A guard middleware without a session guard to run it on: a 501 stub.
+            if let (
+                Some(
+                    MiddlewareRef::Authenticate
+                    | MiddlewareRef::RedirectIfAuthenticated
+                    | MiddlewareRef::RequireVerifiedEmail,
+                ),
+                Some(why),
+            ) = (&mapped, &no_guard)
+            {
+                let module_fn = b.guardless_stub(m, why);
+                stubbed.push((m.clone(), why.clone(), GapClass::NotYet));
+                middleware.push(MiddlewareRef::Stub(module_fn));
+                continue;
+            }
+            match mapped {
                 Some(mapped) => middleware.push(mapped),
                 None => {
                     let (module_fn, reason, class, translated) = b.stub(
@@ -2142,7 +2175,17 @@ fn translate_middleware(
         tenant_routes: true,
         host_params: Vec::new(),
     };
-    let (result, counts, uses) = body::translate_middleware(&ctx, handle);
+    let (mut result, counts, uses) = body::translate_middleware(&ctx, handle);
+    // Default-deny (`attributes::unread_in_chain`): an attribute the generator doesn't read on
+    // the middleware's class stops it, as a gap in its `handle()` does.
+    let unread = crate::attributes::unread_in_chain(facts, class, crate::attributes::ALLOWED);
+    if !unread.is_empty() {
+        let mut gaps = crate::attributes::gaps(&unread, &format!("{file}:{}", php_class.line));
+        if let Err(g) = result {
+            gaps.extend(g);
+        }
+        result = Err(gaps);
+    }
     Some((format!("{file}:{}", handle.line), result, counts, uses))
 }
 
@@ -2450,6 +2493,51 @@ impl Builder {
         self.stub_classes.insert(key.clone(), gap_class);
         self.stubs.insert(key, stub);
         (format!("{function}::{function}"), reason, gap_class, false)
+    }
+
+    /// The 501 stub of the guard middleware `class` (`auth`, `guest`, `verified`) when the app
+    /// has no session guard (`why`): its path, as `stub` gives it.
+    fn guardless_stub(&mut self, class: &str, why: &str) -> String {
+        let key = class.split(':').next().unwrap_or(class).to_owned();
+        if let Some(s) = self.stubs.get(&key) {
+            return middleware_path(s, class);
+        }
+        let function = names::unique(
+            names::ident(&format!("{}_without_guard", names::basename(&key))),
+            &mut self.stub_names,
+        );
+        let stub = ir::MiddlewareStub {
+            module: function.clone(),
+            function: function.clone(),
+            php_class: key.clone(),
+            parameters: class
+                .split_once(':')
+                .map(|(_, p)| vec![p.to_owned()])
+                .unwrap_or_default(),
+            reason: why.to_owned(),
+            body: None,
+            source: None,
+            uses: crate::body::MiddlewareUses::default(),
+            params: Vec::new(),
+        };
+        let mut unit = Unit::new(
+            Kind::Middleware,
+            format!("middleware:{key}"),
+            Status::Partial,
+        )
+        .file(format!("src/http/middleware/{function}.rs"))
+        .reason("stub: answers 501 until written");
+        unit.gaps.push(Gap {
+            class: GapClass::NotYet,
+            construct: format!("middleware {}", names::basename(&key)),
+            location: None,
+            evidence: why.to_owned(),
+            bridge: None,
+        });
+        self.units.push(unit);
+        self.stub_classes.insert(key.clone(), GapClass::NotYet);
+        self.stubs.insert(key, stub);
+        format!("{function}::{function}")
     }
 
     fn module_for(&mut self, class: &str) -> String {

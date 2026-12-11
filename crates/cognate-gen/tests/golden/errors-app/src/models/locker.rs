@@ -19,8 +19,6 @@ use super::*;
 /// `items` has PHP's `encrypted:collection` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
 ///
 /// `shape` has PHP's `encrypted:object` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
-///
-/// `bag` has the custom cast `Illuminate\Database\Eloquent\Casts\AsEncryptedCollection`; kept as its column type
 #[model(table = "lockers", morph = "App\\Models\\Locker")]
 pub struct Locker {
     pub id: i64,
@@ -36,7 +34,7 @@ pub struct Locker {
     #[serde(skip)]
     pub shape: Option<String>,
     #[serde(skip)]
-    pub vault: Option<serde_json::Value>,
+    pub vault: Option<String>,
     #[serde(skip)]
     pub bag: Option<String>,
     #[serde(skip)]

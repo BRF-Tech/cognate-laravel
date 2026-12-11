@@ -143,6 +143,10 @@ impl php_rt::Api for Api {
                 let r = crate::services::services_random::TwisterStream::new(a0, a1)?;
                 Ok(php_rt::Value::object(r))
             }
+            "App\\Services\\Tally\\Abacus" => {
+                let r = crate::services::services_tally::Abacus::new()?;
+                Ok(php_rt::Value::object(r))
+            }
             "App\\Services\\Tally\\Gate" => {
                 let r = crate::services::services_tally::Gate::new()?;
                 Ok(php_rt::Value::object(r))
@@ -368,6 +372,12 @@ impl php_rt::Api for Api {
             ("App\\Services\\Random\\TwisterStream", "taken") => {
                 let this = php_rt::expect_obj::<crate::services::services_random::TwisterStream>(object)?;
                 let r = this.taken()?;
+                Ok(php_rt::Value::from(r))
+            }
+            ("App\\Services\\Tally\\Abacus", "twice") => {
+                let this = php_rt::expect_obj::<crate::services::services_tally::Abacus>(object)?;
+                let a0 = php_rt::expect_int(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.twice(a0)?;
                 Ok(php_rt::Value::from(r))
             }
             ("App\\Services\\Tally\\Gate", "below") => {

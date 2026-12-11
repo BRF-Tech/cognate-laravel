@@ -8,7 +8,6 @@ package handlers
 import (
 	"app/models"
 	"app/php"
-	"go.laravel.com/db"
 	"go.laravel.com/web"
 )
 
@@ -37,20 +36,11 @@ func StampsetControllerFormatRead(r *web.Request, params []string) *web.Response
 //
 // Routes: `GET logicsets/{logicset}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:53` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:51
+// - property read on a non-model at app/Http/Controllers/StampsetController.php:53
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerLogicRead(r *web.Request, params []string) *web.Response {
-	logicset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Logicset", params[0]))
-	}
-	_ = logicset_key
-	cognate_go1, err := php.Bind[models.Logicset](r, logicset_key, "App\\Models\\Logicset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	logicset := cognate_go1
-	_ = logicset
 	return php.NotTranslated()
 }
 
@@ -58,20 +48,11 @@ func StampsetControllerLogicRead(r *web.Request, params []string) *web.Response 
 //
 // Routes: `GET mergesets/{mergeset}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:48` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:46
+// - property read on a non-model at app/Http/Controllers/StampsetController.php:48
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerMergeRead(r *web.Request, params []string) *web.Response {
-	mergeset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Mergeset", params[0]))
-	}
-	_ = mergeset_key
-	cognate_go1, err := php.Bind[models.Mergeset](r, mergeset_key, "App\\Models\\Mergeset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	mergeset := cognate_go1
-	_ = mergeset
 	return php.NotTranslated()
 }
 
@@ -79,25 +60,19 @@ func StampsetControllerMergeRead(r *web.Request, params []string) *web.Response 
 //
 // Routes: `POST stampsets/a`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: Stampset::create()).
+// - Stampset::create() at app/Http/Controllers/StampsetController.php:24
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerAWrite(r *web.Request, params []string) *web.Response {
-	cognate_go1 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4, err := php.Create[models.Stampset](r, "stampsets", db.Values{"astamp": cognate_go1, "created_at": cognate_go2, "updated_at": cognate_go3}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go4
-	return php.JSONResponse(php.Object{{Key: "made", Value: true}}, 200)
+	return php.NotTranslated()
 }
 
 // StampsetControllerBWrite is PHP's `App\Http\Controllers\StampsetController@bWrite` (app/Http/Controllers/StampsetController.php:29).
 //
 // Routes: `POST stampsets/b`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
-// - write of a time column whose cast status is unknown at app/Http/Controllers/StampsetController.php:31
+// cognate-go: body not translated by Cognate (not translated yet: Stampset::create()).
+// - Stampset::create() at app/Http/Controllers/StampsetController.php:31
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerBWrite(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -107,39 +82,22 @@ func StampsetControllerBWrite(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET stampsets/{stampset}/a`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:17
+// - property read on a non-model at app/Http/Controllers/StampsetController.php:19
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerARead(r *web.Request, params []string) *web.Response {
-	stampset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Stampset", params[0]))
-	}
-	_ = stampset_key
-	cognate_go1, err := php.Bind[models.Stampset](r, stampset_key, "App\\Models\\Stampset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	stampset := cognate_go1
-	_ = stampset
-	return php.JSONResponse(php.Object{{Key: "at", Value: stampset.Astamp}}, 200)
+	return php.NotTranslated()
 }
 
 // StampsetControllerTraitRead is PHP's `App\Http\Controllers\StampsetController@traitRead` (app/Http/Controllers/StampsetController.php:41).
 //
 // Routes: `GET traitsets/{traitset}`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/StampsetController.php:43` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:41
+// - property read on a non-model at app/Http/Controllers/StampsetController.php:43
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func StampsetControllerTraitRead(r *web.Request, params []string) *web.Response {
-	traitset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Traitset", params[0]))
-	}
-	_ = traitset_key
-	cognate_go1, err := php.Bind[models.Traitset](r, traitset_key, "App\\Models\\Traitset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	traitset := cognate_go1
-	_ = traitset
 	return php.NotTranslated()
 }

@@ -3,6 +3,8 @@
 
 //! Policies, from the PHP app.
 
+mod draft_policy;
 mod post_policy;
 
+pub use draft_policy::DraftPolicy;
 pub use post_policy::PostPolicy;

@@ -1385,6 +1385,9 @@ impl T<'_, '_> {
 
     fn save(&mut self, line: u32, var: &str, model: &str) -> Option<Vec<S>> {
         let m = self.ctx.app?.models.get(model)?.clone();
+        if self.stamp_left_out_gap(line, &m, false) {
+            return None;
+        }
         // Eloquent's `save()`: `saving`; when an attribute changed, `updating`, the update,
         // `updated`; then `saved`.
         let calls = self.write_observers(line, &m.class, WriteKind::Fill)?;
@@ -1948,6 +1951,19 @@ impl T<'_, '_> {
             return Ok((Vec::new(), Vec::new()));
         };
         let regs = observers(app.facts, class)?;
+        // Default-deny (`attributes::unread_in_chain`): the container builds each observer, and an
+        // attribute the generator doesn't read may change what it does.
+        for o in &regs {
+            let unread =
+                crate::attributes::unread_in_chain(app.facts, o, crate::attributes::ALLOWED);
+            if !unread.is_empty() {
+                return Err(format!(
+                    "observer `{}`: {}",
+                    names::basename(o),
+                    crate::attributes::evidence(&unread.join(", "))
+                ));
+            }
+        }
         if let Some(hook) = boot_hooks(app.facts, class)
             .into_iter()
             .find(|h| h.applies(kind))

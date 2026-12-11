@@ -15,20 +15,26 @@ use crate::models::*;
 ///
 /// Routes: `GET|HEAD api/badges/{code}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:22` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - JSON of a model with a column the model leaves out at app/Http/Controllers/LockerController.php:22
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
     let badge = match Badge::query().filter(Badge::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Badge", Vec::new())) };
-    Ok(Json(serde_json::json!({ "badge": (badge.clone()) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@perks` (app/Http/Controllers/LockerController.php:11).
 ///
 /// Routes: `GET|HEAD api/badges/{code}/perks`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LockerController.php:15` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - read of a column the model leaves out at app/Http/Controllers/LockerController.php:15
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn perks(Params(code): Params<String>) -> laravel::Result<Response> {
     let badge = match Badge::query().filter(Badge::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Badge", Vec::new())) };
-    Ok(Json(serde_json::json!({ "code": (badge.code.clone()), "perks": (badge.perks.clone()) })).into_response())
+    return Err(laravel::abort(501));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@store` (app/Http/Controllers/LockerController.php:25).

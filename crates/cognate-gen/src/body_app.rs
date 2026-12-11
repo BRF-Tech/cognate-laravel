@@ -35,6 +35,9 @@ pub struct AppCtx<'a> {
     pub structs: &'a BTreeMap<String, String>,
     /// Rust struct -> the generated model.
     pub models: BTreeMap<String, ir::Model>,
+    /// PHP model class -> why PHP keeps it (`models::Output::kept`): a gap on code that uses it
+    /// names the reason.
+    pub kept_models: BTreeMap<String, String>,
     pub route_names: &'a BTreeMap<String, String>,
     pub lang: Option<&'a ir::Lang>,
     pub services: Option<&'a crate::services::Catalog>,
@@ -150,6 +153,7 @@ impl<'a> AppCtx<'a> {
             facts,
             structs,
             models: models.iter().map(|m| (m.name.clone(), m.clone())).collect(),
+            kept_models: BTreeMap::new(),
             route_names,
             lang: Some(&facts.lang().lang),
             services,
@@ -3001,6 +3005,15 @@ impl T<'_, '_> {
                         );
                         return Some(None);
                     }
+                    // A column the model leaves out: nothing holds its value (as `$m->col`).
+                    if let Some((column, why)) = model.left_out.iter().find(|(c, _)| c == attr) {
+                        self.app_gap(
+                            line,
+                            "read of a column the model leaves out",
+                            format!("`{}.{column}` ({why})", model.table),
+                        );
+                        return Some(None);
+                    }
                     return Some(Some((
                         E::App(Box::new(AppE::Php {
                             op: "null_json",
@@ -4033,21 +4046,12 @@ pub(super) fn column_of_name(m: &ir::Model, field: &str) -> String {
         .map_or_else(|| field.to_owned(), |f| column_of(f).to_owned())
 }
 
-/// The evidence of a write to a column `m` doesn't map: the column, and on a model model:show
-/// reported no attributes for, that the column's type is unknown too (the schema gives it no
-/// type the generator maps, so the model leaves it out), so no cast the model's source declares
-/// for it is trusted. A column of the table the model leaves out names why.
+/// The evidence of a write to a column `m` doesn't map: the column, and for a column of the table
+/// the model leaves out, why (its type, or its cast: `models::column_cast`).
 pub(super) fn unmapped_column(m: &ir::Model, column: &str) -> String {
-    if m.attributes_shown {
-        match m.left_out.iter().find(|(c, _)| c == column) {
-            Some((_, why)) => format!("`{}::{column}`: the model leaves it out ({why})", m.name),
-            None => format!("`{}::{column}`", m.name),
-        }
-    } else {
-        format!(
-            "`{}::{column}`: model:show reported no attributes for the model and the column's type is unknown (the schema gives it none the generator maps), so no cast the model's source declares for it is trusted",
-            m.name
-        )
+    match m.left_out.iter().find(|(c, _)| c == column) {
+        Some((_, why)) => format!("`{}::{column}`: the model leaves it out ({why})", m.name),
+        None => format!("`{}::{column}`", m.name),
     }
 }
 
@@ -4588,6 +4592,15 @@ impl T<'_, '_> {
                 format!("`{owner}`"),
             ));
         }
+        // Default-deny (`attributes::unread_in_chain`): the class (the app parent declaring the
+        // method included) carries an attribute the generator doesn't read.
+        for why in crate::attributes::unread_in_chain(app.facts, class, crate::attributes::ALLOWED)
+        {
+            gaps.push(gap(
+                crate::attributes::CONSTRUCT,
+                crate::attributes::evidence(&why),
+            ));
+        }
         // The signature.
         let mut params = Vec::new();
         let mut request = None;
@@ -4947,11 +4960,14 @@ impl T<'_, '_> {
         }
         let (_, parsed) = app.facts.class(fqn)?;
         let c = parsed.class(fqn)?;
+        // A class carrying an attribute the generator doesn't read (`attributes::unread`)
+        // isn't a record: its uses are what any other class's are.
         if c.kind != php::ClassKind::Class
             || c.extends.is_some()
             || !c.traits.is_empty()
             || !c.properties.is_empty()
             || c.modifiers.iter().any(|m| m == "abstract")
+            || !crate::attributes::unread(c, crate::attributes::ALLOWED).is_empty()
         {
             return None;
         }
@@ -5393,6 +5409,9 @@ impl T<'_, '_> {
         let m = m.clone();
         let var_owned = var.to_owned();
         let var = &var_owned;
+        if self.stamp_left_out_gap(line, &m, false) {
+            return Some(None);
+        }
         // `update([...])` is Eloquent's `fill()->save()` (`saving`; when a value changed,
         // `updating`, the update, `updated`; `saved`); `increment()` runs `updating`, the update,
         // `updated`.
@@ -6714,36 +6733,21 @@ impl T<'_, '_> {
         crate::models::declared_cast(&parsed, class, column, false)
     }
 
-    /// The security cast of `model`'s `column` (php-facts' cast, else the one the model's source
-    /// declares, a `Foo::class` value included), how a report names it, and whether model:show
-    /// confirmed it.
+    /// The security cast of `model`'s `column` (`Field::cast`: model:show's, or the model's
+    /// provable cast set's for a column model:show didn't list) and how a report names it.
     pub(super) fn secure_cast_of(
         &self,
         model: &ir::Model,
         column: &str,
     ) -> Option<(crate::models::SecureCast, String)> {
         let f = model.fields.iter().find(|f| column_of(f) == column)?;
-        let (cast, confirmed) = match &f.cast {
-            Some(c) => (c.clone(), true),
-            None => {
-                let app = self.app()?;
-                let (_, parsed) = app.facts.class(&model.class)?;
-                (
-                    crate::models::declared_cast(&parsed, &model.class, column, true)?,
-                    false,
-                )
-            }
-        };
-        let mut kind = crate::models::secure_cast(&cast)?;
+        let cast = f.cast.as_deref()?;
+        let mut kind = crate::models::secure_cast(cast)?;
         // `encrypted` on a column the model doesn't keep as text (`json`/`jsonb`): not modelled.
         if kind == crate::models::SecureCast::Encrypted && f.ty != FieldType::Text {
             kind = crate::models::SecureCast::NotModelled;
         }
-        let mut label = format!("cast {}", crate::models::cast_label(&cast));
-        if !confirmed {
-            label.push_str(", cast not confirmed by model:show");
-        }
-        Some((kind, label))
+        Some((kind, format!("cast {}", crate::models::cast_label(cast))))
     }
 
     /// The `$hidden` columns of the model struct `name` a query may filter or order by, as
@@ -6785,7 +6789,9 @@ impl T<'_, '_> {
 
     /// The columns of model `name` whose value PHP serializes through a cast the model doesn't
     /// hold (`encrypted`, a cast not modelled yet) or doesn't serialize (`hashed`: laravel-rust
-    /// never serializes a password hash), `$hidden` ones aside, as a report names them.
+    /// never serializes a password hash), `$hidden` ones aside, as a report names them. A
+    /// column model:show lists is hidden as it reports; one it didn't list, as the model's
+    /// source visibility proves it (`models::visibility_set`, which the field was built from).
     pub(super) fn secure_serialized(&self, name: &str) -> Vec<String> {
         let Some(app) = self.app() else {
             return Vec::new();
@@ -6794,13 +6800,22 @@ impl T<'_, '_> {
             return Vec::new();
         };
         let php = app.facts.models.iter().find(|p| p.class == m.class);
+        let shown = app
+            .facts
+            .class(&m.class)
+            .and_then(|(_, file)| crate::models::visibility_set(&file, &m.class).ok());
         m.fields
             .iter()
             .filter_map(|f| {
                 let column = column_of(f);
                 let (kind, label) = self.secure_cast_of(&m, column)?;
                 let _ = kind;
-                if php.is_some_and(|p| p.attributes.iter().any(|a| a.name == column && a.hidden)) {
+                let listed = php.and_then(|p| p.attributes.iter().find(|a| a.name == column));
+                let hidden = match listed {
+                    Some(a) => a.hidden,
+                    None => shown.as_ref().is_some_and(|s| s.hides(column)),
+                };
+                if hidden {
                     return None;
                 }
                 Some(format!("`{}::{column}` ({label})", m.name))
@@ -6944,7 +6959,9 @@ impl T<'_, '_> {
     /// What PHP's JSON of model `name` shows beyond the values its columns hold, which the
     /// generated model can't give, as (gap construct, evidence): the attributes it appends
     /// (`$appends`, [`crate::models::appended`]), a serialization method its own source
-    /// declares (`serializeDate()`, `toArray()`, ...), and a call in its own source that
+    /// declares (`serializeDate()`, `toArray()`, ...), an override of one of Eloquent's
+    /// visibility methods (`setHidden()`, `makeVisibleIf()`, ...:
+    /// [`crate::models::VISIBILITY_METHODS`]), and a call in its own source that
     /// changes what it shows (`makeHidden()`, `append()`, ... on any object: a hook such as
     /// `booted()` runs it on the models a query gives). Its own source is the app's classes in
     /// [`crate::models::source_chain`]; a class outside the app's source isn't read.
@@ -6981,6 +6998,18 @@ impl T<'_, '_> {
                         JSON_OWN_SERIALIZER,
                         format!(
                             "`{}::{own}()` ({rel}:{}): PHP's JSON of the model goes through it",
+                            names::basename(&class),
+                            method.line
+                        ),
+                    ));
+                } else if let Some(own) = crate::models::VISIBILITY_METHODS
+                    .iter()
+                    .find(|s| method.name.eq_ignore_ascii_case(s))
+                {
+                    out.push((
+                        JSON_CHANGED,
+                        format!(
+                            "`{}::{own}()` ({rel}:{}): it overrides Eloquent's, so which columns PHP's JSON of the model shows isn't provable",
                             names::basename(&class),
                             method.line
                         ),
@@ -7167,10 +7196,14 @@ impl T<'_, '_> {
                     // name the subclass).
                     let class = self.own_model_class(class).unwrap_or_else(|| class.clone());
                     let Some(model) = self.ctx.structs.get(&class).cloned() else {
+                        let why = self.app().and_then(|a| a.kept_models.get(&class).cloned());
                         self.app_gap(
                             line,
                             "query on a class that isn't a generated model",
-                            format!("`{class}`"),
+                            match why {
+                                Some(why) => format!("`{class}`: PHP keeps the model: {why}"),
+                                None => format!("`{class}`"),
+                            },
                         );
                         return None;
                     };
@@ -7953,6 +7986,9 @@ impl T<'_, '_> {
             }
             ("create", 1) if last => {
                 self.observed_create(line, &m.class, false)?;
+                if self.stamp_left_out_gap(line, m, true) {
+                    return None;
+                }
                 let Some(Expr::Array(items)) = pos(0) else {
                     self.app_gap(line, "create() with a computed array", String::new());
                     return None;

@@ -548,9 +548,26 @@ pub struct Model {
     /// The columns the model leaves out, which its JSON can't show: (column, why), in the
     /// table's order, then those php-facts reports and the schema hasn't got.
     pub left_out: Vec<(String, String)>,
-    /// model:show reported attributes for the model. It reports none for a table it can't read
-    /// (a tenant's), and then no field has a `cast`; guards may read `Field::source_cast` instead.
-    pub attributes_shown: bool,
+}
+
+impl Model {
+    /// The timestamp column a write of the model stamps in PHP that the model leaves out, with
+    /// why: `updated_at` on every write, `created_at` too on an insert (Eloquent's
+    /// `HasTimestamps::updateTimestamps()`). The generated write can't set it, so the row would
+    /// keep what PHP replaces.
+    pub fn stamp_left_out(&self, insert: bool) -> Option<(&str, &str)> {
+        let columns: &[&str] = if insert {
+            &["created_at", "updated_at"]
+        } else {
+            &["updated_at"]
+        };
+        columns.iter().find_map(|c| {
+            self.left_out
+                .iter()
+                .find(|(x, _)| x == c)
+                .map(|(x, why)| (x.as_str(), why.as_str()))
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -568,12 +585,11 @@ pub struct Field {
     /// Left out of JSON (PHP `$hidden`, or a type that must never be serialized).
     pub hidden: bool,
     pub doc: Option<String>,
-    /// PHP's cast of the column as php-facts gives it, unnormalized (`array`, `json`,
-    /// `encrypted:array`, a cast class's name, ...); `None` for a column without one.
+    /// PHP's cast of the column, unnormalized (`array`, `json`, `encrypted:array`, a cast
+    /// class's name, ...); `None` for a column without one. php-facts' (model:show's) for a
+    /// column it lists; for one it didn't list, the one the model's provable cast set gives it
+    /// (`models::cast_set`), which the field models exactly, as if model:show had confirmed it.
     pub cast: Option<String>,
-    /// The cast literal from the class's own `casts()`/`$casts` when model:show didn't give
-    /// one; consulted only by guards.
-    pub source_cast: Option<String>,
     /// A time column (`Timestamp`, `DateTime`) PHP doesn't hold as a date the generated model
     /// can hold: no date cast, so the attribute is the text given or stored, or a cast status
     /// the generator can't establish. `None` for every other field, a time column with a

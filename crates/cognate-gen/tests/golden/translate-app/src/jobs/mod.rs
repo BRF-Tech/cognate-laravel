@@ -3,6 +3,8 @@
 
 //! Queued jobs, from the PHP app.
 
+mod check_draft_count;
 mod check_post_count;
 
+pub use check_draft_count::CheckDraftCount;
 pub use check_post_count::CheckPostCount;

@@ -23,9 +23,9 @@
   "summary": {
     "units": 59,
     "by_status": {
-      "generated": 51,
+      "generated": 46,
       "needs_decision": 1,
-      "partial": 7
+      "partial": 12
     },
     "by_kind": {
       "config": {
@@ -41,8 +41,8 @@
         "generated": 11
       },
       "handler": {
-        "generated": 14,
-        "partial": 2
+        "generated": 12,
+        "partial": 4
       },
       "input": {
         "needs_decision": 1
@@ -51,11 +51,12 @@
         "generated": 1
       },
       "model": {
-        "generated": 7
+        "generated": 6,
+        "partial": 1
       },
       "route": {
-        "generated": 14,
-        "partial": 2
+        "generated": 12,
+        "partial": 4
       },
       "service": {
         "generated": 3,
@@ -66,28 +67,36 @@
   "routes": {
     "total": 16,
     "registered": 16,
-    "complete": 14,
+    "complete": 12,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1
+      "guard prefix": 3
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 36,
-    "methods_translated": 33,
+    "methods_translated": 31,
     "expressions_total": 850,
-    "expressions_translated": 786
+    "expressions_translated": 772
   },
   "units": [
     {
       "kind": "model",
       "id": "model:App\\Models\\Badge",
-      "status": "generated",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "cast not modelled on the column's type",
+          "location": "app/Models/Badge.php",
+          "evidence": "`badges.perks`: its cast `object` isn't modelled exactly on a `text` column; the field is left out"
+        }
+      ],
       "file": "src/models/badge.rs",
       "source": "app/Models/Badge.php",
       "details": {
-        "fields": 5,
+        "fields": 4,
         "relations": 0
       }
     },
@@ -179,11 +188,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/badges/{code}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LockerController.php:18",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/badges/{code}",
         "php": "App\\Http\\Controllers\\LockerController@badge"
       }
@@ -191,11 +203,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/badges/{code}/perks",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LockerController.php:11",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/badges/{code}/perks",
         "php": "App\\Http\\Controllers\\LockerController@perks"
       }
@@ -467,23 +482,49 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@badge",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:22 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a column the model leaves out",
+          "location": "app/Http/Controllers/LockerController.php:22",
+          "evidence": "`badges.perks` (its cast `object` isn't modelled exactly on a `text` column): PHP's JSON of the model can show it, and the generated model doesn't hold it"
+        }
+      ],
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:18",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:22",
+        "cut_reason": "gap",
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 6
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LockerController@perks",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LockerController.php:15 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a column the model leaves out",
+          "location": "app/Http/Controllers/LockerController.php:15",
+          "evidence": "`badges.perks` (its cast `object` isn't modelled exactly on a `text` column)"
+        }
+      ],
       "file": "src/http/handlers/locker_controller.rs",
       "source": "app/Http/Controllers/LockerController.php:11",
       "details": {
+        "cut": "app/Http/Controllers/LockerController.php:15",
+        "cut_reason": "gap",
         "expressions": 15,
-        "expressions_translated": 15
+        "expressions_translated": 6
       }
     },
     {
@@ -904,6 +945,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a column the model leaves out",
+      "count": 1,
+      "first": "app/Http/Controllers/LockerController.php:22"
+    },
+    {
+      "class": "not_yet",
       "construct": "Laravel's error view of a Laravel major the generator has no copy of",
       "count": 1,
       "first": "templates/laravel/errors/minimal.blade.php"
@@ -916,9 +963,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "cast not modelled on the column's type",
+      "count": 1,
+      "first": "app/Models/Badge.php"
+    },
+    {
+      "class": "not_yet",
       "construct": "model method call in a view to a method that may write",
       "count": 1,
       "first": "app/Http/Controllers/CardController.php:28"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a column the model leaves out",
+      "count": 1,
+      "first": "app/Http/Controllers/LockerController.php:15"
     },
     {
       "class": "not_yet",

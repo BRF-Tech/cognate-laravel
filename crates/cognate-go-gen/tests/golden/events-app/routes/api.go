@@ -48,6 +48,8 @@ func API(route *routing.Router, _ *config.Config) {
 	route.Get("/quillons/{id}/motto", php.Params(handlers.GlazeControllerQuillonMotto, "id"))
 	// GET|HEAD api/rates (App\Http\Controllers\PaymentController@rates)
 	route.Get("/rates", php.Params(handlers.PaymentControllerRates))
+	// POST api/refunds/{id} (App\Http\Controllers\RefundController@note)
+	route.Post("/refunds/{id}", php.Params(handlers.RefundControllerNote, "id"))
 	// GET|HEAD api/tessels/{id} (App\Http\Controllers\GlazeController@tessel)
 	route.Get("/tessels/{id}", php.Params(handlers.GlazeControllerTessel, "id"))
 }

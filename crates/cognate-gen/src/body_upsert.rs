@@ -268,35 +268,19 @@ impl T<'_, '_> {
     /// `immutable_datetime` cast, `created_at`/`updated_at` with timestamps on and `deleted_at`
     /// with `SoftDeletes`, and model:show reports each as such a cast
     /// (`ModelInspector::getCastsWithDates`: `getDates()` as `datetime`, then `getCasts()`). So
-    /// the check is generated for a cast model:show reported, which the model's source, when it
-    /// declares one, agrees with. When model:show reported no attributes for the model at all
-    /// (a table it can't read), the cast the model's own `casts()`/`$casts` declares
-    /// (`Field::source_cast`) takes its place; the field's date type is then the schema's own,
-    /// as a field's type takes only model:show's cast. A cast a trait, a parent or
-    /// `mergeCasts()` adds isn't read there, nor are `getDates()`' timestamps. Every other date
-    /// column keeps the gap, naming why.
+    /// the check is generated for the field's cast (`Field::cast`: model:show's, or for a column
+    /// model:show didn't list the one the model's provable cast set gives, `getDates()`'
+    /// timestamps and `SoftDeletes`' column included: `models::cast_set`), which the model's
+    /// source, when it declares one, agrees with. Every other date column keeps the gap, naming
+    /// why.
     fn date_compare(&self, m: &ir::Model, field: &ir::Field, col: &str) -> Result<Cmp, String> {
         let name = format!("`{}::{col}` ({:?}", m.name, field.ty);
-        let (shown, source) = match (field.cast.as_deref(), field.source_cast.as_deref()) {
-            (Some(shown), _) => (shown, self.source_cast(&m.class, col)),
-            // model:show read the model and reported no cast for the column.
-            (None, source) if m.attributes_shown => {
-                return Err(match source {
-                    Some(c) => format!(
-                        "{name}): its cast `{c}` is declared in the model's source only, and the change check is generated only for a date cast model:show reported"
-                    ),
-                    None => format!(
-                        "{name}): no date cast model:show reported: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
-                    ),
-                });
-            }
-            (None, Some(own)) => (own, None),
-            (None, None) => {
-                return Err(format!(
-                    "{name}): model:show reported no attributes for the model and its own casts declare none for the column (a cast a trait, a parent or `mergeCasts()` adds isn't read, nor are `getDates()`' timestamps), so the change check isn't generated for it"
-                ));
-            }
+        let Some(shown) = field.cast.as_deref() else {
+            return Err(format!(
+                "{name}): no date cast: without one PHP compares the value as it was set with the text the driver returned, so a date object is always written"
+            ));
         };
+        let source = self.source_cast(&m.class, col);
         let cast = shown.to_ascii_lowercase();
         match cast.as_str() {
             "datetime" | "immutable_datetime"
@@ -553,6 +537,9 @@ impl T<'_, '_> {
         } else {
             "firstOrCreate"
         };
+        if self.stamp_left_out_gap(line, m, true) {
+            return None;
+        }
         for a in args.iter().take(2) {
             if let Expr::Array(items) = &a.value {
                 for item in items {
@@ -1314,6 +1301,9 @@ impl T<'_, '_> {
     pub(super) fn draft_save(&mut self, line: u32, var: &str) -> Option<Vec<S>> {
         let d = self.drafts.get(var)?.clone();
         let m = self.ctx.app?.models.get(&d.model)?.clone();
+        if self.stamp_left_out_gap(line, &m, true) {
+            return None;
+        }
         if self.scopes.last().copied().unwrap_or(0) != d.scope {
             self.gap(
                 line,

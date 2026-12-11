@@ -79,6 +79,264 @@
                 "file": "app/Models/Reef.php",
                 "line": 12,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Gauge",
+                "file": "app/Models/Gauge.php",
+                "line": 13,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Meter",
+                "file": "app/Models/Meter.php",
+                "line": 15,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Cairn",
+                "file": "app/Models/Cairn.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Plumb",
+                "file": "app/Models/Plumb.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Spindle",
+                "file": "app/Models/Spindle.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Ledger",
+                "file": "app/Models/Ledger.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Shelf",
+                "file": "app/Models/Shelf.php",
+                "line": 13,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Crate",
+                "file": "app/Models/Crate.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\BaseRecord",
+                "file": "app/Models/BaseRecord.php",
+                "line": 8,
+                "abstract": true
+            },
+            {
+                "class": "App\\Models\\Bin",
+                "file": "app/Models/Bin.php",
+                "line": 6,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Coffer",
+                "file": "app/Models/Coffer.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Pennant",
+                "file": "app/Models/Pennant.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Veil",
+                "file": "app/Models/Veil.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Mask",
+                "file": "app/Models/Mask.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Shroud",
+                "file": "app/Models/Shroud.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Cowl",
+                "file": "app/Models/Cowl.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Hood",
+                "file": "app/Models/Hood.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Rack",
+                "file": "app/Models/Rack.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Wimple",
+                "file": "app/Models/Wimple.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Snood",
+                "file": "app/Models/Snood.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Ferrule",
+                "file": "app/Models/Ferrule.php",
+                "line": 13,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Quill",
+                "file": "app/Models/Quill.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Ingot",
+                "file": "app/Models/Ingot.php",
+                "line": 6,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\TitledRecord",
+                "file": "app/Models/TitledRecord.php",
+                "line": 9,
+                "abstract": true
+            },
+            {
+                "class": "App\\Models\\Visor",
+                "file": "app/Models/Visor.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Cloak",
+                "file": "app/Models/Cloak.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Beacon",
+                "file": "app/Models/Beacon.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Drape",
+                "file": "app/Models/Drape.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Prism",
+                "file": "app/Models/Prism.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Vane",
+                "file": "app/Models/Vane.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Mantle",
+                "file": "app/Models/Mantle.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Sash",
+                "file": "app/Models/Sash.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Tabard",
+                "file": "app/Models/Tabard.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Gorget",
+                "file": "app/Models/Gorget.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Pennon",
+                "file": "app/Models/Pennon.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Gambeson",
+                "file": "app/Models/Gambeson.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Jupon",
+                "file": "app/Models/Jupon.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Surcoat",
+                "file": "app/Models/Surcoat.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Brigandine",
+                "file": "app/Models/Brigandine.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Hauberk",
+                "file": "app/Models/Hauberk.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Camail",
+                "file": "app/Models/Camail.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Aventail",
+                "file": "app/Models/Aventail.php",
+                "line": 10,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Coif",
+                "file": "app/Models/Coif.php",
+                "line": 10,
+                "abstract": false
             }
         ]
     },
@@ -591,6 +849,1943 @@
                     "api"
                 ],
                 "path": "app/Http/Controllers/ShoalController.php:30"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/pitch",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@pitch",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/pitch",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storePitch",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/tally",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@tally",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:27"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/tally",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storeTally",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:32"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/caption",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@caption",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:39"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/caption",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storeCaption",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:44"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/armed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@armed",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:51"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/armed",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storeArmed",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:56"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/logged-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@loggedAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:63"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/logged-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storeLoggedAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:68"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/logged-on",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@loggedOn",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:75"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/logged-on",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storeLoggedOn",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:80"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauges/{id}/ballast",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@ballast",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:87"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/gauges/ballast",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GaugeController@storeBallast",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GaugeController.php:92"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/meters/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MeterController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MeterController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/meters/{id}/reading",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MeterController@reading",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MeterController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/meters/{id}/caption",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MeterController@caption",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MeterController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/meters/reading",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MeterController@storeReading",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MeterController.php:25"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/meters/caption",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MeterController@storeCaption",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MeterController.php:32"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/cairns/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CairnController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CairnController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/plumbs/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PlumbController@show",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/PlumbController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/plumbs/{id}/depth",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PlumbController@depth",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/PlumbController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/spindles/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SpindleController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SpindleController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/spindles/{spindle}/fiber",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SpindleController@fiber",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SpindleController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/spindles",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SpindleController@store",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SpindleController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ledgers/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LedgerController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/LedgerController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ledgers/{id}/closed-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LedgerController@closedAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/LedgerController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/ledgers/closed-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\LedgerController@storeClosedAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/LedgerController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shelves/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShelfController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShelfController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shelves/{id}/deleted-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShelfController@deletedAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShelfController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shelves/{id}/created-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShelfController@createdAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShelfController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/shelves/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShelfController@storeLabel",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShelfController.php:25"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/crates/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CrateController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CrateController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/crates/{id}/archived-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CrateController@archivedAt",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CrateController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/bins/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BinController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BinController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/bins/{id}/weight",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BinController@weight",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BinController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/bins/weight",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BinController@storeWeight",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BinController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/coffers/{id}/cipher",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@cipher",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/coffers/cipher",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@storeCipher",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/coffers/{id}/bundle",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@bundle",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:22"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/coffers/bundle",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@storeBundle",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:27"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/coffers/{id}/pass",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@pass",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:34"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/coffers/pass",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@storePass",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:39"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/coffers/{id}/ledger",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@ledger",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:46"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/coffers/ledger",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CofferController@storeLedger",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CofferController.php:51"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/pennants/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PennantController@show",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/PennantController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/veils/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\VeilController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/VeilController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/veils/{id}/pin",
+                "name": null,
+                "action": "App\\Http\\Controllers\\VeilController@pin",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/VeilController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/masks/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MaskController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MaskController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/masks/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MaskController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MaskController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:11"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/cowls/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CowlController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CowlController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/hoods/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\HoodController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/HoodController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:16"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@listed",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:21"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds-wrapped",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@wrapped",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:26"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/array",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@asArray",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:31"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/json",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@asJson",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:36"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/attrs",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@attrs",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:41"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/encoded",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@encoded",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:46"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/responded",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@responded",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:51"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds-paged",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@paged",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:56"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds/{id}/resource",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@resource",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:61"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/shrouds-resources",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ShroudController@resources",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ShroudController.php:66"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/cowls/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CowlController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CowlController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/hoods/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\HoodController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/HoodController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/racks/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\RackController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/RackController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/wimples/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\WimpleController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/WimpleController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/wimples/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\WimpleController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/WimpleController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/snoods/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SnoodController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SnoodController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/snoods/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SnoodController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SnoodController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@show",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/flag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@flag",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/seen-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@seenAt",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/due-on",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@dueOn",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:25"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/tags",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@tags",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:30"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/bag",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@bag",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:35"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/crowd",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@crowd",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:40"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/level",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@level",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:45"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/meta",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@meta",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:50"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/motto",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@motto",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:55"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/site",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@site",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:60"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/opened-at",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@openedAt",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:65"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/price",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@price",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:70"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/rate",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@rate",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:75"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@code",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:80"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/serial",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@serial",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:85"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ferrules/{id}/stamp",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FerruleController@stamp",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FerruleController.php:90"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/quills/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\QuillController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/QuillController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/quills/{id}/handle",
+                "name": null,
+                "action": "App\\Http\\Controllers\\QuillController@handle",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/QuillController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/quills/handle",
+                "name": null,
+                "action": "App\\Http\\Controllers\\QuillController@storeHandle",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/QuillController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ingots/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\IngotController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/IngotController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/ingots/{id}/title",
+                "name": null,
+                "action": "App\\Http\\Controllers\\IngotController@title",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/IngotController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/ingots/title",
+                "name": null,
+                "action": "App\\Http\\Controllers\\IngotController@storeTitle",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/IngotController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/visors/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\VisorController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/VisorController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/cloaks/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CloakController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CloakController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/beacons/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BeaconController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BeaconController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/drapes/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\DrapeController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/DrapeController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/prisms/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PrismController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/PrismController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/vanes/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\VaneController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/VaneController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/mantles/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\MantleController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/MantleController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/sashes/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SashController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SashController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/tabards/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TabardController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/TabardController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gorgets/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GorgetController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GorgetController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/pennons/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PennonController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/PennonController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gambesons/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GambesonController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GambesonController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gambesons/{id}/name",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GambesonController@name",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GambesonController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/jupons/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\JuponController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/JuponController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/jupons/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\JuponController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/JuponController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/surcoats/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SurcoatController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SurcoatController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/surcoats/{id}/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SurcoatController@label",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SurcoatController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/brigandines/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BrigandineController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BrigandineController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/brigandines/{id}/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BrigandineController@label",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BrigandineController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/hauberks/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\HauberkController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/HauberkController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/hauberks/{id}/level",
+                "name": null,
+                "action": "App\\Http\\Controllers\\HauberkController@level",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/HauberkController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/camails/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CamailController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CamailController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/camails/{id}/code",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CamailController@code",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CamailController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/aventails/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\AventailController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/AventailController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/aventails/{id}/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\AventailController@label",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/AventailController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/coifs/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CoifController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CoifController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/coifs/{id}/label",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CoifController@label",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CoifController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/greaves/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GreaveController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GreaveController.php:14"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/greaves/{id}/plain",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GreaveController@plain",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/GreaveController.php:19"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/gauntlets/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\GauntletController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey",
+                    "App\\Http\\Middleware\\StampAudit"
+                ],
+                "path": "app/Http/Controllers/GauntletController.php:8"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/pings/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\PingController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/PingController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}/scabbard",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@scabbard",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}/scabbards",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@scabbards",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:20"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}/with-scabbards",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@withScabbards",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:25"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}/scabbards-loaded",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@scabbardsLoaded",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:30"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}/with-tassel",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@withTassel",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:35"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/swords/{id}/with-tassels",
+                "name": null,
+                "action": "App\\Http\\Controllers\\SwordController@withTassels",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/SwordController.php:40"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/scabbards/{id}/sword",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@sword",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:11"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/tassels/{id}/owner",
+                "name": null,
+                "action": "App\\Http\\Controllers\\TasselController@owner",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/TasselController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/bracers/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BracerController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BracerController.php:11"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/vambraces/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BracerController@vambrace",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BracerController.php:16"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/besagews/{code}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BesagewController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BesagewController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/couters/label/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@label",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/store",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@store",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/rename/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@rename",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:21"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/save/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@save",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:28"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/quietly/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@quietly",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:36"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/raise/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@raise",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:43"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/bulk",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@bulk",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:50"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/keep",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@keep",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:55"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/merge",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@merge",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:61"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/couters/draft",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@draft",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:67"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/couters/stamp/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@stamp",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:74"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/couters/stampLabel/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CouterController@stampLabel",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CouterController.php:80"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/cuisses/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\CuisseController@show",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/CuisseController.php:11"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/store",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@store",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:16"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/storeLabel",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@storeLabel",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:22"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/rename/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@rename",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:28"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/relabel/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@relabel",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:35"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/fill/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@fill",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:42"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/keep",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@keep",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:50"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/merge",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@merge",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:56"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/draft",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@draft",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:62"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/bulk",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@bulk",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:69"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/scabbards/validatedStore",
+                "name": null,
+                "action": "App\\Http\\Controllers\\ScabbardController@validatedStore",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/ScabbardController.php:74"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/bevors/index",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BevorController@index",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BevorController.php:10"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/bevors/labels",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BevorController@labels",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/BevorController.php:15"
             }
         ],
         "models": [
@@ -1356,6 +3551,1129 @@
                     "database": "pgsql",
                     "table": "reefs",
                     "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Gauge",
+                "raw": {
+                    "class": "App\\Models\\Gauge",
+                    "database": "pgsql",
+                    "table": "gauges",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Meter",
+                "raw": {
+                    "class": "App\\Models\\Meter",
+                    "database": "pgsql",
+                    "table": "meters",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Cairn",
+                "raw": {
+                    "class": "App\\Models\\Cairn",
+                    "database": "pgsql",
+                    "table": "cairns",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Plumb",
+                "raw": {
+                    "class": "App\\Models\\Plumb",
+                    "database": "pgsql",
+                    "table": "plumbs",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "depth",
+                            "type": "numeric(8,2)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "float"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Spindle",
+                "raw": {
+                    "class": "App\\Models\\Spindle",
+                    "database": "pgsql",
+                    "table": "spindles",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Ledger",
+                "raw": {
+                    "class": "App\\Models\\Ledger",
+                    "database": "pgsql",
+                    "table": "ledgers",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Shelf",
+                "raw": {
+                    "class": "App\\Models\\Shelf",
+                    "database": "pgsql",
+                    "table": "shelves",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Crate",
+                "raw": {
+                    "class": "App\\Models\\Crate",
+                    "database": "pgsql",
+                    "table": "crates",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Bin",
+                "raw": {
+                    "class": "App\\Models\\Bin",
+                    "database": "pgsql",
+                    "table": "bins",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Coffer",
+                "raw": {
+                    "class": "App\\Models\\Coffer",
+                    "database": "pgsql",
+                    "table": "coffers",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Pennant",
+                "raw": {
+                    "class": "App\\Models\\Pennant",
+                    "database": "pgsql",
+                    "table": "pennants",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tone",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "App\\Enums\\MeterMode"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Veil",
+                "raw": {
+                    "class": "App\\Models\\Veil",
+                    "database": "pgsql",
+                    "table": "veils",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Mask",
+                "raw": {
+                    "class": "App\\Models\\Mask",
+                    "database": "pgsql",
+                    "table": "masks",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Shroud",
+                "raw": {
+                    "class": "App\\Models\\Shroud",
+                    "database": "pgsql",
+                    "table": "shrouds",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Cowl",
+                "raw": {
+                    "class": "App\\Models\\Cowl",
+                    "database": "pgsql",
+                    "table": "cowls",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Hood",
+                "raw": {
+                    "class": "App\\Models\\Hood",
+                    "database": "pgsql",
+                    "table": "hoods",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Rack",
+                "raw": {
+                    "class": "App\\Models\\Rack",
+                    "database": "pgsql",
+                    "table": "racks",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "shrouds",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Shroud"
+                        }
+                    ]
+                }
+            },
+            {
+                "class": "App\\Models\\Wimple",
+                "raw": {
+                    "class": "App\\Models\\Wimple",
+                    "database": "pgsql",
+                    "table": "wimples",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Snood",
+                "raw": {
+                    "class": "App\\Models\\Snood",
+                    "database": "pgsql",
+                    "table": "snoods",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Ferrule",
+                "raw": {
+                    "class": "App\\Models\\Ferrule",
+                    "database": "pgsql",
+                    "table": "ferrules",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "flag",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "boolean"
+                        },
+                        {
+                            "name": "seen_at",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "due_on",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "date"
+                        },
+                        {
+                            "name": "tags",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "array"
+                        },
+                        {
+                            "name": "bag",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject"
+                        },
+                        {
+                            "name": "crowd",
+                            "type": "text",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsCollection"
+                        },
+                        {
+                            "name": "level",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "App\\Enums\\Level"
+                        },
+                        {
+                            "name": "meta",
+                            "type": "jsonb",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "json:unicode"
+                        },
+                        {
+                            "name": "motto",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsStringable"
+                        },
+                        {
+                            "name": "site",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "Illuminate\\Database\\Eloquent\\Casts\\AsUri"
+                        },
+                        {
+                            "name": "opened_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime:Y-m-d"
+                        },
+                        {
+                            "name": "price",
+                            "type": "numeric(8,2)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "decimal:2"
+                        },
+                        {
+                            "name": "rate",
+                            "type": "numeric(10,4)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "decimal:2"
+                        },
+                        {
+                            "name": "code",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "string"
+                        },
+                        {
+                            "name": "serial",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "integer"
+                        },
+                        {
+                            "name": "stamp",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "timestamp"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Quill",
+                "raw": {
+                    "class": "App\\Models\\Quill",
+                    "database": "pgsql",
+                    "table": "quills",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Ingot",
+                "raw": {
+                    "class": "App\\Models\\Ingot",
+                    "database": "pgsql",
+                    "table": "ingots",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Visor",
+                "raw": {
+                    "class": "App\\Models\\Visor",
+                    "database": "pgsql",
+                    "table": "visors",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Cloak",
+                "raw": {
+                    "class": "App\\Models\\Cloak",
+                    "database": "pgsql",
+                    "table": "cloaks",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Beacon",
+                "raw": {
+                    "class": "App\\Models\\Beacon",
+                    "database": "pgsql",
+                    "table": "beacons",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Drape",
+                "raw": {
+                    "class": "App\\Models\\Drape",
+                    "database": "pgsql",
+                    "table": "drapes",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Prism",
+                "raw": {
+                    "class": "App\\Models\\Prism",
+                    "database": "pgsql",
+                    "table": "prisms",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Vane",
+                "raw": {
+                    "class": "App\\Models\\Vane",
+                    "database": "pgsql",
+                    "table": "vanes",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Mantle",
+                "raw": {
+                    "class": "App\\Models\\Mantle",
+                    "database": "pgsql",
+                    "table": "mantles",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Sash",
+                "raw": {
+                    "class": "App\\Models\\Sash",
+                    "database": "pgsql",
+                    "table": "sashes",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Tabard",
+                "raw": {
+                    "class": "App\\Models\\Tabard",
+                    "database": "pgsql",
+                    "table": "tabards",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Gorget",
+                "raw": {
+                    "class": "App\\Models\\Gorget",
+                    "database": "pgsql",
+                    "table": "gorgets",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Pennon",
+                "raw": {
+                    "class": "App\\Models\\Pennon",
+                    "database": "pgsql",
+                    "table": "pennons",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Gambeson",
+                "raw": {
+                    "class": "App\\Models\\Gambeson",
+                    "database": "pgsql",
+                    "table": "gambesons",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Jupon",
+                "raw": {
+                    "class": "App\\Models\\Jupon",
+                    "database": "pgsql",
+                    "table": "jupons",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Surcoat",
+                "raw": {
+                    "class": "App\\Models\\Surcoat",
+                    "database": "pgsql",
+                    "table": "surcoats",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Brigandine",
+                "raw": {
+                    "class": "App\\Models\\Brigandine",
+                    "database": "pgsql",
+                    "table": "brigandines",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Hauberk",
+                "raw": {
+                    "class": "App\\Models\\Hauberk",
+                    "database": "pgsql",
+                    "table": "hauberks",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Camail",
+                "raw": {
+                    "class": "App\\Models\\Camail",
+                    "database": "pgsql",
+                    "table": "camails",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Aventail",
+                "raw": {
+                    "class": "App\\Models\\Aventail",
+                    "database": "pgsql",
+                    "table": "aventails",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Coif",
+                "raw": {
+                    "class": "App\\Models\\Coif",
+                    "database": "pgsql",
+                    "table": "coifs",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Sword",
+                "raw": {
+                    "class": "App\\Models\\Sword",
+                    "database": "pgsql",
+                    "table": "swords",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "scabbard",
+                            "type": "HasOne",
+                            "related": "App\\Models\\Scabbard"
+                        },
+                        {
+                            "name": "scabbards",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Scabbard"
+                        },
+                        {
+                            "name": "tassel",
+                            "type": "MorphOne",
+                            "related": "App\\Models\\Tassel"
+                        },
+                        {
+                            "name": "tassels",
+                            "type": "MorphMany",
+                            "related": "App\\Models\\Tassel"
+                        }
+                    ]
+                }
+            },
+            {
+                "class": "App\\Models\\Scabbard",
+                "raw": {
+                    "class": "App\\Models\\Scabbard",
+                    "database": "pgsql",
+                    "table": "scabbards",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "sword",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\Sword"
+                        }
+                    ]
+                }
+            },
+            {
+                "class": "App\\Models\\Tassel",
+                "raw": {
+                    "class": "App\\Models\\Tassel",
+                    "database": "pgsql",
+                    "table": "tassels",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "tasselable",
+                            "type": "MorphTo",
+                            "related": "App\\Models\\Tassel"
+                        }
+                    ]
+                }
+            },
+            {
+                "class": "App\\Models\\Bracer",
+                "raw": {
+                    "class": "App\\Models\\Bracer",
+                    "database": "pgsql",
+                    "table": "bracers",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Vambrace",
+                "raw": {
+                    "class": "App\\Models\\Vambrace",
+                    "database": "pgsql",
+                    "table": "vambraces",
+                    "attributes": [],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Besagew",
+                "raw": {
+                    "class": "App\\Models\\Besagew",
+                    "database": "pgsql",
+                    "table": "besagews",
+                    "attributes": [
+                        {
+                            "name": "code",
+                            "type": "character varying(32)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Couter",
+                "raw": {
+                    "class": "App\\Models\\Couter",
+                    "database": "pgsql",
+                    "table": "couters",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "level",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Pauldron",
+                "raw": {
+                    "class": "App\\Models\\Pauldron",
+                    "database": "pgsql",
+                    "table": "pauldrons",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Cuisse",
+                "raw": {
+                    "class": "App\\Models\\Cuisse",
+                    "database": "pgsql",
+                    "table": "cuisses",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Poleyn",
+                "raw": {
+                    "class": "App\\Models\\Poleyn",
+                    "database": "pgsql",
+                    "table": "poleyns",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Tasset",
+                "raw": {
+                    "class": "App\\Models\\Tasset",
+                    "database": "pgsql",
+                    "table": "tassets",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Bevor",
+                "raw": {
+                    "class": "App\\Models\\Bevor",
+                    "database": "pgsql",
+                    "table": "bevors",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "rating",
+                            "type": "numeric(10,4)",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": "decimal:2"
+                        }
+                    ],
                     "relations": []
                 }
             }

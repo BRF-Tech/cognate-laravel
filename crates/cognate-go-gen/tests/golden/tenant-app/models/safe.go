@@ -13,21 +13,12 @@ import (
 // Safe is `App\Models\Safe` (table `safes`).
 //
 // `secret` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
-//
-// `vault` has the `Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject` cast on a `text` column; kept as its column type
-//
-// `bag` has the custom cast `Illuminate\Database\Eloquent\Casts\AsEncryptedCollection`; kept as its column type
-//
-// `doc` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
 type Safe struct {
 	ID               int64      `db:"id"`
 	Label            string     `db:"label"`
 	Secret           *string    `db:"secret"`
 	Vault            *string    `db:"vault"`
 	Bag              *string    `db:"bag"`
-	Doc              *string    `db:"doc"`
-	Token            *string    `db:"token"`
-	Stash            *string    `db:"stash"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
 	cognate_goLoaded []string

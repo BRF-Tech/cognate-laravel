@@ -4,6 +4,7 @@
 //! The PHP app's own middleware with no Laravel Rust counterpart: translated from `handle()`,
 //! or a stand-in that answers 501 until it is (a missing check must fail closed).
 
+pub mod stamp_audit;
 pub mod stamp_note_titles;
 pub mod tenant_from_access_key;
 pub mod tenant_from_signed_token;

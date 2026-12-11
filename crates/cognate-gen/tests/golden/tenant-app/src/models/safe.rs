@@ -10,12 +10,6 @@ use super::*;
 /// `App\Models\Safe` (table `safes`).
 ///
 /// `secret` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
-///
-/// `vault` has the `Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject` cast on a `text` column; kept as its column type
-///
-/// `bag` has the custom cast `Illuminate\Database\Eloquent\Casts\AsEncryptedCollection`; kept as its column type
-///
-/// `doc` has PHP's `encrypted` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
 #[model(table = "safes", morph = "App\\Models\\Safe")]
 pub struct Safe {
     pub id: i64,
@@ -26,12 +20,6 @@ pub struct Safe {
     pub vault: Option<String>,
     #[serde(skip)]
     pub bag: Option<String>,
-    #[serde(skip)]
-    pub doc: Option<serde_json::Value>,
-    #[serde(skip)]
-    pub token: Option<String>,
-    #[serde(skip)]
-    pub stash: Option<String>,
     pub r#created_at: Option<DbTime>,
     pub r#updated_at: Option<DbTime>,
 }

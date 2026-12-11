@@ -23,3 +23,4 @@ Route::get('plinths/{id}/set-hidden', [GlazeController::class, 'plinthSetHidden'
 Route::get('plinths/{id}/set-visible', [GlazeController::class, 'plinthSetVisible']);
 Route::get('plinths/{id}/append', [GlazeController::class, 'plinthAppend']);
 Route::get('plinths', [GlazeController::class, 'plinthsHidden']);
+Route::post('refunds/{id}', [\App\Http\Controllers\RefundController::class, 'note']);

@@ -21,8 +21,6 @@ import (
 // `items` has PHP's `encrypted:collection` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
 //
 // `shape` has PHP's `encrypted:object` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)
-//
-// `bag` has the custom cast `Illuminate\Database\Eloquent\Casts\AsEncryptedCollection`; kept as its column type
 type Locker struct {
 	ID               int64      `db:"id"`
 	Label            string     `db:"label"`

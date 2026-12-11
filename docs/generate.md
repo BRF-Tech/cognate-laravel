@@ -268,20 +268,81 @@ One `#[model]` struct per PHP model:
 - **Casts** from `model:show` refine the column type: `boolean` on a SQLite integer → `bool`,
   `datetime` → `Timestamp`, `array`/`json` → `serde_json::Value`, `hashed` → `PasswordHash`
   (always `#[serde(skip)]`), a PHP string-backed enum → a generated Rust enum (`#[derive(Enum)]`,
-  one variant per case, `#[serde(rename)]` to the stored value). A cast that doesn't fit the
-  column is kept as the column type and noted. `encrypted` casts are kept as stored text and
-  left out of JSON (decrypting them isn't generated yet).
-- **Hidden** attributes (`$hidden`) get `#[serde(skip)]`.
+  one variant per case, `#[serde(rename)]` to the stored value). A cast the generator doesn't
+  model exactly on the column's type (`object`, a date cast with a format, `json:unicode`, an
+  integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
+  column out, the gap naming the cast and the column type; the column never keeps its bare type
+  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON
+  (decrypting them isn't generated yet).
+- **Casts model:show didn't confirm.** `model:show` lists no attributes for a table it can't
+  read (a tenant's), and may miss a column. A column it didn't list takes the cast the model's
+  own source proves, when the generator models that cast exactly on the column's type, as if
+  `model:show` had confirmed it: an integer cast on an integer column, `string` on text,
+  `boolean` on `boolean`, a float cast on a float column, `datetime` on a timestamp, `date` on a
+  date, `decimal:N` on a numeric column of scale N, `array`, `json` or `collection` (or
+  Eloquent's `AsArrayObject`/`AsCollection`) on a JSON column, and a security cast on text
+  (`encrypted`, `encrypted:*`, `hashed`, Eloquent's `AsEncrypted*` classes), which is then
+  translated or answers 501 as a confirmed one. The source proves the
+  cast set when the model extends Eloquent's `Model`, `Foundation\Auth\User` or `Pivot`
+  directly, uses only `SoftDeletes`, `HasFactory` and `Notifiable` (full names), declares
+  `casts()` and `$casts` as literal arrays, never calls `mergeCasts()` or writes
+  `$this->casts`, overrides none of the methods that build the set (`getCasts()`,
+  `getKeyType()`, `usesTimestamps()`, ...) and gives `$primaryKey`, `$keyType`, `$incrementing`,
+  `$timestamps`, `CREATED_AT`, `UPDATED_AT` and `DELETED_AT` as literals. A PHP attribute on
+  the model, one of its methods, properties or parameters, or a parent or a trait of the app's
+  own, is read default-deny: on the model's own class, Laravel 13's `#[Hidden]`, `#[Visible]`
+  and `#[Appends]` with literal names are read as `$hidden`, `$visible` and `$appends` are
+  (merged as Eloquent merges them), `#[Fillable]`, `#[Guarded]` and `#[Unguarded]` set only
+  what mass assignment reads and change neither the casts nor the visibility, and
+  `#[ObservedBy]` is read with the model's events; PHP's `#[\Override]` changes nothing
+  anywhere. Any other attribute keeps the model in PHP, the reason naming the attribute's full
+  name and where it stands: `#[Connection]`, `#[RouteKey]`, `#[Touches]`, `#[ScopedBy]`,
+  `#[UseEloquentBuilder]`, `#[CollectedBy]`, `#[WithoutIncrementing]`, `#[WithoutTimestamps]`,
+  `#[DateFormat]`, `#[UsePolicy]`, `#[UseFactory]`, `#[UseResource]`, `#[Scope]` and
+  `#[Boot]` / `#[Initialize]` methods, an attribute of the app's own or a package's, an
+  attribute on a method, a property or a parameter, and `#[Table]` unless it names only the
+  table model:show reports. Exact support comes per attribute. A `#[Table]` naming that table
+  still makes the cast set not provable, as a hooked property and a method named
+  `initialize..` do. The set is then
+  Laravel's: the incrementing key's `$keyType`, `datetime` for the timestamps and for
+  `SoftDeletes`' column, then `$casts`, then `casts()`. Any other column model:show didn't list
+  is left out, the gap naming the cast and the column type, or why the cast set isn't provable
+  (a parent, a trait, `mergeCasts()`, computed casts, an attribute); it never keeps its bare
+  column type. A
+  column model:show lists without the cast the model's own source declares is left out too,
+  the gap naming both sides. A model that leaves out its key column stays in PHP (a Laravel
+  Rust model needs a key), and so does one that leaves out its table's `id` column beside
+  another key (the generated code reads a model's `id`); code that uses either answers 501
+  naming why. A relation keyed on a column its model leaves out (a belongs-to's foreign or
+  owner key, a has-one's or has-many's foreign or local key, a morph relation's `*_type` or
+  `*_id`) isn't generated, the model's gap naming the relation, the column and why; its reads
+  and eager loads answer 501. A belongs-to-many keys its rows on the pivot table and on both
+  models' keys, and a model leaving out its key stays in PHP; has-one-through and
+  has-many-through are a gap of their own. Leaving a column out fails closed wherever it is
+  used: `$model->col` and `$model->getAttribute('col')` answer 501, as does a write that
+  Eloquent stamps a left-out `created_at` (an insert) or `updated_at` (every write) on, and a
+  view that reads a property named like a column a model of its data, or one their relations
+  reach, leaves out. A write whose keys aren't literal (`create($data)`, `update($data)`,
+  `fill()`, `firstOrCreate()`, `updateOrCreate()`, `firstOrNew()` with a computed array) answers
+  501 already, whatever the model leaves out.
+- **Hidden** attributes (`$hidden`, or outside `$visible`) get `#[serde(skip)]`. For a column
+  `model:show` didn't list, the model's own `$hidden` and `$visible` decide, with the names
+  its `#[Hidden]` and `#[Visible]` add, when its source proves them: both literal arrays of
+  names, no method writing `$this->hidden` or `$this->visible`, and no attribute or hooked
+  property that makes the cast set not provable. Otherwise the column is left out, the gap
+  naming why its visibility isn't provable.
 - **Accessors and mutators** aren't translated into models. A column with one
   (`get…Attribute()`, `set…Attribute()` or a method returning `Attribute`, as `model:show`
   reports it or, for a model it reported no attributes for, as the model's own source declares
   it) is left out with a gap, so its JSON, a read and a write answer 501 as for any left-out
-  column; the model's key column is kept. An appended attribute (`$appends`, from `model:show`
-  or the model's source) and an accessor on no column are gaps on the model.
+  column; the model's key column is kept. An appended attribute (`$appends` or `#[Appends]`,
+  from `model:show` or the model's source) and an accessor on no column are gaps on the model.
 - **JSON beyond the columns**: PHP's JSON of a model also shows its appended attributes, goes
   through the model's own `serializeDate()`, `toArray()`, `toJson()`, `jsonSerialize()`,
   `attributesToArray()`, `relationsToArray()`, `getArrayable…()`, `getHidden()` or
-  `getVisible()` when the model, a parent or a trait in the app declares one, and shows what the
+  `getVisible()` when the model, a parent or a trait in the app declares one, shows what an
+  override of another of Eloquent's visibility methods (`setHidden()`, `makeVisible()`, their
+  `..If` and `merge..` forms) lets it show, and shows what the
   model's own code hides or makes visible (a `makeHidden()` in `booted()`). A statement that
   makes such a model JSON answers 501 naming the attribute, the method or the call. A call that
   changes at run time what one model shows (`makeHidden()`, `makeVisible()`, `setHidden()`,
@@ -301,8 +362,40 @@ One `#[model]` struct per PHP model:
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust 0.1.4 has no query-level
   soft delete, and stancl/tenancy has no counterpart.
 - **The user model** (config/auth.php's `users` provider, `App\Models\User` by default) with a
-  hashed `password` derives `Authenticatable`, its `remember_token` becomes `RememberToken`, and
-  `src/app.rs` registers the session guard with it (`with_auth`), which `Authenticate` needs.
+  non-null hashed `password` and a text `remember_token` it keeps derives `Authenticatable`,
+  its `remember_token` becomes `RememberToken`, and `src/app.rs` registers the session guard
+  with it (`with_auth`), which `Authenticate` needs. The derive requires both fields
+  (laravel-rust-http-macros 0.1.5): a user model without them, one PHP keeps, or none at all
+  leaves the app with no session guard, and every route that runs `auth`, `guest` or
+  `verified` answers 501 naming why.
+
+## PHP attributes outside models
+
+An attribute (`#[..]`) changes what PHP does only through whoever reads it: the container
+(`#[Singleton]`, `#[Scoped]`, `#[Config]`, `#[Give]`, ...), the queue (`#[Tries]`, `#[Backoff]`,
+`#[Timeout]`, ...), the console (`#[Description]`, `#[Signature]`, ...), the router (a
+controller's `#[Middleware]`, `#[Authorize]`), a package or the app's own code. Outside models
+(whose attributes the model rules read, above) the generator reads none of them, so it reads
+them default-deny: an attribute on a class it translates, on the class, a method, a parameter, a
+property or a closure in a method's body (an app parent's and an app trait's included), stops
+that class, and the gap (`attribute the generator doesn't read`) names the attribute where it
+stands. PHP's `#[\Override]` is the one attribute allowed: it only asks PHP to check, when it
+compiles the class, that a parent or an interface declares the method. Each kind of class fails
+closed the way it does for any construct it doesn't translate:
+
+- a controller: each of its handlers answers 501 (an attribute anywhere in the controller stops
+  all of them); a route's closure: its handler answers 501;
+- a middleware: the routes that run it answer 501;
+- a job or a command: its `handle()` fails; a policy: its abilities deny;
+- a service: its methods fail with `Cognate\NotTranslated`, and a call of one is a call of an
+  untranslated method; an app class's method called as a function (`src/app_code.rs`) isn't
+  translated, nor is a value object that holds models;
+- an event or one of its listeners: the dispatch isn't translated; an observer: the writes of
+  its model aren't.
+
+A controller's `#[Middleware]` and `#[Authorize]` are denied like any other: reading them from
+route:list (which may already list them) isn't proven yet. Attributes on class constants and on
+enum cases aren't read by the parser, nor are an exception class's or a seeder's.
 
 ## The base migration
 
@@ -1725,6 +1818,13 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   first statement validates where it stands (`request.validate::<Input>()`). Such a handler takes
   the request
   itself (`mut request: laravel::http::Request`, last) instead of `Valid<T>`.
+- **A parameter the container validates when it resolves it**: a form request of the app's (a
+  class extending `Illuminate\Foundation\Http\FormRequest`), or one implementing
+  `ValidatesWhenResolved`, in a handler's parameters or the controller's constructor, makes the
+  handler answer 501 (`form request parameter`): PHP's container runs its `authorize()` and
+  `rules()` (`FormRequestServiceProvider`) before the handler, which the generator doesn't
+  translate yet. So does an app class whose source the app hasn't got, or whose parents leave the
+  app at a class whose source it hasn't got: whether the container validates it isn't known.
 - **The app's own methods** (`src/app_code.rs`): `$this->helper(..)` on the controller or an app
   parent, `$this->service->method(..)` and a parameter the container resolves (`TokenIssuer
   $tokens`) when the services translator can't run the method (Eloquent, models in its
@@ -1842,7 +1942,8 @@ Since v0.9 the handler rules also translate:
   looked up at run time (`$model->getAttribute($attr)`) is unrolled: the body once per value, in
   order.
 - **Models.** `$model->getAttribute('name')` reads what `$model->name` reads, `null` for an
-  attribute the model doesn't have; an attribute with an accessor is a gap. In a `created`
+  attribute the model doesn't have; an attribute with an accessor, or a column the model leaves
+  out, is a gap. In a `created`
   observer, `$model->getAttributes()` is the raw attributes PHP's model holds after the create:
   the given ones in order, the foreign key a relation's create sets, `updated_at`, `created_at`,
   then the new key, each as PHP keeps it (a date as `fromDateTime()`'s text); the create binds

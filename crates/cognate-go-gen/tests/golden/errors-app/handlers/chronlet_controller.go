@@ -43,8 +43,8 @@ func ChronletControllerUpsertCreatedAt(r *web.Request, params []string) *web.Res
 //
 // Routes: `POST chronlets/upsert/fstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:122
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:122
 // - undefined variable at app/Http/Controllers/ChronletController.php:124
 // - undefined variable at app/Http/Controllers/ChronletController.php:124
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -121,8 +121,8 @@ func ChronletControllerUpsertPstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronlets/upsert/qday`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a column of an unsupported type).
-// - write of a column of an unsupported type at app/Http/Controllers/ChronletController.php:188
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:188
 // - undefined variable at app/Http/Controllers/ChronletController.php:190
 // - undefined variable at app/Http/Controllers/ChronletController.php:190
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -147,8 +147,8 @@ func ChronletControllerUpsertQrate(r *web.Request, params []string) *web.Respons
 //
 // Routes: `POST chronlets/upsert/tstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
-// - write of a time column whose cast status is unknown at app/Http/Controllers/ChronletController.php:144
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:144
 // - undefined variable at app/Http/Controllers/ChronletController.php:146
 // - undefined variable at app/Http/Controllers/ChronletController.php:146
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -173,8 +173,8 @@ func ChronletControllerUpsertVstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronlets/upsert/wstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
-// - write of a time column whose cast status is unknown at app/Http/Controllers/ChronletController.php:78
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:78
 // - undefined variable at app/Http/Controllers/ChronletController.php:80
 // - undefined variable at app/Http/Controllers/ChronletController.php:80
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -702,8 +702,8 @@ func ChronletControllerUpdateWstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronsets/upsert/created-at`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() of a value whose change check isn't generated).
-// - updateOrCreate() of a value whose change check isn't generated at app/Http/Controllers/ChronletController.php:356
+// cognate-go: body not translated by Cognate (not translated yet: Chronset::updateOrCreate()).
+// - Chronset::updateOrCreate() at app/Http/Controllers/ChronletController.php:356
 // - undefined variable at app/Http/Controllers/ChronletController.php:358
 // - undefined variable at app/Http/Controllers/ChronletController.php:358
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -715,34 +715,21 @@ func ChronletControllerUpsertChronsetCreatedAt(r *web.Request, params []string) 
 //
 // Routes: `POST chronsets/upsert/xstamp`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: Chronset::updateOrCreate()).
+// - Chronset::updateOrCreate() at app/Http/Controllers/ChronletController.php:290
+// - undefined variable at app/Http/Controllers/ChronletController.php:292
+// - undefined variable at app/Http/Controllers/ChronletController.php:292
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerUpsertXstamp(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3, cognate_go4, err := php.FirstOrCreate[models.Chronset](r, "chronsets", db.Values{"label": cognate_go1}, db.Values{"xstamp": cognate_go2, "created_at": php.Ptr(php.DBTime(php.Now(r))), "updated_at": php.Ptr(php.DBTime(php.Now(r)))})
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go4
-	if !cognate_go4 && (php.OptHeldTimeChanged(cognate_go2, cognate_go3.Xstamp)) {
-		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Chronset]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"xstamp": cognate_go2, "updated_at": cognate_go5}); err != nil {
-			return web.Fail(err)
-		}
-		cognate_go3.Xstamp = php.FromDB(cognate_go2)
-		cognate_go3.UpdatedAt = php.FromDB(cognate_go5)
-	}
-	chronset := cognate_go3
-	_ = chronset
-	return php.JSONResponse(php.Object{{Key: "id", Value: chronset.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // ChronletControllerUpsertYstamp is PHP's `App\Http\Controllers\ChronletController@upsertYstamp` (app/Http/Controllers/ChronletController.php:310).
 //
 // Routes: `POST chronsets/upsert/ystamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a time column whose cast status is unknown).
-// - write of a time column whose cast status is unknown at app/Http/Controllers/ChronletController.php:312
+// cognate-go: body not translated by Cognate (not translated yet: Chronset::updateOrCreate()).
+// - Chronset::updateOrCreate() at app/Http/Controllers/ChronletController.php:312
 // - undefined variable at app/Http/Controllers/ChronletController.php:314
 // - undefined variable at app/Http/Controllers/ChronletController.php:314
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -754,8 +741,8 @@ func ChronletControllerUpsertYstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronsets/upsert/zstamp`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
-// - write of a column the model doesn't map at app/Http/Controllers/ChronletController.php:334
+// cognate-go: body not translated by Cognate (not translated yet: Chronset::updateOrCreate()).
+// - Chronset::updateOrCreate() at app/Http/Controllers/ChronletController.php:334
 // - undefined variable at app/Http/Controllers/ChronletController.php:336
 // - undefined variable at app/Http/Controllers/ChronletController.php:336
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -767,20 +754,13 @@ func ChronletControllerUpsertZstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronsets/{chronset}/save-created-at`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:341` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:339
+// - assignment to a property or array element at app/Http/Controllers/ChronletController.php:341
+// - ->save() at app/Http/Controllers/ChronletController.php:342
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:344
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerSaveChronsetCreatedAt(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
 	return php.NotTranslated()
 }
 
@@ -788,52 +768,27 @@ func ChronletControllerSaveChronsetCreatedAt(r *web.Request, params []string) *w
 //
 // Routes: `POST chronsets/{chronset}/save-xstamp`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:273
+// - assignment to a property or array element at app/Http/Controllers/ChronletController.php:275
+// - ->save() at app/Http/Controllers/ChronletController.php:276
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:278
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerSaveXstamp(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
-	cognate_go2 := chronset.Xstamp
-	_ = cognate_go2
-	chronset.Xstamp = php.FromDB(php.Ptr(php.DBTime(php.Now(r))))
-	if php.OptTimeChanged(chronset.Xstamp, cognate_go2) {
-		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4, err := model.Query[models.Chronset]().Where("id", "=", chronset.ID).Update(r, db.Values{"xstamp": php.OptDBTime(chronset.Xstamp), "updated_at": cognate_go3})
-		if err != nil {
-			return web.Fail(err)
-		}
-		_ = cognate_go4
-		chronset.UpdatedAt = php.FromDB(cognate_go3)
-	}
-	return php.JSONResponse(php.Object{{Key: "id", Value: chronset.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // ChronletControllerSaveYstamp is PHP's `App\Http\Controllers\ChronletController@saveYstamp` (app/Http/Controllers/ChronletController.php:295).
 //
 // Routes: `POST chronsets/{chronset}/save-ystamp`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:297` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:295
+// - assignment to a property or array element at app/Http/Controllers/ChronletController.php:297
+// - ->save() at app/Http/Controllers/ChronletController.php:298
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:300
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerSaveYstamp(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
 	return php.NotTranslated()
 }
 
@@ -841,20 +796,13 @@ func ChronletControllerSaveYstamp(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST chronsets/{chronset}/save-zstamp`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:319` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:317
+// - assignment to a property or array element at app/Http/Controllers/ChronletController.php:319
+// - ->save() at app/Http/Controllers/ChronletController.php:320
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:322
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerSaveZstamp(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
 	return php.NotTranslated()
 }
 
@@ -862,20 +810,12 @@ func ChronletControllerSaveZstamp(r *web.Request, params []string) *web.Response
 //
 // Routes: `POST chronsets/{chronset}/update-created-at`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:349` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:347
+// - ->update() at app/Http/Controllers/ChronletController.php:349
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:351
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerUpdateChronsetCreatedAt(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
 	return php.NotTranslated()
 }
 
@@ -883,8 +823,10 @@ func ChronletControllerUpdateChronsetCreatedAt(r *web.Request, params []string) 
 //
 // Routes: `POST chronsets/{chronset}/update-xstamp`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Fill
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:281
+// - ->update() at app/Http/Controllers/ChronletController.php:283
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:285
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerUpdateXstamp(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -894,20 +836,12 @@ func ChronletControllerUpdateXstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronsets/{chronset}/update-ystamp`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:305` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:303
+// - ->update() at app/Http/Controllers/ChronletController.php:305
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:307
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerUpdateYstamp(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
 	return php.NotTranslated()
 }
 
@@ -915,19 +849,11 @@ func ChronletControllerUpdateYstamp(r *web.Request, params []string) *web.Respon
 //
 // Routes: `POST chronsets/{chronset}/update-zstamp`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/ChronletController.php:327` (its first write); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/ChronletController.php:325
+// - ->update() at app/Http/Controllers/ChronletController.php:327
+// - property read on a non-model at app/Http/Controllers/ChronletController.php:329
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func ChronletControllerUpdateZstamp(r *web.Request, params []string) *web.Response {
-	chronset_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Chronset", params[0]))
-	}
-	_ = chronset_key
-	cognate_go1, err := php.Bind[models.Chronset](r, chronset_key, "App\\Models\\Chronset")
-	if err != nil {
-		return web.Fail(err)
-	}
-	chronset := cognate_go1
-	_ = chronset
 	return php.NotTranslated()
 }

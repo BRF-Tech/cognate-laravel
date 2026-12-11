@@ -4,13 +4,65 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod access_key_controller;
+pub mod aventail_controller;
+pub mod beacon_controller;
+pub mod besagew_controller;
+pub mod bevor_controller;
+pub mod bin_controller;
+pub mod bracer_controller;
+pub mod brigandine_controller;
+pub mod cairn_controller;
+pub mod camail_controller;
+pub mod cloak_controller;
+pub mod coffer_controller;
+pub mod coif_controller;
+pub mod couter_controller;
+pub mod cowl_controller;
+pub mod crate_controller;
+pub mod cuisse_controller;
+pub mod drape_controller;
+pub mod ferrule_controller;
+pub mod gambeson_controller;
+pub mod gauge_controller;
+pub mod gauntlet_controller;
+pub mod gorget_controller;
+pub mod greave_controller;
+pub mod hauberk_controller;
+pub mod hood_controller;
+pub mod ingot_controller;
+pub mod jupon_controller;
+pub mod ledger_controller;
+pub mod mantle_controller;
+pub mod mask_controller;
+pub mod meter_controller;
 pub mod mural_controller;
 pub mod note_controller;
+pub mod pennant_controller;
+pub mod pennon_controller;
+pub mod ping_controller;
+pub mod plumb_controller;
+pub mod prism_controller;
+pub mod quill_controller;
+pub mod rack_controller;
 pub mod reef_controller;
 pub mod safe_controller;
+pub mod sash_controller;
+pub mod scabbard_controller;
+pub mod shelf_controller;
 pub mod shoal_controller;
+pub mod shroud_controller;
 pub mod sketch_controller;
+pub mod snood_controller;
+pub mod spindle_controller;
+pub mod surcoat_controller;
+pub mod sword_controller;
+pub mod tabard_controller;
+pub mod tassel_controller;
 pub mod tide_controller;
+pub mod vane_controller;
+pub mod veil_controller;
+pub mod visor_controller;
+pub mod wimple_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]

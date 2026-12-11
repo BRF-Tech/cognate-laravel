@@ -12,6 +12,7 @@
 //! handlers' islands as the typed tree of [`php_ir`], the `withExceptions` callbacks as that of
 //! [`error_ir`]); a [`target`] writes code for one Laravel Rust release.
 
+pub mod attributes;
 pub mod blade;
 pub mod body;
 pub mod bridge_php;
@@ -286,6 +287,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
     // before the routes: handler and middleware bodies call them through the catalog.
     let mut owned: std::collections::BTreeSet<String> =
         m.models.iter().map(|x| x.class.clone()).collect();
+    owned.extend(m.kept.keys().cloned());
     owned.extend(classes::owned(&facts));
     let svc = services::analyze(&facts, &owned);
     let decided = match &options.decisions {
@@ -298,6 +300,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
     let mut r = routes::analyze(
         &facts,
         &m.structs,
+        &m.kept,
         fields,
         relations,
         (!svc.modules.is_empty()).then_some(&svc.catalog),

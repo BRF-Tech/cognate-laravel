@@ -101,6 +101,22 @@ fn php_available() -> bool {
         .is_ok_and(|s| s.success())
 }
 
+/// `Tally\Abacus` carries `#[Scoped]`, an attribute the generator doesn't read: nothing of the
+/// class is translated, its gaps being the attribute's and those of its methods pointing at it.
+const ATTRIBUTED_SERVICE: &str = "service:App\\Services\\Tally\\Abacus";
+
+/// The gaps `ATTRIBUTED_SERVICE` has: (construct, words its evidence gives).
+const ATTRIBUTED_SERVICE_GAPS: &[(&str, &str)] = &[
+    (
+        "attribute the generator doesn't read",
+        "attribute `Illuminate\\Container\\Attributes\\Scoped`",
+    ),
+    (
+        "method of a class with an attribute the generator doesn't read",
+        "`App\\Services\\Tally\\Abacus` (the class's gaps name it)",
+    ),
+];
+
 #[test]
 fn the_services_are_translated_in_full() {
     let g = generated();
@@ -111,7 +127,25 @@ fn the_services_are_translated_in_full() {
         .filter(|u| u.kind == cognate_gen::report::Kind::Service)
         .collect();
     assert!(services.len() >= 8, "{} service units", services.len());
+    assert!(
+        services.iter().any(|u| u.id == ATTRIBUTED_SERVICE),
+        "no {ATTRIBUTED_SERVICE}"
+    );
     for u in services {
+        if u.id == ATTRIBUTED_SERVICE {
+            let gaps: Vec<(&str, &str)> = u
+                .gaps
+                .iter()
+                .map(|g| (g.construct.as_str(), g.evidence.as_str()))
+                .collect();
+            let fits = gaps.len() == ATTRIBUTED_SERVICE_GAPS.len()
+                && gaps
+                    .iter()
+                    .zip(ATTRIBUTED_SERVICE_GAPS)
+                    .all(|((c, e), (wc, we))| c == wc && e.contains(we));
+            assert!(fits, "{}: {gaps:?}", u.id);
+            continue;
+        }
         assert!(u.gaps.is_empty(), "{}: {:?}", u.id, u.gaps);
     }
 }

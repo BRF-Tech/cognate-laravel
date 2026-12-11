@@ -41,8 +41,8 @@ func SafeControllerCreateBag(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/safes/create/doc`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
-// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:65
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/SafeController.php:65
 // - undefined variable at app/Http/Controllers/SafeController.php:67
 // - undefined variable at app/Http/Controllers/SafeController.php:67
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -95,8 +95,8 @@ func SafeControllerCreateSecret(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/safes/create/stash`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: write of a column whose cast isn't modelled here yet).
-// - write of a column whose cast isn't modelled here yet at app/Http/Controllers/SafeController.php:89
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/SafeController.php:89
 // - undefined variable at app/Http/Controllers/SafeController.php:91
 // - undefined variable at app/Http/Controllers/SafeController.php:91
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -108,23 +108,13 @@ func SafeControllerCreateStash(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/safes/create/token`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a column the model doesn't map).
+// - write of a column the model doesn't map at app/Http/Controllers/SafeController.php:77
+// - undefined variable at app/Http/Controllers/SafeController.php:79
+// - undefined variable at app/Http/Controllers/SafeController.php:79
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func SafeControllerCreateToken(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2, err := php.Encrypt(r, "a secret")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go3 := php.Ptr(cognate_go2)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go6, err := php.Create[models.Safe](r, "safes", db.Values{"label": cognate_go1, "token": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	safe := cognate_go6
-	_ = safe
-	return php.JSONResponse(php.Object{{Key: "id", Value: safe.ID}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerCreateVault is PHP's `App\Http\Controllers\SafeController@createVault` (app/Http/Controllers/SafeController.php:39).
@@ -264,7 +254,8 @@ func SafeControllerReadStash(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/safes/{id}/read-token`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SafeController.php:72` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func SafeControllerReadToken(r *web.Request, params []string) *web.Response {
 	id_text := params[0]
 	_ = id_text
@@ -274,16 +265,7 @@ func SafeControllerReadToken(r *web.Request, params []string) *web.Response {
 	}
 	id := cognate_go1
 	_ = id
-	cognate_go2 := id
-	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Safe](), cognate_go2, cognate_go2, "App\\Models\\Safe")
-	if err != nil {
-		return web.Fail(err)
-	}
-	cognate_go4, err := php.DecryptOpt(r, cognate_go3.Token)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "v", Value: cognate_go4}}, 200)
+	return php.NotTranslated()
 }
 
 // SafeControllerReadVault is PHP's `App\Http\Controllers\SafeController@readVault` (app/Http/Controllers/SafeController.php:34).

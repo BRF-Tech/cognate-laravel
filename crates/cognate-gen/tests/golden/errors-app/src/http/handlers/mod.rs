@@ -4,6 +4,7 @@
 //! Handlers, one module per PHP controller (closures in `closures`).
 
 pub mod chronlet_controller;
+pub mod chronlet_read_controller;
 pub mod closures;
 pub mod locker_controller;
 pub mod stampset_controller;

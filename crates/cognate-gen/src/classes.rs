@@ -146,10 +146,18 @@ pub fn analyze(
             };
             let base = names::basename(&class.fqn).to_owned();
             let module = names::unique(names::ident(&base), &mut modules);
+            // Default-deny (`attributes::unread_in_chain`): an attribute the generator doesn't
+            // read stops the class as a gap does: a job's or a command's `handle()` fails, a
+            // policy's abilities deny.
+            let attrs = crate::attributes::gaps(
+                &crate::attributes::unread_in_chain(facts, &class.fqn, crate::attributes::ALLOWED),
+                &format!("{file}:{}", class.line),
+            );
             match role {
                 Role::Job => {
                     let tenancy = app.and_then(|a| a.queue_tenancy.clone());
-                    let (job, unit, counts) = job(class, &file, &module, structs, &ctx, tenancy);
+                    let (job, unit, counts) =
+                        job(class, &file, &module, structs, &ctx, tenancy, attrs);
                     out.coverage.methods_total += 1;
                     out.coverage.expressions_total += counts.expressions;
                     out.coverage.expressions_translated += counts.translated;
@@ -161,7 +169,7 @@ pub fn analyze(
                 }
                 Role::Command => {
                     let Some((command, unit, counts)) =
-                        command(class, &file, &module, structs, &ctx)
+                        command(class, &file, &module, structs, &ctx, attrs)
                     else {
                         continue;
                     };
@@ -175,8 +183,15 @@ pub fn analyze(
                     out.units.push(unit);
                 }
                 Role::Policy => {
-                    let (policy, unit) =
-                        policy(class, &file, &module, structs, &ctx, &mut out.coverage);
+                    let (policy, unit) = policy(
+                        class,
+                        &file,
+                        &module,
+                        structs,
+                        &ctx,
+                        &mut out.coverage,
+                        attrs,
+                    );
                     out.policies.push(policy);
                     out.units.push(unit);
                 }
@@ -453,9 +468,10 @@ fn job(
     structs: &BTreeMap<String, String>,
     ctx: &MakeCtx<'_, '_>,
     tenancy: Option<String>,
+    attrs: Vec<Gap>,
 ) -> (ir::Job, Unit, body::Counts) {
     let name = names::type_name(names::basename(&class.fqn));
-    let mut gaps = Vec::new();
+    let mut gaps = attrs;
     let mut fields = Vec::new();
     let mut props = BTreeMap::new();
     if let Some(ctor) = class.method("__construct") {
@@ -655,6 +671,7 @@ fn command(
     module: &str,
     structs: &BTreeMap<String, String>,
     ctx: &MakeCtx<'_, '_>,
+    attrs: Vec<Gap>,
 ) -> Option<(ir::Command, Unit, body::Counts)> {
     let signature = match class.property("signature").and_then(|p| p.default.as_ref()) {
         Some(Expr::Str(s)) => s.clone(),
@@ -667,7 +684,7 @@ fn command(
         Some(Expr::Str(s)) => Some(s.clone()),
         _ => None,
     };
-    let mut gaps = Vec::new();
+    let mut gaps = attrs;
     let (name, args) = parse_signature(&signature);
     let mut props = BTreeMap::new();
     for a in &args {
@@ -830,15 +847,17 @@ fn policy(
     structs: &BTreeMap<String, String>,
     ctx: &MakeCtx<'_, '_>,
     coverage: &mut Coverage,
+    attrs: Vec<Gap>,
 ) -> (ir::Policy, Unit) {
     let name = names::type_name(names::basename(&class.fqn));
     let mut methods = Vec::new();
-    let mut all_gaps = Vec::new();
+    let mut all_gaps = attrs.clone();
     for m in &class.methods {
         if m.is_static || m.name.starts_with("__") || m.name == "before" {
             continue;
         }
-        let mut gaps = Vec::new();
+        // The class's attribute gaps deny every ability; the unit names them once.
+        let mut gaps = attrs.clone();
         let mut params = Vec::new();
         let mut vars = Vec::new();
         for p in &m.params {
@@ -887,7 +906,7 @@ fn policy(
             Ok(_) => {}
             Err(g) => gaps.extend(g),
         }
-        all_gaps.extend(gaps.iter().cloned());
+        all_gaps.extend(gaps.iter().skip(attrs.len()).cloned());
         methods.push(ir::PolicyMethod {
             name: names::ident(&m.name),
             php: m.name.clone(),

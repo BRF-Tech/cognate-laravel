@@ -106,6 +106,16 @@ pub struct Arg {
     pub spread: bool,
 }
 
+/// A PHP attribute (`#[Name(..)]`) on a class, method, function, closure, property or
+/// parameter: its name, resolved through the file's namespace and `use` imports, and its
+/// arguments. A partial-application placeholder argument is `Expr::Unsupported`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attr {
+    pub name: String,
+    pub args: Vec<Arg>,
+    pub line: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatchArm {
     /// `None` for `default`.
@@ -256,6 +266,8 @@ pub struct Param {
     pub readonly: bool,
     /// The docblock right before the parameter (`/** @var list<int> */`).
     pub doc: Option<String>,
+    /// Its attributes (`#[SensitiveParameter]`, `#[CurrentUser]`).
+    pub attributes: Vec<Attr>,
 }
 
 /// A method, function, closure or arrow function.
@@ -277,6 +289,8 @@ pub struct FunctionLike {
     pub doc: Option<String>,
     /// An abstract method (or an interface's): it has no body.
     pub is_abstract: bool,
+    /// Its attributes (`#[Initialize]`, `#[Override]`).
+    pub attributes: Vec<Attr>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -298,6 +312,8 @@ pub struct Property {
     pub visibility: Visibility,
     pub doc: Option<String>,
     pub line: u32,
+    /// Its attributes.
+    pub attributes: Vec<Attr>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -322,6 +338,11 @@ pub struct Class {
     /// Interfaces an interface extends.
     pub parents: Vec<String>,
     pub doc: Option<String>,
+    /// The class's own attributes (`#[Hidden([..])]`, `#[ObservedBy(..)]`), in source order.
+    pub attributes: Vec<Attr>,
+    /// Its hooked properties (PHP 8.4 `public array $x { get => .. }`), by name: their values
+    /// aren't read, so they aren't among `properties`.
+    pub hooked: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1065,6 +1086,7 @@ impl Converter {
                 let line = self.line(class.name.span);
                 let mut out = self.class_like(fqn, line, ClassKind::Class, &class.members);
                 out.doc = self.doc_before(class.span().start.offset);
+                out.attributes = self.attrs(&class.attribute_lists);
                 for m in class.modifiers.iter() {
                     match m {
                         Modifier::Final(_) => out.modifiers.push("final".to_owned()),
@@ -1093,7 +1115,8 @@ impl Converter {
             Statement::Trait(t) => {
                 let fqn = self.qualify(&text(t.name.value));
                 let line = self.line(t.name.span);
-                let out = self.class_like(fqn, line, ClassKind::Trait, &t.members);
+                let mut out = self.class_like(fqn, line, ClassKind::Trait, &t.members);
+                out.attributes = self.attrs(&t.attribute_lists);
                 file.classes.push(out);
             }
             Statement::Interface(i) => {
@@ -1101,6 +1124,7 @@ impl Converter {
                 let line = self.line(i.name.span);
                 let mut out = self.class_like(fqn, line, ClassKind::Interface, &i.members);
                 out.doc = self.doc_before(i.span().start.offset);
+                out.attributes = self.attrs(&i.attribute_lists);
                 out.parents = i
                     .extends
                     .as_ref()
@@ -1117,6 +1141,7 @@ impl Converter {
                 let fqn = self.qualify(&text(e.name.value));
                 let line = self.line(e.name.span);
                 let mut out = self.class_like(fqn, line, ClassKind::Enum, &e.members);
+                out.attributes = self.attrs(&e.attribute_lists);
                 out.backing = e
                     .backing_type_hint
                     .as_ref()
@@ -1131,6 +1156,8 @@ impl Converter {
                     function.return_type_hint.as_ref(),
                     &function.body.statements.iter().collect::<Vec<_>>(),
                 );
+                let mut f = f;
+                f.attributes = self.attrs(&function.attribute_lists);
                 file.functions.push(f);
             }
             Statement::OpeningTag(_)
@@ -1211,6 +1238,8 @@ impl Converter {
             hidden_constants: Vec::new(),
             parents: Vec::new(),
             doc: None,
+            attributes: Vec::new(),
+            hooked: Vec::new(),
         };
         for member in members.iter() {
             match member {
@@ -1246,6 +1275,7 @@ impl Converter {
                     let visibility = visibility(p.modifiers.iter());
                     let doc = self.doc_before(p.span().start.offset);
                     let line = self.line(p.span());
+                    let attributes = self.attrs(&p.attribute_lists);
                     for item in p.items.iter() {
                         let (name, default) = match item {
                             PropertyItem::Abstract(a) => (text(a.variable.name), None),
@@ -1263,10 +1293,17 @@ impl Converter {
                             visibility,
                             doc: doc.clone(),
                             line,
+                            attributes: attributes.clone(),
                         });
                     }
                 }
-                ClassLikeMember::Property(mago_syntax::cst::Property::Hooked(_)) => {}
+                ClassLikeMember::Property(mago_syntax::cst::Property::Hooked(h)) => {
+                    let name = match &h.item {
+                        PropertyItem::Abstract(a) => text(a.variable.name),
+                        PropertyItem::Concrete(c) => text(c.variable.name),
+                    };
+                    out.hooked.push(name.trim_start_matches('$').to_owned());
+                }
                 ClassLikeMember::EnumCase(case) => match &case.item {
                     EnumCaseItem::Unit(u) => out.cases.push((text(u.name.value), None)),
                     EnumCaseItem::Backed(b) => out
@@ -1288,6 +1325,7 @@ impl Converter {
                     f.line = self.line(method.name.span);
                     f.doc = self.doc_before(method.span().start.offset);
                     f.is_abstract = matches!(method.body, MethodBody::Abstract(_));
+                    f.attributes = self.attrs(&method.attribute_lists);
                     f.is_static = method
                         .modifiers
                         .iter()
@@ -1380,6 +1418,7 @@ impl Converter {
             arrow: false,
             doc: None,
             is_abstract: false,
+            attributes: Vec::new(),
         }
     }
 
@@ -1406,6 +1445,7 @@ impl Converter {
                         .iter()
                         .any(|m| matches!(m, Modifier::Readonly(_))),
                     doc: self.doc_before(p.span().start.offset),
+                    attributes: self.attrs(&p.attribute_lists),
                 }
             })
             .collect()
@@ -1777,6 +1817,43 @@ impl Converter {
             .collect()
     }
 
+    /// The attributes of a declaration, in source order (`Attr`).
+    fn attrs(&mut self, lists: &Sequence<'_, AttributeList<'_>>) -> Vec<Attr> {
+        let mut out = Vec::new();
+        for list in lists.iter() {
+            for a in list.attributes.iter() {
+                let mut args = Vec::new();
+                if let Some(l) = &a.argument_list {
+                    for p in l.arguments.iter() {
+                        args.push(match p {
+                            PartialArgument::Positional(p) => Arg {
+                                name: None,
+                                value: self.expr(p.value),
+                                spread: p.ellipsis.is_some(),
+                            },
+                            PartialArgument::Named(n) => Arg {
+                                name: Some(text(n.name.value)),
+                                value: self.expr(n.value),
+                                spread: false,
+                            },
+                            _ => Arg {
+                                name: None,
+                                value: Expr::Unsupported("argument placeholder".to_owned()),
+                                spread: false,
+                            },
+                        });
+                    }
+                }
+                out.push(Attr {
+                    name: self.resolve(&text(a.name.value())),
+                    args,
+                    line: self.line(a.span()),
+                });
+            }
+        }
+        out
+    }
+
     fn class_ref(&self, e: &Expression<'_>) -> Option<String> {
         match e {
             Expression::Identifier(id) => Some(self.resolve(&text(id.value()))),
@@ -2108,6 +2185,7 @@ impl Converter {
                     &c.body.statements.iter().collect::<Vec<_>>(),
                 );
                 f.is_static = c.r#static.is_some();
+                f.attributes = self.attrs(&c.attribute_lists);
                 f.uses = c
                     .use_clause
                     .as_ref()
@@ -2146,6 +2224,7 @@ impl Converter {
                     arrow: true,
                     doc: None,
                     is_abstract: false,
+                    attributes: self.attrs(&a.attribute_lists),
                 }))
             }
             Expression::Construct(Construct::Isset(i)) => {
@@ -2218,6 +2297,80 @@ pub fn is_this(e: &Expr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every attribute is kept where it stands (class, method, property, parameter, function,
+    /// closure), its name resolved through the file's `use` imports and namespace and its
+    /// arguments converted; a hooked property is kept by name.
+    #[test]
+    fn keeps_attributes_where_they_stand() {
+        let file = parse(
+            br#"<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes as A;
+use Illuminate\Database\Eloquent\Model;
+#[Hidden(['password', 'token']), A\Table(keyType: 'string')]
+#[Audited]
+class Coat extends Model {
+    #[\Override]
+    protected function casts(): array { return []; }
+    #[A\Initialize]
+    public function prime(#[\SensitiveParameter] string $secret): void {}
+    #[Marked(1)]
+    protected $guarded = [];
+    public array $visible {
+        get => ['id'];
+    }
+}
+#[Pure]
+function helper() { return fn (#[Tagged('x')] $v) => $v; }
+"#,
+        );
+        assert_eq!(file.parse_errors, 0);
+        let coat = file.class("App\\Models\\Coat").unwrap();
+        let names = |attrs: &[Attr]| attrs.iter().map(|a| a.name.clone()).collect::<Vec<_>>();
+        assert_eq!(
+            names(&coat.attributes),
+            [
+                "Illuminate\\Database\\Eloquent\\Attributes\\Hidden",
+                "Illuminate\\Database\\Eloquent\\Attributes\\Table",
+                "App\\Models\\Audited",
+            ]
+        );
+        let Expr::Array(items) = &coat.attributes[0].args[0].value else {
+            panic!("{:?}", coat.attributes[0].args)
+        };
+        assert_eq!(items.len(), 2);
+        assert_eq!(coat.attributes[1].args[0].name.as_deref(), Some("keyType"));
+        assert_eq!(
+            coat.attributes[1].args[0].value,
+            Expr::Str("string".to_owned())
+        );
+        assert_eq!(
+            names(&coat.method("casts").unwrap().attributes),
+            ["Override"]
+        );
+        let prime = coat.method("prime").unwrap();
+        assert_eq!(
+            names(&prime.attributes),
+            ["Illuminate\\Database\\Eloquent\\Attributes\\Initialize"]
+        );
+        assert_eq!(names(&prime.params[0].attributes), ["SensitiveParameter"]);
+        let guarded = coat
+            .properties
+            .iter()
+            .find(|p| p.name == "guarded")
+            .unwrap();
+        assert_eq!(names(&guarded.attributes), ["App\\Models\\Marked"]);
+        assert_eq!(coat.hooked, ["visible"]);
+        assert!(coat.properties.iter().all(|p| p.name != "visible"));
+        let helper = file.functions.iter().find(|f| f.name == "helper").unwrap();
+        assert_eq!(names(&helper.attributes), ["App\\Models\\Pure"]);
+        let Some(Stmt::Return(_, Some(Expr::Closure(arrow)))) = helper.body.first() else {
+            panic!("{:?}", helper.body)
+        };
+        assert_eq!(names(&arrow.params[0].attributes), ["App\\Models\\Tagged"]);
+    }
 
     #[test]
     fn converts_a_controller() {

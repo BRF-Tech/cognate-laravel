@@ -17,7 +17,7 @@ use crate::models::*;
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/TimeletController.php:105` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a time column whose cast status is unknown at app/Http/Controllers/TimeletController.php:105
+/// - read of a column the model leaves out at app/Http/Controllers/TimeletController.php:105
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {

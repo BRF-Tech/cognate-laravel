@@ -1,9 +1,17 @@
 //! Models: `#[model]` structs from `model:show` (casts, hidden attributes, relations), the
 //! live schema (column types) and the model's source (relation arguments, traits), plus Rust
 //! enums for PHP backed-enum casts and morph enums for polymorphic relations.
+//!
+//! A column's cast is model:show's. A column model:show didn't list (a table it couldn't read)
+//! takes the cast the model's own source proves (`cast_set`) where the generator models it
+//! exactly (`exact_cast`), as if model:show had confirmed it; any other such column, and one
+//! model:show lists without the cast the model's source declares, is left out with a gap naming
+//! why (`column_cast`). A model that leaves out its key stays in PHP (`kept_without_key`), and so
+//! does one that carries an attribute the generator doesn't read exactly (`kept_by_attributes`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::attributes::Site;
 use crate::facts::{Facts, PhpModel};
 use crate::ir::{self, Driver, FieldType, RelationKind};
 use crate::names;
@@ -45,6 +53,191 @@ pub struct Output {
     pub units: Vec<Unit>,
     /// PHP class -> Rust struct, for the generated models.
     pub structs: BTreeMap<String, String>,
+    /// PHP class -> why PHP keeps it, for a model whose key column the model leaves out
+    /// (`kept_without_key`) or that carries an attribute the generator doesn't read exactly
+    /// (`kept_by_attributes`): a gap on code that uses it names the reason.
+    pub kept: BTreeMap<String, String>,
+}
+
+/// The gap of a column model:show didn't list whose cast, which only the model's own source
+/// declares, the generator doesn't model exactly on the column's type (`cast_on`).
+pub(crate) const UNCONFIRMED_CAST: &str =
+    "cast model:show didn't confirm, not modelled on the column's type";
+/// The gap of a column model:show lists without a cast while the model's own source declares one.
+pub(crate) const LISTED_WITHOUT_CAST: &str =
+    "column model:show lists without the cast its source declares";
+/// The gap of a column model:show didn't list on a model whose cast set isn't provable
+/// (`cast_set`).
+pub(crate) const CAST_SET_NOT_PROVABLE: &str = "cast set not provable";
+/// The gap of a column model:show didn't list on a model whose visibility isn't provable
+/// (`visibility_set`).
+pub(crate) const VISIBILITY_NOT_PROVABLE: &str = "visibility not provable";
+
+/// The classes a model whose cast set its source proves extends directly (`cast_set`).
+const CAST_BASES: &[&str] = &[
+    "Illuminate\\Database\\Eloquent\\Model",
+    "Illuminate\\Foundation\\Auth\\User",
+    "Illuminate\\Database\\Eloquent\\Relations\\Pivot",
+];
+
+/// Eloquent's soft-delete trait: it casts `DELETED_AT` (`deleted_at`) to `datetime`.
+const SOFT_DELETES: &str = "Illuminate\\Database\\Eloquent\\SoftDeletes";
+
+/// The traits a model whose cast set its source proves may use: they add no cast, but
+/// `SoftDeletes`, whose one cast `cast_set` adds.
+const CAST_TRAITS: &[&str] = &[
+    SOFT_DELETES,
+    "Illuminate\\Database\\Eloquent\\Factories\\HasFactory",
+    "Illuminate\\Notifications\\Notifiable",
+];
+
+/// Methods whose override changes a model's casts or the key and timestamp columns they cover.
+const CAST_METHODS: &[&str] = &[
+    "getCasts",
+    "hasCast",
+    "mergeCasts",
+    "initializeHasAttributes",
+    "getDates",
+    "getKeyName",
+    "getKeyType",
+    "getIncrementing",
+    "usesTimestamps",
+    "getCreatedAtColumn",
+    "getUpdatedAtColumn",
+    "getDeletedAtColumn",
+];
+
+/// The namespace of Eloquent's model attributes (Laravel 13).
+const ELOQUENT_ATTRIBUTES: &str = "Illuminate\\Database\\Eloquent\\Attributes\\";
+
+/// Eloquent's model attributes that set the key, its type, the timestamps or the date format
+/// (`Model::initializeModelAttributes()`, `HasTimestamps::initializeHasTimestamps()`,
+/// `HasAttributes::initializeHasAttributes()`): with one, the cast set isn't provable.
+const ATTRIBUTES_NOT_PROVABLE: &[&str] = &[
+    "Table",
+    "WithoutIncrementing",
+    "WithoutTimestamps",
+    "DateFormat",
+];
+
+/// Eloquent's method attributes that make it run the method at boot or at construction
+/// (`Model::bootTraits()`): the method may set casts or visibility.
+const ATTRIBUTES_RUN: &[&str] = &["Initialize", "Boot"];
+
+/// Eloquent's model attributes that set only what mass assignment reads, `$fillable` and
+/// `$guarded`: Laravel 13's `GuardsAttributes::initializeGuardsAttributes()` reads `Fillable`
+/// (`Concerns/GuardsAttributes.php:49`), `Unguarded` (`:54`) and `Guarded` (`:57`), and no other
+/// framework code reads them. They change neither the cast set nor the visibility, so a model
+/// with one keeps both provable; mass assignment itself isn't modelled here.
+const ATTRIBUTES_GUARDS: &[&str] = &["Fillable", "Guarded", "Unguarded"];
+
+/// What a model's own attributes (`#[..]` on the class, its methods and its properties) and its
+/// hooked properties prove. Every attribute is one of: read exactly (`#[Hidden]`, `#[Visible]`,
+/// `#[Appends]` with literal names, merged into `$hidden`, `$visible` and `$appends` as
+/// `mergeHidden()`, `mergeVisible()` and `mergeAppends()` do); one that makes the cast set and
+/// the visibility not provable (`ATTRIBUTES_NOT_PROVABLE`, `ATTRIBUTES_RUN`); allowed, as
+/// changing neither (`attributes::ALLOWED` and, on the class, `ATTRIBUTES_GUARDS`); or any
+/// other, on the class, a method, a parameter, a property or a
+/// closure in a method's body (`attributes::of_class`), which makes them not provable too,
+/// naming it where it stands. A
+/// hooked property, and a method named `initialize..` (it may override the initializer of a
+/// trait Eloquent runs at construction), make them not provable as well.
+pub(crate) struct ModelAttributes {
+    pub(crate) hidden: Vec<String>,
+    pub(crate) visible: Vec<String>,
+    pub(crate) appends: Vec<String>,
+    /// Why the cast set and the visibility aren't provable (empty: they may be).
+    pub(crate) why: Vec<String>,
+}
+
+/// `c`'s own attributes and hooked properties (`ModelAttributes`).
+pub(crate) fn model_attributes(c: &php::Class) -> ModelAttributes {
+    let mut out = ModelAttributes {
+        hidden: Vec::new(),
+        visible: Vec::new(),
+        appends: Vec::new(),
+        why: Vec::new(),
+    };
+    let eloquent = |name: &str| -> Option<String> {
+        name.strip_prefix(ELOQUENT_ATTRIBUTES)
+            .filter(|n| !n.contains('\\'))
+            .map(str::to_owned)
+    };
+    let mut read: Vec<String> = Vec::new();
+    for (site, a) in crate::attributes::of_class(c) {
+        match (&site, eloquent(a.name.as_str()).as_deref()) {
+            (Site::Class, Some(n @ ("Hidden" | "Visible" | "Appends"))) => {
+                if read.iter().any(|r| r == n) {
+                    out.why.push(format!("`#[{n}]` repeated"));
+                    continue;
+                }
+                read.push(n.to_owned());
+                match attribute_names(&a.args) {
+                    Some(names) => match n {
+                        "Hidden" => out.hidden.extend(names),
+                        "Visible" => out.visible.extend(names),
+                        _ => out.appends.extend(names),
+                    },
+                    None => out
+                        .why
+                        .push(format!("`#[{n}]` with arguments that aren't literal names")),
+                }
+            }
+            (Site::Class, Some(n)) if ATTRIBUTES_NOT_PROVABLE.contains(&n) => {
+                out.why.push(format!("attribute `#[{n}]`"));
+            }
+            (Site::Class, Some(n)) if ATTRIBUTES_GUARDS.contains(&n) => {}
+            (Site::Method(m), Some(n)) if ATTRIBUTES_RUN.contains(&n) => {
+                out.why.push(format!("`{m}()` carries `#[{n}]`"));
+            }
+            _ if crate::attributes::ALLOWED.contains(&a.name.as_str()) => {}
+            _ => out.why.push(site.reason(&a.name)),
+        }
+    }
+    for m in &c.methods {
+        if m.name.to_ascii_lowercase().starts_with("initialize")
+            && !CAST_METHODS.iter().any(|n| n.eq_ignore_ascii_case(&m.name))
+        {
+            out.why.push(format!("`{}()` overridden", m.name));
+        }
+    }
+    for h in &c.hooked {
+        out.why.push(format!("hooked property `${h}`"));
+    }
+    out
+}
+
+/// The names `#[Hidden(..)]`, `#[Visible(..)]` or `#[Appends(..)]` gives (`...$columns`: a first
+/// argument that is an array is the list, else every argument is a name), when each is a literal
+/// string: positional, with no spread and no key.
+fn attribute_names(args: &[php::Arg]) -> Option<Vec<String>> {
+    if args.iter().any(|a| a.spread || a.name.is_some()) {
+        return None;
+    }
+    match args.first().map(|a| &a.value) {
+        Some(Expr::Array(items)) => items
+            .iter()
+            .map(|i| match (i.spread, &i.key, &i.value) {
+                (false, None, Expr::Str(v)) => Some(v.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => args
+            .iter()
+            .map(|a| match &a.value {
+                Expr::Str(v) => Some(v.clone()),
+                _ => None,
+            })
+            .collect(),
+    }
+}
+
+/// Why a column's cast leaves it out of the model: the gap's construct and evidence, and the
+/// reason `ir::Model::left_out` gives.
+struct CastLeftOut {
+    construct: &'static str,
+    evidence: String,
+    why: String,
 }
 
 struct Pending {
@@ -123,16 +316,11 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 notes: Vec::new(),
                 authenticatable: false,
                 left_out: Vec::new(),
-                attributes_shown: !m.attributes.is_empty(),
             },
             gaps: Vec::new(),
         });
     }
 
-    let structs: BTreeMap<String, String> = pending
-        .iter()
-        .map(|p| (p.php.class.clone(), p.name.clone()))
-        .collect();
     let mut enums: BTreeMap<String, ir::EnumType> = BTreeMap::new();
     let mut enum_names = taken.clone();
     // A `timestamp with time zone` column maps only where the app's zone is a fixed 'UTC'.
@@ -166,16 +354,26 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 bridge: None,
             });
         }
+        // The casts of the columns model:show didn't list: the model's own, when its source
+        // proves them.
+        let set = p.source.as_deref().map_or_else(
+            || Err("no source for the model".to_owned()),
+            |f| cast_set(f, &p.php.class),
+        );
+        // Their visibility: the model's own, when its source proves it.
+        let shown = p.source.as_deref().map_or_else(
+            || Err("no source for the model".to_owned()),
+            |f| visibility_set(f, &p.php.class),
+        );
         let mut field_names = BTreeSet::new();
         for column in &p.table.columns {
             let attr = attrs.get(column.name.as_str()).copied();
-            let cast = attr.and_then(|a| a.cast.clone());
             // A column with a PHP accessor or mutator (model:show's cast `accessor` or
             // `attribute`; for a column model:show didn't report, one the model's own source
             // declares): PHP reads or writes its value through code that isn't translated, so
             // the model leaves it out, and a read, a write, or a JSON of the model that shows it
             // fails closed. The key column keeps its field.
-            let accessor = match cast.as_deref() {
+            let accessor = match attr.and_then(|a| a.cast.as_deref()) {
                 Some(c @ ("accessor" | "attribute")) => Some(c),
                 Some(_) => None,
                 None if attr.is_none() => p
@@ -203,21 +401,85 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 p.model.left_out.push((column.name.clone(), why));
                 continue;
             }
+            let at = format!("`{}.{}`", p.table.name, column.name);
+            let (cast, confirmed) = match column_cast(
+                &p.table.name,
+                column,
+                attr,
+                p.source.as_deref(),
+                &p.php.class,
+                &set,
+            ) {
+                Ok(decided) => decided,
+                Err(left) => {
+                    p.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: left.construct.to_owned(),
+                        location: location.clone(),
+                        evidence: left.evidence,
+                        bridge: None,
+                    });
+                    p.model.left_out.push((column.name.clone(), left.why));
+                    continue;
+                }
+            };
+            // The visibility of a column model:show didn't list: the model's literal `$hidden`
+            // and `$visible`, when its source proves them.
+            let mut hidden = attr.is_some_and(|a| a.hidden);
+            if attr.is_none() {
+                match &shown {
+                    Ok(s) => hidden = s.hides(&column.name),
+                    Err(reasons) => {
+                        let why = format!("{VISIBILITY_NOT_PROVABLE}: {reasons}");
+                        p.gaps.push(Gap {
+                            class: GapClass::NotYet,
+                            construct: VISIBILITY_NOT_PROVABLE.to_owned(),
+                            location: location.clone(),
+                            evidence: format!(
+                                "{at}: model:show didn't list it and the model's visibility isn't provable from its source ({reasons}), so whether PHP's JSON shows it isn't known; the field is left out"
+                            ),
+                            bridge: None,
+                        });
+                        p.model.left_out.push((column.name.clone(), why));
+                        continue;
+                    }
+                }
+            }
             let zoned = driver == Driver::Postgres
                 && !column.user_defined
                 && with_time_zone(&column.ty)
                 && !fixed_utc;
-            let (ty, note) = if zoned {
-                (None, None)
+            let typed = if zoned {
+                Ok((None, None))
             } else {
                 field_type(
                     driver,
                     column,
                     cast.as_deref(),
+                    confirmed,
                     facts,
                     &mut enums,
                     &mut enum_names,
                 )
+            };
+            let (ty, note) = match typed {
+                Ok(typed) => typed,
+                Err(why) => {
+                    p.gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: if confirmed {
+                            CAST_NOT_EXACT
+                        } else {
+                            UNCONFIRMED_CAST
+                        }
+                        .to_owned(),
+                        location: location.clone(),
+                        evidence: format!("{at}: {why}; the field is left out"),
+                        bridge: None,
+                    });
+                    p.model.left_out.push((column.name.clone(), why));
+                    continue;
+                }
             };
             let Some(mut ty) = ty else {
                 let (evidence, why) = if zoned {
@@ -255,23 +517,11 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 p.model.left_out.push((column.name.clone(), why));
                 continue;
             };
-            let mut hidden = attr.is_some_and(|a| a.hidden);
-            let source_cast = if cast.is_none() {
-                p.source
-                    .as_deref()
-                    .and_then(|f| declared_cast(f, &p.model.class, &column.name, true))
-            } else {
-                None
-            };
             // A security cast's column stays out of JSON: PHP serializes the decrypted value,
             // which the model doesn't hold; a `hashed` one (a `PasswordHash`, which laravel-rust
             // never serializes) too. The JSON of a model whose such column PHP serializes fails
-            // closed (`T::secure_serialized`). The cast is php-facts', else the one the model's
-            // source declares.
-            let secure = cast
-                .clone()
-                .or_else(|| source_cast.clone())
-                .and_then(|c| secure_cast(&c));
+            // closed (`T::secure_serialized`).
+            let secure = cast.as_deref().and_then(secure_cast);
             if matches!(
                 secure,
                 Some(SecureCast::Encrypted | SecureCast::NotModelled)
@@ -315,8 +565,8 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                     &ty,
                     &column.ty,
                     &column.name,
-                    cast.as_deref(),
-                    source_cast.as_deref(),
+                    cast.as_deref().filter(|_| attr.is_some()),
+                    cast.as_deref().filter(|_| attr.is_none()),
                     attr.is_some(),
                     facts,
                     &p.model.class,
@@ -332,7 +582,6 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 hidden,
                 doc: None,
                 cast,
-                source_cast,
                 uncast_time,
                 name,
             });
@@ -388,7 +637,11 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         if let Some(src) = &p.source
             && let Some(class) = src.class(&p.php.class)
         {
-            if class.traits.iter().any(|t| t.ends_with("\\SoftDeletes")) {
+            if class
+                .traits
+                .iter()
+                .any(|t| t.trim_start_matches('\\') == SOFT_DELETES)
+            {
                 p.model.notes.push(
                     "PHP soft-deletes this model (`SoftDeletes`). Laravel Rust 0.1.4 has the `deleted_at` column but no query-level soft delete: filter `deleted_at` in every query."
                         .to_owned(),
@@ -416,6 +669,34 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         }
     }
 
+    // A model that carries an attribute the generator doesn't read exactly stays in PHP
+    // (`kept_by_attributes`), its reason first, as it holds whatever model:show lists; so does
+    // one whose key column it leaves out (`kept_without_key`).
+    let mut kept = BTreeMap::new();
+    pending.retain(|p| {
+        match kept_by_attributes(facts, &p.php.class, &p.table.name).or_else(|| kept_without_key(p))
+        {
+            None => true,
+            Some(why) => {
+                let mut unit = Unit::new(
+                    Kind::Model,
+                    format!("model:{}", p.php.class),
+                    Status::KeptInPhp,
+                )
+                .source(p.file.clone())
+                .reason(why.clone());
+                unit.gaps = p.gaps.clone();
+                units.push(unit);
+                kept.insert(p.php.class.clone(), why);
+                false
+            }
+        }
+    });
+    let structs: BTreeMap<String, String> = pending
+        .iter()
+        .map(|p| (p.php.class.clone(), p.name.clone()))
+        .collect();
+
     // Relations.
     let by_class: BTreeMap<String, usize> = pending
         .iter()
@@ -441,6 +722,21 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 location: location.clone(),
                 evidence,
                 bridge: None,
+            };
+            // A key column the model `pi` leaves out: the relation would name a field the
+            // generated model hasn't got, so it isn't modelled (`left_out_key`).
+            let left_key = |pi: usize, column: &str| {
+                left_out_key(&pending[pi], column).map(|why| {
+                    gap(
+                        "relation whose key column the model leaves out",
+                        format!(
+                            "`{}::{}()`: `{}.{column}` is left out ({why})",
+                            names::basename(&p.php.class),
+                            rel.name,
+                            pending[pi].table.name
+                        ),
+                    )
+                })
             };
             let call = p
                 .source
@@ -537,6 +833,11 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                                 gaps[i].push(gap("relation whose key column isn't in the schema", format!("`{}.{fk}`", p.table.name)));
                                 continue;
                             };
+                            let owner = str_arg(2).unwrap_or_else(|| "id".to_owned());
+                            if let Some(g) = left_key(i, &fk).or_else(|| left_key(ri, &owner)) {
+                                gaps[i].push(g);
+                                continue;
+                            }
                             optional = col.nullable;
                             if fk != format!("{field}_id") {
                                 args.push(("foreign_key".to_owned(), field_of(&p.model, &fk)));
@@ -550,6 +851,11 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                             let fk = str_arg(1).unwrap_or_else(|| format!("{}_id", names::snake(names::basename(&p.php.class))));
                             if !pending[ri].table.columns.iter().any(|c| c.name == fk) {
                                 gaps[i].push(gap("relation whose key column isn't in the schema", format!("`{}.{fk}`", pending[ri].table.name)));
+                                continue;
+                            }
+                            let local = str_arg(2).unwrap_or_else(|| "id".to_owned());
+                            if let Some(g) = left_key(ri, &fk).or_else(|| left_key(i, &local)) {
+                                gaps[i].push(g);
                                 continue;
                             }
                             if fk != format!("{}_id", names::snake(&p.name)) {
@@ -614,6 +920,10 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                         gaps[i].push(gap("morph relation with custom columns", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
                         continue;
                     }
+                    if let Some(g) = left_key(ri, &format!("{morph}_type")).or_else(|| left_key(ri, &format!("{morph}_id"))) {
+                        gaps[i].push(g);
+                        continue;
+                    }
                     morph_groups.entry((ri, morph.clone())).or_default().insert(i);
                     relations[i].push(ir::Relation {
                         kind: if kind == "MorphMany" { RelationKind::MorphMany } else { RelationKind::MorphOne },
@@ -634,7 +944,12 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                         gaps[i].push(gap("morph relation with custom columns", format!("`{}::{}()`", names::basename(&p.php.class), rel.name)));
                         continue;
                     }
-                    morph_groups.entry((i, names::snake(&name))).or_default();
+                    let morph = names::snake(&name);
+                    if let Some(g) = left_key(i, &format!("{morph}_type")).or_else(|| left_key(i, &format!("{morph}_id"))) {
+                        gaps[i].push(g);
+                        continue;
+                    }
+                    morph_groups.entry((i, morph)).or_default();
                 }
                 other => gaps[i].push(gap(
                     &format!("{other} relation"),
@@ -734,6 +1049,41 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
     for (i, mut p) in pending.into_iter().enumerate() {
         p.model.relations = std::mem::take(&mut relations[i]);
         p.gaps.extend(std::mem::take(&mut gaps[i]));
+        // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
+        // derive `Authenticatable` (laravel-rust docs/authentication.md, "Registering the
+        // session guard"), with the hashed password and the remember token. The derive requires
+        // both fields (laravel-rust-http-macros 0.1.5 `authenticatable.rs`): a model without a
+        // `remember_token` field doesn't derive it, and the guard middleware of the app's routes
+        // answers 501 (`routes::analyze`).
+        if p.model.class == auth_model(facts)
+            && p.model
+                .fields
+                .iter()
+                .any(|f| f.name == "password" && f.ty == FieldType::PasswordHash && !f.nullable)
+        {
+            if p.model
+                .fields
+                .iter()
+                .any(|f| f.name == "remember_token" && f.ty == FieldType::Text)
+            {
+                p.model.authenticatable = true;
+                for f in &mut p.model.fields {
+                    if f.name == "remember_token" && f.ty == FieldType::Text {
+                        f.ty = FieldType::RememberToken;
+                    }
+                }
+            } else {
+                let why = match p.model.left_out.iter().find(|(c, _)| c == "remember_token") {
+                    Some((_, why)) => {
+                        format!("`{}.remember_token` is left out ({why})", p.table.name)
+                    }
+                    None => format!("`{}` has no text `remember_token` column", p.table.name),
+                };
+                p.model.notes.push(format!(
+                    "The app's user model doesn't derive `Authenticatable`: {why}, and the derive needs it. The app registers no session guard, so its `auth`, `guest` and `verified` routes answer 501."
+                ));
+            }
+        }
         let status = if p.gaps.is_empty() {
             Status::Generated
         } else {
@@ -749,22 +1099,6 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         }
         unit.gaps = p.gaps.clone();
         units.push(unit);
-        // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
-        // derive `Authenticatable` (laravel-rust docs/authentication.md, "Registering the
-        // session guard"), with the hashed password and the remember token.
-        if p.model.class == auth_model(facts)
-            && p.model
-                .fields
-                .iter()
-                .any(|f| f.name == "password" && f.ty == FieldType::PasswordHash && !f.nullable)
-        {
-            p.model.authenticatable = true;
-            for f in &mut p.model.fields {
-                if f.name == "remember_token" && f.ty == FieldType::Text {
-                    f.ty = FieldType::RememberToken;
-                }
-            }
-        }
         models.push(p.model);
     }
     Output {
@@ -773,10 +1107,555 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
         morphs,
         units,
         structs,
+        kept,
     }
 }
 
+/// Why PHP keeps the model `p`: the model leaves out its key column (the single primary key
+/// column, else `id`), and a Laravel Rust model needs one, an `id` field or a `#[key]` one
+/// (laravel-rust 0.1.5 `#[model]`). `None`: it keeps its key, or the table has none.
+fn kept_without_key(p: &Pending) -> Option<String> {
+    let key = match p.table.primary_key.as_slice() {
+        [single] => single.as_str(),
+        _ if p.table.columns.iter().any(|c| c.name == "id") => "id",
+        _ => return None,
+    };
+    if let Some((_, why)) = p.model.left_out.iter().find(|(c, _)| c == key) {
+        return Some(format!(
+            "its key `{}.{key}` is left out ({why}), and a Laravel Rust model needs one",
+            p.table.name
+        ));
+    }
+    // A table's `id` column beside another key: the generated code reads a model's `id`
+    // (`fresh()`, `refresh()`, `save()`, the upserts), which the struct hasn't got once the
+    // column is left out.
+    let (_, why) = p.model.left_out.iter().find(|(c, _)| c == "id")?;
+    Some(format!(
+        "its column `{}.id` is left out ({why}), and the generated code reads a model's `id`",
+        p.table.name
+    ))
+}
+
+/// Eloquent's attributes that leave a model generated when its own class carries them: read
+/// exactly (`#[Hidden]`, `#[Visible]`, `#[Appends]`: `model_attributes`), changing neither the
+/// cast set, the visibility nor what the generator translates (`ATTRIBUTES_GUARDS`), or read
+/// with the model's events (`#[ObservedBy]`).
+const ATTRIBUTES_KEPT_GENERATED: &[&str] = &[
+    "Hidden",
+    "Visible",
+    "Appends",
+    "Fillable",
+    "Guarded",
+    "Unguarded",
+    "ObservedBy",
+];
+
+/// Why PHP keeps the model `class` (table `table`) for its attributes: its class, a method, a
+/// property or a parameter of it, or a parent or a trait of the app's own
+/// (`attributes::of_class` on each), carries an attribute the generator doesn't read exactly.
+/// Every attribute keeps the model in PHP but `attributes::ALLOWED` anywhere,
+/// `ATTRIBUTES_KEPT_GENERATED` on the model's own class, and a `#[Table]` there that names only
+/// the table the facts give; exact support comes per attribute. `None`: none does.
+fn kept_by_attributes(facts: &Facts, class: &str, table: &str) -> Option<String> {
+    let class = class.trim_start_matches('\\');
+    let mut names = vec![class.to_owned()];
+    names.extend(facts.ancestors(class));
+    let mut seen = BTreeSet::new();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < names.len() {
+        let name = names[i].clone();
+        i += 1;
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let Some((_, file)) = facts.class(&name) else {
+            continue;
+        };
+        let Some(c) = file.class(&name) else {
+            continue;
+        };
+        names.extend(
+            c.traits
+                .iter()
+                .map(|t| t.trim_start_matches('\\').to_owned()),
+        );
+        for (site, a) in crate::attributes::of_class(c) {
+            if crate::attributes::ALLOWED.contains(&a.name.as_str()) {
+                continue;
+            }
+            if name == class && site == Site::Class {
+                let eloquent = a
+                    .name
+                    .strip_prefix(ELOQUENT_ATTRIBUTES)
+                    .filter(|n| !n.contains('\\'));
+                if eloquent.is_some_and(|n| ATTRIBUTES_KEPT_GENERATED.contains(&n)) {
+                    continue;
+                }
+                if eloquent == Some("Table") && table_named(&a.args) == Some(table) {
+                    continue;
+                }
+            }
+            let why = site.reason(&a.name);
+            out.push(if name == class {
+                why
+            } else {
+                format!("{why} (in `{name}`)")
+            });
+        }
+    }
+    (!out.is_empty()).then(|| {
+        format!(
+            "it carries {}, which the generator doesn't read exactly",
+            out.join(", ")
+        )
+    })
+}
+
+/// The table a `#[Table(..)]` names when that is all it sets: one literal string argument,
+/// positional or `name:`.
+fn table_named(args: &[php::Arg]) -> Option<&str> {
+    match args {
+        [a] if !a.spread && matches!(a.name.as_deref(), None | Some("name")) => match &a.value {
+            Expr::Str(s) => Some(s.as_str()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The cast the model gives `column` and whether model:show confirmed it, or why the model leaves
+/// the column out. A column model:show lists takes model:show's cast, unless model:show gives
+/// none and the model's own source declares one: then neither side is trusted. A column
+/// model:show didn't list (a table it couldn't read, a tenant's) takes the cast the model's cast
+/// set gives it (`cast_set`), or none, and the visibility the model's literal `$hidden` and
+/// `$visible` give it (`visibility_set`). `field_type` then models the cast exactly on the
+/// column's type, or the model leaves the column out, never keeping its bare column type.
+fn column_cast(
+    table: &str,
+    column: &Column,
+    attr: Option<&crate::facts::PhpAttribute>,
+    source: Option<&php::File>,
+    class: &str,
+    set: &Result<BTreeMap<String, String>, String>,
+) -> Result<(Option<String>, bool), CastLeftOut> {
+    let at = format!("`{table}.{}`", column.name);
+    if let Some(a) = attr {
+        if a.cast.is_none()
+            && let Some(own) = source.and_then(|f| declared_cast(f, class, &column.name, true))
+        {
+            return Err(CastLeftOut {
+                construct: LISTED_WITHOUT_CAST,
+                evidence: format!(
+                    "model:show lists {at} without a cast, the model's source declares `{own}`; the field is left out"
+                ),
+                why: format!(
+                    "model:show lists it without a cast, the model's source declares `{own}`"
+                ),
+            });
+        }
+        return Ok((a.cast.clone(), true));
+    }
+    let set = set.as_ref().map_err(|reasons| CastLeftOut {
+        construct: CAST_SET_NOT_PROVABLE,
+        evidence: format!(
+            "{at}: model:show didn't list it and the model's cast set isn't provable ({reasons}), so its cast is unknown, and its {VISIBILITY_NOT_PROVABLE} either; the field is left out"
+        ),
+        why: format!("{CAST_SET_NOT_PROVABLE}: {reasons}"),
+    })?;
+    Ok((set.get(&column.name).cloned(), false))
+}
+
+/// The casts model:show would report for `class`, when its source proves them. It extends one of
+/// `CAST_BASES` directly and uses only `CAST_TRAITS` (full names); `casts()` returns a literal
+/// array and `$casts` is one (string keys, string or `Foo::class` values, no spread); no method
+/// calls `mergeCasts()` or writes `$this->casts`, none of `CAST_METHODS` is overridden, and
+/// `$primaryKey`, `$keyType`, `$incrementing`, `$timestamps`, `CREATED_AT`, `UPDATED_AT` and
+/// `DELETED_AT` are literals where declared. The set is then Laravel 13's: the incrementing key's
+/// `$keyType` (`HasAttributes::getCasts`), `datetime` for the timestamps when they are on
+/// (`getDates()`, which model:show reports as `datetime`: `ModelInspector::getCastsWithDates`),
+/// `$casts`, then `casts()` (`initializeHasAttributes`), each overriding the ones before, and
+/// with `SoftDeletes` `datetime` for `DELETED_AT` unless a cast is declared for it
+/// (`initializeSoftDeletes`). `Err`: why the set isn't provable.
+pub(crate) fn cast_set(file: &php::File, class: &str) -> Result<BTreeMap<String, String>, String> {
+    let Some(c) = file.class(class) else {
+        return Err("no source for the model".to_owned());
+    };
+    let mut why: Vec<String> = Vec::new();
+    let parent = c.extends.as_deref().map(|e| e.trim_start_matches('\\'));
+    let pivot = parent == Some(CAST_BASES[2]);
+    match parent {
+        Some(p) if CAST_BASES.contains(&p) => {}
+        Some(p) => why.push(format!("parent `{p}`")),
+        None => why.push("no parent class".to_owned()),
+    }
+    let traits: Vec<&str> = c
+        .traits
+        .iter()
+        .map(|t| t.trim_start_matches('\\'))
+        .collect();
+    for t in &traits {
+        if !CAST_TRAITS.contains(t) {
+            why.push(format!("trait `{t}`"));
+        }
+    }
+    for m in &c.methods {
+        if CAST_METHODS.iter().any(|n| n.eq_ignore_ascii_case(&m.name)) {
+            why.push(format!("`{}()` overridden", m.name));
+        }
+    }
+    let mut merges = false;
+    for m in &c.methods {
+        for s in &m.body {
+            php::visit_stmt(s, &mut |e| match e {
+                Expr::MethodCall { method, .. } | Expr::StaticCall { method, .. }
+                    if method.eq_ignore_ascii_case("mergeCasts") =>
+                {
+                    merges = true;
+                }
+                Expr::Assign { target, .. } if writes_casts(target) => merges = true,
+                _ => {}
+            });
+        }
+    }
+    if merges {
+        why.push("mergeCasts".to_owned());
+    }
+    why.extend(model_attributes(c).why);
+    let mut declared: Vec<(String, String)> = Vec::new();
+    if let Some(p) = c
+        .properties
+        .iter()
+        .find(|p| p.name == "casts" && !p.is_static)
+    {
+        match p.default.as_ref().and_then(literal_casts) {
+            Some(items) => declared.extend(items),
+            None => why.push("computed `$casts`".to_owned()),
+        }
+    }
+    if let Some(m) = c.method("casts") {
+        match m.body.as_slice() {
+            [php::Stmt::Return(_, Some(e))] if literal_casts(e).is_some() => {
+                declared.extend(literal_casts(e).unwrap_or_default());
+            }
+            _ => why.push("computed casts()".to_owned()),
+        }
+    }
+    // A property's (`$name`) or a constant's literal value, when declared.
+    let mut literal = |name: &str, ok: fn(&Expr) -> bool| -> Option<Expr> {
+        let (label, found) = c
+            .properties
+            .iter()
+            .find(|p| p.name == name && !p.is_static)
+            .map(|p| (format!("${name}"), p.default.clone().unwrap_or(Expr::Null)))
+            .or_else(|| {
+                c.constants
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .map(|(_, e)| (name.to_owned(), e.clone()))
+            })?;
+        if ok(&found) {
+            Some(found)
+        } else {
+            why.push(format!("`{label}` isn't a literal"));
+            None
+        }
+    };
+    let text = |e: &Expr| matches!(e, Expr::Str(_));
+    let text_or_null = |e: &Expr| matches!(e, Expr::Str(_) | Expr::Null);
+    let flag = |e: &Expr| matches!(e, Expr::Bool(_));
+    let as_text = |e: Option<Expr>, default: Option<&str>| match e {
+        Some(Expr::Str(s)) => Some(s),
+        Some(_) => None,
+        None => default.map(str::to_owned),
+    };
+    let as_flag = |e: Option<Expr>, default: bool| match e {
+        Some(Expr::Bool(b)) => b,
+        _ => default,
+    };
+    let key = as_text(literal("primaryKey", text), Some("id"));
+    let key_type = as_text(literal("keyType", text), Some("int"));
+    let incrementing = as_flag(literal("incrementing", flag), !pivot);
+    let timestamps = as_flag(literal("timestamps", flag), true);
+    let created = as_text(literal("CREATED_AT", text_or_null), Some("created_at"));
+    let updated = as_text(literal("UPDATED_AT", text_or_null), Some("updated_at"));
+    let deleted = as_text(literal("DELETED_AT", text_or_null), Some("deleted_at"));
+    if !why.is_empty() {
+        return Err(why.join("; "));
+    }
+    let mut set = BTreeMap::new();
+    if incrementing && let (Some(key), Some(key_type)) = (key, key_type) {
+        set.insert(key, key_type);
+    }
+    if timestamps {
+        for column in [created, updated].into_iter().flatten() {
+            set.insert(column, "datetime".to_owned());
+        }
+    }
+    set.extend(declared);
+    if traits.contains(&SOFT_DELETES)
+        && let Some(column) = deleted
+    {
+        set.entry(column).or_insert_with(|| "datetime".to_owned());
+    }
+    Ok(set)
+}
+
+/// `$this->casts` or an item of it, as an assignment's target.
+fn writes_casts(e: &Expr) -> bool {
+    writes_prop(e, "casts")
+}
+
+/// `$this-><prop>` or an item of it, as an assignment's target.
+fn writes_prop(e: &Expr, prop: &str) -> bool {
+    match e {
+        Expr::Prop { object, name, .. } => php::is_this(object) && name == prop,
+        Expr::Index(inner, _) => writes_prop(inner, prop),
+        _ => false,
+    }
+}
+
+/// What a model's own source proves about which columns its JSON shows, for those model:show
+/// didn't list: its literal `$hidden` and `$visible` (empty where not declared, as Eloquent's).
+pub(crate) struct Shown {
+    hidden: Vec<String>,
+    visible: Vec<String>,
+}
+
+impl Shown {
+    /// Whether PHP's JSON leaves `column` out (`HasAttributes::getArrayableItems()`: only the
+    /// `$visible` columns when it names any, and never a `$hidden` one).
+    pub(crate) fn hides(&self, column: &str) -> bool {
+        (!self.visible.is_empty() && !self.visible.iter().any(|v| v == column))
+            || self.hidden.iter().any(|h| h == column)
+    }
+}
+
+/// Eloquent's `HidesAttributes` methods, which read or set a model's visibility: a model that
+/// overrides one may show any column in its JSON, which then answers 501 wherever a handler
+/// builds it (`T::json_extras`).
+pub(crate) const VISIBILITY_METHODS: &[&str] = &[
+    "getHidden",
+    "getVisible",
+    "setHidden",
+    "setVisible",
+    "mergeHidden",
+    "mergeVisible",
+    "makeHidden",
+    "makeVisible",
+    "makeHiddenIf",
+    "makeVisibleIf",
+];
+
+/// The visibility `class`'s own source proves (`Shown`): `$hidden` and `$visible` are literal
+/// arrays of strings where declared, and no method writes `$this->hidden` or `$this->visible`
+/// but an override of one of `VISIBILITY_METHODS`, whose model's JSON answers 501 anyway. A class
+/// whose cast set is provable (`cast_set`) has no parent or trait of the app's, so its own source
+/// is all there is. `Err`: why the visibility isn't provable.
+pub(crate) fn visibility_set(file: &php::File, class: &str) -> Result<Shown, String> {
+    let Some(c) = file.class(class) else {
+        return Err("no source for the model".to_owned());
+    };
+    let mut why: Vec<String> = Vec::new();
+    let mut list = |name: &str| -> Vec<String> {
+        let Some(p) = c.properties.iter().find(|p| p.name == name && !p.is_static) else {
+            return Vec::new();
+        };
+        let items = match &p.default {
+            Some(Expr::Array(items)) => items
+                .iter()
+                .map(|i| match (i.spread, &i.key, &i.value) {
+                    (false, None, Expr::Str(v)) => Some(v.clone()),
+                    _ => None,
+                })
+                .collect::<Option<Vec<String>>>(),
+            _ => None,
+        };
+        items.unwrap_or_else(|| {
+            why.push(format!("`${name}` isn't a literal array of names"));
+            Vec::new()
+        })
+    };
+    let mut hidden = list("hidden");
+    let mut visible = list("visible");
+    let attributes = model_attributes(c);
+    hidden.extend(attributes.hidden);
+    visible.extend(attributes.visible);
+    why.extend(attributes.why);
+    for m in &c.methods {
+        if VISIBILITY_METHODS
+            .iter()
+            .any(|v| v.eq_ignore_ascii_case(&m.name))
+        {
+            continue;
+        }
+        let mut written: Option<&str> = None;
+        for s in &m.body {
+            php::visit_stmt(s, &mut |e| {
+                if let Expr::Assign { target, .. } = e {
+                    for prop in ["hidden", "visible"] {
+                        if written.is_none() && writes_prop(target, prop) {
+                            written = Some(prop);
+                        }
+                    }
+                }
+            });
+        }
+        if let Some(prop) = written {
+            why.push(format!("`{}()` writes `$this->{prop}`", m.name));
+        }
+    }
+    if why.is_empty() {
+        Ok(Shown { hidden, visible })
+    } else {
+        Err(why.join("; "))
+    }
+}
+
+/// A literal casts array's items: string keys, string or `Foo::class` values, no spread.
+fn literal_casts(e: &Expr) -> Option<Vec<(String, String)>> {
+    let Expr::Array(items) = e else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|i| match (i.spread, &i.key, &i.value) {
+            (false, Some(Expr::Str(k)), Expr::Str(v) | Expr::ClassName(v)) => {
+                Some((k.clone(), v.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Eloquent's JSON cast classes, modelled as `array` is, by full name.
+const JSON_CAST_CLASSES: &[&str] = &[
+    "Illuminate\\Database\\Eloquent\\Casts\\AsArrayObject",
+    "Illuminate\\Database\\Eloquent\\Casts\\AsCollection",
+];
+
+/// Eloquent's security cast classes (`secure_cast`), by full name.
+const SECURE_CAST_CLASSES: &[&str] = &[
+    "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedArrayObject",
+    "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+];
+
+/// The gap of a column whose cast model:show confirmed and the generator doesn't model exactly
+/// on the column's type.
+pub(crate) const CAST_NOT_EXACT: &str = "cast not modelled on the column's type";
+
+/// The field type of a `base` column (of type `ty`) with the cast `cast`, where the generator
+/// models the cast exactly on that type. One rule, whether model:show confirmed the cast or only
+/// the model's source gives it: an integer cast on an integer column; `string` on text or `uuid`;
+/// `boolean` on `boolean` (on SQLite, an integer column); a float cast on a float column, and on
+/// a numeric one only as model:show confirmed it (`confirmed`: an `f64`, as the float rule has
+/// it); `datetime` and `immutable_datetime` on a timestamp, `date` and `immutable_date` on a date
+/// (on SQLite, text); `decimal:N` on a numeric column of scale N; `array`, `json`, `collection`,
+/// `AsArrayObject` and `AsCollection` on a JSON column (on SQLite, text); on text `hashed` (a
+/// `PasswordHash`) and the security casts (`encrypted`, `encrypted:*`, `AsEncrypted*`), which
+/// the security guards translate or answer 501 for; an accessor's column keeps its type.
+/// `Some(None)`: a cast it doesn't model on that type (`object`, `timestamp`, `datetime:Y-m-d`,
+/// `json:unicode`, a date cast on the other date type, ...). `None`: a class cast (an enum, a
+/// custom cast), which `field_type` decides.
+fn cast_on(
+    driver: Driver,
+    base: &FieldType,
+    ty: &str,
+    cast: &str,
+    confirmed: bool,
+) -> Option<Option<FieldType>> {
+    use FieldType as F;
+    let sqlite = driver == Driver::Sqlite;
+    let json = || match base {
+        F::Json => Some(F::Json),
+        F::Text if sqlite => Some(F::Json),
+        _ => None,
+    };
+    let text = |t: F| (*base == F::Text).then_some(t);
+    let lower = cast.to_ascii_lowercase();
+    Some(match lower.as_str() {
+        "accessor" | "attribute" => Some(base.clone()),
+        "int" | "integer" => matches!(base, F::I16 | F::I32 | F::I64).then(|| base.clone()),
+        "string" => matches!(base, F::Text | F::Uuid).then(|| base.clone()),
+        "bool" | "boolean" => match base {
+            F::Bool => Some(F::Bool),
+            F::I16 | F::I32 | F::I64 if sqlite => Some(F::Bool),
+            _ => None,
+        },
+        "float" | "double" | "real" => match base {
+            F::F64 | F::F32 => Some(F::F64),
+            F::Decimal if confirmed => Some(F::F64),
+            _ => None,
+        },
+        "datetime" | "immutable_datetime" => match base {
+            F::Timestamp => Some(F::Timestamp),
+            F::Text if sqlite => Some(F::Timestamp),
+            _ => None,
+        },
+        "date" | "immutable_date" => match base {
+            F::Date => Some(F::Date),
+            F::Text if sqlite => Some(F::Date),
+            _ => None,
+        },
+        c if c.starts_with("decimal:") => (*base == F::Decimal
+            && numeric_scale(ty).is_some_and(|s| c["decimal:".len()..].parse() == Ok(s)))
+        .then_some(F::Decimal),
+        "array" | "json" | "collection" => json(),
+        "hashed" => text(F::PasswordHash),
+        "encrypted" => text(F::Text),
+        c if c.starts_with("encrypted:") => text(F::Text),
+        _ if cast.contains('\\') => {
+            let class = cast.trim_start_matches('\\');
+            if JSON_CAST_CLASSES
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(class))
+            {
+                json()
+            } else if SECURE_CAST_CLASSES
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(class))
+            {
+                text(F::Text)
+            } else {
+                return None;
+            }
+        }
+        _ => None,
+    })
+}
+
+/// Whether the generator models a cast only the model's source gives exactly on `column`'s
+/// type (`cast_on`), a class cast never.
+#[cfg(test)]
+fn exact_cast(driver: Driver, column: &Column, cast: &str) -> bool {
+    let ty = column.ty.as_str();
+    if column.user_defined || ty.ends_with("[]") {
+        return false;
+    }
+    let base = match driver {
+        Driver::Postgres => pg_type(ty),
+        Driver::Sqlite => sqlite_type(ty),
+    };
+    base.is_some_and(|b| cast_on(driver, &b, ty, cast, false).flatten().is_some())
+}
+
+/// The scale of a `numeric(p,s)` column type.
+fn numeric_scale(ty: &str) -> Option<u32> {
+    let args = ty.split_once('(')?.1.split_once(')')?.0;
+    args.split_once(',')?.1.trim().parse().ok()
+}
+
 /// The Rust field that holds a column (relation key arguments name fields, not columns).
+/// Why the model leaves out `column`, when it does (`ir::Model::left_out`): a relation keyed on it
+/// isn't modelled, since the generated model hasn't got the field the relation names.
+fn left_out_key<'a>(p: &'a Pending, column: &str) -> Option<&'a str> {
+    p.model
+        .left_out
+        .iter()
+        .find(|(c, _)| c == column)
+        .map(|(_, why)| why.as_str())
+}
+
 fn field_of(model: &ir::Model, column: &str) -> String {
     model
         .fields
@@ -878,8 +1757,6 @@ fn morph_map(facts: &Facts) -> Vec<(String, String)> {
     out
 }
 
-/// The Rust field type for a column, refined by the PHP cast. The note explains a cast that
-/// couldn't be honoured.
 /// A cast whose write Eloquent transforms for security.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SecureCast {
@@ -995,7 +1872,9 @@ fn app_classes(facts: &Facts, class: &str) -> (SourceChain, Option<String>) {
 /// The attributes PHP appends to model `php`'s JSON (`$appends`): those model:show reports
 /// appended; when it reported no attributes for the model, those the `$appends` property of its
 /// source declares (the class's, else a parent's or a trait's: the first in [`source_chain`]
-/// order that declares one).
+/// order that declares one), then those the first class's `#[Appends]` names. An `#[Appends]`
+/// whose names aren't literals adds none here: it makes the model's cast set not provable
+/// (`model_attributes`), so a model model:show listed nothing for keeps no column.
 pub(crate) fn appended(facts: &Facts, php: &PhpModel) -> Vec<String> {
     if !php.attributes.is_empty() {
         return php
@@ -1005,16 +1884,20 @@ pub(crate) fn appended(facts: &Facts, php: &PhpModel) -> Vec<String> {
             .map(|a| a.name.clone())
             .collect();
     }
+    let appends = format!("{ELOQUENT_ATTRIBUTES}Appends");
+    let mut declared: Option<Vec<String>> = None;
+    let mut attribute: Option<Vec<String>> = None;
     for (_, class, file) in source_chain(facts, &php.class) {
         let Some(k) = file.class(&class) else {
             continue;
         };
-        if let Some(prop) = k
-            .properties
-            .iter()
-            .find(|p| p.name == "appends" && !p.is_static)
+        if declared.is_none()
+            && let Some(prop) = k
+                .properties
+                .iter()
+                .find(|p| p.name == "appends" && !p.is_static)
         {
-            return match &prop.default {
+            declared = Some(match &prop.default {
                 Some(Expr::Array(items)) => items
                     .iter()
                     .filter_map(|i| match &i.value {
@@ -1023,10 +1906,24 @@ pub(crate) fn appended(facts: &Facts, php: &PhpModel) -> Vec<String> {
                     })
                     .collect(),
                 _ => Vec::new(),
-            };
+            });
+        }
+        // `#[Appends]`: the first class up the parent chain that carries one
+        // (`Model::resolveClassAttribute()`), merged after `$appends` (`mergeAppends()`).
+        if attribute.is_none()
+            && k.kind == php::ClassKind::Class
+            && k.attributes.iter().any(|a| a.name == appends)
+        {
+            attribute = Some(model_attributes(k).appends);
         }
     }
-    Vec::new()
+    let mut out = declared.unwrap_or_default();
+    for name in attribute.unwrap_or_default() {
+        if !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
 }
 
 /// The cast `class`'s source declares for `column`: in the array its `casts()` method returns,
@@ -1061,14 +1958,21 @@ pub(crate) fn declared_cast(
         })
 }
 
+/// The field a column holds: `Ok((None, None))` where the generator doesn't map the column's
+/// type, `Ok((Some(type), note))` where it models the column's cast, if any, exactly on that type
+/// (`cast_on`; a string-backed enum model:show confirmed, on text, is a Rust enum), with a note for
+/// an `encrypted*` cast,
+/// and `Err(why)` where it doesn't: the model then leaves the column out, never keeping it as its
+/// bare column type. `confirmed`: model:show listed the cast.
 fn field_type(
     driver: Driver,
     column: &Column,
     cast: Option<&str>,
+    confirmed: bool,
     facts: &Facts,
     enums: &mut BTreeMap<String, ir::EnumType>,
     enum_names: &mut BTreeSet<String>,
-) -> (Option<FieldType>, Option<String>) {
+) -> Result<(Option<FieldType>, Option<String>), String> {
     let ty = column.ty.as_str();
     let base = if column.user_defined || ty.ends_with("[]") {
         None
@@ -1079,127 +1983,70 @@ fn field_type(
         }
     };
     let Some(base) = base else {
-        return (None, None);
+        return Ok((None, None));
     };
     let Some(cast) = cast else {
-        return (Some(base), None);
+        return Ok((Some(base), None));
     };
-    let lower = cast.to_ascii_lowercase();
-    let textual = base == FieldType::Text;
-    let sqlite = driver == Driver::Sqlite;
-    let keep = |why: String| (Some(base.clone()), Some(why));
-    match lower.as_str() {
-        "int" | "integer" | "string" => (Some(base), None),
-        "bool" | "boolean" => match base {
-            FieldType::Bool => (Some(base), None),
-            FieldType::I64 | FieldType::I32 | FieldType::I16 if sqlite => {
-                (Some(FieldType::Bool), None)
-            }
-            _ => keep(format!(
-                "`{}` is cast to bool in PHP but is a `{ty}` column; kept as its column type",
-                column.name
-            )),
-        },
-        "float" | "double" | "real" => match base {
-            FieldType::F64 | FieldType::F32 | FieldType::Decimal => (Some(FieldType::F64), None),
-            _ => (Some(base), None),
-        },
-        c if c == "datetime"
-            || c == "immutable_datetime"
-            || c == "timestamp"
-            || c.starts_with("datetime:")
-            || c.starts_with("immutable_datetime:") =>
-        {
-            match base {
-                FieldType::Timestamp => (Some(base), None),
-                FieldType::Text if sqlite => (Some(FieldType::Timestamp), None),
-                FieldType::Date => (Some(FieldType::Date), None),
-                _ => keep(format!(
-                    "`{}` is a datetime cast on a `{ty}` column; kept as its column type",
-                    column.name
-                )),
-            }
-        }
-        c if c == "date" || c == "immutable_date" || c.starts_with("date:") => match base {
-            FieldType::Date | FieldType::Timestamp => (Some(FieldType::Date), None),
-            FieldType::Text if sqlite => (Some(FieldType::Date), None),
-            _ => keep(format!(
-                "`{}` is a date cast on a `{ty}` column; kept as its column type",
-                column.name
-            )),
-        },
-        c if c.starts_with("decimal:") => (Some(FieldType::Decimal), None),
-        "array" | "json" | "object" | "collection" => match base {
-            FieldType::Json => (Some(base), None),
-            FieldType::Text if sqlite => (Some(FieldType::Json), None),
-            _ => keep(format!(
-                "`{}` is a `{cast}` cast on a `{ty}` column; kept as text",
-                column.name
-            )),
-        },
-        "hashed" => (Some(FieldType::PasswordHash), None),
-        c if c.starts_with("encrypted") => (
-            Some(base),
-            Some(format!(
+    let not_exact = |what: &str| {
+        let unconfirmed = if confirmed {
+            ""
+        } else {
+            ", which model:show didn't confirm,"
+        };
+        format!("its cast `{cast}`{what}{unconfirmed} isn't modelled exactly on a `{ty}` column")
+    };
+    if let Some(on) = cast_on(driver, &base, ty, cast, confirmed) {
+        let Some(field) = on else {
+            return Err(not_exact(""));
+        };
+        let note = cast.to_ascii_lowercase().starts_with("encrypted").then(|| {
+            format!(
                 "`{}` has PHP's `{cast}` cast: PHP serializes the decrypted value; the generator keeps the stored text and leaves the field out of JSON (decrypting isn't generated yet)",
                 column.name
-            )),
-        ),
-        "accessor" | "attribute" => (Some(base), None),
-        _ if lower.ends_with("asarrayobject")
-            || lower.ends_with("ascollection")
-            || lower.ends_with("asencryptedarrayobject") =>
-        {
-            match base {
-                FieldType::Json => (Some(base), None),
-                FieldType::Text if sqlite => (Some(FieldType::Json), None),
-                _ => keep(format!(
-                    "`{}` has the `{cast}` cast on a `{ty}` column; kept as its column type",
-                    column.name
-                )),
-            }
-        }
-        _ => {
-            // A class: a PHP backed enum becomes a Rust enum on a text column.
-            if let Some((_, file)) = facts.class(cast)
-                && let Some(class) = file.class(cast)
-                && class.kind == php::ClassKind::Enum
-            {
-                if class.backing.as_deref() == Some("string") && textual {
-                    let name = enums.get(cast).map(|e| e.name.clone()).unwrap_or_else(|| {
-                        names::unique(names::type_name(names::basename(cast)), enum_names)
-                    });
-                    let variants: Vec<(String, String)> = class
-                        .cases
-                        .iter()
-                        .filter_map(|(n, v)| {
-                            v.as_ref()
-                                .and_then(|v| v.as_str())
-                                .map(|v| (names::type_name(n), v.to_owned()))
-                        })
-                        .collect();
-                    if variants.len() == class.cases.len() && !variants.is_empty() {
-                        enums.entry(cast.to_owned()).or_insert(ir::EnumType {
-                            name: name.clone(),
-                            php_class: cast.to_owned(),
-                            module: "enums".to_owned(),
-                            variants,
-                        });
-                        return (Some(FieldType::Enum(name)), None);
-                    }
-                }
-                return keep(format!(
-                    "`{}` is cast to the enum `{cast}` ({}-backed) on a `{ty}` column; Laravel Rust stores enums in text columns, so it stays its column type",
-                    column.name,
-                    class.backing.as_deref().unwrap_or("pure")
-                ));
-            }
-            keep(format!(
-                "`{}` has the custom cast `{cast}`; kept as its column type",
-                column.name
-            ))
-        }
+            )
+        });
+        return Ok((Some(field), note));
     }
+    // A class: a PHP backed enum model:show confirmed becomes a Rust enum on a text column.
+    if let Some((_, file)) = facts.class(cast)
+        && let Some(class) = file.class(cast)
+        && class.kind == php::ClassKind::Enum
+    {
+        if !confirmed {
+            return Err(not_exact(
+                " (an enum, which becomes a Rust enum only where model:show confirms the cast)",
+            ));
+        }
+        if class.backing.as_deref() == Some("string") && base == FieldType::Text {
+            let name = enums.get(cast).map(|e| e.name.clone()).unwrap_or_else(|| {
+                names::unique(names::type_name(names::basename(cast)), enum_names)
+            });
+            let variants: Vec<(String, String)> = class
+                .cases
+                .iter()
+                .filter_map(|(n, v)| {
+                    v.as_ref()
+                        .and_then(|v| v.as_str())
+                        .map(|v| (names::type_name(n), v.to_owned()))
+                })
+                .collect();
+            if variants.len() == class.cases.len() && !variants.is_empty() {
+                enums.entry(cast.to_owned()).or_insert(ir::EnumType {
+                    name: name.clone(),
+                    php_class: cast.to_owned(),
+                    module: "enums".to_owned(),
+                    variants,
+                });
+                return Ok((Some(FieldType::Enum(name)), None));
+            }
+        }
+        return Err(not_exact(&format!(
+            " (a {}-backed enum: a Laravel Rust enum is a string-backed one on a text column)",
+            class.backing.as_deref().unwrap_or("pure")
+        )));
+    }
+    Err(not_exact(" (a custom cast)"))
 }
 
 /// `config('app.timezone')` is the literal `'UTC'` (`config/app.php`), not read from the
@@ -1474,7 +2321,7 @@ fn sqlite_type(ty: &str) -> Option<FieldType> {
 
 /// The model config/auth.php's `users` provider names: `App\Models\User` unless the file
 /// says otherwise (`env('AUTH_MODEL', App\Models\User::class)` keeps the default).
-fn auth_model(facts: &Facts) -> String {
+pub(crate) fn auth_model(facts: &Facts) -> String {
     let default = "App\\Models\\User".to_owned();
     let Some(file) = facts.parse("config/auth.php") else {
         return default;
@@ -1529,7 +2376,7 @@ mod tests {
         let app = dir.path();
         std::fs::write(
             app.join("php-facts.json"),
-            r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "attributes": [{"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
+            r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "attributes": [{"name": "id", "cast": "int"}, {"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
         )
         .unwrap();
         if let Some(tz) = timezone {
@@ -1697,6 +2544,208 @@ mod tests {
                 (Err(first), Some(o)) => assert_eq!(first, o, "{model}: app_lineage"),
                 (got, _) => panic!("{model}: app_lineage {:?}", got.map(|l| l.len())),
             }
+        }
+    }
+
+    /// `App\Models\Post`'s cast set from a source whose model body is `body`.
+    fn post_casts(head: &str, body: &str) -> Result<BTreeMap<String, String>, String> {
+        let src = format!(
+            "<?php\n\nnamespace App\\Models;\n\nuse App\\Enums\\Kind;\nuse Illuminate\\Database\\Eloquent\\Model;\nuse Illuminate\\Database\\Eloquent\\SoftDeletes;\n\nclass Post {head}\n{{\n{body}\n}}\n"
+        );
+        cast_set(&php::parse(src.as_bytes()), "App\\Models\\Post")
+    }
+
+    /// A model's source proves its cast set when it extends Eloquent's `Model`, `User` or
+    /// `Pivot` and its casts are literals: Eloquent's implicit casts (the incrementing key's
+    /// `$keyType`, the timestamps, `SoftDeletes`' column) under the declared ones, `casts()`
+    /// over `$casts`. Anything that could add or change a cast the source doesn't show names why.
+    #[test]
+    fn a_cast_set_is_proved_from_the_source_or_names_why_not() {
+        let set = post_casts(
+            "extends Model",
+            "    use SoftDeletes;\n    public const UPDATED_AT = null;\n    protected $keyType = 'string';\n    protected $casts = ['body' => 'array', 'deleted_at' => 'date'];\n    protected function casts(): array\n    {\n        return ['body' => 'json', 'kind' => Kind::class];\n    }",
+        )
+        .unwrap();
+        let want: BTreeMap<String, String> = [
+            ("id", "string"),
+            ("created_at", "datetime"),
+            ("deleted_at", "date"),
+            ("body", "json"),
+            ("kind", "App\\Enums\\Kind"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        assert_eq!(set, want);
+        let plain = post_casts("extends Model", "    public $timestamps = false;").unwrap();
+        assert_eq!(
+            plain.into_iter().collect::<Vec<_>>(),
+            [("id".to_owned(), "int".to_owned())]
+        );
+        let pivot = post_casts(
+            "extends \\Illuminate\\Database\\Eloquent\\Relations\\Pivot",
+            "    public $timestamps = false;",
+        )
+        .unwrap();
+        assert!(pivot.is_empty(), "{pivot:?}");
+        for (head, body, why) in [
+            ("extends Base", "", "parent `App\\Models\\Base`"),
+            (
+                "extends Model",
+                "    use HasThing;",
+                "trait `App\\Models\\HasThing`",
+            ),
+            (
+                "extends Model",
+                "    protected static function booted(): void\n    {\n        static::retrieved(fn ($m) => $m->mergeCasts(['a' => 'int']));\n    }",
+                "mergeCasts",
+            ),
+            (
+                "extends Model",
+                "    public function __construct(array $a = [])\n    {\n        parent::__construct($a);\n        $this->casts['a'] = 'int';\n    }",
+                "mergeCasts",
+            ),
+            (
+                "extends Model",
+                "    protected function casts(): array\n    {\n        return [...parent::casts(), 'a' => 'int'];\n    }",
+                "computed casts()",
+            ),
+            (
+                "extends Model",
+                "    protected $primaryKey = self::KEY;",
+                "`$primaryKey` isn't a literal",
+            ),
+            (
+                "extends Model",
+                "    public function getKeyType()\n    {\n        return 'string';\n    }",
+                "`getKeyType()` overridden",
+            ),
+        ] {
+            let got = post_casts(head, body);
+            assert!(
+                got.as_ref().is_err_and(|e| e.contains(why)),
+                "{head} {body}: {got:?}, want {why}"
+            );
+        }
+    }
+
+    /// `App\Models\Post`'s own attributes (`model_attributes`) from a source whose lines before
+    /// `class` are `before` and whose model body is `body`.
+    fn post_attributes(before: &str, body: &str) -> ModelAttributes {
+        let src = format!(
+            "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Attributes\\Appends;\nuse Illuminate\\Database\\Eloquent\\Attributes\\Hidden;\nuse Illuminate\\Database\\Eloquent\\Attributes\\Initialize;\nuse Illuminate\\Database\\Eloquent\\Attributes\\Table;\nuse Illuminate\\Database\\Eloquent\\Attributes\\Visible;\nuse Illuminate\\Database\\Eloquent\\Model;\n\n{before}\nclass Post extends Model\n{{\n{body}\n}}\n"
+        );
+        let file = php::parse(src.as_bytes());
+        model_attributes(file.class("App\\Models\\Post").unwrap())
+    }
+
+    /// Default-deny: `#[Hidden]`, `#[Visible]` and `#[Appends]` with literal names are read as
+    /// Eloquent merges them; `#[Override]` changes nothing; every other attribute on the class, a
+    /// method or a property, an `#[Initialize]` method, a method named `initialize..` and a hooked
+    /// property each make the model's cast set and visibility not provable, naming why.
+    #[test]
+    fn a_models_attributes_are_read_exactly_or_name_why_it_isn_t_provable() {
+        let read = post_attributes(
+            "#[Hidden(['password', 'token'])]\n#[Visible('id', 'name')]\n#[Appends(['badge'])]",
+            "    #[\\Override]\n    protected function casts(): array\n    {\n        return [];\n    }",
+        );
+        assert!(read.why.is_empty(), "{:?}", read.why);
+        assert_eq!(read.hidden, ["password", "token"]);
+        assert_eq!(read.visible, ["id", "name"]);
+        assert_eq!(read.appends, ["badge"]);
+        for (before, body, why) in [
+            ("#[Table(keyType: 'string')]", "", "attribute `#[Table]`"),
+            (
+                "#[Hidden(self::HIDDEN)]",
+                "",
+                "`#[Hidden]` with arguments that aren't literal names",
+            ),
+            (
+                "#[Hidden(columns: ['a'])]",
+                "",
+                "`#[Hidden]` with arguments that aren't literal names",
+            ),
+            ("#[Audited]", "", "attribute `App\\Models\\Audited`"),
+            (
+                "",
+                "    #[Initialize]\n    public function prime(): void {}",
+                "`prime()` carries `#[Initialize]`",
+            ),
+            (
+                "",
+                "    public function initializeHidesAttributes(): void {}",
+                "`initializeHidesAttributes()` overridden",
+            ),
+            (
+                "",
+                "    #[Scope]\n    protected function active($q) {}",
+                "attribute `App\\Models\\Scope` on `active()`",
+            ),
+            (
+                "",
+                "    #[Marked]\n    protected $guarded = [];",
+                "attribute `App\\Models\\Marked` on `$guarded`",
+            ),
+            (
+                "",
+                "    protected array $hidden {\n        get => ['a'];\n    }",
+                "hooked property `$hidden`",
+            ),
+        ] {
+            let got = post_attributes(before, body);
+            assert!(
+                got.why.iter().any(|w| w == why),
+                "{before} {body}: {:?}, want {why}",
+                got.why
+            );
+        }
+        let set = post_casts(
+            "extends Model",
+            "    #[\\Override]\n    public function getRouteKeyName()\n    {\n        return 'id';\n    }",
+        );
+        assert!(set.is_ok(), "{set:?}");
+    }
+
+    /// Only the casts the generator models exactly on the column's type are taken from a
+    /// model's source: never one it would keep as the bare column type.
+    #[test]
+    fn an_unconfirmed_cast_is_exact_only_on_its_own_column_type() {
+        let cases: &[(&str, &str, bool)] = &[
+            ("integer", "bigint", true),
+            ("int", "integer", true),
+            ("string", "character varying(255)", true),
+            ("string", "integer", false),
+            ("boolean", "boolean", true),
+            ("boolean", "integer", false),
+            ("float", "double precision", true),
+            ("float", "numeric(8,2)", false),
+            ("decimal:2", "numeric(8,2)", true),
+            ("decimal:2", "numeric(8,3)", false),
+            ("datetime", "timestamp(0) without time zone", true),
+            ("datetime", "character varying(255)", false),
+            ("date", "date", true),
+            ("timestamp", "timestamp(0) without time zone", false),
+            ("array", "jsonb", true),
+            ("array", "text", false),
+            ("object", "jsonb", false),
+            ("encrypted", "text", true),
+            ("encrypted", "jsonb", false),
+            ("hashed", "character varying(255)", true),
+            ("encrypted:array", "text", true),
+            (
+                "Illuminate\\Database\\Eloquent\\Casts\\AsEncryptedCollection",
+                "text",
+                true,
+            ),
+            ("App\\Casts\\AsEncryptedCollection", "text", false),
+            ("App\\Enums\\Kind", "character varying(255)", false),
+        ];
+        for &(cast, ty, exact) in cases {
+            assert_eq!(
+                exact_cast(Driver::Postgres, &column("c", ty, false), cast),
+                exact,
+                "{cast} on {ty}"
+            );
         }
     }
 }

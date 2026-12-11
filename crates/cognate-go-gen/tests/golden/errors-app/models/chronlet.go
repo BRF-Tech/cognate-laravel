@@ -16,12 +16,8 @@ type Chronlet struct {
 	Label            string     `db:"label"`
 	Jstamp           *time.Time `db:"jstamp"`
 	Kstamp           time.Time  `db:"kstamp,default"`
-	Wstamp           *time.Time `db:"wstamp"`
 	Pstamp           *time.Time `db:"pstamp"`
-	Fstamp           *time.Time `db:"fstamp"`
-	Tstamp           *time.Time `db:"tstamp"`
 	Vstamp           *time.Time `db:"vstamp"`
-	Qday             *time.Time `db:"qday"`
 	Qrate            *float64   `db:"qrate"`
 	CreatedAt        *time.Time `db:"created_at"`
 	UpdatedAt        *time.Time `db:"updated_at"`
@@ -50,12 +46,8 @@ func (m Chronlet) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "label", Value: m.Label})
 	out = append(out, php.Pair{Key: "jstamp", Value: m.Jstamp})
 	out = append(out, php.Pair{Key: "kstamp", Value: m.Kstamp})
-	out = append(out, php.Pair{Key: "wstamp", Value: m.Wstamp})
 	out = append(out, php.Pair{Key: "pstamp", Value: m.Pstamp})
-	out = append(out, php.Pair{Key: "fstamp", Value: m.Fstamp})
-	out = append(out, php.Pair{Key: "tstamp", Value: m.Tstamp})
 	out = append(out, php.Pair{Key: "vstamp", Value: m.Vstamp})
-	out = append(out, php.Pair{Key: "qday", Value: m.Qday})
 	out = append(out, php.Pair{Key: "qrate", Value: m.Qrate})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
