@@ -7,7 +7,7 @@
         "php": "8.4.28",
         "phpstan": "2.3.7",
         "larastan": "3.15.0",
-        "laravel": "13.45.0"
+        "laravel": "13.46.0"
     },
     "app_root": "php/tests/fixtures/diff-app",
     "types": {
