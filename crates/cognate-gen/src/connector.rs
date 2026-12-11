@@ -1398,6 +1398,8 @@ mod tests {
             scheme: v["scheme"].as_str().map(str::to_owned),
             middleware_expanded: Some(Vec::new()),
             defaults: Some(Vec::new()),
+            explicit_bindings: None,
+            bindings: None,
         }
     }
 
@@ -1507,6 +1509,8 @@ mod tests {
             scheme: None,
             middleware_expanded: Some(middleware.iter().map(|m| (*m).to_owned()).collect()),
             defaults: Some(Vec::new()),
+            explicit_bindings: None,
+            bindings: None,
         }
     }
 

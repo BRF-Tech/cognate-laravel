@@ -907,6 +907,135 @@ pub fn analyze(
     }
 }
 
+const SUBSTITUTE_BINDINGS: &str = "Illuminate\\Routing\\Middleware\\SubstituteBindings";
+
+/// How PHP binds the route's handler parameters, from php-facts' `bindings` (the router's
+/// `bindingFieldFor()`, the model's `getRouteKeyName()`): the column each implicit binding
+/// queries, or why it isn't translated. It fails closed: php-facts without the route's bindings,
+/// or without its middleware (`middleware_expanded`), translate none.
+fn route_binds(facts: &Facts, r: &PhpRoute) -> body::RouteBinds {
+    let describe = |construct: &str, evidence: String| (construct.to_owned(), evidence);
+    let implicit = match (&r.bindings, &r.middleware_expanded) {
+        (None, _) => body::RouteBinds::default().implicit,
+        (Some(_), None) => Err(describe(
+            "route model binding php-facts don't describe",
+            format!(
+                "`{}`: php-facts carry no `middleware_expanded`, so whether `SubstituteBindings` runs isn't known: run php-facts again",
+                r.label()
+            ),
+        )),
+        (Some(_), Some(m)) if !m.iter().any(|c| c == SUBSTITUTE_BINDINGS) => Err(describe(
+            "route model binding on a route without `SubstituteBindings`",
+            format!(
+                "`{}` doesn't run `SubstituteBindings`: PHP's handler gets no bound model",
+                r.label()
+            ),
+        )),
+        (Some(bindings), Some(_)) => Ok(bindings
+            .iter()
+            .map(|b| (b.variable.clone(), binding_column(facts, b)))
+            .collect()),
+    };
+    body::RouteBinds {
+        explicit: r.explicit_bindings.clone(),
+        implicit,
+    }
+}
+
+/// The column one implicit binding queries (`binding_column`), or why it isn't translated.
+fn binding_column(
+    facts: &Facts,
+    b: &crate::facts::RouteBinding,
+) -> Result<String, (String, String)> {
+    let at = |what: &str| format!("`{{{}}}` ({}): {what}", b.parameter, b.class);
+    if let Some(e) = &b.error {
+        return Err((
+            "route model binding php-facts couldn't read".to_owned(),
+            at(e),
+        ));
+    }
+    if b.eloquent != Some(true) {
+        return Err((
+            "route binding of a class that isn't an Eloquent model".to_owned(),
+            at("a `UrlRoutable` PHP resolves with its own code"),
+        ));
+    }
+    if !b.resolver_by.is_empty() {
+        let by: Vec<String> = b
+            .resolver_by
+            .iter()
+            .map(|(method, file)| format!("{method}() at {file}"))
+            .collect();
+        return Err((
+            "route model binding a model resolves itself".to_owned(),
+            at(&by.join(", ")),
+        ));
+    }
+    if b.scoped {
+        return Err((
+            "scoped route model binding".to_owned(),
+            at("PHP resolves it through the parent model's relation"),
+        ));
+    }
+    if b.trashed {
+        return Err((
+            "route model binding with soft-deleted models".to_owned(),
+            at("`withTrashed()`"),
+        ));
+    }
+    let Some(field) = b.field.clone().filter(|f| !f.is_empty()) else {
+        return Err((
+            "route model binding php-facts couldn't read".to_owned(),
+            at("no column"),
+        ));
+    };
+    match b.field_from.as_str() {
+        // `{post:slug}`: the route names the column.
+        "route" => Ok(field),
+        // Eloquent's own getRouteKeyName(): the model's key name.
+        "model" if b.route_key_by.as_deref() == Some("Illuminate\\Database\\Eloquent\\Model") => {
+            Ok(field)
+        }
+        // The app's getRouteKeyName(): the column it returns, read from its code, when it is a
+        // literal; the value php-facts saw at collection may come from config or state.
+        "model" => match b
+            .route_key_at
+            .as_deref()
+            .and_then(|a| literal_route_key(facts, a))
+        {
+            Some(c) if c == field => Ok(field),
+            _ => Err((
+                "getRouteKeyName() that doesn't return a literal column".to_owned(),
+                at(&format!(
+                    "{} at {}",
+                    b.route_key_by.as_deref().unwrap_or("?"),
+                    b.route_key_at.as_deref().unwrap_or("?")
+                )),
+            )),
+        },
+        other => Err((
+            "route model binding php-facts couldn't read".to_owned(),
+            at(&format!("column from `{other}`")),
+        )),
+    }
+}
+
+/// The column a `getRouteKeyName()` at `file:line` returns, when its body is `return '<column>';`.
+fn literal_route_key(facts: &Facts, at: &str) -> Option<String> {
+    let (file, line) = at.rsplit_once(':')?;
+    let line: u32 = line.parse().ok()?;
+    let parsed = facts.parse(file)?;
+    let method = parsed
+        .classes
+        .iter()
+        .flat_map(|c| c.methods.iter())
+        .find(|m| m.name == "getRouteKeyName" && m.line <= line && line <= m.end_line)?;
+    match method.body.as_slice() {
+        [php::Stmt::Return(_, Some(Expr::Str(column)))] => Some(column.clone()),
+        _ => None,
+    }
+}
+
 /// The package that owns a route, when the route is the package's own code (a controller, a
 /// Filament page, a Livewire component, a closure in `vendor/`), with the evidence. Laravel's
 /// own routes (`laravel/framework`) aren't a package: they have Laravel Rust counterparts.
@@ -2607,12 +2736,15 @@ impl Builder {
             .filter_map(|s| s.split_once('}'))
             .map(|(n, _)| n.trim_end_matches('?').to_owned())
             .collect();
+        let binds = route_binds(facts, r);
         // Another route of the same action shares its translation only with the same route
-        // parameters: the domain's and the path's (names, which are optional) and the same
-        // defaults(). The translation binds them by name where PHP passes them by position, so
-        // another list is translated again, for its own route (`body::translate`, `absent_of`).
+        // parameters: the domain's and the path's (names, which are optional), the same
+        // defaults() and the same model bindings. The translation binds them by name where PHP
+        // passes them by position, so another list is translated again, for its own route
+        // (`body::translate`, `absent_of`); so is another binding (`{post}` by id and
+        // `{post:slug}` by its slug).
         let key = format!(
-            "{action}\u{1f}{}\u{1f}{}\u{1f}{}",
+            "{action}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{binds:?}",
             host_params.join("/"),
             uri_params.join("/"),
             serde_json::to_string(&r.defaults).unwrap_or_default()
@@ -2855,8 +2987,14 @@ impl Builder {
                     app.adapters
                         .scope
                         .replace(Some((format!("handler:{php_label}"), sessionless)));
-                    let (b, c) =
-                        body::translate(&ctx, &f, uri_params, r.defaults.as_deref(), input_ref);
+                    let (b, c) = body::translate(
+                        &ctx,
+                        &f,
+                        uri_params,
+                        r.defaults.as_deref(),
+                        input_ref,
+                        &binds,
+                    );
                     app.adapters.scope.replace(None);
                     // `session_write`: the keys each kept write proves, for the PHP side's allow
                     // list and the report.
@@ -3513,6 +3651,8 @@ mod php_order_tests {
             scheme: None,
             middleware_expanded: None,
             defaults: Some(Vec::new()),
+            explicit_bindings: None,
+            bindings: None,
         }
     }
 

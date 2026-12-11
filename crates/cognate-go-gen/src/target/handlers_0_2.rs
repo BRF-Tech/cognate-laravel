@@ -2824,7 +2824,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 ));
                 (t, Ty::Model(model.clone()))
             }
-            E::Bind { model, class, key } => {
+            E::Bind {
+                model,
+                class,
+                key,
+                column: None,
+            } => {
                 self.model(model)?;
                 let (k, _) = self.expr(key)?;
                 self.uses("app/php");
@@ -2834,6 +2839,32 @@ impl<'a, 'c> Gen<'a, 'c> {
                     bare(k),
                     quote(class)
                 ));
+                (t, Ty::Model(model.clone()))
+            }
+            // PHP's binding on another column: `where(column, text)->first()`, or its 404.
+            E::Bind {
+                model,
+                class,
+                key,
+                column: Some(column),
+            } => {
+                self.model(model)?;
+                let (k, _) = self.expr(key)?;
+                let k = bare(k);
+                self.uses("app/php");
+                self.uses("app/models");
+                self.uses("go.laravel.com/model");
+                let found = self.fallible(format!(
+                    "php.First(r, model.Query[models.{model}]().Where({}, \"=\", {k}))",
+                    quote(column)
+                ));
+                self.line(&format!("if {found} == nil {{"));
+                self.depth += 1;
+                self.fail_line(&format!("php.ModelNotFound({}, {k})", quote(class)));
+                self.depth -= 1;
+                self.line("}");
+                let t = self.temp();
+                self.line(&format!("{t} := *{found}"));
                 (t, Ty::Model(model.clone()))
             }
             E::All { model } => {

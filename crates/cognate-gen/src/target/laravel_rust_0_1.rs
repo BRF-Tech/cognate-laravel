@@ -4723,10 +4723,23 @@ fn expr(e: &E) -> String {
             lit(class)
         ),
         E::Find { model, key } => format!("{model}::find({}).await?", expr(key)),
-        E::Bind { model, class, key } => {
+        E::Bind {
+            model,
+            class,
+            key,
+            column,
+        } => {
             let k = expr(key);
+            // PHP's binding on another column: `where(column, text)->first()`.
+            let found = match column {
+                None => format!("{model}::find({k})"),
+                Some(c) => format!(
+                    "{model}::query().filter({model}::{}.eq({k})).first()",
+                    crate::names::ident(c)
+                ),
+            };
             format!(
-                "match {model}::find({k}).await? {{\n        Some(found) => found,\n        None => return Err(crate::errors::Exception::http(404, format!(\"No query results for model [{{}}] {{}}\", {}, {k}))),\n    }}",
+                "match {found}.await? {{\n        Some(found) => found,\n        None => return Err(crate::errors::Exception::http(404, format!(\"No query results for model [{{}}] {{}}\", {}, {k}))),\n    }}",
                 lit(class)
             )
         }

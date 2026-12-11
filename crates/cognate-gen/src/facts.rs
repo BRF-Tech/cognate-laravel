@@ -41,6 +41,46 @@ pub struct PhpRoute {
     /// isn't a scalar or null as `{"type": ..}`. PHP passes them to the handler after the
     /// parameters the path matched. `None` with php-facts files from before the field.
     pub defaults: Option<Vec<(String, Value)>>,
+    /// The route's parameters a router binder resolves (`Route::bind`, `Route::model`): the
+    /// router runs it before implicit binding, so the handler gets whatever it returns. `None`
+    /// with php-facts files from before the field.
+    pub explicit_bindings: Option<Vec<String>>,
+    /// The handler parameters implicit route model binding resolves, as the router has them.
+    /// `None` with php-facts files from before the field, and where php-facts couldn't read the
+    /// handler's signature: the route's bindings are then unknown.
+    pub bindings: Option<Vec<RouteBinding>>,
+}
+
+/// A handler parameter implicit route model binding resolves (php-facts `bindings`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RouteBinding {
+    /// The route parameter.
+    pub parameter: String,
+    /// The handler's variable (the parameter's name, or its camelCase form).
+    pub variable: String,
+    /// The class the handler's parameter names.
+    pub class: String,
+    /// Where the column comes from: `route` (the route's `{x:col}` field) or `model` (the
+    /// model's getRouteKeyName()).
+    pub field_from: String,
+    /// Whether the class is an Eloquent model; `None` when php-facts couldn't make one.
+    pub eloquent: Option<bool>,
+    /// The column PHP's query compares the route value with.
+    pub field: Option<String>,
+    /// The class that declares getRouteKeyName() (`Illuminate\Database\Eloquent\Model` when the
+    /// model keeps Laravel's).
+    pub route_key_by: Option<String>,
+    /// Where that declaration is written, `path:line`, relative to the app when it is the app's.
+    pub route_key_at: Option<String>,
+    /// Each route binding resolver method the class overrides, with the class declaring it.
+    pub resolver_by: BTreeMap<String, String>,
+    /// The exception php-facts hit making an instance of the class.
+    pub error: Option<String>,
+    /// Whether PHP scopes the binding to the route parameter before it (a child query through
+    /// the parent's relation).
+    pub scoped: bool,
+    /// Whether the route lets soft-deleted models bind (`->withTrashed()`).
+    pub trashed: bool,
 }
 
 impl PhpRoute {
@@ -258,10 +298,42 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
                             })
                             .collect()
                     }),
+                    explicit_bindings: r["explicit_bindings"]
+                        .as_array()
+                        .map(|b| b.iter().filter_map(string).collect()),
+                    bindings: r["bindings"]
+                        .as_array()
+                        .map(|b| b.iter().map(route_binding).collect()),
                 })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default()
+}
+
+/// One entry of a route's php-facts `bindings`.
+fn route_binding(b: &Value) -> RouteBinding {
+    RouteBinding {
+        parameter: string(&b["parameter"]).unwrap_or_default(),
+        variable: string(&b["variable"]).unwrap_or_default(),
+        class: string(&b["class"]).unwrap_or_default(),
+        field_from: string(&b["field_from"]).unwrap_or_default(),
+        eloquent: b["eloquent"].as_bool(),
+        field: string(&b["field"]),
+        route_key_by: string(&b["route_key_by"]),
+        route_key_at: string(&b["route_key_at"]),
+        resolver_by: b["resolver_by"]
+            .as_object()
+            .map(|r| {
+                r.iter()
+                    .filter_map(|(k, v)| Some((k.clone(), string(v)?)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        error: string(&b["error"]),
+        // Unknown counts as the riskier answer: scoped, trashed.
+        scoped: b["scoped"].as_bool().unwrap_or(true),
+        trashed: b["trashed"].as_bool().unwrap_or(true),
+    }
 }
 
 /// Reads a php-facts file's routes only (what the connector's table needs).
