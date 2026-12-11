@@ -6,6 +6,7 @@
 pub mod chronlet_controller;
 pub mod chronlet_read_controller;
 pub mod closures;
+pub mod heirlet_controller;
 pub mod locker_controller;
 pub mod stampset_controller;
 pub mod timelet_controller;

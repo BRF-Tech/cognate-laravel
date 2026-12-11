@@ -2416,8 +2416,9 @@ is translated, no handler parameter is a gap, and the prefix doesn't already end
   arrays' keys and then each attribute the code set, in the order it first set it (one set in a
   branch only when that branch ran); a relation's foreign key; `performInsert`'s `updated_at`,
   `created_at` and the new key. An `array` cast holds `json_encode()`'s text (`/` and non-ASCII
-  escaped, `crate::php::php_json_encode`). A model with `$attributes` defaults is a gap (they
-  come first).
+  escaped, `crate::php::php_json_encode`). A value given to an `encrypted` or `hashed` column,
+  which PHP holds as the cast made it (the cipher text, the hash), is a gap. A model with
+  `$attributes` defaults is a gap (they come first).
 - **`view($name, [..])` with a name computed at run time** (`view($style->view(), ..)`): the
   candidates are the app's views whose names the expression's literal start and end allow (an
   app method's one `return` is followed: `return 'catalog::'.$this->kind;` allows `catalog::*`),
@@ -3624,8 +3625,12 @@ differential test covers behaviour, on the same requests.
   laravel-rust 0.1.5 counterpart (a).
 - Expression and partial indexes, accessors and filtered relations are listed, not generated.
   An `encrypted` cast is encrypted when a translated write sets it and decrypted when a
-  translated body reads it (from the model's `casts()` or `$casts`). A model passed to a view
-  carries the stored (encrypted) value: a view that prints an encrypted column isn't checked yet.
+  translated body reads it. Every rule reads a column's cast as model:show reports it (a cast
+  the model takes from a trait or a parent class included; for a column model:show didn't list,
+  the one the provable cast set gives it). The model's own `casts()` or `$casts` only guards it:
+  a source that declares another cast, or one where model:show reported none, is a gap naming
+  both. A model passed to a view carries the stored (encrypted) value: a view that prints an
+  encrypted column isn't checked yet.
 - Tenant schemas (stancl/tenancy) aren't created by the base migration; tenant models are typed
   from the schema given after the default one.
 - Served disks: PHP asks libmagic for a file's type; the generated handler knows the signatures of

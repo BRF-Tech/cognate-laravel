@@ -16,20 +16,20 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 4,
+      "tables": 5,
       "views": 0
     }
   },
   "summary": {
-    "units": 18,
+    "units": 21,
     "by_status": {
-      "generated": 14,
-      "partial": 4
+      "generated": 15,
+      "partial": 6
     },
     "by_kind": {
       "command": {
         "generated": 3,
-        "partial": 1
+        "partial": 2
       },
       "config": {
         "partial": 1
@@ -42,13 +42,13 @@
       },
       "function": {
         "generated": 5,
-        "partial": 1
+        "partial": 2
       },
       "migration": {
         "generated": 1
       },
       "model": {
-        "generated": 3
+        "generated": 4
       },
       "service": {
         "generated": 1
@@ -64,10 +64,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 10,
+    "methods_total": 12,
     "methods_translated": 8,
-    "expressions_total": 222,
-    "expressions_translated": 201
+    "expressions_total": 254,
+    "expressions_translated": 212
   },
   "units": [
     {
@@ -104,12 +104,23 @@
       }
     },
     {
+      "kind": "model",
+      "id": "model:App\\Models\\Galley",
+      "status": "generated",
+      "file": "src/models/galley.rs",
+      "source": "app/Models/Galley.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
       "kind": "migration",
       "id": "migration:base",
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 4,
+        "tables": 5,
         "views": 0
       }
     },
@@ -130,6 +141,33 @@
       "source": "app/Console/Commands/CountFares.php:9",
       "details": {
         "php": "App\\Console\\Commands\\CountFares"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "command:ferry:galley",
+      "status": "partial",
+      "reasons": [
+        "the command fails until its body is translated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "call of `Galley::storesKept()`, not translated",
+          "location": "app/Console/Commands/GalleyStores.php:25",
+          "evidence": "Cache::rememberForever() whose value may not be a plain value at app/Models/Galley.php:23: an array that holds `App\\Models\\Galley::$stores` (cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection`): `serialize()` writes an object with its class, which the Rust app can't write or read"
+        },
+        {
+          "class": "not_yet",
+          "construct": "count()",
+          "location": "app/Console/Commands/GalleyStores.php:26",
+          "evidence": ""
+        }
+      ],
+      "file": "src/console/galley_stores.rs",
+      "source": "app/Console/Commands/GalleyStores.php:9",
+      "details": {
+        "php": "App\\Console\\Commands\\GalleyStores"
       }
     },
     {
@@ -286,6 +324,29 @@
       }
     },
     {
+      "kind": "function",
+      "id": "function:App\\Models\\Galley::storesKept",
+      "status": "partial",
+      "reasons": [
+        "not translated: the calls of it are gaps"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Cache::rememberForever() whose value may not be a plain value",
+          "location": "app/Models/Galley.php:23",
+          "evidence": "an array that holds `App\\Models\\Galley::$stores` (cast `Illuminate\\Database\\Eloquent\\Casts\\AsCollection`): `serialize()` writes an object with its class, which the Rust app can't write or read"
+        }
+      ],
+      "file": "src/app_code.rs",
+      "source": "app/Models/Galley.php:21",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "rust": "galley_stores_kept"
+      }
+    },
+    {
       "kind": "error_pages",
       "id": "error_pages",
       "status": "partial",
@@ -331,8 +392,14 @@
     {
       "class": "not_yet",
       "construct": "Cache::rememberForever() whose value may not be a plain value",
-      "count": 1,
+      "count": 2,
       "first": "app/Models/Ferry.php:82"
+    },
+    {
+      "class": "not_yet",
+      "construct": "count()",
+      "count": 2,
+      "first": "app/Console/Commands/GalleyStores.php:26"
     },
     {
       "class": "not_yet",
@@ -354,9 +421,9 @@
     },
     {
       "class": "not_yet",
-      "construct": "count()",
+      "construct": "call of `Galley::storesKept()`, not translated",
       "count": 1,
-      "first": "app/Console/Commands/LineSince.php:26"
+      "first": "app/Console/Commands/GalleyStores.php:25"
     }
   ],
   "bridge": {

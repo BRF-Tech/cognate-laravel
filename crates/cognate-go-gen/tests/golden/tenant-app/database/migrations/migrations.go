@@ -17,59 +17,59 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 }
 
-// cognate-go: `tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.aventails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.beacons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.besagews` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.bevors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.bins` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.bracers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.brigandines` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.camails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.cloaks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.coffers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.coifs` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.couters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.cowls` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.crates` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.cuisses` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.drapes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.gambesons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.gauges` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.gorgets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.hauberks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.hoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.ingots` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.jupons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.ledgers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.mantles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.masks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.meters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.pauldrons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.pennons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.poleyns` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.prisms` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.quills` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.racks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.sashes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.scabbards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.shelves` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.shrouds` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.snoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.spindles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.surcoats` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.swords` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.tabards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.tassels` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.tassets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.vambraces` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.vanes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.veils` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.aventails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.beacons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.besagews` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.bevors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.bins` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.bracers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.brigandines` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.camails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.cloaks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.coffers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.coifs` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.couters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.cowls` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.crates` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.cuisses` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.drapes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.gambesons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.gauges` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.gorgets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.hauberks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.hoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.ingots` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.jupons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.ledgers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.mantles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.masks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.meters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.pauldrons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.pennons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.poleyns` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.prisms` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.quills` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.racks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.sashes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.scabbards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.shelves` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.shrouds` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.snoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.spindles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.surcoats` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.swords` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.tabards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.tassels` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.tassets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.vambraces` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.vanes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.veils` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"driftlogs\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"serial\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",

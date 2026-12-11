@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `POST api/v1/bins/weight`.
 ///
 /// cognate: body not translated (not translated yet: Bin::create()).
-/// - Bin::create() at app/Http/Controllers/BinController.php:22: `App\Models\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\Models\BaseRecord`), and a Laravel Rust model needs one
+/// - Bin::create() at app/Http/Controllers/BinController.php:22: `App\Models\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\Models\BaseRecord`), and a generated model needs one
 /// - undefined variable at app/Http/Controllers/BinController.php:24: `$bin`
 /// - undefined variable at app/Http/Controllers/BinController.php:24: `$bin`
 /// Until it is, the handler answers `501 Not Implemented`.

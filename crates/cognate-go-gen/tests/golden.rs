@@ -2766,6 +2766,75 @@ fn an_unconfirmed_cast_is_generated_only_where_it_is_modelled_exactly_on_go() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// On Go: the rows of `a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go`, errors-app's
+/// `HeirletController` (its model takes every cast from a trait). The Go target doesn't render a
+/// create's raw attributes, `firstOrNew()`'s draft or a query's `update()` yet, so of these only
+/// `save()` of the `hashed` column is generated.
+const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    ("HeirletController", "freshNote", "501", &[]),
+    ("HeirletController", "freshPin", "501", &[]),
+    ("HeirletController", "freshList", "501", &[]),
+    (
+        "HeirletController",
+        "keepNote",
+        "501",
+        &["`hnote` (cast `encrypted`)"],
+    ),
+    (
+        "HeirletController",
+        "keepPin",
+        "501",
+        &["`hpin` (cast `hashed`)"],
+    ),
+    ("HeirletController", "keepList", "501", &[]),
+    ("HeirletController", "keepAt", "501", &["`Heirlet::hat`"]),
+    ("HeirletController", "createNote", "501", &[]),
+    ("HeirletController", "createAt", "501", &[]),
+    ("HeirletController", "createList", "501", &[]),
+    ("HeirletController", "saveNote", "501", &["hnote"]),
+    ("HeirletController", "saveNoteSame", "501", &["hnote"]),
+    ("HeirletController", "savePin", "exact", &[]),
+    ("HeirletController", "savePinSame", "exact", &[]),
+    ("HeirletController", "savePinSamePlain", "exact", &[]),
+    (
+        "HeirletController",
+        "queryNote",
+        "501",
+        &["`Heirlet::hnote` (cast `encrypted`)", "binds the raw value"],
+    ),
+    ("HeirletController", "queryAt", "501", &["`Heirlet::hat`"]),
+];
+
+/// On Go: a cast the model takes from a trait (errors-app `Heirlet`) is the cast every rule reads
+/// (`TRAIT_CAST_PATHS`). `save()` writes the `hashed` column, bumps `updated_at` and calls the
+/// `updated` observer exactly when the hash changed (`originalIsEquivalent` compares the hashes:
+/// php/tests/fixtures/secure-casts.json's `dirty`), and the observer's call leaves no `_ = nil`,
+/// which doesn't build.
+#[test]
+fn a_cast_from_a_trait_is_read_as_model_show_reports_it_on_go() {
+    let out = outputs("errors-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, TRAIT_CAST_PATHS);
+    for method in ["savePin", "savePinSame", "savePinSamePlain"] {
+        let b = handler_fn(&out, "HeirletController", method).unwrap_or_default();
+        let at = |part: &str| b.find(part);
+        match (
+            at("if php.PtrChanged(heirlet.Hpin, "),
+            at(".Update(r, db.Values{\"hpin\": heirlet.Hpin, \"updated_at\": "),
+            at("AppHeirletObserverUpdated(r, heirlet)"),
+        ) {
+            (Some(check), Some(write), Some(observer)) if check < write && write < observer => {}
+            _ => bad.push(format!(
+                "{method}: the write, `updated_at` and the `updated` observer aren't inside the hash's change check\n{b}"
+            )),
+        }
+        if b.lines().any(|l| l.trim() == "_ = nil") {
+            bad.push(format!("{method}: `_ = nil`\n{b}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// A row of `CONFIRM_PAIRS`: (fixture, model, column, the cast the model's own source declares,
 /// the controller and its methods that read, write or show the column).
 type ConfirmPair = (

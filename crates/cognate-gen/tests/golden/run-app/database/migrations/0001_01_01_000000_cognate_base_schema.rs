@@ -10,7 +10,7 @@
 use laravel::db::{self, AnyTransaction};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
-    // cognate: `tenant_sample.boards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+    // cognate: `tenant_sample.boards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
     tx.schema()
         .create("change_entries", |table| {
             table.id();

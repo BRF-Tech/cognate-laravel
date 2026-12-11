@@ -32,7 +32,7 @@ pub async fn format_read(Params(formatset_key): Params<i64>) -> laravel::Result<
 /// Routes: `GET logicsets/{logicset}`.
 ///
 /// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:51: `App\Models\Logicset $logicset`: PHP keeps the model: its key `logicsets.id` is left out (cast set not provable: computed casts()), and a Laravel Rust model needs one
+/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:51: `App\Models\Logicset $logicset`: PHP keeps the model: its key `logicsets.id` is left out (cast set not provable: computed casts()), and a generated model needs one
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:53: `->lstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn logic_read() -> laravel::Result<Response> {
@@ -44,7 +44,7 @@ pub async fn logic_read() -> laravel::Result<Response> {
 /// Routes: `GET mergesets/{mergeset}`.
 ///
 /// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:46: `App\Models\Mergeset $mergeset`: PHP keeps the model: its key `mergesets.id` is left out (cast set not provable: mergeCasts), and a Laravel Rust model needs one
+/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:46: `App\Models\Mergeset $mergeset`: PHP keeps the model: its key `mergesets.id` is left out (cast set not provable: mergeCasts), and a generated model needs one
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:48: `->mstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn merge_read() -> laravel::Result<Response> {
@@ -56,7 +56,7 @@ pub async fn merge_read() -> laravel::Result<Response> {
 /// Routes: `POST stampsets/a`.
 ///
 /// cognate: body not translated (not translated yet: Stampset::create()).
-/// - Stampset::create() at app/Http/Controllers/StampsetController.php:24: `App\Models\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a Laravel Rust model needs one
+/// - Stampset::create() at app/Http/Controllers/StampsetController.php:24: `App\Models\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a generated model needs one
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn a_write() -> laravel::Result<Response> {
     laravel::abort!(501);
@@ -67,7 +67,7 @@ pub async fn a_write() -> laravel::Result<Response> {
 /// Routes: `POST stampsets/b`.
 ///
 /// cognate: body not translated (not translated yet: Stampset::create()).
-/// - Stampset::create() at app/Http/Controllers/StampsetController.php:31: `App\Models\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a Laravel Rust model needs one
+/// - Stampset::create() at app/Http/Controllers/StampsetController.php:31: `App\Models\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a generated model needs one
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn b_write() -> laravel::Result<Response> {
     laravel::abort!(501);
@@ -78,7 +78,7 @@ pub async fn b_write() -> laravel::Result<Response> {
 /// Routes: `GET stampsets/{stampset}/a`.
 ///
 /// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:17: `App\Models\Stampset $stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a Laravel Rust model needs one
+/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:17: `App\Models\Stampset $stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\Models\Concerns\SetsBstamp`), and a generated model needs one
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:19: `->astamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn a_read() -> laravel::Result<Response> {
@@ -90,7 +90,7 @@ pub async fn a_read() -> laravel::Result<Response> {
 /// Routes: `GET traitsets/{traitset}`.
 ///
 /// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:41: `App\Models\Traitset $traitset`: PHP keeps the model: its key `traitsets.id` is left out (cast set not provable: trait `Vendor\Stamps\HasStamps`), and a Laravel Rust model needs one
+/// - route parameter of an unsupported type at app/Http/Controllers/StampsetController.php:41: `App\Models\Traitset $traitset`: PHP keeps the model: its key `traitsets.id` is left out (cast set not provable: trait `Vendor\Stamps\HasStamps`), and a generated model needs one
 /// - property read on a non-model at app/Http/Controllers/StampsetController.php:43: `->tstamp`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn trait_read() -> laravel::Result<Response> {

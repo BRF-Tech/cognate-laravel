@@ -6,6 +6,8 @@
 mod card;
 mod chronlet;
 mod formatset;
+mod heirlet;
+mod heirlog;
 mod hidelet;
 mod locker;
 mod note;
@@ -14,6 +16,8 @@ mod timelet;
 pub use card::Card;
 pub use chronlet::Chronlet;
 pub use formatset::Formatset;
+pub use heirlet::Heirlet;
+pub use heirlog::Heirlog;
 pub use hidelet::Hidelet;
 pub use locker::Locker;
 pub use note::Note;

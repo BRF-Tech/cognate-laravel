@@ -6293,12 +6293,19 @@ impl T<'_, '_> {
         let Some((_, ty)) = probe else {
             return Err(format!("`{column}`'s value"));
         };
-        // A time column without a date cast, or whose cast status is unknown, never is.
+        let cast = self.field_cast(m, column)?;
+        // A date attribute (Laravel 13 `HasAttributes::isDateAttribute`): the timestamps of
+        // `getDates()`, or a `date`, `datetime`, `immutable_date` or `immutable_datetime` cast
+        // (`isDateCastable`; a cast with its own format isn't one). A time column without a date
+        // cast, or whose cast status is unknown, never is.
         let date_cast = f.uncast_time.is_none()
             && (matches!(column, "created_at" | "updated_at")
-                || self
-                    .source_cast(&m.class, column)
-                    .is_some_and(|c| c.starts_with("date") || c.starts_with("immutable_date")));
+                || cast.as_deref().is_some_and(|c| {
+                    matches!(
+                        c.to_ascii_lowercase().as_str(),
+                        "date" | "datetime" | "immutable_date" | "immutable_datetime"
+                    )
+                }));
         let opt = |t: &Ty, base: &Ty| matches!(t, Ty::Opt(i) if **i == *base);
         let kind = match (&f.ty, &ty) {
             (_, Ty::Null) if f.nullable => "null",
@@ -6310,8 +6317,21 @@ impl T<'_, '_> {
             // A `hashed` column holds the hash the cast made (v0.11, `crate::php::hashed_cast`).
             (FieldType::PasswordHash, Ty::Str) if !f.nullable => "hashed",
             (FieldType::Bool, t) if opt(t, &Ty::Bool) => "opt_bool",
-            (FieldType::Timestamp | FieldType::DateTime, Ty::Time) if date_cast => "time",
-            (FieldType::Timestamp | FieldType::DateTime, Ty::Str) if date_cast => "wall",
+            // A nullable field holds an `Option`, whatever the value given: it renders as one.
+            (FieldType::Timestamp | FieldType::DateTime, Ty::Time) if date_cast => {
+                if f.nullable {
+                    "opt_time"
+                } else {
+                    "time"
+                }
+            }
+            (FieldType::Timestamp | FieldType::DateTime, Ty::Str) if date_cast => {
+                if f.nullable {
+                    "opt_wall"
+                } else {
+                    "wall"
+                }
+            }
             (FieldType::Timestamp | FieldType::DateTime, t) if date_cast && opt(t, &Ty::Time) => {
                 "opt_time"
             }
@@ -6321,8 +6341,11 @@ impl T<'_, '_> {
             // An array cast keeps `json_encode()`'s text (Laravel 13 `castAttributeAsJson`, no
             // flags) (v0.11).
             (FieldType::Json, Ty::Json)
-                if self.source_cast(&m.class, column).is_some_and(|c| {
-                    matches!(c.as_str(), "array" | "json" | "object" | "collection")
+                if cast.as_deref().is_some_and(|c| {
+                    matches!(
+                        c.to_ascii_lowercase().as_str(),
+                        "array" | "json" | "object" | "collection"
+                    )
                 }) =>
             {
                 if f.nullable {
@@ -6332,9 +6355,12 @@ impl T<'_, '_> {
                 }
             }
             (ft, t) => {
-                return Err(format!(
-                    "`{column}`: PHP keeps a {t:?} given to a {ft:?} column as given"
-                ));
+                return Err(match cast.as_deref() {
+                    Some(c) if sets_through_cast(c) => format!(
+                        "`{column}` (cast `{c}`): PHP keeps what the cast makes of a {t:?} given to a {ft:?} column, which isn't generated here"
+                    ),
+                    _ => format!("`{column}`: PHP keeps a {t:?} given to a {ft:?} column as given"),
+                });
             }
         };
         Ok((column.to_owned(), f.name.clone(), kind))
@@ -6504,13 +6530,15 @@ impl T<'_, '_> {
             self.secure_gap(line, "write", m, column, &label);
             return None;
         }
-        let encrypted = m
-            .notes
-            .iter()
-            .any(|n| n.contains(&format!("`{column}` has PHP's `encrypted")))
-            || self
-                .source_cast(&m.class, column)
-                .is_some_and(|c| c.starts_with("encrypted"));
+        let encrypted = match self.field_cast(m, column) {
+            Ok(cast) => cast
+                .as_deref()
+                .is_some_and(|c| c.to_ascii_lowercase().starts_with("encrypted")),
+            Err(why) => {
+                self.app_gap(line, "write of a column whose cast can't be told", why);
+                return None;
+            }
+        };
         let (v, ty) = self.expr(line, value)?;
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
@@ -6725,12 +6753,39 @@ impl T<'_, '_> {
             .and_then(|p| p.default.clone())
     }
 
-    /// A column's cast as the model's own source declares it (`casts()` or `$casts`): `model:show`
-    /// can't report it for a model whose table isn't in the default schema (a tenant model).
+    /// A column's cast as the model's own source declares it (`casts()` or `$casts`, a string
+    /// value): only the guard of [`Self::field_cast`] reads it.
     pub(super) fn source_cast(&self, class: &str, column: &str) -> Option<String> {
         let app = self.app()?;
         let (_, parsed) = app.facts.class(class)?;
         crate::models::declared_cast(&parsed, class, column, false)
+    }
+
+    /// The cast every rule reads for `model`'s `column`: the field's (`Field::cast`: model:show's,
+    /// or for a column model:show didn't list the one the model's provable cast set gives). A
+    /// cast the model takes from a trait or a parent class is the field's like any other: the
+    /// model's own source doesn't declare it, model:show reports it. That source only guards the
+    /// field's cast: one that declares another cast, or a cast where the field has none, says the
+    /// facts are stale, and which of the two PHP runs can't be told, so that is `Err`, naming both.
+    pub(super) fn field_cast(&self, m: &ir::Model, column: &str) -> Result<Option<String>, String> {
+        let Some(f) = m.fields.iter().find(|f| column_of(f) == column) else {
+            return Err(format!(
+                "`{}::{column}` isn't a column the model maps",
+                m.name
+            ));
+        };
+        let source = self.source_cast(&m.class, column);
+        match (f.cast.as_deref(), source.as_deref()) {
+            (Some(shown), Some(declared)) if !declared.eq_ignore_ascii_case(shown) => Err(format!(
+                "`{}::{column}` ({:?}, cast `{shown}`): the model's source declares `{declared}`, so model:show's cast is stale",
+                m.name, f.ty
+            )),
+            (None, Some(declared)) => Err(format!(
+                "`{}::{column}` ({:?}, no cast): the model's source declares `{declared}`, which model:show didn't report",
+                m.name, f.ty
+            )),
+            _ => Ok(f.cast.clone()),
+        }
     }
 
     /// The security cast of `model`'s `column` (`Field::cast`: model:show's, or the model's
@@ -8284,4 +8339,34 @@ fn visibility_calls(text: &str, unnamed: bool) -> (Place, Place) {
         }
     }
     (any, own)
+}
+
+/// Whether Eloquent's `setAttribute()` keeps what `cast` makes of a value it is set to rather
+/// than the value (Laravel 13 `HasAttributes::setAttribute`): a date cast (`isDateAttribute`), a
+/// JSON cast (`isJsonCastable`), `encrypted` and `encrypted:*`, `hashed`, an enum or a class
+/// cast. `int`, `float`, `decimal:N`, `string`, `bool`, `timestamp` and a date cast with its own
+/// format change a value only when it is read.
+pub(super) fn sets_through_cast(cast: &str) -> bool {
+    let c = cast.to_ascii_lowercase();
+    let read_only = matches!(
+        c.as_str(),
+        "int"
+            | "integer"
+            | "real"
+            | "float"
+            | "double"
+            | "string"
+            | "bool"
+            | "boolean"
+            | "timestamp"
+    ) || c.starts_with("decimal:")
+        || [
+            "date:",
+            "datetime:",
+            "immutable_date:",
+            "immutable_datetime:",
+        ]
+        .iter()
+        .any(|p| c.starts_with(p));
+    !read_only
 }

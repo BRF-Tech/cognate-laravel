@@ -494,7 +494,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         if t.schema.is_some() && t.schema != default_schema {
             migration.skipped.push((
                 format!("{}.{}", t.schema.as_deref().unwrap_or(""), t.name),
-                "a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created".to_owned(),
+                "a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created".to_owned(),
             ));
             continue;
         }

@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `POST api/v1/quills/handle`.
 ///
 /// cognate: body not translated (not translated yet: Quill::create()).
-/// - Quill::create() at app/Http/Controllers/QuillController.php:22: `App\Models\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\Models\Concerns\ShoutsHandle`), and a Laravel Rust model needs one
+/// - Quill::create() at app/Http/Controllers/QuillController.php:22: `App\Models\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\Models\Concerns\ShoutsHandle`), and a generated model needs one
 /// - undefined variable at app/Http/Controllers/QuillController.php:24: `$quill`
 /// - undefined variable at app/Http/Controllers/QuillController.php:24: `$quill`
 /// Until it is, the handler answers `501 Not Implemented`.

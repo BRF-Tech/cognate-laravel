@@ -44,7 +44,11 @@
 //!   date column per cast, each changed by `save()`, `update()` and `updateOrCreate()`
 //!   (`ChronletController`, php/tests/fixtures/date-changes.json PHP's answers), and a read and
 //!   the JSON of a date column model:show lists without the cast the model's own source declares
-//!   (`ChronletReadController`).
+//!   (`ChronletReadController`); a model that takes its casts (`encrypted`, `hashed`, `array`,
+//!   `datetime`) from a trait, with a `created` observer that logs `getAttributes()` and an
+//!   `updated` one, each cast written through `firstOrNew()`, `firstOrCreate()`, `create()`,
+//!   `save()` (a new value, the same value, the plain text the hash came from) and a query's
+//!   `update()` (`HeirletController`).
 //! - `bridge-app`: a package call in a handler (`adapter_call`), a middleware with parameters, a
 //!   middleware that changes the response `$next` returns, a second session guard, and an
 //!   Eloquent call on that model the package's trait doesn't declare (`makeHiddenIf()`).
@@ -98,7 +102,8 @@
 //!   bridge (a package model's write, `adapter_call`), runs a block in it and assigns it rows.
 //! - `cache-app` (v0.12): `Cache::rememberForever()`, `remember()` with a time to live and
 //!   `forget()` on the PHP app's own `database` store (`src/php_cache.rs`: Laravel's table, key
-//!   prefix and `serialize()`), and a cached value that isn't plain (a date), which stays a gap.
+//!   prefix and `serialize()`), and a cached value that isn't plain (a date, and a collection cast
+//!   a model takes from a trait), which stays a gap.
 //! - `marina-app` (v0.12): commands whose writes run a logbook observer that records
 //!   `getChanges()` after every update (`update([..])`, `save()`, `updateOrCreate()` on a query and
 //!   through a relation, a found `firstOrNew()` model's `save()`) and `getAttributes()` after every
@@ -5674,6 +5679,173 @@ fn an_unconfirmed_cast_is_generated_only_where_it_is_modelled_exactly() {
                 bad.push(format!("{path} names a Cairn cast: {line}"));
             }
         }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The rows of `a_cast_from_a_trait_is_read_as_model_show_reports_it`: errors-app's
+/// `HeirletController`, whose model takes every cast from a trait (`HasHeirletCasts`): model:show
+/// reports each one, the model's own source declares none.
+const TRAIT_CAST_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    // A value given as PHP's value (`$row['hnote']`) to `firstOrNew()`, then `save()`: the raw
+    // attribute the `created` observer logs is what the cast made of it.
+    (
+        "HeirletController",
+        "freshNote",
+        "501",
+        &["`hnote` (cast `encrypted`)"],
+    ),
+    (
+        "HeirletController",
+        "freshPin",
+        "501",
+        &["`hpin` (cast `hashed`)"],
+    ),
+    ("HeirletController", "freshList", "exact", &[]),
+    // The same values through `firstOrCreate()`, and a date given as PHP's value.
+    (
+        "HeirletController",
+        "keepNote",
+        "501",
+        &["`hnote` (cast `encrypted`)"],
+    ),
+    (
+        "HeirletController",
+        "keepPin",
+        "501",
+        &["`hpin` (cast `hashed`)"],
+    ),
+    ("HeirletController", "keepList", "exact", &[]),
+    ("HeirletController", "keepAt", "501", &["`Heirlet::hat`"]),
+    ("HeirletController", "createNote", "exact", &[]),
+    ("HeirletController", "createList", "exact", &[]),
+    // `save()`'s change check: an `encrypted` column is never compared (PHP compares the
+    // decrypted values), a `hashed` one compares the hashes as PHP does.
+    ("HeirletController", "saveNote", "501", &["hnote"]),
+    ("HeirletController", "saveNoteSame", "501", &["hnote"]),
+    ("HeirletController", "savePin", "exact", &[]),
+    ("HeirletController", "savePinSame", "exact", &[]),
+    ("HeirletController", "savePinSamePlain", "exact", &[]),
+    // A query's `update()` binds the value as it is: no cast runs.
+    (
+        "HeirletController",
+        "queryNote",
+        "501",
+        &["`Heirlet::hnote` (cast `encrypted`)", "binds the raw value"],
+    ),
+    ("HeirletController", "queryAt", "501", &["`Heirlet::hat`"]),
+];
+
+/// A cast the model takes from a trait or a parent class (errors-app `Heirlet`,
+/// `HasHeirletCasts`) is the cast every rule reads (`Field::cast`): model:show reports it, the
+/// model's own source doesn't declare it (`TRAIT_CAST_PATHS`). The raw attributes the `created`
+/// observer logs (`getAttributes()`) never hold a value given to an `encrypted` or `hashed`
+/// column as given, where PHP holds the cipher text or the hash: that answers 501; an `array`
+/// cast logs `json_encode()`'s text (php.rs's `json_encode()` cases PHP printed, flags 0) and a
+/// date the text's wall time (`createAt`: text PHP's `fromDateTime()` reads, which
+/// php/tests/fixtures/time-writes.json's `creates` pin, and text in another form answers 501 when
+/// the handler runs, the unit's one gap). A query's `update()` of an
+/// `encrypted` column answers 501: the query builder binds the plain text. `save()` writes a
+/// `hashed` column, bumps `updated_at` and calls the `updated` observer exactly when the hash
+/// changed, as `originalIsEquivalent` compares the hashes (php/tests/fixtures/secure-casts.json's
+/// `dirty`: the same plain text is a new hash, a hash is kept); an `encrypted` one answers 501. A
+/// value cached with a collection cast from a trait (cache-app `Galley`) answers 501: PHP caches
+/// the collection object.
+#[test]
+fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
+    let out = outputs("errors-app");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = cast_path_rows(&report, TRAIT_CAST_PATHS);
+    let body = |m: &str| handler_fn(&out, "HeirletController", m).unwrap_or_default();
+    // `firstOrCreate()`'s model is `cognate_upserted`, the others' `heirlet`.
+    let list = ".hlist.as_ref().map(crate::php::php_json_encode)));";
+    for (method, part) in [
+        ("freshList", list),
+        ("keepList", list),
+        ("createList", list),
+        (
+            "createAt",
+            "hat: Some(crate::clock::db_time(crate::php::date_from_text(\"2026-01-02 03:04:05\".to_owned())?))",
+        ),
+        (
+            "createAt",
+            "cognate_raw.insert(\"hat\".to_owned(), serde_json::json!(heirlet.hat.map(crate::php::wall_text)));",
+        ),
+        (
+            "createNote",
+            "cognate_raw.insert(\"hnote\".to_owned(), serde_json::json!(heirlet.hnote.clone()));",
+        ),
+    ] {
+        if !body(method).contains(part) {
+            bad.push(format!("{method}: no {part}\n{}", body(method)));
+        }
+    }
+    let units = report["units"].as_array().unwrap();
+    match units
+        .iter()
+        .find(|u| u["id"] == "handler:App\\Http\\Controllers\\HeirletController@createAt")
+    {
+        Some(u)
+            if u["status"] == "partial"
+                && u["gaps"].as_array().is_some_and(|g| {
+                    !g.is_empty()
+                        && g.iter().all(|g| {
+                            g["construct"]
+                                == "text written to a date column in a form only strtotime() reads"
+                        })
+                }) => {}
+        other => bad.push(format!("createAt: {other:?}")),
+    }
+    for (file, text) in &out {
+        for column in ["hnote", "hpin"] {
+            let given = format!("cognate_raw.insert(\"{column}\".to_owned(), cognate_new_");
+            if text.contains(&given) {
+                bad.push(format!(
+                    "{file}: the given value of `{column}` as its raw attribute"
+                ));
+            }
+        }
+    }
+    for method in ["savePin", "savePinSame", "savePinSamePlain"] {
+        let b = body(method);
+        let at = |part: &str| b.find(part);
+        match (
+            at("if heirlet.hpin != cognate_was_heirlet_hpin {"),
+            at("laravel::model::update!(Heirlet::query()"),
+            at("updated_at: cognate_now.clone()"),
+            at("crate::app_code::heirlet_observer_updated("),
+        ) {
+            (Some(check), Some(write), Some(stamp), Some(observer))
+                if check < write && write < stamp && stamp < observer => {}
+            _ => bad.push(format!(
+                "{method}: the write, `updated_at` and the `updated` observer aren't inside the hash's change check\n{b}"
+            )),
+        }
+    }
+    let cache = outputs("cache-app");
+    let cached: serde_json::Value = serde_json::from_str(&cache["cognate/report.json"]).unwrap();
+    let units = cached["units"].as_array().unwrap();
+    match units.iter().find(|u| u["id"] == "command:ferry:galley") {
+        Some(u) if u["status"] != "generated" => {}
+        other => bad.push(format!("command:ferry:galley: {other:?}")),
+    }
+    let named = units
+        .iter()
+        .filter(|u| {
+            u["id"]
+                .as_str()
+                .is_some_and(|id| id.contains("Galley") || id == "command:ferry:galley")
+        })
+        .flat_map(|u| u["gaps"].as_array().into_iter().flatten())
+        .any(|g| {
+            g["evidence"]
+                .as_str()
+                .is_some_and(|e| e.contains("Galley::$stores") && e.contains("AsCollection"))
+        });
+    if !named {
+        bad.push(
+            "ferry:galley: no gap naming `Galley::$stores` and its `AsCollection` cast".to_owned(),
+        );
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

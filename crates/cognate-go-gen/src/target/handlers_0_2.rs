@@ -1678,7 +1678,11 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         for e in on_updated {
             let (code, _) = self.expr(e)?;
-            self.line(&format!("_ = {}", bare(code)));
+            // An observer's call lifts its own statement and leaves `nil`: only a value is
+            // discarded, as a statement's is (`S::Expr`); `_ = nil` doesn't build.
+            if !is_plain_name(&code) || code.starts_with("cognate_go") {
+                self.line(&format!("_ = {}", bare(code)));
+            }
         }
         self.depth -= 1;
         self.line("}");

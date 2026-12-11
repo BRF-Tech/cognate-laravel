@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `POST api/v1/ingots/title`.
 ///
 /// cognate: body not translated (not translated yet: Ingot::create()).
-/// - Ingot::create() at app/Http/Controllers/IngotController.php:22: `App\Models\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\Models\TitledRecord`), and a Laravel Rust model needs one
+/// - Ingot::create() at app/Http/Controllers/IngotController.php:22: `App\Models\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\Models\TitledRecord`), and a generated model needs one
 /// - undefined variable at app/Http/Controllers/IngotController.php:24: `$ingot`
 /// - undefined variable at app/Http/Controllers/IngotController.php:24: `$ingot`
 /// Until it is, the handler answers `501 Not Implemented`.

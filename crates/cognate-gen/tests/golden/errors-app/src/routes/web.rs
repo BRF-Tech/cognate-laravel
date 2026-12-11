@@ -124,6 +124,40 @@ pub fn routes(route: &mut Router) {
     route.get("/forbidden-plain", handlers::closures::get_forbidden_plain);
     // GET formatsets/{formatset}
     route.get("/formatsets/{formatset}", handlers::stampset_controller::format_read);
+    // POST heirlets/create/at
+    route.post("/heirlets/create/at", handlers::heirlet_controller::create_at);
+    // POST heirlets/create/list
+    route.post("/heirlets/create/list", handlers::heirlet_controller::create_list);
+    // POST heirlets/create/note
+    route.post("/heirlets/create/note", handlers::heirlet_controller::create_note);
+    // POST heirlets/fresh/list
+    route.post("/heirlets/fresh/list", handlers::heirlet_controller::fresh_list);
+    // POST heirlets/fresh/note
+    route.post("/heirlets/fresh/note", handlers::heirlet_controller::fresh_note);
+    // POST heirlets/fresh/pin
+    route.post("/heirlets/fresh/pin", handlers::heirlet_controller::fresh_pin);
+    // POST heirlets/keep/at
+    route.post("/heirlets/keep/at", handlers::heirlet_controller::keep_at);
+    // POST heirlets/keep/list
+    route.post("/heirlets/keep/list", handlers::heirlet_controller::keep_list);
+    // POST heirlets/keep/note
+    route.post("/heirlets/keep/note", handlers::heirlet_controller::keep_note);
+    // POST heirlets/keep/pin
+    route.post("/heirlets/keep/pin", handlers::heirlet_controller::keep_pin);
+    // POST heirlets/query/{id}/at
+    route.post("/heirlets/query/{id}/at", handlers::heirlet_controller::query_at);
+    // POST heirlets/query/{id}/note
+    route.post("/heirlets/query/{id}/note", handlers::heirlet_controller::query_note);
+    // POST heirlets/{heirlet}/save-note
+    route.post("/heirlets/{heirlet}/save-note", handlers::heirlet_controller::save_note);
+    // POST heirlets/{heirlet}/save-note-same
+    route.post("/heirlets/{heirlet}/save-note-same", handlers::heirlet_controller::save_note_same);
+    // POST heirlets/{heirlet}/save-pin
+    route.post("/heirlets/{heirlet}/save-pin", handlers::heirlet_controller::save_pin);
+    // POST heirlets/{heirlet}/save-pin-same
+    route.post("/heirlets/{heirlet}/save-pin-same", handlers::heirlet_controller::save_pin_same);
+    // POST heirlets/{heirlet}/save-pin-same-plain
+    route.post("/heirlets/{heirlet}/save-pin-same-plain", handlers::heirlet_controller::save_pin_same_plain);
     // GET hidelets/{hidelet}
     route.get("/hidelets/{hidelet}", handlers::timelet_controller::hidden);
     // POST lockers/create/bag

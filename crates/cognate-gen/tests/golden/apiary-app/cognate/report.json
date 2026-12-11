@@ -84,7 +84,7 @@
       "id": "model:App\\Models\\Apiary",
       "status": "generated",
       "reasons": [
-        "Uses tenancy traits (Stancl\\Tenancy\\Database\\Concerns\\HasDatabase): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant."
+        "Uses tenancy traits (Stancl\\Tenancy\\Database\\Concerns\\HasDatabase): stancl/tenancy has no counterpart in the generated app; queries aren't scoped to a tenant."
       ],
       "file": "src/models/apiary.rs",
       "source": "app/Models/Apiary.php",
@@ -131,9 +131,9 @@
       "id": "migration:base",
       "status": "partial",
       "reasons": [
-        "`tenant_north.hives` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_north.inspections` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_north.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+        "`tenant_north.hives` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_north.inspections` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_north.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created"
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {

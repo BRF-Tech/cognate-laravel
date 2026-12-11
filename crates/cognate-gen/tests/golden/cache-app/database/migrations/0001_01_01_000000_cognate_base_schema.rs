@@ -54,5 +54,14 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.unique(["name"]).name("ferries_name_unique");
         })
         .await?;
+    tx.schema()
+        .create("galleys", |table| {
+            table.id();
+            table.string("name");
+            table.text("stores").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
     Ok(())
 }

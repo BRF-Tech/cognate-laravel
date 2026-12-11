@@ -9,7 +9,7 @@ use super::*;
 
 /// `App\Models\Apiary` (table `tenants`).
 ///
-/// Uses tenancy traits (Stancl\Tenancy\Database\Concerns\HasDatabase): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant.
+/// Uses tenancy traits (Stancl\Tenancy\Database\Concerns\HasDatabase): stancl/tenancy has no counterpart in the generated app; queries aren't scoped to a tenant.
 #[model(table = "tenants", morph = "App\\Models\\Apiary")]
 pub struct Apiary {
     pub id: String,
