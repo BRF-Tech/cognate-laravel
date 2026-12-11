@@ -93,7 +93,7 @@
       "id": "model:App\\Models\\Herbarium",
       "status": "generated",
       "reasons": [
-        "Uses tenancy traits (Stancl\\Tenancy\\Database\\Concerns\\HasDatabase): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant."
+        "Uses tenancy traits (Stancl\\Tenancy\\Database\\Concerns\\HasDatabase): stancl/tenancy has no counterpart in the generated app; queries aren't scoped to a tenant."
       ],
       "file": "src/models/herbarium.rs",
       "source": "app/Models/Herbarium.php",
@@ -129,8 +129,8 @@
       "id": "migration:base",
       "status": "partial",
       "reasons": [
-        "`tenant_sample.lookups` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.specimens` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+        "`tenant_sample.lookups` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.specimens` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created"
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {

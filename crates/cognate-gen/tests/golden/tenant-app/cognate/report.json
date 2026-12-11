@@ -212,7 +212,7 @@
       "id": "model:App\\Models\\Bin",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a Laravel Rust model needs one"
+        "its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -277,7 +277,7 @@
       "id": "model:App\\Models\\Camail",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a Laravel Rust model needs one"
+        "its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -638,7 +638,7 @@
       "id": "model:App\\Models\\Ingot",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a Laravel Rust model needs one"
+        "its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -702,7 +702,7 @@
       "id": "model:App\\Models\\Ledger",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a Laravel Rust model needs one"
+        "its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -820,7 +820,7 @@
       "id": "model:App\\Models\\Mural",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a Laravel Rust model needs one"
+        "its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -934,7 +934,7 @@
       "id": "model:App\\Models\\Quill",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a Laravel Rust model needs one"
+        "its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -1110,7 +1110,7 @@
       "id": "model:App\\Models\\Snood",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a Laravel Rust model needs one"
+        "its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -1139,7 +1139,7 @@
       "id": "model:App\\Models\\Spindle",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a Laravel Rust model needs one"
+        "its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -1355,7 +1355,7 @@
       "id": "model:App\\Models\\Wimple",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a Laravel Rust model needs one"
+        "its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -1384,59 +1384,59 @@
       "id": "migration:base",
       "status": "partial",
       "reasons": [
-        "`tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.aventails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.beacons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.besagews` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.bevors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.bins` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.bracers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.brigandines` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.camails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.cloaks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.coffers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.coifs` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.couters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.cowls` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.crates` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.cuisses` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.drapes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.gambesons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.gauges` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.gorgets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.hauberks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.hoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.ingots` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.jupons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.ledgers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.mantles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.masks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.meters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.pauldrons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.pennons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.poleyns` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.prisms` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.quills` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.racks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.sashes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.scabbards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.shelves` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.shrouds` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.snoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.spindles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.surcoats` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.swords` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.tabards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.tassels` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.tassets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.vambraces` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.vanes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.veils` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created",
-        "`tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created"
+        "`tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.aventails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.beacons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.besagews` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.bevors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.bins` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.bracers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.brigandines` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.camails` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.cloaks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.coffers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.coifs` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.couters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.cowls` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.crates` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.cuisses` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.drapes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.gambesons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.gauges` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.gorgets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.hauberks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.hoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.ingots` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.jupons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.ledgers` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.mantles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.masks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.meters` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.murals` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.pauldrons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.pennons` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.poleyns` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.prisms` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.quills` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.racks` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.sashes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.scabbards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.shelves` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.shrouds` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.sketches` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.snoods` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.spindles` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.surcoats` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.swords` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.tabards` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.tassels` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.tassets` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.vambraces` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.vanes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.veils` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created",
+        "`tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created"
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
@@ -4663,7 +4663,7 @@
           "class": "not_yet",
           "construct": "Bin::findOrFail()",
           "location": "app/Http/Controllers/BinController.php:12",
-          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/bin_controller.rs",
@@ -4687,7 +4687,7 @@
           "class": "not_yet",
           "construct": "Bin::create()",
           "location": "app/Http/Controllers/BinController.php:22",
-          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -4721,13 +4721,13 @@
           "class": "not_yet",
           "construct": "Bin::findOrFail()",
           "location": "app/Http/Controllers/BinController.php:17",
-          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Bin::findOrFail()",
           "location": "app/Http/Controllers/BinController.php:17",
-          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Bin`: PHP keeps the model: its key `bins.id` is left out (cast set not provable: parent `App\\Models\\BaseRecord`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/bin_controller.rs",
@@ -4851,13 +4851,13 @@
           "class": "not_yet",
           "construct": "Camail::findOrFail()",
           "location": "app/Http/Controllers/CamailController.php:17",
-          "evidence": "`App\\Models\\Camail`: PHP keeps the model: its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Camail`: PHP keeps the model: its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Camail::findOrFail()",
           "location": "app/Http/Controllers/CamailController.php:17",
-          "evidence": "`App\\Models\\Camail`: PHP keeps the model: its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Camail`: PHP keeps the model: its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/camail_controller.rs",
@@ -4881,7 +4881,7 @@
           "class": "not_yet",
           "construct": "Camail::findOrFail()",
           "location": "app/Http/Controllers/CamailController.php:12",
-          "evidence": "`App\\Models\\Camail`: PHP keeps the model: its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Camail`: PHP keeps the model: its key `camails.id` is left out (cast set not provable: hooked property `$hidden`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/camail_controller.rs",
@@ -6404,7 +6404,7 @@
           "class": "not_yet",
           "construct": "Ingot::findOrFail()",
           "location": "app/Http/Controllers/IngotController.php:12",
-          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/ingot_controller.rs",
@@ -6428,7 +6428,7 @@
           "class": "not_yet",
           "construct": "Ingot::create()",
           "location": "app/Http/Controllers/IngotController.php:22",
-          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -6462,13 +6462,13 @@
           "class": "not_yet",
           "construct": "Ingot::findOrFail()",
           "location": "app/Http/Controllers/IngotController.php:17",
-          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Ingot::findOrFail()",
           "location": "app/Http/Controllers/IngotController.php:17",
-          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ingot`: PHP keeps the model: its key `ingots.id` is left out (cast set not provable: parent `App\\Models\\TitledRecord`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/ingot_controller.rs",
@@ -6514,13 +6514,13 @@
           "class": "not_yet",
           "construct": "Ledger::findOrFail()",
           "location": "app/Http/Controllers/LedgerController.php:17",
-          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Ledger::findOrFail()",
           "location": "app/Http/Controllers/LedgerController.php:17",
-          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/ledger_controller.rs",
@@ -6544,7 +6544,7 @@
           "class": "not_yet",
           "construct": "Ledger::findOrFail()",
           "location": "app/Http/Controllers/LedgerController.php:12",
-          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/ledger_controller.rs",
@@ -6568,7 +6568,7 @@
           "class": "not_yet",
           "construct": "Ledger::create()",
           "location": "app/Http/Controllers/LedgerController.php:22",
-          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SoftDeletes`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -6752,13 +6752,13 @@
           "class": "not_yet",
           "construct": "Mural::findOrFail()",
           "location": "app/Http/Controllers/MuralController.php:12",
-          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Mural::findOrFail()",
           "location": "app/Http/Controllers/MuralController.php:12",
-          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/mural_controller.rs",
@@ -6782,7 +6782,7 @@
           "class": "not_yet",
           "construct": "Mural::findOrFail()",
           "location": "app/Http/Controllers/MuralController.php:17",
-          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/mural_controller.rs",
@@ -6806,7 +6806,7 @@
           "class": "not_yet",
           "construct": "Mural::create()",
           "location": "app/Http/Controllers/MuralController.php:22",
-          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasLayerCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -7011,13 +7011,13 @@
           "class": "not_yet",
           "construct": "Quill::findOrFail()",
           "location": "app/Http/Controllers/QuillController.php:17",
-          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Quill::findOrFail()",
           "location": "app/Http/Controllers/QuillController.php:17",
-          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/quill_controller.rs",
@@ -7041,7 +7041,7 @@
           "class": "not_yet",
           "construct": "Quill::findOrFail()",
           "location": "app/Http/Controllers/QuillController.php:12",
-          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/quill_controller.rs",
@@ -7065,7 +7065,7 @@
           "class": "not_yet",
           "construct": "Quill::create()",
           "location": "app/Http/Controllers/QuillController.php:22",
-          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Quill`: PHP keeps the model: its key `quills.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\ShoutsHandle`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -8311,13 +8311,13 @@
           "class": "not_yet",
           "construct": "Snood::findOrFail()",
           "location": "app/Http/Controllers/SnoodController.php:17",
-          "evidence": "`App\\Models\\Snood`: PHP keeps the model: its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Snood`: PHP keeps the model: its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Snood::findOrFail()",
           "location": "app/Http/Controllers/SnoodController.php:17",
-          "evidence": "`App\\Models\\Snood`: PHP keeps the model: its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Snood`: PHP keeps the model: its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/snood_controller.rs",
@@ -8341,7 +8341,7 @@
           "class": "not_yet",
           "construct": "Snood::findOrFail()",
           "location": "app/Http/Controllers/SnoodController.php:12",
-          "evidence": "`App\\Models\\Snood`: PHP keeps the model: its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Snood`: PHP keeps the model: its key `snoods.id` is left out (visibility not provable: `__construct()` writes `$this->hidden`), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/snood_controller.rs",
@@ -8365,7 +8365,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/SpindleController.php:15",
-          "evidence": "`App\\Models\\Spindle $spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Spindle $spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -8393,7 +8393,7 @@
           "class": "not_yet",
           "construct": "Spindle::findOrFail()",
           "location": "app/Http/Controllers/SpindleController.php:12",
-          "evidence": "`App\\Models\\Spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/spindle_controller.rs",
@@ -8417,7 +8417,7 @@
           "class": "not_yet",
           "construct": "Spindle::create()",
           "location": "app/Http/Controllers/SpindleController.php:22",
-          "evidence": "`App\\Models\\Spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -8974,13 +8974,13 @@
           "class": "not_yet",
           "construct": "Wimple::findOrFail()",
           "location": "app/Http/Controllers/WimpleController.php:17",
-          "evidence": "`App\\Models\\Wimple`: PHP keeps the model: its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Wimple`: PHP keeps the model: its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a generated model needs one"
         },
         {
           "class": "not_yet",
           "construct": "Wimple::findOrFail()",
           "location": "app/Http/Controllers/WimpleController.php:17",
-          "evidence": "`App\\Models\\Wimple`: PHP keeps the model: its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Wimple`: PHP keeps the model: its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/wimple_controller.rs",
@@ -9004,7 +9004,7 @@
           "class": "not_yet",
           "construct": "Wimple::findOrFail()",
           "location": "app/Http/Controllers/WimpleController.php:12",
-          "evidence": "`App\\Models\\Wimple`: PHP keeps the model: its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Wimple`: PHP keeps the model: its key `wimples.id` is left out (visibility not provable: `$hidden` isn't a literal array of names), and a generated model needs one"
         }
       ],
       "file": "src/http/handlers/wimple_controller.rs",

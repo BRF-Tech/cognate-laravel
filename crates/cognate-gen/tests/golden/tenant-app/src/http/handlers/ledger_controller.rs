@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `POST api/v1/ledgers/closed-at`.
 ///
 /// cognate: body not translated (not translated yet: Ledger::create()).
-/// - Ledger::create() at app/Http/Controllers/LedgerController.php:22: `App\Models\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\Models\Concerns\SoftDeletes`), and a Laravel Rust model needs one
+/// - Ledger::create() at app/Http/Controllers/LedgerController.php:22: `App\Models\Ledger`: PHP keeps the model: its key `ledgers.id` is left out (cast set not provable: trait `App\Models\Concerns\SoftDeletes`), and a generated model needs one
 /// - undefined variable at app/Http/Controllers/LedgerController.php:24: `$ledger`
 /// - undefined variable at app/Http/Controllers/LedgerController.php:24: `$ledger`
 /// Until it is, the handler answers `501 Not Implemented`.

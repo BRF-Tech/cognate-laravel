@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `POST api/v1/murals`.
 ///
 /// cognate: body not translated (not translated yet: Mural::create()).
-/// - Mural::create() at app/Http/Controllers/MuralController.php:22: `App\Models\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\Models\Concerns\HasLayerCasts`), and a Laravel Rust model needs one
+/// - Mural::create() at app/Http/Controllers/MuralController.php:22: `App\Models\Mural`: PHP keeps the model: its key `murals.id` is left out (cast set not provable: trait `App\Models\Concerns\HasLayerCasts`), and a generated model needs one
 /// - undefined variable at app/Http/Controllers/MuralController.php:24: `$mural`
 /// - undefined variable at app/Http/Controllers/MuralController.php:24: `$mural`
 /// Until it is, the handler answers `501 Not Implemented`.

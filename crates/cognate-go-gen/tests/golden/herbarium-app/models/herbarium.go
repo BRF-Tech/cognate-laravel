@@ -12,7 +12,7 @@ import (
 
 // Herbarium is `App\Models\Herbarium` (table `tenants`).
 //
-// Uses tenancy traits (Stancl\Tenancy\Database\Concerns\HasDatabase): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant.
+// Uses tenancy traits (Stancl\Tenancy\Database\Concerns\HasDatabase): stancl/tenancy has no counterpart in the generated app; queries aren't scoped to a tenant.
 type Herbarium struct {
 	ID               string     `db:"id"`
 	CreatedAt        *time.Time `db:"created_at"`

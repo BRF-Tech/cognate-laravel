@@ -653,7 +653,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                     || t.contains("CentralConnection")
             }) {
                 p.model.notes.push(format!(
-                    "Uses tenancy traits ({}): stancl/tenancy has no Laravel Rust counterpart; queries aren't scoped to a tenant.",
+                    "Uses tenancy traits ({}): stancl/tenancy has no counterpart in the generated app; queries aren't scoped to a tenant.",
                     class.traits.iter().filter(|t| t.contains("Tenan") || t.contains("Central")).cloned().collect::<Vec<_>>().join(", ")
                 ));
             }
@@ -1112,8 +1112,8 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
 }
 
 /// Why PHP keeps the model `p`: the model leaves out its key column (the single primary key
-/// column, else `id`), and a Laravel Rust model needs one, an `id` field or a `#[key]` one
-/// (laravel-rust 0.1.5 `#[model]`). `None`: it keeps its key, or the table has none.
+/// column, else `id`), and a generated model needs one. `None`: it keeps its key, or the table
+/// has none.
 fn kept_without_key(p: &Pending) -> Option<String> {
     let key = match p.table.primary_key.as_slice() {
         [single] => single.as_str(),
@@ -1122,7 +1122,7 @@ fn kept_without_key(p: &Pending) -> Option<String> {
     };
     if let Some((_, why)) = p.model.left_out.iter().find(|(c, _)| c == key) {
         return Some(format!(
-            "its key `{}.{key}` is left out ({why}), and a Laravel Rust model needs one",
+            "its key `{}.{key}` is left out ({why}), and a generated model needs one",
             p.table.name
         ));
     }

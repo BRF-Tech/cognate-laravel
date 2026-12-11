@@ -16,7 +16,7 @@ use crate::models::*;
 /// Routes: `POST api/v1/spindles`.
 ///
 /// cognate: body not translated (not translated yet: Spindle::create()).
-/// - Spindle::create() at app/Http/Controllers/SpindleController.php:22: `App\Models\Spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a Laravel Rust model needs one
+/// - Spindle::create() at app/Http/Controllers/SpindleController.php:22: `App\Models\Spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a generated model needs one
 /// - undefined variable at app/Http/Controllers/SpindleController.php:24: `$spindle`
 /// - undefined variable at app/Http/Controllers/SpindleController.php:24: `$spindle`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -42,7 +42,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// Routes: `GET|HEAD api/v1/spindles/{spindle}/fiber`.
 ///
 /// cognate: body not translated (not translated yet: route parameter of an unsupported type).
-/// - route parameter of an unsupported type at app/Http/Controllers/SpindleController.php:15: `App\Models\Spindle $spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a Laravel Rust model needs one
+/// - route parameter of an unsupported type at app/Http/Controllers/SpindleController.php:15: `App\Models\Spindle $spindle`: PHP keeps the model: its key `spindles.id` is left out (its cast `string`, which model:show didn't confirm, isn't modelled exactly on a `bigint` column), and a generated model needs one
 /// - property read on a non-model at app/Http/Controllers/SpindleController.php:17: `->fiber`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn fiber() -> laravel::Result<Response> {

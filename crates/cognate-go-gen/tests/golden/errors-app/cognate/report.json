@@ -161,7 +161,7 @@
       "id": "model:App\\Models\\Chronset",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+        "its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -319,7 +319,7 @@
       "id": "model:App\\Models\\Logicset",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `logicsets.id` is left out (cast set not provable: computed casts()), and a Laravel Rust model needs one"
+        "its key `logicsets.id` is left out (cast set not provable: computed casts()), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -360,7 +360,7 @@
       "id": "model:App\\Models\\Mergeset",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `mergesets.id` is left out (cast set not provable: mergeCasts), and a Laravel Rust model needs one"
+        "its key `mergesets.id` is left out (cast set not provable: mergeCasts), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -412,7 +412,7 @@
       "id": "model:App\\Models\\Stampset",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a Laravel Rust model needs one"
+        "its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -478,7 +478,7 @@
       "id": "model:App\\Models\\Traitset",
       "status": "kept-in-PHP",
       "reasons": [
-        "its key `traitsets.id` is left out (cast set not provable: trait `Vendor\\Stamps\\HasStamps`), and a Laravel Rust model needs one"
+        "its key `traitsets.id` is left out (cast set not provable: trait `Vendor\\Stamps\\HasStamps`), and a generated model needs one"
       ],
       "gaps": [
         {
@@ -3169,7 +3169,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:339",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3432,7 +3432,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:273",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3472,7 +3472,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:295",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3512,7 +3512,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:317",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3552,7 +3552,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:347",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3931,7 +3931,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:281",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3965,7 +3965,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:303",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -3999,7 +3999,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/ChronletController.php:325",
-          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset $chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -4033,7 +4033,7 @@
           "class": "not_yet",
           "construct": "Chronset::updateOrCreate()",
           "location": "app/Http/Controllers/ChronletController.php:356",
-          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -4338,7 +4338,7 @@
           "class": "not_yet",
           "construct": "Chronset::updateOrCreate()",
           "location": "app/Http/Controllers/ChronletController.php:290",
-          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -4372,7 +4372,7 @@
           "class": "not_yet",
           "construct": "Chronset::updateOrCreate()",
           "location": "app/Http/Controllers/ChronletController.php:312",
-          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -4406,7 +4406,7 @@
           "class": "not_yet",
           "construct": "Chronset::updateOrCreate()",
           "location": "app/Http/Controllers/ChronletController.php:334",
-          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Chronset`: PHP keeps the model: its key `chronsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\HasChronsetCasts`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -6866,7 +6866,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/StampsetController.php:17",
-          "evidence": "`App\\Models\\Stampset $stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Stampset $stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -6894,7 +6894,7 @@
           "class": "not_yet",
           "construct": "Stampset::create()",
           "location": "app/Http/Controllers/StampsetController.php:24",
-          "evidence": "`App\\Models\\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a generated model needs one"
         }
       ],
       "file": "handlers/stampset_controller.go",
@@ -6916,7 +6916,7 @@
           "class": "not_yet",
           "construct": "Stampset::create()",
           "location": "app/Http/Controllers/StampsetController.php:31",
-          "evidence": "`App\\Models\\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Stampset`: PHP keeps the model: its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`), and a generated model needs one"
         }
       ],
       "file": "handlers/stampset_controller.go",
@@ -6962,7 +6962,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/StampsetController.php:51",
-          "evidence": "`App\\Models\\Logicset $logicset`: PHP keeps the model: its key `logicsets.id` is left out (cast set not provable: computed casts()), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Logicset $logicset`: PHP keeps the model: its key `logicsets.id` is left out (cast set not provable: computed casts()), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -6990,7 +6990,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/StampsetController.php:46",
-          "evidence": "`App\\Models\\Mergeset $mergeset`: PHP keeps the model: its key `mergesets.id` is left out (cast set not provable: mergeCasts), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Mergeset $mergeset`: PHP keeps the model: its key `mergesets.id` is left out (cast set not provable: mergeCasts), and a generated model needs one"
         },
         {
           "class": "not_yet",
@@ -7018,7 +7018,7 @@
           "class": "not_yet",
           "construct": "route parameter of an unsupported type",
           "location": "app/Http/Controllers/StampsetController.php:41",
-          "evidence": "`App\\Models\\Traitset $traitset`: PHP keeps the model: its key `traitsets.id` is left out (cast set not provable: trait `Vendor\\Stamps\\HasStamps`), and a Laravel Rust model needs one"
+          "evidence": "`App\\Models\\Traitset $traitset`: PHP keeps the model: its key `traitsets.id` is left out (cast set not provable: trait `Vendor\\Stamps\\HasStamps`), and a generated model needs one"
         },
         {
           "class": "not_yet",

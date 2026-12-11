@@ -17,9 +17,9 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 }
 
-// cognate-go: `tenant_north.hives` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_north.inspections` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
-// cognate-go: `tenant_north.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no Laravel Rust counterpart, so per-tenant schemas aren't created
+// cognate-go: `tenant_north.hives` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_north.inspections` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
+// cognate-go: `tenant_north.notes` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
 func baseSchema(ctx context.Context) error {
 	for _, statement := range []string{
 		"create table \"inspections\" (\"id\" bigserial primary key not null, \"hive\" integer not null, \"note\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",
