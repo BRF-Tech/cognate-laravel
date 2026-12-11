@@ -34,7 +34,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:17",
-        "order": 0
+        "order": 0,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -46,7 +51,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:24",
-        "order": 1
+        "order": 1,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "order",
+            "variable": "order",
+            "class": "App\\Models\\Order",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       },
       {
         "domain": null,
@@ -58,7 +81,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:34",
-        "order": 2
+        "order": 2,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "order",
+            "variable": "order",
+            "class": "App\\Models\\Order",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       },
       {
         "domain": null,
@@ -70,7 +111,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:48",
-        "order": 3
+        "order": 3,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "order",
+            "variable": "order",
+            "class": "App\\Models\\Order",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       },
       {
         "domain": null,
@@ -82,7 +141,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:58",
-        "order": 4
+        "order": 4,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -94,7 +158,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:65",
-        "order": 5
+        "order": 5,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "order",
+            "variable": "order",
+            "class": "App\\Models\\Order",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       },
       {
         "domain": null,
@@ -106,7 +188,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:72",
-        "order": 6
+        "order": 6,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -118,7 +205,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:78",
-        "order": 7
+        "order": 7,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -130,7 +222,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:89",
-        "order": 8
+        "order": 8,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -142,7 +239,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:99",
-        "order": 9
+        "order": 9,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "order",
+            "variable": "order",
+            "class": "App\\Models\\Order",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       },
       {
         "domain": null,
@@ -154,7 +269,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/OrderController.php:111",
-        "order": 10
+        "order": 10,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "order",
+            "variable": "order",
+            "class": "App\\Models\\Order",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       }
     ],
     "models": [

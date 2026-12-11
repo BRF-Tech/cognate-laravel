@@ -1,0 +1,479 @@
+{
+  "schema": "cognate.db-schema/1",
+  "driver": "pgsql",
+  "schemas": [
+    "public"
+  ],
+  "tables": [
+    {
+      "schema": "public",
+      "name": "authors",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('authors_id_seq'::regclass)"
+        },
+        {
+          "name": "name",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "authors_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "badges",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('badges_id_seq'::regclass)"
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "badges_code_unique",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "primary": false
+        },
+        {
+          "name": "badges_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "banners",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('banners_id_seq'::regclass)"
+        },
+        {
+          "name": "code",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "banners_code_unique",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "primary": false
+        },
+        {
+          "name": "banners_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "crests",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('crests_id_seq'::regclass)"
+        },
+        {
+          "name": "handle",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "crests_handle_unique",
+          "columns": [
+            "handle"
+          ],
+          "unique": true,
+          "primary": false
+        },
+        {
+          "name": "crests_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "posts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('posts_id_seq'::regclass)"
+        },
+        {
+          "name": "author_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "slug",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "title",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "posts_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        },
+        {
+          "name": "posts_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "posts_author_id_foreign",
+          "columns": [
+            "author_id"
+          ],
+          "foreign_table": "authors",
+          "foreign_columns": [
+            "id"
+          ],
+          "on_delete": "no action",
+          "on_update": "no action"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "ribbons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('ribbons_id_seq'::regclass)"
+        },
+        {
+          "name": "tag",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "ribbons_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        },
+        {
+          "name": "ribbons_tag_unique",
+          "columns": [
+            "tag"
+          ],
+          "unique": true,
+          "primary": false
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "seals",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('seals_id_seq'::regclass)"
+        },
+        {
+          "name": "mark",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "seals_mark_unique",
+          "columns": [
+            "mark"
+          ],
+          "unique": true,
+          "primary": false
+        },
+        {
+          "name": "seals_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "stamps",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('stamps_id_seq'::regclass)"
+        },
+        {
+          "name": "label",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "stamps_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "views": []
+}

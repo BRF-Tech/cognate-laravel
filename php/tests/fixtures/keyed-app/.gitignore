@@ -1,0 +1,6 @@
+# The repository ignores .env.* and composer.lock; this fixture needs both.
+!.env.example
+!composer.lock
+/vendor/
+/storage/
+/.phpunit.cache/

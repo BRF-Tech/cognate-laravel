@@ -82,7 +82,25 @@
           "api"
         ],
         "path": "app/Http/Controllers/PaymentController.php:17",
-        "order": 0
+        "order": 0,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "account",
+            "variable": "account",
+            "class": "App\\Models\\Account",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
       },
       {
         "domain": null,
@@ -94,7 +112,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/PaymentController.php:30",
-        "order": 1
+        "order": 1,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -106,7 +129,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:21",
-        "order": 2
+        "order": 2,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -118,7 +146,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:27",
-        "order": 3
+        "order": 3,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -130,7 +163,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:33",
-        "order": 4
+        "order": 4,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -142,7 +180,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:43",
-        "order": 5
+        "order": 5,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -154,7 +197,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:49",
-        "order": 6
+        "order": 6,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -166,7 +214,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:55",
-        "order": 7
+        "order": 7,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -178,7 +231,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:61",
-        "order": 8
+        "order": 8,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -190,7 +248,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:67",
-        "order": 9
+        "order": 9,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -202,7 +265,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:72",
-        "order": 10
+        "order": 10,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -214,7 +282,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:78",
-        "order": 11
+        "order": 11,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -226,7 +299,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:84",
-        "order": 12
+        "order": 12,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -238,7 +316,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:89",
-        "order": 13
+        "order": 13,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -250,7 +333,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:97",
-        "order": 14
+        "order": 14,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -262,7 +350,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:102",
-        "order": 15
+        "order": 15,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -274,7 +367,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:110",
-        "order": 16
+        "order": 16,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -286,7 +384,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:115",
-        "order": 17
+        "order": 17,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -298,7 +401,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/GlazeController.php:120",
-        "order": 18
+        "order": 18,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       },
       {
         "domain": null,
@@ -310,7 +418,12 @@
           "api"
         ],
         "path": "app/Http/Controllers/RefundController.php:10",
-        "order": 19
+        "order": 19,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [

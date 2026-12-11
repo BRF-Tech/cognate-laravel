@@ -1,0 +1,2367 @@
+{
+    "schema": "cognate.php-facts/1",
+    "generated_at": "2026-12-11T08:35:25Z",
+    "generator": {
+        "package": "brf-tech/cognate-laravel",
+        "version": "0.0.1",
+        "php": "8.4.28",
+        "phpstan": "2.4.0",
+        "larastan": "3.16.0",
+        "laravel": "13.45.0"
+    },
+    "app_root": "php/tests/fixtures/keyed-app",
+    "types": {
+        "summary": {
+            "functions": 21,
+            "params": 17,
+            "params_mixed": 1,
+            "returns": 21,
+            "returns_mixed": 0,
+            "properties": 8,
+            "properties_mixed": 0,
+            "methods": 21,
+            "free_functions": 0,
+            "files": 10,
+            "models": 9,
+            "model_properties": 10,
+            "model_properties_mixed": 5,
+            "model_properties_unknown": 5
+        },
+        "files": [
+            {
+                "path": "app/Http/Controllers/KeyedController.php",
+                "functions": 14,
+                "params": 15,
+                "params_mixed": 0,
+                "returns": 14,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Author.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Badge.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Banner.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Crest.php",
+                "functions": 0,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/HandledModel.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Post.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Ribbon.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Seal.php",
+                "functions": 1,
+                "params": 2,
+                "params_mixed": 1,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Models/Stamp.php",
+                "functions": 0,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 0,
+                "returns_mixed": 0,
+                "properties": 1,
+                "properties_mixed": 0
+            }
+        ],
+        "symbols": [
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "post",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 16,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "draft",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 21,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post|null",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post|null",
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "byId",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 26,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "badge",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 31,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "badge",
+                        "type": "App\\Models\\Badge",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Badge",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "crest",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 36,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "crest",
+                        "type": "App\\Models\\Crest",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Crest",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "ribbon",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 41,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "ribbon",
+                        "type": "App\\Models\\Ribbon",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Ribbon",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "banner",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 46,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "banner",
+                        "type": "App\\Models\\Banner",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Banner",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "seal",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 51,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "seal",
+                        "type": "App\\Models\\Seal",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Seal",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "stamp",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 56,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "stamp",
+                        "type": "App\\Models\\Stamp",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Stamp",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "token",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 61,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "token",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "note",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 66,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "note",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "authorPost",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 71,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "author",
+                        "type": "App\\Models\\Author",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Author",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "archived",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 76,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\KeyedController",
+                "name": "raw",
+                "file": "app/Http/Controllers/KeyedController.php",
+                "line": 81,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Author",
+                "name": "fillable",
+                "file": "app/Models/Author.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Author",
+                "name": "posts",
+                "file": "app/Models/Author.php",
+                "line": 12,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\HasMany",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\HasMany"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Badge",
+                "name": "fillable",
+                "file": "app/Models/Badge.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Badge",
+                "name": "getRouteKeyName",
+                "file": "app/Models/Badge.php",
+                "line": 12,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Banner",
+                "name": "fillable",
+                "file": "app/Models/Banner.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Banner",
+                "name": "getRouteKeyName",
+                "file": "app/Models/Banner.php",
+                "line": 12,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Crest",
+                "name": "fillable",
+                "file": "app/Models/Crest.php",
+                "line": 8,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\HandledModel",
+                "name": "getRouteKeyName",
+                "file": "app/Models/HandledModel.php",
+                "line": 10,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Post",
+                "name": "fillable",
+                "file": "app/Models/Post.php",
+                "line": 13,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Post",
+                "name": "author",
+                "file": "app/Models/Post.php",
+                "line": 15,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Concerns\\RoutesByTag",
+                "name": "getRouteKeyName",
+                "file": "app/Models/Ribbon.php",
+                "line": 8,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": true,
+                "context_class": "App\\Models\\Ribbon",
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Ribbon",
+                "name": "fillable",
+                "file": "app/Models/Ribbon.php",
+                "line": 13,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Seal",
+                "name": "fillable",
+                "file": "app/Models/Seal.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            },
+            {
+                "kind": "method",
+                "class": "App\\Models\\Seal",
+                "name": "resolveRouteBinding",
+                "file": "app/Models/Seal.php",
+                "line": 12,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "value",
+                        "type": "mixed",
+                        "native": false,
+                        "phpdoc": true,
+                        "mixed": true,
+                        "mixed_kind": "explicit",
+                        "native_type": null,
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "field",
+                        "type": "string|null",
+                        "native": false,
+                        "phpdoc": true,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": null,
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "Illuminate\\Database\\Eloquent\\Model|null",
+                "return_native": false,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": null
+            },
+            {
+                "kind": "property",
+                "class": "App\\Models\\Stamp",
+                "name": "fillable",
+                "file": "app/Models/Stamp.php",
+                "line": 10,
+                "visibility": "protected",
+                "static": false,
+                "readonly": false,
+                "promoted": false,
+                "in_trait": false,
+                "params": [],
+                "return": null,
+                "type": "list<string>",
+                "native": false,
+                "phpdoc": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "native_type": null
+            }
+        ],
+        "model_properties": [
+            {
+                "class": "App\\Models\\Author",
+                "name": "name",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 73
+                }
+            },
+            {
+                "class": "App\\Models\\Badge",
+                "name": "label",
+                "type": "*ERROR*",
+                "known": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 33
+                }
+            },
+            {
+                "class": "App\\Models\\Banner",
+                "name": "label",
+                "type": "*ERROR*",
+                "known": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 48
+                }
+            },
+            {
+                "class": "App\\Models\\Crest",
+                "name": "label",
+                "type": "*ERROR*",
+                "known": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 38
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "id",
+                "type": "int<0, max>",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 18
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "slug",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 28
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "name": "title",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 5,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 18
+                }
+            },
+            {
+                "class": "App\\Models\\Ribbon",
+                "name": "label",
+                "type": "*ERROR*",
+                "known": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 43
+                }
+            },
+            {
+                "class": "App\\Models\\Seal",
+                "name": "label",
+                "type": "*ERROR*",
+                "known": false,
+                "mixed": true,
+                "mixed_kind": "implicit",
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 53
+                }
+            },
+            {
+                "class": "App\\Models\\Stamp",
+                "name": "label",
+                "type": "string",
+                "known": true,
+                "mixed": false,
+                "mixed_kind": null,
+                "accesses": 1,
+                "first": {
+                    "file": "app/Http/Controllers/KeyedController.php",
+                    "line": 58
+                }
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Author",
+                "file": "app/Models/Author.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Badge",
+                "file": "app/Models/Badge.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Banner",
+                "file": "app/Models/Banner.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Crest",
+                "file": "app/Models/Crest.php",
+                "line": 6,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\HandledModel",
+                "file": "app/Models/HandledModel.php",
+                "line": 8,
+                "abstract": true
+            },
+            {
+                "class": "App\\Models\\Post",
+                "file": "app/Models/Post.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Ribbon",
+                "file": "app/Models/Ribbon.php",
+                "line": 9,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Seal",
+                "file": "app/Models/Seal.php",
+                "line": 8,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Stamp",
+                "file": "app/Models/Stamp.php",
+                "line": 8,
+                "abstract": false
+            }
+        ]
+    },
+    "laravel": {
+        "routes": [
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/archived/{post}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@archived",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 12,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": true
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/authors/{author}/entries/{post}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@authorPost",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 11,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "author",
+                        "variable": "author",
+                        "class": "App\\Models\\Author",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    },
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": true,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/authors/{author}/posts/{post:slug}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@authorPost",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 10,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "author",
+                        "variable": "author",
+                        "class": "App\\Models\\Author",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    },
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": true,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/badges/{badge}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@badge",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 3,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "badge",
+                        "variable": "badge",
+                        "class": "App\\Models\\Badge",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "code",
+                        "route_key_by": "App\\Models\\Badge",
+                        "route_key_at": "app/Models/Badge.php:12",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/banners/{banner}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@banner",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 6,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "banner",
+                        "variable": "banner",
+                        "class": "App\\Models\\Banner",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "code",
+                        "route_key_by": "App\\Models\\Banner",
+                        "route_key_at": "app/Models/Banner.php:12",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/crests/{crest}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@crest",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 4,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "crest",
+                        "variable": "crest",
+                        "class": "App\\Models\\Crest",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "handle",
+                        "route_key_by": "App\\Models\\HandledModel",
+                        "route_key_at": "app/Models/HandledModel.php:10",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/drafts/{post?}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@draft",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 1,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/notes/{note}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@note",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 15,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/notes/{post:slug}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@post",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {
+                    "post": "[a-z-]+"
+                },
+                "order": 14,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/posts-by-id/{post}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@byId",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 2,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/posts/{post:slug}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@post",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 0,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/raw/{post}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@raw",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 13,
+                "excluded_middleware": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/ribbons/{ribbon}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@ribbon",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 5,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "ribbon",
+                        "variable": "ribbon",
+                        "class": "App\\Models\\Ribbon",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "tag",
+                        "route_key_by": "App\\Models\\Ribbon",
+                        "route_key_at": "app/Models/Concerns/RoutesByTag.php:8",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/seals/{seal}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@seal",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 7,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "seal",
+                        "variable": "seal",
+                        "class": "App\\Models\\Seal",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {
+                            "resolveRouteBinding": "App\\Models\\Seal"
+                        },
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/stamps/{stamp}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@stamp",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 8,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [
+                    "stamp"
+                ],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/tokens/{token}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyedController@token",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 9,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [
+                    "token"
+                ],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "storage/{path}",
+                "name": "storage.local",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 16,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "PUT",
+                "uri": "storage/{path}",
+                "name": "storage.local.upload",
+                "action": "Closure",
+                "middleware": [],
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 17,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
+            }
+        ],
+        "models": [
+            {
+                "class": "App\\Models\\Author",
+                "raw": {
+                    "class": "App\\Models\\Author",
+                    "database": "sqlite",
+                    "table": "authors",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "name",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "posts",
+                            "type": "HasMany",
+                            "related": "App\\Models\\Post"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Badge",
+                "raw": {
+                    "class": "App\\Models\\Badge",
+                    "database": "sqlite",
+                    "table": "badges",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "code",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Banner",
+                "raw": {
+                    "class": "App\\Models\\Banner",
+                    "database": "sqlite",
+                    "table": "banners",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "code",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Crest",
+                "raw": {
+                    "class": "App\\Models\\Crest",
+                    "database": "sqlite",
+                    "table": "crests",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "handle",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Post",
+                "raw": {
+                    "class": "App\\Models\\Post",
+                    "database": "sqlite",
+                    "table": "posts",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "author_id",
+                            "type": "integer",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "slug",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "title",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "deleted_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "author",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\Author"
+                        }
+                    ],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Ribbon",
+                "raw": {
+                    "class": "App\\Models\\Ribbon",
+                    "database": "sqlite",
+                    "table": "ribbons",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "tag",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Seal",
+                "raw": {
+                    "class": "App\\Models\\Seal",
+                    "database": "sqlite",
+                    "table": "seals",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "mark",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            },
+            {
+                "class": "App\\Models\\Stamp",
+                "raw": {
+                    "class": "App\\Models\\Stamp",
+                    "database": "sqlite",
+                    "table": "stamps",
+                    "policy": null,
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "integer",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "label",
+                            "type": "varchar",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "datetime",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [],
+                    "events": [],
+                    "observers": [],
+                    "collection": "Illuminate\\Database\\Eloquent\\Collection",
+                    "builder": "Illuminate\\Database\\Eloquent\\Builder",
+                    "resource": null
+                }
+            }
+        ],
+        "providers": [],
+        "events": {
+            "events": {},
+            "wildcards": []
+        }
+    },
+    "lazy_loading": {
+        "recorded": false,
+        "violations": []
+    },
+    "errors": [],
+    "stages": {
+        "setup": {
+            "status": "ok",
+            "mode": "isolated",
+            "work_dir": "/tmp/cognate-facts/keyed-app-0cbb657bf2",
+            "copied_files": 20,
+            "unchanged_files": 0,
+            "excluded_entries": 1,
+            "symlinks": 0,
+            "skipped_symlinks": [],
+            "env_from_example": true,
+            "env_keys": 30,
+            "env_values_blanked": 0,
+            "vendor": "installed",
+            "composer_require": [
+                "brf-tech/cognate-laravel:0.0.1",
+                "larastan/larastan:^3.0"
+            ],
+            "with_all_dependencies": [],
+            "dropped_repositories": [],
+            "seconds": 11.05
+        },
+        "phpstan": {
+            "status": "ok",
+            "level": null,
+            "paths": [
+                "app"
+            ],
+            "migration_paths": [],
+            "facts_from": "rule",
+            "app_errors": 0,
+            "app_errors_by_identifier": {},
+            "internal_errors": 0,
+            "general_errors": 0,
+            "symbols": 29,
+            "exit": 0,
+            "seconds": 3.31
+        },
+        "migrate": {
+            "status": "ok",
+            "seconds": 0.5
+        },
+        "route:list": {
+            "status": "ok",
+            "routes": 18,
+            "router": 18,
+            "providers": 0,
+            "events": 0,
+            "seconds": 0.71
+        },
+        "model:show": {
+            "status": "ok",
+            "model_source": "phpstan",
+            "models": 8,
+            "ok": 8,
+            "database_override": 0,
+            "failed": 0,
+            "seconds": 0.56
+        },
+        "lazy_loading": {
+            "status": "skipped"
+        }
+    }
+}
