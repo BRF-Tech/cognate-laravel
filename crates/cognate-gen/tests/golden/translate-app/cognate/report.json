@@ -79,7 +79,7 @@
     "methods_total": 30,
     "methods_translated": 25,
     "expressions_total": 278,
-    "expressions_translated": 266,
+    "expressions_translated": 226,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -456,7 +456,9 @@
       "source": "app/Http/Controllers/PostController.php:30",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -467,7 +469,9 @@
       "source": "app/Http/Controllers/PostController.php:12",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -478,7 +482,9 @@
       "source": "app/Http/Controllers/PostController.php:17",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -489,7 +495,9 @@
       "source": "app/Http/Controllers/PostController.php:22",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -500,7 +508,9 @@
       "source": "app/Http/Controllers/UserController.php:25",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -511,7 +521,9 @@
       "source": "app/Http/Controllers/UserController.php:13",
       "details": {
         "expressions": 25,
-        "expressions_translated": 25
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -522,7 +534,9 @@
       "source": "routes/web.php:12",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -533,7 +547,9 @@
       "source": "routes/web.php:17",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -544,7 +560,9 @@
       "source": "routes/web.php:18",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -555,7 +573,9 @@
       "source": "routes/web.php:21",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -566,7 +586,9 @@
       "source": "routes/web.php:22",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -577,7 +599,9 @@
       "source": "routes/web.php:23",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -588,7 +612,9 @@
       "source": "routes/web.php:28",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -599,7 +625,9 @@
       "source": "routes/web.php:31",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -610,7 +638,9 @@
       "source": "routes/web.php:6",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -621,7 +651,9 @@
       "source": "routes/web.php:7",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -696,14 +728,26 @@
         }
       ],
       "file": "src/jobs/check_draft_count.rs",
-      "source": "app/Jobs/CheckDraftCount.php:12"
+      "source": "app/Jobs/CheckDraftCount.php:12",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "job",
       "id": "job:App\\Jobs\\CheckPostCount",
       "status": "generated",
       "file": "src/jobs/check_post_count.rs",
-      "source": "app/Jobs/CheckPostCount.php:9"
+      "source": "app/Jobs/CheckPostCount.php:9",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "command",
@@ -729,6 +773,10 @@
       "file": "src/console/load_definition.rs",
       "source": "app/Console/Commands/LoadDefinition.php:8",
       "details": {
+        "expressions": 25,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\LoadDefinition"
       }
     },
@@ -750,6 +798,10 @@
       "file": "src/console/count_drafts.rs",
       "source": "app/Console/Commands/CountDrafts.php:11",
       "details": {
+        "expressions": 10,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\CountDrafts"
       }
     },
@@ -760,6 +812,10 @@
       "file": "src/console/greet.rs",
       "source": "app/Console/Commands/Greet.php:7",
       "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\Greet"
       }
     },
@@ -770,6 +826,10 @@
       "file": "src/console/count_posts.rs",
       "source": "app/Console/Commands/CountPosts.php:8",
       "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\CountPosts"
       }
     },
@@ -789,14 +849,26 @@
         }
       ],
       "file": "src/policies/draft_policy.rs",
-      "source": "app/Policies/DraftPolicy.php:11"
+      "source": "app/Policies/DraftPolicy.php:11",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "policy",
       "id": "policy:App\\Policies\\PostPolicy",
       "status": "generated",
       "file": "src/policies/post_policy.rs",
-      "source": "app/Policies/PostPolicy.php:8"
+      "source": "app/Policies/PostPolicy.php:8",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 2,
+        "methods_translated": 2
+      }
     },
     {
       "kind": "lang",

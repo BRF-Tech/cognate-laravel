@@ -176,8 +176,13 @@ pub struct ClassCounts {
 
 impl ClassCounts {
     fn add(&mut self, c: &RouteCoverage) {
+        self.add_class(c.class, c.by);
+    }
+
+    /// A route of `class` (`by` for a verified one), as a route unit's `details.diff` has them.
+    pub(crate) fn add_class(&mut self, class: &str, by: Option<&str>) {
         self.routes += 1;
-        match (c.class, c.by) {
+        match (class, by) {
             ("verified", Some("smoke")) => self.verified_by_smoke_only += 1,
             ("verified", _) => self.verified_by_tests += 1,
             ("verified_error_path_only", _) => self.verified_error_path_only += 1,

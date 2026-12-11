@@ -94,7 +94,7 @@
     "methods_total": 191,
     "methods_translated": 66,
     "expressions_total": 1744,
-    "expressions_translated": 729
+    "expressions_translated": 714
   },
   "lang": {
     "locales": [
@@ -3020,7 +3020,13 @@
         "`handle()` translated"
       ],
       "file": "src/http/middleware/set_turkish.rs",
-      "source": "app/Http/Middleware/SetTurkish.php:11"
+      "source": "app/Http/Middleware/SetTurkish.php:11",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "handler",
@@ -3059,7 +3065,9 @@
       "source": "app/Http/Controllers/ChronletController.php:339",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3070,7 +3078,9 @@
       "source": "app/Http/Controllers/ChronletController.php:215",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3094,7 +3104,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:107",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3105,7 +3117,9 @@
       "source": "app/Http/Controllers/ChronletController.php:17",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3127,7 +3141,9 @@
       "source": "app/Http/Controllers/ChronletController.php:251",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3138,7 +3154,9 @@
       "source": "app/Http/Controllers/ChronletController.php:39",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3162,7 +3180,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:85",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3186,7 +3206,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:173",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3210,7 +3232,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:195",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3234,7 +3258,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:129",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3258,7 +3284,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:151",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3282,7 +3310,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:63",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3322,7 +3352,9 @@
       "source": "app/Http/Controllers/ChronletController.php:273",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3362,7 +3394,9 @@
       "source": "app/Http/Controllers/ChronletController.php:295",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3402,7 +3436,9 @@
       "source": "app/Http/Controllers/ChronletController.php:317",
       "details": {
         "expressions": 10,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3436,7 +3472,9 @@
       "source": "app/Http/Controllers/ChronletController.php:347",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3447,7 +3485,9 @@
       "source": "app/Http/Controllers/ChronletController.php:223",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3477,7 +3517,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:115",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3488,7 +3530,9 @@
       "source": "app/Http/Controllers/ChronletController.php:25",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3499,7 +3543,9 @@
       "source": "app/Http/Controllers/ChronletController.php:237",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3521,7 +3567,9 @@
       "source": "app/Http/Controllers/ChronletController.php:244",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3532,7 +3580,9 @@
       "source": "app/Http/Controllers/ChronletController.php:47",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3543,7 +3593,9 @@
       "source": "app/Http/Controllers/ChronletController.php:259",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3567,7 +3619,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:268",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3591,7 +3645,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:93",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3621,7 +3677,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:181",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3645,7 +3703,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:203",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3675,7 +3735,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:137",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3705,7 +3767,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:159",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3735,7 +3799,9 @@
         "cut": "app/Http/Controllers/ChronletController.php:71",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3769,7 +3835,9 @@
       "source": "app/Http/Controllers/ChronletController.php:281",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3803,7 +3871,9 @@
       "source": "app/Http/Controllers/ChronletController.php:303",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3837,7 +3907,9 @@
       "source": "app/Http/Controllers/ChronletController.php:325",
       "details": {
         "expressions": 9,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3871,7 +3943,9 @@
       "source": "app/Http/Controllers/ChronletController.php:354",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3882,7 +3956,9 @@
       "source": "app/Http/Controllers/ChronletController.php:230",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3916,7 +3992,9 @@
       "source": "app/Http/Controllers/ChronletController.php:120",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -3927,7 +4005,9 @@
       "source": "app/Http/Controllers/ChronletController.php:32",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3938,7 +4018,9 @@
       "source": "app/Http/Controllers/ChronletController.php:54",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -3972,7 +4054,9 @@
       "source": "app/Http/Controllers/ChronletController.php:98",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4006,7 +4090,9 @@
       "source": "app/Http/Controllers/ChronletController.php:186",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4040,7 +4126,9 @@
       "source": "app/Http/Controllers/ChronletController.php:208",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4074,7 +4162,9 @@
       "source": "app/Http/Controllers/ChronletController.php:142",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4108,7 +4198,9 @@
       "source": "app/Http/Controllers/ChronletController.php:164",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4142,7 +4234,9 @@
       "source": "app/Http/Controllers/ChronletController.php:76",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4176,7 +4270,9 @@
       "source": "app/Http/Controllers/ChronletController.php:288",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4210,7 +4306,9 @@
       "source": "app/Http/Controllers/ChronletController.php:310",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4244,7 +4342,9 @@
       "source": "app/Http/Controllers/ChronletController.php:332",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4274,7 +4374,9 @@
         "cut": "app/Http/Controllers/ChronletReadController.php:17",
         "cut_reason": "gap",
         "expressions": 1,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4298,7 +4400,9 @@
         "cut": "app/Http/Controllers/ChronletReadController.php:12",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4320,7 +4424,9 @@
       "source": "app/Http/Controllers/HeirletController.php:81",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4331,7 +4437,9 @@
       "source": "app/Http/Controllers/HeirletController.php:88",
       "details": {
         "expressions": 14,
-        "expressions_translated": 14
+        "expressions_translated": 14,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4342,7 +4450,9 @@
       "source": "app/Http/Controllers/HeirletController.php:74",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4353,7 +4463,9 @@
       "source": "app/Http/Controllers/HeirletController.php:65",
       "details": {
         "expressions": 25,
-        "expressions_translated": 25
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4383,7 +4495,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:51",
         "cut_reason": "write",
         "expressions": 23,
-        "expressions_translated": 17
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4413,7 +4527,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:60",
         "cut_reason": "write",
         "expressions": 23,
-        "expressions_translated": 17
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4449,7 +4565,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:42",
         "cut_reason": "write",
         "expressions": 21,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4460,7 +4578,9 @@
       "source": "app/Http/Controllers/HeirletController.php:31",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4496,7 +4616,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:18",
         "cut_reason": "write",
         "expressions": 21,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4532,7 +4654,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:26",
         "cut_reason": "write",
         "expressions": 21,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4562,7 +4686,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:145",
         "cut_reason": "write",
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4592,7 +4718,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:138",
         "cut_reason": "write",
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4616,7 +4744,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:97",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4640,7 +4770,9 @@
         "cut": "app/Http/Controllers/HeirletController.php:130",
         "cut_reason": "gap",
         "expressions": 11,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4651,7 +4783,9 @@
       "source": "app/Http/Controllers/HeirletController.php:103",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4662,7 +4796,9 @@
       "source": "app/Http/Controllers/HeirletController.php:111",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4673,7 +4809,9 @@
       "source": "app/Http/Controllers/HeirletController.php:120",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4707,7 +4845,9 @@
       "source": "app/Http/Controllers/LockerController.php:388",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4741,7 +4881,9 @@
       "source": "app/Http/Controllers/LockerController.php:510",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4775,7 +4917,9 @@
       "source": "app/Http/Controllers/LockerController.php:235",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4809,7 +4953,9 @@
       "source": "app/Http/Controllers/LockerController.php:489",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4843,7 +4989,9 @@
       "source": "app/Http/Controllers/LockerController.php:184",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4877,7 +5025,9 @@
       "source": "app/Http/Controllers/LockerController.php:482",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4888,7 +5038,9 @@
       "source": "app/Http/Controllers/LockerController.php:31",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4899,7 +5051,9 @@
       "source": "app/Http/Controllers/LockerController.php:439",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4910,7 +5064,9 @@
       "source": "app/Http/Controllers/LockerController.php:82",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -4944,7 +5100,9 @@
       "source": "app/Http/Controllers/LockerController.php:286",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -4978,7 +5136,9 @@
       "source": "app/Http/Controllers/LockerController.php:496",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5012,7 +5172,9 @@
       "source": "app/Http/Controllers/LockerController.php:133",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5046,7 +5208,9 @@
       "source": "app/Http/Controllers/LockerController.php:475",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5080,7 +5244,9 @@
       "source": "app/Http/Controllers/LockerController.php:337",
       "details": {
         "expressions": 14,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5114,7 +5280,9 @@
       "source": "app/Http/Controllers/LockerController.php:503",
       "details": {
         "expressions": 12,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5138,7 +5306,9 @@
         "cut": "app/Http/Controllers/LockerController.php:380",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5162,7 +5332,9 @@
         "cut": "app/Http/Controllers/LockerController.php:227",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5186,7 +5358,9 @@
         "cut": "app/Http/Controllers/LockerController.php:176",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5197,7 +5371,9 @@
       "source": "app/Http/Controllers/LockerController.php:21",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5208,7 +5384,9 @@
       "source": "app/Http/Controllers/LockerController.php:429",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5219,7 +5397,9 @@
       "source": "app/Http/Controllers/LockerController.php:72",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5243,7 +5423,9 @@
         "cut": "app/Http/Controllers/LockerController.php:278",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5267,7 +5449,9 @@
         "cut": "app/Http/Controllers/LockerController.php:125",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5291,7 +5475,9 @@
         "cut": "app/Http/Controllers/LockerController.php:329",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5313,7 +5499,9 @@
       "source": "app/Http/Controllers/LockerController.php:383",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5335,7 +5523,9 @@
       "source": "app/Http/Controllers/LockerController.php:230",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5357,7 +5547,9 @@
       "source": "app/Http/Controllers/LockerController.php:179",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5368,7 +5560,9 @@
       "source": "app/Http/Controllers/LockerController.php:26",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5379,7 +5573,9 @@
       "source": "app/Http/Controllers/LockerController.php:434",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5390,7 +5586,9 @@
       "source": "app/Http/Controllers/LockerController.php:77",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5412,7 +5610,9 @@
       "source": "app/Http/Controllers/LockerController.php:281",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5434,7 +5634,9 @@
       "source": "app/Http/Controllers/LockerController.php:128",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5456,7 +5658,9 @@
       "source": "app/Http/Controllers/LockerController.php:332",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5486,7 +5690,9 @@
         "cut": "app/Http/Controllers/LockerController.php:419",
         "cut_reason": "write",
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5516,7 +5722,9 @@
         "cut": "app/Http/Controllers/LockerController.php:266",
         "cut_reason": "write",
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5546,7 +5754,9 @@
         "cut": "app/Http/Controllers/LockerController.php:215",
         "cut_reason": "write",
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5557,7 +5767,9 @@
       "source": "app/Http/Controllers/LockerController.php:60",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5587,7 +5799,9 @@
         "cut": "app/Http/Controllers/LockerController.php:470",
         "cut_reason": "write",
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5617,7 +5831,9 @@
         "cut": "app/Http/Controllers/LockerController.php:113",
         "cut_reason": "write",
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5647,7 +5863,9 @@
         "cut": "app/Http/Controllers/LockerController.php:317",
         "cut_reason": "write",
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5677,7 +5895,9 @@
         "cut": "app/Http/Controllers/LockerController.php:164",
         "cut_reason": "write",
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5707,7 +5927,9 @@
         "cut": "app/Http/Controllers/LockerController.php:368",
         "cut_reason": "write",
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5731,7 +5953,9 @@
         "cut": "app/Http/Controllers/LockerController.php:375",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5755,7 +5979,9 @@
         "cut": "app/Http/Controllers/LockerController.php:222",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5779,7 +6005,9 @@
         "cut": "app/Http/Controllers/LockerController.php:171",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5790,7 +6018,9 @@
       "source": "app/Http/Controllers/LockerController.php:16",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5801,7 +6031,9 @@
       "source": "app/Http/Controllers/LockerController.php:424",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5812,7 +6044,9 @@
       "source": "app/Http/Controllers/LockerController.php:67",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5836,7 +6070,9 @@
         "cut": "app/Http/Controllers/LockerController.php:273",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5860,7 +6096,9 @@
         "cut": "app/Http/Controllers/LockerController.php:120",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5884,7 +6122,9 @@
         "cut": "app/Http/Controllers/LockerController.php:324",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5908,7 +6148,9 @@
         "cut": "app/Http/Controllers/LockerController.php:397",
         "cut_reason": "gap",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5932,7 +6174,9 @@
         "cut": "app/Http/Controllers/LockerController.php:244",
         "cut_reason": "gap",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5956,7 +6200,9 @@
         "cut": "app/Http/Controllers/LockerController.php:193",
         "cut_reason": "gap",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5967,7 +6213,9 @@
       "source": "app/Http/Controllers/LockerController.php:38",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -5978,7 +6226,9 @@
       "source": "app/Http/Controllers/LockerController.php:446",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6002,7 +6252,9 @@
         "cut": "app/Http/Controllers/LockerController.php:91",
         "cut_reason": "gap",
         "expressions": 10,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6026,7 +6278,9 @@
         "cut": "app/Http/Controllers/LockerController.php:295",
         "cut_reason": "gap",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6050,7 +6304,9 @@
         "cut": "app/Http/Controllers/LockerController.php:142",
         "cut_reason": "gap",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6074,7 +6330,9 @@
         "cut": "app/Http/Controllers/LockerController.php:346",
         "cut_reason": "gap",
         "expressions": 12,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6098,7 +6356,9 @@
         "cut": "app/Http/Controllers/LockerController.php:519",
         "cut_reason": "gap",
         "expressions": 1,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6122,7 +6382,9 @@
         "cut": "app/Http/Controllers/LockerController.php:524",
         "cut_reason": "gap",
         "expressions": 2,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6146,7 +6408,9 @@
         "cut": "app/Http/Controllers/LockerController.php:529",
         "cut_reason": "gap",
         "expressions": 1,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6170,7 +6434,9 @@
         "cut": "app/Http/Controllers/LockerController.php:405",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6194,7 +6460,9 @@
         "cut": "app/Http/Controllers/LockerController.php:252",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6218,7 +6486,9 @@
         "cut": "app/Http/Controllers/LockerController.php:201",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6229,7 +6499,9 @@
       "source": "app/Http/Controllers/LockerController.php:46",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6240,7 +6512,9 @@
       "source": "app/Http/Controllers/LockerController.php:454",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6264,7 +6538,9 @@
         "cut": "app/Http/Controllers/LockerController.php:99",
         "cut_reason": "write",
         "expressions": 9,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6288,7 +6564,9 @@
         "cut": "app/Http/Controllers/LockerController.php:303",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6312,7 +6590,9 @@
         "cut": "app/Http/Controllers/LockerController.php:150",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6336,7 +6616,9 @@
         "cut": "app/Http/Controllers/LockerController.php:354",
         "cut_reason": "write",
         "expressions": 11,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6370,7 +6652,9 @@
       "source": "app/Http/Controllers/LockerController.php:410",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6404,7 +6688,9 @@
       "source": "app/Http/Controllers/LockerController.php:257",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6438,7 +6724,9 @@
       "source": "app/Http/Controllers/LockerController.php:206",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6449,7 +6737,9 @@
       "source": "app/Http/Controllers/LockerController.php:53",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6460,7 +6750,9 @@
       "source": "app/Http/Controllers/LockerController.php:461",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6494,7 +6786,9 @@
       "source": "app/Http/Controllers/LockerController.php:104",
       "details": {
         "expressions": 13,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6528,7 +6822,9 @@
       "source": "app/Http/Controllers/LockerController.php:308",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6562,7 +6858,9 @@
       "source": "app/Http/Controllers/LockerController.php:155",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6596,7 +6894,9 @@
       "source": "app/Http/Controllers/LockerController.php:359",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6624,7 +6924,9 @@
       "source": "app/Http/Controllers/StampsetController.php:17",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6646,7 +6948,9 @@
       "source": "app/Http/Controllers/StampsetController.php:22",
       "details": {
         "expressions": 7,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6668,7 +6972,9 @@
       "source": "app/Http/Controllers/StampsetController.php:29",
       "details": {
         "expressions": 7,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6692,7 +6998,9 @@
         "cut": "app/Http/Controllers/StampsetController.php:38",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6720,7 +7028,9 @@
       "source": "app/Http/Controllers/StampsetController.php:51",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6748,7 +7058,9 @@
       "source": "app/Http/Controllers/StampsetController.php:46",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6776,7 +7088,9 @@
       "source": "app/Http/Controllers/StampsetController.php:41",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6800,7 +7114,9 @@
         "cut": "app/Http/Controllers/TimeletController.php:105",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6822,7 +7138,9 @@
       "source": "app/Http/Controllers/TimeletController.php:83",
       "details": {
         "expressions": 5,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6846,7 +7164,9 @@
         "cut": "app/Http/Controllers/TimeletController.php:117",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6868,7 +7188,9 @@
       "source": "app/Http/Controllers/TimeletController.php:120",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6879,7 +7201,9 @@
       "source": "app/Http/Controllers/TimeletController.php:98",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6890,7 +7214,9 @@
       "source": "app/Http/Controllers/TimeletController.php:63",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6912,7 +7238,9 @@
       "source": "app/Http/Controllers/TimeletController.php:78",
       "details": {
         "expressions": 3,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6942,7 +7270,9 @@
         "cut": "app/Http/Controllers/TimeletController.php:60",
         "cut_reason": "gap",
         "expressions": 1,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -6964,7 +7294,9 @@
       "source": "app/Http/Controllers/TimeletController.php:88",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6986,7 +7318,9 @@
       "source": "app/Http/Controllers/TimeletController.php:93",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7010,7 +7344,9 @@
         "cut": "app/Http/Controllers/TimeletController.php:70",
         "cut_reason": "gap",
         "expressions": 4,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7021,7 +7357,9 @@
       "source": "app/Http/Controllers/TimeletController.php:73",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7043,7 +7381,9 @@
       "source": "app/Http/Controllers/TimeletController.php:108",
       "details": {
         "expressions": 11,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7065,7 +7405,9 @@
       "source": "app/Http/Controllers/TimeletController.php:25",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7087,7 +7429,9 @@
       "source": "app/Http/Controllers/TimeletController.php:46",
       "details": {
         "expressions": 11,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7098,7 +7442,9 @@
       "source": "app/Http/Controllers/TimeletController.php:32",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7120,7 +7466,9 @@
       "source": "app/Http/Controllers/TimeletController.php:39",
       "details": {
         "expressions": 11,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7148,7 +7496,9 @@
       "source": "app/Http/Controllers/TimeletController.php:53",
       "details": {
         "expressions": 8,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -7170,7 +7520,9 @@
       "source": "app/Http/Controllers/TimeletController.php:18",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7181,7 +7533,9 @@
       "source": "routes/web.php:11",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7192,7 +7546,9 @@
       "source": "routes/web.php:15",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7203,7 +7559,9 @@
       "source": "routes/web.php:19",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7214,7 +7572,9 @@
       "source": "routes/web.php:23",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7225,7 +7585,9 @@
       "source": "routes/web.php:27",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7236,7 +7598,9 @@
       "source": "routes/web.php:31",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7247,7 +7611,9 @@
       "source": "routes/web.php:35",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7258,7 +7624,9 @@
       "source": "routes/web.php:39",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7269,7 +7637,9 @@
       "source": "routes/web.php:43",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7280,7 +7650,9 @@
       "source": "routes/web.php:47",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7291,7 +7663,9 @@
       "source": "routes/web.php:51",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7302,7 +7676,9 @@
       "source": "routes/web.php:56",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7313,7 +7689,9 @@
       "source": "routes/web.php:60",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7324,7 +7702,9 @@
       "source": "routes/web.php:64",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7335,7 +7715,9 @@
       "source": "routes/web.php:7",
       "details": {
         "expressions": 1,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -7384,6 +7766,8 @@
       "details": {
         "expressions": 8,
         "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "heirlet_observer_created"
       }
     },
@@ -7396,6 +7780,8 @@
       "details": {
         "expressions": 10,
         "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "heirlet_observer_updated"
       }
     },

@@ -122,6 +122,10 @@
       "file": "src/console/log_harvest.rs",
       "source": "app/Console/Commands/LogHarvest.php:8",
       "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\LogHarvest"
       }
     },
@@ -132,6 +136,10 @@
       "file": "src/console/plan_beds.rs",
       "source": "app/Console/Commands/PlanBeds.php:10",
       "details": {
+        "expressions": 153,
+        "expressions_translated": 153,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\PlanBeds"
       }
     },
@@ -142,6 +150,10 @@
       "file": "src/console/sow_rows.rs",
       "source": "app/Console/Commands/SowRows.php:9",
       "details": {
+        "expressions": 87,
+        "expressions_translated": 87,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\SowRows"
       }
     },
@@ -190,6 +202,8 @@
       "details": {
         "expressions": 77,
         "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "sow_rows_sow"
       }
     },
@@ -202,6 +216,8 @@
       "details": {
         "expressions": 6,
         "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "harvest_summary"
       }
     },

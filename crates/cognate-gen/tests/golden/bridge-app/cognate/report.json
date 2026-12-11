@@ -182,7 +182,13 @@
         "`handle()` translated"
       ],
       "file": "src/http/middleware/ensure_role.rs",
-      "source": "app/Http/Middleware/EnsureRole.php:11"
+      "source": "app/Http/Middleware/EnsureRole.php:11",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "middleware",
@@ -192,7 +198,13 @@
         "`handle()` translated"
       ],
       "file": "src/http/middleware/stamp_report.rs",
-      "source": "app/Http/Middleware/StampReport.php:11"
+      "source": "app/Http/Middleware/StampReport.php:11",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "handler",
@@ -215,7 +227,9 @@
         "cut": "app/Http/Controllers/OrderController.php:42",
         "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 1
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -234,7 +248,9 @@
       "source": "app/Http/Controllers/OrderController.php:15",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -253,7 +269,9 @@
       "source": "app/Http/Controllers/OrderController.php:31",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -264,7 +282,9 @@
       "source": "app/Http/Controllers/OrderController.php:10",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -275,7 +295,9 @@
       "source": "app/Http/Controllers/OrderController.php:22",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {

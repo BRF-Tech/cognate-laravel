@@ -12,6 +12,11 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/policy_reach.rs"]
+mod policy_reach;
+#[path = "../../cognate-gen/tests/common/report_counts.rs"]
+mod report_counts;
+
 /// Cognate's fixtures the Laravel Go target is checked on: the first six since the start, then
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
 /// the app-fn-tenant fix (a tenant one of the app's functions starts), of what the app's own functions
@@ -4815,4 +4820,240 @@ fn route_model_binding_queries_the_column_php_does() {
         let found = gaps(method);
         assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
     }
+}
+
+/// What a Go golden app answers 501 as a whole, read from its source: a function whose body is
+/// `return php.NotTranslated()` (a handler, a closure, the stand-in of an unrendered handler or
+/// dispatcher), the routes registered to one, the handlers documented as one, and the app's
+/// functions the target doesn't write.
+fn go_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
+    let mut files = BTreeMap::new();
+    read_tree(app, app, &mut files);
+    let mut whole = report_counts::Whole::default();
+    // Go function -> whether its body is a bare 501; PHP label -> its Go function; route label ->
+    // the Go function it is registered to.
+    let mut bare: BTreeMap<String, bool> = BTreeMap::new();
+    let mut doc: BTreeMap<String, String> = BTreeMap::new();
+    let mut registered: BTreeMap<String, String> = BTreeMap::new();
+    for (path, text) in &files {
+        if !path.ends_with(".go") || !(path.starts_with("handlers/") || path.starts_with("routes/"))
+        {
+            continue;
+        }
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            if let Some(name) = line
+                .strip_prefix("func ")
+                .and_then(|r| r.split_once('('))
+                .map(|(n, _)| n)
+                .filter(|n| !n.is_empty())
+            {
+                let stub = lines.get(i + 1) == Some(&"\treturn php.NotTranslated()")
+                    && lines.get(i + 2) == Some(&"}");
+                bare.insert(name.to_owned(), stub);
+            }
+            if let Some((name, rest)) = line
+                .strip_prefix("// ")
+                .and_then(|r| r.split_once(" is PHP's `"))
+                && let Some((php, _)) = rest.split_once('`')
+            {
+                doc.insert(php.to_owned(), name.to_owned());
+            }
+            if path.starts_with("routes/")
+                && let Some(comment) = line.trim_start().strip_prefix("// ")
+                && let Some(next) = lines.get(i + 1)
+                && let Some((_, after)) = next.split_once("handlers.")
+            {
+                let name: String = after
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                // `// GET|HEAD a/{b}, a/{c} (dispatcher)`: the routes a line registers; one
+                // without methods takes the first one's.
+                let labels = comment.split_once(" (").map_or(comment, |(l, _)| l);
+                fn methods_of(label: &str) -> Option<&str> {
+                    label
+                        .split_once(' ')
+                        .map(|(m, _)| m)
+                        .filter(|m| m.chars().all(|c| c.is_ascii_uppercase() || c == '|'))
+                }
+                let Some(methods) = methods_of(labels) else {
+                    continue;
+                };
+                for label in labels.split(", ") {
+                    let label = match methods_of(label) {
+                        Some(_) => label.to_owned(),
+                        None => format!("{methods} {label}"),
+                    };
+                    registered.insert(label, name.clone());
+                }
+            }
+        }
+    }
+    let is_bare = |name: Option<&String>| name.and_then(|n| bare.get(n)) == Some(&true);
+    for (label, name) in &registered {
+        if is_bare(Some(name)) {
+            whole.routes.insert(format!("route:{label}"));
+        }
+    }
+    for u in report["units"].as_array().unwrap() {
+        let id = u["id"].as_str().unwrap();
+        match u["kind"].as_str().unwrap() {
+            "handler" | "function" => {
+                let php = id.split_once(':').map_or("", |(_, p)| p);
+                let name = doc.get(php);
+                if name.is_none() || is_bare(name) {
+                    whole.units.insert(id.to_owned());
+                }
+            }
+            "route" if is_bare(u["details"]["php"].as_str().and_then(|p| doc.get(p))) => {
+                whole.routes.insert(id.to_owned());
+            }
+            _ => {}
+        }
+    }
+    whole
+}
+
+/// Every Go golden report counts what its Go code runs (`crates/cognate-gen/tests/common/
+/// report_counts.rs`, the Laravel Rust target's golden tests run the same check): the complete
+/// routes are the route units generated, a unit the Go code answers 501 for as a whole is a stub
+/// with nothing translated, the summary and the diff coverage count the units, and the coverage
+/// totals are the units' own counts.
+#[test]
+fn every_golden_report_counts_what_its_go_code_runs() {
+    let mut bad = Vec::new();
+    let (mut routes, mut units) = (0, 0);
+    for fixture in FIXTURES {
+        let app = root().join("tests/golden").join(fixture);
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(app.join("cognate/report.json")).unwrap(),
+        )
+        .unwrap();
+        let whole = go_whole(&app, &report);
+        routes += whole.routes.len();
+        units += whole.units.len();
+        bad.extend(report_counts::check(fixture, &report, &whole));
+    }
+    assert!(
+        routes > 0 && units > 0,
+        "no route or unit answers 501 as a whole: the source isn't read"
+    );
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+/// A services class's unit counts what the Go code runs: its members' own counts
+/// (`ir::ServiceModule::member_counts`), less the translated counts of each method the Go code
+/// writes as a stub or leaves out (its `a services method` gap).
+#[test]
+fn every_service_unit_counts_the_go_methods_it_runs() {
+    use std::collections::BTreeSet;
+    // Each unit's members: (member, (methods, translated, expressions, translated)).
+    type Members = BTreeMap<String, Vec<(String, (usize, usize, usize, usize))>>;
+    let mut stubbed_units = 0usize;
+    let mut bad = Vec::new();
+    let mut ladder = None;
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+        let mut members = Members::new();
+        for m in &analysis.app.services {
+            for ((class, member), n) in &m.member_counts {
+                members
+                    .entry(format!("service:{class}"))
+                    .or_default()
+                    .push((member.clone(), *n));
+            }
+        }
+        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+        for u in &generated.report.units {
+            if u.kind != cognate_gen::report::Kind::Service {
+                continue;
+            }
+            let stubbed: BTreeSet<String> = u
+                .gaps
+                .iter()
+                .filter_map(|g| {
+                    let (_, rest) = g.construct.split_once("a services method (`")?;
+                    rest.strip_suffix("`)").map(str::to_owned)
+                })
+                .collect();
+            let mut want = [0usize; 4];
+            let mut off = (0usize, 0usize);
+            for (member, n) in members.get(&u.id).into_iter().flatten() {
+                want[0] += n.0;
+                want[2] += n.2;
+                if stubbed.contains(member) {
+                    off = (off.0 + n.1, off.1 + n.3);
+                } else {
+                    want[1] += n.1;
+                    want[3] += n.3;
+                }
+            }
+            let got = [
+                "methods",
+                "methods_translated",
+                "expressions",
+                "expressions_translated",
+            ]
+            .map(|k| {
+                u.details
+                    .get(k)
+                    .and_then(serde_json::Value::as_u64)
+                    .map_or(usize::MAX, |n| n as usize)
+            });
+            if got != want {
+                bad.push(format!(
+                    "{fixture}: {} counts {got:?}; its members less the Go stubs {stubbed:?}: {want:?}",
+                    u.id
+                ));
+            }
+            if !stubbed.is_empty() {
+                stubbed_units += 1;
+            }
+            if u.id == "service:App\\Services\\Odds\\Ladder" {
+                ladder = Some((got, off, stubbed.clone()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(
+        stubbed_units > 0,
+        "no services unit has a method the Go code stubs"
+    );
+    // services-app's `Ladder::summary()`: translated by the analysis, a stub in the Go code; its
+    // method and its expressions come off the unit's translated counts.
+    let (got, off, stubbed) = ladder.expect("services-app's Ladder unit");
+    assert_eq!(stubbed, BTreeSet::from(["summary".to_owned()]));
+    assert_eq!(off.0, 1, "summary() is translated in full by the analysis");
+    assert!(off.1 > 0, "summary() has translated expressions");
+    assert!(got[1] < got[0] && got[3] < got[2], "Ladder counts {got:?}");
+}
+
+/// No route the Go target generates reaches a policy ability (`common/policy_reach.rs`).
+#[test]
+fn no_generated_go_route_reaches_a_policy_ability() {
+    let mut bad = Vec::new();
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, _) = cognate_gen::load(&options).expect("load");
+        let (facts_a, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts_a, db).expect("analyze");
+        bad.extend(policy_reach::check_ir(fixture, &facts, &analysis.app));
+        let names = policy_reach::policy_names(&analysis.app);
+        let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
+        let files: BTreeMap<String, String> = generated
+            .files
+            .iter()
+            .map(|f| (f.path.clone(), f.contents.clone()))
+            .collect();
+        bad.extend(policy_reach::check_code(fixture, &files, &names));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

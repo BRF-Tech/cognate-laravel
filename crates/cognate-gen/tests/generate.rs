@@ -147,6 +147,11 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/policy_reach.rs"]
+mod policy_reach;
+#[path = "common/report_counts.rs"]
+mod report_counts;
+
 const FIXTURES: &[&str] = &[
     "diff-app",
     "translate-app",
@@ -7856,4 +7861,213 @@ fn route_model_binding_queries_the_column_php_does() {
             "{u:#?}"
         );
     }
+}
+
+/// What a Rust golden app answers 501 as a whole, read from its source: a handler whose body is
+/// `laravel::abort!(501)`, an app function the app doesn't write, a route whose handler is one of
+/// those, and a route a generated dispatcher answers 501 for ("not translated here").
+fn rust_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
+    let mut files = Vec::new();
+    rust_files(&app.join("src"), &mut files);
+    files.sort();
+    let mut whole = report_counts::Whole::default();
+    // PHP label -> whether the item's body is a bare 501.
+    let mut bare: BTreeMap<String, bool> = BTreeMap::new();
+    for path in &files {
+        let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            if let Some(php) = line
+                .strip_prefix("/// PHP: `")
+                .and_then(|r| r.split('`').next())
+                && let Some(j) = (i + 1..lines.len())
+                    .find(|&j| !lines[j].starts_with("///") && !lines[j].starts_with("#["))
+                && lines[j].contains("fn ")
+                && lines[j].ends_with('{')
+            {
+                let stub = lines.get(j + 1).map(|l| l.trim()) == Some("laravel::abort!(501);")
+                    && lines.get(j + 2) == Some(&"}");
+                bare.insert(php.to_owned(), stub);
+            }
+            if let Some(label) = line
+                .trim_start()
+                .strip_prefix("if chosen == Some(\"")
+                .and_then(|r| r.split('"').next())
+            {
+                let mut j = i + 1;
+                while lines
+                    .get(j)
+                    .is_some_and(|l| l.trim_start().starts_with("&&"))
+                {
+                    j += 1;
+                }
+                if lines.get(j).is_some_and(|l| {
+                    l.trim_start()
+                        .starts_with("// cognate: not translated here")
+                }) && lines.get(j + 1).map(|l| l.trim())
+                    == Some("return Err(laravel::abort(501));")
+                {
+                    whole.routes.insert(format!("route:{label}"));
+                }
+            }
+        }
+    }
+    for u in report["units"].as_array().unwrap() {
+        let id = u["id"].as_str().unwrap();
+        match u["kind"].as_str().unwrap() {
+            "handler" | "function" => {
+                let php = id.split_once(':').map_or("", |(_, p)| p);
+                if bare.get(php) != Some(&false) {
+                    whole.units.insert(id.to_owned());
+                }
+            }
+            "route" if u["details"]["php"].as_str().and_then(|p| bare.get(p)) == Some(&true) => {
+                whole.routes.insert(id.to_owned());
+            }
+            _ => {}
+        }
+    }
+    whole
+}
+
+/// Every Rust golden report counts what its code runs (`common/report_counts.rs`, the Go target's
+/// golden tests run the same check): the complete routes are the route units generated, a unit
+/// the code answers 501 for as a whole is a stub with nothing translated, the summary and the
+/// diff coverage count the units, and the coverage totals are the units' own counts.
+#[test]
+fn every_golden_report_counts_what_its_code_runs() {
+    let golden = root().join("tests/golden");
+    let mut apps: Vec<PathBuf> = std::fs::read_dir(&golden)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.join("cognate/report.json").is_file())
+        .collect();
+    apps.sort();
+    let mut bad = Vec::new();
+    let (mut routes, mut units) = (0, 0);
+    for app in &apps {
+        let name = app.file_name().unwrap().to_string_lossy().into_owned();
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(app.join("cognate/report.json")).unwrap(),
+        )
+        .unwrap();
+        let whole = rust_whole(app, &report);
+        routes += whole.routes.len();
+        units += whole.units.len();
+        bad.extend(report_counts::check(&name, &report, &whole));
+    }
+    assert!(apps.len() >= 26, "golden apps: {}", apps.len());
+    assert!(
+        routes > 0 && units > 0,
+        "no route or unit answers 501 as a whole: the source isn't read"
+    );
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+/// A service unit's counts are its members' own (`ir::ServiceModule::member_counts`), which a
+/// target that stubs a member takes its translated counts from.
+#[test]
+fn every_service_unit_counts_its_members() {
+    let mut checked = 0usize;
+    let mut bad = Vec::new();
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+        let mut sums: BTreeMap<String, [usize; 4]> = BTreeMap::new();
+        for m in &analysis.app.services {
+            for ((class, _), n) in &m.member_counts {
+                let s = sums.entry(format!("service:{class}")).or_default();
+                s[0] += n.0;
+                s[1] += n.1;
+                s[2] += n.2;
+                s[3] += n.3;
+            }
+        }
+        for u in &analysis.report.units {
+            if u.kind != cognate_gen::report::Kind::Service {
+                continue;
+            }
+            let got = [
+                "methods",
+                "methods_translated",
+                "expressions",
+                "expressions_translated",
+            ]
+            .map(|k| {
+                u.details
+                    .get(k)
+                    .and_then(serde_json::Value::as_u64)
+                    .map_or(usize::MAX, |n| n as usize)
+            });
+            let want = sums.remove(&u.id).unwrap_or_default();
+            if got != want {
+                bad.push(format!(
+                    "{fixture}: {} counts {got:?}, its members {want:?}",
+                    u.id
+                ));
+            }
+            if want[0] > 0 {
+                checked += 1;
+            }
+        }
+        for (id, _) in sums {
+            bad.push(format!("{fixture}: members of {id}, which has no unit"));
+        }
+    }
+    assert!(checked > 0, "no service unit has a member");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// No route the Rust target generates reaches a policy ability (`common/policy_reach.rs`).
+#[test]
+fn no_generated_route_reaches_a_policy_ability() {
+    // The check sees each shape a call takes.
+    for probe in [
+        "    let ok = DraftPolicy::view(&user, &post);",
+        "    if !user.can(\"view\", &post) {",
+        "    laravel::auth::gate::allows(\"view\", &post)?;",
+        "\tif !php.Gate.Allows(r, \"view\", post) {",
+        "    authorize(&request, \"view\")?;",
+    ] {
+        let files = BTreeMap::from([("src/http/handlers/x.rs".to_owned(), probe.to_owned())]);
+        assert!(
+            !policy_reach::check_code("probe", &files, &["DraftPolicy".to_owned()]).is_empty(),
+            "not seen: {probe}"
+        );
+    }
+    // A form request's own `authorize` is a definition, not a call.
+    for probe in [
+        "    async fn authorize(_request: &Request) -> laravel::Result<bool> {",
+        "func (in ShelfInput) Authorize(r *web.Request) bool {",
+    ] {
+        let files = BTreeMap::from([("src/http/inputs/x.rs".to_owned(), probe.to_owned())]);
+        assert!(
+            policy_reach::check_code("probe", &files, &[]).is_empty(),
+            "seen: {probe}"
+        );
+    }
+    let mut bad = Vec::new();
+    for fixture in FIXTURES {
+        let options = options(fixture);
+        let (facts, _) = cognate_gen::load(&options).expect("load");
+        let (facts_a, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts_a, db).expect("analyze");
+        bad.extend(policy_reach::check_ir(fixture, &facts, &analysis.app));
+        let names = policy_reach::policy_names(&analysis.app);
+        let generated = cognate_gen::render(analysis, &cognate_gen::target::default_target());
+        let files: BTreeMap<String, String> = generated
+            .files
+            .iter()
+            .map(|f| (f.path.clone(), f.contents.clone()))
+            .collect();
+        bad.extend(policy_reach::check_code(fixture, &files, &names));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

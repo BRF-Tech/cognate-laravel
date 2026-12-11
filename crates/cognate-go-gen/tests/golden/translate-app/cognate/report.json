@@ -69,16 +69,19 @@
   "routes": {
     "total": 23,
     "registered": 23,
-    "complete": 23,
+    "complete": 21,
     "body_only": 0,
-    "stub_categories": {},
+    "stub_categories": {
+      "not translated yet: laravel-go-0.2: an app-level statement (body_app)": 1,
+      "not translated yet: laravel-go-0.2: route_param() with these argument types": 1
+    },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 30,
-    "methods_translated": 25,
+    "methods_translated": 18,
     "expressions_total": 278,
-    "expressions_translated": 266,
+    "expressions_translated": 157,
     "methods_forwarded": 1,
     "expressions_forwarded": 3
   },
@@ -256,7 +259,7 @@
       "file": "routes/web.go",
       "source": "routes/web.php:28",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET hi/{who}",
         "php": "Closure (routes/web.php:28)"
       }
@@ -446,7 +449,7 @@
       ],
       "file": "routes/web.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST users/{user}/password/{password}",
         "php": "App\\Http\\Controllers\\UserController@password"
       }
@@ -483,7 +486,9 @@
       "source": "app/Http/Controllers/PostController.php:30",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -494,7 +499,9 @@
       "source": "app/Http/Controllers/PostController.php:12",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -505,7 +512,9 @@
       "source": "app/Http/Controllers/PostController.php:17",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -516,7 +525,9 @@
       "source": "app/Http/Controllers/PostController.php:22",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -535,7 +546,9 @@
       "source": "app/Http/Controllers/UserController.php:25",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -546,7 +559,9 @@
       "source": "app/Http/Controllers/UserController.php:13",
       "details": {
         "expressions": 25,
-        "expressions_translated": 25
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -557,7 +572,9 @@
       "source": "routes/web.php:12",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -568,7 +585,9 @@
       "source": "routes/web.php:17",
       "details": {
         "expressions": 5,
-        "expressions_translated": 5
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -579,7 +598,9 @@
       "source": "routes/web.php:18",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -590,7 +611,9 @@
       "source": "routes/web.php:21",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -601,7 +624,9 @@
       "source": "routes/web.php:22",
       "details": {
         "expressions": 11,
-        "expressions_translated": 11
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -612,7 +637,9 @@
       "source": "routes/web.php:23",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -631,7 +658,9 @@
       "source": "routes/web.php:28",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -642,7 +671,9 @@
       "source": "routes/web.php:31",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -653,7 +684,9 @@
       "source": "routes/web.php:6",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -664,7 +697,9 @@
       "source": "routes/web.php:7",
       "details": {
         "expressions": 18,
-        "expressions_translated": 18
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -743,7 +778,13 @@
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Jobs/CheckDraftCount.php:12"
+      "source": "app/Jobs/CheckDraftCount.php:12",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "job",
@@ -756,7 +797,13 @@
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Jobs/CheckPostCount.php:9"
+      "source": "app/Jobs/CheckPostCount.php:9",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "command",
@@ -786,6 +833,10 @@
       ],
       "source": "app/Console/Commands/LoadDefinition.php:8",
       "details": {
+        "expressions": 25,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\LoadDefinition"
       }
     },
@@ -811,6 +862,10 @@
       ],
       "source": "app/Console/Commands/CountDrafts.php:11",
       "details": {
+        "expressions": 10,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\CountDrafts"
       }
     },
@@ -827,6 +882,10 @@
       ],
       "source": "app/Console/Commands/Greet.php:7",
       "details": {
+        "expressions": 12,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\Greet"
       }
     },
@@ -843,6 +902,10 @@
       ],
       "source": "app/Console/Commands/CountPosts.php:8",
       "details": {
+        "expressions": 7,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\CountPosts"
       }
     },
@@ -866,7 +929,13 @@
           "evidence": "policies aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Policies/DraftPolicy.php:11"
+      "source": "app/Policies/DraftPolicy.php:11",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "policy",
@@ -879,7 +948,13 @@
           "evidence": "policies aren't rendered by the Laravel Go target yet"
         }
       ],
-      "source": "app/Policies/PostPolicy.php:8"
+      "source": "app/Policies/PostPolicy.php:8",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 0,
+        "methods": 2,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "lang",

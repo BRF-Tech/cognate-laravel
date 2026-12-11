@@ -68,18 +68,25 @@
   "routes": {
     "total": 16,
     "registered": 16,
-    "complete": 12,
+    "complete": 4,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 3
+      "guard prefix": 3,
+      "not translated yet: laravel-go-0.2: a call of an app function the target doesn't render": 2,
+      "not translated yet: laravel-go-0.2: a collection method of this kind (keyed models, a callback with statements, keyBy)": 2,
+      "not translated yet: laravel-go-0.2: a validated input the target didn't render": 1,
+      "not translated yet: laravel-go-0.2: a view whose name is computed, among views the target didn't convert": 1,
+      "not translated yet: laravel-go-0.2: a write to a JSON column whose cast isn't `array` or `json`": 1,
+      "not translated yet: laravel-go-0.2: an app-level expression (body_app)": 1,
+      "not translated yet: laravel-go-0.2: an app-level statement (body_app)": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 36,
-    "methods_translated": 31,
+    "methods_translated": 21,
     "expressions_total": 850,
-    "expressions_translated": 772
+    "expressions_translated": 360
   },
   "units": [
     {
@@ -262,7 +269,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:58",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/books/{code}/summary",
         "php": "App\\Http\\Controllers\\ShelfController@summary"
       }
@@ -282,7 +289,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/CardController.php:18",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/cards/{code}/back",
         "php": "App\\Http\\Controllers\\CardController@back"
       }
@@ -302,7 +309,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/CardController.php:13",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/cards/{code}/front",
         "php": "App\\Http\\Controllers\\CardController@front"
       }
@@ -337,7 +344,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/GenreController.php:18",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/genres/featured",
         "php": "App\\Http\\Controllers\\GenreController@featured"
       }
@@ -357,7 +364,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/GenreController.php:77",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/pages/{kind}",
         "php": "App\\Http\\Controllers\\GenreController@page"
       }
@@ -377,7 +384,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/ShelfController.php:12",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/shelves",
         "php": "App\\Http\\Controllers\\ShelfController@index"
       }
@@ -409,7 +416,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LockerController.php:25",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/lockers/{code}",
         "php": "App\\Http\\Controllers\\LockerController@store"
       }
@@ -464,7 +471,7 @@
       "file": "routes/api.go",
       "source": "app/Http/Controllers/GenreController.php:63",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/shelves/{name}/stock",
         "php": "App\\Http\\Controllers\\GenreController@stock"
       }
@@ -485,7 +492,9 @@
       "source": "app/Http/Controllers/CardController.php:18",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -504,7 +513,9 @@
       "source": "app/Http/Controllers/CardController.php:13",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -528,7 +539,9 @@
         "cut": "app/Http/Controllers/CardController.php:28",
         "cut_reason": "gap",
         "expressions": 17,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -539,7 +552,9 @@
       "source": "app/Http/Controllers/GenreController.php:48",
       "details": {
         "expressions": 42,
-        "expressions_translated": 42
+        "expressions_translated": 42,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -558,7 +573,9 @@
       "source": "app/Http/Controllers/GenreController.php:18",
       "details": {
         "expressions": 78,
-        "expressions_translated": 78
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -577,7 +594,9 @@
       "source": "app/Http/Controllers/GenreController.php:77",
       "details": {
         "expressions": 13,
-        "expressions_translated": 13
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -596,7 +615,9 @@
       "source": "app/Http/Controllers/GenreController.php:63",
       "details": {
         "expressions": 49,
-        "expressions_translated": 49
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -620,7 +641,9 @@
         "cut": "app/Http/Controllers/LockerController.php:22",
         "cut_reason": "gap",
         "expressions": 11,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -644,7 +667,9 @@
         "cut": "app/Http/Controllers/LockerController.php:15",
         "cut_reason": "gap",
         "expressions": 15,
-        "expressions_translated": 6
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -663,7 +688,9 @@
       "source": "app/Http/Controllers/LockerController.php:25",
       "details": {
         "expressions": 19,
-        "expressions_translated": 19
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -674,7 +701,9 @@
       "source": "app/Http/Controllers/ShelfController.php:81",
       "details": {
         "expressions": 12,
-        "expressions_translated": 12
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -693,7 +722,9 @@
       "source": "app/Http/Controllers/ShelfController.php:13",
       "details": {
         "expressions": 70,
-        "expressions_translated": 70
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -704,7 +735,9 @@
       "source": "app/Http/Controllers/ShelfController.php:115",
       "details": {
         "expressions": 35,
-        "expressions_translated": 35
+        "expressions_translated": 35,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -715,7 +748,9 @@
       "source": "app/Http/Controllers/ShelfController.php:128",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -743,7 +778,9 @@
       "source": "app/Http/Controllers/ShelfController.php:32",
       "details": {
         "expressions": 65,
-        "expressions_translated": 65
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -762,7 +799,9 @@
       "source": "app/Http/Controllers/ShelfController.php:59",
       "details": {
         "expressions": 74,
-        "expressions_translated": 74
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -885,7 +924,9 @@
       "source": "app/Http/Controllers/CardController.php:31",
       "details": {
         "expressions": 36,
-        "expressions_translated": 36,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "card_controller_face"
       }
     },
@@ -898,6 +939,8 @@
       "details": {
         "expressions": 49,
         "expressions_translated": 49,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "shelf_controller_card_of"
       }
     },
@@ -910,6 +953,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "book_price_tag"
       }
     },
@@ -922,6 +967,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "shelf_caption"
       }
     },
@@ -934,6 +981,8 @@
       "details": {
         "expressions": 7,
         "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "shelf_name_in"
       }
     },
@@ -946,6 +995,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "book_observer_created_book"
       }
     },
@@ -958,6 +1009,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "book_observer_created_shelf"
       }
     },
@@ -970,6 +1023,8 @@
       "details": {
         "expressions": 22,
         "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "trail_describe_book"
       }
     },
@@ -982,6 +1037,8 @@
       "details": {
         "expressions": 22,
         "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "trail_describe_shelf"
       }
     },
@@ -994,6 +1051,8 @@
       "details": {
         "expressions": 37,
         "expressions_translated": 37,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "trail_note_book"
       }
     },
@@ -1006,6 +1065,8 @@
       "details": {
         "expressions": 37,
         "expressions_translated": 37,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "trail_note_shelf"
       }
     },

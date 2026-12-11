@@ -67,7 +67,7 @@
     "methods_total": 12,
     "methods_translated": 8,
     "expressions_total": 254,
-    "expressions_translated": 212
+    "expressions_translated": 188
   },
   "units": [
     {
@@ -140,6 +140,10 @@
       "file": "src/console/count_fares.rs",
       "source": "app/Console/Commands/CountFares.php:9",
       "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\CountFares"
       }
     },
@@ -167,6 +171,10 @@
       "file": "src/console/galley_stores.rs",
       "source": "app/Console/Commands/GalleyStores.php:9",
       "details": {
+        "expressions": 21,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\GalleyStores"
       }
     },
@@ -177,6 +185,10 @@
       "file": "src/console/refresh_timetable.rs",
       "source": "app/Console/Commands/RefreshTimetable.php:9",
       "details": {
+        "expressions": 45,
+        "expressions_translated": 45,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\RefreshTimetable"
       }
     },
@@ -204,6 +216,10 @@
       "file": "src/console/line_since.rs",
       "source": "app/Console/Commands/LineSince.php:9",
       "details": {
+        "expressions": 23,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "php": "App\\Console\\Commands\\LineSince"
       }
     },
@@ -214,6 +230,10 @@
       "file": "src/console/print_timetable.rs",
       "source": "app/Console/Commands/PrintTimetable.php:9",
       "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 1,
         "php": "App\\Console\\Commands\\PrintTimetable"
       }
     },
@@ -249,6 +269,8 @@
       "details": {
         "expressions": 14,
         "expressions_translated": 14,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "fare_to_timetable_row"
       }
     },
@@ -261,6 +283,8 @@
       "details": {
         "expressions": 11,
         "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "ferry_fare_count"
       }
     },
@@ -273,6 +297,8 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "ferry_forget_timetable"
       }
     },
@@ -296,6 +322,8 @@
       "details": {
         "expressions": 11,
         "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "ferry_since"
       }
     },
@@ -308,6 +336,8 @@
       "details": {
         "expressions": 55,
         "expressions_translated": 55,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "ferry_timetable"
       }
     },
@@ -320,6 +350,8 @@
       "details": {
         "expressions": 5,
         "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "ferry_timetable_key"
       }
     },
@@ -343,6 +375,8 @@
       "details": {
         "expressions": 11,
         "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "galley_stores_kept"
       }
     },

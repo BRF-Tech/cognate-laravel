@@ -49,9 +49,9 @@
   },
   "coverage": {
     "methods_total": 69,
-    "methods_translated": 68,
+    "methods_translated": 64,
     "expressions_total": 858,
-    "expressions_translated": 855
+    "expressions_translated": 741
   },
   "units": [
     {
@@ -105,9 +105,9 @@
       "source": "app/Services/Mosaic/Reading.php:10",
       "details": {
         "expressions": 16,
-        "expressions_translated": 16,
+        "expressions_translated": 4,
         "methods": 3,
-        "methods_translated": 3
+        "methods_translated": 2
       }
     },
     {
@@ -138,9 +138,9 @@
       "source": "app/Services/Odds/Ladder.php:13",
       "details": {
         "expressions": 130,
-        "expressions_translated": 130,
+        "expressions_translated": 98,
         "methods": 6,
-        "methods_translated": 6
+        "methods_translated": 5
       }
     },
     {
@@ -158,9 +158,9 @@
       "source": "app/Services/Random/HmacStream.php:11",
       "details": {
         "expressions": 55,
-        "expressions_translated": 55,
+        "expressions_translated": 7,
         "methods": 5,
-        "methods_translated": 5
+        "methods_translated": 4
       }
     },
     {
@@ -273,9 +273,9 @@
       "source": "app/Services/Text/Cleaner.php:11",
       "details": {
         "expressions": 53,
-        "expressions_translated": 53,
+        "expressions_translated": 31,
         "methods": 4,
-        "methods_translated": 4
+        "methods_translated": 3
       }
     },
     {

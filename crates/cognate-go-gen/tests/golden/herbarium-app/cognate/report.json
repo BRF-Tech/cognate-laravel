@@ -320,7 +320,13 @@
           "evidence": "stancl/tenancy (`tenancy()`/`tenant()`): no Rust counterpart; the bridge can't carry it either, because the tenant is process state of the PHP request",
           "bridge": "tenant_context"
         }
-      ]
+      ],
+      "details": {
+        "expressions": 14,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
     },
     {
       "kind": "handler",
@@ -330,7 +336,9 @@
       "source": "app/Http/Controllers/HerbariumController.php:18",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -341,7 +349,9 @@
       "source": "app/Http/Controllers/HerbariumController.php:27",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -365,7 +375,9 @@
         "cut": "app/Http/Controllers/TaxonController.php:52",
         "cut_reason": "gap",
         "expressions": 16,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -376,7 +388,9 @@
       "source": "app/Http/Controllers/TaxonController.php:37",
       "details": {
         "expressions": 21,
-        "expressions_translated": 21
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -387,7 +401,9 @@
       "source": "app/Http/Controllers/TaxonController.php:26",
       "details": {
         "expressions": 15,
-        "expressions_translated": 15
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -398,7 +414,9 @@
       "source": "app/Http/Controllers/TaxonController.php:11",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -461,6 +479,8 @@
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "herbarium_controller_open_shelf"
       }
     },
@@ -473,6 +493,8 @@
       "details": {
         "expressions": 3,
         "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "taxon_controller_allowed"
       }
     },
@@ -485,6 +507,8 @@
       "details": {
         "expressions": 2,
         "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "taxon_controller_resolve_taxon"
       }
     },

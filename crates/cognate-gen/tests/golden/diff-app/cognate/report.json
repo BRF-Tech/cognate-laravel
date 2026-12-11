@@ -71,7 +71,7 @@
     "methods_total": 14,
     "methods_translated": 7,
     "expressions_total": 224,
-    "expressions_translated": 108
+    "expressions_translated": 87
   },
   "units": [
     {
@@ -685,7 +685,9 @@
         "cut": "app/Http/Controllers/NoteController.php:73",
         "cut_reason": "gap",
         "expressions": 37,
-        "expressions_translated": 0
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -721,7 +723,9 @@
         "cut": "app/Http/Controllers/NoteController.php:65",
         "cut_reason": "write",
         "expressions": 7,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -732,7 +736,9 @@
       "source": "app/Http/Controllers/NoteController.php:15",
       "details": {
         "expressions": 15,
-        "expressions_translated": 15
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -743,7 +749,9 @@
       "source": "app/Http/Controllers/NoteController.php:36",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -754,7 +762,9 @@
       "source": "app/Http/Controllers/NoteController.php:24",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -782,7 +792,9 @@
       "source": "app/Http/Controllers/NoteController.php:44",
       "details": {
         "expressions": 32,
-        "expressions_translated": 9
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -806,7 +818,9 @@
         "cut": "app/Http/Controllers/NoteController.php:57",
         "cut_reason": "write",
         "expressions": 26,
-        "expressions_translated": 20
+        "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -817,7 +831,9 @@
       "source": "app/Http/Controllers/NotePageController.php:13",
       "details": {
         "expressions": 2,
-        "expressions_translated": 2
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -828,7 +844,9 @@
       "source": "app/Http/Controllers/NotePageController.php:26",
       "details": {
         "expressions": 8,
-        "expressions_translated": 8
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -862,7 +880,9 @@
       "source": "app/Http/Controllers/NotePageController.php:18",
       "details": {
         "expressions": 20,
-        "expressions_translated": 9
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -896,7 +916,9 @@
       "source": "routes/web.php:19",
       "details": {
         "expressions": 13,
-        "expressions_translated": 3
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -907,7 +929,9 @@
       "source": "routes/web.php:26",
       "details": {
         "expressions": 4,
-        "expressions_translated": 4
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -918,7 +942,9 @@
       "source": "routes/web.php:6",
       "details": {
         "expressions": 3,
-        "expressions_translated": 3
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -1049,6 +1075,8 @@
       "details": {
         "expressions": 24,
         "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0,
         "rust": "note_controller_create"
       }
     },

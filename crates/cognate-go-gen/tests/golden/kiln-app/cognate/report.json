@@ -55,18 +55,19 @@
   "routes": {
     "total": 11,
     "registered": 11,
-    "complete": 9,
+    "complete": 3,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 2
+      "guard prefix": 2,
+      "not translated yet: laravel-go-0.2: the PHP runtime operation `json_index` (AppE::Php)": 6
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 9,
-    "methods_translated": 7,
+    "methods_translated": 1,
     "expressions_total": 243,
-    "expressions_translated": 229
+    "expressions_translated": 61
   },
   "units": [
     {
@@ -104,7 +105,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/glazes/batches/{case}",
         "php": "App\\Http\\Controllers\\GlazeController@batches"
       }
@@ -123,7 +124,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/glazes/by-batch/{case}",
         "php": "App\\Http\\Controllers\\GlazeController@byBatch"
       }
@@ -142,7 +143,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/glazes/by-cone/{case}",
         "php": "App\\Http\\Controllers\\GlazeController@byCone"
       }
@@ -161,7 +162,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/glazes/codes/{case}",
         "php": "App\\Http\\Controllers\\GlazeController@codes"
       }
@@ -180,7 +181,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/glazes/cones/{case}",
         "php": "App\\Http\\Controllers\\GlazeController@cones"
       }
@@ -222,7 +223,7 @@
       ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/glazes/retire/{case}",
         "php": "App\\Http\\Controllers\\GlazeController@retire"
       }
@@ -283,7 +284,9 @@
       "source": "app/Http/Controllers/GlazeController.php:39",
       "details": {
         "expressions": 35,
-        "expressions_translated": 35
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -302,7 +305,9 @@
       "source": "app/Http/Controllers/GlazeController.php:63",
       "details": {
         "expressions": 22,
-        "expressions_translated": 22
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -321,7 +326,9 @@
       "source": "app/Http/Controllers/GlazeController.php:73",
       "details": {
         "expressions": 22,
-        "expressions_translated": 22
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -340,7 +347,9 @@
       "source": "app/Http/Controllers/GlazeController.php:27",
       "details": {
         "expressions": 30,
-        "expressions_translated": 30
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -359,7 +368,9 @@
       "source": "app/Http/Controllers/GlazeController.php:51",
       "details": {
         "expressions": 32,
-        "expressions_translated": 32
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -370,7 +381,9 @@
       "source": "app/Http/Controllers/GlazeController.php:18",
       "details": {
         "expressions": 19,
-        "expressions_translated": 19
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -394,7 +407,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:97",
         "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 21
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -418,7 +433,9 @@
         "cut": "app/Http/Controllers/GlazeController.php:87",
         "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 21
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -437,7 +454,9 @@
       "source": "app/Http/Controllers/GlazeController.php:103",
       "details": {
         "expressions": 27,
-        "expressions_translated": 27
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {

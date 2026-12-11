@@ -1,7 +1,9 @@
 //! What the Laravel Go target adds to Cognate's report: the gaps of the units it can't render
 //! yet (each fails closed), the files it wrote for each unit, and review entries for the units
-//! that wait on Cognate's structured services IR (R2). The report Cognate's `analyze` built stays
-//! as it is otherwise; `apply` runs `Report::finish` again so the summary counts these.
+//! that wait on Cognate's structured services IR (R2), and the units it answers 501 for as a whole
+//! or doesn't write (a stub body, nothing translated). The report Cognate's `analyze` built stays
+//! as it is otherwise; `apply` runs `Report::finish` again, so the summary, the complete routes,
+//! the coverage and the diff coverage's split count the Go code, not the analysis's Rust body.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -28,6 +30,21 @@ pub struct Notes {
     pub kinds: Vec<(Kind, Gap)>,
     /// Warnings for the report.
     pub warnings: Vec<String>,
+    /// Unit id -> a unit the target answers 501 for as a whole, or doesn't write, with the stub
+    /// category it adds to `routes.stub_categories` (`None`: another unit counts it).
+    pub whole: BTreeMap<String, Option<String>>,
+    /// Unit id -> the methods and expressions it counts as translated that the Go code writes
+    /// as stubs or leaves out (a services class's methods that fail closed).
+    pub untranslated: BTreeMap<String, (usize, usize)>,
+}
+
+/// The stub category of a unit that fails closed from `gap`, worded as the analysis words its own
+/// stub bodies' categories.
+pub fn category(gap: &Gap) -> String {
+    match gap.class {
+        GapClass::ThirdParty => format!("third-party package: {}", gap.construct),
+        _ => format!("not translated yet: {}", gap.construct),
+    }
 }
 
 /// The target's notes while it renders (`Target::render` takes `&self`).
@@ -96,6 +113,24 @@ impl Recorder {
         self.0.borrow_mut().warnings.push(text.into());
     }
 
+    /// `unit` answers 501 as a whole in the Go code, or isn't written: nothing of it runs.
+    pub fn whole(&self, unit: impl Into<String>, category: Option<String>) {
+        let mut notes = self.0.borrow_mut();
+        let e = notes.whole.entry(unit.into()).or_default();
+        if e.is_none() {
+            *e = category;
+        }
+    }
+
+    /// Part of `unit` the analysis translated doesn't run in the Go code: `methods` and
+    /// `expressions` come off its translated counts.
+    pub fn untranslated(&self, unit: impl Into<String>, methods: usize, expressions: usize) {
+        let mut notes = self.0.borrow_mut();
+        let e = notes.untranslated.entry(unit.into()).or_default();
+        e.0 += methods;
+        e.1 += expressions;
+    }
+
     pub fn take(&self) -> Notes {
         std::mem::take(&mut self.0.borrow_mut())
     }
@@ -162,6 +197,7 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
         }
         for (kind, gap) in &notes.kinds {
             if u.kind == *kind {
+                notes.whole.entry(u.id.clone()).or_default();
                 notes
                     .gaps
                     .entry(u.id.clone())
@@ -194,6 +230,36 @@ pub fn apply(generated: &mut Generated, mut notes: Notes) {
             for r in reasons {
                 if !u.reasons.contains(r) {
                     u.reasons.push(r.clone());
+                }
+            }
+        }
+        // Nothing of it runs here: its body is a stub and nothing counts as translated. A
+        // handler the analysis already stubs is counted in its category; one it translated up to
+        // a guard prefix moves from that category to the Go target's own.
+        if let Some(category) = notes.whole.get(&u.id) {
+            let counted = u.reasons.iter().any(|r| r.starts_with("501 stub:"));
+            if let Some(category) = category.as_ref().filter(|_| !counted) {
+                let cats = &mut report.routes.stub_categories;
+                if u.details.contains_key("cut")
+                    && let Some(n) = cats.get_mut("guard prefix")
+                {
+                    *n -= 1;
+                    if *n == 0 {
+                        cats.remove("guard prefix");
+                    }
+                }
+                *cats.entry(category.clone()).or_default() += 1;
+            }
+            cognate_gen::report::Report::whole_stub(u);
+        } else if let Some(&(methods, expressions)) = notes.untranslated.get(&u.id) {
+            for (key, less) in [
+                ("methods_translated", methods),
+                ("expressions_translated", expressions),
+            ] {
+                if let Some(n) = u.details.get(key).and_then(serde_json::Value::as_u64) {
+                    let n = usize::try_from(n).unwrap_or(usize::MAX);
+                    u.details
+                        .insert(key.to_owned(), serde_json::json!(n.saturating_sub(less)));
                 }
             }
         }

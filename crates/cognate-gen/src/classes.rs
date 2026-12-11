@@ -158,12 +158,26 @@ pub fn analyze(
                     let tenancy = app.and_then(|a| a.queue_tenancy.clone());
                     let (job, unit, counts) =
                         job(class, &file, &module, structs, &ctx, tenancy, attrs);
+                    // A body that isn't translated isn't written: `handle()` fails and
+                    // nothing of it runs.
+                    let translated = if job.body.is_some() {
+                        counts.translated
+                    } else {
+                        0
+                    };
                     out.coverage.methods_total += 1;
                     out.coverage.expressions_total += counts.expressions;
-                    out.coverage.expressions_translated += counts.translated;
+                    out.coverage.expressions_translated += translated;
                     if job.body.is_some() {
                         out.coverage.methods_translated += 1;
                     }
+                    let unit = crate::report::counts(
+                        unit,
+                        1,
+                        usize::from(job.body.is_some()),
+                        counts.expressions,
+                        translated,
+                    );
                     out.jobs.push(job);
                     out.units.push(unit);
                 }
@@ -173,12 +187,26 @@ pub fn analyze(
                     else {
                         continue;
                     };
+                    // A body that isn't translated isn't written: `handle()` fails and
+                    // nothing of it runs.
+                    let translated = if command.body.is_some() {
+                        counts.translated
+                    } else {
+                        0
+                    };
                     out.coverage.methods_total += 1;
                     out.coverage.expressions_total += counts.expressions;
-                    out.coverage.expressions_translated += counts.translated;
+                    out.coverage.expressions_translated += translated;
                     if command.body.is_some() {
                         out.coverage.methods_translated += 1;
                     }
+                    let unit = crate::report::counts(
+                        unit,
+                        1,
+                        usize::from(command.body.is_some()),
+                        counts.expressions,
+                        translated,
+                    );
                     out.commands.push(command);
                     out.units.push(unit);
                 }
@@ -264,6 +292,10 @@ fn calls_between_commands(out: &mut Output) {
                 u.status = Status::Partial;
                 u.gaps = c.gaps.clone();
                 u.reasons = vec!["the command fails until its body is translated".to_owned()];
+                u.details
+                    .insert("methods_translated".to_owned(), serde_json::json!(0));
+                u.details
+                    .insert("expressions_translated".to_owned(), serde_json::json!(0));
             }
         }
         if !changed {
@@ -852,6 +884,8 @@ fn policy(
     let name = names::type_name(names::basename(&class.fqn));
     let mut methods = Vec::new();
     let mut all_gaps = attrs.clone();
+    // The policy's own counts: what its abilities add to the coverage.
+    let before = coverage.clone();
     for m in &class.methods {
         if m.is_static || m.name.starts_with("__") || m.name == "before" {
             continue;
@@ -893,11 +927,12 @@ fn policy(
         let (res, counts) = body::translate_unit(&c, m, vars);
         coverage.methods_total += 1;
         coverage.expressions_total += counts.expressions;
-        coverage.expressions_translated += counts.translated;
         let mut statements = None;
         let mut asynchronous = false;
         match res {
             Ok(s) if gaps.is_empty() => {
+                // An ability that isn't translated in full denies: nothing of its body runs.
+                coverage.expressions_translated += counts.translated;
                 coverage.methods_translated += 1;
                 // laravel-rust-http-macros src/policy.rs accepts async abilities.
                 asynchronous = needs_await(&s);
@@ -922,9 +957,15 @@ fn policy(
     } else {
         Status::Partial
     };
-    let mut unit = Unit::new(Kind::Policy, format!("policy:{}", class.fqn), status)
-        .file(format!("src/policies/{module}.rs"))
-        .source(Some(format!("{file}:{}", class.line)));
+    let mut unit = crate::report::counts(
+        Unit::new(Kind::Policy, format!("policy:{}", class.fqn), status)
+            .file(format!("src/policies/{module}.rs"))
+            .source(Some(format!("{file}:{}", class.line))),
+        coverage.methods_total - before.methods_total,
+        coverage.methods_translated - before.methods_translated,
+        coverage.expressions_total - before.expressions_total,
+        coverage.expressions_translated - before.expressions_translated,
+    );
     if !all_gaps.is_empty() {
         unit = unit.reason("abilities whose body isn't translated deny");
     }

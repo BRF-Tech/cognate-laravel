@@ -187,7 +187,13 @@
         "`handle()` translated"
       ],
       "file": "src/http/middleware/locale_from_query.rs",
-      "source": "app/Http/Middleware/LocaleFromQuery.php:14"
+      "source": "app/Http/Middleware/LocaleFromQuery.php:14",
+      "details": {
+        "expressions": 47,
+        "expressions_translated": 42,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "middleware",
@@ -197,7 +203,13 @@
         "`handle()` translated"
       ],
       "file": "src/http/middleware/resolve_client.rs",
-      "source": "app/Http/Middleware/ResolveClient.php:12"
+      "source": "app/Http/Middleware/ResolveClient.php:12",
+      "details": {
+        "expressions": 31,
+        "expressions_translated": 31,
+        "methods": 1,
+        "methods_translated": 1
+      }
     },
     {
       "kind": "handler",
@@ -207,7 +219,9 @@
       "source": "app/Http/Controllers/AdmitController.php:29",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -218,7 +232,9 @@
       "source": "app/Http/Controllers/AdmitController.php:14",
       "details": {
         "expressions": 37,
-        "expressions_translated": 37
+        "expressions_translated": 37,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -288,6 +304,8 @@
       "details": {
         "expressions": 36,
         "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "admit_controller_summary"
       }
     },
@@ -300,6 +318,8 @@
       "details": {
         "expressions": 29,
         "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "desk_controller_require_scope"
       }
     },
@@ -312,6 +332,8 @@
       "details": {
         "expressions": 104,
         "expressions_translated": 104,
+        "methods": 1,
+        "methods_translated": 1,
         "rust": "permit_desk_admit"
       }
     },

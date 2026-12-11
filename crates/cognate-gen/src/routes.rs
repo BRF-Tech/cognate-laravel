@@ -2532,14 +2532,20 @@ impl Builder {
                 self.coverage.expressions_translated += counts.translated;
                 let function =
                     names::unique(names::ident(names::basename(&key)), &mut self.stub_names);
-                let mut unit = Unit::new(
-                    Kind::Middleware,
-                    format!("middleware:{key}"),
-                    Status::Generated,
-                )
-                .file(format!("src/http/middleware/{function}.rs"))
-                .source(Some(source.clone()))
-                .reason("`handle()` translated");
+                let mut unit = crate::report::counts(
+                    Unit::new(
+                        Kind::Middleware,
+                        format!("middleware:{key}"),
+                        Status::Generated,
+                    )
+                    .file(format!("src/http/middleware/{function}.rs"))
+                    .source(Some(source.clone()))
+                    .reason("`handle()` translated"),
+                    1,
+                    1,
+                    counts.expressions,
+                    counts.translated,
+                );
                 if uses.tenant {
                     unit = unit.bridged(
                         Bridge::TenantContext,
@@ -2609,6 +2615,10 @@ impl Builder {
         )
         .file(format!("src/http/middleware/{function}.rs"))
         .reason("stub: answers 501 until written");
+        // Attempted and not translated: its expressions count, none as translated.
+        if let Some((_, _, c, _)) = &attempt {
+            unit = crate::report::counts(unit, 1, 0, c.expressions, 0);
+        }
         unit.gaps.push(Gap {
             class: gap_class,
             construct: format!("middleware {}", names::basename(&key)),
@@ -3039,9 +3049,14 @@ impl Builder {
             })
         });
         let ok = matches!(&body, Body::Translated(t) if t.cut.is_none());
+        // A stub body answers 501 as a whole: none of what was translated runs.
+        let translated = match &body {
+            Body::Translated(_) => counts.translated,
+            Body::Stub(_) => 0,
+        };
         self.coverage.methods_total += 1;
         self.coverage.expressions_total += counts.expressions;
-        self.coverage.expressions_translated += counts.translated;
+        self.coverage.expressions_translated += translated;
         if ok {
             self.coverage.methods_translated += 1;
         }
@@ -3067,11 +3082,15 @@ impl Builder {
                 (Status::Partial, s.gaps.clone())
             }
         };
-        let mut unit = Unit::new(Kind::Handler, format!("handler:{php_label}"), status)
-            .file(format!("src/http/handlers/{module}.rs"))
-            .source(source.clone())
-            .detail("expressions", counts.expressions)
-            .detail("expressions_translated", counts.translated);
+        let mut unit = crate::report::counts(
+            Unit::new(Kind::Handler, format!("handler:{php_label}"), status)
+                .file(format!("src/http/handlers/{module}.rs"))
+                .source(source.clone()),
+            1,
+            usize::from(ok),
+            counts.expressions,
+            translated,
+        );
         if let Body::Stub(s) = &body {
             unit = unit.reason(format!("501 stub: {}", s.category));
         }
