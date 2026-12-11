@@ -71,7 +71,7 @@ pub async fn store(Params((number, total_text)): Params<(String, String)>) -> la
 pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     let invoice = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Invoice> {
         let invoice = laravel::model::create!(Invoice { order_id: order.id, amount: order.total, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
@@ -95,7 +95,7 @@ pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
 pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let mut order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     laravel::db::transaction(async |_cognate_tx| -> laravel::Result<()> {
         {
@@ -122,7 +122,7 @@ pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response
 pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     let exists = match order.parent_id.clone() { Some(cognate_key0) => Order::query().filter(Order::id.eq(cognate_key0)).exists().await?, None => false };
     let totals = match order.parent_id.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::id.eq(cognate_key0)).pluck(Order::total).await?), None => serde_json::json!([]) };
@@ -140,7 +140,7 @@ pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response>
 pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let mut order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     let copy = Order::find((order.clone()).id).await?;
     order.clone_from(&match Order::query().filter(Order::id.eq(order.id)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) });
@@ -155,7 +155,7 @@ pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response>
 pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let mut order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     let cognate_was_order_status = order.status.clone();
     order.status = "revised".to_owned();
@@ -181,7 +181,7 @@ pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response>
 pub async fn ship(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     return Err(laravel::abort(501));
 }

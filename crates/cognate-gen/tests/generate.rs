@@ -7761,6 +7761,13 @@ fn route_model_binding_queries_the_column_php_does() {
         "{post}"
     );
     assert!(!post.contains("Post::find("), "{post}");
+    // No row: findOrFail's `ModelNotFoundException`, the model as PHP names it and the raw value.
+    assert!(
+        post.contains(
+            "Exception::model_not_found(\"App\\\\Models\\\\Post\", crate::php::model_ids(&post_key"
+        ),
+        "{post}"
+    );
     // getRouteKeyName(): in the model, in a trait it uses, in its parent class.
     for (name, model, column) in [
         ("badge", "Badge", "code"),
@@ -7773,9 +7780,27 @@ fn route_model_binding_queries_the_column_php_does() {
             "{f}"
         );
         assert!(!f.contains(&format!("{model}::find(")), "{f}");
+        assert!(
+            f.contains(&format!(
+                "Exception::model_not_found(\"App\\\\Models\\\\{model}\", crate::php::model_ids(&{name}_key"
+            )),
+            "{f}"
+        );
     }
     // `{post}` on a model keyed by `id`: found by its key, as before.
-    assert!(handler("byId").contains("Post::find(post_key)"), "{h}");
+    let by_id = handler("byId");
+    assert!(by_id.contains("Post::find(post_key)"), "{by_id}");
+    assert!(
+        by_id.contains(
+            "Exception::model_not_found(\"App\\\\Models\\\\Post\", crate::php::model_ids(&post_key)"
+        ),
+        "{by_id}"
+    );
+    // A binding's 404 is built by the one constructor, never by its own format string.
+    assert!(
+        !h.contains("Exception::http(404, format!(\"No query results"),
+        "{h}"
+    );
     // No other handler looks a model up by its key.
     for lookup in [
         "Seal::find(",

@@ -73,7 +73,7 @@ pub async fn post_notes() -> laravel::Result<Response> {
 pub async fn get_notes_note(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
     Ok(laravel::view::Html::raw(note.title.clone()).into_response())
 }

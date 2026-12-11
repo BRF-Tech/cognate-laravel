@@ -4738,8 +4738,9 @@ fn expr(e: &E) -> String {
                     crate::names::ident(c)
                 ),
             };
+            // No row: the `ModelNotFoundException` findOrFail throws, as PHP's binding does.
             format!(
-                "match {found}.await? {{\n        Some(found) => found,\n        None => return Err(crate::errors::Exception::http(404, format!(\"No query results for model [{{}}] {{}}\", {}, {k}))),\n    }}",
+                "match {found}.await? {{\n        Some(found) => found,\n        None => return Err(crate::errors::Exception::model_not_found({}, crate::php::model_ids(&{k}))),\n    }}",
                 lit(class)
             )
         }

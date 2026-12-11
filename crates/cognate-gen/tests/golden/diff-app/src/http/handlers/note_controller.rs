@@ -46,7 +46,7 @@ pub async fn store() -> laravel::Result<Response> {
 pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -59,7 +59,7 @@ pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response>
 pub async fn show(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
     Ok(Json(serde_json::json!({ "data": ({
         let mut loaded = note.clone();
@@ -83,7 +83,7 @@ pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::R
     };
     let mut note = match Note::find(note_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -102,7 +102,7 @@ pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::R
 pub async fn attach(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -115,7 +115,7 @@ pub async fn attach(Params(note_key): Params<i64>) -> laravel::Result<Response> 
 pub async fn preview(Params(note_key): Params<i64>) -> laravel::Result<Response> {
     let note = match Note::find(note_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Note", note_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
     let response = crate::http_client::Pending::new("POST", "https://preview.test/notes".to_owned()).header("X-Note", Some(note.id.to_string()), false).data(serde_json::json!({ "title": (note.title.clone()) }))?.send().await?;
     Ok(Json(serde_json::json!({ "status": (response.status()), "body": (response.body()) })).into_response())

@@ -4757,21 +4757,23 @@ fn go_func<'a>(file: &'a str, name: &str) -> &'a str {
 fn route_model_binding_queries_the_column_php_does() {
     let out = outputs("keyed-app");
     let h = &out["handlers/keyed_controller.go"];
-    for (name, model, column) in [
-        ("KeyedControllerPost", "Post", "slug"),
-        ("KeyedControllerBadge", "Badge", "code"),
-        ("KeyedControllerRibbon", "Ribbon", "tag"),
-        ("KeyedControllerCrest", "Crest", "handle"),
+    for (name, model, column, key) in [
+        ("KeyedControllerPost", "Post", "slug", "post_key"),
+        ("KeyedControllerBadge", "Badge", "code", "badge_key"),
+        ("KeyedControllerRibbon", "Ribbon", "tag", "ribbon_key"),
+        ("KeyedControllerCrest", "Crest", "handle", "crest_key"),
     ] {
         let f = go_func(h, name);
         assert!(
             f.contains(&format!(
-                "model.Query[models.{model}]().Where(\"{column}\", \"=\""
+                "model.Query[models.{model}]().Where(\"{column}\", \"=\", {key})"
             )),
             "{f}"
         );
         assert!(
-            f.contains(&format!("php.ModelNotFound(\"App\\\\Models\\\\{model}\"")),
+            f.contains(&format!(
+                "php.ModelNotFound(\"App\\\\Models\\\\{model}\", {key})"
+            )),
             "{f}"
         );
         assert!(!f.contains("php.Bind["), "{f}");

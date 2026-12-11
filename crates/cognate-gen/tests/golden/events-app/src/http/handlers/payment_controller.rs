@@ -24,7 +24,7 @@ pub async fn pay(Params(account_key): Params<i64>, mut request: laravel::http::R
     };
     let mut account = match Account::find(account_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Account", account_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Account", crate::php::model_ids(&account_key))),
     };
     #[allow(unused_mut)]
     let (mut payment,) = match async {

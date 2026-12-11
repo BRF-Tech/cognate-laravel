@@ -43,7 +43,7 @@ pub async fn author_post() -> laravel::Result<Response> {
 pub async fn badge(Params(badge_key): Params<String>) -> laravel::Result<Response> {
     let badge = match Badge::query().filter(Badge::code.eq(badge_key.clone())).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Badge", badge_key.clone()))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Badge", crate::php::model_ids(&badge_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "label": (badge.label.clone()) })).into_response())
 }
@@ -68,7 +68,7 @@ pub async fn banner() -> laravel::Result<Response> {
 pub async fn crest(Params(crest_key): Params<String>) -> laravel::Result<Response> {
     let crest = match Crest::query().filter(Crest::handle.eq(crest_key.clone())).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Crest", crest_key.clone()))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Crest", crate::php::model_ids(&crest_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "label": (crest.label.clone()) })).into_response())
 }
@@ -85,7 +85,7 @@ pub async fn draft(Params(post_key): Params<Option<String>>) -> laravel::Result<
     };
     let post = match Post::query().filter(Post::slug.eq(post_key.clone())).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Post", post_key.clone()))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "title": (post.title.clone()) })).into_response())
 }
@@ -107,7 +107,7 @@ pub async fn note(Params(note): Params<String>) -> laravel::Result<Response> {
 pub async fn post(Params(post_key): Params<String>) -> laravel::Result<Response> {
     let post = match Post::query().filter(Post::slug.eq(post_key.clone())).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Post", post_key.clone()))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "id": (post.id), "title": (post.title.clone()) })).into_response())
 }
@@ -120,7 +120,7 @@ pub async fn post(Params(post_key): Params<String>) -> laravel::Result<Response>
 pub async fn by_id(Params(post_key): Params<i64>) -> laravel::Result<Response> {
     let post = match Post::find(post_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Post", post_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key))),
     };
     Ok(Json(serde_json::json!({ "slug": (post.slug.clone()) })).into_response())
 }
@@ -145,7 +145,7 @@ pub async fn raw() -> laravel::Result<Response> {
 pub async fn ribbon(Params(ribbon_key): Params<String>) -> laravel::Result<Response> {
     let ribbon = match Ribbon::query().filter(Ribbon::tag.eq(ribbon_key.clone())).first().await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Ribbon", ribbon_key.clone()))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Ribbon", crate::php::model_ids(&ribbon_key.clone()))),
     };
     Ok(Json(serde_json::json!({ "label": (ribbon.label.clone()) })).into_response())
 }

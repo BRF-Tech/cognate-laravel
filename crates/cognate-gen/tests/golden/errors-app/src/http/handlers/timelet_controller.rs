@@ -22,7 +22,7 @@ use crate::models::*;
 pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -35,7 +35,7 @@ pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Resu
 pub async fn hidden(Params(hidelet_key): Params<i64>) -> laravel::Result<Response> {
     let hidelet = match Hidelet::find(hidelet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Hidelet", hidelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Hidelet", crate::php::model_ids(&hidelet_key))),
     };
     Ok(Json(serde_json::json!(hidelet.clone())).into_response())
 }
@@ -178,7 +178,7 @@ pub async fn store_text(mut request: laravel::http::Request) -> laravel::Result<
 pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Timelet", timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -194,7 +194,7 @@ pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response>
 pub async fn day(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Timelet", timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -207,7 +207,7 @@ pub async fn day(Params(timelet_key): Params<i64>) -> laravel::Result<Response> 
 pub async fn label(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Timelet", timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
     Ok(Json(serde_json::json!({ "label": (timelet.label.clone()) })).into_response())
 }
@@ -223,7 +223,7 @@ pub async fn label(Params(timelet_key): Params<i64>) -> laravel::Result<Response
 pub async fn stamp(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Timelet", timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -236,7 +236,7 @@ pub async fn stamp(Params(timelet_key): Params<i64>) -> laravel::Result<Response
 pub async fn stamp_set(Params(timelet_key): Params<i64>) -> laravel::Result<Response> {
     let timelet = match Timelet::find(timelet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Timelet", timelet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
     Ok(Json(serde_json::json!({ "set": (crate::clock::at(timelet.ustamp).is_some()) })).into_response())
 }
