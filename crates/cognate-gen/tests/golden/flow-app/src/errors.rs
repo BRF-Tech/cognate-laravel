@@ -1330,19 +1330,15 @@ mod error_json_headers_tests {
 /// Blade prints before and after the converted page; `None`: PHP has the view, but it isn't
 /// converted (see the report's `error_pages` unit).
 const ERROR_VIEWS: &[(&str, Option<(&str, &str)>)] = &[
-    ("401", None),
-    ("402", None),
-    ("403", None),
-    ("404", None),
-    ("419", None),
-    ("429", None),
-    ("500", None),
-    ("503", None),
+    ("401", Some(("\n\n", "\n"))),
+    ("402", Some(("\n\n", "\n"))),
+    ("403", Some(("\n\n", "\n"))),
+    ("404", Some(("\n\n", "\n"))),
+    ("419", Some(("\n\n", "\n"))),
+    ("429", Some(("\n\n", "\n"))),
+    ("500", Some(("\n\n", "\n"))),
+    ("503", Some(("\n\n", "\n"))),
 ];
-
-/// The `errors::` views whose page depends on the app's Laravel major, which the generator
-/// has no copy of (see the report's `error_pages` unit): they answer 501.
-const REFUSED_VIEWS: &[&str] = &["401", "402", "403", "404", "419", "429", "500", "503"];
 
 // ---------------------------------------------------------------------------------------------
 // Laravel's HTML error pages
@@ -1394,16 +1390,6 @@ fn error_page(e: &Exception, response: &Response, request: &Request) -> Option<R
         .iter()
         .find(|(name, _)| *name == code)
         .or_else(|| ERROR_VIEWS.iter().find(|(name, _)| *name == class))?;
-    if REFUSED_VIEWS.contains(name) {
-        // Not translated here: the app's Laravel major decides PHP's page.
-        let mut refused =
-            Response::new(String::new()).with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);
-        refused.headers_mut().insert(
-            laravel::http::header::CONTENT_TYPE,
-            laravel::http::HeaderValue::from_static("text/html; charset=utf-8"),
-        );
-        return Some(refused);
-    }
     // `None`: PHP has the view, but it isn't converted (the report's `error_pages` unit).
     let (before, after) = (*frame)?;
     let data = serde_json::json!({

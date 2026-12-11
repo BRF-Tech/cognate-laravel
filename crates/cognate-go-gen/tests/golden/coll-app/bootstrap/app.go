@@ -13,6 +13,7 @@ import (
 	"app/database/migrations"
 	"app/models"
 	"app/php"
+	"app/resources"
 	"app/routes"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -25,7 +26,15 @@ import (
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
-	php.RefusedViews = []string{"401", "402", "403", "404", "419", "429", "500", "503"}
+	php.Views = resources.Views
+	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["402"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["403"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["404"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["419"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["429"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["500"] = php.ErrorView{Before: "\n\n", After: "\n"}
+	php.ErrorViews["503"] = php.ErrorView{Before: "\n\n", After: "\n"}
 
 	return laravel.Options{
 		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
@@ -54,6 +63,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
 	php.AppDebug = env.Bool("APP_DEBUG", false)
+	php.LaravelMajor = 13
 	// The diff harness copies a snapshot over the file between requests: no WAL file, and
 	// one connection that rereads it (Cognate lesson #35). Laravel Go's SQLite driver turns WAL
 	// on (db/sqlite/sqlite.go:67).

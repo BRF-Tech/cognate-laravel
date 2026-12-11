@@ -10138,17 +10138,11 @@
       "id": "error_pages",
       "status": "partial",
       "reasons": [
-        "Laravel's error views come from Laravel 13.45's copy for the views Laravel 12 and 13 share (no vendor/ directory to read the app's); php-facts records no Laravel version (`generator.laravel`); generate php-facts again with php/bin/cognate-facts, which records it, so the pages that extend `minimal` (401, 402, 403, 404, 419, 429, 500, 503) answer 501; the app's `resources/views/errors` overrides come first",
+        "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.45.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
         "the page's locale is the request's last `App::setLocale` (kept in the request's context: laravel-rust's error handler sees the request as it was before any middleware, laravel-rust-http-0.1.4 src/errors/boundary.rs:79-101), else `config('app.locale')`",
         "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
       ],
       "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Laravel's error view of a Laravel major the generator has no copy of",
-          "location": "templates/laravel/errors/minimal.blade.php",
-          "evidence": "Laravel 12.76's and 13.45's `minimal.blade.php` differ, so PHP's page depends on the app's Laravel major: php-facts records no Laravel version (`generator.laravel`); generate php-facts again with php/bin/cognate-facts, which records it. The page answers 501"
-        },
         {
           "class": "not_yet",
           "construct": "Symfony's error page for a status without an `errors::` view",
@@ -10158,7 +10152,16 @@
       ],
       "file": "php/errors.go",
       "details": {
-        "converted": [],
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
         "json_when": "`$request->expectsJson()` (Laravel's default)",
         "templates": "resources/errors",
         "views": {
@@ -10530,12 +10533,6 @@
       "construct": "JsonResource::collection()",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:68"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Laravel's error view of a Laravel major the generator has no copy of",
-      "count": 1,
-      "first": "templates/laravel/errors/minimal.blade.php"
     },
     {
       "class": "not_yet",

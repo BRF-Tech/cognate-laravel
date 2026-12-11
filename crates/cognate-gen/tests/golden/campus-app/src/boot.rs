@@ -24,14 +24,12 @@ fn boot_app() -> laravel::Application {
 
 #[laravel::test(app = boot_app)]
 async fn boot(app: laravel::Application) {
-    // The app refuses Laravel's 404 page (the generator has no copy of its Laravel major's:
-    // the report's `error_pages` unit), so PHP's 404 is a 501 here.
-    app.get("/cognate-boot-check").await.assert_status(501_u16);
+    app.get("/cognate-boot-check").await.assert_status(404_u16);
 }
 
 /// The `errors::` views whose page the app refuses (`REFUSED_VIEWS` in `src/errors.rs`: the
 /// generator has no copy of its Laravel major's): such a page answers 501.
-const REFUSED_PAGES: &[&str] = &["401", "402", "403", "404", "419", "429", "500", "503"];
+const REFUSED_PAGES: &[&str] = &[];
 
 /// A route per case of php/tests/fixtures/cache-control.json, answering with the status and the
 /// headers the app set there (an error page's case with the error), and two routes that answer
