@@ -63,7 +63,7 @@ v0.12's (`0f087e1`):
 |---|---|---|
 | PHP facts (`php/bin/cognate-facts`, `cognate.php-facts/1`) | Cognate `php/` | the tool, as is; its JSON is the generator's input |
 | The auditor's `audit.json` | Cognate `crates/cognate-audit` | the tool, as is |
-| Facts loading, PHP parsing (mago), schema reading, the decisions into the IR, `review.json`, `--decisions`, `--diff` coverage, the report | Cognate `crates/cognate-gen` | a path dependency of `crates/cognate-go-gen` (the workspace's `cognate-gen`); the Go target adds a second target over the same IR ([extension point E1](#e1-a-public-analysis-and-a-pluggable-target)) |
+| Facts loading, PHP parsing (mago), schema reading, the decisions into the IR, `review.json`, `--decisions`, `--diff` coverage, the report | Cognate `crates/cognate-gen` | a path dependency of `crates/cognate-go-gen` (the workspace's `cognate-gen`); the Go target adds a second target over the same IR ([extension point E1](#e1-a-public-analysis-and-a-pluggable-target)), and the report's counts are recounted for each target's own code |
 | The differential harness (`cargo cognate diff`, `cognate-diff record`/`smoke`, `cognate.diff/1`) | Cognate `crates/cognate-diff`, `php/bin/cognate-diff` | the tool, as is: a candidate is a base URL (Cognate `docs/diff.md`, "The contract a candidate meets"), so a Go app is judged exactly like a Rust one, with the same recordings |
 | The bridge's PHP package (`brf-tech/cognate-laravel`) and protocol `cognate.bridge/1` | Cognate `php/src`, `docs/bridge.md` | the same Composer package in the PHP app; the Go target adds a Go client of the same protocol |
 | The compatibility kit's PHP harness and PHP fixtures | Cognate `compat/php`, `compat/fixtures/php` | the PHP fixtures are read by the Go target's Go tests as they are; the harness checks Go's fixtures ([E2](#e2-an-includable-compatibility-harness)) |
@@ -109,6 +109,9 @@ submodules whose types the IR holds are private (`body.rs:12-51`: `carbon`, `com
   private body submodules `pub`. `Target` is already a public trait (`target/mod.rs:22-28`);
   the Go target implements it in `crates/cognate-go-gen` as `LaravelGo02`. Cognate's tests prove neutrality:
   every golden unchanged, `cargo cognate generate` on both pilots byte-identical before and after.
+  The report each target writes counts that target's code: finishing it recounts the complete
+  routes, the coverage and the diff coverage's split from the units, after the target has
+  marked what it stubs.
 - **(b) The IR as a JSON contract.** `cargo cognate generate --emit-ir ir.json` (serde derives on
   every IR type) and a generator written in Go that reads it. Language-neutral, but a second
   schema to keep stable, many derives, and the same Rust-text limitation as (a), below.
@@ -818,8 +821,10 @@ a Unix-socket PHP server (FrankenPHP isn't in the image; Unix sockets are covere
   pilot 1, v07 for pilot 2), `audit.json` and `schema.json`, no `--decisions`, and the same
   recordings (kept unmodified). Cognate's own Rust target at `0bffa9c` gives v0.12's report counts
   on these inputs exactly (routes 103 complete, methods 321/362, expressions 7742/9529 for
-  pilot 1), so both targets render the same IR. (A first Go round ran on an older facts file by
-  mistake; it was discarded, and the scripts now print the command line they generate with.)
+  pilot 1), so both targets render the same IR. Each target's report then counts the code that
+  target wrote ([The report](generate.md#the-report-cognategenerate1)), so the counts below
+  differ by target. (A first Go round ran on an older facts file by mistake; it was discarded,
+  and the scripts now print the command line they generate with.)
 - **Generation:** `cargo cognate-go generate` renders the whole IR. A unit the Go target can't express
   yet answers 501 from its first gap (as Cognate's guard prefixes do), and the report says why:
   a Cognate-level gap (the same in both targets) or a `not_yet` gap of the Go target.
@@ -863,27 +868,34 @@ Rust rebuild in about the same time.
 
 ### Translated counts
 
-From each generated `cognate/report.json`. Methods and expressions are Cognate's own counts of
-what its rules translate, the same for every target; the units and the target gaps are what each
-target renders of them.
+From each generated `cognate/report.json`, measured again at this commit on the same inputs: the
+Rust columns are Cognate's Rust target at this commit, not v0.12, and the replays below are still
+the 2026-12-05 runs. Each target's report counts the code that target wrote: a route, method or
+expression the Go app answers 501 for doesn't count as complete or translated in the Go report,
+so the Go and Rust columns differ ([The report](generate.md#the-report-cognategenerate1)). The
+units and the target gaps are what each target renders.
 
-| | Pilot 1 Go | Pilot 1 Rust v0.12 | Pilot 2 Go | Pilot 2 Rust v0.12 |
+| | Pilot 1 Go | Pilot 1 Rust | Pilot 2 Go | Pilot 2 Rust |
 |---|---|---|---|---|
-| routes (total / registered / complete, Cognate's) | 104 / 104 / 103 | same | 37 / 37 / 37 | same |
-| methods translated / total | 321 / 362 | same | 32 / 77 | same |
-| expressions translated / total | 7742 / 9529 | same | 1544 / 4947 | same |
-| route units generated / partial | 79 / 25 | 103 / 1 | 34 / 3 | 37 / 0 |
-| handler units generated / partial | 3 / 18 | 20 / 1 | 2 / 0 | 2 / 0 |
-| app functions generated / partial | 30 / 59 | 88 / 1 | 3 / 8 | 8 / 3 |
+| routes (total / registered / complete) | 104 / 104 / 91 | 104 / 104 / 103 | 37 / 37 / 37 | 37 / 37 / 37 |
+| methods translated / total | 271 / 354 | 312 / 354 | 27 / 77 | 32 / 77 |
+| expressions translated / total | 4538 / 9381 | 7154 / 9381 | 507 / 4947 | 1244 / 4947 |
+| route units generated / partial | 91 / 13 | 103 / 1 | 37 / 0 | 37 / 0 |
+| handler units generated / partial | 10 / 11 | 20 / 1 | 2 / 0 | 2 / 0 |
+| app functions generated / partial | 66 / 15 | 80 / 1 | 4 / 7 | 8 / 3 |
 | services generated / partial | 28 / 31 | 39 / 20 | 5 / 3 | 5 / 3 |
-| config units generated / partial | 0 / 13 | 3 / 10 | 0 / 11 | 2 / 9 |
-| commands and jobs generated / partial | 0 / 5 | 5 / 0 | 0 / 3 | 0 / 3 |
-| Cognate-level gaps (`not_yet`) | 45 in 15 constructs | same | 49 in 29 constructs | same |
-| Go target gaps (`not_yet`) | 132 in 28 constructs | none | 25 in 10 constructs | none |
+| config units generated / partial | 0 / 17 | 3 / 14 | 0 / 11 | 2 / 9 |
+| commands and jobs generated / partial | 0 / 5 | 4 / 1 | 0 / 3 | 0 / 3 |
+| Cognate-level gaps (`not_yet`) | 59 in 18 constructs | same | 51 in 30 constructs | same |
+| Go target gaps (`not_yet`) | 69 in 20 constructs | none | 21 in 8 constructs | none |
 
-Pilot 2's three partial routes are its storage and health handlers; its target gaps are config
-sections (11), console commands (3), a `Cache::remember()` callback, console and app-level
-expressions (`AppE::OptChain`), a `where()` with `eq_raw`, and those two handlers.
+Pilot 1's Go app answers 501 for 13 routes, through 11 stubbed handlers (`routes.stub_categories`):
+8 call an app function the Go target doesn't render, and one each has a validated input it didn't
+render, an upsert whose model has observers and a statement it doesn't render yet. The Rust app
+answers 501 for one of those routes. Pilot 2's target gaps are config sections (11), console
+commands (3), two console expressions, a `Cache::remember()` callback, a call of an app function
+the target doesn't render, a services method, an exception value (`AppE::Exc`) and a PHP runtime
+operation (`AppE::Php`).
 
 ### Replays
 

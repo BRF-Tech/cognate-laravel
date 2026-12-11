@@ -1494,7 +1494,7 @@ that request's future, so two requests never see each other's time).
 ## Diff coverage: what the differential test judged
 
 A route the generator calls complete (`routes.complete`: registered, every middleware mapped,
-the body translated in full) is still a candidate. It is accepted only when a recorded request
+the body translated in full, in the code the target wrote) is still a candidate. It is accepted only when a recorded request
 ran it and the differential test passed it. Generate once, run `cargo cognate diff` with the crate
 as the candidate, then generate again with the diff's report:
 
@@ -1523,7 +1523,8 @@ A route's class follows from its requests:
 
 Every route unit gets `details.diff` (its class, `by`, and its requests by what they measured).
 The report's `diff_coverage` sums them for complete routes (`complete`) and for the others
-(`not_complete`, each with `setup_gap` among the classes), counts the requests (`requests`, with
+(`not_complete`, each with `setup_gap` among the classes; the split follows each route unit's
+status in the finished report, so it matches `routes.complete` on every target), counts the requests (`requests`, with
 `smoke`, `setup_gap` and `unmatched`: requests no route of the report answers), and lists the diff's `--only` globs when the run was filtered: routes
 outside them weren't replayed. The terminal summary prints the same counts. A complete route
 counts as accepted only as `verified` by `tests`; one verified by smoke requests only, or with no
@@ -3522,12 +3523,30 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
   translate or read the locale.
 - `routes.complete` counts routes registered with every middleware mapped and the body
   translated in full: the routes the differential test can judge. Run `cargo cognate diff` with
-  the generated app as the candidate and `--only` on those routes.
-- `coverage.expressions_translated` counts the PHP expressions inside statements that were
-  translated in full; `methods_translated` counts whole bodies (handlers, middleware, jobs,
-  commands, policy abilities and service methods). `methods_forwarded` counts the untranslated
-  methods of classes (or the methods) only forwarded routes reach ([Classes only PHP runs](#classes-only-php-runs)):
-  they run in PHP, and are neither translated nor a gap of the Rust app.
+  the generated app as the candidate and `--only` on those routes. It is the number of route
+  units whose status is `generated`, recounted when the report is finished, so a target that
+  answers 501 for a route the analysis translated (its status `partial`) doesn't count it.
+- The coverage counts translated code the generated app runs. `coverage.expressions_translated`
+  counts the PHP expressions inside statements that were translated in full, in bodies the
+  generated app runs; `methods_translated` counts whole bodies translated in full (handlers,
+  middleware, the app's functions, jobs, commands, policy abilities, service methods and
+  constructors). A unit the generated app answers 501 for as a whole (a stub body: a handler or
+  function that isn't written, a route answered 501 before its handler, `details.body` `stub`)
+  counts no translated method and no translated expression; so do a job's or a command's
+  `handle()` that isn't written (it fails), a policy ability that isn't translated in full (it
+  denies) and a service method a target writes as a stub. The four totals are the sums of the
+  units' own counts, recounted when the report is finished, so each target's report counts its
+  own code. Every unit that counts carries them in `details`: `methods`, `methods_translated`,
+  `expressions`, `expressions_translated`. A handler, middleware or function unit counts 1 method
+  (`methods_translated` 0 or 1); a job or command unit its `handle()`; a policy unit its
+  abilities; a service unit its methods and its constructor. `methods_forwarded` counts the
+  untranslated methods of classes (or the methods) only forwarded routes reach
+  ([Classes only PHP runs](#classes-only-php-runs)): they run in PHP, and are neither translated
+  nor a gap of the Rust app.
+- `routes.stub_categories` counts the stubs each target writes (a handler, or a route answered 501
+  before its handler runs), by category: the analysis's (`guard prefix`, `route order`, a
+  package, a construct not translated yet) and the target's own (a kind of handler it doesn't
+  render yet).
 - The report has no timestamp of its own, so the same inputs give the same bytes.
 
 - **Expressions are counted once.** A statement of a body is credited once even when two rules
