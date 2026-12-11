@@ -9,16 +9,16 @@
     },
     "types": {
         "summary": {
-            "functions": 31,
-            "params": 18,
+            "functions": 40,
+            "params": 26,
             "params_mixed": 6,
-            "returns": 29,
+            "returns": 38,
             "returns_mixed": 6,
             "properties": 16,
             "properties_mixed": 3,
-            "methods": 30,
+            "methods": 39,
             "free_functions": 1,
-            "files": 14,
+            "files": 16,
             "models": 9,
             "model_properties": 10,
             "model_properties_mixed": 0,
@@ -33,6 +33,16 @@
                 "returns": 0,
                 "returns_mixed": 0,
                 "properties": 1,
+                "properties_mixed": 0
+            },
+            {
+                "path": "app/Http/Controllers/BindingController.php",
+                "functions": 7,
+                "params": 8,
+                "params_mixed": 0,
+                "returns": 7,
+                "returns_mixed": 0,
+                "properties": 0,
                 "properties_mixed": 0
             },
             {
@@ -76,6 +86,16 @@
                 "properties_mixed": 0
             },
             {
+                "path": "app/Models/Lantern.php",
+                "functions": 1,
+                "params": 0,
+                "params_mixed": 0,
+                "returns": 1,
+                "returns_mixed": 0,
+                "properties": 0,
+                "properties_mixed": 0
+            },
+            {
                 "path": "app/Models/Post.php",
                 "functions": 8,
                 "params": 3,
@@ -87,10 +107,10 @@
             },
             {
                 "path": "app/Models/Rune.php",
-                "functions": 0,
+                "functions": 1,
                 "params": 0,
                 "params_mixed": 0,
-                "returns": 0,
+                "returns": 1,
                 "returns_mixed": 0,
                 "properties": 1,
                 "properties_mixed": 0
@@ -217,6 +237,235 @@
                 "mixed": false,
                 "mixed_kind": null,
                 "native_type": "int"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "bySlug",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 18,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "draft",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 23,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post|null",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post|null",
+                        "optional": true,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "lantern",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 28,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "lantern",
+                        "type": "App\\Models\\Lantern",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Lantern",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "rune",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 33,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "rune",
+                        "type": "App\\Models\\Rune",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Rune",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "authorPost",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 38,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "user",
+                        "type": "App\\Models\\User",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\User",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    },
+                    {
+                        "name": "post",
+                        "type": "App\\Models\\Post",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Post",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "totem",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 43,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "totem",
+                        "type": "App\\Models\\Totem",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "App\\Models\\Totem",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
+            },
+            {
+                "kind": "method",
+                "class": "App\\Http\\Controllers\\BindingController",
+                "name": "sigil",
+                "file": "app/Http/Controllers/BindingController.php",
+                "line": 48,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [
+                    {
+                        "name": "sigil",
+                        "type": "string",
+                        "native": true,
+                        "phpdoc": false,
+                        "mixed": false,
+                        "mixed_kind": null,
+                        "native_type": "string",
+                        "optional": false,
+                        "variadic": false,
+                        "by_ref": false
+                    }
+                ],
+                "return": "array",
+                "return_native": true,
+                "return_phpdoc": false,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "array"
             },
             {
                 "kind": "method",
@@ -451,6 +700,24 @@
             },
             {
                 "kind": "method",
+                "class": "App\\Models\\Lantern",
+                "name": "getRouteKeyName",
+                "file": "app/Models/Lantern.php",
+                "line": 14,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": false,
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
+                "kind": "method",
                 "class": "App\\Models\\Concerns\\HasSlug",
                 "name": "slug",
                 "file": "app/Models/Post.php",
@@ -674,11 +941,30 @@
                 "return_native_type": "bool"
             },
             {
+                "kind": "method",
+                "class": "App\\Models\\Concerns\\RoutesByHandle",
+                "name": "getRouteKeyName",
+                "file": "app/Models/Rune.php",
+                "line": 10,
+                "visibility": "public",
+                "static": false,
+                "abstract": false,
+                "in_trait": true,
+                "context_class": "App\\Models\\Rune",
+                "params": [],
+                "return": "string",
+                "return_native": true,
+                "return_phpdoc": true,
+                "return_mixed": false,
+                "return_mixed_kind": null,
+                "return_native_type": "string"
+            },
+            {
                 "kind": "property",
                 "class": "App\\Models\\Rune",
                 "name": "connection",
                 "file": "app/Models/Rune.php",
-                "line": 13,
+                "line": 16,
                 "visibility": "protected",
                 "static": false,
                 "readonly": false,
@@ -1347,10 +1633,10 @@
                 "known": true,
                 "mixed": false,
                 "mixed_kind": null,
-                "accesses": 5,
+                "accesses": 9,
                 "first": {
-                    "file": "app/Http/Controllers/PostController.php",
-                    "line": 16
+                    "file": "app/Http/Controllers/BindingController.php",
+                    "line": 20
                 }
             },
             {
@@ -1422,7 +1708,7 @@
             {
                 "class": "App\\Models\\Lantern",
                 "file": "app/Models/Lantern.php",
-                "line": 11,
+                "line": 12,
                 "abstract": false
             },
             {
@@ -1434,7 +1720,7 @@
             {
                 "class": "App\\Models\\Rune",
                 "file": "app/Models/Rune.php",
-                "line": 11,
+                "line": 12,
                 "abstract": false
             },
             {
@@ -1474,7 +1760,7 @@
                 "middleware": [
                     "web"
                 ],
-                "path": "routes/web.php:6",
+                "path": "routes/web.php:9",
                 "wheres": {},
                 "order": 1,
                 "excluded_middleware": [],
@@ -1487,7 +1773,9 @@
                     "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
                     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
-                ]
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -1507,6 +1795,324 @@
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/drafts/{post?}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@draft",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 7,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/lanterns/{lantern}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@lantern",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 8,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "lantern",
+                        "variable": "lantern",
+                        "class": "App\\Models\\Lantern",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "code",
+                        "route_key_by": "App\\Models\\Lantern",
+                        "route_key_at": "app/Models/Lantern.php:14",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/posts/{post:slug}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@bySlug",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 6,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/runes/{rune}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@rune",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 9,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "rune",
+                        "variable": "rune",
+                        "class": "App\\Models\\Rune",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "handle",
+                        "route_key_by": "App\\Models\\Rune",
+                        "route_key_at": "app/Models/Concerns/RoutesByHandle.php:10",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/scoped/{user}/posts/{post}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@authorPost",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 11,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "user",
+                        "variable": "user",
+                        "class": "App\\Models\\User",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    },
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": true,
+                        "trashed": false
+                    }
+                ]
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/sigils/{sigil}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@sigil",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 13,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [
+                    "sigil"
+                ],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/totems/{totem}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@totem",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 12,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [
+                    "totem"
+                ],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "bound/users/{user}/posts/{post:slug}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\BindingController@authorPost",
+                "middleware": [
+                    "web"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 10,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "user",
+                        "variable": "user",
+                        "class": "App\\Models\\User",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    },
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "route",
+                        "eloquent": true,
+                        "field": "slug",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": true,
+                        "trashed": false
+                    }
                 ]
             },
             {
@@ -1542,7 +2148,9 @@
                     "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
                     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
-                ]
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -1566,7 +2174,9 @@
                     "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
                     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
-                ]
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -1592,7 +2202,9 @@
                     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
                     "Illuminate\\Auth\\Middleware\\Authenticate",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
-                ]
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -1616,6 +2228,21 @@
                     "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
                     "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "post",
+                        "variable": "post",
+                        "class": "App\\Models\\Post",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
                 ]
             },
             {
@@ -1629,11 +2256,13 @@
                 "wheres": {
                     "path": ".*"
                 },
-                "order": 6,
+                "order": 14,
                 "excluded_middleware": [],
                 "scheme": null,
                 "defaults": [],
-                "middleware_expanded": []
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -1646,11 +2275,13 @@
                 "wheres": {
                     "path": ".*"
                 },
-                "order": 7,
+                "order": 15,
                 "excluded_middleware": [],
                 "scheme": null,
                 "defaults": [],
-                "middleware_expanded": []
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
             }
         ],
         "models": [
@@ -2484,7 +3115,7 @@
             "app_errors_by_identifier": {},
             "internal_errors": 0,
             "general_errors": 0,
-            "symbols": 47,
+            "symbols": 56,
             "exit": 0
         },
         "migrate": {
@@ -2502,8 +3133,8 @@
         },
         "route:list": {
             "status": "ok",
-            "routes": 8,
-            "router": 8,
+            "routes": 16,
+            "router": 16,
             "providers": 1,
             "events": 1
         },

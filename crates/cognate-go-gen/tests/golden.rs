@@ -32,6 +32,7 @@ const FIXTURES: &[&str] = &[
     "kiln-app",
     "granary-app",
     "routes-app",
+    "keyed-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -42,6 +43,7 @@ const PHP_APPS: &[&str] = &[
     "herbarium-app",
     "kiln-app",
     "granary-app",
+    "keyed-app",
 ];
 
 /// The checkout Cognate's fixtures are read from: this repository (two levels above this crate),
@@ -4735,4 +4737,82 @@ fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guar
         bad.push("diff-app has a route without a session guard".to_owned());
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The text of `func <name>(` up to the next function.
+fn go_func<'a>(file: &'a str, name: &str) -> &'a str {
+    let at = file
+        .find(&format!("func {name}("))
+        .unwrap_or_else(|| panic!("no func {name}"));
+    let rest = &file[at..];
+    let end = rest[1..].find("\nfunc ").map_or(rest.len(), |e| e + 1);
+    &rest[..end]
+}
+
+/// keyed-app: a route model binding queries the column PHP's binding queries (the route's
+/// `{post:slug}`, a literal `getRouteKeyName()` in the model, a trait or a parent class) and
+/// answers PHP's 404 when no row has it, never a lookup by `id` where PHP's isn't; the bindings
+/// the generator can't follow are gaps (the Rust target's test names them).
+#[test]
+fn route_model_binding_queries_the_column_php_does() {
+    let out = outputs("keyed-app");
+    let h = &out["handlers/keyed_controller.go"];
+    for (name, model, column, key) in [
+        ("KeyedControllerPost", "Post", "slug", "post_key"),
+        ("KeyedControllerBadge", "Badge", "code", "badge_key"),
+        ("KeyedControllerRibbon", "Ribbon", "tag", "ribbon_key"),
+        ("KeyedControllerCrest", "Crest", "handle", "crest_key"),
+    ] {
+        let f = go_func(h, name);
+        assert!(
+            f.contains(&format!(
+                "model.Query[models.{model}]().Where(\"{column}\", \"=\", {key})"
+            )),
+            "{f}"
+        );
+        assert!(
+            f.contains(&format!(
+                "php.ModelNotFound(\"App\\\\Models\\\\{model}\", {key})"
+            )),
+            "{f}"
+        );
+        assert!(!f.contains("php.Bind["), "{f}");
+    }
+    // `{post}` on a model keyed by `id`: found by its key, as before.
+    assert!(
+        go_func(h, "KeyedControllerById").contains("php.Bind[models.Post]"),
+        "{h}"
+    );
+    assert_eq!(h.matches("php.Bind[").count(), 1, "{h}");
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let gaps = |method: &str| -> Vec<String> {
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|u| {
+                u["id"] == format!("handler:App\\Http\\Controllers\\KeyedController@{method}")
+            })
+            .flat_map(|u| u["gaps"].as_array().cloned().unwrap_or_default())
+            .filter_map(|g| g["construct"].as_str().map(str::to_owned))
+            .collect()
+    };
+    for (method, construct) in [
+        (
+            "banner",
+            "getRouteKeyName() that doesn't return a literal column",
+        ),
+        ("seal", "route model binding a model resolves itself"),
+        ("stamp", "route parameter a router binder resolves"),
+        ("token", "route parameter a router binder resolves"),
+        ("authorPost", "scoped route model binding"),
+        ("archived", "route model binding with soft-deleted models"),
+        (
+            "raw",
+            "route model binding on a route without `SubstituteBindings`",
+        ),
+    ] {
+        let found = gaps(method);
+        assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
+    }
 }

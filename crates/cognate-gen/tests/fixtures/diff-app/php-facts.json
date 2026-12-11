@@ -720,7 +720,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": "routes/web.php:6"
+                "path": "routes/web.php:6",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -731,7 +741,12 @@
                 "middleware": [
                     "api"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -743,7 +758,13 @@
                     "api",
                     "auth"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -754,7 +775,25 @@
                 "middleware": [
                     "api"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -766,7 +805,26 @@
                     "api",
                     "auth"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -778,7 +836,26 @@
                     "api",
                     "auth"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -790,7 +867,26 @@
                     "api",
                     "auth"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -801,7 +897,12 @@
                 "middleware": [
                     "api"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -812,7 +913,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": "routes/web.php:19"
+                "path": "routes/web.php:19",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -823,7 +934,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -834,7 +955,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -845,7 +976,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -856,7 +997,25 @@
                 "middleware": [
                     "api"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -868,7 +1027,18 @@
                     "web",
                     "auth"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -880,7 +1050,18 @@
                     "web",
                     "auth"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Auth\\Middleware\\Authenticate",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -891,7 +1072,30 @@
                 "middleware": [
                     "web"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -902,7 +1106,30 @@
                 "middleware": [
                     "web"
                 ],
-                "path": "routes/web.php:26"
+                "path": "routes/web.php:26",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "note",
+                        "variable": "note",
+                        "class": "App\\Models\\Note",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -913,7 +1140,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -924,7 +1161,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": null
+                "path": null,
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -933,7 +1180,10 @@
                 "name": "storage.local",
                 "action": "Closure",
                 "middleware": [],
-                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111"
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -942,7 +1192,10 @@
                 "name": "storage.local.upload",
                 "action": "Closure",
                 "middleware": [],
-                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119"
+                "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+                "middleware_expanded": [],
+                "explicit_bindings": [],
+                "bindings": []
             }
         ],
         "models": [

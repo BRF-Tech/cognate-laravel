@@ -29,7 +29,7 @@ pub async fn store(Params(name): Params<String>) -> laravel::Result<Response> {
 pub async fn password(Params((user_key, password)): Params<(i64, String)>) -> laravel::Result<Response> {
     let mut user = match User::find(user_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\User", user_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\User", crate::php::model_ids(&user_key))),
     };
     {
         let cognate_v0 = crate::php::hashed_cast(&password.clone()).await?;

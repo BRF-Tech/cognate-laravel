@@ -28,7 +28,25 @@
                 "middleware": [
                     "api"
                 ],
-                "path": "app/Http/Controllers/OrderController.php:40"
+                "path": "app/Http/Controllers/OrderController.php:40",
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "order",
+                        "variable": "order",
+                        "class": "App\\Models\\Order",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -39,7 +57,25 @@
                 "middleware": [
                     "api"
                 ],
-                "path": "app/Http/Controllers/OrderController.php:15"
+                "path": "app/Http/Controllers/OrderController.php:15",
+                "middleware_expanded": [
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "order",
+                        "variable": "order",
+                        "class": "App\\Models\\Order",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -51,7 +87,31 @@
                     "web",
                     "App\\Http\\Middleware\\EnsureRole:auditor,lenient"
                 ],
-                "path": "app/Http/Controllers/OrderController.php:10"
+                "path": "app/Http/Controllers/OrderController.php:10",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+                    "App\\Http\\Middleware\\EnsureRole:auditor,lenient"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "order",
+                        "variable": "order",
+                        "class": "App\\Models\\Order",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -64,7 +124,32 @@
                     "App\\Http\\Middleware\\EnsureRole:manager",
                     "App\\Http\\Middleware\\StampReport"
                 ],
-                "path": "app/Http/Controllers/OrderController.php:10"
+                "path": "app/Http/Controllers/OrderController.php:10",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+                    "App\\Http\\Middleware\\EnsureRole:manager",
+                    "App\\Http\\Middleware\\StampReport"
+                ],
+                "explicit_bindings": [],
+                "bindings": [
+                    {
+                        "parameter": "order",
+                        "variable": "order",
+                        "class": "App\\Models\\Order",
+                        "field_from": "model",
+                        "eloquent": true,
+                        "field": "id",
+                        "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+                        "resolver_by": {},
+                        "scoped": false,
+                        "trashed": false
+                    }
+                ]
             },
             {
                 "domain": null,
@@ -75,7 +160,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": "app/Http/Controllers/OrderController.php:22"
+                "path": "app/Http/Controllers/OrderController.php:22",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -86,7 +181,17 @@
                 "middleware": [
                     "web"
                 ],
-                "path": "app/Http/Controllers/OrderController.php:31"
+                "path": "app/Http/Controllers/OrderController.php:31",
+                "middleware_expanded": [
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+                ],
+                "explicit_bindings": [],
+                "bindings": []
             }
         ],
         "models": [

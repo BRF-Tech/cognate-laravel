@@ -19,7 +19,15 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   once the HTTP kernel is built, so the script builds it (its constructor only: no request, no
   middleware); a route whose list still names an unresolved group or alias gets no
   `middleware_expanded`, and when the kernel can't be built no route gets it and the facts carry
-  a warning. Facts from before these fields load as before (the connector's table compiler then
+  a warning. Each route also carries its handler's route model bindings (`bindings`: per
+  parameter the router binds implicitly, the model class, the column the binding queries and
+  where that comes from, the route's `{post:slug}` or the model's `getRouteKeyName()` with its
+  file and line; the model's own `resolveRouteBinding()` or sibling overrides; whether the
+  binding is scoped to its parent; whether it includes soft-deleted models) and the parameters a
+  `Route::bind()` or `Route::model()` binder resolves (`explicit_bindings`). The router's `uri()`
+  drops a bound field (`{post:slug}` is `{post}`) while newer `route:list` prints it, so a route
+  is matched to the router's by the URI `route:list` prints, then by the bare one. Facts from
+  before these fields load as before (the connector's table compiler then
   treats a route that names a group or an alias as possibly throttled,
   [connector.md](connector.md); the generator answers 501 on a request that leaves an optional
   route parameter out, [generate.md](generate.md)); the app's own service providers the

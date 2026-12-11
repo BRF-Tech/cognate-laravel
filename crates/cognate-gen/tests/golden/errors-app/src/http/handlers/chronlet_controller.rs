@@ -140,7 +140,7 @@ pub async fn upsert_wstamp() -> laravel::Result<Response> {
 pub async fn save_created_at(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     let cognate_was_chronlet_created_at = chronlet.created_at.clone();
     chronlet.created_at = Some(crate::clock::db_time(crate::clock::now()));
@@ -163,7 +163,7 @@ pub async fn save_created_at(Params(chronlet_key): Params<i64>) -> laravel::Resu
 pub async fn save_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -176,7 +176,7 @@ pub async fn save_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn save_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     let cognate_was_chronlet_jstamp = chronlet.jstamp.clone();
     chronlet.jstamp = Some(crate::clock::db_time(crate::clock::now()));
@@ -196,7 +196,7 @@ pub async fn save_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn save_jstamp_text(Params(chronlet_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     let cognate_was_chronlet_jstamp = chronlet.jstamp.clone();
     chronlet.jstamp = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
@@ -216,7 +216,7 @@ pub async fn save_jstamp_text(Params(chronlet_key): Params<i64>, mut request: la
 pub async fn save_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     let cognate_was_chronlet_kstamp = chronlet.kstamp.clone();
     chronlet.kstamp = crate::clock::db_time(crate::clock::now());
@@ -239,7 +239,7 @@ pub async fn save_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn save_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -255,7 +255,7 @@ pub async fn save_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn save_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -271,7 +271,7 @@ pub async fn save_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Res
 pub async fn save_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -287,7 +287,7 @@ pub async fn save_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Re
 pub async fn save_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -303,7 +303,7 @@ pub async fn save_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn save_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -319,7 +319,7 @@ pub async fn save_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn save_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -332,7 +332,7 @@ pub async fn save_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn update_created_at(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
@@ -358,7 +358,7 @@ pub async fn update_created_at(Params(chronlet_key): Params<i64>) -> laravel::Re
 pub async fn update_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -371,7 +371,7 @@ pub async fn update_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 pub async fn update_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
@@ -393,7 +393,7 @@ pub async fn update_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 pub async fn update_jstamp_null(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
         let cognate_v0 = crate::php::none().map(crate::clock::db_time);
@@ -415,7 +415,7 @@ pub async fn update_jstamp_null(Params(chronlet_key): Params<i64>) -> laravel::R
 pub async fn update_jstamp_text(Params(chronlet_key): Params<i64>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
         let cognate_v0 = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
@@ -437,7 +437,7 @@ pub async fn update_jstamp_text(Params(chronlet_key): Params<i64>, mut request: 
 pub async fn update_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
         let cognate_v0 = crate::clock::db_time(crate::clock::now());
@@ -459,7 +459,7 @@ pub async fn update_kstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 pub async fn update_label_jstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     {
         let cognate_v0 = "a label".to_owned();
@@ -486,7 +486,7 @@ pub async fn update_label_jstamp(Params(chronlet_key): Params<i64>) -> laravel::
 pub async fn update_label_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -502,7 +502,7 @@ pub async fn update_label_qrate(Params(chronlet_key): Params<i64>) -> laravel::R
 pub async fn update_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -519,7 +519,7 @@ pub async fn update_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 pub async fn update_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -535,7 +535,7 @@ pub async fn update_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<R
 pub async fn update_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -552,7 +552,7 @@ pub async fn update_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<
 pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -569,7 +569,7 @@ pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -586,7 +586,7 @@ pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }

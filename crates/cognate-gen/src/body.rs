@@ -683,11 +683,15 @@ pub enum E {
         key: Box<E>,
     },
     /// Route model binding: the model, or the 404 PHP's binding gives
-    /// (`No query results for model [App\Models\Note] 7`).
+    /// (`No query results for model [App\Models\Note] 7`). `column` is the database column PHP's
+    /// binding queries when it isn't the primary key (a route's `{post:slug}`, the model's
+    /// getRouteKeyName()): the query compares it with the route's text, `WHERE column = ?`, as
+    /// PHP's does. `None` finds by the primary key.
     Bind {
         model: String,
         class: String,
         key: Box<E>,
+        column: Option<String>,
     },
     /// `Model::all()`.
     All {
@@ -1361,15 +1365,89 @@ pub(crate) fn stmt_addresses(body: &[Stmt]) -> std::collections::HashSet<usize> 
     out
 }
 
+/// Why a route model binding isn't translated: (construct, evidence).
+pub type BindGap = (String, String);
+
+/// What php-facts say about how PHP binds a route's handler parameters (routes.rs
+/// `route_binds`).
+#[derive(Debug, Clone)]
+pub struct RouteBinds {
+    /// The route parameters a router binder resolves (`Route::bind`, `Route::model`); `None`
+    /// with php-facts from before the field.
+    pub explicit: Option<Vec<String>>,
+    /// Handler variable -> the database column PHP's implicit binding queries, or why its binding
+    /// isn't translated (construct, evidence). `Err`: why none of the route's is (php-facts
+    /// without its bindings, a route that doesn't run `SubstituteBindings`).
+    pub implicit: Result<BTreeMap<String, Result<String, BindGap>>, BindGap>,
+}
+
+impl Default for RouteBinds {
+    fn default() -> Self {
+        RouteBinds {
+            explicit: None,
+            implicit: Err((
+                "route model binding php-facts don't describe".to_owned(),
+                "the route's php-facts carry no `bindings`: run php-facts again".to_owned(),
+            )),
+        }
+    }
+}
+
+/// The column PHP's route model binding of `$name` (`hint`, the model `model`) queries: `None`
+/// for the `id` key, the column otherwise (a text column the model maps); `Err` (construct,
+/// evidence) when it isn't translated.
+fn bind_key(
+    ctx: &Ctx<'_>,
+    binds: &RouteBinds,
+    model: &str,
+    hint: &str,
+    name: &str,
+) -> Result<Option<String>, (String, String)> {
+    let column = match &binds.implicit {
+        Err(why) => return Err(why.clone()),
+        Ok(by_var) => match by_var.get(name) {
+            None => {
+                return Err((
+                    "route model binding php-facts don't describe".to_owned(),
+                    format!("`{hint} ${name}` has no entry in the route's `bindings`"),
+                ));
+            }
+            Some(Err(why)) => return Err(why.clone()),
+            Some(Ok(column)) => column,
+        },
+    };
+    if column == "id" {
+        return Ok(None);
+    }
+    let field = names::ident(column);
+    match ctx
+        .fields
+        .get(model)
+        .and_then(|f| f.iter().find(|(n, _, _)| *n == field))
+    {
+        Some((_, ft, _)) if field_ty(ft) == Some(Ty::Str) => Ok(Some(column.clone())),
+        Some(_) => Err((
+            "route model binding on a column that isn't text".to_owned(),
+            format!("`{hint} ${name}` binds by `{column}`"),
+        )),
+        None => Err((
+            "route model binding on a column the model doesn't map".to_owned(),
+            format!("`{hint} ${name}` binds by `{column}`"),
+        )),
+    }
+}
+
 /// Translates a handler: `uri_params` are the route's parameters in URI order (an optional one
 /// ends in `?`); `defaults` are the route's `defaults()` (`PhpRoute::defaults`); `input` is the
-/// generated input struct for the body's first `validate()` (module, name), if any.
+/// generated input struct for the body's first `validate()` (module, name), if any; `binds` is
+/// how PHP binds the route's parameters.
 pub fn translate(
     ctx: &Ctx<'_>,
     f: &php::FunctionLike,
     uri_params: &[String],
     defaults: Option<&[(String, serde_json::Value)]>,
     input: Option<(&str, &str, &ir::Input)>,
+    binds: &RouteBinds,
 ) -> (Body, Counts) {
     let mut t = T::new(ctx, BTreeMap::new());
     t.created_reads = tx::created_reads(&f.body);
@@ -1383,6 +1461,8 @@ pub fn translate(
     // Parameters.
     let mut params = Vec::new();
     let mut route_vars = Vec::new();
+    // Handler variable -> the column its route model binding queries, where it isn't the key.
+    let mut bind_columns: BTreeMap<String, String> = BTreeMap::new();
     let mut taken_params = vec![false; uri_params.len()];
     for p in &f.params {
         let hint = p.hint.as_deref().unwrap_or("");
@@ -1438,29 +1518,60 @@ pub fn translate(
             continue;
         };
         taken_params[pos] = true;
+        // A router binder (`Route::bind`, `Route::model`) runs before implicit binding and hands
+        // the handler whatever it returns, whatever the parameter's type.
+        let route_param = uri_params[pos].trim_end_matches('?');
+        if binds
+            .explicit
+            .as_ref()
+            .is_some_and(|e| e.iter().any(|n| n == route_param))
+        {
+            t.gap(
+                f.line,
+                GapClass::NotYet,
+                "route parameter a router binder resolves",
+                format!(
+                    "`{{{route_param}}}` has a `Route::bind()` or `Route::model()` binder: `${}` gets what it returns",
+                    p.name
+                ),
+            );
+            route_vars.push((pos, p.name.clone(), Ty::Str, None, p));
+            continue;
+        }
         let (ty, model) = match hint {
             "int" => (Ty::Int, None),
             "string" | "" => (Ty::Str, None),
             h => match ctx.structs.get(h) {
-                Some(s) => {
-                    let key = ctx
-                        .fields
-                        .get(s)
-                        .and_then(|f| f.iter().find(|(n, _, _)| n == "id"))
-                        .and_then(|(_, ft, _)| field_ty(ft));
-                    match key {
-                        Some(k @ (Ty::Int | Ty::Str)) => (k, Some(s.clone())),
-                        _ => {
-                            t.gap(
-                                f.line,
-                                GapClass::NotYet,
-                                "route model binding on a model without an `id` key",
-                                format!("`{h} ${}`", p.name),
-                            );
-                            (Ty::Str, None)
+                Some(s) => match bind_key(ctx, binds, s, h, &p.name) {
+                    Err((construct, evidence)) => {
+                        t.gap(f.line, GapClass::NotYet, &construct, evidence);
+                        (Ty::Str, None)
+                    }
+                    // A column other than the key: the route's text, compared as PHP's query does.
+                    Ok(Some(column)) => {
+                        bind_columns.insert(p.name.clone(), column);
+                        (Ty::Str, Some(s.clone()))
+                    }
+                    Ok(None) => {
+                        let key = ctx
+                            .fields
+                            .get(s)
+                            .and_then(|f| f.iter().find(|(n, _, _)| n == "id"))
+                            .and_then(|(_, ft, _)| field_ty(ft));
+                        match key {
+                            Some(k @ (Ty::Int | Ty::Str)) => (k, Some(s.clone())),
+                            _ => {
+                                t.gap(
+                                    f.line,
+                                    GapClass::NotYet,
+                                    "route model binding on a model without an `id` key",
+                                    format!("`{h} ${}`", p.name),
+                                );
+                                (Ty::Str, None)
+                            }
                         }
                     }
-                }
+                },
                 None => {
                     t.gap(
                         f.line,
@@ -1608,6 +1719,7 @@ pub fn translate(
                         .map(|(c, _)| c.clone())
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
+                    column: bind_columns.get(name).cloned(),
                 },
                 mutable: false,
             });
@@ -6750,7 +6862,7 @@ function f($n, $q) {
         let file = php::parse(b"<?php\nRoute::get('/', fn () => ['app' => 'diff-fixture']);\n");
         let f = file.closures()[0];
         let (s, n) = (BTreeMap::new(), BTreeMap::new());
-        let (body, counts) = translate(&ctx(&s, &n), f, &[], None, None);
+        let (body, counts) = translate(&ctx(&s, &n), f, &[], None, None, &RouteBinds::default());
         let Body::Translated(t) = body else {
             panic!("{body:?}")
         };
@@ -6977,7 +7089,15 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
         let uri = |u: &[&str]| u.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
         let run = |c: &Ctx<'_>, src: &str, u: &[String]| {
             let file = php::parse(format!("<?php\nRoute::get('x', {src});\n").as_bytes());
-            translate(c, file.closures()[0], u, Some(none), None).0
+            translate(
+                c,
+                file.closures()[0],
+                u,
+                Some(none),
+                None,
+                &RouteBinds::default(),
+            )
+            .0
         };
         let gap = |b: &Body| match b {
             Body::Stub(stub) => stub.gaps.iter().any(|g| {
@@ -7022,7 +7142,7 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
             php::parse(b"<?php\nRoute::get('/', function () { return view('welcome'); });\n");
         let f = file.closures()[0];
         let (s, n) = (BTreeMap::new(), BTreeMap::new());
-        let (body, _) = translate(&ctx(&s, &n), f, &[], None, None);
+        let (body, _) = translate(&ctx(&s, &n), f, &[], None, None, &RouteBinds::default());
         let Body::Stub(stub) = body else { panic!() };
         assert_eq!(stub.gaps[0].construct, "Blade view");
     }
@@ -7054,6 +7174,7 @@ function f(string $kind = 'all', int $page = 1, ?string $shelf = null, $any = 'x
                 &["n".to_owned()],
                 Some(none),
                 Some(("tally_inputs", "TallyInput", &input)),
+                &RouteBinds::default(),
             );
             let Body::Translated(t) = body else {
                 panic!("{body:?}")

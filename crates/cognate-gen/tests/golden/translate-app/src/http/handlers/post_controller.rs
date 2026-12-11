@@ -53,7 +53,7 @@ pub async fn stats() -> laravel::Result<Response> {
 pub async fn show(Params(post_key): Params<i64>) -> laravel::Result<Response> {
     let post = match Post::find(post_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Post", post_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Post", crate::php::model_ids(&post_key))),
     };
     Ok(Json(serde_json::json!({ "data": (post.clone()), "title": (post.title.clone().to_ascii_uppercase()) })).into_response())
 }

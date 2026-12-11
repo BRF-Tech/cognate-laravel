@@ -22,7 +22,7 @@ use crate::models::*;
 pub async fn format_read(Params(formatset_key): Params<i64>) -> laravel::Result<Response> {
     let formatset = match Formatset::find(formatset_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Formatset", formatset_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Formatset", crate::php::model_ids(&formatset_key))),
     };
     return Err(laravel::abort(501));
 }

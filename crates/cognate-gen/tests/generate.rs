@@ -174,6 +174,7 @@ const FIXTURES: &[&str] = &[
     "observatory-app",
     "granary-app",
     "routes-app",
+    "keyed-app",
 ];
 
 fn root() -> PathBuf {
@@ -226,6 +227,10 @@ fn options(fixture: &str) -> Options {
             "granary-fixture-rust",
         ),
         "routes-app" => (fixtures.join("app"), "routes-fixture-rust"),
+        "keyed-app" => (
+            root().join("../../php/tests/fixtures/keyed-app"),
+            "keyed-fixture-rust",
+        ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -7733,4 +7738,122 @@ fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guar
         bad.push("diff-app has a route without a session guard".to_owned());
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// keyed-app: a route model binding queries the column PHP's binding queries (the route's
+/// `{post:slug}`, a literal `getRouteKeyName()` in the model, a trait or a parent class), never
+/// the `id` where PHP's doesn't; the bindings the generator can't follow (a child scoped to its
+/// parent, `withTrashed()`, the model's own `resolveRouteBinding()`, a `getRouteKeyName()` that
+/// isn't a literal, a `Route::bind()` or `Route::model()` binder, a route without
+/// `SubstituteBindings`) are gaps.
+#[test]
+fn route_model_binding_queries_the_column_php_does() {
+    let out = outputs("keyed-app");
+    let h = &out["src/http/handlers/keyed_controller.rs"];
+    let handler = |method: &str| {
+        handler_fn(&out, "KeyedController", method).unwrap_or_else(|| panic!("no handler {method}"))
+    };
+    // `{post:slug}`: the path's text, compared with the column.
+    let post = handler("post");
+    assert!(post.contains("Params<String>"), "{post}");
+    assert!(
+        post.contains("Post::query().filter(Post::slug.eq(post_key"),
+        "{post}"
+    );
+    assert!(!post.contains("Post::find("), "{post}");
+    // No row: findOrFail's `ModelNotFoundException`, the model as PHP names it and the raw value.
+    assert!(
+        post.contains(
+            "Exception::model_not_found(\"App\\\\Models\\\\Post\", crate::php::model_ids(&post_key"
+        ),
+        "{post}"
+    );
+    // getRouteKeyName(): in the model, in a trait it uses, in its parent class.
+    for (name, model, column) in [
+        ("badge", "Badge", "code"),
+        ("ribbon", "Ribbon", "tag"),
+        ("crest", "Crest", "handle"),
+    ] {
+        let f = handler(name);
+        assert!(
+            f.contains(&format!("{model}::query().filter({model}::{column}.eq(")),
+            "{f}"
+        );
+        assert!(!f.contains(&format!("{model}::find(")), "{f}");
+        assert!(
+            f.contains(&format!(
+                "Exception::model_not_found(\"App\\\\Models\\\\{model}\", crate::php::model_ids(&{name}_key"
+            )),
+            "{f}"
+        );
+    }
+    // `{post}` on a model keyed by `id`: found by its key, as before.
+    let by_id = handler("byId");
+    assert!(by_id.contains("Post::find(post_key)"), "{by_id}");
+    assert!(
+        by_id.contains(
+            "Exception::model_not_found(\"App\\\\Models\\\\Post\", crate::php::model_ids(&post_key)"
+        ),
+        "{by_id}"
+    );
+    // A binding's 404 is built by the one constructor, never by its own format string.
+    assert!(
+        !h.contains("Exception::http(404, format!(\"No query results"),
+        "{h}"
+    );
+    // No other handler looks a model up by its key.
+    for lookup in [
+        "Seal::find(",
+        "Banner::find(",
+        "Stamp::find(",
+        "Author::find(",
+    ] {
+        assert!(!h.contains(lookup), "{lookup} in {h}");
+    }
+    assert_eq!(h.matches("Post::find(").count(), 1, "{h}");
+    let generated = cognate_gen::generate(&options("keyed-app")).unwrap();
+    let gaps = |method: &str| -> Vec<String> {
+        generated
+            .report
+            .units
+            .iter()
+            .filter(|u| u.id == format!("handler:App\\Http\\Controllers\\KeyedController@{method}"))
+            .flat_map(|u| u.gaps.iter().map(|g| g.construct.clone()))
+            .collect()
+    };
+    for (method, construct) in [
+        (
+            "banner",
+            "getRouteKeyName() that doesn't return a literal column",
+        ),
+        ("seal", "route model binding a model resolves itself"),
+        ("stamp", "route parameter a router binder resolves"),
+        ("token", "route parameter a router binder resolves"),
+        ("authorPost", "scoped route model binding"),
+        ("archived", "route model binding with soft-deleted models"),
+        (
+            "raw",
+            "route model binding on a route without `SubstituteBindings`",
+        ),
+    ] {
+        let found = gaps(method);
+        assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
+    }
+    // The child bound by its slug under its author and the one under `scopeBindings()`: both
+    // routes of `authorPost` are scoped, so neither unit is generated.
+    let author_posts: Vec<_> = generated
+        .report
+        .units
+        .iter()
+        .filter(|u| u.id == "handler:App\\Http\\Controllers\\KeyedController@authorPost")
+        .collect();
+    assert!(!author_posts.is_empty());
+    for u in author_posts {
+        assert!(
+            u.gaps
+                .iter()
+                .any(|g| g.construct == "scoped route model binding"),
+            "{u:#?}"
+        );
+    }
 }

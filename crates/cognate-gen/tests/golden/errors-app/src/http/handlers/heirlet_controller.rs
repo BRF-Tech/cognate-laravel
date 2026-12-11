@@ -289,7 +289,7 @@ pub async fn query_note(Params(id_text): Params<String>) -> laravel::Result<Resp
 pub async fn save_note(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
     let heirlet = match Heirlet::find(heirlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Heirlet", heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -305,7 +305,7 @@ pub async fn save_note(Params(heirlet_key): Params<i64>) -> laravel::Result<Resp
 pub async fn save_note_same(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
     let heirlet = match Heirlet::find(heirlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Heirlet", heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -318,7 +318,7 @@ pub async fn save_note_same(Params(heirlet_key): Params<i64>) -> laravel::Result
 pub async fn save_pin(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut heirlet = match Heirlet::find(heirlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Heirlet", heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
     let cognate_was_heirlet_hpin = heirlet.hpin.clone();
     heirlet.hpin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
@@ -339,7 +339,7 @@ pub async fn save_pin(Params(heirlet_key): Params<i64>) -> laravel::Result<Respo
 pub async fn save_pin_same(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut heirlet = match Heirlet::find(heirlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Heirlet", heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
     let cognate_was_heirlet_hpin = heirlet.hpin.clone();
     heirlet.hpin = match crate::php::hash_text_opt(heirlet.hpin.clone()) { Some(cognate_text) => Some(crate::php::hashed_cast(&cognate_text).await?), None => None };
@@ -360,7 +360,7 @@ pub async fn save_pin_same(Params(heirlet_key): Params<i64>) -> laravel::Result<
 pub async fn save_pin_same_plain(Params(heirlet_key): Params<i64>) -> laravel::Result<Response> {
     let mut heirlet = match Heirlet::find(heirlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Heirlet", heirlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Heirlet", crate::php::model_ids(&heirlet_key))),
     };
     let cognate_was_heirlet_hpin = heirlet.hpin.clone();
     heirlet.hpin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);

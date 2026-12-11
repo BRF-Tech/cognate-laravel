@@ -23,7 +23,7 @@ use crate::models::*;
 pub async fn show(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -39,7 +39,7 @@ pub async fn show(Params(chronlet_key): Params<i64>) -> laravel::Result<Response
 pub async fn wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Response> {
     let chronlet = match Chronlet::find(chronlet_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Chronlet", chronlet_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
     return Err(laravel::abort(501));
 }

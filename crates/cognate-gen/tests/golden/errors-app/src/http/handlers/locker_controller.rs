@@ -22,7 +22,7 @@ use crate::models::*;
 pub async fn show_card(Params(card_key): Params<i64>) -> laravel::Result<Response> {
     let card = match Card::find(card_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Card", card_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Card", crate::php::model_ids(&card_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -659,7 +659,7 @@ pub async fn query_update_vault(Params(id_text): Params<String>) -> laravel::Res
 pub async fn show(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -675,7 +675,7 @@ pub async fn show(Params(locker_key): Params<i64>) -> laravel::Result<Response> 
 pub async fn show_array(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -691,7 +691,7 @@ pub async fn show_array(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn read_bag(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -707,7 +707,7 @@ pub async fn read_bag(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 pub async fn read_items(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -723,7 +723,7 @@ pub async fn read_items(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn read_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -736,7 +736,7 @@ pub async fn read_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn read_label(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     Ok(Json(serde_json::json!({ "v": (locker.label.clone()) })).into_response())
 }
@@ -749,7 +749,7 @@ pub async fn read_label(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn read_pin(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     Ok(Json(serde_json::json!({ "v": (crate::php::hash_text_opt(locker.pin.clone())) })).into_response())
 }
@@ -762,7 +762,7 @@ pub async fn read_pin(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 pub async fn read_secret(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     Ok(Json(serde_json::json!({ "v": (crate::php::decrypt_opt(locker.secret.clone())?) })).into_response())
 }
@@ -778,7 +778,7 @@ pub async fn read_secret(Params(locker_key): Params<i64>) -> laravel::Result<Res
 pub async fn read_shape(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -794,7 +794,7 @@ pub async fn read_shape(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn read_tags(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -810,7 +810,7 @@ pub async fn read_tags(Params(locker_key): Params<i64>) -> laravel::Result<Respo
 pub async fn read_vault(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -826,7 +826,7 @@ pub async fn read_vault(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn save_bag(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -842,7 +842,7 @@ pub async fn save_bag(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 pub async fn save_items(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -858,7 +858,7 @@ pub async fn save_items(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn save_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -871,7 +871,7 @@ pub async fn save_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn save_label(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let mut locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     let cognate_was_locker_label = locker.label.clone();
     locker.label = "a label".to_owned();
@@ -891,7 +891,7 @@ pub async fn save_label(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn save_pin(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let mut locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     let cognate_was_locker_pin = locker.pin.clone();
     locker.pin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
@@ -914,7 +914,7 @@ pub async fn save_pin(Params(locker_key): Params<i64>) -> laravel::Result<Respon
 pub async fn save_secret(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -930,7 +930,7 @@ pub async fn save_secret(Params(locker_key): Params<i64>) -> laravel::Result<Res
 pub async fn save_shape(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -946,7 +946,7 @@ pub async fn save_shape(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn save_tags(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -962,7 +962,7 @@ pub async fn save_tags(Params(locker_key): Params<i64>) -> laravel::Result<Respo
 pub async fn save_vault(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -978,7 +978,7 @@ pub async fn save_vault(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn update_bag(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -994,7 +994,7 @@ pub async fn update_bag(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn update_items(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -1010,7 +1010,7 @@ pub async fn update_items(Params(locker_key): Params<i64>) -> laravel::Result<Re
 pub async fn update_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -1023,7 +1023,7 @@ pub async fn update_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Re
 pub async fn update_label(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let mut locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     {
         let cognate_v0 = "a label".to_owned();
@@ -1045,7 +1045,7 @@ pub async fn update_label(Params(locker_key): Params<i64>) -> laravel::Result<Re
 pub async fn update_pin(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let mut locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     {
         let cognate_v0 = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
@@ -1070,7 +1070,7 @@ pub async fn update_pin(Params(locker_key): Params<i64>) -> laravel::Result<Resp
 pub async fn update_secret(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -1086,7 +1086,7 @@ pub async fn update_secret(Params(locker_key): Params<i64>) -> laravel::Result<R
 pub async fn update_shape(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -1102,7 +1102,7 @@ pub async fn update_shape(Params(locker_key): Params<i64>) -> laravel::Result<Re
 pub async fn update_tags(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -1118,7 +1118,7 @@ pub async fn update_tags(Params(locker_key): Params<i64>) -> laravel::Result<Res
 pub async fn update_vault(Params(locker_key): Params<i64>) -> laravel::Result<Response> {
     let locker = match Locker::find(locker_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Locker", locker_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
     return Err(laravel::abort(501));
 }

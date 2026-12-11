@@ -219,6 +219,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             model: _,
             class: _,
             key,
+            column: _,
         } => each_call(key, f),
         E::All { model: _ } => {}
         E::Query {

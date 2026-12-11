@@ -22,7 +22,7 @@ use crate::models::*;
 pub async fn conceal(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     return Err(laravel::abort(501));
 }
@@ -35,7 +35,7 @@ pub async fn conceal(Params(order_key): Params<i64>) -> laravel::Result<Response
 pub async fn label(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     crate::bridge::call("acme_attachments", "attachLabel", serde_json::json!({ "order": { "type": ("order".to_owned()), "id": (order.id) }, "arg0": ("urgent".to_owned()), "arg1": (3_i64) })).await?;
     Ok(Json(serde_json::json!({ "labelled": (order.reference.clone()) })).into_response())
@@ -49,7 +49,7 @@ pub async fn label(Params(order_key): Params<i64>) -> laravel::Result<Response> 
 pub async fn show(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     let order = match Order::find(order_key).await? {
         Some(found) => found,
-        None => return Err(crate::errors::Exception::http(404, format!("No query results for model [{}] {}", "App\\Models\\Order", order_key))),
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     Ok(Json(serde_json::json!({ "reference": (order.reference.clone()) })).into_response())
 }

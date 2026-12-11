@@ -1768,7 +1768,15 @@ The translator covers:
 - string concatenation and interpolation, comparisons and arithmetic on matching scalar types,
   `(string)`/`(int)` casts of scalars, `Str::uuid()`;
 - route parameters (`string $id`, `int $id`) and route model binding (`Note $note` →
-  `find_or_fail` on the parameter, which answers 404 like PHP's binding). An `int` parameter
+  `find_or_fail` on the parameter, which answers 404 like PHP's binding), on the column PHP's
+  binding queries as php-facts' `bindings` record it: the key, a route's field
+  (`{post:slug}`) or the model's `getRouteKeyName()` when it returns a literal column, which must
+  be a text column the model maps (the path's text is compared with it). A binding php-facts
+  don't describe (no `bindings`, or no `middleware_expanded` to show `SubstituteBindings` runs),
+  a route without `SubstituteBindings`, a child binding scoped to its parent, `withTrashed()`, a
+  model that overrides `resolveRouteBinding()` or its siblings, a `getRouteKeyName()` that
+  returns anything but a literal, and a parameter a `Route::bind()` or `Route::model()` binder
+  resolves are gaps, never a lookup by `id`. An `int` parameter
   gets the path's text as PHP coerces it at the handler's call (Laravel's dispatcher has no
   `strict_types`, so a `declare(strict_types=1)` in the controller changes nothing): the whole
   text a number, blanks around it allowed (`007`, `+7`, `%207` are 7), a float or an integer
