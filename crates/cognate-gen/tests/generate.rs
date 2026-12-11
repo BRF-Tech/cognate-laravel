@@ -31,8 +31,10 @@
 //!   per `getArrayable*()` helper (`SashController`, `TabardController`, `GorgetController`,
 //!   `PennonController`), and a listed model that embeds one through a loaded relation
 //!   (`RackController`); models whose visibility data can't be read (`WimpleController`,
-//!   `SnoodController`); and a listed model with a confirmed cast per family the generator doesn't
-//!   model exactly on its column's type (`FerruleController`).
+//!   `SnoodController`); a listed model with a confirmed cast per family the generator doesn't
+//!   model exactly on its column's type (`FerruleController`); and float columns without a cast
+//!   and `mb_strtolower()`, which PHP changed between minor versions (`FathomletController`,
+//!   generated once per PHP range of tests/fixtures/php-range-paths.json).
 //! - `services-app`: service classes (an interface, value objects, an enum, MT19937 and HMAC
 //!   streams, a signed ticket, a weighted ladder, a tile tray); `tests/services.rs` runs the
 //!   translation against PHP.
@@ -1560,29 +1562,28 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // generated, its own columns are), Bracer's and Vambrace's JSONs (Laravel 13's
     // mass-assignment attributes), Couter's 2 reads of `label` (its left-out timestamps make only
     // its writes 501), Scabbard's 2 writes with literal keys and Bevor's view that doesn't read
-    // its left-out `rating`, and the read and the write of a column model:show didn't report
-    // whose type the migrated database gives and whose cast the model's own literal `casts()`
-    // gives (`ReefController`). `plumb` counts PlumbController's routes as they are generated.
-    let safe = generated
-        .report
-        .units
-        .iter()
-        .filter(|u| {
-            u.id.starts_with("handler:App\\Http\\Controllers\\SafeController@")
-                && u.status == cognate_gen::report::Status::Generated
-        })
-        .count();
-    let plumb = generated
-        .report
-        .units
-        .iter()
-        .filter(|u| {
-            u.id.starts_with("handler:App\\Http\\Controllers\\PlumbController@")
-                && u.status == cognate_gen::report::Status::Generated
-        })
-        .count();
+    // its left-out `rating`, the read and the write of a column model:show didn't report whose
+    // type the migrated database gives and whose cast the model's own literal `casts()` gives
+    // (`ReefController`), and each route of `FathomletController` translated in full (the app's
+    // PHP range decides which: `php_version_keyed_sites_follow_the_apps_declared_php_range`).
+    // `plumb` and `fathom` count PlumbController's and FathomletController's routes as they are
+    // generated.
+    let generated_of = |controller: &str| {
+        let prefix = format!("handler:App\\Http\\Controllers\\{controller}@");
+        generated
+            .report
+            .units
+            .iter()
+            .filter(|u| {
+                u.id.starts_with(&prefix) && u.status == cognate_gen::report::Status::Generated
+            })
+            .count()
+    };
+    let safe = generated_of("SafeController");
+    let plumb = generated_of("PlumbController");
+    let fathom = generated_of("FathomletController");
     assert_eq!(
-        generated.report.routes.complete,
+        generated.report.routes.complete - fathom,
         4 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 2 + 1 + 2
     );
 }
@@ -1782,7 +1783,7 @@ fn the_v0_11_collection_and_view_rules() {
         genres.contains("crate::php::strict_text(cognate_item)?"),
         "{genres}"
     );
-    assert!(genres.contains(".to_lowercase()"), "{genres}");
+    assert!(genres.contains("crate::php::mb_strtolower("), "{genres}");
     assert!(genres.contains("match cognate_view.as_str()"), "{genres}");
     assert!(
         genres.contains("\"catalog::cover\" | \"catalog::spine\""),
@@ -8070,4 +8071,309 @@ fn no_generated_route_reaches_a_policy_ability() {
         bad.extend(policy_reach::check_code(fixture, &files, &names));
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+type RangeRow = (String, String, String, Vec<String>, Vec<String>);
+
+/// The rows of behaviour PHP changed between minor versions, on tenant-app's
+/// `FathomletController`: (the app's PHP range, method, what the target does, words, absent
+/// words). The rows are tests/fixtures/php-range-paths.json, which cognate-go-gen's golden.rs
+/// reads too.
+fn php_range_paths() -> Vec<RangeRow> {
+    serde_json::from_str(include_str!("fixtures/php-range-paths.json")).unwrap()
+}
+
+/// The marker of a row whose facts were taken with a given PHP: `<range>; facts taken with PHP
+/// <version>`.
+const FACTS_PHP: &str = "; facts taken with PHP ";
+
+/// tenant-app generated from a copy whose composer.json declares `require.php` = `range` (`""`:
+/// the fixture as committed, which declares none; with [`FACTS_PHP`], the copy's facts'
+/// `generator.php` is that version), with the copy's path taken out of every file.
+fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
+    let (range, facts_php) = match range.split_once(FACTS_PHP) {
+        Some((range, php)) => (range, Some(php)),
+        None => (range, None),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&root().join("tests/fixtures/tenant-app/app"), &app);
+    if !range.is_empty() {
+        let path = app.join("composer.json");
+        let mut composer: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        composer["require"] = serde_json::json!({ "php": range });
+        std::fs::write(&path, serde_json::to_string_pretty(&composer).unwrap()).unwrap();
+    }
+    let mut opts = options("tenant-app");
+    if let Some(php) = facts_php {
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+        facts["generator"]["php"] = serde_json::json!(php);
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, serde_json::to_string_pretty(&facts).unwrap()).unwrap();
+        opts.php_facts = path;
+    }
+    opts.app_dir = app;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let here = dir.path().to_string_lossy().into_owned();
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.replace(&here, "<copy>")))
+        .collect();
+    out.insert(
+        "cognate/report.json".to_owned(),
+        (serde_json::to_string_pretty(&generated.report).unwrap() + "\n").replace(&here, "<copy>"),
+    );
+    out
+}
+
+/// Behaviour PHP changed between minor versions keys on the app's declared PHP range (the root
+/// composer.json's `require.php`), never on the PHP the facts were taken with: a PostgreSQL
+/// `double precision` or `real` column without a cast, which PHP's PDO fetches as text on 8.3 and
+/// as a float from 8.4, and `mb_strtolower()`, which lowercases a word-final capital sigma to
+/// final sigma from 8.3. Such a use is generated only when every released PHP minor the range
+/// admits behaves the same there and the target does what they do; otherwise it answers 501
+/// naming the difference and the range, as it does when the range is missing or can't be read.
+/// Rows (tests/fixtures/php-range-paths.json): `exact`, translated in full; `501`, a 501 whose
+/// gaps name every word and none of the absent words (a `$hidden` column stays out of the JSON as
+/// in PHP, a column cast to `float` is a float on every version). Facts taken with a PHP minor
+/// newer than every one the generator lists (rows `<range>; facts taken with PHP <version>`) make
+/// every such use a 501, as no range does, and the report warns, naming both versions. Writes,
+/// filters, null tests and `mb_strtoupper()` never depend on the range, and nothing else moves:
+/// every other unit, and every file but the controller's and the report, is the same under every
+/// range.
+#[test]
+fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
+    let rows = php_range_paths();
+    assert!(rows.len() > 100, "{} rows", rows.len());
+    let keyed: std::collections::BTreeSet<&str> = rows
+        .iter()
+        .filter(|r| r.2 != "exact")
+        .map(|r| r.1.as_str())
+        .collect();
+    let file = "src/http/handlers/fathomlet_controller.rs";
+    let mut bad: Vec<String> = Vec::new();
+    let mut outs: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for (range, method, want, words, absent) in &rows {
+        let out = outs
+            .entry(range.clone())
+            .or_insert_with(|| tenant_with_php_range(range));
+        let src = &out[file];
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let id = format!("handler:App\\Http\\Controllers\\FathomletController@{method}");
+        let u = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let from = format!("pub async fn {}(", cognate_gen::names::snake(method));
+        let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        let status = u["status"].as_str().unwrap_or("");
+        let stub = body.contains("abort!(501)") || body.contains("abort(501)");
+        let gaps: Vec<&serde_json::Value> = u["gaps"].as_array().into_iter().flatten().collect();
+        let text = gaps
+            .iter()
+            .map(|g| {
+                format!(
+                    "{} | {}",
+                    g["construct"].as_str().unwrap_or(""),
+                    g["evidence"].as_str().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let missing: Vec<&String> = words
+            .iter()
+            .filter(|w| !text.contains(w.as_str()))
+            .collect();
+        let named: Vec<&String> = absent
+            .iter()
+            .filter(|w| text.contains(w.as_str()))
+            .collect();
+        let row = format!("`{range}` FathomletController@{method}");
+        match want.as_str() {
+            "exact" if status != "generated" || stub || !gaps.is_empty() => {
+                bad.push(format!("{row}: {status}, want translated: {text}"))
+            }
+            "501" if status != "partial" || !stub || !missing.is_empty() || !named.is_empty() => {
+                bad.push(format!(
+                    "{row}: {status}, want a 501 naming {missing:?} and not {named:?}: {text}"
+                ))
+            }
+            _ => {}
+        }
+    }
+    // Nothing else moves.
+    let base = &outs[""];
+    let base_report: serde_json::Value =
+        serde_json::from_str(&base["cognate/report.json"]).unwrap();
+    let others = |report: &serde_json::Value| -> BTreeMap<String, String> {
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|u| {
+                let text = u.to_string();
+                !keyed
+                    .iter()
+                    .any(|m| text.contains(&format!("FathomletController@{m}\"")))
+            })
+            .map(|u| (u["id"].as_str().unwrap_or("").to_owned(), u.to_string()))
+            .collect()
+    };
+    let base_units = others(&base_report);
+    for (range, out) in &outs {
+        let paths: Vec<&String> = out.keys().chain(base.keys()).collect();
+        for path in paths {
+            if path == file || path == "cognate/report.json" {
+                continue;
+            }
+            if out.get(path) != base.get(path) {
+                bad.push(format!(
+                    "`{range}`: {path} differs from the fixture as committed"
+                ));
+            }
+        }
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let units = others(&report);
+        for (id, unit) in &units {
+            if base_units.get(id) != Some(unit) {
+                bad.push(format!(
+                    "`{range}`: unit {id} differs from the fixture as committed"
+                ));
+            }
+        }
+        if units.len() != base_units.len() {
+            bad.push(format!(
+                "`{range}`: {} other units, {} as committed",
+                units.len(),
+                base_units.len()
+            ));
+        }
+        let warned = newer_php_warnings(&report);
+        match range.split_once(FACTS_PHP) {
+            Some((_, php)) if !warned.iter().any(|w| names_both_versions(w, php)) => {
+                bad.push(format!(
+                    "`{range}`: no warning naming PHP {php} and the newest listed minor: {warned:?}"
+                ))
+            }
+            None if !warned.is_empty() => bad.push(format!("`{range}`: warned {warned:?}")),
+            _ => {}
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} problems over {} rows:\n{}",
+        bad.len(),
+        rows.len(),
+        bad.join("\n")
+    );
+}
+
+/// php/tests/fixtures/mb-case.json as the runtimes' `mb_strtolower()` tests carry it: its
+/// generated texts' seed and count, the FNV-1a 64 of every text (its rows, then its generated
+/// rows, each followed by a zero byte), and the FNV-1a 64 of PHP's answer to each, as 16
+/// hexadecimal digits.
+fn mb_case_digests(path: PathBuf) -> (String, String, String, Vec<String>) {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fnv = |bytes: &[u8], mut h: u64| {
+        for b in bytes {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        h
+    };
+    let offset = 0xcbf2_9ce4_8422_2325;
+    let generated = t["generated"]["rows"].as_array().unwrap();
+    let rows: Vec<&serde_json::Value> = t["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(generated)
+        .collect();
+    let mut texts = offset;
+    let mut lower = Vec::new();
+    for row in &rows {
+        texts = fnv(row[0].as_str().unwrap().as_bytes(), texts);
+        texts = fnv(&[0], texts);
+        lower.push(format!(
+            "{:016x}",
+            fnv(row[1].as_str().unwrap().as_bytes(), offset)
+        ));
+    }
+    (
+        t["generated"]["seed"].to_string(),
+        {
+            let count = t["generated"]["count"].as_u64().unwrap();
+            assert_eq!(count as usize, generated.len(), "mb-case.json's count");
+            count.to_string()
+        },
+        format!("{texts:016x}"),
+        lower,
+    )
+}
+
+/// The Rust runtime's `mb_strtolower()` test (templates/laravel-rust-0.1/php.rs, `mb_case_tests`)
+/// rebuilds php/tests/fixtures/mb-case.json's texts (php/tests/fixtures/mb-case-texts.php, which
+/// PHP lowered) and checks the Rust target's answer to each against PHP's by its FNV-1a 64: its
+/// seed, count and digests are the ones computed from mb-case.json itself.
+#[test]
+fn the_rust_runtimes_mb_case_digests_are_phps() {
+    let template = include_str!("../templates/laravel-rust-0.1/php.rs");
+    let (seed, count, texts, lower) =
+        mb_case_digests(root().join("../../php/tests/fixtures/mb-case.json"));
+    let block = &template[template
+        .find("mod mb_case_tests {")
+        .expect("php.rs's mb_case_tests")..];
+    let value = |start: &str| -> String {
+        let at = block.find(start).unwrap_or_else(|| panic!("no `{start}`")) + start.len();
+        let rest = &block[at..];
+        rest[..rest.find(';').unwrap()].trim_matches('"').to_owned()
+    };
+    let fix = "copy php/tests/fixtures/mb-case.json's digests into php.rs's mb_case_tests";
+    assert_eq!(value("const MB_CASE_SEED: u32 = "), seed, "{fix}");
+    assert_eq!(value("const MB_CASE_COUNT: usize = "), count, "{fix}");
+    assert_eq!(value("const MB_CASE_TEXTS_DIGEST: &str = "), texts, "{fix}");
+    let start = "const MB_CASE_LOWER_DIGESTS: &[&str] = &[";
+    let list = &block[block.find(start).expect(start) + start.len()..];
+    let got: Vec<&str> = list[..list.find("];").unwrap()]
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .collect();
+    assert_eq!(got, lower, "{fix}");
+}
+
+/// The report's warnings about facts taken with a PHP minor the generator doesn't list.
+fn newer_php_warnings(report: &serde_json::Value) -> Vec<String> {
+    report["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| w.as_str())
+        .filter(|w| w.contains("newer than every PHP minor the generator lists"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether `warning` names the facts' PHP `php` and, in parentheses, the newest listed minor
+/// (`... PHP 8.7.0, newer than every PHP minor the generator lists (8.6, last checked ...`).
+fn names_both_versions(warning: &str, php: &str) -> bool {
+    let head = format!("PHP {php}, newer than every PHP minor the generator lists (");
+    let Some((_, rest)) = warning.split_once(&head) else {
+        return false;
+    };
+    let Some((newest, _)) = rest.split_once(", last checked ") else {
+        return false;
+    };
+    newest.split_once('.').is_some_and(|(a, b)| {
+        [a, b]
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+    })
 }

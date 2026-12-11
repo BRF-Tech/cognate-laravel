@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -3221,5 +3222,257 @@ func TestTheParseCheckAnswers501ForEveryBodyLaravelGoRefuses(t *testing.T) {
 	reworded := fmt.Errorf("the body is too big: %w", &web.Error{Status: http.StatusRequestEntityTooLarge, Message: "The POST data is too large."})
 	if overByteLimit(reworded) || !overByteLimit(fmt.Errorf("the request body is larger than its 8 B limit (Limits.Body or Limits.Uploads): %w", &web.Error{Status: http.StatusRequestEntityTooLarge})) {
 		t.Errorf("the byte-limit match isn't exact")
+	}
+}
+
+// mbCaseSeed and mbCaseCount are php/tests/fixtures/mb-case.json's generated texts: the seed of
+// php/tests/fixtures/mb-case-texts.php's xorshift32 and how many texts it makes.
+const (
+	mbCaseSeed  = 2463534242
+	mbCaseCount = 300
+)
+
+// mbCaseTextsDigest is the FNV-1a 64 of every text of mb-case.json (its rows, then its generated
+// rows), each followed by a zero byte: mbCaseTexts rebuilds exactly those texts.
+const mbCaseTextsDigest = "4c2d9c8ba5b7cd56"
+
+// mbCaseLowerDigests holds the FNV-1a 64 of PHP's answer to each text, in the same order.
+// cognate-go-gen's golden tests keep them mb-case.json's.
+var mbCaseLowerDigests = []string{
+	"1ebcceaeabfb2afe", "0acf8507b7236347", "0c8245e77cfd65ae", "9c381b7f405e04b7",
+	"0c7cb345e211ba7e", "66e9325d46c8b299", "75e3755de0f61c67", "867ed83d9a949d0e",
+	"60502a3ec1b6fd62", "bf8f72664085e216", "d85b90f59514b54e", "436052181662135e",
+	"895512a9997d0a8d", "9d7a1ecf4a4c6dfc", "a694b57f46b7cc8f", "9759fc86e74c95df",
+	"4f5c020a71cdade1", "a971475ac45a9147", "9b77ea929c256bc8", "b3c0fa3d0d84731c",
+	"950affa1bc633d08", "e71fa2190541574b", "cbf29ce484222325", "66df25f3df0ad5a2",
+	"1aa81ec237145c05", "85eaf96d1c804b71", "11901675d5ab08af", "ef2787014550d3bf",
+	"69c43989d65722b4", "d9680aa6e39c0452", "ce97788b69b1bba8", "3b35a7f002f15bc8",
+	"8bb0927c4d53bbcb", "244a82dec7bae999", "c0ee78f80ea8b65d", "a1cd2d91a2486472",
+	"6402d7163acb8b61", "8c42bf209e5ff32a", "fb7921d697fa1f8a", "81650d6baded88be",
+	"2c84fec41539abd1", "fdc77f814b65caee", "017dbc1ded37e68b", "c833c699c252cc93",
+	"0dd6fb1d20b6ef88", "9ab31142ea4cf9b5", "4467427633f90b1c", "7fee70387dd7f1a4",
+	"7762fa0e3fbd5517", "5edeef27c2f83596", "c7c6aab319c6dd39", "91b131a2aff296bd",
+	"4118f71268aae2b2", "10300e1ca3e5138d", "612ac3dc81b1ef3e", "7c03793efa98a9f6",
+	"1163c4271b28b2be", "3b4d7cf00305a498", "dce0b5aa0e3d270f", "44107eabce91d456",
+	"441423abce95228c", "b4133abe291eff0b", "4f058f326257c39d", "a1d68a91a24fa3fe",
+	"2aabac13c9adabe1", "ddc8e5658ecce6b1", "ddc540658ec9987b", "82452379b22319fe",
+	"dd80b8e726aa0efe", "8155426bade1229a", "6baf01898257fe01", "d78550451a4cb59c",
+	"d788f5451a5003d2", "b186e77d9a5d1b69", "40f7fe8718a7966e", "5aaeda6b0eda9881",
+	"70e2ce9182fdb0ee", "e63b5b3b336f2fb1", "cfce311c12805408", "d287bd5755d6ed9d",
+	"114b34c0989ab0b2", "9f5e7e80f3cf3533", "fe8043adcef80400", "bd4784440dc7720d",
+	"e53a17f691d1c0d3", "dd255178f2d61d9b", "65edb4eee668e20f", "f617bd311e1a4051",
+	"a2c03ffbc980e6e5", "6fed861c657ea8a0", "733d34bdfb5afd7f", "e8a986f6130232ca",
+	"65982434a726342d", "cc84d42c04106682", "21fdecbf31dfae46", "c1ed213b65735656",
+	"265d32bceab7d046", "29aa39529c844721", "f25b0e01090a885e", "7cd6161d4cec833e",
+	"8e579e65e51e91e1", "e50a14ae85d22cb0", "31b5efe9a9c42568", "b7802f7f0a769034",
+	"50a5d302b7383e45", "77827424f564ea71", "34ba79ab8a4e5e20", "5e401999db739424",
+	"2e76bc9c34d38dc4", "e7ee3b98040bfb88", "2f7833786c73b7b6", "cc2dd3150a94d889",
+	"7309656be64644e2", "e84824e94d9cc875", "23bc4f2108d38619", "68e3e10aa2074be8",
+	"f9cc7fa577fb4c41", "4853c9bbe995f6f3", "6bf17ac8e49b8c5b", "2c3e11bc729e400d",
+	"4242054b5412693b", "df9ffa9dbbd31c29", "a3e87c657e78368e", "14f4bc3786858351",
+	"587c5d852b0b16b0", "3447f462593c9647", "be864ac030eaed99", "6b83e6f4ec9459af",
+	"9120a1da40fe3dc8", "f6bf5527ab5916fb", "c2bb1242c1e7cfc3", "eec5299933a50e94",
+	"e2bef1aebf611112", "6e8942d73949cdb6", "75c33dc2f8204e9e", "0f703960bd2f50fc",
+	"17b6e5b6efbf4f01", "57a5f65c07fd0601", "80cc1d1c53b251b3", "c5ce9f91758820ec",
+	"ce6d12927dabeba0", "10ec786a9f621ee0", "c8909e31c306aec1", "de115805c9158759",
+	"d512302c8f649c57", "77151e4895dbd3d3", "6f923631a512c05c", "15306d5fef906746",
+	"1adb1753689d9088", "8f1663702250db93", "c34c32f0e47b6df5", "916db58841299041",
+	"3505e155a145055f", "babe2d5be861ff95", "4768c788aa246d19", "9c0b69e4f3779d4a",
+	"5d7282c1338f10cd", "a72861c7676224c6", "00faf39f00a38412", "f756c59602cc89e9",
+	"9dbd3f36d728d4c9", "38ecc3e15f3f0a0a", "df9c033a1e7fd12f", "aa32fefb14602d28",
+	"6982d7b4300b47b5", "56ade07e8783aaad", "80e93c13c4b361bc", "3243381ce329f8ff",
+	"2abafe1f10531b53", "a2ac94c48a8e4287", "68bb7b33455f4c8c", "89cbf22bac927ab6",
+	"8880f32a599195e5", "2c4dc79244779b55", "683ce274e42d3c6f", "11dad3e58ba2348b",
+	"e95044b17b639f26", "176e5f73e6932107", "24db5cfc47a1b4b0", "7f5998f456b522da",
+	"a8666f2eb7be36e2", "8e839ed3e805085c", "ce61e21020e07be2", "60a493ea9c8dbe1f",
+	"ad6395500b6ad159", "a20c06364970ed6e", "772daaaa9da5660c", "b35249b00285381a",
+	"539be900adc77ac1", "513543495562d5b0", "8f88f0b5cfcc571c", "72a3bee98cfca047",
+	"3aa34d8b4f4dda68", "e92d3b6965ba0c7b", "1fb8bf3b143c63c0", "6cd6f26fc9a4c3eb",
+	"841c981b6f08fed6", "09d7966465c474b8", "9c2c3c186267ac88", "3aaafc5ff29be0a4",
+	"36e8cb266a6d68f7", "895ed33377485dcc", "b798fc2f4c70b5da", "b0afbcfcd5152d50",
+	"d23167c50ed30bb2", "74cb38266048d3e1", "76f49709f8fc9794", "4de27d6d8032c9a2",
+	"67be7c091043bb6c", "dba31c3dc9c061c1", "148f957ae27b465d", "8fb1e77189de44de",
+	"279f3181357f4362", "5141b9b5837d88bd", "29b2b9b99f3253a7", "800b8f2105c4884c",
+	"f0f82be3dca69cbe", "20c741d1e1515c83", "cb561569de758afd", "335cf8148822140f",
+	"fff22b821f878958", "ba52180a00ab654e", "6499fee4c2400b36", "26a3671c126d0eb0",
+	"cb25bbec2e904dbd", "ec0969f6336b42ed", "fa28db8dc1ab8d24", "1f2f1fae6180b11a",
+	"459cc957eda20b3a", "46909f4ec8e97ca6", "844f3d99cc1974a5", "0a2b07c6c108aa7b",
+	"0c801b800d2f71fa", "4c7267b845e2566d", "0b7002fb8ce30545", "448572eaed505c52",
+	"2dc88fe1cd5a1bd6", "77ded61d7abd811a", "003c7bb2ff62b80c", "239b2efb87185c05",
+	"24ecbc06eb49e121", "cb655a56fce83ecc", "b358cb0aa8dc885b", "fde6dd410a806195",
+	"4842afc13892d745", "c3feb0fc53222eeb", "fe68b75114e297e6", "4c9de1f6669bd092",
+	"6cfa403faa2a35b9", "e1ece5e769105e0c", "231d6daa262a6761", "69853590df6a322b",
+	"ea2fa18342df4384", "a1816caf3c51a9ca", "3f2afd0ea7b4b450", "0c4b2e18e32d91a8",
+	"29ade381049185eb", "bbcc5268a7f57dec", "f82cc407b08bf716", "f69e0428a7d7fde5",
+	"5ac9de3294f47f89", "5c817746f02f60d9", "b563666d5d3fa8c2", "3bfc3fb998875412",
+	"91b873812d120e21", "2e880a3c92285bf0", "8aad46f4ca3160a2", "6a1c54dbc1209f42",
+	"78480cf53d569813", "b43a39cb479bb641", "38729da9f2d95f05", "51d6772ab7af85ff",
+	"c813c1da0fa645d9", "b3d09d0c5cda9241", "68548853e8bcefea", "b587f5acb761b8ce",
+	"f94f157977811356", "f167bb94dbb268f5", "87c473e25e110d5e", "2420fab44efb0632",
+	"4b54fb851a4ac0d6", "195c4ce6f2f3a125", "4b999108991ea2a0", "a48e2f98d1ee7863",
+	"80cd429eb5a5bb30", "1de43ff3a4d7fb8c", "2c5b46e2e1799ff0", "fbc8f24be26d05c8",
+	"ac5bf3632136aa5c", "3251d75484086086", "131968ffd4cccb11", "bf597939823b9dc1",
+	"e6b9d6e34d60f624", "b1f810018e8249a9", "2b85434179c3f15e", "c108a92042515a4f",
+	"388d2229e922df5e", "dbf0c75fdf90532f", "91fef0f15dfe98b0", "ce68cbed5806c052",
+	"1d8a54980e34b51a", "42a5b83b895ab4f8", "89dc3d6b870cb3e8", "9cb9cfdea1772f5d",
+	"b9d24fc4aef3fd57", "69ef351e9da887cb", "6622248d16da805b", "92ac150d42fd8e06",
+	"dfbdae29adc80cc4", "6aa8f1c9289760e1", "dd0e0c60d62583a5", "112879f2aa7f97ff",
+	"e286384fc684e737", "b2856b0d23c71974", "c8a264caac190f3a", "02474a08c17d25cb",
+	"6231801c6b0626bc", "93d485ff8847432f", "98c56f969e13d06b", "ba155d7ad1169dcb",
+	"375ece9bf31fd218", "644bd71adddcc5c4", "a588c7c7b6c6b7f8", "ea7b61260648fdfa",
+	"63c5b94edccfceae", "d4304b2b80f88b29", "373bd35d40e43ecc", "52276b3962d5e0af",
+	"338d42b382a812a4", "98915034aafb897a", "3ab65b3d7e46f704", "bb915658ec401952",
+	"2a152eb1e4bb3b41", "90f46c76c8eed9a7", "182cdd1b4953e938", "4a2a586de3e6b2d6",
+	"f8f5831a0bbc18f5", "347d6c271225574a", "b25205841845d9d9", "6705f79e96691d00",
+	"ef0e91dd7909fefc", "d32d8205bcc244d8", "d7e0b320dc33df0f", "73e320aa5bf36b32",
+	"17235da9a7e13ae7", "3133422b1e45b1b4", "7dee15fa80de8c1c", "aced93ecbfa8b987",
+	"d09e8775dd4bba49", "65b33f748f55046e", "e3df5edae3ba0be9", "eef693076b0c19dc",
+	"1384ecacf23ea6a6", "b38d72b2687e082a", "cf73de55e67ead19", "46cc0d587cf477ff",
+	"2952c4fe7846a7c2", "4ec3a864ca735dab", "04d6156eb8c03b4a", "777e487cfc725edf",
+	"10472bbeb71eb4c0", "17166c1d52a64d60", "712d6931892159a3", "97188b2dc215a238",
+	"2d65fbef85b6223d", "e16ef592f0113291", "4cb16b94d3e6b4f9", "9be132f5d6bc72ac",
+	"91592a246d7b16aa", "019328e1f55d69f9", "037e6429c6253661", "45bfc4595d9d9193",
+	"4089e6b9a519dfbe", "46bb400593639db8", "9c6a4bc937152974", "700f2f8428441b0f",
+	"26c57ab43eae448d",
+}
+
+// mbCaseTexts rebuilds php/tests/fixtures/mb-case-texts.php's texts: the hand-picked ones, then
+// the generated ones (xorshift32 from mbCaseSeed; next(n) is the next state modulo n).
+func mbCaseTexts() []string {
+	texts := []string{
+		"ΟΔΟΣ", "Σ", "ΣΣ", "ΑΣΑ", "ΑΣ Α", "ΑΣ.", "Α.Σ", "ΑΣ'Α", "ΑΣ’Α", "ΆΣ", "ΆΣ",
+		"1Σ", "ǅΣ", "ªΣ", "ΑΣʰ", "ΑΣʰ x", "ΑΣʰΑ", "ΑʰΣ", "1ʰΣ",
+		"İSTANBUL", "ÇAĞRI Ünal", "ABC", "",
+	}
+	rep := strings.Repeat
+	for k := 60; k < 68; k++ {
+		texts = append(texts, rep("A", k)+"Σʰ", rep("1", k)+"ʰΣ", "A"+rep("́", k)+"Σ",
+			rep("A", k)+"Σ"+rep("́", 3)+"a")
+	}
+	for _, k := range []int{62, 63, 64} {
+		texts = append(texts, rep("Ḁ", k)+"Σʰ", rep("\U00010400", k)+"Σʰ", rep("A", k)+"Σͅ",
+			rep("1", k)+"ͅΣ", rep("A", k)+"Σ ", rep("A", k)+"Σa")
+	}
+	for _, head := range []string{"İA", "BA", "İİA", "BBA"} {
+		texts = append(texts, head+rep("́", 64)+"Σ")
+	}
+	letters := [4][4]rune{
+		{0x41, 0x5A, 0x61, 0x7A},
+		{0x391, 0x3A9, 0xC0, 0xE9},
+		{0x1E00, 0x1E01, 0x1E9E, 0x2C00},
+		{0x10400, 0x10428, 0x1E900, 0x1E922},
+	}
+	uncased := []rune{0x31, 0x20, 0x2D, 0x4E2D, 0x1F600}
+	ignorable := []rune{0x2B0, 0x301, 0xAD, 0x2019, 0x2E, 0x345}
+	edges := []int{63, 64, 65, 66, 127, 128, 129, 130}
+	state := uint32(mbCaseSeed)
+	next := func(n int) int {
+		state ^= state << 13
+		state ^= state >> 17
+		state ^= state << 5
+		return int(state % uint32(n))
+	}
+	pick := func() rune {
+		r := next(100)
+		switch {
+		case r < 60:
+			pool := letters[next(4)]
+			return pool[next(4)]
+		case r < 72:
+			return uncased[next(len(uncased))]
+		case r < 88:
+			return ignorable[next(len(ignorable))]
+		case r < 94:
+			return 0x130
+		}
+		return 0x3A3
+	}
+	for range mbCaseCount {
+		length := 60 + next(141)
+		edge := edges[next(len(edges))]
+		if edge >= length {
+			length = edge + 1 + next(8)
+		}
+		cps := make([]rune, length)
+		for p := range cps {
+			cps[p] = pick()
+		}
+		switch next(4) {
+		case 1:
+			run := next(70)
+			for j := 1; j <= run && edge-j >= 0; j++ {
+				cps[edge-j] = ignorable[next(len(ignorable))]
+			}
+		case 2:
+			run := next(8)
+			for j := 1; j <= run && edge+j < length; j++ {
+				cps[edge+j] = ignorable[next(len(ignorable))]
+			}
+		case 3:
+			cps[next(edge)] = 0x130
+		}
+		cps[edge] = 0x3A3
+		texts = append(texts, string(cps))
+	}
+	return texts
+}
+
+// fnv64 is the FNV-1a 64 of a text, as 16 hexadecimal digits.
+func fnv64(s string) string {
+	h := fnv.New64a()
+	h.Write([]byte(s))
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// mb_strtolower() as PHP answers it, on every text of php/tests/fixtures/mb-case.json (PHP wrote
+// and confirmed the table on each version it names): Unicode's full lowercase mapping with no
+// language's rules, and from PHP 8.3 the final-sigma rule, which mbstring applies 64 code points
+// at a time. The generator translates the call only for an app whose PHP range admits no version
+// before 8.3.
+func TestMbStrToLowerLikePHP(t *testing.T) {
+	texts := mbCaseTexts()
+	h := fnv.New64a()
+	for _, s := range texts {
+		h.Write([]byte(s))
+		h.Write([]byte{0})
+	}
+	if got := fmt.Sprintf("%016x", h.Sum64()); got != mbCaseTextsDigest {
+		t.Fatalf("the rebuilt texts' digest is %s, mb-case.json's %s: mbCaseTexts isn't mb-case-texts.php", got, mbCaseTextsDigest)
+	}
+	if len(texts) != len(mbCaseLowerDigests) {
+		t.Fatalf("%d texts, %d digests", len(texts), len(mbCaseLowerDigests))
+	}
+	picked := len(texts) - mbCaseCount
+	for i, s := range texts {
+		got := MbStrToLower(s)
+		if fnv64(got) == mbCaseLowerDigests[i] {
+			continue
+		}
+		where := fmt.Sprintf("rows[%d][1]", i)
+		if i >= picked {
+			where = fmt.Sprintf("generated.rows[%d][1]", i-picked)
+		}
+		t.Errorf("text %d: mb_strtolower(%+q) = %+q, not PHP's answer (php/tests/fixtures/mb-case.json %s)", i, s, got, where)
+	}
+}
+
+// caseIgnorable and cased are Unicode's Case_Ignorable and Cased properties: characters whose
+// properties are known.
+func TestCaseIgnorableAndCased(t *testing.T) {
+	for _, c := range []struct {
+		r                  rune
+		ignorable, isCased bool
+	}{
+		{'A', false, true}, {'a', false, true}, {'1', false, false}, {' ', false, false},
+		{'Σ', false, true}, {0x1C5, false, true}, {0xAA, false, true}, {0x4E2D, false, false},
+		{0x301, true, false}, {0xAD, true, false}, {0x2019, true, false}, {'.', true, false},
+		{'\'', true, false}, {':', true, false}, {0x2B0, true, true}, {0x345, true, true},
+	} {
+		if got := caseIgnorable(c.r); got != c.ignorable {
+			t.Errorf("caseIgnorable(%U) = %v", c.r, got)
+		}
+		if got := cased(c.r); got != c.isCased {
+			t.Errorf("cased(%U) = %v", c.r, got)
+		}
 	}
 }

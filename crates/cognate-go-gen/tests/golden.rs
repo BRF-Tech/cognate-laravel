@@ -5057,3 +5057,435 @@ fn no_generated_go_route_reaches_a_policy_ability() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+type RangeRow = (String, String, String, Vec<String>, Vec<String>);
+
+/// cognate-gen's rows of behaviour PHP changed between minor versions, on tenant-app's
+/// `FathomletController` (tests/fixtures/php-range-paths.json, its generate.rs reads them too).
+fn php_range_paths() -> Vec<RangeRow> {
+    serde_json::from_str(include_str!(
+        "../../cognate-gen/tests/fixtures/php-range-paths.json"
+    ))
+    .unwrap()
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), &target).unwrap();
+        }
+    }
+}
+
+/// The marker of a row whose facts were taken with a given PHP: `<range>; facts taken with PHP
+/// <version>`.
+const FACTS_PHP: &str = "; facts taken with PHP ";
+
+/// tenant-app on the Go target, generated from a copy whose composer.json declares `require.php`
+/// = `range` (`""`: the fixture as committed, which declares none; with [`FACTS_PHP`], the copy's
+/// facts' `generator.php` is that version), with the copy's path taken out of every file.
+fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
+    let (range, facts_php) = match range.split_once(FACTS_PHP) {
+        Some((range, php)) => (range, Some(php)),
+        None => (range, None),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&options("tenant-app").app_dir, &app);
+    if !range.is_empty() {
+        let path = app.join("composer.json");
+        let mut composer: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        composer["require"] = serde_json::json!({ "php": range });
+        std::fs::write(&path, serde_json::to_string_pretty(&composer).unwrap()).unwrap();
+    }
+    let mut opts = options("tenant-app");
+    if let Some(php) = facts_php {
+        let mut facts: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+        facts["generator"]["php"] = serde_json::json!(php);
+        let path = dir.path().join("php-facts.json");
+        std::fs::write(&path, serde_json::to_string_pretty(&facts).unwrap()).unwrap();
+        opts.php_facts = path;
+    }
+    opts.app_dir = app;
+    let (facts, db) = cognate_gen::load(&opts).expect("load");
+    let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+    let target = cognate_go_gen::LaravelGo02::new(Some("../../../../../go".to_owned()));
+    let generated = cognate_go_gen::render(analysis, &target);
+    let here = dir.path().to_string_lossy().into_owned();
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.replace(&here, "<copy>")))
+        .collect();
+    out.insert(
+        "cognate/report.json".to_owned(),
+        (serde_json::to_string_pretty(&generated.report).unwrap() + "\n").replace(&here, "<copy>"),
+    );
+    out
+}
+
+/// cognate-gen's `php_version_keyed_sites_follow_the_apps_declared_php_range` on the Go target:
+/// a PostgreSQL float column without a cast (text on PHP 8.3, a float from 8.4) and
+/// `mb_strtolower()` (final sigma from 8.3) are generated only when every released PHP minor the
+/// app's declared range admits behaves the same and the target does what they do; otherwise a
+/// 501 names the difference and the range. Facts taken with a PHP minor newer than every listed
+/// one make every such use a 501 and the report warns, naming both versions. Nothing else moves
+/// under any range.
+#[test]
+fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
+    let rows = php_range_paths();
+    assert!(rows.len() > 100, "{} rows", rows.len());
+    let keyed: std::collections::BTreeSet<&str> = rows
+        .iter()
+        .filter(|r| r.2 != "exact")
+        .map(|r| r.1.as_str())
+        .collect();
+    let file = "handlers/fathomlet_controller.go";
+    let mut bad: Vec<String> = Vec::new();
+    let mut outs: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for (range, method, want, words, absent) in &rows {
+        let out = outs
+            .entry(range.clone())
+            .or_insert_with(|| tenant_with_php_range(range));
+        let src = &out[file];
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let id = format!("handler:App\\Http\\Controllers\\FathomletController@{method}");
+        let u = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("{id}"));
+        let from = format!(
+            "func FathomletController{}{}(",
+            method[..1].to_uppercase(),
+            &method[1..]
+        );
+        let at = src.find(&from).unwrap_or_else(|| panic!("{from}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        let status = u["status"].as_str().unwrap_or("");
+        let stub = body.contains("php.NotTranslated()");
+        let gaps: Vec<&serde_json::Value> = u["gaps"].as_array().into_iter().flatten().collect();
+        let text = gaps
+            .iter()
+            .map(|g| {
+                format!(
+                    "{} | {}",
+                    g["construct"].as_str().unwrap_or(""),
+                    g["evidence"].as_str().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let missing: Vec<&String> = words
+            .iter()
+            .filter(|w| !text.contains(w.as_str()))
+            .collect();
+        let named: Vec<&String> = absent
+            .iter()
+            .filter(|w| text.contains(w.as_str()))
+            .collect();
+        let row = format!("`{range}` FathomletController@{method}");
+        match want.as_str() {
+            "exact" if status != "generated" || stub || !gaps.is_empty() => {
+                bad.push(format!("{row}: {status}, want translated: {text}"))
+            }
+            "501" if status != "partial" || !stub || !missing.is_empty() || !named.is_empty() => {
+                bad.push(format!(
+                    "{row}: {status}, want a 501 naming {missing:?} and not {named:?}: {text}"
+                ))
+            }
+            _ => {}
+        }
+    }
+    // Nothing else moves.
+    let base = &outs[""];
+    let base_report: serde_json::Value =
+        serde_json::from_str(&base["cognate/report.json"]).unwrap();
+    let others = |report: &serde_json::Value| -> BTreeMap<String, String> {
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|u| {
+                let text = u.to_string();
+                !keyed
+                    .iter()
+                    .any(|m| text.contains(&format!("FathomletController@{m}\"")))
+            })
+            .map(|u| (u["id"].as_str().unwrap_or("").to_owned(), u.to_string()))
+            .collect()
+    };
+    let base_units = others(&base_report);
+    for (range, out) in &outs {
+        let paths: Vec<&String> = out.keys().chain(base.keys()).collect();
+        for path in paths {
+            if path == file || path == "cognate/report.json" {
+                continue;
+            }
+            if out.get(path) != base.get(path) {
+                bad.push(format!(
+                    "`{range}`: {path} differs from the fixture as committed"
+                ));
+            }
+        }
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let units = others(&report);
+        for (id, unit) in &units {
+            if base_units.get(id) != Some(unit) {
+                bad.push(format!(
+                    "`{range}`: unit {id} differs from the fixture as committed"
+                ));
+            }
+        }
+        if units.len() != base_units.len() {
+            bad.push(format!(
+                "`{range}`: {} other units, {} as committed",
+                units.len(),
+                base_units.len()
+            ));
+        }
+        let warned = newer_php_warnings(&report);
+        match range.split_once(FACTS_PHP) {
+            Some((_, php)) if !warned.iter().any(|w| names_both_versions(w, php)) => {
+                bad.push(format!(
+                    "`{range}`: no warning naming PHP {php} and the newest listed minor: {warned:?}"
+                ))
+            }
+            None if !warned.is_empty() => bad.push(format!("`{range}`: warned {warned:?}")),
+            _ => {}
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} problems over {} rows:\n{}",
+        bad.len(),
+        rows.len(),
+        bad.join("\n")
+    );
+}
+
+/// php/tests/fixtures/mb-case.json as the runtimes' `mb_strtolower()` tests carry it: its
+/// generated texts' seed and count, the FNV-1a 64 of every text (its rows, then its generated
+/// rows, each followed by a zero byte), and the FNV-1a 64 of PHP's answer to each, as 16
+/// hexadecimal digits.
+fn mb_case_digests(path: PathBuf) -> (String, String, String, Vec<String>) {
+    let t: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let fnv = |bytes: &[u8], mut h: u64| {
+        for b in bytes {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        h
+    };
+    let offset = 0xcbf2_9ce4_8422_2325;
+    let generated = t["generated"]["rows"].as_array().unwrap();
+    let rows: Vec<&serde_json::Value> = t["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(generated)
+        .collect();
+    let mut texts = offset;
+    let mut lower = Vec::new();
+    for row in &rows {
+        texts = fnv(row[0].as_str().unwrap().as_bytes(), texts);
+        texts = fnv(&[0], texts);
+        lower.push(format!(
+            "{:016x}",
+            fnv(row[1].as_str().unwrap().as_bytes(), offset)
+        ));
+    }
+    (
+        t["generated"]["seed"].to_string(),
+        {
+            let count = t["generated"]["count"].as_u64().unwrap();
+            assert_eq!(count as usize, generated.len(), "mb-case.json's count");
+            count.to_string()
+        },
+        format!("{texts:016x}"),
+        lower,
+    )
+}
+
+/// The Go runtime's `TestMbStrToLowerLikePHP` (templates/laravel-go-0.2/php/php_test.go) rebuilds
+/// php/tests/fixtures/mb-case.json's texts (php/tests/fixtures/mb-case-texts.php, which PHP
+/// lowered) and checks `MbStrToLower`'s answer to each against PHP's by its FNV-1a 64: its seed,
+/// count and digests are the ones computed from mb-case.json itself.
+#[test]
+fn the_go_runtimes_mb_case_digests_are_phps() {
+    let template = include_str!("../templates/laravel-go-0.2/php/php_test.go");
+    let (seed, count, texts, lower) =
+        mb_case_digests(cognate_dir().join("php/tests/fixtures/mb-case.json"));
+    let value = |start: &str| -> String {
+        let at = template
+            .find(start)
+            .unwrap_or_else(|| panic!("no `{start}`"))
+            + start.len();
+        let rest = &template[at..];
+        rest[..rest.find('\n').unwrap()]
+            .trim_matches('"')
+            .to_owned()
+    };
+    let fix = "copy php/tests/fixtures/mb-case.json's digests into php_test.go";
+    assert_eq!(value("\tmbCaseSeed  = "), seed, "{fix}");
+    assert_eq!(value("\tmbCaseCount = "), count, "{fix}");
+    assert_eq!(value("const mbCaseTextsDigest = "), texts, "{fix}");
+    let start = "var mbCaseLowerDigests = []string{";
+    let list = &template[template.find(start).expect(start) + start.len()..];
+    let got: Vec<&str> = list[..list.find("\n}").unwrap()]
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .collect();
+    assert_eq!(got, lower, "{fix}");
+}
+
+/// The report's warnings about facts taken with a PHP minor the generator doesn't list.
+fn newer_php_warnings(report: &serde_json::Value) -> Vec<String> {
+    report["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| w.as_str())
+        .filter(|w| w.contains("newer than every PHP minor the generator lists"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether `warning` names the facts' PHP `php` and, in parentheses, the newest listed minor
+/// (`... PHP 8.7.0, newer than every PHP minor the generator lists (8.6, last checked ...`).
+fn names_both_versions(warning: &str, php: &str) -> bool {
+    let head = format!("PHP {php}, newer than every PHP minor the generator lists (");
+    let Some((_, rest)) = warning.split_once(&head) else {
+        return false;
+    };
+    let Some((newest, _)) = rest.split_once(", last checked ") else {
+        return false;
+    };
+    newest.split_once('.').is_some_and(|(a, b)| {
+        [a, b]
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()))
+    })
+}
+
+/// The Go runtime's `mb_strtolower()` (templates/laravel-go-0.2/php/strings.go) against Unicode's
+/// own data, vendored with its version and sources as cognate-gen's
+/// tests/fixtures/unicode-special-casing.txt. Its `lowerFull` table holds every code point whose
+/// unconditional full lowercase mapping (SpecialCasing.txt) isn't its simple one (UnicodeData.txt),
+/// with that mapping, and nothing else; the one condition without a language whose mapping isn't
+/// the simple one is Final_Sigma on U+03A3, which `MbStrToLower` lowers to U+03C2 there; and its
+/// `caseIgnorableMid` list is the characters whose Word_Break is MidLetter, MidNumLet or
+/// Single_Quote, the part of Case_Ignorable a general category doesn't give. mbstring applies no
+/// language's mapping (the `lt`, `tr` and `az` lines), so those are left out.
+#[test]
+fn the_go_runtimes_full_lowercase_is_unicodes() {
+    let data = include_str!("../../cognate-gen/tests/fixtures/unicode-special-casing.txt");
+    let source = include_str!("../templates/laravel-go-0.2/php/strings.go");
+    let code = |s: &str| u32::from_str_radix(s.trim(), 16).unwrap();
+    let mut simple: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut unconditional: Vec<(u32, Vec<u32>)> = Vec::new();
+    let mut conditional: Vec<(u32, Vec<u32>, String)> = Vec::new();
+    let mut mid: Vec<u32> = Vec::new();
+    for line in data.lines() {
+        if let Some(rest) = line.strip_prefix("simple: ") {
+            let (c, lower) = rest.split_once(';').unwrap();
+            let lower = lower.trim();
+            let lower = if lower.is_empty() {
+                code(c)
+            } else {
+                code(lower)
+            };
+            simple.insert(code(c), lower);
+        } else if let Some(rest) = line.strip_prefix("special: ") {
+            let fields: Vec<&str> = rest
+                .split('#')
+                .next()
+                .unwrap()
+                .split(';')
+                .map(str::trim)
+                .collect();
+            let lower: Vec<u32> = fields[1].split_whitespace().map(code).collect();
+            let conditions = fields.get(4).copied().unwrap_or("");
+            if conditions.is_empty() {
+                unconditional.push((code(fields[0]), lower));
+            } else if conditions
+                .split_whitespace()
+                .all(|c| c.starts_with(|ch: char| ch.is_ascii_uppercase()))
+            {
+                conditional.push((code(fields[0]), lower, conditions.to_owned()));
+            }
+        } else if let Some(rest) = line.strip_prefix("wordbreak: ") {
+            mid.push(code(rest.split(';').next().unwrap()));
+        }
+    }
+    assert!(unconditional.len() > 100, "{} lines", unconditional.len());
+    let differs = |c: u32, lower: &[u32]| lower != [simple[&c]];
+    let want: BTreeMap<u32, Vec<u32>> = unconditional
+        .into_iter()
+        .filter(|(c, lower)| differs(*c, lower.as_slice()))
+        .collect();
+    let want_conditional: Vec<(u32, Vec<u32>, String)> = conditional
+        .into_iter()
+        .filter(|(c, lower, _)| differs(*c, lower.as_slice()))
+        .collect();
+    assert_eq!(
+        want_conditional,
+        vec![(0x03A3, vec![0x03C2], "Final_Sigma".to_owned())],
+        "a condition without a language besides Final_Sigma: the Go runtime must apply it"
+    );
+    mid.sort_unstable();
+    assert_eq!(mid.len(), 17, "{mid:X?}");
+
+    let block = |start: &str| -> &str {
+        let at = source
+            .find(start)
+            .unwrap_or_else(|| panic!("strings.go has no `{start}`"));
+        let rest = &source[at + start.len()..];
+        &rest[..rest.find("\n}\n").unwrap()]
+    };
+    let hex = |s: &str| u32::from_str_radix(s, 16).unwrap();
+    let mut got: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for line in block("var lowerFull = map[rune]string{").lines() {
+        let line = line.trim().trim_end_matches(',');
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        let (c, lower) = line.split_once(':').unwrap();
+        let lower: Vec<u32> = lower
+            .trim()
+            .trim_matches('"')
+            .split("\\u")
+            .filter(|s| !s.is_empty())
+            .map(hex)
+            .collect();
+        got.insert(hex(c.trim().trim_start_matches("0x")), lower);
+    }
+    assert_eq!(
+        got, want,
+        "lowerFull isn't Unicode's full lowercase differences"
+    );
+    let mut got_mid: Vec<u32> = block("var caseIgnorableMid = []rune{")
+        .split(|ch: char| ch == ',' || ch.is_whitespace())
+        .filter_map(|s| s.strip_prefix("0x"))
+        .map(hex)
+        .collect();
+    got_mid.sort_unstable();
+    assert_eq!(
+        got_mid, mid,
+        "caseIgnorableMid isn't Word_Break's mid characters"
+    );
+    let lower = block("func mbStrToLowerChunk(");
+    assert!(
+        lower.contains("0x03A3") && lower.contains("0x03C2"),
+        "mbStrToLowerChunk doesn't apply Final_Sigma to U+03A3"
+    );
+}

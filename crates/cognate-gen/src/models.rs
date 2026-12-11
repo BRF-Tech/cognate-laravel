@@ -573,6 +573,16 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 )
             })
             .flatten();
+            // A PostgreSQL float column without a cast: PDO fetches it as text on PHP 8.3 and as
+            // a float from 8.4, so its value is read as PHP reads it only where the app's PHP
+            // range settles that.
+            let version_read = (driver == Driver::Postgres && cast.is_none())
+                .then(|| match ty {
+                    FieldType::F64 => facts.php_range.gap(&crate::php_range::FLOAT8_FETCH),
+                    FieldType::F32 => facts.php_range.gap(&crate::php_range::FLOAT4_FETCH),
+                    _ => None,
+                })
+                .flatten();
             p.model.fields.push(ir::Field {
                 column: (name != column.name).then(|| column.name.clone()),
                 ty,
@@ -583,6 +593,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 doc: None,
                 cast,
                 uncast_time,
+                version_read,
                 name,
             });
         }

@@ -600,6 +600,11 @@ pub struct Field {
     /// the generator can't establish. `None` for every other field, a time column with a
     /// `datetime` cast included.
     pub uncast_time: Option<UncastTime>,
+    /// A column whose value PHP fetches differently by PHP minor version where the app's
+    /// declared PHP range doesn't settle it as the generated model holds it (a PostgreSQL float
+    /// column without a cast, [`crate::php_range::FLOAT8_FETCH`]): why, as a gap's evidence. A
+    /// read of its value answers 501; writes, filters and null tests don't depend on it.
+    pub version_read: Option<String>,
 }
 
 /// A time or `date` column without a date cast, or whose cast status is unknown

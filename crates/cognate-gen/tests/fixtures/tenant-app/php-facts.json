@@ -337,6 +337,18 @@
                 "file": "app/Models/Coif.php",
                 "line": 10,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\Fathomlet",
+                "file": "app/Models/Fathomlet.php",
+                "line": 13,
+                "abstract": false
+            },
+            {
+                "class": "App\\Models\\Fathomdeck",
+                "file": "app/Models/Fathomdeck.php",
+                "line": 11,
+                "abstract": false
             }
         ]
     },
@@ -2786,6 +2798,160 @@
                     "App\\Http\\Middleware\\TenantFromAccessKey"
                 ],
                 "path": "app/Http/Controllers/BevorController.php:15"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@show",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:17"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/double",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@readDouble",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:22"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/real",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@readReal",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:29"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@readCast",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:36"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/double-set",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@doubleSet",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:43"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlist/pluck",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@pluck",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:50"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlist/columns",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@columns",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:55"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlist/columns-cast",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@columnsCast",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:60"
+            },
+            {
+                "domain": null,
+                "method": "POST",
+                "uri": "api/v1/fathomlets",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@store",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:65"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlist/since",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@since",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:72"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomdecks/{id}/double",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@deckDouble",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:77"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomdecks/{id}/cast",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@deckCast",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:84"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomwords/lower",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@lower",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:91"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomwords/upper",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@upper",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/FathomletController.php:96"
             }
         ],
         "models": [
@@ -4674,6 +4840,123 @@
                             "cast": "decimal:2"
                         }
                     ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Fathomlet",
+                "raw": {
+                    "class": "App\\Models\\Fathomlet",
+                    "database": "pgsql",
+                    "table": "fathomlets",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "fname",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "fdouble",
+                            "type": "double precision",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "freal",
+                            "type": "real",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "fcast",
+                            "type": "double precision",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "float"
+                        },
+                        {
+                            "name": "fhide",
+                            "type": "double precision",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": true,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": true,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": []
+                }
+            },
+            {
+                "class": "App\\Models\\Fathomdeck",
+                "raw": {
+                    "class": "App\\Models\\Fathomdeck",
+                    "database": "pgsql",
+                    "table": "fathomdecks",
+                    "attributes": [],
                     "relations": []
                 }
             }

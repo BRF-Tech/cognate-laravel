@@ -164,6 +164,34 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/driftlogs/by-serial/{serial}", handlers::tide_controller::drift_by_serial);
     // GET|HEAD api/v1/driftlogs/{id}
     route.get("/v1/driftlogs/{id}", handlers::tide_controller::drift_show);
+    // GET|HEAD api/v1/fathomdecks/{id}/cast
+    route.get("/v1/fathomdecks/{id}/cast", handlers::fathomlet_controller::deck_cast);
+    // GET|HEAD api/v1/fathomdecks/{id}/double
+    route.get("/v1/fathomdecks/{id}/double", handlers::fathomlet_controller::deck_double);
+    // POST api/v1/fathomlets
+    route.post("/v1/fathomlets", handlers::fathomlet_controller::store);
+    // GET|HEAD api/v1/fathomlets/{id}
+    route.get("/v1/fathomlets/{id}", handlers::fathomlet_controller::show);
+    // GET|HEAD api/v1/fathomlets/{id}/cast
+    route.get("/v1/fathomlets/{id}/cast", handlers::fathomlet_controller::read_cast);
+    // GET|HEAD api/v1/fathomlets/{id}/double
+    route.get("/v1/fathomlets/{id}/double", handlers::fathomlet_controller::read_double);
+    // GET|HEAD api/v1/fathomlets/{id}/double-set
+    route.get("/v1/fathomlets/{id}/double-set", handlers::fathomlet_controller::double_set);
+    // GET|HEAD api/v1/fathomlets/{id}/real
+    route.get("/v1/fathomlets/{id}/real", handlers::fathomlet_controller::read_real);
+    // GET|HEAD api/v1/fathomlist/columns
+    route.get("/v1/fathomlist/columns", handlers::fathomlet_controller::columns);
+    // GET|HEAD api/v1/fathomlist/columns-cast
+    route.get("/v1/fathomlist/columns-cast", handlers::fathomlet_controller::columns_cast);
+    // GET|HEAD api/v1/fathomlist/pluck
+    route.get("/v1/fathomlist/pluck", handlers::fathomlet_controller::pluck);
+    // GET|HEAD api/v1/fathomlist/since
+    route.get("/v1/fathomlist/since", handlers::fathomlet_controller::since);
+    // GET|HEAD api/v1/fathomwords/lower
+    route.get("/v1/fathomwords/lower", handlers::fathomlet_controller::lower);
+    // GET|HEAD api/v1/fathomwords/upper
+    route.get("/v1/fathomwords/upper", handlers::fathomlet_controller::upper);
     // GET|HEAD api/v1/ferrules/{id}
     route.get("/v1/ferrules/{id}", handlers::ferrule_controller::show);
     // GET|HEAD api/v1/ferrules/{id}/bag

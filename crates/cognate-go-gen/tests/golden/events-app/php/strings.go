@@ -132,9 +132,139 @@ func UcFirst(s string) string {
 	return string(s[0]-32) + s[1:]
 }
 
-// MbStrToLower and MbStrToUpper are mbstring's full case mapping.
-func MbStrToLower(s string) string { return strings.ToLower(s) }
+// MbStrToLower is mb_strtolower() as PHP 8.3 and later answer it: Unicode's full lowercase
+// mapping (mbstring's since 7.3), with no language's rules, and the final-sigma condition: a
+// capital sigma preceded by a cased letter and not followed by one, case-ignorable characters
+// skipped on either side, lowers to final sigma. mbstring lowers 64 code points at a time
+// (mbChunk), and the condition sees past a chunk's edge only as mbStrToLowerChunk says. The
+// generator translates the call only for an app whose PHP range admits no version before 8.3.
+func MbStrToLower(s string) string {
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return strings.ToLower(s)
+	}
+	runes := []rune(s)
+	var b strings.Builder
+	b.Grow(len(s))
+	var prev, cur []rune
+	for start := 0; start < len(runes); start += mbChunk {
+		end := min(start+mbChunk, len(runes))
+		cur = mbStrToLowerChunk(cur[:0], runes[start:end], prev, runes[end:])
+		b.WriteString(string(cur))
+		prev, cur = cur, prev
+	}
+	return b.String()
+}
+
+// mbChunk is how many code points mbstring's case conversion reads and converts at a time.
+const mbChunk = 64
+
+// mbStrToLowerChunk appends one chunk's lowercase to out. A capital sigma's final-sigma condition
+// skips case-ignorable characters and tests cased within the chunk; when that scan reaches the
+// chunk's start it goes on through prev (the previous chunk's lowercase) from its end down to
+// as many code points as out holds, and when it reaches the chunk's end through rest (the input
+// after the chunk); beyond the chunk, a cased character counts even when it is also
+// case-ignorable.
+func mbStrToLowerChunk(out, chunk, prev, rest []rune) []rune {
+	for i, r := range chunk {
+		if r == 0x03A3 && finalSigma(chunk, i, prev[min(len(out), len(prev)):], rest) {
+			out = append(out, 0x03C2)
+			continue
+		}
+		if full, ok := lowerFull[r]; ok {
+			out = append(out, []rune(full)...)
+			continue
+		}
+		out = append(out, unicode.ToLower(r))
+	}
+	return out
+}
+
+// MbStrToUpper is mbstring's upper-case mapping, as far as Unicode's simple mapping goes.
 func MbStrToUpper(s string) string { return strings.ToUpper(s) }
+
+// lowerFull holds each code point whose full lowercase mapping (SpecialCasing.txt, with no
+// condition) isn't its simple one (unicode.ToLower). The generator's golden tests check it
+// against the Unicode data they vendor.
+var lowerFull = map[rune]string{
+	0x0130: "\u0069\u0307",
+}
+
+// caseIgnorableMid holds the characters whose Word_Break is MidLetter, MidNumLet or
+// Single_Quote: with the general categories Mn, Me, Cf, Lm and Sk they make up Case_Ignorable
+// (The Unicode Standard, section 3.13, D136).
+var caseIgnorableMid = []rune{
+	0x0027, 0x002E, 0x003A, 0x00B7, 0x0387, 0x055F, 0x05F4, 0x2018, 0x2019, 0x2024, 0x2027,
+	0xFE13, 0xFE52, 0xFE55, 0xFF07, 0xFF0E, 0xFF1A,
+}
+
+// caseIgnorable is Unicode's Case_Ignorable property.
+func caseIgnorable(r rune) bool {
+	if unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk) {
+		return true
+	}
+	for _, m := range caseIgnorableMid {
+		if r == m {
+			return true
+		}
+	}
+	return false
+}
+
+// cased is Unicode's Cased property: Lowercase, Uppercase or Lt.
+func cased(r rune) bool {
+	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r) ||
+		unicode.Is(unicode.Other_Lowercase, r) || unicode.Is(unicode.Other_Uppercase, r)
+}
+
+// finalSigma is the final-sigma condition at chunk[i], as mbstring tests it: a cased letter
+// before it and none after it, case-ignorable characters skipped within the chunk; before the
+// chunk it reads back (the previous chunk's lowercase not yet overwritten, from its end), after
+// it rest, each up to its first character that is cased or not case-ignorable.
+func finalSigma(chunk []rune, i int, back, rest []rune) bool {
+	j := i - 1
+	for j >= 0 && caseIgnorable(chunk[j]) {
+		j--
+	}
+	if j >= 0 {
+		if !cased(chunk[j]) {
+			return false
+		}
+	} else if !casedFirst(back, true) {
+		return false
+	}
+	j = i + 1
+	for j < len(chunk) && caseIgnorable(chunk[j]) {
+		j++
+	}
+	if j < len(chunk) {
+		return !cased(chunk[j])
+	}
+	return !casedFirst(rest, false)
+}
+
+// casedFirst reports whether the first of runes (from the end when backward) that is cased or
+// not case-ignorable is cased.
+func casedFirst(runes []rune, backward bool) bool {
+	for k, r := range runes {
+		if backward {
+			r = runes[len(runes)-1-k]
+		}
+		if cased(r) {
+			return true
+		}
+		if !caseIgnorable(r) {
+			return false
+		}
+	}
+	return false
+}
 
 // StrLen is PHP's strlen(): bytes.
 func StrLen(s string) int64 { return int64(len(s)) }

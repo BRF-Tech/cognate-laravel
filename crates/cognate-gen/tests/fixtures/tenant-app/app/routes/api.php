@@ -214,3 +214,17 @@ Route::middleware(TenantFromAccessKey::class)->post('v1/scabbards/bulk', [\App\H
 Route::middleware(TenantFromAccessKey::class)->post('v1/scabbards/validatedStore', [\App\Http\Controllers\ScabbardController::class, 'validatedStore']);
 Route::middleware(TenantFromAccessKey::class)->get('v1/bevors/index', [\App\Http\Controllers\BevorController::class, 'index']);
 Route::middleware(TenantFromAccessKey::class)->get('v1/bevors/labels', [\App\Http\Controllers\BevorController::class, 'labels']);
+Route::get('v1/fathomlets/{id}', [\App\Http\Controllers\FathomletController::class, 'show']);
+Route::get('v1/fathomlets/{id}/double', [\App\Http\Controllers\FathomletController::class, 'readDouble']);
+Route::get('v1/fathomlets/{id}/real', [\App\Http\Controllers\FathomletController::class, 'readReal']);
+Route::get('v1/fathomlets/{id}/cast', [\App\Http\Controllers\FathomletController::class, 'readCast']);
+Route::get('v1/fathomlets/{id}/double-set', [\App\Http\Controllers\FathomletController::class, 'doubleSet']);
+Route::get('v1/fathomlist/pluck', [\App\Http\Controllers\FathomletController::class, 'pluck']);
+Route::get('v1/fathomlist/columns', [\App\Http\Controllers\FathomletController::class, 'columns']);
+Route::get('v1/fathomlist/columns-cast', [\App\Http\Controllers\FathomletController::class, 'columnsCast']);
+Route::post('v1/fathomlets', [\App\Http\Controllers\FathomletController::class, 'store']);
+Route::get('v1/fathomlist/since', [\App\Http\Controllers\FathomletController::class, 'since']);
+Route::get('v1/fathomdecks/{id}/double', [\App\Http\Controllers\FathomletController::class, 'deckDouble']);
+Route::get('v1/fathomdecks/{id}/cast', [\App\Http\Controllers\FathomletController::class, 'deckCast']);
+Route::get('v1/fathomwords/lower', [\App\Http\Controllers\FathomletController::class, 'lower']);
+Route::get('v1/fathomwords/upper', [\App\Http\Controllers\FathomletController::class, 'upper']);

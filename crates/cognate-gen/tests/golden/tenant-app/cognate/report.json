@@ -20,16 +20,16 @@
         "public",
         "tenant_sample"
       ],
-      "tables": 64,
+      "tables": 66,
       "views": 0
     }
   },
   "summary": {
-    "units": 496,
+    "units": 526,
     "by_status": {
-      "generated": 163,
+      "generated": 179,
       "kept-in-PHP": 18,
-      "partial": 315
+      "partial": 329
     },
     "by_kind": {
       "config": {
@@ -43,8 +43,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 61,
-        "partial": 147
+        "generated": 68,
+        "partial": 154
       },
       "input": {
         "generated": 1
@@ -60,13 +60,13 @@
         "partial": 1
       },
       "model": {
-        "generated": 32,
+        "generated": 34,
         "kept-in-PHP": 18,
         "partial": 15
       },
       "route": {
-        "generated": 60,
-        "partial": 148
+        "generated": 67,
+        "partial": 155
       },
       "service": {
         "generated": 3,
@@ -75,12 +75,12 @@
     }
   },
   "routes": {
-    "total": 208,
-    "registered": 208,
-    "complete": 60,
+    "total": 222,
+    "registered": 222,
+    "complete": 67,
     "body_only": 1,
     "stub_categories": {
-      "guard prefix": 102,
+      "guard prefix": 106,
       "not translated yet: Besagew::findOrFail()": 1,
       "not translated yet: Bin::create()": 1,
       "not translated yet: Ingot::create()": 1,
@@ -98,6 +98,9 @@
       "not translated yet: firstOrNew() with a computed array": 1,
       "not translated yet: form request parameter": 1,
       "not translated yet: get() of a hidden model column": 2,
+      "not translated yet: get() of the columns of a float column PHP fetches by PHP version": 1,
+      "not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version": 1,
+      "not translated yet: pluck() of a float column PHP fetches by PHP version": 1,
       "not translated yet: pluck() of a hidden model column": 1,
       "not translated yet: query on a column the model doesn't map": 1,
       "not translated yet: route parameter of an unsupported type": 1,
@@ -120,10 +123,10 @@
     ]
   },
   "coverage": {
-    "methods_total": 216,
-    "methods_translated": 69,
-    "expressions_total": 1408,
-    "expressions_translated": 656
+    "methods_total": 230,
+    "methods_translated": 76,
+    "expressions_total": 1497,
+    "expressions_translated": 719
   },
   "units": [
     {
@@ -454,6 +457,28 @@
       "source": "app/Models/Driftlog.php",
       "details": {
         "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Fathomdeck",
+      "status": "generated",
+      "file": "src/models/fathomdeck.rs",
+      "source": "app/Models/Fathomdeck.php",
+      "details": {
+        "fields": 5,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\Fathomlet",
+      "status": "generated",
+      "file": "src/models/fathomlet.rs",
+      "source": "app/Models/Fathomlet.php",
+      "details": {
+        "fields": 8,
         "relations": 0
       }
     },
@@ -1440,7 +1465,7 @@
       ],
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 11,
+        "tables": 13,
         "views": 0
       }
     },
@@ -1981,6 +2006,183 @@
         "body": "translated",
         "diff_key": "GET api/v1/driftlogs/{id}",
         "php": "App\\Http\\Controllers\\TideController@driftShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomdecks/{id}/cast",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:84",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomdecks/{id}/cast",
+        "php": "App\\Http\\Controllers\\FathomletController@deckCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomdecks/{id}/double",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:77",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomdecks/{id}/double",
+        "php": "App\\Http\\Controllers\\FathomletController@deckDouble"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:17",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomlets/{id}",
+        "php": "App\\Http\\Controllers\\FathomletController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/cast",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/cast",
+        "php": "App\\Http\\Controllers\\FathomletController@readCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/double",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:22",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomlets/{id}/double",
+        "php": "App\\Http\\Controllers\\FathomletController@readDouble"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/double-set",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:43",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlets/{id}/double-set",
+        "php": "App\\Http\\Controllers\\FathomletController@doubleSet"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlets/{id}/real",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:29",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomlets/{id}/real",
+        "php": "App\\Http\\Controllers\\FathomletController@readReal"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/columns",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:55",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomlist/columns",
+        "php": "App\\Http\\Controllers\\FathomletController@columns"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/columns-cast",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:60",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/columns-cast",
+        "php": "App\\Http\\Controllers\\FathomletController@columnsCast"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/pluck",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:50",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomlist/pluck",
+        "php": "App\\Http\\Controllers\\FathomletController@pluck"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomlist/since",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:72",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomlist/since",
+        "php": "App\\Http\\Controllers\\FathomletController@since"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomwords/lower",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:91",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET api/v1/fathomwords/lower",
+        "php": "App\\Http\\Controllers\\FathomletController@lower"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/fathomwords/upper",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:96",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/fathomwords/upper",
+        "php": "App\\Http\\Controllers\\FathomletController@upper"
       }
     },
     {
@@ -3840,6 +4042,18 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/v1/fathomlets",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/FathomletController.php:65",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/v1/fathomlets",
+        "php": "App\\Http\\Controllers\\FathomletController@store"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/v1/gauges/armed",
       "status": "generated",
       "file": "src/routes/api.rs",
@@ -5675,6 +5889,273 @@
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@columns",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: get() of the columns of a float column PHP fetches by PHP version"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "get() of the columns of a float column PHP fetches by PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:57",
+          "evidence": "`fathomlets.fdouble`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:55",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@columnsCast",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:60",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@deckCast",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:84",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@deckDouble",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FathomletController.php:81 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a float column PHP fetches by PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:81",
+          "evidence": "`fathomdecks.ddouble`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:77",
+      "details": {
+        "cut": "app/Http/Controllers/FathomletController.php:81",
+        "cut_reason": "gap",
+        "expressions": 8,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@doubleSet",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:43",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@lower",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "mb_strtolower() where PHP's final-sigma rule depends on the PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:93",
+          "evidence": "the app declares no PHP range: composer.json has no `require.php`; PHP lowercases a word-final Σ to σ on 7.3 to 8.2, to ς on 8.3 to 8.6"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:91",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@pluck",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: pluck() of a float column PHP fetches by PHP version"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "pluck() of a float column PHP fetches by PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:52",
+          "evidence": "`fathomlets.fdouble`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:50",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@readCast",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:36",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@readDouble",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FathomletController.php:26 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a float column PHP fetches by PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:26",
+          "evidence": "`fathomlets.fdouble`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:22",
+      "details": {
+        "cut": "app/Http/Controllers/FathomletController.php:26",
+        "cut_reason": "gap",
+        "expressions": 8,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@readReal",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FathomletController.php:33 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "read of a float column PHP fetches by PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:33",
+          "evidence": "`fathomlets.freal`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:29",
+      "details": {
+        "cut": "app/Http/Controllers/FathomletController.php:33",
+        "cut_reason": "gap",
+        "expressions": 8,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@show",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/FathomletController.php:19 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a float column PHP fetches by PHP version",
+          "location": "app/Http/Controllers/FathomletController.php:19",
+          "evidence": "`fathomlets.fdouble` (the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4), `fathomlets.freal` (the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4)"
+        }
+      ],
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:17",
+      "details": {
+        "cut": "app/Http/Controllers/FathomletController.php:19",
+        "cut_reason": "gap",
+        "expressions": 2,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@since",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:72",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@store",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:65",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\FathomletController@upper",
+      "status": "generated",
+      "file": "src/http/handlers/fathomlet_controller.rs",
+      "source": "app/Http/Controllers/FathomletController.php:96",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -9805,6 +10286,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "read of a float column PHP fetches by PHP version",
+      "count": 3,
+      "first": "app/Http/Controllers/FathomletController.php:81"
+    },
+    {
+      "class": "not_yet",
       "construct": "read of a model field of an unsupported type",
       "count": 3,
       "first": "app/Http/Controllers/FerruleController.php:72"
@@ -9904,6 +10391,12 @@
       "construct": "JSON of a model with a column whose cast isn't modelled here yet",
       "count": 1,
       "first": "app/Http/Controllers/SafeController.php:96"
+    },
+    {
+      "class": "not_yet",
+      "construct": "JSON of a model with a float column PHP fetches by PHP version",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:19"
     },
     {
       "class": "not_yet",
@@ -10021,9 +10514,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "get() of the columns of a float column PHP fetches by PHP version",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:57"
+    },
+    {
+      "class": "not_yet",
       "construct": "json_encode()",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:48"
+    },
+    {
+      "class": "not_yet",
+      "construct": "mb_strtolower() where PHP's final-sigma rule depends on the PHP version",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:93"
     },
     {
       "class": "not_yet",
@@ -10036,6 +10541,12 @@
       "construct": "new JsonResource",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:63"
+    },
+    {
+      "class": "not_yet",
+      "construct": "pluck() of a float column PHP fetches by PHP version",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:52"
     },
     {
       "class": "not_yet",

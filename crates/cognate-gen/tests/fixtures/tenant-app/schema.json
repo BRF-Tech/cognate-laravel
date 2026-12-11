@@ -2830,6 +2830,126 @@
         }
       ],
       "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "fathomlets",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('fathomlets_id_seq'::regclass)"
+        },
+        {
+          "name": "fname",
+          "type": "character varying(255)",
+          "nullable": false,
+          "auto_increment": false
+        },
+        {
+          "name": "fdouble",
+          "type": "double precision",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "freal",
+          "type": "real",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "fcast",
+          "type": "double precision",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "fhide",
+          "type": "double precision",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "fathomlets_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "schema": "public",
+      "name": "fathomdecks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "auto_increment": true,
+          "default": "nextval('fathomdecks_id_seq'::regclass)"
+        },
+        {
+          "name": "ddouble",
+          "type": "double precision",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "dcast",
+          "type": "double precision",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "auto_increment": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "fathomdecks_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true
+        }
+      ],
+      "foreign_keys": []
     }
   ],
   "views": []
