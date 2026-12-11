@@ -1119,7 +1119,7 @@ mod php_session_tests {
 }
 
 /// The `web` group's CSRF middleware, as the PHP app configures it (read from its code):
-/// php-facts records Laravel 13.45.0: PreventRequestForgery's rules (a `Sec-Fetch-Site` that says same-origin passes before the token, PreventRequestForgery.php:143-160).
+/// php-facts records Laravel 13.46.0: PreventRequestForgery's rules (a `Sec-Fetch-Site` that says same-origin passes before the token, PreventRequestForgery.php:143-160).
 /// - bootstrap/app.php:15: preventRequestForgery(except: ['hooks/*'], originOnly: false, allowSameSite: true)
 /// - route POST feeds/telescope: withoutMiddleware(`PreventRequestForgery`)
 /// - route POST mirror: withoutMiddleware(`PreventRequestForgery`)

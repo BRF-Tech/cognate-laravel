@@ -7,7 +7,7 @@
         "php": "8.4.28",
         "phpstan": "2.4.0",
         "larastan": "3.16.0",
-        "laravel": "13.45.0"
+        "laravel": "13.46.0"
     },
     "app_root": "php/tests/fixtures/kiln-app",
     "types": {
