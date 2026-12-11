@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/report_counts.rs"]
+mod report_counts;
+
 /// Cognate's fixtures the Laravel Go target is checked on: the first six since the start, then
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
 /// the app-fn-tenant fix (a tenant one of the app's functions starts), of what the app's own functions
@@ -4815,4 +4818,129 @@ fn route_model_binding_queries_the_column_php_does() {
         let found = gaps(method);
         assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
     }
+}
+
+/// What a Go golden app answers 501 as a whole, read from its source: a function whose body is
+/// `return php.NotTranslated()` (a handler, a closure, the stand-in of an unrendered handler or
+/// dispatcher), the routes registered to one, the handlers documented as one, and the app's
+/// functions the target doesn't write.
+fn go_whole(app: &Path, report: &serde_json::Value) -> report_counts::Whole {
+    let mut files = BTreeMap::new();
+    read_tree(app, app, &mut files);
+    let mut whole = report_counts::Whole::default();
+    // Go function -> whether its body is a bare 501; PHP label -> its Go function; route label ->
+    // the Go function it is registered to.
+    let mut bare: BTreeMap<String, bool> = BTreeMap::new();
+    let mut doc: BTreeMap<String, String> = BTreeMap::new();
+    let mut registered: BTreeMap<String, String> = BTreeMap::new();
+    for (path, text) in &files {
+        if !path.ends_with(".go") || !(path.starts_with("handlers/") || path.starts_with("routes/"))
+        {
+            continue;
+        }
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            if let Some(name) = line
+                .strip_prefix("func ")
+                .and_then(|r| r.split_once('('))
+                .map(|(n, _)| n)
+                .filter(|n| !n.is_empty())
+            {
+                let stub = lines.get(i + 1) == Some(&"\treturn php.NotTranslated()")
+                    && lines.get(i + 2) == Some(&"}");
+                bare.insert(name.to_owned(), stub);
+            }
+            if let Some((name, rest)) = line
+                .strip_prefix("// ")
+                .and_then(|r| r.split_once(" is PHP's `"))
+                && let Some((php, _)) = rest.split_once('`')
+            {
+                doc.insert(php.to_owned(), name.to_owned());
+            }
+            if path.starts_with("routes/")
+                && let Some(comment) = line.trim_start().strip_prefix("// ")
+                && let Some(next) = lines.get(i + 1)
+                && let Some((_, after)) = next.split_once("handlers.")
+            {
+                let name: String = after
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                // `// GET|HEAD a/{b}, a/{c} (dispatcher)`: the routes a line registers; one
+                // without methods takes the first one's.
+                let labels = comment.split_once(" (").map_or(comment, |(l, _)| l);
+                fn methods_of(label: &str) -> Option<&str> {
+                    label
+                        .split_once(' ')
+                        .map(|(m, _)| m)
+                        .filter(|m| m.chars().all(|c| c.is_ascii_uppercase() || c == '|'))
+                }
+                let Some(methods) = methods_of(labels) else {
+                    continue;
+                };
+                for label in labels.split(", ") {
+                    let label = match methods_of(label) {
+                        Some(_) => label.to_owned(),
+                        None => format!("{methods} {label}"),
+                    };
+                    registered.insert(label, name.clone());
+                }
+            }
+        }
+    }
+    let is_bare = |name: Option<&String>| name.and_then(|n| bare.get(n)) == Some(&true);
+    for (label, name) in &registered {
+        if is_bare(Some(name)) {
+            whole.routes.insert(format!("route:{label}"));
+        }
+    }
+    for u in report["units"].as_array().unwrap() {
+        let id = u["id"].as_str().unwrap();
+        match u["kind"].as_str().unwrap() {
+            "handler" | "function" => {
+                let php = id.split_once(':').map_or("", |(_, p)| p);
+                let name = doc.get(php);
+                if name.is_none() || is_bare(name) {
+                    whole.units.insert(id.to_owned());
+                }
+            }
+            "route" if is_bare(u["details"]["php"].as_str().and_then(|p| doc.get(p))) => {
+                whole.routes.insert(id.to_owned());
+            }
+            _ => {}
+        }
+    }
+    whole
+}
+
+/// Every Go golden report counts what its Go code runs (`crates/cognate-gen/tests/common/
+/// report_counts.rs`, the Laravel Rust target's golden tests run the same check): the complete
+/// routes are the route units generated, a unit the Go code answers 501 for as a whole is a stub
+/// with nothing translated, the summary and the diff coverage count the units, and the coverage
+/// totals are the units' own counts.
+#[test]
+fn every_golden_report_counts_what_its_go_code_runs() {
+    let mut bad = Vec::new();
+    let (mut routes, mut units) = (0, 0);
+    for fixture in FIXTURES {
+        let app = root().join("tests/golden").join(fixture);
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(app.join("cognate/report.json")).unwrap(),
+        )
+        .unwrap();
+        let whole = go_whole(&app, &report);
+        routes += whole.routes.len();
+        units += whole.units.len();
+        bad.extend(report_counts::check(fixture, &report, &whole));
+    }
+    assert!(
+        routes > 0 && units > 0,
+        "no route or unit answers 501 as a whole: the source isn't read"
+    );
+    assert!(
+        bad.is_empty(),
+        "{} problems:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
