@@ -74,19 +74,35 @@ pub fn check(app: &str, report: &Value, whole: &Whole) -> Vec<String> {
         }
     }
 
-    // A route `routes.body_only` counts (its body translated, a middleware stubbed) runs its
-    // body: none answers 501 as a whole.
+    // `routes.body_only` counts the routes whose handler body this target translated and that a
+    // stubbed middleware keeps from being complete: the same two fields of each route unit, its
+    // stubbed-middleware reason and its details.body. Such a route answers 501 until the
+    // middleware is translated, through the middleware, never through its own code: none answers
+    // 501 as a whole, and the figure is the number of such route units.
+    let mut body_only: Vec<&str> = Vec::new();
     for u in &routes {
         let stubbed = u["reasons"].as_array().is_some_and(|r| {
             r.iter()
                 .any(|x| x.as_str().is_some_and(|x| x.contains("middleware stubbed")))
         });
+        if !stubbed || u["details"]["body"] != "translated" {
+            continue;
+        }
         let id = u["id"].as_str().unwrap_or_default();
-        if stubbed && whole.routes.contains(id) {
+        body_only.push(id);
+        if whole.routes.contains(id) {
             bad.push(format!(
-                "{app}: {id} has a stubbed middleware and answers 501 as a whole; routes.body_only counts it"
+                "{app}: {id} has its body translated and a stubbed middleware, and answers 501 as a whole; routes.body_only counts it"
             ));
         }
+    }
+    let counted = n(&report["routes"], "body_only");
+    if counted != body_only.len() as u64 {
+        bad.push(format!(
+            "{app}: routes.body_only is {counted}, but {} route units have their body translated and a stubbed middleware: {}",
+            body_only.len(),
+            body_only.join(", ")
+        ));
     }
 
     // The summary counts the units.

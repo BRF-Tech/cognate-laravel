@@ -4,7 +4,7 @@
   "generator": {
     "package": "brf-tech/cognate-laravel",
     "version": "0.0.1",
-    "laravel": "13.45.0"
+    "laravel": "13.46.0"
   },
   "app_root": "crates/cognate-gen/tests/fixtures/campus-app/app",
   "types": {

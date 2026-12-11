@@ -2380,14 +2380,27 @@ mod tests {
         }
     }
 
-    /// An app with one model on `tides`, and `config/app.php` holding `timezone` as given (no file
-    /// when `None`: Laravel's default, `env('APP_TIMEZONE', 'UTC')`).
+    /// An app with one model on `tides` (its source a plain Eloquent model, the Laravel version
+    /// php-facts records a supported one, as collector output has it), and `config/app.php`
+    /// holding `timezone` as given (no file when `None`: Laravel's default,
+    /// `env('APP_TIMEZONE', 'UTC')`).
     fn app(timezone: Option<&str>) -> (tempfile::TempDir, Facts) {
         let dir = tempfile::tempdir().unwrap();
         let app = dir.path();
         std::fs::write(
             app.join("php-facts.json"),
-            r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "attributes": [{"name": "id", "cast": "int"}, {"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
+            r#"{"schema": "cognate.php-facts/1", "generator": {"laravel": "13.45.0"}, "laravel": {"routes": [], "models": [{"class": "App\\Models\\Tide", "raw": {"table": "tides", "attributes": [{"name": "id", "cast": "int"}, {"name": "noted_at", "cast": "datetime"}, {"name": "logged_at", "cast": "datetime"}, {"name": "seen_at", "cast": "datetime"}]}}]}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            app.join("composer.json"),
+            r#"{"autoload": {"psr-4": {"App\\": "app/"}}}"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(app.join("app/Models")).unwrap();
+        std::fs::write(
+            app.join("app/Models/Tide.php"),
+            "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass Tide extends Model\n{\n}\n",
         )
         .unwrap();
         if let Some(tz) = timezone {

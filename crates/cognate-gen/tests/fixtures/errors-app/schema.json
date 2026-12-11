@@ -207,6 +207,187 @@
       "primary_key": ["id"],
       "indexes": [],
       "foreign_keys": []
+    },
+    {
+      "name": "holdlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "trashlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "deleted_at", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "binlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "binned_at", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "heaplets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "deleted_at", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "droplets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "deleted_at", "type": "datetime", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "sievelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "sluicelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "scopelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "tracelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "tenantlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "tenant_id", "type": "varchar", "nullable": true},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "bootlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "pondlets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    {
+      "name": "traitscopelets",
+      "columns": [
+        {"name": "id", "type": "integer", "nullable": false, "auto_increment": true},
+        {"name": "code", "type": "varchar", "nullable": false},
+        {"name": "holdlet_id", "type": "integer", "nullable": true},
+        {"name": "live", "type": "integer", "nullable": false},
+        {"name": "created_at", "type": "datetime", "nullable": true},
+        {"name": "updated_at", "type": "datetime", "nullable": true}
+      ],
+      "primary_key": ["id"],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []

@@ -22,7 +22,7 @@
   ["errors-app", "Stampset", "aWrite", "501", ["its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`)"]],
   ["errors-app", "Stampset", "bWrite", "501", ["its key `stampsets.id` is left out (cast set not provable: trait `App\\Models\\Concerns\\SetsBstamp`)"]],
   ["errors-app", "Stampset", "formatRead", "501", ["`formatsets.fstamp`", "cast status unknown: `App\\Models\\Formatset` sets its own `$dateFormat`"]],
-  ["errors-app", "Stampset", "traitRead", "501", ["its key `traitsets.id` is left out (cast set not provable: trait `Vendor\\Stamps\\HasStamps`)"]],
+  ["errors-app", "Stampset", "traitRead", "501", ["a global scope may filter its queries", "`Vendor\\Stamps\\HasStamps`: its source isn't in the app"]],
   ["errors-app", "Stampset", "mergeRead", "501", ["its key `mergesets.id` is left out (cast set not provable: mergeCasts)"]],
   ["errors-app", "Stampset", "logicRead", "501", ["its key `logicsets.id` is left out (cast set not provable: computed casts())"]],
   ["tenant-app", "Shoal", "store", "text", ["opt_uncast_time_text("]],

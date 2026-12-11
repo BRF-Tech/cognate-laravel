@@ -1553,8 +1553,9 @@ fn a_guard_prefix_stops_before_the_first_write() {
     // model whose left-out column PHP's JSON leaves out too (`TideController@driftShow` and
     // `@driftBySerial`), and the routes of models whose casts model:show didn't confirm that are
     // translated: Gauge's 11 (a handler doesn't read or write its `date` and `decimal:2` columns
-    // yet), Meter's 2 of `caption`, Shelf's 4 and Coffer's 4 of `cipher` and `pass`, Pennant's
-    // JSON (an enum cast named through an aliased import), Veil's and Mask's 4 (a literal
+    // yet), Meter's 2 of `caption`, Coffer's 4 of `cipher` and `pass` (not Shelf's: a global
+    // scope keeps it in PHP), Pennant's JSON (an enum cast named through an aliased import),
+    // Veil's and Mask's 4 (a literal
     // `$hidden` or `$visible` on a column model:show didn't list) and a read of `code` on each of
     // Shroud, Cowl and Hood (a visibility override), Gambeson's and Jupon's 4 (Laravel 13's
     // `#[Hidden]` and `#[Visible]`) and Coif's read of `label` (its `#[Appends]` makes only the
@@ -1584,7 +1585,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        4 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 2 + 1 + 2
+        4 + 1 + safe + plumb + 3 + 2 + 11 + 2 + 4 + 1 + 4 + 3 + 4 + 1 + 1 + 2 + 2 + 2 + 1 + 2
     );
 }
 
@@ -5213,7 +5214,8 @@ type UncastRow = (String, String, String, String, Vec<String>);
 /// (PostgreSQL, a model model:show reported no attributes for, in an app whose zone comes from the
 /// environment). `Stampset`, `Traitset`, `Mergeset` and `Logicset` don't prove their cast set from
 /// their source (an app trait, a package trait, `mergeCasts()`, a computed `casts()`), so each
-/// leaves its key out and stays in PHP, and their routes answer 501 naming why; `Chronlet`'s
+/// leaves its key out and stays in PHP, and their routes answer 501 naming why (`Traitset`'s name
+/// the global scope its package trait may add, the first reason PHP keeps it); `Chronlet`'s
 /// `timestamp` cast isn't modelled exactly on its `datetime` column, which it leaves out.
 /// (fixture, controller, method, what the target writes, words): `exact`, translated in full;
 /// `text`, translated with text written or compared through the runtime's table-proven op (the
@@ -5405,7 +5407,9 @@ fn the_php_input_module_is_the_template() {
 /// `Spindle`'s key `id` (bigint) has the `string` cast: the model leaves its key out and each
 /// handler of it answers 501. `Crate`'s `DELETED_AT` names `archived_at`, `character
 /// varying(255)`: `SoftDeletes`' `datetime` cast isn't modelled exactly there, so the column is
-/// left out. `Coffer`'s security casts on `text` are adopted and their own rules decide:
+/// left out; the model keeps that gap, and as `SoftDeletes` adds a global scope, PHP keeps the
+/// model and its handlers answer 501 naming the scope. `Coffer`'s security casts on `text`
+/// are adopted and their own rules decide:
 /// `encrypted` and `hashed` are read and written through the cast, `AsEncryptedCollection` and
 /// `encrypted:array` answer 501.
 const UNCONFIRMED_PATHS: &[(&str, &str, &str, &[&str])] = &[
@@ -5443,12 +5447,17 @@ const UNCONFIRMED_PATHS: &[(&str, &str, &str, &[&str])] = &[
     ("SpindleController", "show", "501", &["Spindle"]),
     ("SpindleController", "fiber", "501", &["Spindle"]),
     ("SpindleController", "store", "501", &["Spindle"]),
-    ("CrateController", "show", "501", &["`crates.archived_at`"]),
+    (
+        "CrateController",
+        "show",
+        "501",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
     (
         "CrateController",
         "archivedAt",
         "501",
-        &["`crates.archived_at`", "`character varying(255)`"],
+        &["global scope", "Eloquent\\SoftDeletes"],
     ),
     ("CofferController", "cipher", "exact", &[]),
     ("CofferController", "storeCipher", "exact", &[]),
@@ -5874,8 +5883,8 @@ type ConfirmPair = (
 
 /// The casts only a model's own source declares, or Eloquent adds, that the generator models
 /// exactly on their columns' types, in every fixture that has one (tenant-app): `Gauge`'s (one
-/// per shape), `Sketch`'s `array` on `jsonb`, and `Shelf`'s dates on `timestamp(0)` (`created_at`
-/// and `updated_at` with timestamps on, `deleted_at` from `SoftDeletes`).
+/// per shape) and `Sketch`'s `array` on `jsonb`. `Shelf`'s dates have no pair: the global scope
+/// `SoftDeletes` adds keeps the model in PHP, so neither side generates it.
 const CONFIRM_PAIRS: &[ConfirmPair] = &[
     (
         "tenant-app",
@@ -5943,30 +5952,6 @@ const CONFIRM_PAIRS: &[ConfirmPair] = &[
     ),
     (
         "tenant-app",
-        "Shelf",
-        "deleted_at",
-        "datetime",
-        "ShelfController",
-        &["deletedAt", "show"],
-    ),
-    (
-        "tenant-app",
-        "Shelf",
-        "created_at",
-        "datetime",
-        "ShelfController",
-        &["createdAt", "storeLabel", "show"],
-    ),
-    (
-        "tenant-app",
-        "Shelf",
-        "updated_at",
-        "datetime",
-        "ShelfController",
-        &["storeLabel", "show"],
-    ),
-    (
-        "tenant-app",
         "Coffer",
         "cipher",
         "encrypted",
@@ -6000,16 +5985,9 @@ const CONFIRM_PAIRS: &[ConfirmPair] = &[
 ];
 
 /// The columns model:show reports with the `datetime` cast on the models of `CONFIRM_PAIRS` it
-/// reported no attributes for: Eloquent's dates (`getDates()`: the timestamps, when they are on)
-/// and the column `SoftDeletes` casts.
-const CONFIRM_DATES: &[(&str, &str, &[&str])] = &[
-    ("tenant-app", "Sketch", &["created_at", "updated_at"]),
-    (
-        "tenant-app",
-        "Shelf",
-        &["created_at", "updated_at", "deleted_at"],
-    ),
-];
+/// reported no attributes for: Eloquent's dates (`getDates()`: the timestamps, when they are on).
+const CONFIRM_DATES: &[(&str, &str, &[&str])] =
+    &[("tenant-app", "Sketch", &["created_at", "updated_at"])];
 
 /// The fixture's php-facts.json with each of `casts` (column, cast) of `class` confirmed. A model
 /// php-facts lists no attributes for gets them as model:show lists them when it reads the table
@@ -6211,7 +6189,7 @@ fn column_type(fixture: &str, class: &str, column: &str) -> String {
 /// as if model:show had confirmed it. Each model of `CONFIRM_PAIRS` is generated from its fixture
 /// as it is and with model:show confirming its casts there; per pair, the model's lines naming the
 /// column and each handler that reads, writes or shows it (function and report unit) are the same
-/// in both, and `Gauge`'s, `Shelf`'s and `Coffer`'s whole model and handler files are too. The
+/// in both, and `Gauge`'s and `Coffer`'s whole model and handler files are too. The
 /// table it prints (pair, cast, column type, identical or what differs) goes in the push request.
 #[test]
 fn an_exact_unconfirmed_cast_generates_what_a_confirmed_one_does() {
@@ -6258,7 +6236,7 @@ fn an_exact_unconfirmed_cast_generates_what_a_confirmed_one_does() {
                 bad.push(format!("{class}.{column} `{cast}`: {}", differs.join(", ")));
             }
         }
-        if matches!(class, "Gauge" | "Shelf" | "Coffer") {
+        if matches!(class, "Gauge" | "Coffer") {
             let snake = snake_name(class);
             for path in [
                 format!("src/models/{snake}.rs"),
@@ -7635,6 +7613,761 @@ fn a_model_with_an_attribute_the_generator_doesn_t_read_or_without_its_key_stays
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// The models a global scope reaches, and the ones it doesn't: (fixture, class, want, words).
+/// `kept`: PHP keeps the model, its reason naming `words`; `kept-not-scope`: PHP keeps it for
+/// another reason (`words`), no global scope (tenant-app's `Ledger` uses an app trait named
+/// `SoftDeletes`); `generated`: the model is generated. errors-app has one model per way a scope
+/// reaches a model: `SoftDeletes` on the class (`Trashlet`, `Binlet` with its own `DELETED_AT`),
+/// through an app parent (`Heaplet`) or an app trait (`Droplet`), `addGlobalScope()` in
+/// `booted()` (`Sievelet`), in `boot()` with a scope class (`Sluicelet`) or in an app trait's boot
+/// method (`Tracelet`), `#[ScopedBy]` on the class (`Scopelet`) or a trait (`Traitscopelet`),
+/// `#[Boot]` (`Bootlet`), a provider's `addGlobalScope()` (`Pondlet`) and a package trait that
+/// adds one (`Tenantlet`); `Holdlet` has none, only relations to them. A class whose source isn't
+/// found (bridge-app's `Order`, errors-app's `Traitset`) keeps the model too; the stancl tenants
+/// of tenant-app, run-app, campus-app, apiary-app and herbarium-app, on the package versions
+/// their composer.lock pins and the table has checked, are generated. An app without a
+/// composer.lock is `a_package_class_without_a_composer_lock_keeps_the_model`'s.
+const SCOPED_MODELS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "errors-app",
+        "Trashlet",
+        "kept",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "errors-app",
+        "Binlet",
+        "kept",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "errors-app",
+        "Heaplet",
+        "kept",
+        &[
+            "global scope",
+            "Eloquent\\SoftDeletes",
+            "App\\Models\\TrashBase",
+        ],
+    ),
+    (
+        "errors-app",
+        "Droplet",
+        "kept",
+        &[
+            "global scope",
+            "Eloquent\\SoftDeletes",
+            "App\\Models\\Concerns\\Discards",
+        ],
+    ),
+    (
+        "errors-app",
+        "Sievelet",
+        "kept",
+        &["global scope", "addGlobalScope", "App\\Models\\Sievelet"],
+    ),
+    (
+        "errors-app",
+        "Sluicelet",
+        "kept",
+        &["global scope", "addGlobalScope", "App\\Models\\Sluicelet"],
+    ),
+    ("errors-app", "Scopelet", "kept", &["ScopedBy"]),
+    ("errors-app", "Traitscopelet", "kept", &["ScopedBy"]),
+    (
+        "errors-app",
+        "Tracelet",
+        "kept",
+        &[
+            "global scope",
+            "addGlobalScope",
+            "App\\Models\\Concerns\\LiveOnly",
+        ],
+    ),
+    ("errors-app", "Bootlet", "kept", &["Boot"]),
+    (
+        "errors-app",
+        "Pondlet",
+        "kept",
+        &[
+            "global scope",
+            "addGlobalScope",
+            "app/Providers/AppServiceProvider.php",
+        ],
+    ),
+    (
+        "errors-app",
+        "Tenantlet",
+        "kept",
+        &[
+            "global scope",
+            "Stancl\\Tenancy\\Database\\Concerns\\BelongsToTenant",
+        ],
+    ),
+    ("errors-app", "Holdlet", "generated", &[]),
+    (
+        "errors-app",
+        "Traitset",
+        "kept",
+        &["global scope", "Vendor\\Stamps\\HasStamps"],
+    ),
+    (
+        "tenant-app",
+        "Shelf",
+        "kept",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "Crate",
+        "kept",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    ("tenant-app", "Tenant", "generated", &[]),
+    ("tenant-app", "Ledger", "kept-not-scope", &["ledgers.id"]),
+    (
+        "keyed-app",
+        "Post",
+        "kept",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "bridge-app",
+        "Order",
+        "kept",
+        &["global scope", "Acme\\Attachments\\HasAttachments"],
+    ),
+    ("run-app", "Workspace", "generated", &[]),
+    ("campus-app", "Campus", "generated", &[]),
+    ("apiary-app", "Apiary", "generated", &[]),
+    ("herbarium-app", "Herbarium", "generated", &[]),
+];
+
+/// Why a package class's scope isn't verified in an app without a composer.lock.
+const NO_LOCK: &str = "no composer.lock to verify the package version";
+
+/// errors-app's controllers over the scoped models, and the words their gaps name.
+const SCOPED_CONTROLLERS: &[(&str, &[&str])] = &[
+    (
+        "TrashletController",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "BinletController",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "HeapletController",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "DropletController",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    ("SieveletController", &["global scope", "addGlobalScope"]),
+    ("SluiceletController", &["global scope", "addGlobalScope"]),
+    ("ScopeletController", &["ScopedBy"]),
+    ("TraitscopeletController", &["ScopedBy"]),
+    ("TraceletController", &["global scope", "addGlobalScope"]),
+    ("BootletController", &["Boot"]),
+    ("PondletController", &["global scope", "addGlobalScope"]),
+    ("TenantletController", &["global scope", "BelongsToTenant"]),
+];
+
+/// The handlers every controller of `SCOPED_CONTROLLERS` has: a read, a binding, writes, and
+/// reads through `Holdlet`'s relation to the scoped model.
+const SCOPED_METHODS: &[&str] = &[
+    "index",
+    "bind",
+    "save",
+    "create",
+    "relationQuery",
+    "relation",
+    "relationWith",
+];
+
+/// `TrashletController`'s other handlers: the soft-delete reads and writes, `withTrashed()` and
+/// `onlyTrashed()`, and its binding of a trashed row.
+const TRASHLET_METHODS: &[&str] = &[
+    "appMethod",
+    "bindTrashed",
+    "delete",
+    "forceDelete",
+    "trashed",
+    "count",
+    "destroy",
+    "exists",
+    "fail",
+    "find",
+    "first",
+    "firstOrCreate",
+    "onlyTrashed",
+    "pluck",
+    "queryDelete",
+    "queryForceDelete",
+    "queryRestore",
+    "queryUpdate",
+    "restore",
+    "where",
+    "withTrashed",
+];
+
+/// The other fixtures' handlers of a scoped model: (fixture, controller, method, words). Each
+/// answers 501 naming the scope.
+const SCOPED_PATHS: &[(&str, &str, &str, &[&str])] = &[
+    (
+        "keyed-app",
+        "KeyedController",
+        "post",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "keyed-app",
+        "KeyedController",
+        "draft",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "keyed-app",
+        "KeyedController",
+        "byId",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "keyed-app",
+        "KeyedController",
+        "authorPost",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "keyed-app",
+        "KeyedController",
+        "archived",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "keyed-app",
+        "KeyedController",
+        "raw",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "ShelfController",
+        "show",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "ShelfController",
+        "createdAt",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "ShelfController",
+        "deletedAt",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "ShelfController",
+        "storeLabel",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "CrateController",
+        "show",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "tenant-app",
+        "CrateController",
+        "archivedAt",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "bridge-app",
+        "OrderController",
+        "show",
+        &["global scope", "Acme\\Attachments\\HasAttachments"],
+    ),
+    (
+        "bridge-app",
+        "OrderController",
+        "label",
+        &["global scope", "Acme\\Attachments\\HasAttachments"],
+    ),
+];
+
+/// errors-app's job and command over a scoped model: (unit, words). Neither is generated, and
+/// each names the scope.
+const SCOPED_UNITS: &[(&str, &[&str])] = &[
+    (
+        "job:App\\Jobs\\RenameTrashlet",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+    (
+        "command:trashlets:count",
+        &["global scope", "Eloquent\\SoftDeletes"],
+    ),
+];
+
+/// The rows of `SCOPED_MODELS` that `out` of one fixture breaks.
+fn scoped_model_rows(fixture: &str, out: &BTreeMap<String, String>) -> Vec<String> {
+    let rows: Vec<(&str, &str, &[&str])> = SCOPED_MODELS
+        .iter()
+        .filter(|r| r.0 == fixture)
+        .map(|&(_, class, want, words)| (class, want, words))
+        .collect();
+    model_rows(fixture, out, &rows)
+}
+
+/// The rows (class, want, words) that `out` breaks, each labelled `label`: `kept`, `kept-not-scope`
+/// and `generated` as in `SCOPED_MODELS`.
+fn model_rows(
+    label: &str,
+    out: &BTreeMap<String, String>,
+    rows: &[(&str, &str, &[&str])],
+) -> Vec<String> {
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let mut bad = Vec::new();
+    for &(class, want, words) in rows {
+        let id = format!("model:App\\Models\\{class}");
+        let Some(reasons) = unit_words(&report, &id) else {
+            bad.push(format!("{label} {class}: no unit"));
+            continue;
+        };
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+            .unwrap();
+        let kept = unit["status"] == "kept-in-PHP";
+        let file = out.contains_key(&cast_model_file(class));
+        let named = words.iter().all(|w| reasons.contains(w));
+        let ok = match want {
+            "kept" => kept && named && !file,
+            "kept-not-scope" => kept && named && !reasons.contains("global scope"),
+            _ => !kept && file,
+        };
+        if !ok {
+            bad.push(format!(
+                "{label} {class}: want {want} {words:?}, status {} (model file {file}): {reasons}",
+                unit["status"]
+            ));
+        }
+    }
+    bad
+}
+
+/// The rows of `SCOPED_UNITS` that errors-app's `report` breaks.
+fn scoped_unit_rows(report: &serde_json::Value) -> Vec<String> {
+    let mut bad = Vec::new();
+    for &(id, words) in SCOPED_UNITS {
+        let Some(text) = unit_words(report, id) else {
+            bad.push(format!("{id}: no unit"));
+            continue;
+        };
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        if unit["status"] == "generated" || !words.iter().all(|w| text.contains(w)) {
+            bad.push(format!("{id}: {} {text}", unit["status"]));
+        }
+    }
+    bad
+}
+
+/// A model with an app or package global scope stays in PHP, and every handler, job and command
+/// that uses it answers 501 naming the scope (`SCOPED_MODELS`, `SCOPED_CONTROLLERS`,
+/// `SCOPED_PATHS`, `SCOPED_UNITS`).
+#[test]
+fn a_model_with_a_global_scope_stays_in_php_naming_it() {
+    let mut bad = Vec::new();
+    for fixture in [
+        "errors-app",
+        "tenant-app",
+        "keyed-app",
+        "bridge-app",
+        "run-app",
+        "campus-app",
+        "apiary-app",
+        "herbarium-app",
+    ] {
+        let out = outputs(fixture);
+        bad.extend(scoped_model_rows(fixture, &out));
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let mut rows: Vec<(&str, &str, &str, &[&str])> = SCOPED_PATHS
+            .iter()
+            .filter(|r| r.0 == fixture)
+            .map(|&(_, c, m, w)| (c, m, "501", w))
+            .collect();
+        if fixture == "errors-app" {
+            for &(controller, words) in SCOPED_CONTROLLERS {
+                rows.extend(
+                    SCOPED_METHODS
+                        .iter()
+                        .map(|&m| (controller, m, "501", words)),
+                );
+            }
+            let words = SCOPED_CONTROLLERS[0].1;
+            rows.extend(
+                TRASHLET_METHODS
+                    .iter()
+                    .map(|&m| ("TrashletController", m, "501", words)),
+            );
+            bad.extend(scoped_unit_rows(&report));
+        }
+        bad.extend(cast_path_rows(&report, &rows));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The string literals of a const table in a source file, from its opening line to its closing
+/// `];`, in order, unescaped.
+fn table_literals(source: &str, from: &str) -> Vec<String> {
+    let start = source.find(from).unwrap_or_else(|| panic!("no {from}"));
+    let rest = &source[start + from.len()..];
+    let end = rest
+        .find("\n];")
+        .unwrap_or_else(|| panic!("no end of {from}"));
+    rest[..end]
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(|s| s.replace("\\\\", "\\"))
+        .collect()
+}
+
+/// The shared table of package classes (php/tests/fixtures/model-classes.json).
+fn shared_model_classes() -> serde_json::Value {
+    let path = root().join("../../php/tests/fixtures/model-classes.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// The generator's table of package classes (models.rs) is the shared one PHP checks: each row's
+/// class, package, range, role, cast, scope and traits.
+#[test]
+fn the_generators_model_class_table_is_the_shared_one() {
+    let source = include_str!("../src/models.rs");
+    let ours = table_literals(source, "const MODEL_CLASSES: &[ClassRow] = &[\n");
+    let shared = shared_model_classes();
+    let mut theirs: Vec<String> = Vec::new();
+    for r in shared["rows"].as_array().unwrap() {
+        for k in ["class", "package", "range", "role", "cast", "scope"] {
+            theirs.push(r[k].as_str().unwrap().to_owned());
+        }
+        let traits: Vec<&str> = r["traits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_str().unwrap())
+            .collect();
+        theirs.push(traits.join(","));
+    }
+    assert_eq!(
+        ours, theirs,
+        "copy php/tests/fixtures/model-classes.json into models.rs"
+    );
+}
+
+/// The Laravel range the generator supports is one constant (models.rs), the one the shared
+/// table records, and the table's laravel/framework rows take it.
+#[test]
+fn the_supported_laravel_range_is_one_constant() {
+    let source = include_str!("../src/models.rs");
+    let ours = source
+        .lines()
+        .find(|l| l.starts_with("pub const SUPPORTED_LARAVEL: &str = \""))
+        .and_then(|l| l.split('"').nth(1));
+    let shared = shared_model_classes();
+    assert_eq!(ours, shared["supported_laravel"].as_str());
+    for r in shared["rows"].as_array().unwrap() {
+        if r["package"] == "laravel/framework" {
+            assert_eq!(r["range"], "supported", "{}", r["class"]);
+        }
+    }
+}
+
+/// Every generated file, plus the report, from `opts`.
+fn outputs_of(opts: &Options) -> BTreeMap<String, String> {
+    let generated = cognate_gen::generate(opts).expect("generate");
+    let mut out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.clone()))
+        .collect();
+    out.insert(
+        "cognate/report.json".to_owned(),
+        serde_json::to_string_pretty(&generated.report).unwrap() + "\n",
+    );
+    out
+}
+
+/// A copy of granary-app with `files` (path, text) written into it: its outputs.
+fn granary_with(files: &[(&str, &str)]) -> BTreeMap<String, String> {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("granary-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    for &(path, text) in files {
+        let path = app.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    opts.app_dir = app;
+    outputs_of(&opts)
+}
+
+/// A provider that adds a global scope to a class the call doesn't name (`$model::addGlobalScope()`,
+/// the class read at run time).
+const UNNAMED_SCOPE_PROVIDER: &str = r#"<?php
+
+namespace App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+class ScopeServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        foreach (config('scoped.models', []) as $model) {
+            $model::addGlobalScope('lent', fn ($query) => $query->whereNotNull('lent_at'));
+        }
+    }
+}
+"#;
+
+/// An `addGlobalScope()` on a class the call doesn't name may scope any model: every model of the
+/// app stays in PHP, its reason naming the call and the file. granary-app's two models are
+/// generated without it.
+#[test]
+fn an_add_global_scope_on_a_class_it_does_not_name_keeps_every_model() {
+    let out = granary_with(&[(
+        "app/Providers/ScopeServiceProvider.php",
+        UNNAMED_SCOPE_PROVIDER,
+    )]);
+    let words: &[&str] = &[
+        "global scope",
+        "addGlobalScope",
+        "app/Providers/ScopeServiceProvider.php",
+    ];
+    let bad = model_rows(
+        "granary-app with `$model::addGlobalScope()`",
+        &out,
+        &[("Member", "kept", words), ("Packet", "kept", words)],
+    );
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A Filament panel provider whose builder calls `->tenant()`.
+const TENANT_PANEL: &str = r#"<?php
+
+namespace App\Providers\Filament;
+
+use App\Models\Member;
+use Filament\Panel;
+use Filament\PanelProvider;
+
+class AdminPanelProvider extends PanelProvider
+{
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->default()
+            ->id('admin')
+            ->path('admin')
+            ->tenant(Member::class);
+    }
+}
+"#;
+
+/// A Filament resource of `Packet`.
+const PACKET_RESOURCE: &str = r#"<?php
+
+namespace App\Filament\Resources;
+
+use App\Models\Packet;
+use Filament\Resources\Resource;
+
+class PacketResource extends Resource
+{
+    protected static ?string $model = Packet::class;
+}
+"#;
+
+/// A Filament panel whose builder calls `->tenant()` (a provider under app/Providers/) scopes the
+/// queries of its resources to the tenant (`Filament\Resources\Resource\Concerns\BelongsToTenant`):
+/// the model a resource names (`$model`) stays in PHP, its reason naming the scope and the
+/// provider, and the tenant model stays generated. The same provider with the call only in a
+/// comment keeps nothing.
+#[test]
+fn a_filament_panel_with_a_tenant_keeps_its_resources_models() {
+    let generated: &[&str] = &[];
+    let words: &[&str] = &[
+        "global scope",
+        "Filament\\Resources\\Resource\\Concerns\\BelongsToTenant",
+        "app/Providers/Filament/AdminPanelProvider.php",
+    ];
+    let panel = "app/Providers/Filament/AdminPanelProvider.php";
+    let resource = "app/Filament/Resources/PacketResource.php";
+    let mut bad = model_rows(
+        "granary-app with a panel's `->tenant()`",
+        &granary_with(&[(panel, TENANT_PANEL), (resource, PACKET_RESOURCE)]),
+        &[
+            ("Packet", "kept", words),
+            ("Member", "generated", generated),
+        ],
+    );
+    let comment = TENANT_PANEL.replace(
+        "->path('admin')\n            ->tenant(Member::class);",
+        "->path('admin');\n        // ->tenant(Member::class);",
+    );
+    assert_ne!(comment, TENANT_PANEL);
+    bad.extend(model_rows(
+        "granary-app with `->tenant()` in a comment",
+        &granary_with(&[(panel, comment.as_str()), (resource, PACKET_RESOURCE)]),
+        &[
+            ("Packet", "generated", generated),
+            ("Member", "generated", generated),
+        ],
+    ));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A package class whose installed version the shared table hasn't checked keeps the model: a copy
+/// of apiary-app whose composer.lock pins stancl/tenancy outside the table's range keeps `Apiary`
+/// (a stancl tenant) in PHP, its reason naming the package and the version; `Hive`, which no
+/// package class reaches, stays generated.
+#[test]
+fn a_package_version_outside_the_checked_range_keeps_the_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("apiary-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let lock_path = app.join("composer.lock");
+    let mut lock: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&lock_path).unwrap()).unwrap();
+    let tenancy = lock["packages"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p["name"] == "stancl/tenancy")
+        .expect("stancl/tenancy in the lock");
+    assert_eq!(tenancy["version"], "v3.10.1");
+    tenancy["version"] = "v3.11.0".into();
+    std::fs::write(&lock_path, serde_json::to_string_pretty(&lock).unwrap()).unwrap();
+    opts.app_dir = app;
+    let generated: &[&str] = &[];
+    let words: &[&str] = &["global scope", "stancl/tenancy", "3.11.0"];
+    let bad = model_rows(
+        "apiary-app with stancl/tenancy v3.11.0",
+        &outputs_of(&opts),
+        &[("Apiary", "kept", words), ("Hive", "generated", generated)],
+    );
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Writes every output (path, text) under `dir`.
+fn write_outputs(dir: &Path, out: &BTreeMap<String, String>) {
+    for (path, text) in out {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+}
+
+/// A package class is checked against the version the app's composer.lock pins, so an app
+/// without one keeps the model: a copy of tenant-app without its composer.lock keeps `Tenant` (a
+/// stancl tenant) in PHP and `NoteController@board`, which finds a tenant, answers 501, both
+/// naming the missing lock, while `Note`, which no package class reaches, stays generated. The
+/// copy's report still counts what its code runs (`common/report_counts.rs`), the routes its
+/// stubbed tenancy middleware keep from being complete included.
+#[test]
+fn a_package_class_without_a_composer_lock_keeps_the_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tenant-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    std::fs::remove_file(app.join("composer.lock")).expect("tenant-app's composer.lock");
+    opts.app_dir = app;
+    let out = outputs_of(&opts);
+    let label = "tenant-app without composer.lock";
+    let generated: &[&str] = &[];
+    let words: &[&str] = &["global scope", NO_LOCK];
+    let mut bad = model_rows(
+        label,
+        &out,
+        &[("Tenant", "kept", words), ("Note", "generated", generated)],
+    );
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    bad.extend(cast_path_rows(
+        &report,
+        &[("NoteController", "board", "501", words)],
+    ));
+    let written = dir.path().join("generated");
+    write_outputs(&written, &out);
+    bad.extend(report_counts::check(
+        label,
+        &report,
+        &rust_whole(&written, &report),
+    ));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Eloquent's classes are checked against the supported Laravel range (`SUPPORTED_LARAVEL`): with
+/// php-facts recording no Laravel version (`generator.laravel`), one that doesn't parse or one
+/// outside the range, every model stays in PHP, its reason naming why and the range; with the
+/// version granary-app records, its models are generated.
+#[test]
+fn a_laravel_version_outside_the_supported_range_keeps_every_model() {
+    let path = root().join("tests/fixtures/granary-app/php-facts.json");
+    let base: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let recorded = base["generator"]["laravel"]
+        .as_str()
+        .expect("generator.laravel");
+    let mut bad = Vec::new();
+    for (version, word) in [
+        (None, "generator.laravel"),
+        (Some("next"), "next"),
+        (Some("11.48.0"), "11.48.0"),
+    ] {
+        let mut facts = base.clone();
+        match version {
+            Some(v) => facts["generator"]["laravel"] = v.into(),
+            None => {
+                facts["generator"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("laravel");
+            }
+        }
+        let words: &[&str] = &["global scope", word, ">=12.0 <14"];
+        bad.extend(model_rows(
+            &format!("granary-app with generator.laravel {version:?}"),
+            &outputs_with_facts("granary-app", &facts),
+            &[("Member", "kept", words), ("Packet", "kept", words)],
+        ));
+    }
+    let generated: &[&str] = &[];
+    bad.extend(model_rows(
+        &format!("granary-app with the recorded generator.laravel {recorded}"),
+        &outputs_with_facts("granary-app", &base),
+        &[
+            ("Member", "generated", generated),
+            ("Packet", "generated", generated),
+        ],
+    ));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// A write Eloquent stamps a left-out timestamp on, a view reading a left-out column, and a write
 /// whose keys aren't literal answer 501 (`STAMP_PATHS`, `VIEW_LEFT_OUT_PATHS`,
 /// `DYNAMIC_WRITE_PATHS`).
@@ -7746,12 +8479,13 @@ fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guar
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// keyed-app: a route model binding queries the column PHP's binding queries (the route's
-/// `{post:slug}`, a literal `getRouteKeyName()` in the model, a trait or a parent class), never
-/// the `id` where PHP's doesn't; the bindings the generator can't follow (a child scoped to its
-/// parent, `withTrashed()`, the model's own `resolveRouteBinding()`, a `getRouteKeyName()` that
-/// isn't a literal, a `Route::bind()` or `Route::model()` binder, a route without
-/// `SubstituteBindings`) are gaps.
+/// keyed-app: a route model binding queries the column PHP's binding queries (a literal
+/// `getRouteKeyName()` in the model, a trait or a parent class), never the `id` where PHP's
+/// doesn't; the bindings the generator can't follow (the model's own `resolveRouteBinding()`, a
+/// `getRouteKeyName()` that isn't a literal, a `Route::bind()` or `Route::model()` binder) are
+/// gaps. `Post` uses `SoftDeletes`: PHP's binding skips its trashed rows, so PHP keeps the model
+/// and every route binding it (`{post:slug}`, `{post}`, a child scoped to its parent,
+/// `withTrashed()`, a route without `SubstituteBindings`) answers 501 naming the global scope.
 #[test]
 fn route_model_binding_queries_the_column_php_does() {
     let out = outputs("keyed-app");
@@ -7759,22 +8493,17 @@ fn route_model_binding_queries_the_column_php_does() {
     let handler = |method: &str| {
         handler_fn(&out, "KeyedController", method).unwrap_or_else(|| panic!("no handler {method}"))
     };
-    // `{post:slug}`: the path's text, compared with the column.
-    let post = handler("post");
-    assert!(post.contains("Params<String>"), "{post}");
-    assert!(
-        post.contains("Post::query().filter(Post::slug.eq(post_key"),
-        "{post}"
-    );
-    assert!(!post.contains("Post::find("), "{post}");
-    // No row: findOrFail's `ModelNotFoundException`, the model as PHP names it and the raw value.
-    assert!(
-        post.contains(
-            "Exception::model_not_found(\"App\\\\Models\\\\Post\", crate::php::model_ids(&post_key"
-        ),
-        "{post}"
-    );
-    // getRouteKeyName(): in the model, in a trait it uses, in its parent class.
+    // `{post:slug}` and `{post}` on `Post`, which uses `SoftDeletes`: 501, naming the scope.
+    for method in ["post", "byId"] {
+        let f = handler(method);
+        assert!(f.contains("laravel::abort!(501);"), "{f}");
+        assert!(
+            f.contains("global scope") && f.contains("Eloquent\\SoftDeletes"),
+            "{f}"
+        );
+    }
+    // getRouteKeyName(): in the model, in a trait it uses, in its parent class. No row:
+    // findOrFail's `ModelNotFoundException`, the model as PHP names it and the raw value.
     for (name, model, column) in [
         ("badge", "Badge", "code"),
         ("ribbon", "Ribbon", "tag"),
@@ -7793,15 +8522,6 @@ fn route_model_binding_queries_the_column_php_does() {
             "{f}"
         );
     }
-    // `{post}` on a model keyed by `id`: found by its key, as before.
-    let by_id = handler("byId");
-    assert!(by_id.contains("Post::find(post_key)"), "{by_id}");
-    assert!(
-        by_id.contains(
-            "Exception::model_not_found(\"App\\\\Models\\\\Post\", crate::php::model_ids(&post_key)"
-        ),
-        "{by_id}"
-    );
     // A binding's 404 is built by the one constructor, never by its own format string.
     assert!(
         !h.contains("Exception::http(404, format!(\"No query results"),
@@ -7813,10 +8533,11 @@ fn route_model_binding_queries_the_column_php_does() {
         "Banner::find(",
         "Stamp::find(",
         "Author::find(",
+        "Post::find(",
+        "Post::query(",
     ] {
         assert!(!h.contains(lookup), "{lookup} in {h}");
     }
-    assert_eq!(h.matches("Post::find(").count(), 1, "{h}");
     let generated = cognate_gen::generate(&options("keyed-app")).unwrap();
     let gaps = |method: &str| -> Vec<String> {
         generated
@@ -7835,33 +8556,131 @@ fn route_model_binding_queries_the_column_php_does() {
         ("seal", "route model binding a model resolves itself"),
         ("stamp", "route parameter a router binder resolves"),
         ("token", "route parameter a router binder resolves"),
-        ("authorPost", "scoped route model binding"),
-        ("archived", "route model binding with soft-deleted models"),
-        (
-            "raw",
-            "route model binding on a route without `SubstituteBindings`",
-        ),
     ] {
         let found = gaps(method);
         assert!(found.iter().any(|c| c == construct), "{method}: {found:?}");
     }
-    // The child bound by its slug under its author and the one under `scopeBindings()`: both
-    // routes of `authorPost` are scoped, so neither unit is generated.
-    let author_posts: Vec<_> = generated
-        .report
-        .units
-        .iter()
-        .filter(|u| u.id == "handler:App\\Http\\Controllers\\KeyedController@authorPost")
-        .collect();
-    assert!(!author_posts.is_empty());
-    for u in author_posts {
-        assert!(
-            u.gaps
-                .iter()
-                .any(|g| g.construct == "scoped route model binding"),
-            "{u:#?}"
-        );
+    // Post's other bindings (the child under its author and under `scopeBindings()`,
+    // `withTrashed()`, a route without `SubstituteBindings`) answer 501 naming the scope too.
+    for method in ["authorPost", "archived", "raw"] {
+        let id = format!("handler:App\\Http\\Controllers\\KeyedController@{method}");
+        let units: Vec<_> = generated
+            .report
+            .units
+            .iter()
+            .filter(|u| u.id == id)
+            .collect();
+        assert!(!units.is_empty(), "{method}");
+        for u in units {
+            assert!(
+                u.status != cognate_gen::report::Status::Generated
+                    && u.gaps.iter().any(|g| {
+                        g.evidence.contains("global scope")
+                            && g.evidence.contains("Eloquent\\SoftDeletes")
+                    }),
+                "{u:#?}"
+            );
+        }
     }
+}
+
+/// keyed-app with a scope-free `Post`, written under `dir`: `Post` uses `SoftDeletes`, which keeps
+/// it in PHP (`route_model_binding_queries_the_column_php_does`), so the bindings of its routes the
+/// generator can't follow aren't reached. The copy's `Post` doesn't use `SoftDeletes`, and its
+/// php-facts drop the `datetime` cast `SoftDeletes` gives `deleted_at` (model:show lists it so).
+fn keyed_with_scope_free_post(dir: &Path) -> Options {
+    let mut opts = options("keyed-app");
+    let app = dir.join("app");
+    copy_app(&opts.app_dir, &app);
+    let model = app.join("app/Models/Post.php");
+    let source = std::fs::read_to_string(&model).unwrap();
+    let free = source
+        .replace("use Illuminate\\Database\\Eloquent\\SoftDeletes;\n", "")
+        .replace("    use SoftDeletes;\n\n", "");
+    assert!(!free.contains("SoftDeletes"), "{free}");
+    std::fs::write(&model, free).unwrap();
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let mut dropped = 0;
+    for m in facts["laravel"]["models"].as_array_mut().unwrap() {
+        if m["class"] != "App\\Models\\Post" {
+            continue;
+        }
+        for a in m["raw"]["attributes"].as_array_mut().into_iter().flatten() {
+            if a["name"] == "deleted_at" && a["cast"] == "datetime" {
+                a["cast"] = serde_json::Value::Null;
+                dropped += 1;
+            }
+        }
+    }
+    assert_eq!(
+        dropped, 1,
+        "Post's `deleted_at` cast in keyed-app's php-facts"
+    );
+    let facts_path = dir.join("php-facts.json");
+    std::fs::write(&facts_path, serde_json::to_string_pretty(&facts).unwrap()).unwrap();
+    opts.app_dir = app;
+    opts.php_facts = facts_path;
+    opts
+}
+
+/// The binding reasons keyed-app's routes of a scope-free `Post` give
+/// (`keyed_with_scope_free_post`): (handler method, gap construct). The child scoped to its
+/// parent (both routes of `authorPost`) and the route without `SubstituteBindings` (`raw`).
+const SCOPE_FREE_BINDINGS: &[(&str, &str)] = &[
+    ("authorPost", "scoped route model binding"),
+    (
+        "raw",
+        "route model binding on a route without `SubstituteBindings`",
+    ),
+];
+
+/// The rows of `SCOPE_FREE_BINDINGS` that `report` breaks: a handler unit without its gap, or with
+/// a gap naming a global scope.
+fn scope_free_binding_rows(report: &serde_json::Value) -> Vec<String> {
+    let mut bad = Vec::new();
+    for &(method, construct) in SCOPE_FREE_BINDINGS {
+        let id = format!("handler:App\\Http\\Controllers\\KeyedController@{method}");
+        let units: Vec<&serde_json::Value> = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|u| u["id"] == id.as_str())
+            .collect();
+        if units.is_empty() {
+            bad.push(format!("{method}: no unit"));
+        }
+        for u in units {
+            let gaps = u["gaps"].as_array().cloned().unwrap_or_default();
+            if !gaps.iter().any(|g| g["construct"] == construct) {
+                bad.push(format!("{method}: no gap {construct:?}: {}", u["gaps"]));
+            }
+            if u["gaps"].to_string().contains("global scope") {
+                bad.push(format!(
+                    "{method}: a gap names a global scope: {}",
+                    u["gaps"]
+                ));
+            }
+        }
+    }
+    bad
+}
+
+/// keyed-app with a scope-free `Post` (`keyed_with_scope_free_post`): `Post` is generated, and
+/// its routes give the binding reasons of `SCOPE_FREE_BINDINGS`, none naming a global scope.
+#[test]
+fn a_scope_free_model_keeps_its_binding_gap_reasons() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = outputs_of(&keyed_with_scope_free_post(dir.path()));
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let none: &[&str] = &[];
+    let mut bad = model_rows(
+        "keyed-app with a scope-free Post",
+        &out,
+        &[("Post", "generated", none)],
+    );
+    bad.extend(scope_free_binding_rows(&report));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// What a Rust golden app answers 501 as a whole, read from its source: a handler whose body is

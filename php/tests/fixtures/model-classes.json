@@ -1,0 +1,418 @@
+{
+    "format": "cognate.model-classes/1",
+    "about": "Package classes a model's parents and traits reach: whether each adds a global scope, and whether its cast set is known. The generator carries a copy (crates/cognate-gen/src/models.rs); the medialibrary example's test checks every row against the installed classes.",
+    "supported_laravel": ">=12.0 <14",
+    "rows": [
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Model",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "base",
+            "cast": "base",
+            "scope": "free",
+            "traits": [
+                "Illuminate\\Database\\Eloquent\\Concerns\\HasAttributes",
+                "Illuminate\\Database\\Eloquent\\Concerns\\HasEvents",
+                "Illuminate\\Database\\Eloquent\\Concerns\\HasGlobalScopes",
+                "Illuminate\\Database\\Eloquent\\Concerns\\HasRelationships",
+                "Illuminate\\Database\\Eloquent\\Concerns\\HasTimestamps",
+                "Illuminate\\Database\\Eloquent\\Concerns\\HasUniqueIds",
+                "Illuminate\\Database\\Eloquent\\Concerns\\HidesAttributes",
+                "Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes",
+                "Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion",
+                "Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource",
+                "Illuminate\\Support\\Traits\\ForwardsCalls"
+            ],
+            "evidence": "class at :42 (13.15.0), :44 (13.30.1); its direct traits read from the `use` line at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0; TransformsToResource absent at 12.0.0, present at 12.77.0 and later measured tags"
+        },
+        {
+            "class": "Illuminate\\Foundation\\Auth\\User",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "base",
+            "cast": "base",
+            "scope": "free",
+            "traits": [
+                "Illuminate\\Auth\\Authenticatable",
+                "Illuminate\\Foundation\\Auth\\Access\\Authorizable",
+                "Illuminate\\Auth\\Passwords\\CanResetPassword",
+                "Illuminate\\Auth\\MustVerifyEmail"
+            ],
+            "evidence": "class at :14 at 12.0.0, 12.77.0, 13.0.0, 13.46.0; the same `use` line at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Relations\\Pivot",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "base",
+            "cast": "base",
+            "scope": "free",
+            "traits": [
+                "Illuminate\\Database\\Eloquent\\Relations\\Concerns\\AsPivot"
+            ],
+            "evidence": "class at :8 at 12.0.0, 12.77.0, 13.0.0, 13.46.0; the same `use` line at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HasAttributes",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :48 (12.0.0), :49 (12.77.0), :52 (13.0.0, 13.46.0), :53 (13.15.0, 13.30.1); initializeHasAttributes :194, :203, :206, :207; no addGlobalScope or ScopedBy at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HasEvents",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :14; bootHasEvents :39 at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0; no addGlobalScope or ScopedBy"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HasGlobalScopes",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "machinery",
+            "cast": "unknown",
+            "scope": "scoped-by",
+            "traits": [],
+            "evidence": "bootHasGlobalScopes :20 (12.0.0), :21 (12.77.0, 13.0.0), :22 (13.15.0, 13.30.1, 13.46.0); resolveGlobalScopeAttributes :30, :31, :32: the class's own #[ScopedBy] (12.0.0), with subclasses and its direct traits' (12.77.0, 13.0.0), and its parents' (13.15.0, 13.30.1, 13.46.0)",
+            "bodies": {
+                "bootHasGlobalScopes": [
+                    "public static function bootHasGlobalScopes() { static::addGlobalScopes(static::resolveGlobalScopeAttributes()); }"
+                ],
+                "resolveGlobalScopeAttributes": [
+                    "public static function resolveGlobalScopeAttributes() { $reflectionClass = new ReflectionClass(static::class); return (new Collection($reflectionClass->getAttributes(ScopedBy::class))) ->map(fn ($attribute) => $attribute->getArguments()) ->flatten() ->all(); }",
+                    "public static function resolveGlobalScopeAttributes() { $reflectionClass = new ReflectionClass(static::class); $attributes = (new Collection($reflectionClass->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF))); foreach ($reflectionClass->getTraits() as $trait) { $attributes->push(...$trait->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF)); } return $attributes->map(fn ($attribute) => $attribute->getArguments()) ->flatten() ->all(); }",
+                    "public static function resolveGlobalScopeAttributes() { $reflectionClass = new ReflectionClass(static::class); $attributes = (new Collection($reflectionClass->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF))); foreach ($reflectionClass->getTraits() as $trait) { $attributes->push(...$trait->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF)); } $isEloquentGrandchild = is_subclass_of(static::class, Model::class) && get_parent_class(static::class) !== Model::class; return $attributes->map(fn ($attribute) => $attribute->getArguments()) ->flatten() ->when($isEloquentGrandchild, function (Collection $attributes) { return (new Collection(get_parent_class(static::class)::resolveGlobalScopeAttributes())) ->merge($attributes); }) ->all(); }"
+                ]
+            }
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HasRelationships",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :26 (12.x), :28 (13.x); initializeHasRelationships :80 from 13.0.0; no addGlobalScope or ScopedBy at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HasTimestamps",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :7, :8, :10, :11; initializeHasTimestamps :32 (13.0.0), :33 (13.15.0, 13.30.1, 13.46.0); no addGlobalScope or ScopedBy at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HasUniqueIds",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :5, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\HidesAttributes",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :5 (12.x), :9 (13.x); initializeHidesAttributes :31 from 13.0.0; no addGlobalScope or ScopedBy at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :5, :7, :10, :11, :12; initializeGuardsAttributes :46, :47, :48 from 13.0.0; no addGlobalScope or ScopedBy at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :9, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "absent at 12.0.0; trait at :11, no hooks, at 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Support\\Traits\\ForwardsCalls",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :8, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Relations\\Concerns\\AsPivot",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :8 (12.x), :9 (13.x), no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\SoftDeletes",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "adds deleted_at: datetime",
+            "scope": "Illuminate\\Database\\Eloquent\\SoftDeletingScope",
+            "traits": [],
+            "evidence": "trait at :15; bootSoftDeletes :29 adds the scope at :31; initializeSoftDeletes :39 at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\Factories\\HasFactory",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "none",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :10, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Notifications\\Notifiable",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "none",
+            "scope": "free",
+            "traits": [
+                "Illuminate\\Notifications\\HasDatabaseNotifications",
+                "Illuminate\\Notifications\\RoutesNotifications"
+            ],
+            "evidence": "trait at :5, `use` at :7, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Notifications\\HasDatabaseNotifications",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :5, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Notifications\\RoutesNotifications",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :8, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Auth\\Authenticatable",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :5, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Foundation\\Auth\\Access\\Authorizable",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :7, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Auth\\Passwords\\CanResetPassword",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :7, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Auth\\MustVerifyEmail",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :7, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Models\\Tenant",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "parent",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [
+                "Stancl\\Tenancy\\Database\\Concerns\\CentralConnection",
+                "Stancl\\Tenancy\\Database\\Concerns\\GeneratesIds",
+                "Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn",
+                "Stancl\\Tenancy\\Database\\Concerns\\HasInternalKeys",
+                "Stancl\\Tenancy\\Database\\Concerns\\TenantRun",
+                "Stancl\\Tenancy\\Database\\Concerns\\InvalidatesResolverCache"
+            ],
+            "evidence": "class at :22 and its `use` line at v3.10.0 (ab64f4599daf) and v3.10.1 (c4cf5dc6d557)"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [
+                "Stancl\\VirtualColumn\\VirtualColumn"
+            ],
+            "evidence": "trait at :12, `use VirtualColumn;`, at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\HasDatabase",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :10, no hooks, at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\HasDomains",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :12, no hooks, at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\CentralConnection",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :7, no hooks, at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\HasInternalKeys",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :7, no hooks, at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\TenantRun",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :9, no hooks, at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\GeneratesIds",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :9; bootGeneratesIds :11 adds no scope; at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\InvalidatesResolverCache",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :11; bootInvalidatesResolverCache :19 adds no scope; at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\VirtualColumn\\VirtualColumn",
+            "package": "stancl/virtualcolumn",
+            "range": ">=1.5.0 <=1.5.0",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :17, no hooks, at v1.5.0 (75718edcfeeb)"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\BelongsToTenant",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "Stancl\\Tenancy\\Database\\TenantScope",
+            "traits": [],
+            "evidence": "trait at :13; bootBelongsToTenant :22 adds the scope at :24; at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Stancl\\Tenancy\\Database\\Concerns\\BelongsToPrimaryModel",
+            "package": "stancl/tenancy",
+            "range": ">=3.10.0 <=3.10.1",
+            "role": "trait",
+            "cast": "unknown",
+            "scope": "Stancl\\Tenancy\\Database\\ParentModelScope",
+            "traits": [],
+            "evidence": "trait at :9; bootBelongsToPrimaryModel :13 adds the scope at :15; at v3.10.0 and v3.10.1"
+        },
+        {
+            "class": "Filament\\Resources\\Resource\\Concerns\\BelongsToTenant",
+            "package": "filament/filament",
+            "range": "any",
+            "role": "runtime_scope",
+            "cast": "unknown",
+            "scope": "deny-only",
+            "traits": [],
+            "evidence": "registerTenancyModelGlobalScope :127 adds the panel's tenancy scope to a resource's model at :143 when the panel calls tenant(); a creating hook at :158/:170 (5.6.7, 5.7.8)"
+        }
+    ]
+}
