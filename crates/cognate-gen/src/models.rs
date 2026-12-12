@@ -107,7 +107,7 @@ const MODEL_CLASSES: &[ClassRow] = &[
         "base",
         "base",
         "free",
-        "Illuminate\\Database\\Eloquent\\Concerns\\HasAttributes,Illuminate\\Database\\Eloquent\\Concerns\\HasEvents,Illuminate\\Database\\Eloquent\\Concerns\\HasGlobalScopes,Illuminate\\Database\\Eloquent\\Concerns\\HasRelationships,Illuminate\\Database\\Eloquent\\Concerns\\HasTimestamps,Illuminate\\Database\\Eloquent\\Concerns\\HasUniqueIds,Illuminate\\Database\\Eloquent\\Concerns\\HidesAttributes,Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes,Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion,Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource,Illuminate\\Support\\Traits\\ForwardsCalls",
+        "Illuminate\\Database\\Eloquent\\Concerns\\HasAttributes,Illuminate\\Database\\Eloquent\\Concerns\\HasEvents,Illuminate\\Database\\Eloquent\\Concerns\\HasGlobalScopes,Illuminate\\Database\\Eloquent\\Concerns\\HasRelationships,Illuminate\\Database\\Eloquent\\Concerns\\HasTimestamps,Illuminate\\Database\\Eloquent\\Concerns\\HasUniqueIds,Illuminate\\Database\\Eloquent\\Concerns\\HidesAttributes,Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes,Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion,Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource,Illuminate\\Support\\Traits\\ForwardsCalls,Illuminate\\Database\\Eloquent\\HasCollection",
     ),
     (
         "Illuminate\\Foundation\\Auth\\User",
@@ -219,6 +219,15 @@ const MODEL_CLASSES: &[ClassRow] = &[
     ),
     (
         "Illuminate\\Support\\Traits\\ForwardsCalls",
+        "laravel/framework",
+        "supported",
+        "concern",
+        "unknown",
+        "free",
+        "",
+    ),
+    (
+        "Illuminate\\Database\\Eloquent\\HasCollection",
         "laravel/framework",
         "supported",
         "concern",

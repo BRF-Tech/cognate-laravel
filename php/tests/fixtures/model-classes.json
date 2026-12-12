@@ -21,9 +21,10 @@
                 "Illuminate\\Database\\Eloquent\\Concerns\\GuardsAttributes",
                 "Illuminate\\Database\\Eloquent\\Concerns\\PreventsCircularRecursion",
                 "Illuminate\\Database\\Eloquent\\Concerns\\TransformsToResource",
-                "Illuminate\\Support\\Traits\\ForwardsCalls"
+                "Illuminate\\Support\\Traits\\ForwardsCalls",
+                "Illuminate\\Database\\Eloquent\\HasCollection"
             ],
-            "evidence": "class at :42 (13.15.0), :44 (13.30.1); its direct traits read from the `use` line at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0; TransformsToResource absent at 12.0.0, present at 12.77.0 and later measured tags"
+            "evidence": "class at :42 (13.15.0), :44 (13.30.1); its direct traits read from both its `use` statements at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0 (`use HasCollection;` on its own at :42, :52, :55, :56, :58, :59); TransformsToResource absent at 12.0.0, present at 12.77.0 and later measured tags"
         },
         {
             "class": "Illuminate\\Foundation\\Auth\\User",
@@ -171,6 +172,16 @@
             "scope": "free",
             "traits": [],
             "evidence": "trait at :8, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
+        },
+        {
+            "class": "Illuminate\\Database\\Eloquent\\HasCollection",
+            "package": "laravel/framework",
+            "range": "supported",
+            "role": "concern",
+            "cast": "unknown",
+            "scope": "free",
+            "traits": [],
+            "evidence": "trait at :11, no hooks, at 12.0.0, 12.77.0, 13.0.0, 13.15.0, 13.30.1, 13.46.0"
         },
         {
             "class": "Illuminate\\Database\\Eloquent\\Relations\\Concerns\\AsPivot",

@@ -39,6 +39,10 @@ class ModelClassesTest extends TestCase
                 continue;
             }
             if (! class_exists($class) && ! trait_exists($class)) {
+                // This gates the installs the bridge workflow makes: the latest Laravel 12.x on
+                // PHP 8.3 and the 13.x the example's lock pins on PHP 8.4. A row whose class is newer
+                // than Laravel 12.0 (`TransformsToResource`) carries no `since` version yet, so an
+                // early 12.x install fails here.
                 $this->assertNotSame('laravel/framework', $row['package'], "$class isn't installed");
 
                 continue;
