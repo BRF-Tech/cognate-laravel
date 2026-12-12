@@ -27,9 +27,9 @@
   "summary": {
     "units": 550,
     "by_status": {
-      "generated": 180,
+      "generated": 176,
       "kept-in-PHP": 20,
-      "partial": 350
+      "partial": 354
     },
     "by_kind": {
       "config": {
@@ -42,8 +42,8 @@
         "generated": 1
       },
       "handler": {
-        "generated": 70,
-        "partial": 164
+        "generated": 68,
+        "partial": 166
       },
       "input": {
         "generated": 1
@@ -64,8 +64,8 @@
         "partial": 14
       },
       "route": {
-        "generated": 69,
-        "partial": 165
+        "generated": 67,
+        "partial": 167
       },
       "service": {
         "generated": 3,
@@ -76,7 +76,7 @@
   "routes": {
     "total": 234,
     "registered": 234,
-    "complete": 69,
+    "complete": 67,
     "body_only": 1,
     "stub_categories": {
       "guard prefix": 108,
@@ -105,11 +105,13 @@
       "not translated yet: pluck() of a float column PHP fetches by PHP version": 1,
       "not translated yet: pluck() of a hidden model column": 1,
       "not translated yet: query on a column the model doesn't map": 1,
+      "not translated yet: query value of a PostgreSQL real column": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: text for a time column without a date cast, of a type the time table doesn't cover": 1,
       "not translated yet: update() on a query with a computed array": 1,
       "not translated yet: updateOrCreate() with computed values": 1,
       "not translated yet: view reads a column a model of its data leaves out": 1,
+      "not translated yet: write of a PostgreSQL real column": 1,
       "not translated yet: write of a column of an unsupported type": 2,
       "not translated yet: write of a column the model doesn't map": 5,
       "not translated yet: write of a column whose cast isn't modelled here yet": 4,
@@ -126,9 +128,9 @@
   },
   "coverage": {
     "methods_total": 242,
-    "methods_translated": 77,
+    "methods_translated": 75,
     "expressions_total": 1563,
-    "expressions_translated": 701
+    "expressions_translated": 685
   },
   "units": [
     {
@@ -2244,10 +2246,13 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/v1/fathomlist/real-count",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/v1/fathomlist/real-count",
         "php": "App\\Http\\Controllers\\FathomletController@realCount"
       }
@@ -4230,10 +4235,13 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/fathomlets/real",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "routes/api.go",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/v1/fathomlets/real",
         "php": "App\\Http\\Controllers\\FathomletController@storeReal"
       }
@@ -6437,6 +6445,12 @@
           "construct": "read of a float column PHP fetches by PHP version",
           "location": "app/Http/Controllers/FathomletController.php:33",
           "evidence": "`fathomlets.freal`: the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4"
+        },
+        {
+          "class": "not_yet",
+          "construct": "read of a PostgreSQL real column",
+          "location": "app/Http/Controllers/FathomletController.php:33",
+          "evidence": "`fathomlets.freal`: PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself"
         }
       ],
       "file": "handlers/fathomlet_controller.go",
@@ -6453,14 +6467,25 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@realCount",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query value of a PostgreSQL real column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query value of a PostgreSQL real column",
+          "location": "app/Http/Controllers/FathomletController.php:113",
+          "evidence": "`fathomlets.freal`: PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself"
+        }
+      ],
       "file": "handlers/fathomlet_controller.go",
       "source": "app/Http/Controllers/FathomletController.php:111",
       "details": {
         "expressions": 7,
-        "expressions_translated": 7,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6476,6 +6501,12 @@
           "construct": "JSON of a model with a float column PHP fetches by PHP version",
           "location": "app/Http/Controllers/FathomletController.php:19",
           "evidence": "`fathomlets.fdouble` (the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4), `fathomlets.freal` (the app declares no PHP range: composer.json has no `require.php`; PHP fetches it as text on 8.3, as a float on 8.4)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "JSON of a model with a PostgreSQL real column",
+          "location": "app/Http/Controllers/FathomletController.php:19",
+          "evidence": "`fathomlets.freal` (PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself)"
         }
       ],
       "file": "handlers/fathomlet_controller.go",
@@ -6518,14 +6549,25 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\FathomletController@storeReal",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: write of a PostgreSQL real column"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "write of a PostgreSQL real column",
+          "location": "app/Http/Controllers/FathomletController.php:107",
+          "evidence": "`fathomlets.freal`: PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself"
+        }
+      ],
       "file": "handlers/fathomlet_controller.go",
       "source": "app/Http/Controllers/FathomletController.php:105",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -10921,6 +10963,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "JSON of a model with a PostgreSQL real column",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:19"
+    },
+    {
+      "class": "not_yet",
       "construct": "JSON of a model with a column whose cast isn't modelled here yet",
       "count": 1,
       "first": "app/Http/Controllers/SafeController.php:96"
@@ -11107,6 +11155,18 @@
     },
     {
       "class": "not_yet",
+      "construct": "query value of a PostgreSQL real column",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:113"
+    },
+    {
+      "class": "not_yet",
+      "construct": "read of a PostgreSQL real column",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:33"
+    },
+    {
+      "class": "not_yet",
       "construct": "route parameter of an unsupported type",
       "count": 1,
       "first": "app/Http/Controllers/SpindleController.php:15"
@@ -11146,6 +11206,12 @@
       "construct": "view reads a column a model of its data leaves out",
       "count": 1,
       "first": "app/Http/Controllers/BevorController.php:12"
+    },
+    {
+      "class": "not_yet",
+      "construct": "write of a PostgreSQL real column",
+      "count": 1,
+      "first": "app/Http/Controllers/FathomletController.php:107"
     },
     {
       "class": "not_yet",

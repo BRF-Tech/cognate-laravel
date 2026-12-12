@@ -50,10 +50,11 @@ pub async fn store() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/v1/fathomlets/real`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: write of a PostgreSQL real column).
+/// - write of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:107: `fathomlets.freal`: PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_real() -> laravel::Result<Response> {
-    let _ = laravel::model::create!(Fathomlet { fname: "made".to_owned(), freal: Some(1.5_f64), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Err(crate::php::not_translated("App\\Http\\Controllers\\FathomletController@storeReal isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@show` (app/Http/Controllers/FathomletController.php:17).
@@ -63,6 +64,7 @@ pub async fn store_real() -> laravel::Result<Response> {
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:19` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - JSON of a model with a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:19
+/// - JSON of a model with a PostgreSQL real column at app/Http/Controllers/FathomletController.php:19
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -204,6 +206,7 @@ pub async fn double_set(Params(id_text): Params<String>) -> laravel::Result<Resp
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/FathomletController.php:33` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
 /// - read of a float column PHP fetches by PHP version at app/Http/Controllers/FathomletController.php:33
+/// - read of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:33
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_real(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\FathomletController::readReal(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -246,9 +249,11 @@ pub async fn pluck() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD api/v1/fathomlist/real-count`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: query value of a PostgreSQL real column).
+/// - query value of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:113: `fathomlets.freal`: PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn real_count() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (i64::try_from(Fathomlet::query().filter(Fathomlet::freal.eq(1.5_f64)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Err(crate::php::not_translated("App\\Http\\Controllers\\FathomletController@realCount isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@since` (app/Http/Controllers/FathomletController.php:72).

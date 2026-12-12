@@ -1124,6 +1124,7 @@ impl T<'_, '_> {
         };
         let mut found: Vec<String> = Vec::new();
         let mut floats: Vec<String> = Vec::new();
+        let mut reals: Vec<String> = Vec::new();
         for (var, prop) in reads {
             if var != key {
                 continue;
@@ -1135,9 +1136,18 @@ impl T<'_, '_> {
                 continue;
             }
             if let Some(f) = m.fields.iter().find(|f| column_of(f) == prop.as_str())
-                && let Some(why) = &f.version_read
+                && (f.version_read.is_some() || f.real4)
             {
-                floats.push(format!("`${key}->{prop}`: `{}.{prop}`: {why}", m.table));
+                if let Some(why) = &f.version_read {
+                    floats.push(format!("`${key}->{prop}`: `{}.{prop}`: {why}", m.table));
+                }
+                if f.real4 {
+                    reals.push(format!(
+                        "`${key}->{prop}`: `{}.{prop}`: {}",
+                        m.table,
+                        crate::models::REAL4_WHY
+                    ));
+                }
                 continue;
             }
             for r in m.relations.iter().filter(|r| r.php_name == *prop) {
@@ -1153,6 +1163,9 @@ impl T<'_, '_> {
                     for c in self.version_read_serialized(&t) {
                         floats.push(format!("`${key}->{prop}`: {c}"));
                     }
+                    for c in self.real4_serialized(&t) {
+                        reals.push(format!("`${key}->{prop}`: {c}"));
+                    }
                 }
             }
         }
@@ -1166,20 +1179,49 @@ impl T<'_, '_> {
         for what in &floats {
             self.app_gap(line, VERSION_READ_VIEW, what.clone());
         }
-        !found.is_empty() || !floats.is_empty()
+        for what in &reals {
+            self.app_gap(line, REAL4_VIEW, what.clone());
+        }
+        !found.is_empty() || !floats.is_empty() || !reals.is_empty()
     }
 
-    /// The gap of a use of the value of a column PHP fetches by PHP version
-    /// ([`ir::Field::version_read`]): `what` is the use (`read`, `pluck()`, ...).
+    /// The gaps of a use of the value of a column PHP fetches by PHP version
+    /// ([`ir::Field::version_read`]) and of a PostgreSQL `real` column ([`ir::Field::real4`]):
+    /// `what` is the use (`read`, `pluck()`, ...).
     pub(super) fn version_read_gap(&mut self, line: u32, what: &str, m: &ir::Model, f: &ir::Field) {
-        let Some(why) = &f.version_read else {
-            return;
-        };
+        if let Some(why) = &f.version_read {
+            self.app_gap(
+                line,
+                &format!("{what} of a float column PHP fetches by PHP version"),
+                format!("`{}.{}`: {why}", m.table, column_of(f)),
+            );
+        }
+        self.real4_gap(line, what, m, f);
+    }
+
+    /// The gap of a write, a read or a value in a query of a PostgreSQL `real` column
+    /// ([`ir::Field::real4`]): `what` is the use. `true` when there is one.
+    pub(super) fn real4_gap(
+        &mut self,
+        line: u32,
+        what: &str,
+        m: &ir::Model,
+        f: &ir::Field,
+    ) -> bool {
+        if !f.real4 {
+            return false;
+        }
         self.app_gap(
             line,
-            &format!("{what} of a float column PHP fetches by PHP version"),
-            format!("`{}.{}`: {why}", m.table, column_of(f)),
+            &format!("{what} of a PostgreSQL real column"),
+            format!(
+                "`{}.{}`: {}",
+                m.table,
+                column_of(f),
+                crate::models::REAL4_WHY
+            ),
         );
+        true
     }
 
     /// The gap of a use of a time column the model can't hold as PHP does
@@ -3635,9 +3677,9 @@ impl T<'_, '_> {
                 self.uncast_time_gap(line, "read", &m, f);
                 return Some(None);
             }
-            // A column PHP fetches by PHP version where the app's PHP range doesn't settle it.
-            // Only a comparison with null reads it.
-            if f.version_read.is_some() && !null_test {
+            // A column PHP fetches by PHP version where the app's PHP range doesn't settle it, or a
+            // PostgreSQL `real` column. Only a comparison with null reads it.
+            if (f.version_read.is_some() || f.real4) && !null_test {
                 self.version_read_gap(line, "read", &m, f);
                 return Some(None);
             }
@@ -6588,6 +6630,9 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if self.real4_gap(line, "write", m, &f) {
+            return None;
+        }
         if let Some((kind, label)) = self.secure_cast_of(m, column)
             && kind == crate::models::SecureCast::NotModelled
         {
@@ -7071,6 +7116,12 @@ impl T<'_, '_> {
                     extras.push(e);
                 }
             }
+            for c in self.real4_serialized(m) {
+                let e = (REAL4_JSON, c);
+                if !extras.contains(&e) {
+                    extras.push(e);
+                }
+            }
         }
         if !columns.is_empty() {
             self.json_left_out.borrow_mut().push(columns.join(", "));
@@ -7206,6 +7257,23 @@ impl T<'_, '_> {
     /// settle it (`ir::Field::version_read`) that PHP's JSON of the model shows, as
     /// [`Self::left_out_serialized`] names them.
     pub(super) fn version_read_serialized(&self, name: &str) -> Vec<String> {
+        self.read_serialized(name, |f| f.version_read.clone())
+    }
+
+    /// The PostgreSQL `real` columns of model `name` (`ir::Field::real4`) that PHP's JSON of
+    /// the model shows, as [`Self::left_out_serialized`] names them.
+    pub(super) fn real4_serialized(&self, name: &str) -> Vec<String> {
+        self.read_serialized(name, |f| {
+            f.real4.then(|| crate::models::REAL4_WHY.to_owned())
+        })
+    }
+
+    /// The columns of model `name` `why` gives a reason for that PHP's JSON of the model shows.
+    fn read_serialized(
+        &self,
+        name: &str,
+        why: impl Fn(&ir::Field) -> Option<String>,
+    ) -> Vec<String> {
         let Some(app) = self.app() else {
             return Vec::new();
         };
@@ -7215,7 +7283,7 @@ impl T<'_, '_> {
         let columns: Vec<(String, String)> = m
             .fields
             .iter()
-            .filter_map(|f| Some((column_of(f).to_owned(), f.version_read.clone()?)))
+            .filter_map(|f| Some((column_of(f).to_owned(), why(f)?)))
             .collect();
         self.shown_columns(m, &columns)
     }
@@ -7727,6 +7795,11 @@ impl T<'_, '_> {
         };
         // A value in a filter's column's form (`x` of type `xt`, already translated).
         let to_column = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
+            // A PostgreSQL `real` column: PHP binds the value as text the server reads as a
+            // float4 there.
+            if t.real4_gap(line, "query value", m, f) {
+                return None;
+            }
             // A `date` column without a date cast: PHP binds the value as given and the column
             // holds the text as stored, which the time table has no rows for.
             if let Some(u) = f.uncast_time.as_ref().filter(|u| u.date) {
@@ -8060,7 +8133,7 @@ impl T<'_, '_> {
                         self.uncast_time_gap(line, "get() of the columns", m, &f);
                         return None;
                     }
-                    if f.version_read.is_some() {
+                    if f.version_read.is_some() || f.real4 {
                         self.version_read_gap(line, "get() of the columns", m, &f);
                         return None;
                     }
@@ -8119,7 +8192,7 @@ impl T<'_, '_> {
                     self.uncast_time_gap(line, "pluck()", m, &f);
                     return None;
                 }
-                if f.version_read.is_some() {
+                if f.version_read.is_some() || f.real4 {
                     self.version_read_gap(line, "pluck()", m, &f);
                     return None;
                 }
@@ -8388,6 +8461,12 @@ const VERSION_READ_JSON: &str = "JSON of a model with a float column PHP fetches
 
 /// The gap of a view's read of such a column.
 const VERSION_READ_VIEW: &str = "view read of a float column PHP fetches by PHP version";
+
+/// The gap of a JSON of a model with a PostgreSQL `real` column (`ir::Field::real4`).
+const REAL4_JSON: &str = "JSON of a model with a PostgreSQL real column";
+
+/// The gap of a view's read of such a column.
+const REAL4_VIEW: &str = "view read of a PostgreSQL real column";
 /// The gap of a JSON of a model whose own source declares a serialization method.
 const JSON_OWN_SERIALIZER: &str = "JSON of a model its own code serializes";
 /// The gap of a JSON of a model whose own source changes what its JSON shows.

@@ -85,18 +85,11 @@ func FathomletControllerStore(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/fathomlets/real`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: write of a PostgreSQL real column).
+// - write of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:107
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func FathomletControllerStoreReal(r *web.Request, params []string) *web.Response {
-	cognate_go1 := "made"
-	cognate_go2 := php.Ptr(float64(1.5))
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := php.Create[models.Fathomlet](r, "fathomlets", db.Values{"fname": cognate_go1, "freal": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = cognate_go5
-	return php.JSONResponse(php.Object{{Key: "made", Value: true}}, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerShow is PHP's `App\Http\Controllers\FathomletController@show` (app/Http/Controllers/FathomletController.php:17).
@@ -400,13 +393,11 @@ func FathomletControllerPluck(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/v1/fathomlist/real-count`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: query value of a PostgreSQL real column).
+// - query value of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:113
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func FathomletControllerRealCount(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Count(r, model.Query[models.Fathomlet]().Where("freal", "=", float64(1.5)))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return php.JSONResponse(php.Object{{Key: "count", Value: cognate_go1}}, 200)
+	return php.NotTranslated()
 }
 
 // FathomletControllerSince is PHP's `App\Http\Controllers\FathomletController@since` (app/Http/Controllers/FathomletController.php:72).

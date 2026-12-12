@@ -20,6 +20,16 @@ use crate::php::{self, Expr};
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 use crate::schema::{Column, DbSchema, Table};
 
+/// What PHP does with a PostgreSQL `real` (float4) column that the generated model doesn't:
+/// PDO reads it through float4's text, the shortest text that reads back as the same float4
+/// (`extra_float_digits` 1), and PHP's float is that text's double, where a model field reads
+/// the stored float4 itself. A write and a query value bind PHP's text, which the server reads
+/// as a float4 there. Every such use answers 501 at generation ([`ir::Field::real4`]).
+pub const REAL4_GAP: &str = "PHP reads real through PostgreSQL's float4 text";
+
+/// A gap's evidence for a use of such a column, after its `table.column`.
+pub const REAL4_WHY: &str = "PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself";
+
 /// Names `#[model]` generates as associated functions or methods: a field can't use them.
 const RESERVED: &[&str] = &[
     "query",
@@ -961,6 +971,20 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                     _ => None,
                 })
                 .flatten();
+            // A PostgreSQL `real` column, with a cast or without: PHP reads it through float4's
+            // text, which the generated model doesn't hold as PHP does, so its write, its value
+            // in a query and a read of it answer 501 (`ir::Field::real4`) whatever the app's PHP
+            // range settles about its fetch.
+            let real4 = driver == Driver::Postgres
+                && matches!(
+                    column
+                        .ty
+                        .split('(')
+                        .next()
+                        .unwrap_or(column.ty.as_str())
+                        .trim(),
+                    "real" | "float4"
+                );
             p.model.fields.push(ir::Field {
                 column: (name != column.name).then(|| column.name.clone()),
                 ty,
@@ -972,6 +996,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 cast,
                 uncast_time,
                 version_read,
+                real4,
                 name,
             });
         }

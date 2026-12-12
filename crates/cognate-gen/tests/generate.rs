@@ -9723,3 +9723,89 @@ fn every_float_reaches_text_and_the_database_through_phps_writer() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// tenant-app's handlers rewritten to use the query builder on `fathomlets.freal`, a PostgreSQL
+/// `real` column: (method, the line replaced, the builder use put in its place). A literal table
+/// and column, and a table and a row that aren't literals.
+const BUILDER_REAL_USES: &[(&str, &str, &str)] = &[
+    (
+        "realCount",
+        "return ['count' => Fathomlet::query()->where('freal', 1.5)->count()];",
+        "return ['count' => DB::table('fathomlets')->where('freal', 1.5)->count()];",
+    ),
+    (
+        "storeReal",
+        "Fathomlet::create(['fname' => 'made', 'freal' => 1.5]);",
+        "$t = 'fathomlets';\n        $row = ['fname' => 'made', 'freal' => 1.5];\n        DB::table($t)->insert($row);",
+    ),
+];
+
+/// A builder use on a PG real column must not translate without the real-column rule. The
+/// query builder (`DB::table()`) isn't translated, so each use answers 501 by non-translation;
+/// a translation of it has to give real/float4 columns the real-column rule (the gaps a model's
+/// real column gets) first, or this test fails. tenant-app with `realCount` and `storeReal`
+/// rewritten to `BUILDER_REAL_USES`: each answers 501, for any reason, with a gap on the
+/// builder's line.
+#[test]
+fn a_builder_use_on_a_postgres_real_column_stays_501_until_it_has_the_real_column_rule() {
+    let mut opts = options("tenant-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/FathomletController.php");
+    let mut php = std::fs::read_to_string(&file).unwrap();
+    let import = "use App\\Models\\Fathomlet;\n";
+    assert_eq!(php.matches(import).count(), 1, "{import}");
+    php = php.replacen(
+        import,
+        &format!("{import}use Illuminate\\Support\\Facades\\DB;\n"),
+        1,
+    );
+    for (method, from, to) in BUILDER_REAL_USES {
+        assert_eq!(php.matches(from).count(), 1, "{method}: {from}");
+        php = php.replacen(from, to, 1);
+    }
+    std::fs::write(&file, &php).unwrap();
+    opts.app_dir = app;
+    let generated = cognate_gen::generate(&opts).expect("generate");
+    let report = serde_json::to_value(&generated.report).unwrap();
+    let out: BTreeMap<String, String> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), f.contents.clone()))
+        .collect();
+    let mut bad = Vec::new();
+    for (method, _, to) in BUILDER_REAL_USES {
+        let builder = to
+            .lines()
+            .find(|l| l.contains("DB::table("))
+            .unwrap()
+            .trim();
+        let line = php.lines().position(|l| l.trim() == builder).unwrap() + 1;
+        let at = format!("FathomletController.php:{line}");
+        let id = format!("handler:App\\Http\\Controllers\\FathomletController@{method}");
+        let Some(unit) = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id.as_str())
+        else {
+            bad.push(format!("{method}: no unit"));
+            continue;
+        };
+        let gaps: Vec<&serde_json::Value> = unit["gaps"].as_array().into_iter().flatten().collect();
+        let stub = handler_fn(&out, "FathomletController", method)
+            .is_some_and(|b| b.contains("abort!(501)") || b.contains("abort(501)"));
+        let on_line = gaps
+            .iter()
+            .any(|g| g["location"].as_str().is_some_and(|l| l.ends_with(&at)));
+        if unit["status"] != "partial" || !stub || !on_line {
+            bad.push(format!(
+                "{method}: {} (501 stub: {stub}), want a 501 with a gap at {at}: {}",
+                unit["status"],
+                serde_json::to_string(&gaps).unwrap()
+            ));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
