@@ -3,13 +3,25 @@
 
 //! Handlers, one module per PHP controller (closures in `closures`).
 
+pub mod binlet_controller;
+pub mod bootlet_controller;
 pub mod chronlet_controller;
 pub mod chronlet_read_controller;
 pub mod closures;
+pub mod droplet_controller;
+pub mod heaplet_controller;
 pub mod heirlet_controller;
 pub mod locker_controller;
+pub mod pondlet_controller;
+pub mod scopelet_controller;
+pub mod sievelet_controller;
+pub mod sluicelet_controller;
 pub mod stampset_controller;
+pub mod tenantlet_controller;
 pub mod timelet_controller;
+pub mod tracelet_controller;
+pub mod traitscopelet_controller;
+pub mod trashlet_controller;
 
 /// The characters PHP's `trim()` strips.
 #[allow(dead_code)]

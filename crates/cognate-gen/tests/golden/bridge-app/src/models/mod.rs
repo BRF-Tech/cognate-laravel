@@ -3,6 +3,4 @@
 
 //! The app's models, one file each.
 
-mod order;
 
-pub use order::Order;

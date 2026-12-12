@@ -7,7 +7,6 @@ package handlers
 
 import (
 	"app/bridgeapp"
-	"app/models"
 	"app/php"
 	"go.laravel.com/web"
 )
@@ -16,20 +15,11 @@ import (
 //
 // Routes: `POST api/orders/{order}/conceal`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/OrderController.php:42` (its first gap); from there it answers
-// 501 (fails closed): nothing before it writes.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/OrderController.php:40
+// - ->makeHiddenIf() at app/Http/Controllers/OrderController.php:42
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerConceal(r *web.Request, params []string) *web.Response {
-	order_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
-	}
-	_ = order_key
-	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
-	if err != nil {
-		return web.Fail(err)
-	}
-	order := cognate_go1
-	_ = order
 	return php.NotTranslated()
 }
 
@@ -37,8 +27,10 @@ func OrderControllerConceal(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/orders/{order}/label`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - this statement: PackageCall
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/OrderController.php:15
+// - ->attachLabel() at app/Http/Controllers/OrderController.php:17
+// - property read on a non-model at app/Http/Controllers/OrderController.php:19
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerLabel(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -48,20 +40,12 @@ func OrderControllerLabel(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD audit/orders/{order}`, `GET|HEAD orders/{order}`.
 //
-// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+// cognate-go: body not translated by Cognate (not translated yet: route parameter of an unsupported type).
+// - route parameter of an unsupported type at app/Http/Controllers/OrderController.php:10
+// - property read on a non-model at app/Http/Controllers/OrderController.php:12
+// Until it is, the handler answers 501 Not Implemented (fails closed).
 func OrderControllerShow(r *web.Request, params []string) *web.Response {
-	order_key, ok := php.ParamInt(params[0])
-	if !ok {
-		return web.Fail(php.ModelNotFound("App\\Models\\Order", params[0]))
-	}
-	_ = order_key
-	cognate_go1, err := php.Bind[models.Order](r, order_key, "App\\Models\\Order")
-	if err != nil {
-		return web.Fail(err)
-	}
-	order := cognate_go1
-	_ = order
-	return php.JSONResponse(php.Object{{Key: "reference", Value: order.Reference}}, 200)
+	return php.NotTranslated()
 }
 
 // OrderControllerStaff is PHP's `App\Http\Controllers\OrderController@staff` (app/Http/Controllers/OrderController.php:22).

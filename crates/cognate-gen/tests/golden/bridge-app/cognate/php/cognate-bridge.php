@@ -13,13 +13,6 @@ return [
         ],
     ],
 
-    // adapter_call: the adapters `cargo cognate bridge adapters --manifest
-    // cognate/bridge-adapters.json --out app/Cognate/Adapters` writes, which the Rust app's
-    // handlers call.
-    'services' => [
-        ...require app_path('Cognate/Adapters/services.php'),
-    ],
-
     // The session guards the Rust app asks about (`Auth::guard('x')`, src/bridge.rs
     // `php_user_on`), after the app's default guard.
     'auth' => [

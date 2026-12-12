@@ -26,19 +26,6 @@ pub fn routes(route: &mut laravel::routing::Router) {
     cognate::forward_routes(route, &forward());
 }
 
-/// `adapter_call`: calls `service.method` of an adapter the PHP app exposes, generated from
-/// `cognate/bridge-adapters.json` (`cargo cognate bridge adapters`), with named arguments. Inside a
-/// tenant (`in_tenant`) the call runs in it. It runs as a guest: the generator wires only calls
-/// from handlers whose routes have no session.
-pub async fn call(
-    service: &str,
-    method: &str,
-    args: serde_json::Value,
-) -> laravel::Result<serde_json::Value> {
-    let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
-    Ok(bridge.call(service, method, args).await?)
-}
-
 /// A handler's writes to the PHP app's session (`session_write`, docs/bridge.md), queued in PHP's
 /// order while the handler runs and sent once with its outcome (`POST /_cognate-bridge/session/write`),
 /// as PHP's `StartSession` saves the session once after the action, whatever the action returned

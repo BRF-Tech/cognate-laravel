@@ -23,8 +23,9 @@
   "summary": {
     "units": 17,
     "by_status": {
-      "generated": 13,
-      "partial": 4
+      "generated": 7,
+      "kept-in-PHP": 1,
+      "partial": 9
     },
     "by_kind": {
       "config": {
@@ -34,8 +35,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 4,
-        "partial": 1
+        "generated": 2,
+        "partial": 3
       },
       "middleware": {
         "generated": 2
@@ -44,41 +45,39 @@
         "generated": 1
       },
       "model": {
-        "generated": 1
+        "kept-in-PHP": 1
       },
       "route": {
-        "generated": 5,
-        "partial": 1
+        "generated": 2,
+        "partial": 4
       }
     }
   },
   "routes": {
     "total": 6,
     "registered": 6,
-    "complete": 5,
+    "complete": 2,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 1
+      "not translated yet: route parameter of an unsupported type": 3
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 7,
-    "methods_translated": 6,
+    "methods_translated": 4,
     "expressions_total": 77,
-    "expressions_translated": 73
+    "expressions_translated": 56
   },
   "units": [
     {
       "kind": "model",
       "id": "model:App\\Models\\Order",
-      "status": "generated",
-      "file": "src/models/order.rs",
-      "source": "app/Models/Order.php",
-      "details": {
-        "fields": 4,
-        "relations": 0
-      }
+      "status": "kept-in-PHP",
+      "reasons": [
+        "a global scope may filter its queries, which the generator doesn't model: `Acme\\Attachments\\HasAttachments`: its source isn't in the app, and no checked package class matches it"
+      ],
+      "source": "app/Models/Order.php"
     },
     {
       "kind": "migration",
@@ -102,11 +101,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD audit/orders/{order}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/web.rs",
       "source": "app/Http/Controllers/OrderController.php:10",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET audit/orders/{order}",
         "php": "App\\Http\\Controllers\\OrderController@show"
       }
@@ -114,11 +116,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD orders/{order}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/web.rs",
       "source": "app/Http/Controllers/OrderController.php:10",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET orders/{order}",
         "php": "App\\Http\\Controllers\\OrderController@show"
       }
@@ -165,11 +170,14 @@
     {
       "kind": "route",
       "id": "route:POST api/orders/{order}/label",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/OrderController.php:15",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/orders/{order}/label",
         "php": "App\\Http\\Controllers\\OrderController@label"
       }
@@ -211,9 +219,15 @@
       "id": "handler:App\\Http\\Controllers\\OrderController@conceal",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/OrderController.php:42 (its first gap), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: route parameter of an unsupported type"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "route parameter of an unsupported type",
+          "location": "app/Http/Controllers/OrderController.php:40",
+          "evidence": "`App\\Models\\Order $order`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Acme\\Attachments\\HasAttachments`: its source isn't in the app, and no checked package class matches it"
+        },
         {
           "class": "not_yet",
           "construct": "->makeHiddenIf()",
@@ -224,10 +238,8 @@
       "file": "src/http/handlers/order_controller.rs",
       "source": "app/Http/Controllers/OrderController.php:40",
       "details": {
-        "cut": "app/Http/Controllers/OrderController.php:42",
-        "cut_reason": "gap",
         "expressions": 5,
-        "expressions_translated": 1,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -235,22 +247,37 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\OrderController@label",
-      "status": "generated",
-      "bridged": [
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: route parameter of an unsupported type"
+      ],
+      "gaps": [
         {
-          "strategy": "adapter_call",
-          "construct": "acme/attachments",
+          "class": "not_yet",
+          "construct": "route parameter of an unsupported type",
+          "location": "app/Http/Controllers/OrderController.php:15",
+          "evidence": "`App\\Models\\Order $order`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Acme\\Attachments\\HasAttachments`: its source isn't in the app, and no checked package class matches it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->attachLabel()",
           "location": "app/Http/Controllers/OrderController.php:17",
-          "how": "`->attachLabel()` through the bridge: the adapter `acme_attachments.attachLabel` (cognate/bridge-adapters.json; `cargo cognate bridge adapters` writes the PHP class AcmeAttachmentsAdapter), called with crate::bridge::call"
+          "evidence": ""
+        },
+        {
+          "class": "not_yet",
+          "construct": "property read on a non-model",
+          "location": "app/Http/Controllers/OrderController.php:19",
+          "evidence": "`->reference`"
         }
       ],
       "file": "src/http/handlers/order_controller.rs",
       "source": "app/Http/Controllers/OrderController.php:15",
       "details": {
         "expressions": 10,
-        "expressions_translated": 10,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -277,14 +304,31 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\OrderController@show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: route parameter of an unsupported type"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "route parameter of an unsupported type",
+          "location": "app/Http/Controllers/OrderController.php:10",
+          "evidence": "`App\\Models\\Order $order`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Acme\\Attachments\\HasAttachments`: its source isn't in the app, and no checked package class matches it"
+        },
+        {
+          "class": "not_yet",
+          "construct": "property read on a non-model",
+          "location": "app/Http/Controllers/OrderController.php:12",
+          "evidence": "`->reference`"
+        }
+      ],
       "file": "src/http/handlers/order_controller.rs",
       "source": "app/Http/Controllers/OrderController.php:10",
       "details": {
         "expressions": 6,
-        "expressions_translated": 6,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -348,6 +392,24 @@
   "gaps": [
     {
       "class": "not_yet",
+      "construct": "route parameter of an unsupported type",
+      "count": 3,
+      "first": "app/Http/Controllers/OrderController.php:40"
+    },
+    {
+      "class": "not_yet",
+      "construct": "property read on a non-model",
+      "count": 2,
+      "first": "app/Http/Controllers/OrderController.php:19"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->attachLabel()",
+      "count": 1,
+      "first": "app/Http/Controllers/OrderController.php:17"
+    },
+    {
+      "class": "not_yet",
       "construct": "->makeHiddenIf()",
       "count": 1,
       "first": "app/Http/Controllers/OrderController.php:42"
@@ -361,19 +423,14 @@
   ],
   "bridge": {
     "by_strategy": {
-      "adapter_call": 1,
       "session_write": 1
     },
     "by_package": {
-      "adapter_call": {
-        "acme/attachments": 1
-      },
       "session_write": {
         "session()->forget()": 1
       }
     },
     "wired": {
-      "adapter_call": 1,
       "session_write": 1
     },
     "unwired": {}

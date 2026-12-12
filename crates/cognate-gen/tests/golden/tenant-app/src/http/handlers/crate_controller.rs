@@ -17,7 +17,7 @@ use crate::models::*;
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/CrateController.php:12` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model with a column the model leaves out at app/Http/Controllers/CrateController.php:12
+/// - Crate::findOrFail() at app/Http/Controllers/CrateController.php:12
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CrateController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
@@ -30,7 +30,8 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 ///
 /// cognate: guard prefix. Translated up to `app/Http/Controllers/CrateController.php:17` (its first gap); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - read of a column the model leaves out at app/Http/Controllers/CrateController.php:17
+/// - Crate::findOrFail() at app/Http/Controllers/CrateController.php:17
+/// - Crate::findOrFail() at app/Http/Controllers/CrateController.php:17
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn archived_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CrateController::archivedAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;

@@ -7,4 +7,7 @@ import "app/php"
 
 // FlashReaders is this app's web routes that may show PHP's flash (php.ReadsFlash), each with
 // why: a route is one unless the generator proves its page doesn't read the flash.
-var FlashReaders = []php.FlashReader{}
+var FlashReaders = []php.FlashReader{
+	{PHP: "GET|HEAD audit/orders/{order}", Why: []string{"its handler `App\\Http\\Controllers\\OrderController@show` isn't translated (not translated yet: route parameter of an unsupported type)"}},
+	{PHP: "GET|HEAD orders/{order}", Why: []string{"its handler `App\\Http\\Controllers\\OrderController@show` isn't translated (not translated yet: route parameter of an unsupported type)"}},
+}
