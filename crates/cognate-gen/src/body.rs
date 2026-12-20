@@ -839,7 +839,7 @@ pub enum E {
         /// How the object is made: `new` (a fresh object) or `cognate_booted` (a container
         /// singleton as the service providers left it).
         ctor: &'static str,
-        method: String,
+        method: crate::php_ir::Member,
         args: Vec<ServiceArg>,
         returns: &'static str,
     },
@@ -3186,7 +3186,10 @@ impl<'c, 'a> T<'c, 'a> {
                 } else {
                     "new"
                 },
-                method: m.rust.clone(),
+                method: crate::php_ir::Member {
+                    php: m.php.clone(),
+                    name: m.rust.clone(),
+                },
                 args: out,
                 returns,
             },

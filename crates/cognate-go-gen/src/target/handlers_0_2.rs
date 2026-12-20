@@ -3046,7 +3046,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 method,
                 args,
                 returns,
-            } => self.service(&class.name, ctor, method, args, returns)?,
+            } => self.service(&class.name, ctor, &method.name, args, returns)?,
             E::OnConnection(name, inner) => {
                 if name != self.default_connection()
                     && name != "config:tenancy.database.central_connection"

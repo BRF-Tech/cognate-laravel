@@ -11,7 +11,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use cognate_gen::body::walk::{Visit, each_call_in_stmts};
+use cognate_gen::body::{Body, S};
 use cognate_gen::ir::{App, Driver, MiddlewareRef, MiddlewareStub, Route, RouteTarget};
+use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
 use cognate_gen::target::{OutFile, Target};
 
@@ -251,6 +254,9 @@ impl Target for LaravelGo02 {
                 services::config_app(HEADER, &app.php_config),
             );
         }
+        // The services' members that fail closed here though the analysis translated them: by
+        // `member_key`, with PHP's name.
+        let mut stubbed: BTreeMap<String, String> = BTreeMap::new();
         for m in &app.services {
             let r = services::module(HEADER, m);
             let file = format!("services/{}.go", m.module);
@@ -268,6 +274,7 @@ impl Target for LaravelGo02 {
             }
             // A method that fails closed here runs none of what the analysis translated.
             for key in &r.stubbed {
+                stubbed.insert(member_key(&key.0, &key.1), format!("{}::{}", key.0, key.1));
                 if let Some(&(_, methods, _, expressions)) = m.member_counts.get(key) {
                     n.untranslated(format!("service:{}", key.0), methods, expressions);
                 }
@@ -455,6 +462,10 @@ impl Target for LaravelGo02 {
                 }
                 None => match handlers::app_function(&cx, f) {
                     Ok(r) => {
+                        let body = f.body.as_deref().unwrap_or_default();
+                        if let Some(g) = stub_gap(app, &stubbed, body) {
+                            n.gap(&unit, g);
+                        }
                         n.file(unit, "handlers/app_code.go");
                         fn_code.push(r);
                     }
@@ -479,6 +490,8 @@ impl Target for LaravelGo02 {
         }
         // (module, function) -> the Go function, and whether it fails closed with gaps.
         let mut functions: BTreeMap<(String, String), (String, Vec<Gap>)> = BTreeMap::new();
+        // Of a rendered handler that can reach one of the services' stubs: it runs up to there.
+        let mut reaching: BTreeMap<(String, String), Gap> = BTreeMap::new();
         for m in &app.handlers {
             let mut rendered = Vec::new();
             for h in &m.handlers {
@@ -497,6 +510,13 @@ impl Target for LaravelGo02 {
                 }
                 for u in r.failed.iter().filter(|u| u.services) {
                     n.services(&unit, &u.construct, h.source.clone());
+                }
+                if let Body::Translated(t) = &h.body
+                    && gaps.is_empty()
+                    && let Some(g) = stub_gap(app, &stubbed, &t.stmts)
+                {
+                    n.gap(&unit, g.clone());
+                    reaching.insert((m.module.clone(), h.function.clone()), g);
                 }
                 n.file(unit, format!("handlers/{}.go", m.module));
                 functions.insert(
@@ -689,6 +709,21 @@ impl Target for LaravelGo02 {
                 },
             }
         }
+        // A handler that can reach one of the services' stubs answers 501 there: its routes
+        // aren't complete.
+        for (r, _) in &all_routes {
+            let handler = match &r.target {
+                RouteTarget::Handler { module, function } => {
+                    Some((module.clone(), function.clone()))
+                }
+                RouteTarget::Dispatch { .. } => checked_route(app, r)
+                    .and_then(Result::ok)
+                    .map(|c| c.handler),
+            };
+            if let Some(g) = handler.and_then(|h| reaching.get(&h)) {
+                n.gap(&route_unit(r), g.clone());
+            }
+        }
         if !stubs.is_empty() {
             let mut s = format!(
                 "{HEADER}\npackage handlers\n\nimport (\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n"
@@ -755,13 +790,17 @@ impl Target for LaravelGo02 {
             let unit = format!("middleware:{}", m.php_class);
             match handlers::middleware(&cx, m, body) {
                 Ok(r) => {
+                    let gap = stub_gap(app, &stubbed, body);
+                    if let Some(g) = &gap {
+                        n.gap(&unit, g.clone());
+                    }
                     n.file(unit, "handlers/middleware.go");
                     mw.insert(
                         m.module.clone(),
                         Mw {
                             go: Some(handlers::middleware_name(m)),
                             params: !m.params.is_empty(),
-                            gaps: Vec::new(),
+                            gaps: gap.into_iter().collect(),
                         },
                     );
                     mw_code.push(r);
@@ -1060,6 +1099,56 @@ fn not_yet(construct: &str, evidence: &str) -> Gap {
         evidence: evidence.to_owned(),
         bridge: None,
     }
+}
+
+/// The gap of a rendered body that can reach a member of the services the target writes as a stub
+/// (`stubbed`), through the app's functions and the services' own calls, at any depth. Its code
+/// is as it would be without: it answers 501 when it gets there.
+fn stub_gap(app: &App, stubbed: &BTreeMap<String, String>, body: &[S]) -> Option<Gap> {
+    if stubbed.is_empty() {
+        return None;
+    }
+    let mut functions: BTreeSet<String> = BTreeSet::new();
+    let mut members: BTreeSet<String> = BTreeSet::new();
+    let mut bodies = vec![body];
+    while let Some(body) = bodies.pop() {
+        each_call_in_stmts(body, &mut |v| match v {
+            Visit::Call { function, .. } => {
+                if functions.insert(function.to_owned())
+                    && let Some(f) = app.app_fns.iter().find(|f| f.rust == function)
+                {
+                    bodies.extend(f.body.as_deref().ok());
+                }
+            }
+            Visit::Service(member) => {
+                members.insert(member.to_owned());
+            }
+            Visit::View(_) | Visit::ViewComputed { .. } => {}
+        });
+    }
+    let mut next: Vec<String> = members.iter().cloned().collect();
+    while let Some(member) = next.pop() {
+        // Nothing after a stub runs.
+        if stubbed.contains_key(&member) {
+            continue;
+        }
+        for m in app.service_calls.get(&member).into_iter().flatten() {
+            if members.insert(m.clone()) {
+                next.push(m.clone());
+            }
+        }
+    }
+    let reached: Vec<String> = stubbed
+        .iter()
+        .filter(|(member, _)| members.contains(*member))
+        .map(|(_, name)| format!("`{name}`"))
+        .collect();
+    (!reached.is_empty()).then(|| {
+        not_yet(
+            "a call that reaches a services method the target doesn't render",
+            &format!("{}: it answers 501 there", reached.join(", ")),
+        )
+    })
 }
 
 /// The report's id of a route unit.
@@ -1435,8 +1524,11 @@ fn middleware_expr(
                 Some(Mw {
                     go: Some(go),
                     params,
-                    ..
+                    gaps,
                 }) => {
+                    for g in gaps {
+                        n.gap(unit, g.clone());
+                    }
                     if !*params {
                         return format!("handlers.{go}");
                     }
