@@ -51,6 +51,11 @@ pub struct App {
     pub lang: Option<Lang>,
     /// Application services (`src/services/`), one module per PHP namespace.
     pub services: Vec<ServiceModule>,
+    /// What each member of the services runs, of the services' own members, by
+    /// `php_ir::member_key`: an interface's method runs its classes', a singleton the providers
+    /// fill (`php_ir::BOOTED`) their calls. A member the target can't print fails closed, and so
+    /// does whatever reaches it.
+    pub service_calls: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// The app's `withExceptions` render callbacks, translated, in order.
     pub error_render: Option<Vec<crate::error_ir::RenderCallback>>,
     /// Laravel's HTML error pages (`page` in `src/errors.rs`), when PHP's rules can be followed.

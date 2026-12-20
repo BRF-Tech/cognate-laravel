@@ -1106,6 +1106,132 @@ fn stmt_touches(s: &mut Stmt, place: &Place, found: &std::cell::Cell<bool>) {
     });
 }
 
+/// The name [`member_key`] gives a class's constructor (PHP's own).
+pub const CONSTRUCTOR: &str = "__construct";
+/// The name [`member_key`] gives a container singleton as the providers fill it ([`Booted`]).
+pub const BOOTED: &str = "cognate_booted";
+
+/// A member of one of the app's services classes as one name: `Class::method`, the method
+/// lower-case (PHP's method names ignore case), [`CONSTRUCTOR`] or [`BOOTED`].
+pub fn member_key(class: &str, member: &str) -> String {
+    format!("{class}::{}", member.to_ascii_lowercase())
+}
+
+/// The members of the app's classes a tree runs, by [`member_key`], each once, in the tree's
+/// order: the methods it calls, by the class the translator gave the receiver, and the
+/// constructors (`new`, and the classes the container may build). A receiver without a class of
+/// the app's gives a name no class has.
+#[derive(Default)]
+struct Callees(Vec<String>);
+
+impl Callees {
+    fn add(&mut self, class: Option<&ClassRef>, member: &str) {
+        let key = member_key(class.map_or("?", |c| &c.fqn), member);
+        if !self.0.contains(&key) {
+            self.0.push(key);
+        }
+    }
+
+    fn expr(found: &std::cell::RefCell<Self>, e: &mut Expr) {
+        match &e.kind {
+            ExprKind::New { class, .. } => found.borrow_mut().add(Some(class), CONSTRUCTOR),
+            ExprKind::StaticCall { class, method, .. } => {
+                found.borrow_mut().add(Some(class), &method.php);
+            }
+            ExprKind::MethodCall { object, method, .. }
+            | ExprKind::NullsafeCall { object, method, .. } => {
+                found.borrow_mut().add(object.ty.class(), &method.php);
+            }
+            ExprKind::ContainerBuild(c) => {
+                for (_, class) in &c.arms {
+                    found.borrow_mut().add(Some(class), CONSTRUCTOR);
+                }
+            }
+            _ => {}
+        }
+        e.for_each_child_mut(&mut |s| Self::stmt(found, s), &mut |x| Self::expr(found, x));
+    }
+
+    fn stmt(found: &std::cell::RefCell<Self>, s: &mut Stmt) {
+        s.for_each_child_mut(&mut |s| Self::stmt(found, s), &mut |x| Self::expr(found, x));
+    }
+
+    /// Those of `exprs`, then of `stmts`.
+    fn of<'a>(exprs: impl IntoIterator<Item = &'a Expr>, stmts: &[Stmt]) -> Vec<String> {
+        let found = std::cell::RefCell::new(Self::default());
+        for e in exprs {
+            Self::expr(&found, &mut e.clone());
+        }
+        for s in stmts {
+            Self::stmt(&found, &mut s.clone());
+        }
+        found.into_inner().0
+    }
+}
+
+impl Ty {
+    /// The app's class an object of this type (or a nullable one) has.
+    fn class(&self) -> Option<&ClassRef> {
+        match self {
+            Ty::Obj(c) => Some(c),
+            Ty::Opt(t) => t.class(),
+            _ => None,
+        }
+    }
+}
+
+impl Expr {
+    /// The members of the app's classes the expression runs ([`member_key`]).
+    pub fn callees(&self) -> Vec<String> {
+        Callees::of([self], &[])
+    }
+}
+
+impl Block {
+    /// The members of the app's classes the statements run ([`member_key`]).
+    pub fn callees(&self) -> Vec<String> {
+        Callees::of([], &self.stmts)
+    }
+}
+
+impl ClassItem {
+    /// Each translated member of the class with what it runs, all by [`member_key`].
+    pub fn callees(&self) -> Vec<(String, Vec<String>)> {
+        let mut out = Vec::new();
+        let methods = match &self.body {
+            ClassBody::Struct(s) => {
+                if let CtorBody::Translated { fields, block, .. } = &s.ctor.body {
+                    let defaults = fields.iter().filter_map(|(_, init)| match init {
+                        FieldInit::Expr(e) => Some(e),
+                        _ => None,
+                    });
+                    out.push((
+                        member_key(&self.class.fqn, CONSTRUCTOR),
+                        Callees::of(defaults, &block.stmts),
+                    ));
+                }
+                &s.methods[..]
+            }
+            ClassBody::Enum(e) => &e.methods[..],
+            // An interface's methods have no body: its classes' do.
+            ClassBody::Trait(_) => &[],
+        };
+        for m in methods {
+            if let MethodBody::Translated { block, .. } = &m.body {
+                out.push((member_key(&self.class.fqn, &m.member.php), block.callees()));
+            }
+        }
+        out
+    }
+}
+
+impl Booted {
+    /// The members of the app's classes the singleton's making runs ([`member_key`]).
+    pub fn callees(&self) -> Vec<String> {
+        Callees::of(std::iter::once(&self.new).chain(&self.calls), &[])
+    }
+}
+
 impl OptRead {
     /// Calls `expr` on every expression directly inside the read.
     pub fn for_each_expr_mut(&mut self, expr: &mut dyn FnMut(&mut Expr)) {

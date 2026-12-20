@@ -60,6 +60,12 @@ impl T<'_, '_> {
         for c in classes {
             let implements = world.interfaces_of(c).contains(iface);
             let built = match world.container_build(c) {
+                Ok(Ok(_)) if !world.fully_translated(c, "__construct") => {
+                    Err("its constructor isn't translated in full".to_owned())
+                }
+                built => built,
+            };
+            let built = match built {
                 Ok(b) => b,
                 Err(why) => {
                     self.gap(

@@ -337,6 +337,9 @@ pub struct Class {
     pub hidden_constants: Vec<String>,
     /// Interfaces an interface extends.
     pub parents: Vec<String>,
+    /// Interfaces an enum implements (`implements` is a class's: an enum's cases aren't among the
+    /// objects the generated code holds as an interface's).
+    pub enum_implements: Vec<String>,
     pub doc: Option<String>,
     /// The class's own attributes (`#[Hidden([..])]`, `#[ObservedBy(..)]`), in source order.
     pub attributes: Vec<Attr>,
@@ -1146,6 +1149,16 @@ impl Converter {
                     .backing_type_hint
                     .as_ref()
                     .and_then(|b| self.hint(&b.hint).0);
+                out.enum_implements = e
+                    .implements
+                    .as_ref()
+                    .map(|i| {
+                        i.types
+                            .iter()
+                            .map(|t| self.resolve(&text(t.value())))
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 file.classes.push(out);
             }
             Statement::Function(function) => {
@@ -1228,6 +1241,7 @@ impl Converter {
             kind,
             extends: None,
             implements: Vec::new(),
+            enum_implements: Vec::new(),
             traits: Vec::new(),
             constants: Vec::new(),
             properties: Vec::new(),

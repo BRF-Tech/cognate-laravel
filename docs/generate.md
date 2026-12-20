@@ -1958,7 +1958,11 @@ rules instead (`src/body_island.rs`, an **island**):
   the services rules translated only in part, or one that reaches such a method through its own
   calls (it would answer `Cognate\NotTranslated` when it runs): that call is translated by the
   handler rules (one of the app's functions, `Settings::resolve($key)` querying a model, say) or
-  stays a gap. A service a body calls directly is held to the same rule.
+  stays a gap. A service a body calls directly is held to the same rule. What a method runs is
+  read off its translated tree, where every receiver has a class: a parameter, a property, a local
+  variable, another call's result, an enum's case. `new X()`, `app(X::class)` and a service the
+  container injects run the constructor, and a call on an interface counts as a call of that
+  method on every class that implements it.
 - **`config()` with a computed key** (`config($key.'.ttl', 1800)`) reads what PHP reads: when the
   app has services, `crate::services::php_config()` carries every setting of the app's own config
   files (lists included), so a whole file or a branch of one comes back as PHP's array.

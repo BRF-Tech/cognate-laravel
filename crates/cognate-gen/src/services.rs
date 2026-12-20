@@ -30,7 +30,7 @@ use crate::facts::Facts;
 use crate::ir;
 use crate::names;
 use crate::php::{self, AssignOp, BinOp, ClassKind, Expr, FunctionLike, Stmt, UnOp, Visibility};
-use crate::php_ir::{self as pi, ExprKind as K, RtFn};
+use crate::php_ir::{self as pi, ExprKind as K, RtFn, member_key as key};
 use crate::report::{Coverage, Gap, GapClass, Kind, Status, Unit};
 
 /// What [`analyze`] produces.
@@ -41,6 +41,8 @@ pub struct Output {
     pub catalog: Catalog,
     /// The literal keys the services read with `config()` (`app.key`).
     pub config_keys: BTreeSet<String>,
+    /// What each member of the services runs ([`ir::App::service_calls`]).
+    pub calls: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// How generated code reaches a translated service.
@@ -838,32 +840,97 @@ struct Boots {
     reach: BTreeMap<String, Vec<String>>,
 }
 
-/// The methods translated in full with everything of the app's they call (a fixpoint over the
-/// calls the AST names: static calls, `new`, `$this->m()`, and calls on typed properties and
-/// parameters). A call on a value whose class isn't known counts as no call.
-fn fully_translated(world: &World, catalog: &Catalog) -> BTreeSet<String> {
-    let key = |c: &str, m: &str| format!("{c}::{}", m.to_ascii_lowercase());
-    let mut deps: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut ok: BTreeSet<String> = BTreeSet::new();
-    for (fqn, c) in &world.classes {
-        let Some(entry) = catalog.classes.get(fqn) else {
-            continue;
-        };
-        let ctor_ok = entry.constructor.as_ref().is_none_or(|m| m.translated);
-        if ctor_ok {
-            ok.insert(key(fqn, "__construct"));
+/// What each member of the app's services runs (`php_ir::member_key`), for
+/// [`fully_translated`] and for a target that can't print every member the analysis translates:
+/// - the calls its PHP names: static calls, `new`, `$this->m()`, and calls on typed properties
+///   and parameters;
+/// - every call of its translated tree, whose receivers have the class the translator gave them:
+///   a local, another call's result, another object's property, an enum's case;
+/// - for an interface's method, that method of every class that may implement it. One no class
+///   implements runs a member no class has;
+/// - for a singleton the providers fill (`php_ir::BOOTED`), its constructor and their calls.
+fn service_calls(
+    world: &World,
+    implementors: &BTreeMap<String, BTreeSet<String>>,
+    modules: &[ir::ServiceModule],
+    boots: &BTreeMap<String, pi::Booted>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let mut calls = named_calls(world);
+    let mut add = |member: String, runs: Vec<String>| {
+        calls.entry(member).or_default().extend(runs);
+    };
+    for item in modules.iter().flat_map(|m| &m.items) {
+        for (member, runs) in item.callees() {
+            add(member, runs);
         }
-        for (lower, m) in &c.methods {
-            let translated = if lower == "__construct" {
-                ctor_ok
+    }
+    for (interface, classes) in implementors {
+        for method in world.classes[interface].methods.keys() {
+            let runs = if classes.is_empty() {
+                vec![key("?", method)]
             } else {
-                entry.methods.get(lower).is_some_and(|x| x.translated)
+                classes.iter().map(|c| key(c, method)).collect()
             };
-            if !translated {
-                continue;
+            add(key(interface, method), runs);
+        }
+    }
+    for (class, code) in boots {
+        add(key(class, pi::BOOTED), code.callees());
+    }
+    calls
+}
+
+/// The concrete classes and enums that implement each of the app's interfaces, through one that
+/// extends it too.
+fn implementors(
+    world: &World,
+    parsed: &[(String, php::Class, bool)],
+) -> BTreeMap<String, BTreeSet<String>> {
+    let declared: BTreeMap<&str, &php::Class> =
+        parsed.iter().map(|(_, c, _)| (c.fqn.as_str(), c)).collect();
+    let mut out: BTreeMap<String, BTreeSet<String>> = world
+        .classes
+        .keys()
+        .filter(|fqn| world.is_interface(fqn))
+        .map(|fqn| (fqn.clone(), BTreeSet::new()))
+        .collect();
+    for c in world.classes.values() {
+        if c.kind == CKind::Interface || c.is_abstract {
+            continue;
+        }
+        let mut seen = BTreeSet::new();
+        let of_enum = declared
+            .get(c.fqn.as_str())
+            .map(|c| c.enum_implements.iter());
+        let mut next: Vec<&String> = c
+            .implements
+            .iter()
+            .chain(of_enum.into_iter().flatten())
+            .collect();
+        while let Some(interface) = next.pop() {
+            if seen.insert(interface) {
+                next.extend(
+                    declared
+                        .get(interface.as_str())
+                        .iter()
+                        .flat_map(|i| &i.parents),
+                );
+                if let Some(classes) = out.get_mut(interface) {
+                    classes.insert(c.fqn.clone());
+                }
             }
-            ok.insert(key(fqn, lower));
-            let mut ds = Vec::new();
+        }
+    }
+    out
+}
+
+/// The calls each member's PHP names whose class it names too: static calls, `new`,
+/// `$this->m()`, and calls on typed properties and parameters.
+fn named_calls(world: &World) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (fqn, c) in &world.classes {
+        for (lower, m) in &c.methods {
+            let mut ds = BTreeSet::new();
             let resolve = |class: &str| -> String {
                 match class.to_ascii_lowercase().as_str() {
                     "self" | "static" => fqn.clone(),
@@ -876,13 +943,13 @@ fn fully_translated(world: &World, catalog: &Catalog) -> BTreeSet<String> {
                     Expr::StaticCall { class, method, .. } => {
                         let class = resolve(class);
                         if world.classes.contains_key(&class) {
-                            ds.push(key(&class, method));
+                            ds.insert(key(&class, method));
                         }
                     }
                     Expr::New { class, .. } => {
                         let class = resolve(class);
                         if world.classes.contains_key(&class) {
-                            ds.push(key(&class, "__construct"));
+                            ds.insert(key(&class, pi::CONSTRUCTOR));
                         }
                     }
                     Expr::MethodCall { object, method, .. } => {
@@ -913,13 +980,37 @@ fn fully_translated(world: &World, catalog: &Catalog) -> BTreeSet<String> {
                             && world.classes.contains_key(&t)
                             && !world.is_interface(&t)
                         {
-                            ds.push(key(&t, method));
+                            ds.insert(key(&t, method));
                         }
                     }
                     _ => {}
                 });
             }
-            deps.insert(key(fqn, lower), ds);
+            out.insert(key(fqn, lower), ds);
+        }
+    }
+    out
+}
+
+/// The members translated in full with everything of the app's they run (`calls`), at any
+/// depth: a fixpoint from the members whose own body is translated.
+fn fully_translated(
+    world: &World,
+    catalog: &Catalog,
+    calls: &BTreeMap<String, BTreeSet<String>>,
+) -> BTreeSet<String> {
+    let mut ok: BTreeSet<String> = BTreeSet::new();
+    for (fqn, c) in &world.classes {
+        let Some(entry) = catalog.classes.get(fqn) else {
+            continue;
+        };
+        if entry.constructor.as_ref().is_none_or(|m| m.translated) {
+            ok.insert(key(fqn, pi::CONSTRUCTOR));
+        }
+        for lower in c.methods.keys().filter(|m| *m != pi::CONSTRUCTOR) {
+            if entry.methods.get(lower).is_some_and(|x| x.translated) {
+                ok.insert(key(fqn, lower));
+            }
         }
     }
     loop {
@@ -927,7 +1018,8 @@ fn fully_translated(world: &World, catalog: &Catalog) -> BTreeSet<String> {
         let drop: Vec<String> = ok
             .iter()
             .filter(|k| {
-                deps.get(*k)
+                calls
+                    .get(*k)
                     .is_some_and(|ds| ds.iter().any(|d| !ok.contains(d)))
             })
             .cloned()
@@ -1095,6 +1187,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         coverage: Coverage::default(),
         catalog: Catalog::default(),
         config_keys: BTreeSet::new(),
+        calls: BTreeMap::new(),
     };
     for (_, c, _) in &parsed {
         for m in &c.methods {
@@ -1164,13 +1257,15 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             member_counts,
         });
     }
-    world.fully = fully_translated(&world, &out.catalog);
+    out.calls = service_calls(&world, &implementors(&world, &parsed), &out.modules, &boots);
+    world.fully = fully_translated(&world, &out.catalog, &out.calls);
     // The booted singletons whose providers' calls reach only translated methods.
     for (class, code) in &boots {
-        let missing: Vec<&String> = boot_reach
-            .get(class)
-            .into_iter()
-            .flatten()
+        let named = boot_reach.get(class).map_or(&[][..], Vec::as_slice);
+        let typed = code.callees();
+        let missing: Vec<&String> = named
+            .iter()
+            .chain(typed.iter().filter(|k| !named.contains(k)))
             .filter(|k| !world.fully.contains(*k))
             .collect();
         if !missing.is_empty() {
@@ -2171,8 +2266,9 @@ fn render_enum(
     for m in c.methods.values() {
         let (mut method, g, n) = method_code(world, c, m);
         add_member(counts, members, &m.php, n, g.is_empty());
+        let (_, mut entry) = signature(world, m);
+        entry.translated = g.is_empty();
         gaps.extend(g);
-        let (_, entry) = signature(world, m);
         catalog.methods.insert(m.php.to_ascii_lowercase(), entry);
         if m.public {
             method.api = Some(api_args(world, c, m));
@@ -2796,8 +2892,7 @@ impl World {
     /// Whether calling `method` of `fqn` (`__construct` for `new`) never reaches a method that
     /// isn't translated.
     pub(crate) fn fully_translated(&self, fqn: &str, method: &str) -> bool {
-        self.fully
-            .contains(&format!("{fqn}::{}", method.to_ascii_lowercase()))
+        self.fully.contains(&key(fqn, method))
     }
 
     /// Whether `method` of `fqn` changes the object (`&mut self`).
@@ -2900,10 +2995,35 @@ pub(crate) fn island_expr(
             } else {
                 x.node
             };
+            reaches_only_translated(world, isl, node.callees())?;
             Ok((node, x.ty))
         }
         _ => Err(t.gaps),
     }
+}
+
+/// An island that runs a member that isn't translated in full is refused: it would answer
+/// `Cognate\NotTranslated` there.
+fn reaches_only_translated(
+    world: &World,
+    isl: &Island<'_>,
+    callees: Vec<String>,
+) -> Result<(), Vec<Gap>> {
+    let missing: Vec<String> = callees
+        .into_iter()
+        .filter(|k| !world.fully.contains(k))
+        .map(|k| format!("`{k}`"))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(vec![Gap {
+        class: GapClass::NotYet,
+        construct: "a call that reaches a method that isn't translated in full".to_owned(),
+        location: Some(format!("{}:{}", isl.file, isl.line)),
+        evidence: missing.join(", "),
+        bridge: None,
+    }])
 }
 
 /// PHP statements of a body (no `return`), translated by the services rules: their tree, or
@@ -2919,7 +3039,10 @@ pub(crate) fn island_stmts(
     match code {
         // A variable first assigned inside one of its blocks (a loop's key and value) is declared
         // at the island's top, inside its block: the body never sees it.
-        Some(code) if t.gaps.is_empty() => Ok(code),
+        Some(code) if t.gaps.is_empty() => {
+            reaches_only_translated(world, isl, code.callees())?;
+            Ok(code)
+        }
         _ => Err(t.gaps),
     }
 }

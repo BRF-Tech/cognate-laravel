@@ -624,6 +624,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
         redirects: r.redirects,
         lang,
         services: svc.modules,
+        service_calls: svc.calls,
         error_render: exc.render,
         error_pages: pages.pages,
         error_json: pages.json,
