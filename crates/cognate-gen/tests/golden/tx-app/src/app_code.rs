@@ -51,7 +51,7 @@ pub async fn checkout_place(mut number: String, mut total: i64) -> laravel::Resu
         }
         return Ok(order.clone());
     })
-    .await?;
+    .await.map_err(crate::errors::Exception::committed)?;
     return Ok(cognate_tx.clone());
 }
 

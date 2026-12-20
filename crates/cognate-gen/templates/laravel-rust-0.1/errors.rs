@@ -95,6 +95,37 @@ impl std::fmt::Display for Exception {
 
 impl std::error::Error for Exception {}
 
+/// The error of an after-commit callback on its way out of `DB::transaction()`
+/// ([`Exception::after_commit`]). laravel-rust's `AfterCommitError` shows only what caused the
+/// callback's error (laravel-rust-core 0.1.5 `src/error.rs`, `Boxed::source`), so the error goes in
+/// as the cause of this one.
+#[derive(Debug)]
+struct AfterCommit(Thrown);
+
+/// An error as it was raised, with its status and place.
+#[derive(Debug)]
+struct Thrown(laravel::Error);
+
+impl std::fmt::Display for AfterCommit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl std::fmt::Display for Thrown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl std::error::Error for AfterCommit {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+impl std::error::Error for Thrown {}
+
 impl Exception {
     /// `abort($status, $message)`: what Laravel's `abort()` throws.
     pub fn http(status: u16, message: impl Into<String>) -> laravel::Error {
@@ -208,6 +239,31 @@ impl Exception {
     /// ([`Exception::raised_as_php`]).
     pub fn not_raised_as_php() -> laravel::Error {
         crate::php::not_translated("a catch of an error the generated code doesn't raise as PHP's")
+    }
+
+    /// An after-commit callback's error, in the form [`Exception::committed`] finds again.
+    pub fn after_commit(error: laravel::Error) -> laravel::Error {
+        AfterCommit(Thrown(error)).into()
+    }
+
+    /// The error `DB::transaction()` ends with. PHP runs the after-commit callbacks inside it
+    /// (Laravel 13 `ManagesTransactions::transaction`, past its `try`), so what one throws leaves
+    /// it as it was thrown. laravel-rust wraps it in its `AfterCommitError`, a 500 a `catch` of the
+    /// error's own class misses and a `catch (\Throwable)` takes, Cognate's 501 included.
+    pub fn committed(error: laravel::Error) -> laravel::Error {
+        if let Some(AfterCommit(thrown)) = error.downcast_ref::<AfterCommit>() {
+            return thrown.0.clone();
+        }
+        let mut cause = error
+            .downcast_ref::<laravel::db::AfterCommitError>()
+            .and_then(std::error::Error::source);
+        while let Some(e) = cause {
+            if let Some(thrown) = e.downcast_ref::<Thrown>() {
+                return thrown.0.clone();
+            }
+            cause = e.source();
+        }
+        error
     }
 
     /// `$e instanceof $class`.

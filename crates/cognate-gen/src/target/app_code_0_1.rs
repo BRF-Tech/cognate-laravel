@@ -251,7 +251,13 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             if *falls_through {
                 let _ = writeln!(s, "{ind}    Ok(())");
             }
-            let _ = writeln!(s, "{ind}}})\n{ind}.await?;");
+            // What an after-commit job throws leaves PHP's `DB::transaction()` as it was thrown.
+            // `$tenant->run()` isn't a transaction.
+            let committed = match tenant {
+                Some(_) => "",
+                None => ".map_err(crate::errors::Exception::committed)",
+            };
+            let _ = writeln!(s, "{ind}}})\n{ind}.await{committed}?;");
         }
         AppS::Snapshot { var, field } => {
             let v = names::ident(var);

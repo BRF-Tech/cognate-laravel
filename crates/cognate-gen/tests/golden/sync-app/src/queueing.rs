@@ -64,8 +64,10 @@ where
                 Some(at) => crate::clock::frozen(at, push(job, &target, queue)).await,
                 None => push(job, &target, queue).await,
             }
+            .map_err(crate::errors::Exception::after_commit)
         })
-        .await;
+        .await
+        .map_err(crate::errors::Exception::committed);
     }
     if target.driver == "sync" {
         return laravel::queue::dispatch_sync(job).await;
@@ -216,6 +218,22 @@ mod tests {
         }
     }
 
+    #[derive(laravel::queue::Queueable)]
+    pub struct CognateStop {
+        pub guard: bool,
+    }
+
+    #[laravel::queue::job(name = "cognate::queueing::CognateStop")]
+    impl CognateStop {
+        async fn handle(self) -> laravel::Result<()> {
+            Err(if self.guard {
+                crate::php::not_translated("the probe's job")
+            } else {
+                crate::errors::Exception::http(409, "busy")
+            })
+        }
+    }
+
     async fn probe_table() -> laravel::Result<()> {
         laravel::db::query!("CREATE TABLE IF NOT EXISTS cognate_probe (marker TEXT NOT NULL)")
             .statement()
@@ -307,6 +325,36 @@ mod tests {
             let now = format!("now {job_says:?}");
             run(probe(&now), &target, job_says, None, "test").await?;
             assert_eq!(rows(&now).await?, 1);
+        }
+        Ok(())
+    }
+
+    /// PHP runs an after-commit `sync` job inside `DB::transaction()`: what it throws leaves the
+    /// call as it was thrown, so a `catch` of its class takes it and none takes Cognate's 501.
+    #[laravel::test(app = probe_app)]
+    async fn what_an_after_commit_job_throws_leaves_the_transaction_as_it_was_thrown() -> laravel::Result<()> {
+        use crate::errors::Exception;
+        let target = connection("sync", true);
+        for guard in [false, true] {
+            let at_the_commit = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                run(CognateStop { guard }, &target, None, None, "test").await
+            })
+            .await
+            .map_err(Exception::committed)
+            .unwrap_err();
+            let outside_one = run(CognateStop { guard }, &target, None, None, "test")
+                .await
+                .unwrap_err();
+            for (name, error) in [("at the commit", at_the_commit), ("outside one", outside_one)] {
+                if guard {
+                    crate::errors::guard_tests::assert_guard(name, &error);
+                    continue;
+                }
+                let thrown = Exception::caught(&error, &[]);
+                assert_eq!(thrown.classes, crate::errors::HTTP_EXCEPTION, "{name}: {error:?}");
+                assert_eq!(thrown.message, "busy", "{name}");
+                assert_eq!(error.status().as_u16(), 409, "{name}");
+            }
         }
         Ok(())
     }

@@ -64,8 +64,10 @@ where
                 Some(at) => crate::clock::frozen(at, push(job, &target, queue)).await,
                 None => push(job, &target, queue).await,
             }
+            .map_err(crate::errors::Exception::after_commit)
         })
-        .await;
+        .await
+        .map_err(crate::errors::Exception::committed);
     }
     if target.driver == "sync" {
         return laravel::queue::dispatch_sync(job).await;
