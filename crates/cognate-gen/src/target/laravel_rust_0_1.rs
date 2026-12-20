@@ -818,6 +818,41 @@ pub fn php_value(value: &serde_json::Value) -> crate::php_rt::Value {
     let text = serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned());
     crate::php_rt::json_decode_assoc(&crate::php_rt::Str::from(text.as_str()))
 }
+
+#[cfg(test)]
+mod service_guard_tests {
+    use super::*;
+    use crate::php_rt::{self, Str, Value};
+
+    /// Where PHP goes on and a translated service can't, it stops with Cognate's 501, which no
+    /// `catch` of the app takes. What PHP throws stays PHP's.
+    #[test]
+    fn what_a_service_doesnt_translate_is_a_guard() {
+        let md5 = Str::from("md5");
+        let cases: Vec<(&str, php_rt::Throwable)> = vec![
+            ("a method", php_rt::Throwable::not_translated("App\\Support\\Any::run")),
+            ("+ past PHP_INT_MAX", php_rt::int_add(i64::MAX, 1).unwrap_err()),
+            ("- past PHP_INT_MIN", php_rt::int_sub(i64::MIN, 1).unwrap_err()),
+            ("* past PHP_INT_MAX", php_rt::int_mul(i64::MAX, 2).unwrap_err()),
+            ("hash('md5', ..)", php_rt::hash(&md5, &md5, false).unwrap_err()),
+            ("hash_hmac('md5', ..)", php_rt::hash_hmac(&md5, &md5, &md5, false).unwrap_err()),
+        ];
+        for (name, thrown) in cases {
+            guard_tests::assert_guard(name, &Exception::php(thrown));
+        }
+        let zero = Exception::php(php_rt::intdiv(1, 0).unwrap_err());
+        assert_eq!(zero.status().as_u16(), 500);
+        assert!(Exception::caught(&zero, &[]).is("DivisionByZeroError"));
+    }
+
+    /// `config()` on a thread no one installed the configuration on.
+    #[test]
+    fn config_before_it_is_installed_is_a_guard() {
+        let read = || php_rt::config(&Str::from("app.name"), Value::Null).map(drop);
+        let thrown = std::thread::spawn(read).join().unwrap().unwrap_err();
+        guard_tests::assert_guard("config()", &Exception::php(thrown));
+    }
+}
 "#;
 
 /// `src/errors.rs`: PHP's exceptions, and the app's `withExceptions` render callbacks.

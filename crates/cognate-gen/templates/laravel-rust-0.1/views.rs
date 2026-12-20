@@ -431,4 +431,18 @@ mod tests {
         assert_eq!(echo(Value::from(true)), "1");
         assert_eq!(echo(Value::from(())), "");
     }
+
+    /// Cognate's 501 from a call a view makes crosses the view as it is: `ViewException` is an
+    /// exception a `catch` takes. An error PHP throws there is wrapped, as `CompilerEngine` does.
+    #[test]
+    fn a_guard_crosses_a_view_as_it_is() {
+        use crate::errors::Exception;
+        let views: &[&str] = &["resources/views/a.blade.php"];
+        let guard = view_exception(Exception::not_raised_as_php(), views);
+        crate::errors::guard_tests::assert_guard("a guard in a view", &guard);
+        let thrown = Exception::app(&["LogicException", "Exception", "Throwable"], "boom", Vec::new());
+        let wrapped = Exception::of(&view_exception(thrown, views));
+        assert!(wrapped.is(VIEW_EXCEPTION[0]), "{wrapped:?}");
+        assert_eq!(wrapped.message, "boom (View: resources/views/a.blade.php)");
+    }
 }

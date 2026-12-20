@@ -2158,6 +2158,28 @@ mod tests {
         assert!(where_opt_int(json!([6])).is_err());
     }
 
+    /// Where PHP goes on and this code can't, the call answers Cognate's 501: no `catch` of the
+    /// app takes it, whatever class it names. What PHP throws stays PHP's.
+    #[test]
+    fn what_isnt_translated_is_a_guard() {
+        use crate::errors::guard_tests::assert_guard;
+        use serde_json::json;
+        let utc = laravel::time::tz::TimeZone::UTC;
+        let date = |text: &str| date_from_text_in(text.to_owned(), &utc).unwrap_err();
+        assert_guard("in_array() of lists", &in_array_loose(json!([1]), json!([[2]])).unwrap_err());
+        assert_guard("in_array() of null", &in_array_loose(json!(null), json!(["a"])).unwrap_err());
+        assert_guard("unique() of lists", &coll_unique(&json!([[1], [1]])).unwrap_err());
+        assert_guard("where() text in a list", &where_opt_text(json!(["A"])).unwrap_err());
+        assert_guard("where() integers in a list", &where_opt_int(json!([6])).unwrap_err());
+        assert_guard("a date only strtotime() reads", &date("tomorrow"));
+        assert_guard("a day past the month's end", &date("2030-02-30"));
+        let thrown = in_array_loose(json!(1), json!("text")).unwrap_err();
+        assert_eq!(thrown.status().as_u16(), 500);
+        assert!(Exception::caught(&thrown, &[]).is("TypeError"));
+        let refused = date_from_text_in(String::new(), &utc).unwrap_err();
+        assert!(Exception::caught(&refused, &[]).is("PDOException"));
+    }
+
     #[test]
     fn js_from_and_json_encode_flags_print_what_php_prints() {
         use serde_json::json;
@@ -2666,8 +2688,7 @@ pub(crate) mod secure_casts_tests {
                 for &(name, given, stored, kept, thrown) in HASHED_CASES {
                     let got = hashed_cast(given).await;
                     if given.len() > 72 && password_info(given).is_none() {
-                        let e = crate::errors::Exception::of(&got.unwrap_err());
-                        assert!(e.is("Cognate\\NotTranslated"), "{name}: {e:?}");
+                        crate::errors::guard_tests::assert_guard(name, &got.unwrap_err());
                         continue;
                     }
                     if !thrown.is_empty() {

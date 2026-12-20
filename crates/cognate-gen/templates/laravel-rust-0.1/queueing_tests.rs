@@ -153,7 +153,7 @@ mod tests {
         let inside = laravel::db::transaction(async |_tx| -> laravel::Result<bool> {
             let open = in_transaction().await?;
             let pushed = run(probe("held"), &database, None, None, "test").await;
-            assert!(pushed.is_err());
+            crate::errors::guard_tests::assert_guard("a job pushed inside a transaction", &pushed.unwrap_err());
             Ok(open)
         })
         .await?;

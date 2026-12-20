@@ -570,4 +570,33 @@ mod tests {
         );
         assert_eq!(php_to_json(php).unwrap(), v);
     }
+
+    /// What PHP's cache does and this one can't is Cognate's 501.
+    #[test]
+    fn what_the_store_cant_hold_is_a_guard() {
+        use crate::errors::guard_tests::assert_guard;
+        assert_guard("a title past ASCII", &slug("Grüße", '-').unwrap_err());
+        assert_guard("INF", &php_to_json(PhpValue::Float(f64::INFINITY)).unwrap_err());
+        assert_guard("bytes", &php_to_json(PhpValue::Str(vec![0xff])).unwrap_err());
+    }
+
+    /// A cached value of another type than the function returns: PHP's `TypeError` where PHP
+    /// throws it whatever the file declares (an array for a scalar), and no error where PHP
+    /// widens (an integer for a `float`).
+    #[test]
+    fn a_cached_value_of_another_type() {
+        for error in [
+            String::from_php(PhpValue::Array(Vec::new())).unwrap_err(),
+            i64::from_php(PhpValue::Array(Vec::new())).unwrap_err(),
+            f64::from_php(PhpValue::Array(Vec::new())).unwrap_err(),
+            bool::from_php(PhpValue::Array(Vec::new())).unwrap_err(),
+            Option::<String>::from_php(PhpValue::Array(Vec::new())).unwrap_err(),
+        ] {
+            let thrown = crate::errors::Exception::caught(&error, &[]);
+            assert_eq!(thrown.classes, ["TypeError", "Error", "Throwable"], "{thrown:?}");
+            assert_eq!(error.status().as_u16(), 500);
+        }
+        assert_eq!(f64::from_php(PhpValue::Int(3)).unwrap(), 3.0);
+        assert_eq!(Option::<f64>::from_php(PhpValue::Int(3)).unwrap(), Some(3.0));
+    }
 }

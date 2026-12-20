@@ -906,6 +906,43 @@ mod framework_class_tests {
     }
 }
 
+/// What Cognate's own stop is (a guard), for the tests of every file that raises one.
+#[cfg(test)]
+pub(crate) mod guard_tests {
+    use super::*;
+
+    /// `error` is Cognate's 501: no class a PHP `catch` can name takes it, and it says why.
+    pub(crate) fn assert_guard(name: &str, error: &laravel::Error) {
+        let caught = Exception::caught(error, &[]);
+        for class in [
+            "Throwable",
+            "Exception",
+            "Error",
+            "ErrorException",
+            "RuntimeException",
+            "LogicException",
+            "ArithmeticError",
+            "TypeError",
+            "ValueError",
+            HTTP_EXCEPTION[0],
+            HTTP_EXCEPTION[1],
+        ] {
+            assert!(!caught.is(class), "{name}: a catch of {class} takes it: {caught:?}");
+        }
+        assert_eq!(caught.classes, ["Cognate\\NotTranslated"], "{name}");
+        assert_eq!(error.status().as_u16(), 501, "{name}");
+        assert!(
+            !caught.message.is_empty() && caught.message != "Not Implemented",
+            "{name}: no reason"
+        );
+    }
+
+    #[test]
+    fn a_catch_that_cant_tell_is_a_guard() {
+        assert_guard("a catch that can't tell", &Exception::not_raised_as_php());
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The JSON PHP's exception handler sends
 // ---------------------------------------------------------------------------------------------

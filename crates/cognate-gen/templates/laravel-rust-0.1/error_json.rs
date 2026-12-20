@@ -103,4 +103,32 @@ mod error_json_headers_tests {
             let _ = body;
         }
     }
+
+    /// Where the generated code stops, the answer is its 501: the app's render callbacks don't
+    /// see it (PHP has no such error to hand them), and the body doesn't say why (the log does).
+    #[tokio::test]
+    async fn a_guard_answers_501_before_the_apps_callbacks() {
+        let request = Request::from_http(
+            laravel::axum::http::Request::builder()
+                .uri("/api/guard")
+                .header("accept", "application/json")
+                .body(laravel::axum::body::Body::empty())
+                .unwrap(),
+        );
+        let error = Exception::not_raised_as_php();
+        let reason = Exception::of(&error).message;
+        let laravel_rusts = Response::new("{}".to_owned())
+            .with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);
+        let answer = respond(laravel_rusts, &error, &request);
+        assert_eq!(answer.status().as_u16(), 501);
+        let body = laravel::axum::body::to_bytes(answer.into_http().into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(!body.contains(&reason), "{body}");
+        if should_render_json(&Exception::of(&error), &request) {
+            let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+            assert_eq!(json, serde_json::json!({ "message": "Not Implemented" }));
+        }
+    }
 }

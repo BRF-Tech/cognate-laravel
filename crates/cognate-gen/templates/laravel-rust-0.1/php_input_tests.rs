@@ -249,7 +249,7 @@ mod tests {
         }
         for body in [&br#"{"name":"#[..], b"   ", b"\n", b"\xef\xbb\xbf{}", b"{\"a\":1}x"] {
             let error = checked("application/json", body).err().expect("501");
-            assert_eq!(error.status().as_u16(), 501, "{body:?}");
+            crate::errors::guard_tests::assert_guard(&format!("{body:?}"), &error);
         }
         for body in [&br#"["j"]"#[..], br#""s""#, b"1", b"true", b"[[]]"] {
             let request = checked("application/json", body).unwrap();
@@ -269,7 +269,7 @@ mod tests {
         assert!(request.extension::<NonObjectJson>().is_some());
         run(async {
             let error = before_validate(&mut request, true).await.err().expect("501");
-            assert_eq!(error.status().as_u16(), 501);
+            crate::errors::guard_tests::assert_guard("a scalar body with a rule key that is a number", &error);
             before_validate(&mut request, false).await.unwrap();
         });
     }
@@ -336,8 +336,12 @@ mod tests {
             let mut request = request("PUT", "/x?name=q", None, b"name=b");
             arm(&mut request);
             assert!(matches!(request.extension::<InputSource>(), Some(InputSource(Source::NotHere(_)))));
-            assert_eq!(input_tree(&mut request).await.err().expect("501").status().as_u16(), 501);
-            assert_eq!(before_validate(&mut request, false).await.err().expect("501").status().as_u16(), 501);
+            for error in [
+                input_tree(&mut request).await.err().expect("501"),
+                before_validate(&mut request, false).await.err().expect("501"),
+            ] {
+                crate::errors::guard_tests::assert_guard("a PUT without a Content-Type", &error);
+            }
         });
     }
 

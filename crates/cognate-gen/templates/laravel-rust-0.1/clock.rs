@@ -843,6 +843,27 @@ mod tests {
         assert_eq!(written, 8);
     }
 
+    /// A stored text this code can't read and a date past the years it holds are Cognate's 501:
+    /// PHP reads some of them and throws at others, so the code can't say which.
+    #[test]
+    fn a_time_php_may_read_is_a_guard() {
+        use crate::errors::guard_tests::assert_guard;
+        let utc = TimeZone::UTC;
+        for text in [
+            "tomorrow",
+            "2026-02-30 00:00:00",
+            "10000-01-01 00:00:00",
+            "2026-01-02 03:04:05 Europe/Berlin",
+        ] {
+            assert_guard(text, &from_db_text_in(text, &utc).unwrap_err());
+        }
+        let late = "9999-12-31 23:00:00";
+        let new_york = TimeZone::get("America/New_York").unwrap();
+        assert_guard(late, &from_db_text_in(late, &new_york).unwrap_err());
+        let end = parse("9999-12-01T00:00:00+00:00").unwrap();
+        assert_guard("a month past the year 9999", &add_months_in(end, 2, &utc).unwrap_err());
+    }
+
     /// Carbon's arithmetic against PHP 8.4.28 with nesbot/carbon 3.13.2 (a sample of 390 and 120
     /// cases PHP printed: month ends, a leap day, DST gaps and folds in New York, Istanbul's
     /// last DST year): times in microseconds since the epoch, floats as their bits.

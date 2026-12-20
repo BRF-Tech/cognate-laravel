@@ -8794,6 +8794,74 @@ fn a_handlers_package_call_goes_through_the_bridge() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// The text of the call whose `(` is at `open` in `text`, up to its `)`; a parenthesis inside a
+/// string literal doesn't count.
+fn raised_call(text: &str, open: usize) -> &str {
+    let (mut depth, mut quoted, mut escaped) = (0_usize, false, false);
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' if quoted => escaped = true,
+            '"' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => {
+                depth -= 1;
+                if depth == 0 {
+                    return &text[open..open + i];
+                }
+            }
+            _ => {}
+        }
+    }
+    &text[open..]
+}
+
+/// Where generated code stops because it doesn't do what PHP does, it answers 501 through one
+/// helper, `crate::php::not_translated`: an error no PHP `catch` takes, with the reason in the
+/// log. No file raises that 501, or an error whose message says so, another way.
+#[test]
+fn what_isnt_translated_answers_through_one_helper() {
+    let mut bad = Vec::new();
+    let mut calls = 0;
+    for fixture in FIXTURES {
+        let generated = cognate_gen::generate(&options(fixture)).unwrap();
+        for file in generated.files.iter().filter(|f| f.path.ends_with(".rs")) {
+            let path = &file.path;
+            let text = &file.contents;
+            calls += text.matches("crate::php::not_translated(").count();
+            let dense: String = text.split_whitespace().collect();
+            for raised in ["abort(501", "abort!(501", "abort_with(501"] {
+                if dense.contains(raised) {
+                    bad.push(format!("{fixture} {path}: {raised}"));
+                }
+            }
+            if !["src/errors.rs", "src/php_rt.rs"].contains(&path.as_str())
+                && text.contains("\"Cognate\\\\NotTranslated\"")
+            {
+                bad.push(format!("{fixture} {path}: names the class itself"));
+            }
+            for raise in [
+                "Exception::app(",
+                "Error::msg(",
+                "abort_with(",
+                "Err(error(",
+                " error(",
+            ] {
+                for (at, _) in text.match_indices(raise) {
+                    let call = raised_call(text, at + raise.len() - 1);
+                    if call.contains("isn't translated") || call.contains("fails closed") {
+                        bad.push(format!("{fixture} {path}: {raise}{}", &call[1..]));
+                    }
+                }
+            }
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(bad.is_empty(), "{} places:\n{}", bad.len(), bad.join("\n"));
+    assert!(calls > 0, "no file calls the helper");
+}
+
 /// What a Rust golden app answers 501 as a whole, read from its source: a handler whose body is
 /// `laravel::abort!(501)`, an app function the app doesn't write, a route whose handler is one of
 /// those, and a route a generated dispatcher answers 501 for ("not translated here").
