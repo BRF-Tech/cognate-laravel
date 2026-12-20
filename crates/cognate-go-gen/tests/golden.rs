@@ -16,6 +16,8 @@ use cognate_gen::{Options, SchemaSource};
 mod policy_reach;
 #[path = "../../cognate-gen/tests/common/report_counts.rs"]
 mod report_counts;
+#[path = "../../cognate-gen/tests/common/stub_reach.rs"]
+mod stub_reach;
 
 /// Cognate's fixtures the Laravel Go target is checked on: the first six since the start, then
 /// the ones with application services, tenants and try/catch, then the differential-test apps of
@@ -5719,6 +5721,108 @@ fn no_generated_go_route_reaches_a_policy_ability() {
             .map(|f| (f.path.clone(), f.contents.clone()))
             .collect();
         bad.extend(policy_reach::check_code(fixture, &files, &names));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `row` (cognate-gen's `common/stub_reach.rs`) on the Go target, generated from its own copy of
+/// herbarium-app: the files and the report.
+fn stub_reach_outputs(
+    row: &stub_reach::Row,
+    reaches: stub_reach::Reaches,
+) -> (BTreeMap<String, String>, serde_json::Value) {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    let mut opts = options("herbarium-app");
+    copy_tree(&opts.app_dir, &app);
+    opts.php_facts = stub_reach::write(&app, &opts.php_facts, row, reaches);
+    opts.app_dir = app;
+    let out = outputs_of(&opts, false);
+    let report = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    (out, report)
+}
+
+/// What is wrong with the routes of `rows`: each is complete exactly when what it reaches is
+/// translated.
+fn stub_reach_rows(rows: &[stub_reach::Row]) -> Vec<String> {
+    use stub_reach::Reaches;
+    let mut bad = Vec::new();
+    for row in rows {
+        for (reaches, complete) in [(Reaches::Translated, true), (Reaches::NotTranslated, false)] {
+            let (_, report) = stub_reach_outputs(row, reaches);
+            bad.extend(stub_reach::check(row, reaches, complete, &report));
+        }
+    }
+    bad
+}
+
+/// A service's call of a method that isn't translated, whatever the receiver of the call.
+#[test]
+fn a_go_route_is_not_complete_when_a_service_call_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::RECEIVERS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An enum's method that isn't translated.
+#[test]
+fn a_go_route_is_not_complete_when_an_enum_method_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::ENUMS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A handler's own expression over the services' objects (an island).
+#[test]
+fn a_go_route_is_not_complete_when_a_handler_expression_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::ISLANDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A constructor the container runs, translated itself, that calls a method that isn't.
+#[test]
+fn a_go_route_is_not_complete_when_a_constructor_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::CONSTRUCTORS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A call on an interface one of whose classes doesn't translate the method.
+#[test]
+fn a_go_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::INTERFACES);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Guards: the calls the analysis followed before it read the receivers' types.
+#[test]
+fn the_calls_followed_by_name_still_count_against_a_go_route() {
+    let bad = stub_reach_rows(stub_reach::GUARDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A method the analysis translates and the Go target doesn't render answers 501 when it runs,
+/// so a route that can reach one isn't complete on Go. Its code is written as before: the handler
+/// runs up to that call.
+#[test]
+fn a_go_route_that_reaches_a_method_go_does_not_render_is_not_complete() {
+    let mut bad = Vec::new();
+    for row in [
+        stub_reach::RECEIVERS,
+        stub_reach::ENUMS,
+        stub_reach::ISLANDS,
+        stub_reach::CONSTRUCTORS,
+        stub_reach::INTERFACES,
+        stub_reach::GUARDS,
+    ]
+    .iter()
+    .copied()
+    .flatten()
+    {
+        let reaches = stub_reach::Reaches::GoStub;
+        let (out, report) = stub_reach_outputs(row, reaches);
+        bad.extend(stub_reach::check(row, reaches, false, &report));
+        let show = go_func(&out["handlers/taxon_controller.go"], "TaxonControllerShow");
+        if show.contains("NotTranslated") || !show.contains("php.JSONResponse(") {
+            bad.push(format!("{}: the handler isn't rendered: {show}", row.what));
+        }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
