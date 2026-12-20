@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Heaplet::all() at app/Http/Controllers/HeapletController.php:13: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@bind` (app/Http/Controllers/HeapletController.php:16).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/HeapletController.php:16: `App\Models\Heaplet $heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@delete` (app/Http/Controllers/HeapletController.php:21).
@@ -42,7 +42,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->delete() at app/Http/Controllers/HeapletController.php:23
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@delete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@forceDelete` (app/Http/Controllers/HeapletController.php:28).
@@ -54,7 +54,7 @@ pub async fn delete() -> laravel::Result<Response> {
 /// - ->forceDelete() at app/Http/Controllers/HeapletController.php:30
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn force_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@forceDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@save` (app/Http/Controllers/HeapletController.php:35).
@@ -67,7 +67,7 @@ pub async fn force_delete() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/HeapletController.php:38
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@create` (app/Http/Controllers/HeapletController.php:43).
@@ -79,7 +79,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Heaplet::create() at app/Http/Controllers/HeapletController.php:45: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@destroy` (app/Http/Controllers/HeapletController.php:48).
@@ -92,7 +92,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:50, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@fail` (app/Http/Controllers/HeapletController.php:53).
@@ -105,7 +105,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:55, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@relationQuery` (app/Http/Controllers/HeapletController.php:58).
@@ -121,7 +121,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:60, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@relation` (app/Http/Controllers/HeapletController.php:63).
@@ -134,7 +134,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:65, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@relationWith` (app/Http/Controllers/HeapletController.php:68).
@@ -145,7 +145,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/HeapletController.php:70: `Holdlet::heaplets()` -> `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@queryDelete` (app/Http/Controllers/HeapletController.php:73).
@@ -156,7 +156,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Heaplet::where()->delete() at app/Http/Controllers/HeapletController.php:75: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@restore` (app/Http/Controllers/HeapletController.php:78).
@@ -170,7 +170,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\HeapletController::restore(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/HeapletController.php:80, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@withTrashed` (app/Http/Controllers/HeapletController.php:86).
@@ -181,5 +181,5 @@ pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// - Heaplet::withTrashed()->get() at app/Http/Controllers/HeapletController.php:88: `App\Models\Heaplet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` (through `App\Models\TrashBase`) adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn with_trashed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\HeapletController@withTrashed isn't translated (see cognate/report.json)"))
 }

@@ -38,7 +38,7 @@ const (
 )
 
 func carbonOutOfRange() error {
-	return &Exception{Classes: []string{NotTranslatedClass}, Message: "a date outside the years 1..9999 isn't translated"}
+	return NotTranslatedHere("a date outside the years 1..9999 isn't translated")
 }
 
 // carbonMicros is a time in whole microseconds since the epoch, as PHP compares two DateTimes

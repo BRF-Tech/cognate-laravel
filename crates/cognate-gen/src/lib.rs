@@ -373,7 +373,7 @@ pub fn analyze(options: &Options, facts: facts::Facts, db: schema::DbSchema) -> 
             unit.gaps = cut.gaps.clone();
         } else if !f.runtime_gaps.is_empty() || !f.tx_runtime_gaps.is_empty() {
             unit = unit.reason(
-                "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does",
+                "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does",
             );
             unit.gaps = f.runtime_gaps.clone();
             for g in &f.tx_runtime_gaps {

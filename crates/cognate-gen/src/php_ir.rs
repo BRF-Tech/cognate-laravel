@@ -558,7 +558,7 @@ pub enum RtFn {
     /// `(array) $x`.
     ToArray,
     // numbers and comparisons
-    /// `+` of two ints (overflow: `ArithmeticError`, the typed slot can't hold PHP's float).
+    /// `+` of two ints. An overflow is Cognate's 501: the typed slot can't hold PHP's float.
     IntAdd,
     IntSub,
     IntMul,

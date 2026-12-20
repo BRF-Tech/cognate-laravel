@@ -95,7 +95,7 @@ pub async fn retire(Params(case): Params<String>) -> laravel::Result<Response> {
 pub async fn rebatch(Params(code): Params<String>) -> laravel::Result<Response> {
     let settings = serde_json::json!({ "batch": (false) });
     let glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:97, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@refire` (app/Http/Controllers/GlazeController.php:83).
@@ -109,5 +109,5 @@ pub async fn rebatch(Params(code): Params<String>) -> laravel::Result<Response> 
 pub async fn refire(Params(code): Params<String>) -> laravel::Result<Response> {
     let settings = serde_json::json!({ "cone": (false) });
     let glaze = match Glaze::query().filter(Glaze::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Glaze", Vec::new())) };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GlazeController.php:87, isn't translated (see cognate/report.json)"));
 }

@@ -31,7 +31,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn scabbard(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SwordController::scabbard(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SwordController.php:17, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SwordController@scabbards` (app/Http/Controllers/SwordController.php:20).
@@ -44,7 +44,7 @@ pub async fn scabbard(Params(id_text): Params<String>) -> laravel::Result<Respon
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn scabbards(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SwordController::scabbards(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SwordController.php:22, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SwordController@scabbardsLoaded` (app/Http/Controllers/SwordController.php:30).
@@ -58,7 +58,7 @@ pub async fn scabbards(Params(id_text): Params<String>) -> laravel::Result<Respo
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn scabbards_loaded(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SwordController::scabbardsLoaded(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SwordController.php:32, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SwordController@withScabbards` (app/Http/Controllers/SwordController.php:25).
@@ -71,7 +71,7 @@ pub async fn scabbards_loaded(Params(id_text): Params<String>) -> laravel::Resul
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn with_scabbards(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SwordController::withScabbards(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SwordController.php:27, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SwordController@withTassel` (app/Http/Controllers/SwordController.php:35).
@@ -84,7 +84,7 @@ pub async fn with_scabbards(Params(id_text): Params<String>) -> laravel::Result<
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn with_tassel(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SwordController::withTassel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SwordController.php:37, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SwordController@withTassels` (app/Http/Controllers/SwordController.php:40).
@@ -97,5 +97,5 @@ pub async fn with_tassel(Params(id_text): Params<String>) -> laravel::Result<Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn with_tassels(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SwordController::withTassels(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SwordController.php:42, isn't translated (see cognate/report.json)"));
 }

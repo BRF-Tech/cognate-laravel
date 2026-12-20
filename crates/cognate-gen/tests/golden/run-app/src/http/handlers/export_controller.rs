@@ -20,7 +20,7 @@ use crate::models::*;
 /// - undefined variable at app/Http/Controllers/ExportController.php:18: `$driver`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn driver() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ExportController@driver isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ExportController@render` (app/Http/Controllers/ExportController.php:22).
@@ -50,5 +50,5 @@ pub async fn render(Params(name): Params<String>) -> laravel::Result<Response> {
     let Some(format) = format.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ExportController.php:26, isn't translated (see cognate/report.json)"));
 }

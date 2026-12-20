@@ -31,7 +31,7 @@ pub async fn upsert_created_at() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:124: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_fstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertFstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertJstamp` (app/Http/Controllers/ChronletController.php:32).
@@ -64,7 +64,7 @@ pub async fn upsert_kstamp() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:102: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_pstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertPstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertQday` (app/Http/Controllers/ChronletController.php:186).
@@ -77,7 +77,7 @@ pub async fn upsert_pstamp() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:190: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_qday() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertQday isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertQrate` (app/Http/Controllers/ChronletController.php:208).
@@ -90,7 +90,7 @@ pub async fn upsert_qday() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:212: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_qrate() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertQrate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertTstamp` (app/Http/Controllers/ChronletController.php:142).
@@ -103,7 +103,7 @@ pub async fn upsert_qrate() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:146: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_tstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertTstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertVstamp` (app/Http/Controllers/ChronletController.php:164).
@@ -116,7 +116,7 @@ pub async fn upsert_tstamp() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:168: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_vstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertVstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertWstamp` (app/Http/Controllers/ChronletController.php:76).
@@ -129,7 +129,7 @@ pub async fn upsert_vstamp() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:80: `$chronlet`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_wstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertWstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveCreatedAt` (app/Http/Controllers/ChronletController.php:215).
@@ -165,7 +165,7 @@ pub async fn save_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:107, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveJstamp` (app/Http/Controllers/ChronletController.php:17).
@@ -241,7 +241,7 @@ pub async fn save_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:85, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveQday` (app/Http/Controllers/ChronletController.php:171).
@@ -257,7 +257,7 @@ pub async fn save_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<Res
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:173, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveQrate` (app/Http/Controllers/ChronletController.php:193).
@@ -273,7 +273,7 @@ pub async fn save_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<Re
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:195, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveTstamp` (app/Http/Controllers/ChronletController.php:127).
@@ -289,7 +289,7 @@ pub async fn save_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:129, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveVstamp` (app/Http/Controllers/ChronletController.php:149).
@@ -305,7 +305,7 @@ pub async fn save_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:151, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveWstamp` (app/Http/Controllers/ChronletController.php:61).
@@ -321,7 +321,7 @@ pub async fn save_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:63, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateCreatedAt` (app/Http/Controllers/ChronletController.php:223).
@@ -360,7 +360,7 @@ pub async fn update_fstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:115, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateJstamp` (app/Http/Controllers/ChronletController.php:25).
@@ -488,7 +488,7 @@ pub async fn update_label_qrate(Params(chronlet_key): Params<i64>) -> laravel::R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:268, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updatePstamp` (app/Http/Controllers/ChronletController.php:91).
@@ -504,7 +504,7 @@ pub async fn update_pstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:93, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateQday` (app/Http/Controllers/ChronletController.php:179).
@@ -521,7 +521,7 @@ pub async fn update_qday(Params(chronlet_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:181, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateQrate` (app/Http/Controllers/ChronletController.php:201).
@@ -537,7 +537,7 @@ pub async fn update_qrate(Params(chronlet_key): Params<i64>) -> laravel::Result<
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:203, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateTstamp` (app/Http/Controllers/ChronletController.php:135).
@@ -554,7 +554,7 @@ pub async fn update_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:137, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateVstamp` (app/Http/Controllers/ChronletController.php:157).
@@ -571,7 +571,7 @@ pub async fn update_vstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:159, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateWstamp` (app/Http/Controllers/ChronletController.php:69).
@@ -588,7 +588,7 @@ pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletController.php:71, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:354).
@@ -601,7 +601,7 @@ pub async fn update_wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result
 /// - undefined variable at app/Http/Controllers/ChronletController.php:358: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_chronset_created_at() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertChronsetCreatedAt isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertXstamp` (app/Http/Controllers/ChronletController.php:288).
@@ -614,7 +614,7 @@ pub async fn upsert_chronset_created_at() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:292: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_xstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertXstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertYstamp` (app/Http/Controllers/ChronletController.php:310).
@@ -627,7 +627,7 @@ pub async fn upsert_xstamp() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:314: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_ystamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertYstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@upsertZstamp` (app/Http/Controllers/ChronletController.php:332).
@@ -640,7 +640,7 @@ pub async fn upsert_ystamp() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ChronletController.php:336: `$chronset`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_zstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@upsertZstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:339).
@@ -654,7 +654,7 @@ pub async fn upsert_zstamp() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:344: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save_chronset_created_at() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@saveChronsetCreatedAt isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveXstamp` (app/Http/Controllers/ChronletController.php:273).
@@ -668,7 +668,7 @@ pub async fn save_chronset_created_at() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:278: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save_xstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@saveXstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveYstamp` (app/Http/Controllers/ChronletController.php:295).
@@ -682,7 +682,7 @@ pub async fn save_xstamp() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:300: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save_ystamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@saveYstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@saveZstamp` (app/Http/Controllers/ChronletController.php:317).
@@ -696,7 +696,7 @@ pub async fn save_ystamp() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:322: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save_zstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@saveZstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:347).
@@ -709,7 +709,7 @@ pub async fn save_zstamp() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:351: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn update_chronset_created_at() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@updateChronsetCreatedAt isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateXstamp` (app/Http/Controllers/ChronletController.php:281).
@@ -722,7 +722,7 @@ pub async fn update_chronset_created_at() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:285: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn update_xstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@updateXstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateYstamp` (app/Http/Controllers/ChronletController.php:303).
@@ -735,7 +735,7 @@ pub async fn update_xstamp() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:307: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn update_ystamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@updateYstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ChronletController@updateZstamp` (app/Http/Controllers/ChronletController.php:325).
@@ -748,5 +748,5 @@ pub async fn update_ystamp() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/ChronletController.php:329: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn update_zstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ChronletController@updateZstamp isn't translated (see cognate/report.json)"))
 }

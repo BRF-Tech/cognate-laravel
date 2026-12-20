@@ -4,13 +4,14 @@
 //! PHP's value semantics for the translated application services (`src/services/`): PHP
 //! strings (bytes), arrays (ordered maps), loose and strict comparison, arithmetic, casts and
 //! the built-in functions the services call. Every rule here is PHP 8.4's (the release the
-//! differential tests run on); where Rust can't do what PHP does, the rule fails closed with a
-//! `Throwable` instead of guessing. No dependencies beyond `std`.
+//! differential tests run on); where Rust can't do what PHP does, the rule stops with a
+//! `Throwable` no PHP `catch` names (`Cognate\NotTranslated`, the app's 501) instead of guessing.
+//! No dependencies beyond `std`.
 //!
 //! The rules, in short (each function says more):
 //!
-//! - Integers are `i64`. A typed `int + - *` that overflows returns an error (PHP would go on
-//!   with a float; the typed Rust slot can't hold one). Untyped values (`Value`) overflow into a
+//! - Integers are `i64`. A typed `int + - *` that overflows stops that way (PHP goes on with a
+//!   float; the typed Rust slot can't hold one). Untyped values (`Value`) overflow into a
 //!   float exactly like PHP. `/` of two integers is an integer when exact, a float otherwise.
 //!   `intdiv` and `%` by zero throw `DivisionByZeroError`; `%` takes the dividend's sign;
 //!   `<<`/`>>` by a negative count throw `ArithmeticError`, by 64 or more give 0 (or -1).
@@ -27,7 +28,7 @@
 //! - Reading a missing array key throws `ErrorException` (Laravel turns PHP's warning into one);
 //!   `??` and `isset` don't.
 //! - `config()` and the clock come from the application: until `set_config` is called, a
-//!   `config()` read throws (a launch token is never signed with an empty key).
+//!   `config()` read stops the same way (a launch token is never signed with an empty key).
 
 #![allow(dead_code)]
 
@@ -73,12 +74,17 @@ impl Throwable {
         Self::new("ErrorException", message)
     }
 
+    /// Where PHP goes on and this code can't follow it: Cognate's own class, which extends none a
+    /// PHP `catch` names. The app answers it with a `501` and logs `why`.
+    fn stop(why: impl Into<String>) -> Self {
+        Self::new("Cognate\\NotTranslated", why)
+    }
+
     /// A method whose PHP body wasn't translated: it fails, it never answers something else.
     pub fn not_translated(what: &str) -> Self {
-        Self::new(
-            "Cognate\\NotTranslated",
-            format!("{what} wasn't translated (see cognate/report.json)"),
-        )
+        Self::stop(format!(
+            "{what} wasn't translated (see cognate/report.json)"
+        ))
     }
 }
 
@@ -1095,12 +1101,9 @@ pub fn float_export(f: f64) -> String {
 // ---------------------------------------------------------------------------------------------
 
 fn overflow(op: &str) -> Throwable {
-    Throwable::new(
-        "ArithmeticError",
-        format!(
-            "Integer overflow in {op}: PHP would go on with a float, the translated typed slot can't (cognate fails closed)"
-        ),
-    )
+    Throwable::stop(format!(
+        "an integer overflow in {op} isn't translated: PHP goes on with a float, the typed integer here can't"
+    ))
 }
 
 pub fn int_add(a: i64, b: i64) -> Result<i64> {
@@ -1877,8 +1880,8 @@ fn algo(name: &Str, f: &str) -> Result<()> {
     if name.as_bytes().eq_ignore_ascii_case(b"sha256") {
         Ok(())
     } else {
-        Err(Throwable::value_error(format!(
-            "{f}(): Argument #1 ($algo) must be a valid hashing algorithm (cognate translates sha256)"
+        Err(Throwable::stop(format!(
+            "{f}() with another algorithm than sha256 isn't translated"
         )))
     }
 }
@@ -3152,15 +3155,14 @@ pub fn set_config(tree: Value) {
     CONFIG.with(|c| *c.borrow_mut() = Some(tree));
 }
 
-/// `config($key, $default)`: dotted keys into the installed tree. Before `set_config` it throws:
+/// `config($key, $default)`: dotted keys into the installed tree. Before `set_config` it stops:
 /// a key never reads as empty because nobody installed it.
 pub fn config(key: &Str, default: Value) -> Result<Value> {
     CONFIG.with(|c| {
         let c = c.borrow();
         let Some(tree) = c.as_ref() else {
-            return Err(Throwable::new(
-                "RuntimeException",
-                "cognate: config() was read before php_rt::set_config installed the configuration",
+            return Err(Throwable::stop(
+                "config() was read before php_rt::set_config installed the configuration",
             ));
         };
         let mut cur = tree.clone();

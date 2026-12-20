@@ -21,7 +21,7 @@ use crate::models::*;
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
     let badge = match Badge::query().filter(Badge::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Badge", Vec::new())) };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:22, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@perks` (app/Http/Controllers/LockerController.php:11).
@@ -34,7 +34,7 @@ pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn perks(Params(code): Params<String>) -> laravel::Result<Response> {
     let badge = match Badge::query().filter(Badge::code.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Badge", Vec::new())) };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:15, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@store` (app/Http/Controllers/LockerController.php:25).

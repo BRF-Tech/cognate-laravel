@@ -16,7 +16,7 @@ import (
 // ---------------------------------------------------------------------------------------------
 
 func overflow(op string) {
-	Throw("ArithmeticError", "Integer overflow in "+op+": PHP would go on with a float, the translated typed slot can't (cognate-go fails closed)")
+	stop("an integer overflow in " + op + " isn't translated: PHP goes on with a float, the typed integer here can't")
 }
 
 // IntAdd is + of two ints; an overflow fails closed (PHP goes on with a float).

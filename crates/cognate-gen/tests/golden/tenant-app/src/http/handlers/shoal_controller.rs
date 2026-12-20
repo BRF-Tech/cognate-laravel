@@ -29,7 +29,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 /// - write of a date column without a date cast at app/Http/Controllers/ShoalController.php:32: `shoals.spotted_on`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_day() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShoalController@storeDay isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShoalController@storeFine` (app/Http/Controllers/ShoalController.php:18).
@@ -40,7 +40,7 @@ pub async fn store_day() -> laravel::Result<Response> {
 /// - text for a time column without a date cast, of a type the time table doesn't cover at app/Http/Controllers/ShoalController.php:20: `shoals.fine_at` is `timestamp(6) without time zone`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_fine() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShoalController@storeFine isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShoalController@show` (app/Http/Controllers/ShoalController.php:25).
@@ -53,5 +53,5 @@ pub async fn store_fine() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShoalController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShoalController.php:27, isn't translated (see cognate/report.json)"));
 }

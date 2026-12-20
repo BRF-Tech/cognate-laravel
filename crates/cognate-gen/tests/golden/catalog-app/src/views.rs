@@ -408,9 +408,11 @@ fn view_exception(error: laravel::Error, views: &[&str]) -> laravel::Error {
     crate::errors::Exception::app(VIEW_EXCEPTION, message, Vec::new())
 }
 
-/// The exceptions `CompilerEngine` rethrows as they are.
+/// The exceptions `CompilerEngine` rethrows as they are, and Cognate's 501
+/// (`crate::php::not_translated`), which isn't PHP's to wrap: no `catch` may take it.
 fn passes(e: &crate::errors::Exception) -> bool {
-    e.is("Symfony\\Component\\HttpKernel\\Exception\\HttpException")
+    e.is(crate::errors::NOT_TRANSLATED[0])
+        || e.is("Symfony\\Component\\HttpKernel\\Exception\\HttpException")
         || e.is("Illuminate\\Http\\Exceptions\\HttpResponseException")
         || e.is("Illuminate\\Database\\RecordNotFoundException")
         || e.is("Illuminate\\Database\\RecordsNotFoundException")
@@ -430,5 +432,19 @@ mod tests {
         assert_eq!(echo(Value::from(123456789012345.0)), "1.2345678901234E+14");
         assert_eq!(echo(Value::from(true)), "1");
         assert_eq!(echo(Value::from(())), "");
+    }
+
+    /// Cognate's 501 from a call a view makes crosses the view as it is: `ViewException` is an
+    /// exception a `catch` takes. An error PHP throws there is wrapped, as `CompilerEngine` does.
+    #[test]
+    fn a_guard_crosses_a_view_as_it_is() {
+        use crate::errors::Exception;
+        let views: &[&str] = &["resources/views/a.blade.php"];
+        let guard = view_exception(Exception::not_raised_as_php(), views);
+        crate::errors::guard_tests::assert_guard("a guard in a view", &guard);
+        let thrown = Exception::app(&["LogicException", "Exception", "Throwable"], "boom", Vec::new());
+        let wrapped = Exception::of(&view_exception(thrown, views));
+        assert!(wrapped.is(VIEW_EXCEPTION[0]), "{wrapped:?}");
+        assert_eq!(wrapped.message, "boom (View: resources/views/a.blade.php)");
     }
 }

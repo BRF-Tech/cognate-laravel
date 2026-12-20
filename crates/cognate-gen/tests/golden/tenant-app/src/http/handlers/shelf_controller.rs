@@ -21,7 +21,7 @@ use crate::models::*;
 /// - undefined variable at app/Http/Controllers/ShelfController.php:29: `$shelf`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_label() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ShelfController@storeLabel isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@show` (app/Http/Controllers/ShelfController.php:10).
@@ -34,7 +34,7 @@ pub async fn store_label() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShelfController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShelfController.php:12, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@createdAt` (app/Http/Controllers/ShelfController.php:20).
@@ -48,7 +48,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn created_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShelfController::createdAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShelfController.php:22, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@deletedAt` (app/Http/Controllers/ShelfController.php:15).
@@ -62,5 +62,5 @@ pub async fn created_at(Params(id_text): Params<String>) -> laravel::Result<Resp
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn deleted_at(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShelfController::deletedAt(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ShelfController.php:17, isn't translated (see cognate/report.json)"));
 }

@@ -169,7 +169,7 @@ func NewReading(rt *phprt.Rt, columns phprt.Value, matches phprt.Value, ratio fl
 
 // Headline is PHP's `App\Services\Mosaic\Reading->headline()` (app/Services/Mosaic/Reading.php:29).
 func (this *Reading) Headline(rt *phprt.Rt) string {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Mosaic\\Reading::headline wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Mosaic\\Reading::headline"))
 }
 
 // Scored is PHP's `App\Services\Mosaic\Reading->scored()` (app/Services/Mosaic/Reading.php:24).

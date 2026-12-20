@@ -20,7 +20,7 @@ use crate::http::inputs::scabbard_controller_inputs::*;
 /// - update() on a query with a computed array at app/Http/Controllers/ScabbardController.php:71
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bulk() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@bulk isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@draft` (app/Http/Controllers/ScabbardController.php:62).
@@ -34,7 +34,7 @@ pub async fn bulk() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ScabbardController.php:66: `$s`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn draft() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@draft isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@fill` (app/Http/Controllers/ScabbardController.php:42).
@@ -48,7 +48,7 @@ pub async fn draft() -> laravel::Result<Response> {
 pub async fn fill(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ScabbardController::fill(): Argument #2 ($id) must be of type int, string given".to_owned())?;
     let s = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Scabbard::query().filter(Scabbard::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Scabbard", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ScabbardController.php:45, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@keep` (app/Http/Controllers/ScabbardController.php:50).
@@ -61,7 +61,7 @@ pub async fn fill(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// - undefined variable at app/Http/Controllers/ScabbardController.php:53: `$s`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn keep() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@keep isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@merge` (app/Http/Controllers/ScabbardController.php:56).
@@ -74,7 +74,7 @@ pub async fn keep() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ScabbardController.php:59: `$s`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn merge() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@merge isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@relabel` (app/Http/Controllers/ScabbardController.php:35).
@@ -106,7 +106,7 @@ pub async fn relabel(Params(id_text): Params<String>) -> laravel::Result<Respons
 pub async fn rename(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ScabbardController::rename(): Argument #2 ($id) must be of type int, string given".to_owned())?;
     let s = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Scabbard::query().filter(Scabbard::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Scabbard", cognate_find_ids)) } };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ScabbardController.php:31, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@store` (app/Http/Controllers/ScabbardController.php:16).
@@ -119,7 +119,7 @@ pub async fn rename(Params(id_text): Params<String>) -> laravel::Result<Response
 /// - undefined variable at app/Http/Controllers/ScabbardController.php:19: `$s`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@store isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@storeLabel` (app/Http/Controllers/ScabbardController.php:22).
@@ -142,7 +142,7 @@ pub async fn store_label() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/ScabbardController.php:78: `$s`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn validated_store() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\ScabbardController@validatedStore isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@sword` (app/Http/Controllers/ScabbardController.php:11).
@@ -156,5 +156,5 @@ pub async fn validated_store() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn sword(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ScabbardController::sword(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ScabbardController.php:13, isn't translated (see cognate/report.json)"));
 }

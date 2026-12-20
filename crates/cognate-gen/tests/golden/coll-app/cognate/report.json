@@ -615,7 +615,7 @@
       "id": "handler:App\\Http\\Controllers\\ShelfController@store",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {

@@ -42,5 +42,5 @@ pub async fn stamped(Params(code): Params<String>) -> laravel::Result<Response> 
     let Some(shelf) = shelf.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CardController.php:28, isn't translated (see cognate/report.json)"));
 }

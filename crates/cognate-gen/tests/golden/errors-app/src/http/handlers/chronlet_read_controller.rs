@@ -25,7 +25,7 @@ pub async fn show(Params(chronlet_key): Params<i64>) -> laravel::Result<Response
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletReadController.php:17, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\ChronletReadController@wstamp` (app/Http/Controllers/ChronletReadController.php:10).
@@ -41,5 +41,5 @@ pub async fn wstamp(Params(chronlet_key): Params<i64>) -> laravel::Result<Respon
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/ChronletReadController.php:12, isn't translated (see cognate/report.json)"));
 }

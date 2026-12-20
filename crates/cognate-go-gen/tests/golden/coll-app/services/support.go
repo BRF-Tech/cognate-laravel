@@ -164,12 +164,12 @@ func NewTrail(rt *phprt.Rt) *Trail {
 
 // Trail_Describe is PHP's `App\Support\Trail::describe()` (app/Support/Trail.php:29).
 func Trail_Describe(rt *phprt.Rt, target phprt.Value) *string {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Support\\Trail::describe wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Support\\Trail::describe"))
 }
 
 // Trail_Note is PHP's `App\Support\Trail::note()` (app/Support/Trail.php:12).
 func Trail_Note(rt *phprt.Rt, verb string, target phprt.Value, diff phprt.Value) {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Support\\Trail::note wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Support\\Trail::note"))
 }
 
 // ClassName is the PHP class.

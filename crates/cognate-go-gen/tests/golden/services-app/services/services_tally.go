@@ -21,7 +21,7 @@ func NewAbacus(rt *phprt.Rt) *Abacus {
 
 // Twice is PHP's `App\Services\Tally\Abacus->twice()` (app/Services/Tally/Abacus.php:13).
 func (this *Abacus) Twice(rt *phprt.Rt, n int64) int64 {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Tally\\Abacus::twice wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Tally\\Abacus::twice"))
 }
 
 // ClassName is the PHP class.

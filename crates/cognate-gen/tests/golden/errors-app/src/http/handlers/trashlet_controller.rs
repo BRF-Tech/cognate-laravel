@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Trashlet::all() at app/Http/Controllers/TrashletController.php:13: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@appMethod` (app/Http/Controllers/TrashletController.php:16).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - call of `Trashlet::codeRows()`, not translated at app/Http/Controllers/TrashletController.php:18: ->…->get() at app/Models/Trashlet.php:17: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn app_method() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@appMethod isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@bindTrashed` (app/Http/Controllers/TrashletController.php:21).
@@ -41,7 +41,7 @@ pub async fn app_method() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:21: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind_trashed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@bindTrashed isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@bind` (app/Http/Controllers/TrashletController.php:26).
@@ -52,7 +52,7 @@ pub async fn bind_trashed() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/TrashletController.php:26: `App\Models\Trashlet $trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@delete` (app/Http/Controllers/TrashletController.php:31).
@@ -64,7 +64,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->delete() at app/Http/Controllers/TrashletController.php:33
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@delete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@forceDelete` (app/Http/Controllers/TrashletController.php:38).
@@ -76,7 +76,7 @@ pub async fn delete() -> laravel::Result<Response> {
 /// - ->forceDelete() at app/Http/Controllers/TrashletController.php:40
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn force_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@forceDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@save` (app/Http/Controllers/TrashletController.php:45).
@@ -89,7 +89,7 @@ pub async fn force_delete() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/TrashletController.php:48
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@trashed` (app/Http/Controllers/TrashletController.php:53).
@@ -101,7 +101,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - ->trashed() at app/Http/Controllers/TrashletController.php:55
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn trashed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@trashed isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@count` (app/Http/Controllers/TrashletController.php:58).
@@ -112,7 +112,7 @@ pub async fn trashed() -> laravel::Result<Response> {
 /// - Trashlet::count() at app/Http/Controllers/TrashletController.php:60: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn count() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@count isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@create` (app/Http/Controllers/TrashletController.php:63).
@@ -124,7 +124,7 @@ pub async fn count() -> laravel::Result<Response> {
 /// - Trashlet::create() at app/Http/Controllers/TrashletController.php:65: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@destroy` (app/Http/Controllers/TrashletController.php:68).
@@ -137,7 +137,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:70, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@exists` (app/Http/Controllers/TrashletController.php:73).
@@ -148,7 +148,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// - Trashlet::where()->exists() at app/Http/Controllers/TrashletController.php:75: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn exists() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@exists isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@fail` (app/Http/Controllers/TrashletController.php:78).
@@ -161,7 +161,7 @@ pub async fn exists() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:80, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@find` (app/Http/Controllers/TrashletController.php:83).
@@ -174,7 +174,7 @@ pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::find(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:85, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@first` (app/Http/Controllers/TrashletController.php:88).
@@ -185,7 +185,7 @@ pub async fn find(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// - Trashlet::query()->first() at app/Http/Controllers/TrashletController.php:90: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn first() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@first isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@firstOrCreate` (app/Http/Controllers/TrashletController.php:93).
@@ -197,7 +197,7 @@ pub async fn first() -> laravel::Result<Response> {
 /// - Trashlet::firstOrCreate() at app/Http/Controllers/TrashletController.php:95: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn first_or_create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@firstOrCreate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@relationQuery` (app/Http/Controllers/TrashletController.php:98).
@@ -213,7 +213,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:100, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@relation` (app/Http/Controllers/TrashletController.php:103).
@@ -226,7 +226,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:105, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@relationWith` (app/Http/Controllers/TrashletController.php:108).
@@ -237,7 +237,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/TrashletController.php:110: `Holdlet::trashlets()` -> `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@onlyTrashed` (app/Http/Controllers/TrashletController.php:113).
@@ -248,7 +248,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Trashlet::onlyTrashed()->get() at app/Http/Controllers/TrashletController.php:115: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn only_trashed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@onlyTrashed isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@pluck` (app/Http/Controllers/TrashletController.php:118).
@@ -259,7 +259,7 @@ pub async fn only_trashed() -> laravel::Result<Response> {
 /// - Trashlet::pluck() at app/Http/Controllers/TrashletController.php:120: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@pluck isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:123).
@@ -270,7 +270,7 @@ pub async fn pluck() -> laravel::Result<Response> {
 /// - Trashlet::where()->delete() at app/Http/Controllers/TrashletController.php:125: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryForceDelete` (app/Http/Controllers/TrashletController.php:128).
@@ -281,7 +281,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Trashlet::where()->forceDelete() at app/Http/Controllers/TrashletController.php:130: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_force_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryForceDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:133).
@@ -292,7 +292,7 @@ pub async fn query_force_delete() -> laravel::Result<Response> {
 /// - ->…->restore() at app/Http/Controllers/TrashletController.php:135: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_restore() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryRestore isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryUpdate` (app/Http/Controllers/TrashletController.php:138).
@@ -303,7 +303,7 @@ pub async fn query_restore() -> laravel::Result<Response> {
 /// - Trashlet::where()->update() at app/Http/Controllers/TrashletController.php:140: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@restore` (app/Http/Controllers/TrashletController.php:143).
@@ -317,7 +317,7 @@ pub async fn query_update() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TrashletController::restore(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TrashletController.php:145, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@where` (app/Http/Controllers/TrashletController.php:151).
@@ -328,7 +328,7 @@ pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// - Trashlet::where()->get() at app/Http/Controllers/TrashletController.php:153: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn where_() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@where isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@withTrashed` (app/Http/Controllers/TrashletController.php:156).
@@ -339,5 +339,5 @@ pub async fn where_() -> laravel::Result<Response> {
 /// - Trashlet::withTrashed()->get() at app/Http/Controllers/TrashletController.php:158: `App\Models\Trashlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn with_trashed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@withTrashed isn't translated (see cognate/report.json)"))
 }

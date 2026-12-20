@@ -14,7 +14,7 @@
 //! - any other driver: pushed at once, outside a transaction with `laravel::queue::dispatch`.
 //!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
 //!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
-//!   path fails closed: a 500, never a silent wait.
+//!   path answers 501 (`crate::php::not_translated`), never a silent wait.
 
 #![allow(dead_code)]
 
@@ -71,17 +71,10 @@ where
         return laravel::queue::dispatch_sync(job).await;
     }
     if in_transaction().await? {
-        return Err(crate::errors::Exception {
-            classes: crate::errors::ERROR,
-            message: format!(
-                "cognate: a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
-                target.connection
-            ),
-            status: None,
-            props: Vec::new(),
-            errors: serde_json::Value::Null,
-        }
-        .raise());
+        return Err(crate::php::not_translated(format!(
+            "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
+            target.connection
+        )));
     }
     push(job, target, queue).await
 }
@@ -330,7 +323,7 @@ mod tests {
         let inside = laravel::db::transaction(async |_tx| -> laravel::Result<bool> {
             let open = in_transaction().await?;
             let pushed = run(probe("held"), &database, None, None, "test").await;
-            assert!(pushed.is_err());
+            crate::errors::guard_tests::assert_guard("a job pushed inside a transaction", &pushed.unwrap_err());
             Ok(open)
         })
         .await?;

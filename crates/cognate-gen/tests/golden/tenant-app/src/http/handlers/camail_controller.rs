@@ -21,7 +21,7 @@ use crate::models::*;
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CamailController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CamailController.php:12, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CamailController@code` (app/Http/Controllers/CamailController.php:15).
@@ -35,5 +35,5 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn code(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CamailController::code(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CamailController.php:17, isn't translated (see cognate/report.json)"));
 }

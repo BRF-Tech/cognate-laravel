@@ -19,7 +19,7 @@ use crate::models::*;
 /// - get() of a hidden model column at app/Http/Controllers/SafeController.php:102: `Safe::secret`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn secrets() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SafeController@secrets isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createBag` (app/Http/Controllers/SafeController.php:51).
@@ -32,7 +32,7 @@ pub async fn secrets() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/SafeController.php:55: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_bag() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SafeController@createBag isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createDoc` (app/Http/Controllers/SafeController.php:63).
@@ -45,7 +45,7 @@ pub async fn create_bag() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/SafeController.php:67: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_doc() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SafeController@createDoc isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createLabel` (app/Http/Controllers/SafeController.php:15).
@@ -78,7 +78,7 @@ pub async fn create_secret() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/SafeController.php:91: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_stash() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SafeController@createStash isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createToken` (app/Http/Controllers/SafeController.php:75).
@@ -91,7 +91,7 @@ pub async fn create_stash() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/SafeController.php:79: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_token() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SafeController@createToken isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SafeController@createVault` (app/Http/Controllers/SafeController.php:39).
@@ -104,7 +104,7 @@ pub async fn create_token() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/SafeController.php:43: `$safe`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_vault() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SafeController@createVault isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SafeController@show` (app/Http/Controllers/SafeController.php:94).
@@ -118,7 +118,7 @@ pub async fn create_vault() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SafeController.php:96, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readBag` (app/Http/Controllers/SafeController.php:46).
@@ -131,7 +131,7 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readBag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SafeController.php:48, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readDoc` (app/Http/Controllers/SafeController.php:58).
@@ -144,7 +144,7 @@ pub async fn read_bag(Params(id_text): Params<String>) -> laravel::Result<Respon
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_doc(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readDoc(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SafeController.php:60, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readLabel` (app/Http/Controllers/SafeController.php:10).
@@ -177,7 +177,7 @@ pub async fn read_secret(Params(id_text): Params<String>) -> laravel::Result<Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_stash(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readStash(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SafeController.php:84, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readToken` (app/Http/Controllers/SafeController.php:70).
@@ -190,7 +190,7 @@ pub async fn read_stash(Params(id_text): Params<String>) -> laravel::Result<Resp
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_token(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readToken(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SafeController.php:72, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\SafeController@readVault` (app/Http/Controllers/SafeController.php:34).
@@ -203,5 +203,5 @@ pub async fn read_token(Params(id_text): Params<String>) -> laravel::Result<Resp
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read_vault(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SafeController::readVault(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SafeController.php:36, isn't translated (see cognate/report.json)"));
 }

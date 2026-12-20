@@ -408,9 +408,11 @@ fn view_exception(error: laravel::Error, views: &[&str]) -> laravel::Error {
     crate::errors::Exception::app(VIEW_EXCEPTION, message, Vec::new())
 }
 
-/// The exceptions `CompilerEngine` rethrows as they are.
+/// The exceptions `CompilerEngine` rethrows as they are, and Cognate's 501
+/// (`crate::php::not_translated`), which isn't PHP's to wrap: no `catch` may take it.
 fn passes(e: &crate::errors::Exception) -> bool {
-    e.is("Symfony\\Component\\HttpKernel\\Exception\\HttpException")
+    e.is(crate::errors::NOT_TRANSLATED[0])
+        || e.is("Symfony\\Component\\HttpKernel\\Exception\\HttpException")
         || e.is("Illuminate\\Http\\Exceptions\\HttpResponseException")
         || e.is("Illuminate\\Database\\RecordNotFoundException")
         || e.is("Illuminate\\Database\\RecordsNotFoundException")

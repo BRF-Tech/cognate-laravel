@@ -205,7 +205,13 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
                 Some(E::Console(c))
                     if matches!(**c, crate::body::console::ConsoleE::CacheRemember { .. }) =>
                 {
-                    let crate::body::console::ConsoleE::CacheRemember { key, ttl, array } = &**c
+                    let crate::body::console::ConsoleE::CacheRemember {
+                        key,
+                        ttl,
+                        function,
+                        returns,
+                        strict,
+                    } = &**c
                     else {
                         unreachable!("matched above")
                     };
@@ -215,8 +221,10 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
                     };
                     let _ = writeln!(
                         s,
-                        "{ind}{head}crate::php_cache::remember::<{ty}, _>(&{}, {ttl}, {array}, async || -> laravel::Result<{ty}> {{",
-                        super::console::key_of(key)
+                        "{ind}{head}crate::php_cache::remember::<{ty}, _>(&{}, {ttl}, crate::php_cache::Returns {{ function: {}, ty: {}, strict: {strict} }}, async || -> laravel::Result<{ty}> {{",
+                        super::console::key_of(key),
+                        lit(function),
+                        lit(returns)
                     );
                 }
                 // stancl/tenancy's `TenantRun::run`: the block runs in the tenant, with the

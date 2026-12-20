@@ -3,7 +3,7 @@
 //! `in_array`, `empty`, `(int)`, `??`, `+` on arrays, `strict_types` checks, PHP's warnings and
 //! errors on null. Each one follows PHP 8.4's rule for the case it names; an error is what PHP
 //! throws, raised as the app's `Exception` (a `500` unless the app's render callbacks say
-//! otherwise).
+//! otherwise), or, where PHP goes on and this code doesn't follow it, [`not_translated`] (a `501`).
 
 #![allow(dead_code)]
 
@@ -17,6 +17,25 @@ fn error(classes: &'static [&'static str], message: String) -> laravel::Error {
 
 fn type_error(message: String) -> laravel::Error {
     error(&["TypeError", "Error", "Throwable"], message)
+}
+
+/// The generated code stops here: it doesn't do what PHP does, and `message` says what. Every
+/// such place raises this error and no other: a `501` the log names with `message`, which no
+/// `catch` of the app takes (its class extends none PHP has), the app's render callbacks don't
+/// see and the response's body doesn't repeat (`crate::errors::respond`). The app's own `abort()`
+/// stays PHP's `HttpException`.
+#[track_caller]
+pub fn not_translated(message: impl Into<String>) -> laravel::Error {
+    laravel::Error::new(
+        501,
+        Exception {
+            classes: crate::errors::NOT_TRANSLATED,
+            message: message.into(),
+            status: Some(501),
+            props: Vec::new(),
+            errors: Value::Null,
+        },
+    )
 }
 
 /// `null` for an optional slot.
@@ -230,7 +249,7 @@ pub fn json_identical_opt(a: Option<&Value>, b: Option<&Value>) -> bool {
 }
 
 /// `in_array($needle, $haystack)` without `strict` is PHP 8's `==`; only text and integers
-/// compared with themselves are translated, anything else fails closed.
+/// compared with themselves are translated, anything else answers 501 ([`not_translated`]).
 pub fn in_array_loose(needle: Value, haystack: Value) -> laravel::Result<bool> {
     let values: Vec<Value> = match haystack {
         Value::Array(a) => a,
@@ -249,10 +268,7 @@ pub fn in_array_loose(needle: Value, haystack: Value) -> laravel::Result<bool> {
             (a, b) if identical(a, b) => return Ok(true),
             (Value::Number(_), Value::Number(_)) => {}
             _ => {
-                return Err(error(
-                    &["LogicException", "Exception", "Throwable"],
-                    "cognate: in_array() without strict between these types isn't translated".to_owned(),
-                ));
+                return Err(not_translated("in_array() without strict between these types isn't translated"));
             }
         }
     }
@@ -929,7 +945,7 @@ pub fn json_key_text(v: Value) -> Option<String> {
 /// `whereIn()`; neither is translated.
 pub fn where_opt_text(v: Value) -> laravel::Result<Option<String>> {
     match v {
-        Value::Array(_) | Value::Object(_) => Err(laravel::abort(501)),
+        Value::Array(_) | Value::Object(_) => Err(not_translated("where() or find() of an array on a text column isn't translated")),
         other => bind_opt_text(other),
     }
 }
@@ -937,7 +953,7 @@ pub fn where_opt_text(v: Value) -> laravel::Result<Option<String>> {
 /// [`where_opt_text`] on an integer column: the value as [`bind_opt_int`] binds it.
 pub fn where_opt_int(v: Value) -> laravel::Result<Option<i64>> {
     match v {
-        Value::Array(_) | Value::Object(_) => Err(laravel::abort(501)),
+        Value::Array(_) | Value::Object(_) => Err(not_translated("where() or find() of an array on an integer column isn't translated")),
         other => bind_opt_int(other),
     }
 }
@@ -986,15 +1002,16 @@ pub fn date_from_text_in(
         ));
     }
     let Some((y, mo, d, h, mi, s)) = php_date_parts(&v) else {
-        return Err(laravel::abort(501));
+        return Err(not_translated(OTHER_DATE_TEXT));
     };
     // PHP rolls an overflowing day into the next month: not translated.
     let wall = laravel::time::civil::DateTime::new(y, mo, d, h, mi, s, 0)
-        .map_err(|_| laravel::abort(501))?;
-    crate::clock::from_db_wall_in(wall, tz)
-        .map(crate::clock::DbTime::at)
-        .map_err(|_| laravel::abort(501))
+        .map_err(|_| not_translated(OTHER_DATE_TEXT))?;
+    crate::clock::from_db_wall_in(wall, tz).map(crate::clock::DbTime::at)
 }
+
+/// Why [`date_from_text`] and [`date_cast_from_text`] stop.
+const OTHER_DATE_TEXT: &str = "text only strtotime() reads, written to a date column, isn't translated";
 
 pub fn opt_date_from_text(v: Option<String>) -> laravel::Result<Option<laravel::time::Timestamp>> {
     v.map(date_from_text).transpose()
@@ -1051,15 +1068,13 @@ pub fn time_changed_opt_in(
 /// `fromDateTime()`'s `Y-m-d H:i:s` text (Laravel 13.45 `HasAttributes::setAttribute`,
 /// `fromDateTime`; empty text and `0` as they are). A PostgreSQL `date` column keeps that
 /// text's day, the `Date` the generated model writes; another driver would keep text that
-/// differs, so the write fails there (`Cognate\\NotTranslated`) instead of diverging.
-/// Text in another form than [`date_from_text`] reads answers 501.
+/// differs, so the write answers 501 there instead of diverging. So does text in another form
+/// than [`date_from_text`] reads.
 pub fn date_cast_from_text(v: String) -> laravel::Result<laravel::time::civil::Date> {
     let driver = laravel::db::default_connection()?.driver();
     if !matches!(driver, laravel::db::Driver::Postgres) {
-        return Err(error(
-            &["Cognate\\NotTranslated"],
-            "text written to a `date`-cast attribute is translated on PostgreSQL only: Eloquent stores `Y-m-d H:i:s` text, which another driver keeps as it is (see cognate/report.json)"
-                .to_owned(),
+        return Err(not_translated(
+            "text written to a `date`-cast attribute is translated on PostgreSQL only: Eloquent stores `Y-m-d H:i:s` text, which another driver keeps as it is (see cognate/report.json)",
         ));
     }
     if v.is_empty() || v == "0" {
@@ -1069,10 +1084,10 @@ pub fn date_cast_from_text(v: String) -> laravel::Result<laravel::time::civil::D
         ));
     }
     let Some((y, mo, d, _, _, _)) = php_date_parts(&v) else {
-        return Err(laravel::abort(501));
+        return Err(not_translated(OTHER_DATE_TEXT));
     };
     // PHP rolls an overflowing day into the next month: not translated (as `date_from_text`).
-    laravel::time::civil::Date::new(y, mo, d).map_err(|_| laravel::abort(501))
+    laravel::time::civil::Date::new(y, mo, d).map_err(|_| not_translated(OTHER_DATE_TEXT))
 }
 
 pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<laravel::time::civil::Date>> {
@@ -1086,7 +1101,7 @@ pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<lara
 /// text byte for byte only when the text is exactly `Y-m-d H:i:s`, names a real second, and the
 /// app's zone has that wall clock (a wall clock a fold repeats binds the same one back; one a DST
 /// gap skips can't be held), on the driver whose column type the generator read (`sqlite`,
-/// `pgsql`). Other text answers 501 (`Cognate\NotTranslated`) instead of writing other bytes.
+/// `pgsql`). Other text answers 501 ([`not_translated`]) instead of writing other bytes.
 /// A query's text compared with such a column is bound the same way (PHP binds it as given).
 pub fn uncast_time_text(v: String, driver: String) -> laravel::Result<laravel::time::Timestamp> {
     let here = laravel::db::default_connection()?.driver();
@@ -1096,13 +1111,12 @@ pub fn uncast_time_text(v: String, driver: String) -> laravel::Result<laravel::t
         _ => false,
     };
     if !on {
-        return Err(error(
-            &["Cognate\\NotTranslated"],
-            format!("text written to a time column without a date cast is translated on the driver whose column type the generator read ({driver}) only (see cognate/report.json)"),
-        ));
+        return Err(not_translated(format!(
+            "text written to a time column without a date cast is translated on the driver whose column type the generator read ({driver}) only (see cognate/report.json)"
+        )));
     }
     uncast_time_text_in(&v, crate::clock::timezone())
-        .map_err(|why| error(&["Cognate\\NotTranslated"], format!("text written to a time column without a date cast: {why}: PHP binds the text as given (see cognate/report.json)")))
+        .map_err(|why| not_translated(format!("text written to a time column without a date cast: {why}: PHP binds the text as given (see cognate/report.json)")))
 }
 
 pub fn opt_uncast_time_text(
@@ -1661,10 +1675,7 @@ fn loose_scalar_eq(a: &Value, b: &Value) -> laravel::Result<bool> {
                 None => Ok(json_text(Value::Number(n.clone())) == *s),
             }
         }
-        _ => Err(error(
-            &["LogicException", "Exception", "Throwable"],
-            "cognate: unique() of arrays, booleans or null isn't translated".to_owned(),
-        )),
+        _ => Err(not_translated("unique() of arrays, booleans or null isn't translated")),
     }
 }
 
@@ -1848,11 +1859,9 @@ pub async fn hashed_cast(value: &str) -> laravel::Result<laravel::hash::Password
         }
         None if value.contains('\0') => Err(error(RUNTIME, "Bcrypt hashing not supported.".to_owned())),
         // PHP's bcrypt hashes a longer value by its first 72 bytes; laravel-rust refuses it (422),
-        // so the write fails closed instead of diverging.
-        None if value.len() > 72 => Err(error(
-            &["Cognate\\NotTranslated"],
-            "a value over 72 bytes for a `hashed` column: PHP's bcrypt hashes its first 72 bytes, the Rust hasher refuses it (see cognate/report.json)"
-                .to_owned(),
+        // so the write answers 501 instead of diverging.
+        None if value.len() > 72 => Err(not_translated(
+            "a value over 72 bytes for a `hashed` column: PHP's bcrypt hashes its first 72 bytes, the Rust hasher refuses it (see cognate/report.json)",
         )),
         None => laravel::hash::make(value).await,
     }

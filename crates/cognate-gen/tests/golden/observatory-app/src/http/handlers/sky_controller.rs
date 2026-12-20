@@ -73,7 +73,7 @@ pub async fn mirror() -> laravel::Result<Response> {
 /// - redirect()->with() at app/Http/Controllers/SkyController.php:72
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn flash() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SkyController@flash isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\SkyController@store` (app/Http/Controllers/SkyController.php:22).
@@ -141,5 +141,5 @@ pub async fn relay() -> laravel::Result<Response> {
 /// - ->…->get() at app/Http/Controllers/SkyController.php:57
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn whoami() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\SkyController@whoami isn't translated (see cognate/report.json)"))
 }

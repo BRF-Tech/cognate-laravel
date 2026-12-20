@@ -52,6 +52,10 @@ pub const AUTHENTICATION_EXCEPTION: &[&str] = &["Illuminate\\Auth\\Authenticatio
 /// An error PHP would have raised as something this app doesn't name.
 pub const ERROR: &[&str] = &["Exception", "Throwable"];
 
+/// Where the generated code stops because it doesn't do what PHP does
+/// ([`crate::php::not_translated`]): a class PHP doesn't have, so no `catch` names it.
+pub const NOT_TRANSLATED: &[&str] = &["Cognate\\NotTranslated"];
+
 /// Eloquent's `ModelNotFoundException`, as a `catch` sees it (before `prepareException`).
 pub const MODEL_NOT_FOUND: &[&str] = &[
     "Illuminate\\Database\\Eloquent\\ModelNotFoundException",
@@ -204,16 +208,9 @@ impl Exception {
     }
 
     /// The 501 of a catch that can't tell whether PHP would take an error
-    /// ([`Exception::raised_as_php`]): Cognate's `NotTranslated`, which no catch names.
+    /// ([`Exception::raised_as_php`]).
     pub fn not_raised_as_php() -> laravel::Error {
-        Self {
-            classes: &["Cognate\\NotTranslated"],
-            message: "a catch of an error the generated code doesn't raise as PHP's".to_owned(),
-            status: Some(501),
-            props: Vec::new(),
-            errors: serde_json::Value::Null,
-        }
-        .raise()
+        crate::php::not_translated("a catch of an error the generated code doesn't raise as PHP's")
     }
 
     /// `$e instanceof $class`.
@@ -909,6 +906,43 @@ mod framework_class_tests {
     }
 }
 
+/// What Cognate's own stop is (a guard), for the tests of every file that raises one.
+#[cfg(test)]
+pub(crate) mod guard_tests {
+    use super::*;
+
+    /// `error` is Cognate's 501: no class a PHP `catch` can name takes it, and it says why.
+    pub(crate) fn assert_guard(name: &str, error: &laravel::Error) {
+        let caught = Exception::caught(error, &[]);
+        for class in [
+            "Throwable",
+            "Exception",
+            "Error",
+            "ErrorException",
+            "RuntimeException",
+            "LogicException",
+            "ArithmeticError",
+            "TypeError",
+            "ValueError",
+            HTTP_EXCEPTION[0],
+            HTTP_EXCEPTION[1],
+        ] {
+            assert!(!caught.is(class), "{name}: a catch of {class} takes it: {caught:?}");
+        }
+        assert_eq!(caught.classes, ["Cognate\\NotTranslated"], "{name}");
+        assert_eq!(error.status().as_u16(), 501, "{name}");
+        assert!(
+            !caught.message.is_empty() && caught.message != "Not Implemented",
+            "{name}: no reason"
+        );
+    }
+
+    #[test]
+    fn a_catch_that_cant_tell_is_a_guard() {
+        assert_guard("a catch that can't tell", &Exception::not_raised_as_php());
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The JSON PHP's exception handler sends
 // ---------------------------------------------------------------------------------------------
@@ -1106,10 +1140,17 @@ mod error_json_tests {
 /// - any other gets Laravel's HTML error page, as PHP renders it;
 /// - else Laravel Rust's response stays.
 ///
+/// Where the generated code stopped (`crate::php::not_translated`), the body says
+/// "Not Implemented": the reason is in the log.
+///
 /// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):
 /// PHP prepares only the page it renders for one.
 pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {
-    let e = Exception::of_request(error, request);
+    let mut e = Exception::of_request(error, request);
+    let stopped = e.is(NOT_TRANSLATED[0]);
+    if stopped {
+        e.message = "Not Implemented".to_owned();
+    }
     if let Some(json) = error_json(&e, &response, request) {
         return crate::route_check::miss_cache_headers(error, request, false, json);
     }
@@ -1229,6 +1270,34 @@ mod error_json_headers_tests {
                 "{name}"
             );
             let _ = body;
+        }
+    }
+
+    /// Where the generated code stops, the answer is its 501: the app's render callbacks don't
+    /// see it (PHP has no such error to hand them), and the body doesn't say why (the log does).
+    #[tokio::test]
+    async fn a_guard_answers_501_before_the_apps_callbacks() {
+        let request = Request::from_http(
+            laravel::axum::http::Request::builder()
+                .uri("/api/guard")
+                .header("accept", "application/json")
+                .body(laravel::axum::body::Body::empty())
+                .unwrap(),
+        );
+        let error = Exception::not_raised_as_php();
+        let reason = Exception::of(&error).message;
+        let laravel_rusts = Response::new("{}".to_owned())
+            .with_status(laravel::http::StatusCode::NOT_IMPLEMENTED);
+        let answer = respond(laravel_rusts, &error, &request);
+        assert_eq!(answer.status().as_u16(), 501);
+        let body = laravel::axum::body::to_bytes(answer.into_http().into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(!body.contains(&reason), "{body}");
+        if should_render_json(&Exception::of(&error), &request) {
+            let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+            assert_eq!(json, serde_json::json!({ "message": "Not Implemented" }));
         }
     }
 }

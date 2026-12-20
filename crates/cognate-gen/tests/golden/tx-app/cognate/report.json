@@ -393,14 +393,14 @@
       "id": "handler:App\\Http\\Controllers\\OrderController@store",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
           "class": "no_equivalent",
           "construct": "job pushed to a queue inside a transaction",
           "location": "app/Services/Checkout.php:18",
-          "evidence": "`IssueInvoice` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 500 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+          "evidence": "`IssueInvoice` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
         }
       ],
       "file": "src/http/handlers/order_controller.rs",
@@ -530,14 +530,14 @@
       "id": "function:App\\Services\\Checkout::place",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
           "class": "no_equivalent",
           "construct": "job pushed to a queue inside a transaction",
           "location": "app/Services/Checkout.php:18",
-          "evidence": "`IssueInvoice` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 500 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+          "evidence": "`IssueInvoice` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
         }
       ],
       "file": "src/app_code.rs",

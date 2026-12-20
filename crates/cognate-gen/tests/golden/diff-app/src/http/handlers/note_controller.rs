@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - ->…->header() at app/Http/Controllers/NoteController.php:49
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\NoteController@store isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\NoteController@destroy` (app/Http/Controllers/NoteController.php:63).
@@ -48,7 +48,7 @@ pub async fn destroy(Params(note_key): Params<i64>) -> laravel::Result<Response>
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:65, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\NoteController@show` (app/Http/Controllers/NoteController.php:24).
@@ -85,7 +85,7 @@ pub async fn update(Params(note_key): Params<i64>, mut request: laravel::http::R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:57, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\NoteController@attach` (app/Http/Controllers/NoteController.php:71).
@@ -104,7 +104,7 @@ pub async fn attach(Params(note_key): Params<i64>) -> laravel::Result<Response> 
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NoteController.php:73, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\NoteController@preview` (app/Http/Controllers/NoteController.php:36).

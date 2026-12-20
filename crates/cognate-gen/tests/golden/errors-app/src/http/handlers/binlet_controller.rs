@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Binlet::all() at app/Http/Controllers/BinletController.php:13: `App\Models\Binlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@bind` (app/Http/Controllers/BinletController.php:16).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/BinletController.php:16: `App\Models\Binlet $binlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@delete` (app/Http/Controllers/BinletController.php:21).
@@ -42,7 +42,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->delete() at app/Http/Controllers/BinletController.php:23
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@delete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@forceDelete` (app/Http/Controllers/BinletController.php:28).
@@ -54,7 +54,7 @@ pub async fn delete() -> laravel::Result<Response> {
 /// - ->forceDelete() at app/Http/Controllers/BinletController.php:30
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn force_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@forceDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@save` (app/Http/Controllers/BinletController.php:35).
@@ -67,7 +67,7 @@ pub async fn force_delete() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/BinletController.php:38
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@create` (app/Http/Controllers/BinletController.php:43).
@@ -79,7 +79,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Binlet::create() at app/Http/Controllers/BinletController.php:45: `App\Models\Binlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@destroy` (app/Http/Controllers/BinletController.php:48).
@@ -92,7 +92,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BinletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BinletController.php:50, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BinletController@fail` (app/Http/Controllers/BinletController.php:53).
@@ -105,7 +105,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BinletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BinletController.php:55, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BinletController@relationQuery` (app/Http/Controllers/BinletController.php:58).
@@ -121,7 +121,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BinletController.php:60, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BinletController@relation` (app/Http/Controllers/BinletController.php:63).
@@ -134,7 +134,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BinletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BinletController.php:65, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BinletController@relationWith` (app/Http/Controllers/BinletController.php:68).
@@ -145,7 +145,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/BinletController.php:70: `Holdlet::binlets()` -> `App\Models\Binlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@queryDelete` (app/Http/Controllers/BinletController.php:73).
@@ -156,7 +156,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Binlet::where()->delete() at app/Http/Controllers/BinletController.php:75: `App\Models\Binlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\BinletController@restore` (app/Http/Controllers/BinletController.php:78).
@@ -170,7 +170,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\BinletController::restore(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/BinletController.php:80, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\BinletController@withTrashed` (app/Http/Controllers/BinletController.php:86).
@@ -181,5 +181,5 @@ pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// - Binlet::withTrashed()->get() at app/Http/Controllers/BinletController.php:88: `App\Models\Binlet`: PHP keeps the model: a global scope may filter its queries, which the generator doesn't model: `Illuminate\Database\Eloquent\SoftDeletes` adds `Illuminate\Database\Eloquent\SoftDeletingScope`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn with_trashed() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\BinletController@withTrashed isn't translated (see cognate/report.json)"))
 }

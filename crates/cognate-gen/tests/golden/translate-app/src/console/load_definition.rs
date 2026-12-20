@@ -21,5 +21,5 @@ use crate::models::*;
 pub async fn load_definition(
     name: String,
 ) -> laravel::Result<u8> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Console\\Commands\\LoadDefinition::handle() isn't translated (see cognate/report.json)"))
 }

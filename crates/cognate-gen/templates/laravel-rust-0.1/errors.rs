@@ -49,6 +49,10 @@ pub const AUTHENTICATION_EXCEPTION: &[&str] = &["Illuminate\\Auth\\Authenticatio
 /// An error PHP would have raised as something this app doesn't name.
 pub const ERROR: &[&str] = &["Exception", "Throwable"];
 
+/// Where the generated code stops because it doesn't do what PHP does
+/// ([`crate::php::not_translated`]): a class PHP doesn't have, so no `catch` names it.
+pub const NOT_TRANSLATED: &[&str] = &["Cognate\\NotTranslated"];
+
 /// Eloquent's `ModelNotFoundException`, as a `catch` sees it (before `prepareException`).
 pub const MODEL_NOT_FOUND: &[&str] = &[
     "Illuminate\\Database\\Eloquent\\ModelNotFoundException",
@@ -201,16 +205,9 @@ impl Exception {
     }
 
     /// The 501 of a catch that can't tell whether PHP would take an error
-    /// ([`Exception::raised_as_php`]): Cognate's `NotTranslated`, which no catch names.
+    /// ([`Exception::raised_as_php`]).
     pub fn not_raised_as_php() -> laravel::Error {
-        Self {
-            classes: &["Cognate\\NotTranslated"],
-            message: "a catch of an error the generated code doesn't raise as PHP's".to_owned(),
-            status: Some(501),
-            props: Vec::new(),
-            errors: serde_json::Value::Null,
-        }
-        .raise()
+        crate::php::not_translated("a catch of an error the generated code doesn't raise as PHP's")
     }
 
     /// `$e instanceof $class`.

@@ -163,7 +163,7 @@ pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
             quietly: _,
             model: _,
         } => each_call_in_pairs(fields, f),
-        S::NotTranslated => {}
+        S::NotTranslated(_) => {}
         S::SessionWrite(w) => {
             let SessionWrite {
                 ops,
@@ -736,7 +736,13 @@ fn each_call_in_console(c: &ConsoleE, f: &mut OnCall<'_>) {
             field: _,
         } => each_call(list, f),
         ConsoleE::Central => {}
-        ConsoleE::CacheRemember { key, ttl, array: _ } => {
+        ConsoleE::CacheRemember {
+            key,
+            ttl,
+            function: _,
+            returns: _,
+            strict: _,
+        } => {
             each_call(key, f);
             each_call_in_opt(ttl, f);
         }

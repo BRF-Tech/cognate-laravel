@@ -19,5 +19,5 @@ use crate::models::*;
 /// - form request parameter at app/Http/Controllers/PingController.php:10: `App\Http\Requests\PingRequest $request`: `App\Http\Requests\PingRequest` is a `FormRequest`: the container runs its `authorize()` and `rules()` when it resolves it (`FormRequestServiceProvider`), which isn't translated yet
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn show() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\PingController@show isn't translated (see cognate/report.json)"))
 }

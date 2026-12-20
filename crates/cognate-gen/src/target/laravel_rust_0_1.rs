@@ -789,10 +789,15 @@ fn service_module(m: &ServiceModule) -> String {
 const ERRORS_PHP_RT: &str = r#"
 impl Exception {
     /// What a translated service threw (`php_rt::Throwable`): PHP's `500`, with its message and,
-    /// for PHP's own exceptions, the classes its class extends (`catch` tests them).
+    /// for PHP's own exceptions, the classes its class extends (`catch` tests them); where the
+    /// service stopped because it doesn't do what PHP does, Cognate's 501.
     pub fn php(t: crate::php_rt::Throwable) -> laravel::Error {
+        let classes = php_classes(&t.class);
+        if classes == NOT_TRANSLATED {
+            return crate::php::not_translated(t.message);
+        }
         Self {
-            classes: php_classes(&t.class),
+            classes,
             message: t.message,
             status: None,
             props: Vec::new(),
@@ -937,7 +942,8 @@ fn clock_rs(app: &App) -> String {
 }
 
 /// PHP's own errors a translated service throws, and what each extends (PHP 8.4). Cognate's own
-/// `NotTranslated` extends nothing a `catch` names: no app code may take it for its own error.
+/// `NotTranslated` isn't one: it extends nothing a `catch` names (`crate::errors::NOT_TRANSLATED`),
+/// so no app code takes it for its own error.
 const PHP_ERRORS: &[(&str, &[&str])] = &[
     ("Error", &["Error", "Throwable"]),
     ("TypeError", &["TypeError", "Error", "Throwable"]),
@@ -971,8 +977,13 @@ const PHP_ERRORS: &[(&str, &[&str])] = &[
         "Random\\RandomException",
         &["Random\\RandomException", "Exception", "Throwable"],
     ),
-    ("Cognate\\NotTranslated", &["Cognate\\NotTranslated"]),
 ];
+
+/// The generated app's one error for where its code stops because it doesn't do what PHP does
+/// (`php.rs`'s `not_translated`): a 501 no PHP `catch` takes, whose reason is `why`.
+pub(super) fn not_translated(why: &str) -> String {
+    format!("crate::php::not_translated({})", lit(why))
+}
 
 /// `php_classes`: a `php_rt::Throwable`'s class chain, for `Exception::php`.
 fn php_classes_fn() -> String {
@@ -983,6 +994,11 @@ fn php_classes_fn() -> String {
         let list: Vec<String> = chain.iter().map(|c| lit(c)).collect();
         let _ = writeln!(s, "        {} => &[{}],", lit(name), list.join(", "));
     }
+    let _ = writeln!(
+        s,
+        "        {} => NOT_TRANSLATED,",
+        lit("Cognate\\NotTranslated")
+    );
     s.push_str("        _ => ERROR,\n    }\n}\n");
     s
 }
@@ -1016,10 +1032,16 @@ fn errors_rs(app: &App) -> String {
     if pages.is_some() {
         s.push_str("/// - any other gets Laravel's HTML error page, as PHP renders it;\n");
     }
-    s.push_str("/// - else Laravel Rust's response stays.\n///\n/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let e = Exception::of_request(error, request);\n");
+    s.push_str("/// - else Laravel Rust's response stays.\n///\n");
+    s.push_str(if render.is_some() {
+        "/// Where the generated code stopped (`crate::php::not_translated`), the app's callbacks don't\n/// see the error, since PHP has none there, and the body says \"Not Implemented\": the reason is\n/// in the log.\n///\n"
+    } else {
+        "/// Where the generated code stopped (`crate::php::not_translated`), the body says\n/// \"Not Implemented\": the reason is in the log.\n///\n"
+    });
+    s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
     if render.is_some() {
         s.push_str(
-            "    if let Some(response) = render(&e, request) {\n        return crate::route_check::miss_cache_headers(error, request, false, response);\n    }\n",
+            "    if !stopped\n        && let Some(response) = render(&e, request)\n    {\n        return crate::route_check::miss_cache_headers(error, request, false, response);\n    }\n",
         );
     }
     if json.is_some() {
@@ -2260,8 +2282,12 @@ fn middleware_stub(m: &MiddlewareStub) -> String {
     );
     let _ = writeln!(
         s,
-        "#[middleware]\npub async fn {}(request: Request, next: Next) -> laravel::Result<Response> {{\n    let _ = (request, next);\n    laravel::abort!(501);\n}}",
-        m.function
+        "#[middleware]\npub async fn {}(request: Request, next: Next) -> laravel::Result<Response> {{\n    let _ = (request, next);\n    Err({})\n}}",
+        m.function,
+        not_translated(&format!(
+            "{} isn't translated (see cognate/report.json)",
+            m.php_class
+        ))
     );
     s
 }
@@ -2679,8 +2705,12 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
                 s.push_str("/// Until it is, the handler answers `501 Not Implemented`.\n");
                 let _ = writeln!(
                     s,
-                    "pub async fn {}() -> laravel::Result<Response> {{\n    laravel::abort!(501);\n}}",
-                    h.function
+                    "pub async fn {}() -> laravel::Result<Response> {{\n    Err({})\n}}",
+                    h.function,
+                    not_translated(&format!(
+                        "{} isn't translated (see cognate/report.json)",
+                        h.php
+                    ))
                 );
             }
         }
@@ -3182,8 +3212,12 @@ fn dispatch_module(app: &App) -> String {
             // The handler's arguments.
             let call = match &c.not_here {
                 Some(why) => format!(
-                    "        // cognate: not translated here: {}\n        return Err(laravel::abort(501));\n",
-                    why.replace('\n', " ")
+                    "        // cognate: not translated here: {}\n        return Err({});\n",
+                    why.replace('\n', " "),
+                    not_translated(&format!(
+                        "the route isn't translated here: {}",
+                        why.replace('\n', " ")
+                    ))
                 ),
                 None => candidate_call(app, c, n, false),
             };
@@ -3436,7 +3470,10 @@ fn candidate_call(app: &App, c: &DispatchCandidate, n: usize, absent: bool) -> S
                     HParam::Valid { .. } | HParam::Request { .. } => {
                         let _ = writeln!(
                             s,
-                            "        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.\n        return Err(laravel::abort(501));"
+                            "        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.\n        return Err({});",
+                            not_translated(
+                                "a route that shares its path and whose handler reads the request's body isn't translated here"
+                            )
                         );
                         return s;
                     }
@@ -3642,7 +3679,14 @@ fn job_module(j: &Job) -> String {
         None => {
             s.push_str("    /// cognate: `handle()` not translated:\n");
             gap_lines(&mut s, &j.gaps, "    ");
-            s.push_str("    /// Until it is, the job fails (and is retried), it never passes silently.\n    async fn handle(self) -> laravel::Result<()> {\n        let _ = self;\n        laravel::abort!(501);\n    }\n");
+            let _ = writeln!(
+                s,
+                "    /// Until it is, the job fails (and is retried), it never passes silently.\n    async fn handle(self) -> laravel::Result<()> {{\n        let _ = self;\n        Err({})\n    }}",
+                not_translated(&format!(
+                    "{}::handle() isn't translated (see cognate/report.json)",
+                    j.php_class
+                ))
+            );
         }
     }
     s.push_str("}\n");
@@ -3696,7 +3740,14 @@ fn command_module(c: &Command) -> String {
     }
     let Some(stmts) = &c.body else {
         // laravel-rust docs/console.md "Exit status": `laravel::Result<u8>` is the exit code.
-        s.push_str(") -> laravel::Result<u8> {\n    laravel::abort!(501);\n}\n");
+        let _ = writeln!(
+            s,
+            ") -> laravel::Result<u8> {{\n    Err({})\n}}",
+            not_translated(&format!(
+                "{}::handle() isn't translated (see cognate/report.json)",
+                c.php_class
+            ))
+        );
         return s;
     };
     // The command's code takes PHP's output (`src/console_php.rs`): the console, or nothing for
@@ -3994,7 +4045,10 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
                         Absent::NotHere(why) => {
                             let _ = writeln!(
                                 absent_prelude,
-                                "    let Some({pat}) = {pat} else {{\n        // cognate: not translated here: the request without the route parameter: {why}\n        return Err(laravel::abort(501));\n    }};"
+                                "    let Some({pat}) = {pat} else {{\n        // cognate: not translated here: the request without the route parameter: {why}\n        return Err({});\n    }};",
+                                not_translated(&format!(
+                                    "the request without the route parameter isn't translated here: {why}"
+                                ))
                             );
                         }
                         Absent::Required | Absent::Unused | Absent::Null => {}
@@ -4151,8 +4205,14 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
         S::Return(e) => {
             let _ = writeln!(s, "{ind}return Ok({});", response(e));
         }
-        S::NotTranslated => {
-            let _ = writeln!(s, "{ind}return Err(laravel::abort(501));");
+        S::NotTranslated(from) => {
+            let _ = writeln!(
+                s,
+                "{ind}return Err({});",
+                not_translated(&format!(
+                    "the rest of the body, from {from}, isn't translated (see cognate/report.json)"
+                ))
+            );
         }
         S::Abort(code) => {
             // PHP's `abort($code)`: Symfony's HttpException with an empty message.
@@ -4547,7 +4607,7 @@ fn response(e: &E) -> String {
                 // A view that didn't convert: this path isn't translated (fails closed).
                 let _ = write!(
                     arms,
-                    "{} => return Err(laravel::abort(501)), ",
+                    "{} => return Err(crate::php::not_translated(format!(\"the view [{{cognate_view}}] isn't translated (see cognate/report.json)\"))), ",
                     names.join(" | ")
                 );
             }

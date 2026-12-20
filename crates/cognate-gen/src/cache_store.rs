@@ -578,7 +578,7 @@ pub fn render(c: &Config) -> String {
         ));
     }
     s.push_str(
-        "        other => Err(fail(&format!(\"the cache store `{other}` isn't defined in config/cache.php\"))),\n    }\n}\n",
+        "        // `CacheManager::resolve()`.\n        other => Err(crate::errors::Exception::app(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            format!(\"Cache store [{other}] is not defined.\"),\n            Vec::new(),\n        )),\n    }\n}\n",
     );
     s
 }

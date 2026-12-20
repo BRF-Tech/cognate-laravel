@@ -31,7 +31,7 @@ pub async fn store_caption() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/MeterController.php:29: `$meter`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_reading() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\MeterController@storeReading isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\MeterController@show` (app/Http/Controllers/MeterController.php:10).
@@ -44,7 +44,7 @@ pub async fn store_reading() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\MeterController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MeterController.php:12, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\MeterController@caption` (app/Http/Controllers/MeterController.php:20).
@@ -67,5 +67,5 @@ pub async fn caption(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn reading(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\MeterController::reading(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/MeterController.php:17, isn't translated (see cognate/report.json)"));
 }

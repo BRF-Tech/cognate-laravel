@@ -31,7 +31,7 @@ pub async fn store_armed() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/GaugeController.php:96: `$gauge`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_ballast() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\GaugeController@storeBallast isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@storeCaption` (app/Http/Controllers/GaugeController.php:44).
@@ -64,7 +64,7 @@ pub async fn store_logged_at() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/GaugeController.php:84: `$gauge`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_logged_on() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\GaugeController@storeLoggedOn isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@storePitch` (app/Http/Controllers/GaugeController.php:20).
@@ -117,7 +117,7 @@ pub async fn armed(Params(id_text): Params<String>) -> laravel::Result<Response>
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ballast(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::ballast(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GaugeController.php:89, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@caption` (app/Http/Controllers/GaugeController.php:39).
@@ -150,7 +150,7 @@ pub async fn logged_at(Params(id_text): Params<String>) -> laravel::Result<Respo
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn logged_on(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GaugeController::loggedOn(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/GaugeController.php:77, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\GaugeController@pitch` (app/Http/Controllers/GaugeController.php:15).

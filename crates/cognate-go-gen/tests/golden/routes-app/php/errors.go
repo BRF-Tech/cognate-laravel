@@ -126,7 +126,10 @@ func NotTranslated() *web.Response {
 }
 
 // NotTranslatedHere is the error of a path of a translated body the generated code doesn't
-// translate (Cognate's runtime gaps): Render answers it with 501, as NotTranslated does.
+// translate (Cognate's runtime gaps), and what says why. Every such place raises this error and no
+// other: no catch of the app takes it (its class extends none PHP has), and Render answers it with
+// 501, as NotTranslated does, before the app's render callbacks and without its reason, which
+// Laravel Go's log names.
 func NotTranslatedHere(what string) error {
 	return &Exception{Classes: []string{NotTranslatedClass}, Message: what}
 }

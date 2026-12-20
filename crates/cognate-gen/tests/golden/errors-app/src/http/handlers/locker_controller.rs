@@ -24,7 +24,7 @@ pub async fn show_card(Params(card_key): Params<i64>) -> laravel::Result<Respons
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Card", crate::php::model_ids(&card_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:529, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createBag` (app/Http/Controllers/LockerController.php:388).
@@ -37,7 +37,7 @@ pub async fn show_card(Params(card_key): Params<i64>) -> laravel::Result<Respons
 /// - undefined variable at app/Http/Controllers/LockerController.php:392: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_bag() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createBag isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createBagText` (app/Http/Controllers/LockerController.php:510).
@@ -50,7 +50,7 @@ pub async fn create_bag() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:514: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_bag_text() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createBagText isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createItems` (app/Http/Controllers/LockerController.php:235).
@@ -63,7 +63,7 @@ pub async fn create_bag_text() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:239: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_items() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createItems isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createItemsText` (app/Http/Controllers/LockerController.php:489).
@@ -76,7 +76,7 @@ pub async fn create_items() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:493: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_items_text() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createItemsText isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createJnote` (app/Http/Controllers/LockerController.php:184).
@@ -89,7 +89,7 @@ pub async fn create_items_text() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:188: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_jnote() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createJnote isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createJnoteText` (app/Http/Controllers/LockerController.php:482).
@@ -102,7 +102,7 @@ pub async fn create_jnote() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:486: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_jnote_text() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createJnoteText isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createLabel` (app/Http/Controllers/LockerController.php:31).
@@ -145,7 +145,7 @@ pub async fn create_secret() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:290: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_shape() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createShape isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createShapeText` (app/Http/Controllers/LockerController.php:496).
@@ -158,7 +158,7 @@ pub async fn create_shape() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:500: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_shape_text() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createShapeText isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createTags` (app/Http/Controllers/LockerController.php:133).
@@ -171,7 +171,7 @@ pub async fn create_shape_text() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:137: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_tags() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createTags isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createTagsText` (app/Http/Controllers/LockerController.php:475).
@@ -184,7 +184,7 @@ pub async fn create_tags() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:479: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_tags_text() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createTagsText isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createVault` (app/Http/Controllers/LockerController.php:337).
@@ -197,7 +197,7 @@ pub async fn create_tags_text() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:341: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_vault() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createVault isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@createVaultText` (app/Http/Controllers/LockerController.php:503).
@@ -210,7 +210,7 @@ pub async fn create_vault() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:507: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create_vault_text() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@createVaultText isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findBag` (app/Http/Controllers/LockerController.php:378).
@@ -223,7 +223,7 @@ pub async fn create_vault_text() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find_bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findBag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:380, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findItems` (app/Http/Controllers/LockerController.php:225).
@@ -236,7 +236,7 @@ pub async fn find_bag(Params(id_text): Params<String>) -> laravel::Result<Respon
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find_items(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findItems(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:227, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findJnote` (app/Http/Controllers/LockerController.php:174).
@@ -249,7 +249,7 @@ pub async fn find_items(Params(id_text): Params<String>) -> laravel::Result<Resp
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find_jnote(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findJnote(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:176, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findLabel` (app/Http/Controllers/LockerController.php:21).
@@ -292,7 +292,7 @@ pub async fn find_secret(Params(id_text): Params<String>) -> laravel::Result<Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find_shape(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findShape(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:278, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findTags` (app/Http/Controllers/LockerController.php:123).
@@ -305,7 +305,7 @@ pub async fn find_shape(Params(id_text): Params<String>) -> laravel::Result<Resp
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find_tags(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findTags(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:125, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@findVault` (app/Http/Controllers/LockerController.php:327).
@@ -318,7 +318,7 @@ pub async fn find_tags(Params(id_text): Params<String>) -> laravel::Result<Respo
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn find_vault(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::findVault(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:329, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckBag` (app/Http/Controllers/LockerController.php:383).
@@ -329,7 +329,7 @@ pub async fn find_vault(Params(id_text): Params<String>) -> laravel::Result<Resp
 /// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:385: `Locker::bag` (cast `AsEncryptedCollection`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck_bag() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@pluckBag isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckItems` (app/Http/Controllers/LockerController.php:230).
@@ -340,7 +340,7 @@ pub async fn pluck_bag() -> laravel::Result<Response> {
 /// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:232: `Locker::items` (cast `encrypted:collection`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck_items() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@pluckItems isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckJnote` (app/Http/Controllers/LockerController.php:179).
@@ -351,7 +351,7 @@ pub async fn pluck_items() -> laravel::Result<Response> {
 /// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:181: `Locker::jnote` (cast `encrypted:json`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck_jnote() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@pluckJnote isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckLabel` (app/Http/Controllers/LockerController.php:26).
@@ -389,7 +389,7 @@ pub async fn pluck_secret() -> laravel::Result<Response> {
 /// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:283: `Locker::shape` (cast `encrypted:object`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck_shape() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@pluckShape isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckTags` (app/Http/Controllers/LockerController.php:128).
@@ -400,7 +400,7 @@ pub async fn pluck_shape() -> laravel::Result<Response> {
 /// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:130: `Locker::tags` (cast `encrypted:array`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck_tags() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@pluckTags isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckVault` (app/Http/Controllers/LockerController.php:332).
@@ -411,7 +411,7 @@ pub async fn pluck_tags() -> laravel::Result<Response> {
 /// - pluck() of a column whose cast isn't modelled here yet at app/Http/Controllers/LockerController.php:334: `Locker::vault` (cast `AsEncryptedArrayObject`)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck_vault() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@pluckVault isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertBag` (app/Http/Controllers/LockerController.php:410).
@@ -424,7 +424,7 @@ pub async fn pluck_vault() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:414: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_bag() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertBag isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertItems` (app/Http/Controllers/LockerController.php:257).
@@ -437,7 +437,7 @@ pub async fn upsert_bag() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:261: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_items() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertItems isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertJnote` (app/Http/Controllers/LockerController.php:206).
@@ -450,7 +450,7 @@ pub async fn upsert_items() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:210: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_jnote() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertJnote isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertLabel` (app/Http/Controllers/LockerController.php:53).
@@ -483,7 +483,7 @@ pub async fn upsert_pin() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:108: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_secret() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertSecret isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertShape` (app/Http/Controllers/LockerController.php:308).
@@ -496,7 +496,7 @@ pub async fn upsert_secret() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:312: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_shape() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertShape isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertTags` (app/Http/Controllers/LockerController.php:155).
@@ -509,7 +509,7 @@ pub async fn upsert_shape() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:159: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_tags() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertTags isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@upsertVault` (app/Http/Controllers/LockerController.php:359).
@@ -522,7 +522,7 @@ pub async fn upsert_tags() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/LockerController.php:363: `$locker`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn upsert_vault() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LockerController@upsertVault isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateBag` (app/Http/Controllers/LockerController.php:417).
@@ -536,7 +536,7 @@ pub async fn upsert_vault() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_bag(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateBag(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:419, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateItems` (app/Http/Controllers/LockerController.php:264).
@@ -550,7 +550,7 @@ pub async fn query_update_bag(Params(id_text): Params<String>) -> laravel::Resul
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_items(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateItems(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:266, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateJnote` (app/Http/Controllers/LockerController.php:213).
@@ -564,7 +564,7 @@ pub async fn query_update_items(Params(id_text): Params<String>) -> laravel::Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_jnote(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateJnote(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:215, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateLabel` (app/Http/Controllers/LockerController.php:60).
@@ -589,7 +589,7 @@ pub async fn query_update_label(Params(id_text): Params<String>) -> laravel::Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_pin(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdatePin(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:470, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateSecret` (app/Http/Controllers/LockerController.php:111).
@@ -603,7 +603,7 @@ pub async fn query_update_pin(Params(id_text): Params<String>) -> laravel::Resul
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_secret(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateSecret(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:113, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateShape` (app/Http/Controllers/LockerController.php:315).
@@ -617,7 +617,7 @@ pub async fn query_update_secret(Params(id_text): Params<String>) -> laravel::Re
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_shape(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateShape(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:317, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateTags` (app/Http/Controllers/LockerController.php:162).
@@ -631,7 +631,7 @@ pub async fn query_update_shape(Params(id_text): Params<String>) -> laravel::Res
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_tags(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateTags(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:164, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@queryUpdateVault` (app/Http/Controllers/LockerController.php:366).
@@ -645,7 +645,7 @@ pub async fn query_update_tags(Params(id_text): Params<String>) -> laravel::Resu
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn query_update_vault(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateVault(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:368, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@show` (app/Http/Controllers/LockerController.php:517).
@@ -661,7 +661,7 @@ pub async fn show(Params(locker_key): Params<i64>) -> laravel::Result<Response> 
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:519, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@showArray` (app/Http/Controllers/LockerController.php:522).
@@ -677,7 +677,7 @@ pub async fn show_array(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:524, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readBag` (app/Http/Controllers/LockerController.php:373).
@@ -693,7 +693,7 @@ pub async fn read_bag(Params(locker_key): Params<i64>) -> laravel::Result<Respon
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:375, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readItems` (app/Http/Controllers/LockerController.php:220).
@@ -709,7 +709,7 @@ pub async fn read_items(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:222, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readJnote` (app/Http/Controllers/LockerController.php:169).
@@ -725,7 +725,7 @@ pub async fn read_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:171, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readLabel` (app/Http/Controllers/LockerController.php:16).
@@ -780,7 +780,7 @@ pub async fn read_shape(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:273, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readTags` (app/Http/Controllers/LockerController.php:118).
@@ -796,7 +796,7 @@ pub async fn read_tags(Params(locker_key): Params<i64>) -> laravel::Result<Respo
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:120, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@readVault` (app/Http/Controllers/LockerController.php:322).
@@ -812,7 +812,7 @@ pub async fn read_vault(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:324, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveBag` (app/Http/Controllers/LockerController.php:395).
@@ -828,7 +828,7 @@ pub async fn save_bag(Params(locker_key): Params<i64>) -> laravel::Result<Respon
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:397, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveItems` (app/Http/Controllers/LockerController.php:242).
@@ -844,7 +844,7 @@ pub async fn save_items(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:244, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveJnote` (app/Http/Controllers/LockerController.php:191).
@@ -860,7 +860,7 @@ pub async fn save_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:193, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveLabel` (app/Http/Controllers/LockerController.php:38).
@@ -916,7 +916,7 @@ pub async fn save_secret(Params(locker_key): Params<i64>) -> laravel::Result<Res
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:91, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveShape` (app/Http/Controllers/LockerController.php:293).
@@ -932,7 +932,7 @@ pub async fn save_shape(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:295, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveTags` (app/Http/Controllers/LockerController.php:140).
@@ -948,7 +948,7 @@ pub async fn save_tags(Params(locker_key): Params<i64>) -> laravel::Result<Respo
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:142, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@saveVault` (app/Http/Controllers/LockerController.php:344).
@@ -964,7 +964,7 @@ pub async fn save_vault(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:346, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateBag` (app/Http/Controllers/LockerController.php:403).
@@ -980,7 +980,7 @@ pub async fn update_bag(Params(locker_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:405, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateItems` (app/Http/Controllers/LockerController.php:250).
@@ -996,7 +996,7 @@ pub async fn update_items(Params(locker_key): Params<i64>) -> laravel::Result<Re
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:252, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateJnote` (app/Http/Controllers/LockerController.php:199).
@@ -1012,7 +1012,7 @@ pub async fn update_jnote(Params(locker_key): Params<i64>) -> laravel::Result<Re
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:201, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateLabel` (app/Http/Controllers/LockerController.php:46).
@@ -1072,7 +1072,7 @@ pub async fn update_secret(Params(locker_key): Params<i64>) -> laravel::Result<R
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:99, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateShape` (app/Http/Controllers/LockerController.php:301).
@@ -1088,7 +1088,7 @@ pub async fn update_shape(Params(locker_key): Params<i64>) -> laravel::Result<Re
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:303, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateTags` (app/Http/Controllers/LockerController.php:148).
@@ -1104,7 +1104,7 @@ pub async fn update_tags(Params(locker_key): Params<i64>) -> laravel::Result<Res
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:150, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LockerController@updateVault` (app/Http/Controllers/LockerController.php:352).
@@ -1120,5 +1120,5 @@ pub async fn update_vault(Params(locker_key): Params<i64>) -> laravel::Result<Re
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locker", crate::php::model_ids(&locker_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LockerController.php:354, isn't translated (see cognate/report.json)"));
 }

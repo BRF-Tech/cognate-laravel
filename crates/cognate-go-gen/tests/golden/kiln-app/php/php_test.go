@@ -2246,6 +2246,35 @@ func failsClosed(err error) bool {
 	return errors.As(err, &e) && slices.Contains(e.Classes, NotTranslatedClass)
 }
 
+// Where PHP goes on and the generated code can't, it stops with its 501, which no catch of the
+// app takes; the app's render callbacks don't see it, and the body doesn't say why.
+func TestWhatIsntTranslatedIsAGuard(t *testing.T) {
+	list := []any{[]any{int64(1)}, []any{int64(1)}}
+	if _, err := CollUnique(list); !failsClosed(err) {
+		t.Errorf("unique() of lists: %v, want the 501", err)
+	}
+	if _, err := CollUnique([]any{nil, "a"}); !failsClosed(err) {
+		t.Errorf("unique() of null: %v, want the 501", err)
+	}
+
+	old := RenderCallback
+	t.Cleanup(func() {
+		RenderCallback = old
+	})
+	RenderCallback = func(*web.Request, *Exception) *web.Response {
+		return JSONResponse(Object{{Key: "caught", Value: true}}, http.StatusOK)
+	}
+	hr := httptest.NewRequest("GET", "/api/guard", nil)
+	hr.Header.Set("Accept", "application/json")
+	const reason = "unique() of arrays"
+	if e := Of(web.NewRequest(hr), NotTranslatedHere(reason)); e.InstanceOf("Throwable") || e.InstanceOf("Exception") {
+		t.Errorf("a catch takes the 501: %v", e.Classes)
+	}
+	if res := Render(web.NewRequest(hr), NotTranslatedHere(reason)); res.Status != http.StatusNotImplemented {
+		t.Errorf("Render answers %d, want 501", res.Status)
+	}
+}
+
 func TestTheEncryptedCastReadsPHPsPayloadsAndItsOwn(t *testing.T) {
 	e := castsEncrypter(t)
 	for _, c := range encryptedCastCases {

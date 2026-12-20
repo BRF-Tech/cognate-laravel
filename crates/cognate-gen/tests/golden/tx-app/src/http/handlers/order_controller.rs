@@ -183,5 +183,5 @@ pub async fn ship(Params(order_key): Params<i64>) -> laravel::Result<Response> {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/OrderController.php:67, isn't translated (see cognate/report.json)"));
 }

@@ -19,7 +19,7 @@ use crate::models::*;
 /// - Traitscopelet::all() at app/Http/Controllers/TraitscopeletController.php:14: `App\Models\Traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn index() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@index isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@bind` (app/Http/Controllers/TraitscopeletController.php:17).
@@ -30,7 +30,7 @@ pub async fn index() -> laravel::Result<Response> {
 /// - route parameter of an unsupported type at app/Http/Controllers/TraitscopeletController.php:17: `App\Models\Traitscopelet $traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn bind() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@bind isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@save` (app/Http/Controllers/TraitscopeletController.php:22).
@@ -43,7 +43,7 @@ pub async fn bind() -> laravel::Result<Response> {
 /// - ->save() at app/Http/Controllers/TraitscopeletController.php:25
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn save() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@save isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@create` (app/Http/Controllers/TraitscopeletController.php:30).
@@ -55,7 +55,7 @@ pub async fn save() -> laravel::Result<Response> {
 /// - Traitscopelet::create() at app/Http/Controllers/TraitscopeletController.php:32: `App\Models\Traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@create isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@destroy` (app/Http/Controllers/TraitscopeletController.php:35).
@@ -68,7 +68,7 @@ pub async fn create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TraitscopeletController::destroy(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraitscopeletController.php:37, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@fail` (app/Http/Controllers/TraitscopeletController.php:40).
@@ -81,7 +81,7 @@ pub async fn destroy(Params(id_text): Params<String>) -> laravel::Result<Respons
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn fail(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TraitscopeletController::fail(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraitscopeletController.php:42, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@relationQuery` (app/Http/Controllers/TraitscopeletController.php:45).
@@ -97,7 +97,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Holdlet", crate::php::model_ids(&holdlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraitscopeletController.php:47, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@relation` (app/Http/Controllers/TraitscopeletController.php:50).
@@ -110,7 +110,7 @@ pub async fn relation_query(Params(holdlet_key): Params<i64>) -> laravel::Result
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TraitscopeletController::relation(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TraitscopeletController.php:52, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@relationWith` (app/Http/Controllers/TraitscopeletController.php:55).
@@ -121,7 +121,7 @@ pub async fn relation(Params(id_text): Params<String>) -> laravel::Result<Respon
 /// - with() of a relation to a model PHP keeps at app/Http/Controllers/TraitscopeletController.php:57: `Holdlet::traitscopelets()` -> `App\Models\Traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn relation_with() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@relationWith isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@queryDelete` (app/Http/Controllers/TraitscopeletController.php:60).
@@ -132,7 +132,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 /// - Traitscopelet::where()->delete() at app/Http/Controllers/TraitscopeletController.php:62: `App\Models\Traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@queryDelete isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@queryUpdate` (app/Http/Controllers/TraitscopeletController.php:65).
@@ -143,7 +143,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 /// - Traitscopelet::where()->update() at app/Http/Controllers/TraitscopeletController.php:67: `App\Models\Traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn query_update() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@queryUpdate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TraitscopeletController@without` (app/Http/Controllers/TraitscopeletController.php:70).
@@ -154,5 +154,5 @@ pub async fn query_update() -> laravel::Result<Response> {
 /// - Traitscopelet::withoutGlobalScope()->get() at app/Http/Controllers/TraitscopeletController.php:72: `App\Models\Traitscopelet`: PHP keeps the model: it carries attribute `Illuminate\Database\Eloquent\Attributes\ScopedBy` (in `App\Models\Concerns\ScopedLive`), which the generator doesn't read exactly
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn without() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TraitscopeletController@without isn't translated (see cognate/report.json)"))
 }

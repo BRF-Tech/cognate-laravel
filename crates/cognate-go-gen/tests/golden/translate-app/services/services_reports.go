@@ -66,7 +66,7 @@ func (this *Tally) Scaled(rt *phprt.Rt, n int64, factor int64) int64 {
 
 // Total is PHP's `App\Services\Reports\Tally->total()` (app/Services/Reports/Tally.php:12).
 func (this *Tally) Total(rt *phprt.Rt, rows phprt.Value) int64 {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Reports\\Tally::total wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Reports\\Tally::total"))
 }
 
 // ClassName is the PHP class.

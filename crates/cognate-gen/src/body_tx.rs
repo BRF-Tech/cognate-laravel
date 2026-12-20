@@ -887,7 +887,7 @@ impl T<'_, '_> {
                 construct: "job pushed to a queue inside a transaction".to_owned(),
                 location: Some(site.clone()),
                 evidence: format!(
-                    "`{base}` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 500 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
+                    "`{base}` isn't `afterCommit` for every connection: PHP pushes it to a non-`sync` queue at once even inside `DB::transaction()` (Laravel 13 `Queue::enqueueUsing`), while laravel-rust holds every dispatch until the transaction commits (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, which runs outside the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`). The generated code answers 501 on that path only; outside a transaction, on `sync` and after commit it dispatches like PHP"
                 ),
                 bridge: None,
             };

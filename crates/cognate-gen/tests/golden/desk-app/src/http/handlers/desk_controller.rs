@@ -65,5 +65,5 @@ pub async fn hand_back(request: laravel::http::Request) -> laravel::Result<Respo
 /// - session key the code doesn't prove (a decision: see cognate/review.json) at app/Http/Controllers/DeskController.php:44: `session([...])`: the key `'pinned_'.->query(..)` isn't text the generator can compute from the code
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pin() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\DeskController@pin isn't translated (see cognate/report.json)"))
 }

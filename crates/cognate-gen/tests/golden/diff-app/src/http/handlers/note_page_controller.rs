@@ -22,7 +22,7 @@ use crate::http::inputs::note_page_controller_inputs::*;
 /// - undefined variable at app/Http/Controllers/NotePageController.php:23: `$note`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\NotePageController@store isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\NotePageController@create` (app/Http/Controllers/NotePageController.php:13).

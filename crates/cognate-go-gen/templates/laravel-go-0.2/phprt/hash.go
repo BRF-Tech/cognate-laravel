@@ -13,7 +13,7 @@ import (
 
 func hashAlgo(name, f string) {
 	if !strings.EqualFold(name, "sha256") {
-		Throw("ValueError", f+"(): Argument #1 ($algo) must be a valid hashing algorithm (cognate-go translates sha256)")
+		stop(f + "() with another algorithm than sha256 isn't translated")
 	}
 }
 

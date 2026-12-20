@@ -6702,7 +6702,7 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@saveJstampText",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
@@ -7152,7 +7152,7 @@
       "id": "handler:App\\Http\\Controllers\\ChronletController@updateJstampText",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
@@ -8795,7 +8795,7 @@
       "id": "handler:App\\Http\\Controllers\\HeirletController@createAt",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
@@ -13563,7 +13563,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@since",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
@@ -13587,7 +13587,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@sinceGiven",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
@@ -13674,7 +13674,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@storeLiteral",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {
@@ -13789,7 +13789,7 @@
       "id": "handler:App\\Http\\Controllers\\TimeletController@storeText",
       "status": "partial",
       "reasons": [
-        "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does"
+        "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does"
       ],
       "gaps": [
         {

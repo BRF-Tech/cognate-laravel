@@ -19,7 +19,7 @@ use crate::models::*;
 /// - query on a column the model doesn't map at app/Http/Controllers/TideController.php:54: `Driftlog::sealed_at`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn drift_by_seal() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TideController@driftBySeal isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TideController@driftBySerial` (app/Http/Controllers/TideController.php:40).
@@ -50,7 +50,7 @@ pub async fn drift_show(Params(id_text): Params<String>) -> laravel::Result<Resp
 /// - JSON of a model whose own code changes what it shows at app/Http/Controllers/TideController.php:48: `Kelpbed`: a call of `makeVisible()` may change what it shows (app/Models/Kelpbed.php:16)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn kelp_by_serial() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TideController@kelpBySerial isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TideController@kelpShow` (app/Http/Controllers/TideController.php:29).
@@ -64,7 +64,7 @@ pub async fn kelp_by_serial() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn kelp_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::kelpShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TideController.php:31, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TideController@markCreate` (app/Http/Controllers/TideController.php:22).
@@ -77,7 +77,7 @@ pub async fn kelp_show(Params(id_text): Params<String>) -> laravel::Result<Respo
 /// - undefined variable at app/Http/Controllers/TideController.php:26: `$mark`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn mark_create() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TideController@markCreate isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TideController@markShow` (app/Http/Controllers/TideController.php:12).
@@ -90,7 +90,7 @@ pub async fn mark_create() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn mark_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::markShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TideController.php:14, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TideController@markNoted` (app/Http/Controllers/TideController.php:17).
@@ -103,5 +103,5 @@ pub async fn mark_show(Params(id_text): Params<String>) -> laravel::Result<Respo
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn mark_noted(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::markNoted(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TideController.php:19, isn't translated (see cognate/report.json)"));
 }

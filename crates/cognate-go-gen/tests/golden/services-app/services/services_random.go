@@ -43,7 +43,7 @@ func (this *HmacStream) Log(rt *phprt.Rt) phprt.Value {
 
 // Next is PHP's `App\Services\Random\HmacStream->next()` (app/Services/Random/HmacStream.php:27).
 func (this *HmacStream) Next(rt *phprt.Rt) float64 {
-	panic(phprt.Thrown(`Cognate\NotTranslated`, "App\\Services\\Random\\HmacStream::next wasn't translated (see cognate/report.json)"))
+	panic(phprt.Untranslated("App\\Services\\Random\\HmacStream::next"))
 }
 
 // Taken is PHP's `App\Services\Random\HmacStream->taken()` (app/Services/Random/HmacStream.php:39).

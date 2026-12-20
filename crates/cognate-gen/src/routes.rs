@@ -3100,7 +3100,7 @@ impl Builder {
             && !t.runtime_gaps.is_empty()
         {
             unit = unit.reason(
-                "translated in full; fails closed (500) on the paths its gaps name, where laravel-rust can't do what PHP does",
+                "translated in full; fails closed (501) on the paths its gaps name, where laravel-rust can't do what PHP does",
             );
         }
         // A route whose handler fails closed on some path isn't complete.

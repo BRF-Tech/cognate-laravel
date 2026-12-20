@@ -1778,7 +1778,7 @@ impl T<'_, '_> {
                 self.gaps.extend(gaps);
                 return Some(None);
             }
-            body.push(S::NotTranslated);
+            body.push(S::NotTranslated(format!("{}:{at_line}", self.ctx.file)));
             if self.inherited_cut.is_none() {
                 self.inherited_cut = Some(super::Cut {
                     location: format!("{}:{at_line}", self.ctx.file),
@@ -4819,6 +4819,10 @@ impl T<'_, '_> {
         t.originals = super::stmt_addresses(&m.body);
         // A private method's text parameters bound to the literals its calls pass (v0.12).
         t.param_values = super::views::param_literals(&c, &m, &file);
+        t.declared = (
+            format!("{owner}::{}", m.name),
+            m.returns.clone().unwrap_or_default(),
+        );
         for s in &m.body {
             php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
         }

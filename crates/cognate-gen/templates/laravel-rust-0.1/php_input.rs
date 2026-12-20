@@ -255,14 +255,14 @@ fn reads_input(request: &Request) -> bool {
         .any(|(methods, uri, domain)| *uri == route.uri() && *domain == route.domain() && methods.contains(&method))
 }
 
-/// A `501`, naming what isn't translated here.
+/// Cognate's `501` (`crate::php::not_translated`): the log names the request and what of its
+/// input isn't translated here.
 pub fn not_here(request: &Request, why: &str) -> laravel::Error {
-    eprintln!(
-        "cognate: {} {} answered 501: not translated here: the request's input: {why} (src/http/php_input.rs)",
+    crate::php::not_translated(format!(
+        "{} {}: the request's input isn't translated here: {why} (src/http/php_input.rs)",
         request.method(),
         request.uri().path()
-    );
-    laravel::abort(501)
+    ))
 }
 
 /// `Err(501)` for a request whose source isn't read here.

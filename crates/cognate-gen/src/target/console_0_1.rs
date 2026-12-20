@@ -25,7 +25,7 @@ pub fn expr_of(c: &ConsoleE) -> String {
                     "match cognate_k { crate::php_rt::Key::Str(s) => s.to_string_lossy(), crate::php_rt::Key::Int(i) => i.to_string() }"
                 }
                 EntryKey::Int => {
-                    "match cognate_k { crate::php_rt::Key::Int(i) => *i, crate::php_rt::Key::Str(_) => return Err(crate::errors::Exception::app(&[\"TypeError\", \"Error\", \"Throwable\"], \"cognate: a string key where the docblock gives integers\".to_owned(), Vec::new())) }"
+                    "match cognate_k { crate::php_rt::Key::Int(i) => *i, crate::php_rt::Key::Str(_) => return Err(crate::php::not_translated(\"a string key where the docblock gives integers isn't translated\")) }"
                 }
                 EntryKey::None => "()",
             };

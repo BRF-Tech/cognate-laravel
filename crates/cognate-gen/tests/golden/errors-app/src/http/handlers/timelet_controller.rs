@@ -24,7 +24,7 @@ pub async fn chronlet_tstamp(Params(chronlet_key): Params<i64>) -> laravel::Resu
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Chronlet", crate::php::model_ids(&chronlet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:105, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@hidden` (app/Http/Controllers/TimeletController.php:98).
@@ -48,7 +48,7 @@ pub async fn hidden(Params(hidelet_key): Params<i64>) -> laravel::Result<Respons
 /// - get() of the columns of a time column without a date cast at app/Http/Controllers/TimeletController.php:85: `timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn columns() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@columns isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@daySince` (app/Http/Controllers/TimeletController.php:120).
@@ -59,7 +59,7 @@ pub async fn columns() -> laravel::Result<Response> {
 /// - query value of a date column without a date cast at app/Http/Controllers/TimeletController.php:122: `timelets.udate`: PHP binds the value as given; the time table has no rows for a `date` column
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn day_since() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@daySince isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@since` (app/Http/Controllers/TimeletController.php:88).
@@ -88,7 +88,7 @@ pub async fn since_given(Params(at): Params<String>) -> laravel::Result<Response
 /// - pluck() of a time column without a date cast at app/Http/Controllers/TimeletController.php:80: `timelets.ustamp`: PHP shows the text as stored; the generated model holds a point in time
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pluck() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@pluck isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeDay` (app/Http/Controllers/TimeletController.php:108).
@@ -99,7 +99,7 @@ pub async fn pluck() -> laravel::Result<Response> {
 /// - write of a date column without a date cast at app/Http/Controllers/TimeletController.php:110: `timelets.udate`: PHP binds the value as given (a Carbon as its `Y-m-d H:i:s` text); the time table has no rows for a `date` column
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_day() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@storeDay isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeLiteral` (app/Http/Controllers/TimeletController.php:25).
@@ -120,7 +120,7 @@ pub async fn store_literal() -> laravel::Result<Response> {
 /// - write of a column the model doesn't map at app/Http/Controllers/TimeletController.php:48: `Timelet::mstamp`: the model leaves it out (PHP reads or writes it through the model's accessor or mutator (`accessor`), which isn't translated)
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_mstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@storeMstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeNow` (app/Http/Controllers/TimeletController.php:32).
@@ -141,7 +141,7 @@ pub async fn store_now() -> laravel::Result<Response> {
 /// - text for a time column without a date cast, of a type the time table doesn't cover at app/Http/Controllers/TimeletController.php:41: `timelets.rstamp` is `timestamp`: PHP binds the text as given; the time table (php/tests/fixtures/time-writes.json) proves SQLite's `datetime` and PostgreSQL's `timestamp(0) without time zone` only
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_rstamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@storeRstamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeShown` (app/Http/Controllers/TimeletController.php:53).
@@ -153,7 +153,7 @@ pub async fn store_rstamp() -> laravel::Result<Response> {
 /// - JSON of a model with a time column without a date cast at app/Http/Controllers/TimeletController.php:55: `timelets.ustamp` (no date cast), `timelets.rstamp` (no date cast), `timelets.udate` (no date cast): PHP shows the text as stored, and the generated model holds a point in time
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_shown() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\TimeletController@storeShown isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeText` (app/Http/Controllers/TimeletController.php:18).
@@ -180,7 +180,7 @@ pub async fn show(Params(timelet_key): Params<i64>) -> laravel::Result<Response>
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:60, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@day` (app/Http/Controllers/TimeletController.php:115).
@@ -196,7 +196,7 @@ pub async fn day(Params(timelet_key): Params<i64>) -> laravel::Result<Response> 
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:117, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@label` (app/Http/Controllers/TimeletController.php:63).
@@ -225,7 +225,7 @@ pub async fn stamp(Params(timelet_key): Params<i64>) -> laravel::Result<Response
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TimeletController.php:70, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@stampSet` (app/Http/Controllers/TimeletController.php:73).

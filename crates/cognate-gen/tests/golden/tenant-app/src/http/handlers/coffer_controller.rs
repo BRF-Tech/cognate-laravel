@@ -21,7 +21,7 @@ use crate::models::*;
 /// - undefined variable at app/Http/Controllers/CofferController.php:31: `$coffer`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_bundle() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\CofferController@storeBundle isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\CofferController@storeCipher` (app/Http/Controllers/CofferController.php:15).
@@ -44,7 +44,7 @@ pub async fn store_cipher() -> laravel::Result<Response> {
 /// - undefined variable at app/Http/Controllers/CofferController.php:55: `$coffer`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn store_ledger() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\CofferController@storeLedger isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\CofferController@storePass` (app/Http/Controllers/CofferController.php:39).
@@ -67,7 +67,7 @@ pub async fn store_pass() -> laravel::Result<Response> {
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn bundle(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CofferController::bundle(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CofferController.php:24, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CofferController@cipher` (app/Http/Controllers/CofferController.php:10).
@@ -90,7 +90,7 @@ pub async fn cipher(Params(id_text): Params<String>) -> laravel::Result<Response
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn ledger(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CofferController::ledger(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    return Err(laravel::abort(501));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/CofferController.php:48, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\CofferController@pass` (app/Http/Controllers/CofferController.php:34).

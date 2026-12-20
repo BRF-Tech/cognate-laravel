@@ -20,7 +20,7 @@ use crate::models::*;
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:78: `->title`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn archived() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@archived isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@authorPost` (app/Http/Controllers/KeyedController.php:71).
@@ -32,7 +32,7 @@ pub async fn archived() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:73: `->title`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn author_post() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@authorPost isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@badge` (app/Http/Controllers/KeyedController.php:31).
@@ -57,7 +57,7 @@ pub async fn badge(Params(badge_key): Params<String>) -> laravel::Result<Respons
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:48: `->label`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn banner() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@banner isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@crest` (app/Http/Controllers/KeyedController.php:36).
@@ -82,7 +82,7 @@ pub async fn crest(Params(crest_key): Params<String>) -> laravel::Result<Respons
 /// - ->title at app/Http/Controllers/KeyedController.php:23
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn draft() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@draft isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@note` (app/Http/Controllers/KeyedController.php:66).
@@ -103,7 +103,7 @@ pub async fn note(Params(note): Params<String>) -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:18: `->id`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn post() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@post isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@byId` (app/Http/Controllers/KeyedController.php:26).
@@ -115,7 +115,7 @@ pub async fn post() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:28: `->slug`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn by_id() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@byId isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@raw` (app/Http/Controllers/KeyedController.php:81).
@@ -127,7 +127,7 @@ pub async fn by_id() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:83: `->exists`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn raw() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@raw isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@ribbon` (app/Http/Controllers/KeyedController.php:41).
@@ -152,7 +152,7 @@ pub async fn ribbon(Params(ribbon_key): Params<String>) -> laravel::Result<Respo
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:53: `->label`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn seal() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@seal isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@stamp` (app/Http/Controllers/KeyedController.php:56).
@@ -164,7 +164,7 @@ pub async fn seal() -> laravel::Result<Response> {
 /// - property read on a non-model at app/Http/Controllers/KeyedController.php:58: `->label`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn stamp() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@stamp isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@token` (app/Http/Controllers/KeyedController.php:61).
@@ -175,5 +175,5 @@ pub async fn stamp() -> laravel::Result<Response> {
 /// - route parameter a router binder resolves at app/Http/Controllers/KeyedController.php:61: `{token}` has a `Route::bind()` or `Route::model()` binder: `$token` gets what it returns
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn token() -> laravel::Result<Response> {
-    laravel::abort!(501);
+    Err(crate::php::not_translated("App\\Http\\Controllers\\KeyedController@token isn't translated (see cognate/report.json)"))
 }
