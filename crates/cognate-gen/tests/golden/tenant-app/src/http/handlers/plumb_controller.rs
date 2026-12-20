@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\PlumbController@show` (app/Http/Controllers/PlumbController.php:10).
 ///
@@ -18,7 +19,7 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\PlumbController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plumb::query().filter(Plumb::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plumb", cognate_find_ids)) } })).into_response())
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plumb::query().filter(Plumb::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plumb", cognate_find_ids)) } }))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\PlumbController@depth` (app/Http/Controllers/PlumbController.php:15).
@@ -28,5 +29,5 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn depth(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\PlumbController::depth(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plumb::query().filter(Plumb::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plumb", cognate_find_ids)) } }).depth.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plumb::query().filter(Plumb::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plumb", cognate_find_ids)) } }).depth.clone()))?) })).into_response())
 }

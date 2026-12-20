@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\ShroudController@listed` (app/Http/Controllers/ShroudController.php:21).
 ///
@@ -101,7 +102,7 @@ pub async fn attrs(Params(id_text): Params<String>) -> laravel::Result<Response>
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn code(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\ShroudController::code(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Shroud::query().filter(Shroud::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shroud", cognate_find_ids)) } }).code.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Shroud::query().filter(Shroud::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shroud", cognate_find_ids)) } }).code.clone()))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShroudController@encoded` (app/Http/Controllers/ShroudController.php:46).

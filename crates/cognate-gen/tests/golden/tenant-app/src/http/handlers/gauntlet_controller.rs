@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\GauntletController@show` (app/Http/Controllers/GauntletController.php:8).
 ///
@@ -18,5 +19,5 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GauntletController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (id) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(id))?) })).into_response())
 }

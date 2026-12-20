@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\SketchController@store` (app/Http/Controllers/SketchController.php:20).
 ///
@@ -18,7 +19,7 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store() -> laravel::Result<Response> {
     let sketch = laravel::model::create!(Sketch { title: "made".to_owned(), layers: Some(serde_json::json!({ "grid": (true), "marks": [(1_i64), (2_i64)] })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (sketch.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(sketch.id))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SketchController@show` (app/Http/Controllers/SketchController.php:15).
@@ -28,7 +29,7 @@ pub async fn store() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SketchController::show(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Sketch::query().filter(Sketch::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Sketch", cognate_find_ids)) } })).into_response())
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Sketch::query().filter(Sketch::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Sketch", cognate_find_ids)) } }))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SketchController@layers` (app/Http/Controllers/SketchController.php:10).
@@ -38,5 +39,5 @@ pub async fn show(Params(id_text): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn layers(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\SketchController::layers(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "layers": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Sketch::query().filter(Sketch::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Sketch", cognate_find_ids)) } }).layers.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "layers": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Sketch::query().filter(Sketch::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Sketch", cognate_find_ids)) } }).layers.clone()))?) })).into_response())
 }

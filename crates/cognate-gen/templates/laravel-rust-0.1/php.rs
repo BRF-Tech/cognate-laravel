@@ -1422,6 +1422,45 @@ pub fn coll_values(v: &Value) -> laravel::Result<Value> {
     Ok(Value::Array(foreach_entries(v)?.into_iter().map(|(_, x)| x).collect()))
 }
 
+/// Why a JSON answer with a NAN or an INF in it answers 501 ([`json_finite`]).
+pub const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500";
+
+/// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
+/// `Json` with the floats Laravel's `JsonResponse` writes (`json_encode`, [`PhpJsonFloats`]).
+/// Every other byte is the same as laravel-rust's `Json`'s.
+pub struct Json<T>(pub T);
+
+impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
+    fn into_response(self) -> laravel::http::Response {
+        let mut body = Vec::new();
+        let mut writer = serde_json::Serializer::with_formatter(&mut body, PhpJsonFloats);
+        match serde::Serialize::serialize(&self.0, &mut writer) {
+            Ok(()) => laravel::http::IntoResponse::into_response((
+                [(
+                    laravel::http::header::CONTENT_TYPE,
+                    laravel::http::HeaderValue::from_static("application/json"),
+                )],
+                body,
+            )),
+            Err(e) => laravel::http::IntoResponse::into_response(laravel::Error::new(
+                laravel::http::StatusCode::INTERNAL_SERVER_ERROR,
+                e,
+            )),
+        }
+    }
+}
+
+/// A value of a JSON answer, as `serde_json::json!` holds it. A NAN or an INF anywhere in it
+/// answers 501 ([`FLOAT_JSON_GAP`]): PHP's `json_encode` refuses it and Laravel's `JsonResponse`
+/// throws, where serde_json would write `null`.
+pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value> {
+    if !json_is_finite(v) {
+        return Err(not_translated(FLOAT_JSON_GAP));
+    }
+    serde_json::to_value(v)
+        .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
 /// PHP's `json_encode($value)` with no flags (v0.11): `/` escaped as `\\/`, every non-ASCII
 /// character as `\\uXXXX` (UTF-16), integers as written, floats with `serialize_precision=-1`
 /// (the shortest text that reads back the same, no `.0` for a whole number). What Eloquent

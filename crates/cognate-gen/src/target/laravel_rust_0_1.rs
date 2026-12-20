@@ -867,6 +867,9 @@ fn php_rs(app: &App) -> String {
     s.push_str(include_str!("../../templates/laravel-rust-0.1/php.rs"));
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
+    s.push_str(include_str!(
+        "../../templates/laravel-rust-0.1/php_json_float.rs"
+    ));
     s.push_str("\n/// The values of a `whereIn($col, $list)` / `whereNotIn()` list, each bound on its own as PHP binds\n/// it (`Query\\Builder::whereIn()`, Laravel 13.45 `Query/Builder.php:1479-1513`: no value is\n/// dropped, so a `not in` list that holds a null matches no row). A list in the list is PHP's\n/// `InvalidArgumentException` when a one-level flatten changes the count (`:1503-1505`), otherwise\n/// the error of binding an array.\nfn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {\n    let items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        other => return Err(type_error(format!(\"whereIn() expects an array, {} given\", php_type(&other)))),\n    };\n    let flattened: usize = items\n        .iter()\n        .map(|item| match item {\n            Value::Array(a) => a.len(),\n            Value::Object(o) => o.len(),\n            _ => 1,\n        })\n        .sum();\n    if flattened != items.len() {\n        return Err(error(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            \"Nested arrays may not be passed to whereIn method.\".to_owned(),\n        ));\n    }\n    Ok(items)\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on an integer column: each value as [`bind_opt_int`]\n/// binds it (`null` as SQL's `NULL`, a bool as 1 or 0, text the database reads or its error).\npub fn int_list(v: Value) -> laravel::Result<Vec<Option<i64>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_int).collect()\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds\n/// it (`null` as SQL's `NULL`, a bool as 1 or 0, a number as its `(string)`).\npub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_text).collect()\n}\n");
     if !app.services.is_empty() {
         s.push_str(PHP_CONFIG);
@@ -2715,7 +2718,23 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
             }
         }
     }
-    s
+    import_php_json(s, "use crate::models::*;\n")
+}
+
+/// A generated module that answers `Json(..)` imports `crate::php::Json` (PHP's float writer)
+/// over the prelude's, on the line after `after`.
+pub(crate) fn import_php_json(s: String, after: &str) -> String {
+    let calls = s.match_indices("Json(").any(|(at, _)| {
+        s[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+    });
+    if calls {
+        s.replacen(after, &format!("{after}use crate::php::Json;\n"), 1)
+    } else {
+        s
+    }
 }
 
 /// laravel-rust's `routing::router::join`: a group prefix and a route URI.
@@ -4507,7 +4526,7 @@ fn bare(s: String) -> String {
 fn response(e: &E) -> String {
     match e {
         E::JsonResponse { value, status } => {
-            let body = format!("Json({})", json(value));
+            let body = format!("Json({})", answer_json(value));
             if *status == 200 {
                 format!("{body}.into_response()")
             } else {
@@ -4712,6 +4731,69 @@ fn json_of_value(code: String) -> String {
     } else {
         format!("serde_json::json!({code})")
     }
+}
+
+/// The value of a JSON answer (`Json(..)`): as [`json`] writes it, but each value that isn't a
+/// literal goes through `crate::php::json_finite`, which answers 501 for a NAN or an INF in it
+/// (PHP's `json_encode` throws; `serde_json::json!` would hold `null`).
+fn answer_json(e: &E) -> String {
+    match e {
+        E::JsonObject(items) => {
+            let parts: Vec<String> = items
+                .iter()
+                .map(|(k, v)| format!("{}: {}", lit(k), answer_json_inner(v)))
+                .collect();
+            format!("serde_json::json!({{ {} }})", parts.join(", "))
+        }
+        E::JsonArray(items) => {
+            let parts: Vec<String> = items.iter().map(answer_json_inner).collect();
+            format!("serde_json::json!([{}])", parts.join(", "))
+        }
+        E::ToJson(v) if is_json_built(v) => answer_json(v),
+        E::ToJson(v) if is_json_literal(v) => json_of_value(expr(v)),
+        E::ToJson(v) => format!("crate::php::json_finite(&({}))?", expr(v)),
+        other if is_json_literal(other) => json_of_value(expr(other)),
+        other => format!("crate::php::json_finite(&({}))?", expr(other)),
+    }
+}
+
+fn answer_json_inner(e: &E) -> String {
+    match e {
+        E::JsonObject(items) => {
+            let parts: Vec<String> = items
+                .iter()
+                .map(|(k, v)| format!("{}: {}", lit(k), answer_json_inner(v)))
+                .collect();
+            format!("{{ {} }}", parts.join(", "))
+        }
+        E::JsonArray(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(answer_json_inner)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        E::Null => "null".to_owned(),
+        E::ToJson(v) if is_json_built(v) => answer_json_inner(v),
+        E::ToJson(v) if is_json_literal(v) => format!("({})", expr(v)),
+        E::ToJson(v) => format!("(crate::php::json_finite(&({}))?)", expr(v)),
+        other if is_json_literal(other) => format!("({})", expr(other)),
+        other => format!("(crate::php::json_finite(&({}))?)", expr(other)),
+    }
+}
+
+/// An array or object the answer builds itself: its values are checked one by one.
+fn is_json_built(e: &E) -> bool {
+    matches!(e, E::JsonObject(_) | E::JsonArray(_) | E::ToJson(_))
+}
+
+/// A literal in a JSON answer: written as it is (a float literal is finite).
+fn is_json_literal(e: &E) -> bool {
+    matches!(
+        e,
+        E::Str(_) | E::Int(_) | E::Float(_) | E::Bool(_) | E::Null
+    )
 }
 
 fn json_inner(e: &E) -> String {

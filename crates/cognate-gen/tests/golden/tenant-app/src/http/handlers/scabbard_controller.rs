@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 use crate::http::inputs::scabbard_controller_inputs::*;
 
 /// PHP: `App\Http\Controllers\ScabbardController@bulk` (app/Http/Controllers/ScabbardController.php:69).
@@ -92,7 +93,7 @@ pub async fn relabel(Params(id_text): Params<String>) -> laravel::Result<Respons
             s.label = cognate_v0;
         }
     }
-    Ok(Json(serde_json::json!(s.id)).into_response())
+    Ok(Json(crate::php::json_finite(&(s.id))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@rename` (app/Http/Controllers/ScabbardController.php:28).
@@ -129,7 +130,7 @@ pub async fn store() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_label() -> laravel::Result<Response> {
     let s = laravel::model::create!(Scabbard { label: "plain".to_owned(), .. }).await?;
-    Ok(Json(serde_json::json!(s.id)).into_response())
+    Ok(Json(crate::php::json_finite(&(s.id))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\ScabbardController@validatedStore` (app/Http/Controllers/ScabbardController.php:74).

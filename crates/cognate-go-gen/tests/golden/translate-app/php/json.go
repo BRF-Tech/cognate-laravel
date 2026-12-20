@@ -220,6 +220,9 @@ const (
 	jsonErrInfNaN = "Inf and NaN cannot be JSON encoded"
 )
 
+// floatJSONGap is why a JSON answer with INF or NAN in it answers 501 (JSONResponse).
+const floatJSONGap = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500"
+
 // jsonCheck is json_last_error_msg() after json_encode($v) (ext/json json_encoder.c): text that
 // isn't UTF-8 (a value or a key) and an array nested deeper than jsonMaxDepth (checked once
 // its values are written) stop the encoder; INF or NAN is written as 0 and the encoder goes on,

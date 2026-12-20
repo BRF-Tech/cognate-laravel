@@ -98,7 +98,7 @@ pub fn module(app: &App) -> String {
         own_stmts(&mut s, stmts, 1, false);
         s.push_str("}\n");
     }
-    s
+    super::import_php_json(s, "use crate::models::*;\n")
 }
 
 /// A call of a translated function.

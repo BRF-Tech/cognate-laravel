@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\CofferController@storeBundle` (app/Http/Controllers/CofferController.php:27).
 ///
@@ -31,7 +32,7 @@ pub async fn store_bundle() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_cipher() -> laravel::Result<Response> {
     let coffer = laravel::model::create!(Coffer { cipher: Some(crate::php::encrypt("a secret".to_owned())?), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (coffer.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(coffer.id))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\CofferController@storeLedger` (app/Http/Controllers/CofferController.php:51).
@@ -54,7 +55,7 @@ pub async fn store_ledger() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_pass() -> laravel::Result<Response> {
     let coffer = laravel::model::create!(Coffer { pass: Some(crate::php::hashed_cast(&"a password".to_owned()).await?), .. }).await?;
-    Ok(Json(serde_json::json!({ "id": (coffer.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(coffer.id))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\CofferController@bundle` (app/Http/Controllers/CofferController.php:22).
@@ -77,7 +78,7 @@ pub async fn bundle(Params(id_text): Params<String>) -> laravel::Result<Response
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn cipher(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CofferController::cipher(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::decrypt_opt(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Coffer::query().filter(Coffer::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Coffer", cognate_find_ids)) } }).cipher.clone())?) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::decrypt_opt(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Coffer::query().filter(Coffer::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Coffer", cognate_find_ids)) } }).cipher.clone())?))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\CofferController@ledger` (app/Http/Controllers/CofferController.php:46).
@@ -100,5 +101,5 @@ pub async fn ledger(Params(id_text): Params<String>) -> laravel::Result<Response
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pass(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CofferController::pass(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "v": (crate::php::hash_text_opt(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Coffer::query().filter(Coffer::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Coffer", cognate_find_ids)) } }).pass.clone())) })).into_response())
+    Ok(Json(serde_json::json!({ "v": (crate::php::json_finite(&(crate::php::hash_text_opt(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Coffer::query().filter(Coffer::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Coffer", cognate_find_ids)) } }).pass.clone())))?) })).into_response())
 }

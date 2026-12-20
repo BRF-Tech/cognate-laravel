@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\KeyedController@archived` (app/Http/Controllers/KeyedController.php:76).
 ///
@@ -45,7 +46,7 @@ pub async fn badge(Params(badge_key): Params<String>) -> laravel::Result<Respons
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Badge", crate::php::model_ids(&badge_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "label": (badge.label.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(badge.label.clone()))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@banner` (app/Http/Controllers/KeyedController.php:46).
@@ -70,7 +71,7 @@ pub async fn crest(Params(crest_key): Params<String>) -> laravel::Result<Respons
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Crest", crate::php::model_ids(&crest_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "label": (crest.label.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crest.label.clone()))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@draft` (app/Http/Controllers/KeyedController.php:21).
@@ -91,7 +92,7 @@ pub async fn draft() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn note(Params(note): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "note": (note.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "note": (crate::php::json_finite(&(note.clone()))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@post` (app/Http/Controllers/KeyedController.php:16).
@@ -140,7 +141,7 @@ pub async fn ribbon(Params(ribbon_key): Params<String>) -> laravel::Result<Respo
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Ribbon", crate::php::model_ids(&ribbon_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "label": (ribbon.label.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(ribbon.label.clone()))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\KeyedController@seal` (app/Http/Controllers/KeyedController.php:51).

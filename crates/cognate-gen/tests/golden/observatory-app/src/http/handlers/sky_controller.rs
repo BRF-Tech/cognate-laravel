@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\SkyController@index` (app/Http/Controllers/SkyController.php:16).
 ///
@@ -53,7 +54,7 @@ pub async fn feed() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn hook(Params(source): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "received": (source.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "received": (crate::php::json_finite(&(source.clone()))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@mirror` (app/Http/Controllers/SkyController.php:88).
@@ -87,7 +88,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
         return Err(crate::errors::Exception::http(422, "A target is needed.".to_owned()));
     }
     let observation = laravel::model::create!(Observation { target: target.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "logged": (observation.target.clone()) })).with_status(201))
+    Ok(Json(serde_json::json!({ "logged": (crate::php::json_finite(&(observation.target.clone()))?) })).with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\SkyController@leave` (app/Http/Controllers/SkyController.php:46).
@@ -118,7 +119,7 @@ pub async fn remember(Params(observer): Params<String>, request: laravel::http::
     let cognate_outcome = crate::bridge::session_scope(async {
         // $request->session()->put() (app/Http/Controllers/SkyController.php:40)
         cognate_session.push(serde_json::json!({ "op": "put", "key": "observer", "value": (serde_json::json!(observer.clone())) }));
-        Ok(Json(serde_json::json!({ "observer": (observer.clone()) })).into_response())
+        Ok(Json(serde_json::json!({ "observer": (crate::php::json_finite(&(observer.clone()))?) })).into_response())
     })
     .await;
     cognate_session.finish(cognate_outcome).await

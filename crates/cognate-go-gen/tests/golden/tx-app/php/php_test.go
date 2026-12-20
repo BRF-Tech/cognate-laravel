@@ -2572,6 +2572,30 @@ func phpType(v any) string {
 	return "?"
 }
 
+// A JSON answer (response()->json()) with INF or NAN anywhere in it answers 501: PHP's
+// json_encode refuses them and Laravel's JsonResponse throws (php/tests/fixtures/
+// float-answers.json, the NAN, INF and -INF rows' json answers). Without them it is PHP's bytes,
+// with the status and Content-Type asked for.
+func TestJSONResponseRefusesNANAndINFLikePHP(t *testing.T) {
+	for _, data := range []any{
+		math.NaN(),
+		math.Inf(1),
+		Object{{Key: "v", Value: math.Inf(-1)}},
+		[]any{1, Object{{Key: "x", Value: []any{"a", math.NaN()}}}},
+		Object{{Key: "v", Value: float32(math.Inf(1))}},
+	} {
+		res := JSONResponse(data, http.StatusOK)
+		var e *Exception
+		if !failsClosed(res.Cause()) || !errors.As(res.Cause(), &e) || e.Message != floatJSONGap {
+			t.Errorf("JSONResponse(%#v): %v, want the 501 %q", data, res.Cause(), floatJSONGap)
+		}
+	}
+	res := JSONResponse(Object{{Key: "v", Value: 12.0}, {Key: "w", Value: []any{nil, 1.0e17}}}, http.StatusCreated)
+	if res.Cause() != nil || res.Status != http.StatusCreated || res.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("JSONResponse of finite floats: %v, %d, %q", res.Cause(), res.Status, res.Header.Get("Content-Type"))
+	}
+}
+
 // Eloquent's `array` cast on a write (castAttributeAsJson(): json_encode() with no flags, so
 // `\/` and `\uXXXX`; null stays null; Laravel's JsonEncodingException for what json_encode()
 // refuses: text that isn't UTF-8 and an array nested deeper than 512 stop the encoder, INF and
