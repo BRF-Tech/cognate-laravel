@@ -652,6 +652,19 @@ func TestFromDBMovesAModelsTimes(t *testing.T) {
 	if moved, ok := values[0].(time.Time); !ok || !moved.Equal(want) || values[1] != "text" {
 		t.Errorf("FromDB of plucked values = %v", values)
 	}
+	// A query's rows: the same times, or the 501 of one past the years this code follows, which
+	// PostgreSQL's timestamp holds.
+	if read, err := ReadDB(row{At: stored, Kids: []row{{At: stored}}}); err != nil || !read.At.Equal(want) || !read.Kids[0].At.Equal(want) {
+		t.Errorf("ReadDB = %+v, %v", read, err)
+	}
+	far := time.Date(12024, 3, 31, 3, 30, 0, 0, time.UTC)
+	_, inModel := ReadDB(row{At: stored, Kids: []row{{At: far}}})
+	_, inList := ReadDB([]any{"text", far})
+	for name, err := range map[string]error{"a relation's column": inModel, "a plucked value": inList} {
+		if e, ok := errors.AsType[*Exception](err); !ok || !e.InstanceOf(NotTranslatedClass) {
+			t.Errorf("%s in the year 12024: %v; want the 501 of a guard", name, err)
+		}
+	}
 }
 
 // PHP's session cookie and XSRF-TOKEN, as StartSession::addCookieToResponse() and

@@ -235,40 +235,69 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 	}
 
 	row, err := db.Table(table).InsertReturning[T](ctx, values)
+	if err != nil {
+		return row, err
+	}
 
-	return FromDB(row), err
+	return ReadDB(row)
 }
 
 // FromDB moves the times a query read into the app's zone (FromDBTime): a model's date and
 // time fields, its loaded relations' (fields tagged `model`), a list of either, and the times
 // among plucked values. A time already moved stays as it is, so a model met twice (load() on a
-// model that was read) is right.
+// model that was read) is right. It is for what this code has just written; a query's rows go
+// through ReadDB.
 func FromDB[T any](v T) T {
-	fromDB(reflect.ValueOf(&v).Elem())
+	_ = fromDB(reflect.ValueOf(&v).Elem())
 
 	return v
 }
 
-func fromDB(v reflect.Value) {
+// ReadDB is FromDB of what a query read: the first time in it outside the years this code
+// follows is the 501 (carbonOutOfRange), never a time left in UTC.
+func ReadDB[T any](v T) (T, error) {
+	err := fromDB(reflect.ValueOf(&v).Elem())
+
+	return v, err
+}
+
+// fromDB moves every time in v and answers the first error; a time it can't move stays.
+func fromDB(v reflect.Value) error {
+	var first error
+	keep := func(err error) {
+		if first == nil {
+			first = err
+		}
+	}
+	move := func(t time.Time) {
+		moved, err := readDBTime(t)
+		if err != nil {
+			keep(err)
+
+			return
+		}
+		v.Set(reflect.ValueOf(moved))
+	}
 	switch v.Kind() {
 	case reflect.Pointer:
 		if !v.IsNil() {
-			fromDB(v.Elem())
+			keep(fromDB(v.Elem()))
 		}
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
-			fromDB(v.Index(i))
+			keep(fromDB(v.Index(i)))
 		}
 	case reflect.Interface:
 		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
-			v.Set(reflect.ValueOf(FromDBTime(t)))
+			move(t)
 		}
 	case reflect.Struct:
 		if t, ok := v.Interface().(time.Time); ok {
 			if v.CanSet() {
-				v.Set(reflect.ValueOf(FromDBTime(t)))
+				move(t)
 			}
-			return
+
+			return first
 		}
 		ty := v.Type()
 		for i := range ty.NumField() {
@@ -277,24 +306,32 @@ func fromDB(v reflect.Value) {
 				continue
 			}
 			if _, column := f.Tag.Lookup("db"); column || f.Tag.Get("model") != "" {
-				fromDB(v.Field(i))
+				keep(fromDB(v.Field(i)))
 			}
 		}
 	}
+
+	return first
 }
 
-// Get is a query's get(): its rows, their times in the app's zone (FromDB).
+// Get is a query's get(): its rows, their times in the app's zone (ReadDB).
 func Get[T any](ctx context.Context, q *model.Builder[T]) ([]T, error) {
 	rows, err := q.Get(ctx)
+	if err != nil {
+		return rows, err
+	}
 
-	return FromDB(rows), err
+	return ReadDB(rows)
 }
 
-// Pluck is a query's pluck($column): the column's values, a time in the app's zone (FromDB).
+// Pluck is a query's pluck($column): the column's values, a time in the app's zone (ReadDB).
 func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
 	values, err := q.Pluck[any](ctx, column)
+	if err != nil {
+		return values, err
+	}
 
-	return FromDB(values), err
+	return ReadDB(values)
 }
 
 // DecryptPluck is pluck($column) of an `encrypted` column: Eloquent casts each value it plucks,
@@ -404,7 +441,9 @@ func Find[T any](ctx context.Context, key any) (*T, error) {
 		}
 		return nil, err
 	}
-	m = FromDB(m)
+	if m, err = ReadDB(m); err != nil {
+		return nil, err
+	}
 
 	return &m, nil
 }
@@ -433,7 +472,9 @@ func First[T any](ctx context.Context, q *model.Builder[T]) (*T, error) {
 		}
 		return nil, err
 	}
-	m = FromDB(m)
+	if m, err = ReadDB(m); err != nil {
+		return nil, err
+	}
 
 	return &m, nil
 }
@@ -469,7 +510,7 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 		loaded.PHPLoaded(relations...)
 	}
 
-	return FromDB(m), nil
+	return ReadDB(m)
 }
 
 // MarkLoaded records relations a query's with() loaded on each of its models.
@@ -533,8 +574,9 @@ func markLoadedPath(v reflect.Value, steps []LoadStep) {
 // where each of find's columns equals its value (null as IS NULL, where()'s shortcut), else a
 // new row of find and values together (values win), whose insert runs in a savepoint when a
 // transaction is open (withSavepointIfNeeded, :2054); a unique violation reads the row another
-// request inserted, or is the error. The stored row is read back (php.Create's way), its
-// times in the app's zone. created says whether this call inserted it (wasRecentlyCreated).
+// request inserted (the read's own error is the error), or is the error itself. The stored row is
+// read back (php.Create's way), its times in the app's zone. created says whether this call
+// inserted it (wasRecentlyCreated).
 func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Values) (m T, created bool, err error) {
 	query := func() *model.Builder[T] {
 		q := model.Query[T]()
@@ -565,15 +607,20 @@ func FirstOrCreate[T any](ctx context.Context, table string, find, values db.Val
 		err = insert(ctx)
 	}
 	if db.IsUniqueViolation(err) {
-		if again, findErr := First(ctx, query()); findErr == nil && again != nil {
+		again, findErr := First(ctx, query())
+		if findErr != nil {
+			return m, false, findErr
+		}
+		if again != nil {
 			return *again, false, nil
 		}
 	}
 	if err != nil {
 		return m, false, err
 	}
+	m, err = ReadDB(m)
 
-	return FromDB(m), true, nil
+	return m, err == nil, err
 }
 
 // QueryFind is a query's find($key): the model, or nil.
@@ -585,7 +632,9 @@ func QueryFind[T any](ctx context.Context, q *model.Builder[T], key any) (*T, er
 		}
 		return nil, err
 	}
-	m = FromDB(m)
+	if m, err = ReadDB(m); err != nil {
+		return nil, err
+	}
 
 	return &m, nil
 }
@@ -685,7 +734,7 @@ func TextBindings(v any) ([]any, error) {
 		case string, int, int64, float64:
 			out = append(out, Str(x))
 		default:
-			return nil, &Exception{Classes: []string{NotTranslatedClass}, Message: "a whereIn() value of this kind isn't translated"}
+			return nil, NotTranslatedHere("a whereIn() value of this kind isn't translated")
 		}
 	}
 
@@ -785,7 +834,7 @@ func IntBindings(v any, bits int) ([]any, error) {
 			}
 			n = parsed
 		default:
-			return nil, &Exception{Classes: []string{NotTranslatedClass}, Message: "a whereIn() value of this kind isn't translated"}
+			return nil, NotTranslatedHere("a whereIn() value of this kind isn't translated")
 		}
 		switch bits {
 		case 32:
