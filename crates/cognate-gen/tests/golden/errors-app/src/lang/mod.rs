@@ -72,7 +72,11 @@ impl Locale {
     /// the error page reads the locale from there ([`locale`]).
     pub fn set(&mut self, locale: &str) -> laravel::Result<()> {
         if locale.contains(['/', '\\']) {
-            return Err(laravel::abort(500));
+            return Err(crate::errors::Exception::app(
+                &["InvalidArgumentException", "LogicException", "Exception", "Throwable"],
+                "Invalid characters present in locale.",
+                Vec::new(),
+            ));
         }
         self.0 = locale.to_owned();
         if laravel::context::Context::current().is_some() {
@@ -180,6 +184,29 @@ pub fn locale(request: &laravel::http::Request) -> Locale {
         .map(Locale)
         .or_else(|| request.extension::<Locale>().cloned())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod locale_tests {
+    use super::*;
+
+    /// `Translator::setLocale()` throws at `/` and `\`, which a `catch` of the app can take.
+    #[test]
+    fn a_locale_with_a_slash_is_phps_exception() {
+        for refused in ["../en", "en\\US"] {
+            let mut locale = Locale::new("en");
+            let error = locale.set(refused).unwrap_err();
+            let thrown = crate::errors::Exception::caught(&error, &[]);
+            assert_eq!(
+                thrown.classes,
+                ["InvalidArgumentException", "LogicException", "Exception", "Throwable"],
+                "{refused}"
+            );
+            assert_eq!(thrown.message, "Invalid characters present in locale.");
+            assert_eq!(error.status().as_u16(), 500);
+            assert_eq!(locale.as_str(), "en");
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
