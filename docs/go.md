@@ -453,7 +453,8 @@ A construct the generator doesn't translate raises `Cognate\NotTranslated`. Its 
 only itself, so no `catch (Exception)` or `catch (Throwable)` of the app's takes it, and it
 answers 501 wherever it ends a request, without the app's render callbacks
 (`templates/php/errors.go`, `NotTranslatedClass`). A gap therefore never turns into a 500 or
-into an app-handled error.
+into an app-handled error. So does a value the runtime can't treat as PHP does:
+[Run-time guards](#run-time-guards).
 
 Why not explicit errors (A-normal-form lifting): every throwing call nested in an expression
 would have to move into a statement of its own before the expression, with a check after it,
@@ -556,6 +557,36 @@ request: two ways to PHP's order.
 
 PHP-only guards (`Auth::guard('x')->check()/guest()/id()/user()`): `bridgeapp.PhpUserOn(r,
 guard)`, `Client.AuthUser` with the request's cookies and a replay's act-as on that guard.
+
+### Run-time guards
+
+The rule is the Rust target's ([generate.md](generate.md#run-time-guards)): where a value decides at
+run time that the generated code can't do what PHP does, the request stops with a 501 no `catch` of
+the app takes and no render callback sees. One constructor makes the error,
+`php.NotTranslatedHere(reason)` (a service panics with it: `phprt.Untranslated`, `phprt.stop`);
+`php.Render` answers it with `Not Implemented`, and Laravel Go's log names the reason. The Go
+guards:
+
+- an integer overflow in `+`, `-` or `*` of a service, `hash()` and `hash_hmac()` with another
+  algorithm than `sha256`; division by zero, `intdiv(PHP_INT_MIN, -1)`, `%` by zero and a negative
+  shift throw PHP's own errors;
+- `unique()` of arrays, booleans or `null`; a value of a kind not followed in `whereIn()` or bound
+  to an integer column; a comparison in a view of a value other than a number or text;
+- text written to a date column that only `strtotime()` reads, or that names a wall time the app's
+  zone skips; text written to a time column without a date cast in another form than
+  `Y-m-d H:i:s`;
+- a date outside the years 1..9999, one a query reads included (`php.ReadDB`);
+- the `encrypted` cast without an app key Laravel Go can use, or of a value it can't decrypt or
+  that isn't text; the `hashed` cast of a value over bcrypt's 72 bytes or with a cost Laravel Go
+  refuses;
+- a request's input in a shape that isn't read here, and a body Laravel Go's parser refuses; a path
+  with an encoded slash (`%2F`); a route check the router can't make on the request;
+- `getMessage()` of an error the generated code doesn't raise as PHP's, and a `catch` that can't
+  tell whether PHP would take one;
+- a view a computed name picks that didn't convert; an app function past its guard prefix.
+
+A handler or middleware that stops at its first gap answers `php.NotTranslated()` (below), the same
+error without a reason of its own: the report's unit names it.
 
 ### What the Laravel Go target doesn't render yet
 
