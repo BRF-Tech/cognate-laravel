@@ -16,11 +16,12 @@ import (
 // Laravel's JsonResponse flags (none: `/` and characters past ASCII escaped), and
 // Content-Type application/json. Laravel Go's web.JSON writes encoding/json/v2's text
 // (web/response.go:77-85), which differs in both. INF or NAN in data answers 501
-// (floatJSONGap): json_encode refuses it and JsonResponse throws, where JSONEncode writes 0.
+// (floatJSONGap), also when the error json_encode ends with is a later one: it refuses the
+// value and JsonResponse throws, where JSONEncode writes 0.
 func JSONResponse(data any, status int) *web.Response {
 	var check jsonCheck
 	check.walk(data, 0)
-	if check.msg == jsonErrInfNaN {
+	if check.infNaN {
 		return web.Fail(NotTranslatedHere(floatJSONGap))
 	}
 	res := web.Text(JSONEncode(data, 0))

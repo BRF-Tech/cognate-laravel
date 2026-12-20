@@ -226,9 +226,11 @@ const floatJSONGap = "PHP's json_encode throws on NAN/INF: the PHP answer is a 5
 // jsonCheck is json_last_error_msg() after json_encode($v) (ext/json json_encoder.c): text that
 // isn't UTF-8 (a value or a key) and an array nested deeper than jsonMaxDepth (checked once
 // its values are written) stop the encoder; INF or NAN is written as 0 and the encoder goes on,
-// so a later error replaces it. msg is "" when PHP encodes the value.
+// so a later error replaces it. msg is "" when PHP encodes the value; infNaN is whether the
+// encoder met INF or NAN, whatever error msg ends with.
 type jsonCheck struct {
-	msg string
+	msg    string
+	infNaN bool
 }
 
 // walk is the encoder's pass over v at depth (its parent array's): false when it stops.
@@ -249,7 +251,7 @@ func (c *jsonCheck) walk(v any, depth int) bool {
 		return c.text(v)
 	case float64:
 		if math.IsInf(v, 0) || math.IsNaN(v) {
-			c.msg = jsonErrInfNaN
+			c.msg, c.infNaN = jsonErrInfNaN, true
 		}
 		return true
 	case float32:

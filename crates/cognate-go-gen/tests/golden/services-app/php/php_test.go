@@ -2583,6 +2583,11 @@ func TestJSONResponseRefusesNANAndINFLikePHP(t *testing.T) {
 		Object{{Key: "v", Value: math.Inf(-1)}},
 		[]any{1, Object{{Key: "x", Value: []any{"a", math.NaN()}}}},
 		Object{{Key: "v", Value: float32(math.Inf(1))}},
+		// json_encode goes on after INF and NAN, so json_last_error_msg() names the later error.
+		[]any{math.Inf(1), "\xff"},
+		Object{{Key: "v", Value: math.NaN()}, {Key: "\xff", Value: 1}},
+		[]any{math.NaN(), jsonWrap(1, 600)},
+		jsonWrap(math.Inf(1), 600),
 	} {
 		res := JSONResponse(data, http.StatusOK)
 		var e *Exception
