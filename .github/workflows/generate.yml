@@ -55,16 +55,20 @@ jobs:
           for v in 0.1.5 0.2.0; do
             COGNATE_STAMP_GUARD_LARAVEL_RUST=$v cargo test -p cognate-gen --test stamp_guard -- --ignored
           done
-      # Warnings in generated code are errors: the user's own CI may deny them. Both golden
-      # crates share one target directory, so laravel-rust compiles once per driver feature.
+      # Every golden crate. Warnings in generated code are errors: the user's own CI may deny
+      # them. The crates share one target directory, so laravel-rust compiles once per driver
+      # feature.
+      # `--locked`, here and below: a committed Cargo.lock that misses an entry is an error, not a
+      # silent update to the newest versions of the day.
       - name: cargo check the generated crates
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
         run: |
-          for crate in diff-app translate-app services-app tenant-app flow-app errors-app bridge-app tx-app run-app events-app coll-app worker-app fleet-app sync-app desk-app catalog-app campus-app marina-app garden-app cache-app; do
+          for app in crates/cognate-gen/tests/golden/*/; do
+            crate=$(basename "$app")
             echo "::group::$crate"
-            cargo check --all-targets --manifest-path "crates/cognate-gen/tests/golden/$crate/Cargo.toml"
+            cargo check --locked --all-targets --manifest-path "crates/cognate-gen/tests/golden/$crate/Cargo.toml"
             echo "::endgroup::"
           done
       # The generated runtime's own tests: the request clock (frozen per request, never leaking
@@ -73,7 +77,7 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --lib --manifest-path crates/cognate-gen/tests/golden/flow-app/Cargo.toml
+        run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/flow-app/Cargo.toml
       # PHP's rules for a dispatched job, on laravel-rust (src/queueing.rs, SQLite in memory): a
       # `sync` job rolls back with the caller's transaction, an after-commit job never runs when
       # it rolls back, a job PHP pushes before the commit fails closed inside one.
@@ -81,7 +85,7 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --lib --manifest-path crates/cognate-gen/tests/golden/tx-app/Cargo.toml
+        run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/tx-app/Cargo.toml
       # PHP's console output (Symfony's formatter, table and progress bar), the File facade's rules,
       # hash_hmac, and the HTTP client in and out of a replay (src/console_php.rs,
       # src/php_hash.rs, src/http_client.rs).
@@ -89,4 +93,4 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
-        run: cargo test --lib --manifest-path crates/cognate-gen/tests/golden/worker-app/Cargo.toml
+        run: cargo test --locked --lib --manifest-path crates/cognate-gen/tests/golden/worker-app/Cargo.toml
