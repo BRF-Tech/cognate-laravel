@@ -299,6 +299,17 @@ differential test sees (status, `content-type`, `location`, `content-disposition
 
 ### Sessions, auth and the bridge
 
+A native session keeps its ID while the store has a live entry. For a missing or expired
+entry, Laravel Go issues a new ID even when the cookie contained a well-formed one. PHP can
+keep that ID. The compatibility tests check this difference and verify that stale user data
+does not survive. The generator reports unsupported reads of the session ID and the affected
+handler returns 501. PHP still owns sessions handled through the bridge.
+
+The session guard needs an unambiguous, non-null integer or text key (including UUIDs).
+If the model cannot provide it or a field conflicts with a required authentication method,
+the report identifies the affected routes. Their guards return 501. Public routes that do
+not use the guard keep working.
+
 | IR | Laravel Go v0.2.0 | Where PHP differs, and what the generated code does | vs Rust |
 |---|---|---|---|
 | session | `StartSession` (`middleware/session.go:19-71`); `SESSION_DRIVER` defaults to `cookie` (`config/config.go:298`), PHP 13 to `database`; payload `{"token","data","flash_new","flash_old","previous_url"}` (`session/session.go:57-66`) | the two apps keep separate sessions under different cookie names, as with Cognate (see the kit below) | same decision |

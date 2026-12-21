@@ -13,8 +13,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/cookie"
 	"go.laravel.com/crypt"
 	"go.laravel.com/hash"
@@ -27,14 +27,66 @@ func freshKeys() Keys {
 	}
 }
 
-// The framework's own version constant still says 0.1.0 in v0.2.0
-// (internal/version/version.go:6, laravel.go:79), so the producer reads the module version.
+// Check the build information and the framework's release marker independently.
 func TestLaravelGoVersion(t *testing.T) {
 	if got := LaravelGoVersion(); got != LaravelGo {
 		t.Errorf("LaravelGoVersion() = %q, want %q", got, LaravelGo)
 	}
-	if laravel.Version != "0.1.0" {
-		t.Errorf("laravel.Version = %q; it said 0.1.0 in v0.2.0: update the kit's note", laravel.Version)
+	data, err := os.ReadFile("../go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(data)) {
+		if strings.TrimSpace(line) == "go.laravel.com v"+LaravelGo {
+			return
+		}
+	}
+	t.Fatalf("the bridge module does not pin go.laravel.com v%s", LaravelGo)
+}
+
+func TestExpiredSessionGetsANewID(t *testing.T) {
+	app, base := newTestApp(t, appConfig(freshKeys(), "aes-256-cbc"))
+	rec := Get(app, WriteSessionPath, "")
+	var signedIn SessionView
+	if DecodeResponse(rec, &signedIn) != nil || signedIn.ID == "" || signedIn.UserID == "" {
+		t.Fatal("expected a signed-in session")
+	}
+	setCookie, ok := SetCookieHeader(rec.Header(), SessionCookie)
+	if !ok {
+		t.Fatal("missing session cookie")
+	}
+	name, value := CookiePair(setCookie)
+	header := name + "=" + value
+	var current SessionView
+	if DecodeResponse(Get(app, SessionPath, header), &current) != nil ||
+		current.ID != signedIn.ID || current.UserID != signedIn.UserID {
+		t.Fatal("a valid session must keep its ID and its user")
+	}
+
+	old := time.Unix(1, 0)
+	if err := os.Chtimes(filepath.Join(SessionsDir(base), current.ID), old, old); err != nil {
+		t.Fatal("could not age the test session")
+	}
+	var guest SessionView
+	replaced := Get(app, SessionPath, header)
+	if DecodeResponse(replaced, &guest) != nil ||
+		guest.ID == "" || guest.ID == current.ID || guest.UserID != "" || guest.PHPUser ||
+		len(guest.Data) != 0 || guest.Token == "" || guest.Token == current.Token {
+		t.Fatal("an expired session must be replaced by a fresh guest session")
+	}
+	if _, err := os.Stat(filepath.Join(SessionsDir(base), guest.ID)); err != nil {
+		t.Fatal("the new guest session was not stored under its new ID")
+	}
+	next, ok := SetCookieHeader(replaced.Header(), SessionCookie)
+	if !ok {
+		t.Fatal("the guest session must have its own cookie")
+	}
+	name, value = CookiePair(next)
+	var resumed SessionView
+	if DecodeResponse(Get(app, SessionPath, name+"="+value), &resumed) != nil ||
+		resumed.ID != guest.ID || resumed.UserID != "" || resumed.PHPUser ||
+		resumed.Token != guest.Token || len(resumed.Data) != 0 {
+		t.Fatal("the new cookie must resume the same guest session")
 	}
 }
 

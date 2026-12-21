@@ -457,7 +457,7 @@ pub(super) fn gap_of(u: &Unsupported, location: Option<String>) -> Gap {
         construct: if u.services {
             crate::notes::SERVICES_GAP.to_owned()
         } else {
-            format!("laravel-go-0.2: {}", u.construct)
+            format!("{}: {}", super::laravel_go_0_2::TARGET_ID, u.construct)
         },
         location,
         evidence: if u.services {
@@ -557,7 +557,9 @@ fn zero_for(ty: &Ty, go: &str) -> String {
 /// The Go field of a model's field (the key is always `ID`, Laravel Go's rule).
 pub(super) fn model_field(model: &Model, rust_field: &str) -> String {
     match model.fields.iter().find(|f| f.name == rust_field) {
-        Some(f) if f.name == "id" || f.key => "ID".to_owned(),
+        Some(f) if f.key || (f.name == "id" && !model.fields.iter().any(|col| col.key)) => {
+            "ID".to_owned()
+        }
         _ => {
             let p = pascal(rust_field);
             if p == "ID" { "Id".to_owned() } else { p }

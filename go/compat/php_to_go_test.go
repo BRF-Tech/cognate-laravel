@@ -1,7 +1,7 @@
 package compat
 
 // Laravel PHP produces, Laravel Go consumes: Cognate's compat/fixtures/php (Laravel PHP 13 on
-// PHP 8.4, written by Cognate's harness) opened with Laravel Go v0.2.0's own API. Every result is
+// PHP 8.4, written by Cognate's harness) opened with Laravel Go's own API. Every result is
 // pinned, compatible or not.
 
 import (
@@ -250,10 +250,12 @@ type goPayload struct {
 // Sessions, per PHP variant (serialization php, json, and json with SESSION_ENCRYPT):
 //
 //   - compatible: the session cookie decrypts to the session ID;
+//   - Laravel Go replaces an ID missing from its store. PHP preserves a valid
+//     session ID when the corresponding file is missing.
 //   - known incompatibility, destructive: StartSession with the file store, over a copy of the
 //     PHP session file, gives the handler an empty session under the same ID with a fresh CSRF
 //     token, and saves Laravel Go's payload over PHP's at the end of the request
-//     (session/session.go:74-91, middleware/session.go:162-222);
+//     (session/session.go:74-91, middleware/session.go:194-256);
 //   - known incompatibility: the PHP user (login_web_<sha1>) isn't seen, and auth.Session finds
 //     no user.
 func TestPHPSessionsInGo(t *testing.T) {
@@ -287,6 +289,34 @@ func TestPHPSessionsInGo(t *testing.T) {
 				app, _ := newTestApp(t, appConfig(keys, "aes-256-cbc"))
 				if got := cookiesSeen(t, app, cookieHeader)[SessionCookie]; got != s.ID {
 					t.Errorf("the session cookie decrypted to %q, want %q", got, s.ID)
+				}
+			})
+
+			t.Run("missing session", func(t *testing.T) {
+				// Same cookie and keys, but this store has no file for the PHP session.
+				c := appConfig(keys, "aes-256-cbc")
+				c.EncryptSessions = s.Encrypted
+				app, _ := newTestApp(t, c)
+				rec := Get(app, SessionPath, cookieHeader)
+				var view SessionView
+				if DecodeResponse(rec, &view) != nil || view.ID == "" || view.ID == s.ID {
+					t.Fatal("the server must replace a session ID absent from its store")
+				}
+				if view.UserID != "" || view.PHPUser || len(view.Data) != 0 || view.Token == "" || view.Token == phpToken {
+					t.Fatal("a new session must start as a guest with a fresh CSRF token")
+				}
+				setCookie, ok := SetCookieHeader(rec.Header(), SessionCookie)
+				if !ok {
+					t.Fatal("the response must set the new session cookie")
+				}
+				name, sent := CookiePair(setCookie)
+				if id, ok := cookie.Decrypt(enc, name, cookie.Unescape(sent)); !ok || id != view.ID {
+					t.Fatal("the session cookie must name the new session")
+				}
+				var next SessionView
+				if DecodeResponse(Get(app, SessionPath, name+"="+sent), &next) != nil ||
+					next.ID != view.ID || next.Token != view.Token || next.UserID != "" || next.PHPUser {
+					t.Error("the stored guest session must survive the next request")
 				}
 			})
 

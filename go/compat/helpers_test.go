@@ -10,6 +10,35 @@ import (
 	"go.laravel.com/crypt"
 )
 
+func TestKitUserAuthentication(t *testing.T) {
+	users := kitUsers{}
+	ctx := t.Context()
+	user, err := users.FindForLogin(ctx, userEmail)
+	if err != nil || user == nil {
+		t.Fatal("the kit user must be available for login")
+	}
+	found, err := users.Find(ctx, user.AuthIdentifier())
+	if err != nil || found == nil || found.ID != UserID {
+		t.Fatal("the kit cannot look up its own authentication identifier")
+	}
+	if user.AuthPassword() == "" || user.AuthPassword() != user.Password || user.AuthRememberToken() != "" {
+		t.Error("the session guard must see the stored hash and an absent remember token")
+	}
+	marker := t.Name()
+	user.RememberToken = &marker
+	if user.AuthRememberToken() != marker {
+		t.Error("the session guard lost the remember token")
+	}
+	for _, email := range []string{userEmail, ""} {
+		if account, err := users.FindByEmail(ctx, email); err != nil || account != nil {
+			t.Error("the kit must not offer password resets")
+		}
+	}
+	if users.UpdatePassword(ctx, user, marker) != errReadOnly || users.UpdateRememberToken(ctx, user, marker) != errReadOnly {
+		t.Error("the kit's user provider must remain read-only")
+	}
+}
+
 // phpFixtures returns the directory of the fixtures Laravel PHP wrote (Cognate's
 // compat/fixtures/php) and Cognate's test-only keys, from this repository (or the checkout
 // COGNATE_FIXTURES_DIR names). Without either the test is skipped; the kit's runner fails on any skip.

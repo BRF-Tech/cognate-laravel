@@ -55,8 +55,13 @@ func TestSessionIDsNoLiveSessionHas(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if kept := view.ID == c.ID; kept != c.Kept {
-				t.Errorf("the session's ID is %q for the cookie's %q: kept %v, PHP %v", view.ID, c.ID, kept, c.Kept)
+			// PHP can retain a well-formed ID when there is no live session.
+			// Laravel Go rotates it. Both must start with empty user data.
+			if c.Kept != (c.Name != "malformed") {
+				t.Fatal("unexpected PHP session rotation in the reference fixture")
+			}
+			if view.ID == c.ID {
+				t.Fatal("the native store reused a session ID with no live entry")
 			}
 			if view.Data["theme"] != c.Theme {
 				t.Errorf("the session's theme is %v, PHP's %v", view.Data["theme"], c.Theme)

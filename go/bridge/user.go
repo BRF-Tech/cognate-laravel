@@ -33,6 +33,21 @@ type PhpUser struct {
 	Via string
 }
 
+// AuthIdentifier preserves the text of PHP's key, including leading zeroes.
+func (u PhpUser) AuthIdentifier() string {
+	return u.ID
+}
+
+// AuthPassword is empty because PHP checks the user's password.
+func (PhpUser) AuthPassword() string {
+	return ""
+}
+
+// AuthRememberToken is empty because PHP owns the remember cookie.
+func (PhpUser) AuthRememberToken() string {
+	return ""
+}
+
 type phpUserJSON struct {
 	Type       string                     `json:"type"`
 	ID         json.RawMessage            `json:"id"`

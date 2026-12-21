@@ -6,7 +6,11 @@ cd "$1"
 name=${PWD##*/}
 log="$RUNNER_TEMP/$name.jsonl"
 race=(-race)
-required=(app:TestTheAppStarts)
+required=(
+  app:TestTheAppStarts
+  app/php:TestNativeCSRFThroughTheKernel
+  app/php:TestParserLimitsSurviveRendering
+)
 packages=(app/php)
 if [[ -d services || -d phprt ]]; then packages+=(app/phprt); fi
 case "$name" in
@@ -18,6 +22,7 @@ case "$name" in
     packages=()
     required=(
       apptests:TestAnUnknownAPIPathAnswersAsPHP
+      apptests:TestOnlyPHPDecidesWhichDisksHaveRoutes
       apptests:TestValuesOnSQLite
       apptests:TestValuesInAndNotInAListAnswerAsPHP
       apptests:TestABodyThatStallsIsWaitedFor

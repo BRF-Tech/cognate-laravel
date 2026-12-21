@@ -225,11 +225,19 @@ fn passed(classes: &[String]) -> String {
 pub(super) fn module(
     header: &str,
     m: &InputModule,
+    invalid_guard: Option<&str>,
 ) -> (String, BTreeSet<String>, Vec<(String, String)>) {
     let mut ok = BTreeSet::new();
     let mut failed = Vec::new();
     let mut parts = Vec::new();
     for i in &m.inputs {
+        if let Some(why) = invalid_guard
+            && (matches!(&i.auth, Authorization::Authenticated { .. })
+                || matches!(&i.auth, Authorization::Decided { answer, .. } if answer == "authenticated"))
+        {
+            failed.push((i.name.clone(), why.to_owned()));
+            continue;
+        }
         match input(i) {
             Ok(code) => {
                 ok.insert(i.name.clone());

@@ -38,6 +38,20 @@ func (c apiNotFoundCase) send(app *laravel.App, path string) *httptest.ResponseR
 	return res
 }
 
+// The app has no PHP storage routes. Neither default disk should add a
+// download or an upload endpoint when Laravel Go configures the app.
+func TestOnlyPHPDecidesWhichDisksHaveRoutes(t *testing.T) {
+	app := routesApp(t)
+	for _, path := range []string{"/storage/example.txt", "/storage/private/local/example.txt"} {
+		for _, method := range []string{"GET", "HEAD", "PUT", "OPTIONS"} {
+			c := apiNotFoundCase{Method: method}
+			if res := c.send(app, path); res.Code != 404 {
+				t.Errorf("%s %s returned %d, want 404", method, path, res.Code)
+			}
+		}
+	}
+}
+
 func TestAnUnknownAPIPathAnswersAsPHP(t *testing.T) {
 	text, err := os.ReadFile("../../../cognate-gen/tests/fixtures/api-not-found.json")
 	if err != nil {

@@ -5,8 +5,8 @@
     "version": "0.0.1"
   },
   "target": {
-    "id": "laravel-go-0.2",
-    "laravel_rust": "go.laravel.com v0.2.0"
+    "id": "laravel-go-0.4",
+    "laravel_rust": "go.laravel.com v0.4.0"
   },
   "inputs": {
     "app": "app",
@@ -99,8 +99,8 @@
       "not translated yet: form request parameter": 1,
       "not translated yet: get() of a hidden model column": 2,
       "not translated yet: get() of the columns of a float column PHP fetches by PHP version": 1,
-      "not translated yet: laravel-go-0.2: a view the target didn't convert": 3,
-      "not translated yet: laravel-go-0.2: an app-level statement (body_app)": 4,
+      "not translated yet: laravel-go-0.4: a view the target didn't convert": 3,
+      "not translated yet: laravel-go-0.4: an app-level statement (body_app)": 4,
       "not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version": 1,
       "not translated yet: pluck() of a float column PHP fetches by PHP version": 1,
       "not translated yet: pluck() of a hidden model column": 1,
@@ -1473,7 +1473,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: config sections",
+          "construct": "laravel-go-0.4: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -1486,7 +1486,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: config sections",
+          "construct": "laravel-go-0.4: config sections",
           "evidence": "config sections aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -1620,7 +1620,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view the target didn't convert",
+          "construct": "laravel-go-0.4: a view the target didn't convert",
           "location": "app/Http/Controllers/BevorController.php:15",
           "evidence": "bevors.labels"
         }
@@ -2095,7 +2095,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view the target didn't convert",
+          "construct": "laravel-go-0.4: a view the target didn't convert",
           "location": "app/Http/Controllers/FathomletController.php:166",
           "evidence": "fathomlets.model"
         }
@@ -2136,7 +2136,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view the target didn't convert",
+          "construct": "laravel-go-0.4: a view the target didn't convert",
           "location": "app/Http/Controllers/FathomletController.php:140",
           "evidence": "fathomlets.cast"
         }
@@ -4010,7 +4010,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/NoteController.php:46",
           "evidence": "AppS::Dispatch"
         }
@@ -4102,7 +4102,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/CouterController.php:67",
           "evidence": "AppS::DraftNew"
         }
@@ -4430,7 +4430,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/NoteController.php:27",
           "evidence": "AppS::Dispatch"
         }
@@ -4644,7 +4644,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/ScabbardController.php:35",
           "evidence": "AppS::Fill"
         }
@@ -5113,7 +5113,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view the target didn't convert",
+          "construct": "laravel-go-0.4: a view the target didn't convert",
           "location": "app/Http/Controllers/BevorController.php:15",
           "evidence": "bevors.labels"
         }
@@ -5676,7 +5676,7 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/CouterController.php:67",
           "evidence": "AppS::DraftNew"
         }
@@ -6143,7 +6143,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view the target didn't convert",
+          "construct": "laravel-go-0.4: a view the target didn't convert",
           "location": "app/Http/Controllers/FathomletController.php:166",
           "evidence": "fathomlets.model"
         }
@@ -6190,7 +6190,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: a view the target didn't convert",
+          "construct": "laravel-go-0.4: a view the target didn't convert",
           "location": "app/Http/Controllers/FathomletController.php:140",
           "evidence": "fathomlets.cast"
         }
@@ -8048,7 +8048,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/NoteController.php:27",
           "evidence": "AppS::Dispatch"
         }
@@ -8069,7 +8069,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/NoteController.php:46",
           "evidence": "AppS::Dispatch"
         }
@@ -8985,7 +8985,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: an app-level statement (body_app)",
+          "construct": "laravel-go-0.4: an app-level statement (body_app)",
           "location": "app/Http/Controllers/ScabbardController.php:35",
           "evidence": "AppS::Fill"
         }
@@ -10493,7 +10493,7 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go-0.2: queued jobs",
+          "construct": "laravel-go-0.4: queued jobs",
           "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
         }
       ],
@@ -10705,7 +10705,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: an app-level statement (body_app)",
+      "construct": "laravel-go-0.4: an app-level statement (body_app)",
       "count": 8,
       "first": "app/Http/Controllers/NoteController.php:46"
     },
@@ -10717,7 +10717,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: a view the target didn't convert",
+      "construct": "laravel-go-0.4: a view the target didn't convert",
       "count": 6,
       "first": "app/Http/Controllers/BevorController.php:15"
     },
@@ -10891,7 +10891,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: config sections",
+      "construct": "laravel-go-0.4: config sections",
       "count": 2,
       "first": null
     },
@@ -11107,7 +11107,7 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go-0.2: queued jobs",
+      "construct": "laravel-go-0.4: queued jobs",
       "count": 1,
       "first": null
     },

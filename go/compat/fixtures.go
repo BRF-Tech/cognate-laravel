@@ -1,5 +1,5 @@
 // Package compat is the Go side of the Go target's compatibility kit: can a Laravel PHP app and a
-// Laravel Go app (go.laravel.com v0.2.0) run side by side on the same APP_KEY, the same cookies
+// Laravel Go app run side by side on the same APP_KEY, the same cookies
 // and the same stores? Each framework produces values with its own code and the other one
 // consumes them; every result is pinned by a test, compatible or not.
 //
@@ -29,6 +29,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/session"
 )
 
@@ -36,9 +37,8 @@ import (
 // than this repository: its compat/keys.json and compat/fixtures/php are the kit's PHP side.
 const CognateDirVar = "COGNATE_FIXTURES_DIR"
 
-// LaravelGo is the Laravel Go release the kit targets. The framework's own version constant
-// can't tell releases apart (see [LaravelGoVersion]).
-const LaravelGo = "0.2.0"
+// LaravelGo is the release reported by the linked framework.
+const LaravelGo = laravel.Version
 
 // Ciphers are the APP_CIPHER values Laravel PHP and Laravel Go both support.
 var Ciphers = []string{"aes-256-cbc", "aes-128-cbc", "aes-256-gcm", "aes-128-gcm"}
@@ -84,7 +84,7 @@ const (
 )
 
 // GoUserKey is the session key where Laravel Go's session guard keeps the logged-in user's ID,
-// as a string (session/session.go:56, auth/guard.go:407-411, auth/users.go:149-151).
+// as a string (session/session.go:56, auth/guard.go:654-658, auth/users.go:146-151).
 const GoUserKey = session.UserIDKey
 
 // PHPUserKey is the session key where Laravel PHP's SessionGuard for the web guard keeps the
@@ -307,9 +307,9 @@ func WriteJSON(path string, v any) error {
 }
 
 // LaravelGoVersion returns the go.laravel.com version this binary was built with, from its
-// build information, without the "v". The framework's own laravel.Version still says 0.1.0 in
-// v0.2.0 (internal/version/version.go:6), so it can't be used. When the build information has
-// no module list, the pinned [LaravelGo] is returned.
+// build information, without the "v". Prefer the module actually linked into
+// the binary, including a versioned replacement. Use the framework's release marker when the
+// build information has no module list.
 func LaravelGoVersion() string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {

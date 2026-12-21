@@ -1,7 +1,7 @@
 name: go
 
 # The Laravel Go target's golden apps (crates/cognate-go-gen/tests/golden/*), each built and tested
-# as the generator writes it, against go.laravel.com v0.2.0. Run every package's tests under the
+# as the generator writes it, against go.laravel.com v0.4.0. Run every package's tests under the
 # race detector. The CI workflow also checks the golden files byte for byte. See docs/go.md.
 
 on:
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   golden-apps:
-    name: golden Go apps build and pass their tests (go.laravel.com v0.2.0)
+    name: golden Go apps build and pass their tests (go.laravel.com v0.4.0)
     runs-on: ubuntu-latest
     steps:
       # A golden app with the bridge requires github.com/brf-tech/cognate-laravel/go, and its

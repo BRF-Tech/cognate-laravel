@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use cognate_gen::ir::{App, Driver, FieldType, Model, Relation, RelationKind};
+use cognate_gen::ir::{App, Driver, Field, FieldType, Model, Relation, RelationKind};
 use cognate_gen::schema::{Column, Table};
 
 use crate::golang::{self, quote};
@@ -46,6 +46,66 @@ fn field_type(t: &FieldType, nullable: bool) -> (String, bool) {
     }
 }
 
+/// The session guard passes the identifier back to Find as text. Keep the
+/// bootstrap's guard selection and the model's method set in agreement.
+pub(super) fn auth_key(m: &Model) -> Result<&Field, &'static str> {
+    if !m.authenticatable {
+        return Err("the model has no session guard");
+    }
+    let mut keys = m.fields.iter().filter(|f| f.key || f.name == "id");
+    let key = keys.next().ok_or("the user model has no key field")?;
+    if keys.next().is_some() {
+        return Err("both an id column and an explicit user key require a guard decision");
+    }
+    if key.nullable
+        || !matches!(
+            key.ty,
+            FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::Text | FieldType::Uuid
+        )
+    {
+        return Err("the user key must be a non-null integer or text identifier");
+    }
+    let methods = ["AuthIdentifier", "AuthPassword", "AuthRememberToken"];
+    let conflicts = |name: String| methods.contains(&name.as_str());
+    if m.fields.iter().any(|f| conflicts(model_field(m, &f.name)))
+        || m.relations
+            .iter()
+            .any(|r| loadable(r) && conflicts(golang::pascal(&r.field)))
+    {
+        return Err("a user field conflicts with an authentication method");
+    }
+    Ok(key)
+}
+
+fn auth_methods(m: &Model, imports: &mut BTreeSet<String>) -> String {
+    let Ok(key) = auth_key(m) else {
+        return String::new();
+    };
+    let field = model_field(m, &key.name);
+    let identifier = match key.ty {
+        FieldType::I16 | FieldType::I32 | FieldType::I64 => {
+            imports.insert("strconv".to_owned());
+            format!("strconv.FormatInt(m.{field}, 10)")
+        }
+        _ => format!("m.{field}"),
+    };
+    let token = if m
+        .fields
+        .iter()
+        .any(|f| f.name == "remember_token" && f.nullable)
+    {
+        "\tif m.RememberToken == nil {\n\t\treturn \"\"\n\t}\n\treturn *m.RememberToken"
+    } else {
+        "\treturn m.RememberToken"
+    };
+    format!(
+        "// AuthIdentifier is the key the session guard passes to Find.\nfunc (m {name}) AuthIdentifier() string {{\n\treturn {identifier}\n}}\n\n\
+         // AuthPassword returns the stored password hash.\nfunc (m {name}) AuthPassword() string {{\n\treturn m.Password\n}}\n\n\
+         // AuthRememberToken returns the stored token or an empty string.\nfunc (m {name}) AuthRememberToken() string {{\n{token}\n}}\n\n",
+        name = m.name
+    )
+}
+
 /// One model's file.
 pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
     let mut imports = BTreeSet::new();
@@ -57,7 +117,7 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
             imports.insert("time".to_owned());
         }
         let column = f.column.clone().unwrap_or_else(|| f.name.clone());
-        let options = if f.has_default && !(f.name == "id" || f.key) {
+        let options = if f.has_default && model_field(m, &f.name) != "ID" {
             ",default"
         } else {
             ""
@@ -108,6 +168,7 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
     }
     rows.push(vec!["cognate_goLoaded".to_owned(), "[]string".to_owned()]);
     imports.insert("slices".to_owned());
+    let auth = auth_methods(m, &mut imports);
 
     let mut s = format!("{header}\npackage models\n\n");
     s.push_str(&golang::imports(&imports));
@@ -135,6 +196,7 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         m.name,
         quote(&m.table)
     );
+    s.push_str(&auth);
     let _ = writeln!(
         s,
         "// PHPLoaded records relations as loaded, in the order PHP loads them.\nfunc (m *{}) PHPLoaded(relations ...string) {{\n\tfor _, name := range relations {{\n\t\tif !slices.Contains(m.cognate_goLoaded, name) {{\n\t\t\tm.cognate_goLoaded = append(m.cognate_goLoaded, name)\n\t\t}}\n\t}}\n}}\n",

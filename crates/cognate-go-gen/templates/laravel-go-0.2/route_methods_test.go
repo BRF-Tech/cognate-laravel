@@ -23,7 +23,7 @@ var routeMethodsNotHere = []string{}
 // routeMethods501 is the requests of php/tests/fixtures/route-methods.json this target answers
 // 501 by design, PHP's answer in the table all the same: method, path, the request's
 // Content-Type and body (as the table has it), each with why. Each is a request of the table.
-// Each is a body Laravel Go v0.2.0's input parser refuses: its router parses every request's body
+// Each is a body Laravel Go's input parser refuses: its router parses every request's body
 // before the route's handler (routing/table.go:244-246), so the route check reads it first and
 // answers 501 for any error (php/input.go parseCheck), on a route that reads no input (kites) as
 // on one that does (skiffs). PHP answers each with 200.
@@ -34,7 +34,7 @@ var routeMethods501 = append([][4]string{
 	{"POST", "/route-methods/kites", "application/json", `{"name":`},
 }, parserRefused()...)
 
-// parserRefused is the table's other requests Laravel Go v0.2.0's input parser refuses
+// parserRefused is the table's other requests Laravel Go's input parser refuses
 // (RouteMethodsTest::parserRequests()), on kites and on skiffs?name=q.
 func parserRefused() [][4]string {
 	nested := func(depth int) string {

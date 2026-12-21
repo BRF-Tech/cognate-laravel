@@ -236,11 +236,16 @@ fn the_report_names_the_laravel_go_target() {
     let (facts, db) = cognate_gen::load(&options).expect("load");
     let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
     let generated = cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo02::new(None));
-    assert_eq!(generated.report.target.id, "laravel-go-0.2");
-    assert_eq!(
-        generated.report.target.laravel_rust,
-        "go.laravel.com v0.2.0"
-    );
+    assert_eq!(generated.report.target.id, "laravel-go-0.4");
+    let release = generated.report.target.laravel_rust;
+    assert_eq!(release, "go.laravel.com v0.4.0");
+    for manifest in ["go/go.mod", "crates/cognate-go-gen/tests/app-tests/go.mod"] {
+        let deps = std::fs::read_to_string(cognate_dir().join(manifest)).unwrap();
+        assert!(
+            deps.lines().any(|line| line.trim() == release),
+            "{manifest}"
+        );
+    }
     // No unit keeps a Rust file of Cognate's target.
     for u in &generated.report.units {
         if let Some(f) = &u.file {
@@ -1663,7 +1668,7 @@ fn json_columns_and_nullsafe_chains_render() {
             .filter(|g| {
                 g["construct"]
                     .as_str()
-                    .is_some_and(|c| c.starts_with("laravel-go-0.2:"))
+                    .is_some_and(|c| c.starts_with("laravel-go-0.4:"))
             })
             .collect();
         assert!(own.is_empty(), "{id}: {own:?}");
@@ -1697,7 +1702,7 @@ fn a_json_column_of_another_cast_answers_501() {
     let store = "handler:App\\Http\\Controllers\\LockerController@store";
     let guarded = unit_gaps(units, store).iter().any(|g| {
         g["construct"].as_str().is_some_and(|c| {
-            c.starts_with("laravel-go-0.2:") && c.contains("cast isn't `array` or `json`")
+            c.starts_with("laravel-go-0.4:") && c.contains("cast isn't `array` or `json`")
         })
     });
     assert!(guarded, "{store}: {:?}", unit_gaps(units, store));
@@ -2390,6 +2395,66 @@ fn a_model_names_its_accessors_by_what_php_does_with_them_on_go() {
     assert!(quillon.contains(r#"`db:"gloss"`"#), "{quillon}");
     let finial = &out["models/finial.go"];
     assert!(!finial.contains("gloss"), "{finial}");
+}
+
+#[test]
+fn session_id_reads_are_reported_on_the_affected_handler_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("diff-app");
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    opts.app_dir = app;
+    let file = opts
+        .app_dir
+        .join("app/Http/Controllers/NotePageController.php");
+    let original = std::fs::read_to_string(&file).unwrap();
+    let original = original.replace(
+        "use Illuminate\\Support\\Str;",
+        "use Illuminate\\Support\\Str;\nuse Illuminate\\Support\\Facades\\Session;",
+    );
+    let old = "return view('notes.show', ['note' => $note, 'nonce' => Str::random(16)]);";
+    assert_eq!(original.matches(old).count(), 1);
+    for body in [
+        "return session()->getId();",
+        "return $request->session()->getId();",
+        "return Session::getId();",
+        "if (session()->getId() === 'known') { return 'yes'; } return 'no';",
+    ] {
+        let source = original.replace(
+            "show(Note $note): View",
+            "show(Request $request, Note $note)",
+        );
+        std::fs::write(&file, source.replace(old, body)).unwrap();
+        let out = outputs_of(&opts, false);
+        let file = &out["handlers/note_page_controller.go"];
+        assert!(
+            go_func(file, "NotePageControllerShow").contains("php.NotTranslated()"),
+            "{body}"
+        );
+        assert!(
+            go_func(file, "NotePageControllerCreate").contains("php.View("),
+            "{body}"
+        );
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let units = report["units"].as_array().unwrap();
+        let unit = |id: &str| units.iter().find(|u| u["id"] == id).unwrap();
+        let handler = unit(r"handler:App\Http\Controllers\NotePageController@show");
+        assert_eq!(handler["status"], "partial", "{body}");
+        assert!(
+            handler["gaps"].to_string().contains("getId"),
+            "{body}: {handler}"
+        );
+        assert_eq!(
+            unit("route:GET|HEAD notes/{note}")["status"],
+            "partial",
+            "{body}"
+        );
+        assert_eq!(
+            unit("route:GET|HEAD notes/create")["status"],
+            "generated",
+            "{body}"
+        );
+    }
 }
 
 #[test]
@@ -5142,6 +5207,83 @@ fn a_left_out_column_fails_closed_where_a_write_a_read_or_a_view_needs_it_on_go(
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Change only the model IR so a textual primary key reaches the same
+/// renderer as the integer key in the golden app.
+#[test]
+fn authentication_uses_the_generated_key_and_keeps_hidden_fields_private() {
+    use cognate_gen::ir::{FieldType, Model};
+    use cognate_gen::target::Target;
+
+    let opts = options("diff-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let mut app = cognate_gen::analyze(&opts, facts, db).unwrap().app;
+    let i = app.models.iter().position(|m| m.authenticatable).unwrap();
+    let user = app.models[i].clone();
+    let mut render = |model: Model| {
+        app.models[i] = model;
+        cognate_go_gen::LaravelGo02::new(None)
+            .render(&app)
+            .into_iter()
+            .find(|file| file.path == "models/user.go")
+            .unwrap()
+            .contents
+    };
+
+    let code = render(user.clone());
+    assert!(code.contains("func (m User) AuthIdentifier() string"));
+    assert!(code.contains("return strconv.FormatInt(m.ID, 10)"));
+    assert!(code.contains("func (m User) AuthPassword() string {\n\treturn m.Password"));
+    assert!(code.contains("func (m User) AuthRememberToken() string"));
+    assert!(code.contains("if m.RememberToken == nil {\n\t\treturn \"\""));
+    assert!(code.contains("return *m.RememberToken"));
+    let array = go_func(&code, "(m User) PHPArray");
+    assert!(!array.contains("m.Password"));
+    assert!(!array.contains("m.RememberToken"));
+
+    let mut text = user.clone();
+    let key = text.fields.iter_mut().find(|f| f.name == "id").unwrap();
+    key.name = "account_code".to_owned();
+    key.key = true;
+    key.ty = FieldType::Text;
+    text.fields
+        .iter_mut()
+        .find(|f| f.name == "remember_token")
+        .unwrap()
+        .nullable = false;
+    let code = render(text);
+    assert!(code.contains("db:\"account_code\""));
+    assert!(code.contains("func (m User) AuthIdentifier() string {\n\treturn m.ID"));
+    assert!(code.contains("func (m User) AuthRememberToken() string {\n\treturn m.RememberToken"));
+    assert!(!code.contains("strconv"));
+
+    let mut invalid = user.clone();
+    invalid.fields.retain(|f| f.name != "id");
+    assert!(!render(invalid).contains("func (m User) AuthIdentifier()"));
+    let mut conflict = user.clone();
+    let mut extra = conflict.fields[0].clone();
+    extra.name = "auth_identifier".to_owned();
+    extra.key = false;
+    extra.column = None;
+    conflict.fields.push(extra);
+    assert!(!render(conflict).contains("func (m User) AuthIdentifier()"));
+    let mut relation = user.clone();
+    let notes = relation
+        .relations
+        .iter_mut()
+        .find(|r| r.field == "notes")
+        .unwrap();
+    notes.field = "auth_password".to_owned();
+    assert!(!render(relation).contains("func (m User) AuthPassword()"));
+    let mut nullable = user;
+    nullable
+        .fields
+        .iter_mut()
+        .find(|f| f.name == "id")
+        .unwrap()
+        .nullable = true;
+    assert!(!render(nullable).contains("func (m User) AuthIdentifier()"));
+}
+
 /// diff-app's Go outputs with its schema read without `users.remember_token`.
 fn outputs_without_remember_token() -> BTreeMap<String, String> {
     let mut opts = options("diff-app");
@@ -5196,6 +5338,7 @@ fn route_gap_texts(report: &serde_json::Value) -> Vec<String> {
 fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guard_on_go() {
     let mut bad = Vec::new();
     let out = outputs_without_remember_token();
+    assert!(!out["models/user.go"].contains("func (m User) AuthIdentifier()"));
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let words = unit_words(&report, "model:App\\Models\\User").unwrap_or_default();
     for w in [
@@ -5224,6 +5367,55 @@ fn a_user_model_without_its_remember_token_leaves_the_app_without_a_session_guar
         bad.push("diff-app has a route without a session guard".to_owned());
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn an_invalid_user_key_closes_only_the_routes_that_need_the_guard() {
+    use cognate_gen::target::Target;
+
+    let opts = options("diff-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let mut app = cognate_gen::analyze(&opts, facts, db).unwrap().app;
+    let model = app.models.iter_mut().find(|m| m.authenticatable).unwrap();
+    let key = model.fields.iter_mut().find(|f| f.name == "id").unwrap();
+    key.nullable = true;
+    let guest = app
+        .routes
+        .api
+        .iter_mut()
+        .find(|r| r.php_uri == "api/notes" && r.methods.iter().any(|method| method == "GET"))
+        .unwrap();
+    guest
+        .middleware
+        .push(cognate_gen::ir::MiddlewareRef::RedirectIfAuthenticated);
+    let target = cognate_go_gen::LaravelGo02::new(None);
+    let files: BTreeMap<_, _> = target
+        .render(&app)
+        .into_iter()
+        .map(|file| (file.path, file.contents))
+        .collect();
+    assert!(!files["bootstrap/app.go"].contains("auth.Session["));
+    assert!(!files["bootstrap/app.go"].contains("auth.WithUser("));
+    let api = &files["routes/api.go"];
+    assert!(!api.contains("php.Authenticate"));
+    assert!(!api.contains("php.RedirectIfAuthenticated"));
+    for pattern in ["route.Get(\"/notes\",", "route.Post(\"/notes\","] {
+        let line = api.lines().find(|l| l.contains(pattern)).unwrap();
+        assert!(line.contains("php.FailClosed"), "{line}");
+    }
+    let public = api
+        .lines()
+        .find(|l| l.contains("route.Get(\"/notes/{note}\","))
+        .unwrap();
+    assert!(!public.contains("php.FailClosed"), "{public}");
+    let notes = target.take_notes();
+    for id in ["route:GET|HEAD api/notes", "route:POST api/notes"] {
+        assert!(
+            notes.gaps[id]
+                .iter()
+                .any(|gap| gap.evidence.contains("user key"))
+        );
+    }
 }
 
 /// The text of `func <name>(` up to the next function.
