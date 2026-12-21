@@ -2071,7 +2071,7 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
             // `round((microtime(true) - LARAVEL_START) * 1000)`: whole milliseconds, rounded half
             // away from zero, printed as PHP prints a whole float.
             HealthPart::ElapsedMs => {
-                s.push_str("\tb.WriteString(php.Str(math.Round(float64(time.Since(started).Nanoseconds())/1e6)))\n");
+                s.push_str("\tb.WriteString(php.Str(math.Round(float64(time.Since(started).Nanoseconds()) / 1e6)))\n");
             }
         }
     }
