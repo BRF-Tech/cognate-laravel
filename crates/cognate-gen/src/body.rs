@@ -839,7 +839,7 @@ pub enum E {
         /// How the object is made: `new` (a fresh object) or `cognate_booted` (a container
         /// singleton as the service providers left it).
         ctor: &'static str,
-        method: String,
+        method: crate::php_ir::Member,
         args: Vec<ServiceArg>,
         returns: &'static str,
     },
@@ -3022,11 +3022,15 @@ impl<'c, 'a> T<'c, 'a> {
             );
             return None;
         };
+        // Every method it reaches must be translated too, or it answers `Cognate\NotTranslated`:
+        // the constructor's and the method's.
+        let world = self.ctx.services.and_then(|c| c.world.as_ref());
+        let fully = |m: &str| world.is_none_or(|w| w.fully_translated(&class, m));
         let ctor_ok = entry.booted
             || entry
                 .constructor
                 .as_ref()
-                .is_some_and(|c| c.params.is_empty() && c.translated);
+                .is_some_and(|c| c.params.is_empty() && c.translated && fully("__construct"));
         let Some(m) = entry.methods.get(&method.to_ascii_lowercase()) else {
             self.gap(
                 line,
@@ -3036,13 +3040,7 @@ impl<'c, 'a> T<'c, 'a> {
             );
             return None;
         };
-        // Every method it reaches must be translated too, or it answers `Cognate\NotTranslated`.
-        let fully = self
-            .ctx
-            .services
-            .and_then(|c| c.world.as_ref())
-            .is_none_or(|w| w.fully_translated(&class, method));
-        if !ctor_ok || !m.translated || !fully || m.receiver != "ref" {
+        if !ctor_ok || !m.translated || !fully(method) || m.receiver != "ref" {
             self.gap(
                 line,
                 GapClass::NotYet,
@@ -3188,7 +3186,10 @@ impl<'c, 'a> T<'c, 'a> {
                 } else {
                     "new"
                 },
-                method: m.rust.clone(),
+                method: crate::php_ir::Member {
+                    php: m.php.clone(),
+                    name: m.rust.clone(),
+                },
                 args: out,
                 returns,
             },

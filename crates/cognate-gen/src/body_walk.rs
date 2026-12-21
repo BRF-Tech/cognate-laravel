@@ -3,7 +3,8 @@
 //! objects, closures' bodies, `match` and `?:` arms, chains, blocks, `try` and its catches,
 //! loops, callbacks, queries, writes and the console, HTTP and worker nodes. It reports the views
 //! the body renders too (`E::View`, `E::ViewComputed`), for the routes that may show PHP's flash
-//! (php-session-csrf, `flash.rs`).
+//! (php-session-csrf, `flash.rs`), and the members of the app's services it runs, for a target
+//! that can't print them all.
 //!
 //! Every `match` names each variant and every pattern names each field, without `_` arms or
 //! `..`: a new variant or field doesn't compile until someone decides whether it holds a body
@@ -20,6 +21,7 @@ use super::upsert::{DraftNew, DraftSave, Upsert};
 use super::views::ViewCallE;
 use super::worker::{WorkerE, WorkerS};
 use super::{E, IslandBind, QueryEnd, S, ServiceArg};
+use crate::php_ir::{BOOTED, CONSTRUCTOR, ClassRef, member_key};
 
 /// What the walk meets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +37,9 @@ pub enum Visit<'a> {
         views: &'a [String],
         untranslated: &'a [String],
     },
+    /// A member of the app's services the body itself runs, by `php_ir::member_key`: what it
+    /// runs in turn is `ir::App::service_calls`.
+    Service(&'a str),
 }
 
 /// A visitor of what the walk meets.
@@ -76,6 +81,7 @@ pub fn renders(stmts: &[S]) -> Renders {
             r.views.extend(views.iter().cloned());
             r.untranslated.extend(untranslated.iter().cloned());
         }
+        Visit::Service(_) => {}
     });
     r
 }
@@ -155,8 +161,13 @@ pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
         S::Island {
             binds,
             muts: _,
-            block: _,
-        } => each_call_in_binds(binds, f),
+            block,
+        } => {
+            each_call_in_binds(binds, f);
+            for member in block.callees() {
+                f(Visit::Service(&member));
+            }
+        }
         S::Update {
             var: _,
             fields,
@@ -349,9 +360,9 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             int: _,
         } => each_call(key, f),
         E::Service {
-            class: _,
-            ctor: _,
-            method: _,
+            class,
+            ctor,
+            method,
             args,
             returns: _,
         } => {
@@ -361,17 +372,31 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
                     ServiceArg::Default(_) => {}
                 }
             }
+            made(class, *ctor == BOOTED, f);
+            f(Visit::Service(&member_key(&class.fqn, &method.php)));
         }
         E::App(a) => each_call_in_app(a, f),
         E::Worker(w) => each_call_in_worker(w, f),
         E::Http(h) => each_call_in_http(h, f),
         E::Island {
             binds,
-            value: _,
+            value,
             back: _,
-        } => each_call_in_binds(binds, f),
+        } => {
+            each_call_in_binds(binds, f);
+            for member in value.callees() {
+                f(Visit::Service(&member));
+            }
+        }
         E::Console(c) => each_call_in_console(c, f),
     }
+}
+
+/// An object of `class` the container makes: with its constructor, or as the providers left the
+/// singleton (`booted`).
+fn made(class: &ClassRef, booted: bool, f: &mut OnCall<'_>) {
+    let member = if booted { BOOTED } else { CONSTRUCTOR };
+    f(Visit::Service(&member_key(&class.fqn, member)));
 }
 
 fn each_call_in_list(list: &[E], f: &mut OnCall<'_>) {
@@ -470,10 +495,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::ClientIp => {}
         AppE::Url(x) => each_call(x, f),
         AppE::ValidatedJson { path: _, keys: _ } => {}
-        AppE::Booted {
-            class: _,
-            booted: _,
-        } => {}
+        AppE::Booted { class, booted } => made(class, *booted, f),
         AppE::ClassDispatch {
             class,
             iface: _,
@@ -482,7 +504,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             each_call(class, f);
             for (_, arm) in arms {
                 match arm {
-                    DispatchArm::Build(_) => {}
+                    DispatchArm::Build(class) => made(class, false, f),
                     DispatchArm::Fail(_, _) => {}
                 }
             }

@@ -5253,14 +5253,18 @@ impl T<'_, '_> {
 
     /// An object the container gives a body: a singleton the app's service providers fill
     /// (`cognate_booted()`, a copy of their state), or a new object of one of the app's value
-    /// classes whose constructor takes nothing (`new()`).
+    /// classes whose constructor takes nothing (`new()`) and is translated in full.
     fn booted(&self, class: &str) -> Option<(E, Ty)> {
         let catalog = self.ctx.services?;
         let entry = catalog.classes.get(class)?;
         let world = catalog.world.as_ref()?;
         if !entry.booted {
             let ctor = entry.constructor.as_ref()?;
-            if !(ctor.translated && ctor.params.is_empty() && world.value_class(class)) {
+            if !(ctor.translated
+                && ctor.params.is_empty()
+                && world.value_class(class)
+                && world.fully_translated(class, "__construct"))
+            {
                 return None;
             }
         }

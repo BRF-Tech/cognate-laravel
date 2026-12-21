@@ -622,6 +622,13 @@ The constructs the target doesn't render yet:
 - in the services: `app($class)` with a computed name; a runtime function the printer has no Go
   for (the report names it).
 
+A services method the target can't print is written as a stub: it answers 501 when it runs. The
+code that calls it is written all the same and runs up to that call, so the report names the stub
+where it can be reached, at any depth: the app function, handler or middleware gets the gap
+`a call that reaches a services method the target doesn't render`, and so does each of its routes,
+which is then not counted complete. On the Rust target, which prints every method the analysis
+translates, the same route is complete.
+
 ## Compatibility kit, Go side
 
 Same method as Cognate's kit (Cognate `docs/compat.md`): each framework produces values with its

@@ -17,11 +17,11 @@ use std::fmt::Write as _;
 
 use cognate_gen::ir::ServiceModule;
 use cognate_gen::php_ir::{
-    ArithOp, Backing, BitOp, Block, Booted, ClassBody, ClassItem, ClassKind, ClassRef, Closure,
-    CmpOp, ConstKind, ConstValue, Constructor, CtorBody, DefaultLit, EnumItem, Expr, ExprKind,
-    FallOff, FieldInit, FloatFn, ListTarget, LogicOp, LoopVar, Match, Member, Method, MethodBody,
-    OptBase, OptRead, PhpConst, Place, Receiver, RtFn, ScalarLit, Signature, Stmt, StructItem,
-    Throw, TraitItem, Ty,
+    self, ArithOp, Backing, BitOp, Block, Booted, ClassBody, ClassItem, ClassKind, ClassRef,
+    Closure, CmpOp, ConstKind, ConstValue, Constructor, CtorBody, DefaultLit, EnumItem, Expr,
+    ExprKind, FallOff, FieldInit, FloatFn, ListTarget, LogicOp, LoopVar, Match, Member, Method,
+    MethodBody, OptBase, OptRead, PhpConst, Place, Receiver, RtFn, ScalarLit, Signature, Stmt,
+    StructItem, Throw, TraitItem, Ty,
 };
 
 use crate::golang::{self, local, pascal, quote};
@@ -38,7 +38,8 @@ pub(super) struct Module {
     pub code: String,
     /// `(PHP class, member or "__construct", construct)`.
     pub gaps: Vec<(String, String, String)>,
-    /// `(PHP class, method or "__construct")` of each method written as a stub or left out: its
+    /// `(PHP class, member)` of each member written as a stub or left out, named as
+    /// `php_ir::member_key` names it (a method, the constructor, the providers' singleton): its
     /// translated counts don't run.
     pub stubbed: BTreeSet<(String, String)>,
 }
@@ -1372,6 +1373,8 @@ pub(super) fn module(header: &str, m: &ServiceModule) -> Module {
         match booted_code(&mut p, b) {
             Ok(code) => body.push_str(&code),
             Err(why) => {
+                p.stubbed
+                    .insert((b.class.fqn.clone(), php_ir::BOOTED.to_owned()));
                 gaps.push((
                     b.class.fqn.clone(),
                     "cognate_booted".to_owned(),

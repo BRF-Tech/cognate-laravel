@@ -156,6 +156,8 @@ use cognate_gen::{Options, SchemaSource};
 mod policy_reach;
 #[path = "common/report_counts.rs"]
 mod report_counts;
+#[path = "common/stub_reach.rs"]
+mod stub_reach;
 
 const FIXTURES: &[&str] = &[
     "diff-app",
@@ -9072,6 +9074,73 @@ fn no_generated_route_reaches_a_policy_ability() {
             .collect();
         bad.extend(policy_reach::check_code(fixture, &files, &names));
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What is wrong with the routes of `rows` (`common/stub_reach.rs`), each row generated from its
+/// own copy of herbarium-app: the route is complete exactly when what it reaches is translated.
+fn stub_reach_rows(rows: &[stub_reach::Row]) -> Vec<String> {
+    use stub_reach::Reaches;
+    let mut bad = Vec::new();
+    for row in rows {
+        for (reaches, complete) in [
+            (Reaches::Translated, true),
+            (Reaches::NotTranslated, false),
+            (Reaches::GoStub, true),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let app = dir.path().join("app");
+            let mut opts = options("herbarium-app");
+            copy_tree(&opts.app_dir, &app);
+            opts.php_facts = stub_reach::write(&app, &opts.php_facts, row, reaches);
+            opts.app_dir = app;
+            let generated = cognate_gen::generate(&opts).expect("generate");
+            let report = serde_json::to_value(&generated.report).unwrap();
+            bad.extend(stub_reach::check(row, reaches, complete, &report));
+        }
+    }
+    bad
+}
+
+/// A service's call of a method that isn't translated, whatever the receiver of the call.
+#[test]
+fn a_route_is_not_complete_when_a_service_call_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::RECEIVERS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An enum's method that isn't translated.
+#[test]
+fn a_route_is_not_complete_when_an_enum_method_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::ENUMS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A handler's own expression over the services' objects (an island).
+#[test]
+fn a_route_is_not_complete_when_a_handler_expression_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::ISLANDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A constructor the container runs, translated itself, that calls a method that isn't.
+#[test]
+fn a_route_is_not_complete_when_a_constructor_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::CONSTRUCTORS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A call on an interface one of whose classes doesn't translate the method.
+#[test]
+fn a_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
+    let bad = stub_reach_rows(stub_reach::INTERFACES);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Guards: the calls the analysis followed before it read the receivers' types.
+#[test]
+fn the_calls_followed_by_name_still_count_against_a_route() {
+    let bad = stub_reach_rows(stub_reach::GUARDS);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

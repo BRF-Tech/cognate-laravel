@@ -5036,9 +5036,10 @@ fn expr(e: &E) -> String {
                 "{{
         crate::php_rt::set_config(crate::php::php_config());
         let service = {path}::{ctor}().map_err(crate::errors::Exception::php)?;
-        let result = service.{method}({}).map_err(crate::errors::Exception::php)?;
+        let result = service.{}({}).map_err(crate::errors::Exception::php)?;
         {result}
     }}",
+                method.name,
                 args.join(", ")
             )
         }
