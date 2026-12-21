@@ -1274,9 +1274,10 @@ fn not_translated_body(what: &str) -> String {
 /// The gaps of an untranslated body, as comments.
 fn gap_comment(s: &mut String, gaps: &[Gap]) {
     for g in gaps {
+        let evidence = g.evidence.trim_end().replace('\n', " ");
         let _ = writeln!(
             s,
-            "    // cognate: {} ({}){}: {}",
+            "    // cognate: {} ({}){}{}{}",
             g.construct,
             match g.class {
                 GapClass::NoEquivalent => "a",
@@ -1288,7 +1289,8 @@ fn gap_comment(s: &mut String, gaps: &[Gap]) {
                 .as_deref()
                 .map(|l| format!(" at {l}"))
                 .unwrap_or_default(),
-            g.evidence.replace('\n', " ")
+            if evidence.is_empty() { "" } else { ": " },
+            evidence
         );
     }
 }

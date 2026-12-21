@@ -41,6 +41,7 @@ const FIXTURES: &[&str] = &[
     "kiln-app",
     "granary-app",
     "routes-app",
+    "handles-app",
     "keyed-app",
 ];
 
