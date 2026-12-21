@@ -18,7 +18,7 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
         return Err(crate::errors::Exception::http(401, "Send an access key.".to_owned()));
     };
     let digest = crate::http::middleware::sha256_hex(&given.clone());
-    let entry = laravel::db::using_connection("pgsql", async { Ok::<_, laravel::Error>(KeyIndex::query().filter(KeyIndex::digest.eq(crate::php::db_value(digest.clone())?)).first().await?) }).await?;
+    let entry = laravel::db::using_connection("pgsql", async { Ok::<_, laravel::Error>(KeyIndex::query().filter(KeyIndex::digest.eq(digest.clone())).first().await?) }).await?;
     let Some(entry) = entry.clone() else {
         return Err(crate::errors::Exception::http(401, "Unknown access key.".to_owned()));
     };
@@ -30,7 +30,7 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
     let (cognate_tenant, cognate_connection) = crate::bridge::tenant(&tenant.id.to_string()).await?;
     request.extensions_mut().insert(cognate_tenant.clone());
     crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
-        let key = AccessKey::query().filter(AccessKey::digest.eq(crate::php::db_value(digest.clone())?)).order_by(AccessKey::digest).first().await?;
+        let key = AccessKey::query().filter(AccessKey::digest.eq(digest.clone())).order_by(AccessKey::digest).first().await?;
         let Some(mut key) = key.clone() else {
             return Err(crate::errors::Exception::http(403, "This access key was revoked.".to_owned()));
         };

@@ -4495,7 +4495,7 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
                         f.clone(),
                         "crate::clock::db_time(crate::clock::now())".to_owned(),
                     ),
-                    _ => (f.clone(), format!("crate::php::db_value({})?", top(v))),
+                    _ => (f.clone(), top(v)),
                 })
                 .collect();
             match model {
@@ -5025,11 +5025,7 @@ fn expr(e: &E) -> String {
         } => {
             let mut q = format!("{model}::query()");
             for (f, op, v) in filters {
-                let _ = write!(
-                    q,
-                    ".filter({model}::{f}.{op}(crate::php::db_value({})?))",
-                    top(v)
-                );
+                let _ = write!(q, ".filter({model}::{f}.{op}({}))", expr(v));
             }
             for (f, desc) in order {
                 if *desc {
@@ -5079,6 +5075,9 @@ fn expr(e: &E) -> String {
             )
         }
         E::Uuid => "laravel::str::uuid().to_string()".to_owned(),
+        E::ToText(v) if matches!(&**v, E::Int(n) if *n < 0) => {
+            format!("({}).to_string()", expr(v))
+        }
         E::ToText(v) => format!("{}.to_string()", expr(v)),
         E::IfElse(c, a, b) => format!("if {} {{ {} }} else {{ {} }}", top(c), top(a), top(b)),
         // PHP evaluates the right side of `??` only when the left is null; a `match` keeps
@@ -5873,40 +5872,16 @@ mod cognate_tests {
         );
     }
 
-    #[test]
-    fn query_and_force_fill_bind_float_parameters_without_column_metadata() {
-        let value = E::Var("weight".into(), Ty::Float);
-        let filter = E::Query {
-            model: "Packet".into(),
-            class: "App\\Models\\Packet".into(),
-            filters: vec![("weight".into(), "eq", value.clone())],
-            order: Vec::new(),
-            limit: None,
-            terminal: QueryEnd::Count,
-        };
-        let code = expr(&filter);
-        assert!(
-            code.contains("Packet::weight.eq(crate::php::db_value(weight)?)"),
-            "{code}"
-        );
-        let save = S::Update {
-            var: "packet".into(),
-            fields: vec![("weight".into(), E::Some(Box::new(value)))],
-            quietly: true,
-            model: Some("Packet".into()),
-        };
-        let mut code = String::new();
-        stmt(&mut code, &save, 0);
-        assert!(
-            code.contains("let cognate_v0 = crate::php::db_value(Some(weight))?;"),
-            "{code}"
-        );
-    }
-
     /// The handler rules' `Model::findOrFail($key)` and a query's `firstOrFail()`: Eloquent's
     /// `ModelNotFoundException` as PHP raises it (`Exception::model_not_found`), with the key as
     /// given (bound once) or without ids, not laravel-rust's `ModelNotFound`, whose text isn't
     /// PHP's.
+    #[test]
+    fn negative_integer_text_converts_the_signed_number() {
+        let value = E::ToText(Box::new(E::Int(-3)));
+        assert_eq!(expr(&value), "(-3_i64).to_string()");
+    }
+
     #[test]
     fn nested_json_values_check_the_leaf_before_building_the_array() {
         let data = E::JsonObject(vec![(

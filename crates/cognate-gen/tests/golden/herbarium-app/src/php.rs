@@ -835,18 +835,6 @@ pub fn json_is_string(v: Value) -> bool {
     v.is_string()
 }
 
-/// The older query and forceFill paths carry only the owned expression, without the
-/// column type. Bind a float as usual and leave every other parameter in its own type.
-pub fn db_value<T: 'static>(mut value: T) -> laravel::Result<T> {
-    let parameter: &mut dyn std::any::Any = &mut value;
-    if let Some(f) = parameter.downcast_mut::<f64>() {
-        *f = db_float_param(*f)?;
-    } else if let Some(Some(f)) = parameter.downcast_mut::<Option<f64>>() {
-        *f = db_float_param(*f)?;
-    }
-    Ok(value)
-}
-
 /// Symfony's `Request::getPreferredLanguage($locales)` (http-foundation 7.x/8.x): the client's
 /// `Accept-Language` items by quality (then order), each canonicalized (`en-us` → `en_US`),
 /// tried with their combinations (`fr_Latn_FR`, `fr_Latn`, `fr_FR`, `fr`) against the
@@ -2393,15 +2381,6 @@ mod tests {
             };
             crate::errors::guard_tests::assert_guard("JSON depth", &error);
         }
-    }
-
-    #[test]
-    fn untyped_parameters_preserve_nulls_and_non_float_values() {
-        assert_eq!(db_value(0.1 + 0.2).unwrap(), 0.3_f64);
-        assert_eq!(db_value(Some(0.1 + 0.2)).unwrap(), Some(0.3_f64));
-        assert_eq!(db_value(None::<f64>).unwrap(), None);
-        assert_eq!(db_value(42_i64).unwrap(), 42);
-        assert_eq!(db_value("0.30000000000000004".to_owned()).unwrap(), "0.30000000000000004");
     }
 
     #[tokio::test]

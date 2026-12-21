@@ -3377,11 +3377,8 @@ impl<'c, 'a> T<'c, 'a> {
                     let (x, ty) = self.expr(line, v)?;
                     match field_ty(ft) {
                         Some(t) if t == ty => {
-                            if *nullable {
-                                E::Some(Box::new(x))
-                            } else {
-                                x
-                            }
+                            let x = float_binding(x, &ty);
+                            if *nullable { E::Some(Box::new(x)) } else { x }
                         }
                         _ => {
                             self.gap(
@@ -6472,8 +6469,8 @@ impl T<'_, '_> {
                 },
                 ("where", 2) => {
                     let f = field(self, pos(0)?, true)?;
-                    let (v, _) = self.expr(line, pos(1)?)?;
-                    filters.push((f, "eq", v));
+                    let (v, ty) = self.expr(line, pos(1)?)?;
+                    filters.push((f, "eq", float_binding(v, &ty)));
                 }
                 ("where", 3) => {
                     let f = field(self, pos(0)?, true)?;
@@ -6505,8 +6502,8 @@ impl T<'_, '_> {
                             return None;
                         }
                     };
-                    let (v, _) = self.expr(line, pos(2)?)?;
-                    filters.push((f, op, v));
+                    let (v, ty) = self.expr(line, pos(2)?)?;
+                    filters.push((f, op, float_binding(v, &ty)));
                 }
                 ("orderBy", 1) => order.push((field(self, pos(0)?, true)?, false)),
                 ("orderBy", 2) => {
@@ -6826,6 +6823,25 @@ const QUERY_LINKS: &[&str] = &[
 /// Methods that run the query.
 const QUERY_ENDS: &[&str] = &["get", "first", "firstOrFail", "count", "exists"];
 
+/// Preserve the operand type when a simple query or forceFill drops its type metadata.
+/// Only a float requires the same column conversion as the full query builder.
+fn float_binding(value: E, ty: &Ty) -> E {
+    let optional = match ty {
+        Ty::Float => false,
+        Ty::Opt(inner) if **inner == Ty::Float => true,
+        _ => return value,
+    };
+    E::App(Box::new(AppE::Column {
+        value: Box::new(value),
+        col: ColTy {
+            ty: FieldType::F64,
+            nullable: optional,
+            from_opt: optional,
+            encrypted: false,
+        },
+    }))
+}
+
 fn field_ty(ft: &FieldType) -> Option<Ty> {
     Some(match ft {
         FieldType::I16 | FieldType::I32 | FieldType::I64 => Ty::Int,
@@ -6910,6 +6926,24 @@ function f($n, $q) {
         };
         assert_eq!(t.stmts.len(), 1);
         assert_eq!(counts.translated, counts.expressions);
+    }
+
+    #[test]
+    fn only_floating_point_operands_need_the_float_column_writer() {
+        let text = E::Var("digest".into(), Ty::Str);
+        assert_eq!(float_binding(text.clone(), &Ty::Str), text);
+        for ty in [Ty::Float, Ty::Opt(Box::new(Ty::Float))] {
+            let value = E::Var("weight".into(), ty.clone());
+            let E::App(binding) = float_binding(value.clone(), &ty) else {
+                panic!("missing float binding");
+            };
+            let AppE::Column { value: v, col } = *binding else {
+                panic!("expected column");
+            };
+            assert_eq!(*v, value);
+            assert_eq!(col.ty, FieldType::F64);
+            assert_eq!(col.from_opt, matches!(ty, Ty::Opt(_)));
+        }
     }
 
     #[test]

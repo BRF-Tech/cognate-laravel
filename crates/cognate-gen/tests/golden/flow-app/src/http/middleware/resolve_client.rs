@@ -17,7 +17,7 @@ pub async fn resolve_client(mut request: Request, next: Next) -> laravel::Result
     let Some(key) = key.clone().filter(|key| crate::http::middleware::php_truthy(key)) else {
         return Err(crate::errors::Exception::http(401, "A client key is required.".to_owned()));
     };
-    let client = Client::query().filter(Client::key_hash.eq(crate::php::db_value(crate::http::middleware::sha256_hex(&key.clone()))?)).first().await?;
+    let client = Client::query().filter(Client::key_hash.eq(crate::http::middleware::sha256_hex(&key.clone()))).first().await?;
     let Some(client) = client.clone() else {
         return Err(crate::errors::Exception::http(401, "Unknown client.".to_owned()));
     };
