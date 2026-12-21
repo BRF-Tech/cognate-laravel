@@ -41,6 +41,8 @@ pub struct Output {
     pub tenant_bodies: bool,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
     pub app_fns: Vec<body::AppFn>,
+    /// Guarded models used solely as table descriptors by scalar queries.
+    pub(crate) aggregate_tables: BTreeSet<String>,
     /// `config()` keys translated bodies read.
     pub config_keys: BTreeSet<String>,
     /// The app's queue connections, when a translated body dispatches a job.
@@ -152,6 +154,33 @@ pub fn analyze(
     models: &[ir::Model],
     classes: &ClassesFn<'_>,
 ) -> Output {
+    analyze_with_tables(
+        facts,
+        structs,
+        kept,
+        fields,
+        relations,
+        services,
+        answers,
+        models,
+        &[],
+        classes,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn analyze_with_tables(
+    facts: &Facts,
+    structs: &BTreeMap<String, String>,
+    kept: &BTreeMap<String, String>,
+    fields: Fields,
+    relations: Relations,
+    services: Option<&crate::services::Catalog>,
+    answers: &[crate::decisions::Decision],
+    models: &[ir::Model],
+    query_only: &[ir::Model],
+    classes: &ClassesFn<'_>,
+) -> Output {
     let mut b = Builder {
         services: services.cloned(),
         ..Builder::default()
@@ -228,6 +257,7 @@ pub fn analyze(
     // handler reached by several routes knows them all).
     let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
     app.kept_models = kept.clone();
+    app.query_only = query_only;
     *app.resolve_answers.borrow_mut() = answers
         .iter()
         .filter(|d| d.unit.starts_with("resolve:") || d.unit.starts_with("cache:"))
@@ -883,6 +913,7 @@ pub fn analyze(
         derived: b.derived,
         review: b.review,
         app_fns,
+        aggregate_tables: app.aggregate_tables.borrow().clone(),
         config_keys,
         queue,
         summary: b.summary,

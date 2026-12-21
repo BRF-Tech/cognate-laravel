@@ -38,6 +38,10 @@ pub struct AppCtx<'a> {
     /// PHP model class -> why PHP keeps it (`models::Output::kept`): a gap on code that uses it
     /// names the reason.
     pub kept_models: BTreeMap<String, String>,
+    /// Never exposed to the model registry, including polymorphic relations.
+    pub(crate) query_only: &'a [ir::Model],
+    /// PHP classes needed as tables for scalar aggregates, never as row values.
+    pub(crate) aggregate_tables: RefCell<BTreeSet<String>>,
     pub route_names: &'a BTreeMap<String, String>,
     pub lang: Option<&'a ir::Lang>,
     pub services: Option<&'a crate::services::Catalog>,
@@ -154,6 +158,8 @@ impl<'a> AppCtx<'a> {
             structs,
             models: models.iter().map(|m| (m.name.clone(), m.clone())).collect(),
             kept_models: BTreeMap::new(),
+            query_only: &[],
+            aggregate_tables: RefCell::new(BTreeSet::new()),
             route_names,
             lang: Some(&facts.lang().lang),
             services,
@@ -4007,6 +4013,18 @@ impl T<'_, '_> {
         )))
     }
 
+    /// A guarded model has no ordinary struct binding. Its projected table is
+    /// available only to an entire scalar query on its safe columns.
+    fn aggregate_table(&self, class: &str, e: &Expr) -> Option<&ir::Model> {
+        let app = self.app()?;
+        app.kept_models.get(class)?;
+        let table = app.query_only.iter().find(|m| m.class == class)?;
+        scalar_aggregate(e, |column| {
+            table.fields.iter().any(|f| column_of(f) == column)
+        })
+        .then_some(table)
+    }
+
     /// Whether an expression is a query this module translates.
     pub(super) fn app_query_shape(&self, e: &Expr) -> bool {
         let mut cur = e;
@@ -4059,7 +4077,8 @@ impl T<'_, '_> {
                 Expr::StaticCall { class, method, .. } => {
                     // `Model::count()` and the other methods that run the query stand alone.
                     let class = &self.own_model_class(class).unwrap_or_else(|| class.clone());
-                    return self.ctx.structs.contains_key(class)
+                    return (self.ctx.structs.contains_key(class)
+                        || self.aggregate_table(class, e).is_some())
                         && (APP_QUERY.contains(&method.as_str())
                             || method == "query"
                             || method == "on")
@@ -4107,6 +4126,40 @@ impl T<'_, '_> {
 /// The column a field stands for.
 fn column_of(f: &ir::Field) -> &str {
     f.column.as_deref().unwrap_or(&f.name)
+}
+
+/// Only a static query with plain filters and a zero-argument scalar terminal.
+/// Never grant access merely because a longer chain ends in count() or exists().
+fn scalar_aggregate(e: &Expr, allowed: impl Fn(&str) -> bool) -> bool {
+    let mut current = e;
+    let mut terminal = true;
+    loop {
+        let (method, args, inner) = match current {
+            Expr::StaticCall { method, args, .. } => (method.as_str(), args, None),
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } => (method.as_str(), args, Some(object.as_ref())),
+            _ => return false,
+        };
+        let valid = if terminal {
+            matches!(method, "count" | "exists") && args.is_empty()
+        } else if method == "where" && matches!(args.len(), 2 | 3) {
+            matches!(Expr::positional(args, 0), Some(Expr::Str(column)) if allowed(column))
+        } else {
+            inner.is_none() && method == "query" && args.is_empty()
+        };
+        if !valid {
+            return false;
+        }
+        let Some(next) = inner else {
+            return true;
+        };
+        terminal = false;
+        current = next;
+    }
 }
 
 /// A query's filters: `(field, op, value)`.
@@ -7364,6 +7417,7 @@ impl T<'_, '_> {
         let mut links: Vec<(&str, &[php::Arg])> = Vec::new();
         let mut cur = e;
         let start: Option<QueryStart>;
+        let mut projected = None;
         let mut connection = None;
         loop {
             match cur {
@@ -7406,7 +7460,12 @@ impl T<'_, '_> {
                     // model itself, when no other model extends it (late static binding would
                     // name the subclass).
                     let class = self.own_model_class(class).unwrap_or_else(|| class.clone());
-                    let Some(model) = self.ctx.structs.get(&class).cloned() else {
+                    let model = self.ctx.structs.get(&class).cloned().or_else(|| {
+                        let table = self.aggregate_table(&class, e)?;
+                        projected = Some(table.clone());
+                        Some(table.name.clone())
+                    });
+                    let Some(model) = model else {
                         let why = self.app().and_then(|a| a.kept_models.get(&class).cloned());
                         self.app_gap(
                             line,
@@ -7447,7 +7506,10 @@ impl T<'_, '_> {
         let relation_order = std::mem::take(&mut self.rel_order);
         links.reverse();
         let app = self.app()?;
-        let m = app.model(&model)?.clone();
+        let m = match projected {
+            Some(table) => table,
+            None => app.model(&model)?.clone(),
+        };
         let mut q = AppQuery {
             model: model.clone(),
             class: m.class.clone(),
@@ -7507,6 +7569,15 @@ impl T<'_, '_> {
                 "the query isn't run where it's built".to_owned(),
             );
             return None;
+        }
+        if let Some(app) = self.app()
+            && app.kept_models.contains_key(&m.class)
+        {
+            if create.is_some() || !matches!(q.end, QEnd::Count | QEnd::Exists) {
+                self.app_gap(line, "model query requires a row", m.class.clone());
+                return None;
+            }
+            app.aggregate_tables.borrow_mut().insert(m.class.clone());
         }
         let value = match create {
             Some(c) => c,
@@ -8581,4 +8652,52 @@ pub(super) fn sets_through_cast(cast: &str) -> bool {
         .iter()
         .any(|p| c.starts_with(p));
     !read_only
+}
+
+#[cfg(test)]
+mod aggregate_tests {
+    use super::*;
+
+    #[test]
+    fn only_scalar_aggregates_can_use_a_query_only_model() {
+        let call = |method: &str| Expr::StaticCall {
+            class: "Tide".into(),
+            method: method.into(),
+            args: Vec::new(),
+        };
+        let then = |object: Expr, method: &str, args: Vec<php::Arg>| Expr::MethodCall {
+            object: Box::new(object),
+            method: method.into(),
+            args,
+            nullsafe: false,
+        };
+        let arg = |value| php::Arg {
+            name: None,
+            value,
+            spread: false,
+        };
+        let filter = |column: &str| {
+            then(
+                call("query"),
+                "where",
+                vec![arg(Expr::Str(column.into())), arg(Expr::Float(1.5))],
+            )
+        };
+        let allowed = |e: Expr| scalar_aggregate(&e, |column| column == "weight");
+        for terminal in ["count", "exists"] {
+            assert!(allowed(call(terminal)));
+            assert!(allowed(then(filter("weight"), terminal, vec![])));
+            assert!(!allowed(then(filter("depth"), terminal, vec![])));
+            assert!(!allowed(then(call("get"), terminal, vec![])));
+            assert!(!allowed(then(
+                call("query"),
+                terminal,
+                vec![arg(Expr::Int(1))]
+            )));
+            assert!(!allowed(then(Expr::Var("tide".into()), terminal, vec![])));
+        }
+        for method in ["get", "first", "find", "create", "pluck", "delete"] {
+            assert!(!allowed(then(filter("weight"), method, vec![])));
+        }
+    }
 }

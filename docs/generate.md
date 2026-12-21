@@ -1164,7 +1164,9 @@ The report identifies uses of PostgreSQL `real` columns where widening a binary 
 would change the value PHP obtains from the column's text. The Rust generator also keeps
 a model in PHP when a float cast would decode a `numeric` or `decimal` column as a double.
 Loading that model could fail even if a handler reads only its key. The affected handlers
-stop at the reported gap.
+stop at the reported gap. A direct `count()` or `exists()` query can still run without
+loading a row. Its `where` filters must use ordinary integer or double columns that the
+driver can bind directly. A filter on the affected numeric column keeps the gap.
 
 ### Run-time guards
 

@@ -59,6 +59,8 @@ const RESERVED: &[&str] = &[
 
 pub struct Output {
     pub models: Vec<ir::Model>,
+    /// Rust table descriptors available only to queries that never hydrate a row.
+    pub(crate) query_only: Vec<ir::Model>,
     pub enums: Vec<ir::EnumType>,
     pub morphs: Vec<ir::MorphEnum>,
     pub units: Vec<Unit>,
@@ -666,6 +668,37 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
     })
 }
 
+/// An aggregate can use a typed table without ever decoding the model. Expose
+/// only the integer key and ordinary integer/double columns whose physical
+/// database type agrees with the binding. A numeric cast is never such a column.
+fn aggregate_table(p: &Pending, driver: Driver) -> Option<ir::Model> {
+    let mut model = p.model.clone();
+    model.fields.retain(|f| {
+        let name = f.column.as_deref().unwrap_or(&f.name);
+        let Some(column) = p.table.columns.iter().find(|c| c.name == name) else {
+            return false;
+        };
+        let native = match driver {
+            Driver::Postgres => pg_type(&column.ty),
+            Driver::Sqlite => sqlite_type(&column.ty),
+        };
+        matches!(
+            f.ty,
+            FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::F64
+        ) && native.as_ref() == Some(&f.ty)
+    });
+    let [key] = p.table.primary_key.as_slice() else {
+        return None;
+    };
+    let usable = model.fields.iter().any(|f| {
+        (f.key || f.name == "id")
+            && f.column.as_deref().unwrap_or(&f.name) == key
+            && !f.nullable
+            && matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+    });
+    usable.then_some(model)
+}
+
 fn analyze_with(
     facts: &Facts,
     schema: &DbSchema,
@@ -1121,12 +1154,20 @@ fn analyze_with(
     // (`kept_without_key`).
     let sites = ScopeSites::read(facts);
     let mut kept = BTreeMap::new();
+    let mut query_only = Vec::new();
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
             .or_else(|| global_scope(facts, &sites, &p.php.class))
             .or_else(|| kept_without_key(p))
-            .or_else(|| keep(p))
-        {
+            .or_else(|| {
+                let why = keep(p)?;
+                // The checks above also apply to aggregates. Keep this descriptor
+                // out of the model registry, relation graph and implicit bindings.
+                if let Some(table) = aggregate_table(p, driver) {
+                    query_only.push(table);
+                }
+                Some(why)
+            }) {
             None => true,
             Some(why) => {
                 let mut unit = Unit::new(
@@ -1554,6 +1595,7 @@ fn analyze_with(
     }
     Output {
         models,
+        query_only,
         enums: enums.into_values().collect(),
         morphs,
         units,
@@ -3306,11 +3348,19 @@ mod tests {
                     assert_eq!(rust.models.len(), 1);
                 } else {
                     assert!(rust.models.is_empty(), "{name} {ty}");
+                    assert!(rust.structs.is_empty());
+                    assert_eq!(rust.query_only.len(), 1);
+                    let table = &rust.query_only[0];
+                    assert!(table.relations.is_empty());
+                    assert!(!table.authenticatable);
+                    assert_eq!(table.fields.len(), 1);
+                    assert_eq!(table.fields[0].name, "id");
                     let why = &rust.kept[r"App\Models\Tide"];
                     assert!(why.contains("tides.noted_at"), "{why}");
                     assert!(why.contains("the numeric column needs PHP's (float) of its text"));
                 }
                 let shared = analyze(&facts, &schema, driver);
+                assert!(shared.query_only.is_empty());
                 assert!(shared.kept.is_empty());
                 assert!(
                     shared.models[0]

@@ -9662,6 +9662,127 @@ fn the_numeric_cast_guard_leaves_the_shared_analysis_for_go_intact() {
     assert!(gaps.is_empty(), "{gaps:?}");
 }
 
+/// COUNT and EXISTS read scalars. They can filter on independent columns of
+/// a model whose numeric cast prevents a row from being loaded or written.
+#[test]
+fn a_numeric_cast_allows_only_aggregates_that_do_not_use_the_cast() {
+    const CONTROLLER: &str = "PlumbController";
+    let mut opts = options("tenant-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    opts.app_dir = app;
+    let file = opts
+        .app_dir
+        .join("app/Http/Controllers/PlumbController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let original = [
+        "return Plumb::findOrFail($id);",
+        "return ['v' => Plumb::findOrFail($id)->depth];",
+    ];
+    for line in original {
+        assert_eq!(source.matches(line).count(), 1, "{line}");
+    }
+
+    // Reuse both collected routes. Each pair is a fresh controller body.
+    for (show, depth, allowed) in [
+        ("Plumb::count()", "Plumb::exists()", true),
+        (
+            "Plumb::query()->where('id', $id)->count()",
+            "Plumb::where('id', $id)->exists()",
+            true,
+        ),
+        (
+            "Plumb::where('weight', 1.5)->count()",
+            "Plumb::query()->where('id', $id)->where('weight', 1.5)->exists()",
+            true,
+        ),
+        (
+            "Plumb::query()->where('depth', 1.5)->count()",
+            "Plumb::where('depth', 1.5)->exists()",
+            false,
+        ),
+        ("Plumb::create(['depth' => 1.5])", "Plumb::find($id)", false),
+        ("Plumb::query()->first()", "Plumb::query()->get()", false),
+        (
+            "Plumb::query()->pluck('id')",
+            "Plumb::query()->pluck('depth')",
+            false,
+        ),
+    ] {
+        let mut php = source.clone();
+        for (line, call) in original.into_iter().zip([show, depth]) {
+            let body = if allowed {
+                format!("return ['v' => {call}];")
+            } else if call.starts_with("Plumb::create(") {
+                format!("{call}; return ['made' => true];")
+            } else {
+                format!("return {call};")
+            };
+            php = php.replacen(line, &body, 1);
+        }
+        std::fs::write(&file, php).unwrap();
+        let (facts, mut db) = cognate_gen::load(&opts).unwrap();
+        let table = db.tables.iter_mut().find(|t| t.name == "plumbs").unwrap();
+        let mut weight = table
+            .columns
+            .iter()
+            .find(|c| c.name == "depth")
+            .unwrap()
+            .clone();
+        weight.name = "weight".to_owned();
+        weight.ty = "double precision".to_owned();
+        table.columns.push(weight);
+
+        let generated = cognate_gen::generate_with(&opts, facts, db).unwrap();
+        let report = serde_json::to_value(&generated.report).unwrap();
+        let out: BTreeMap<_, _> = generated
+            .files
+            .into_iter()
+            .map(|f| (f.path, f.contents))
+            .collect();
+        for (method, call, end) in [
+            ("show", show, ".count().await?"),
+            ("depth", depth, ".exists().await?"),
+        ] {
+            let body = handler_fn(&out, CONTROLLER, method).unwrap();
+            if allowed {
+                let gaps = cast_path_rows(&report, &[(CONTROLLER, method, "exact", &[])]);
+                assert!(gaps.is_empty(), "{call}: {gaps:?}");
+                assert!(
+                    body.contains("Plumb::query()") && body.contains(end),
+                    "{call}: {body}"
+                );
+                if call.contains("'id'") {
+                    assert!(body.contains("Plumb::id"), "{call}: {body}");
+                }
+                if call.contains("'weight'") {
+                    assert!(body.contains("Plumb::weight"), "{call}: {body}");
+                    assert!(
+                        body.contains("crate::php::db_float_param("),
+                        "{call}: {body}"
+                    );
+                }
+            } else {
+                let gaps = cast_path_rows(
+                    &report,
+                    &[(
+                        CONTROLLER,
+                        method,
+                        "501",
+                        &[FLOAT_NUMERIC_CAST_GAP, "`plumbs.depth`"],
+                    )],
+                );
+                assert!(gaps.is_empty(), "{call}: {gaps:?}");
+                assert!(
+                    body.contains("crate::php::not_translated("),
+                    "{call}: {body}"
+                );
+            }
+        }
+    }
+}
+
 /// Whether `text` calls `name` (`Json(`) as a name of its own, not as the end of a longer one
 /// (`ToJson(`, `isJson(`).
 fn calls_name(text: &str, name: &str) -> bool {

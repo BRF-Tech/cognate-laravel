@@ -267,7 +267,7 @@ fn analyze_with_models(
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
 
-    let m = read_models(&facts, &db, driver);
+    let mut m = read_models(&facts, &db, driver);
     units.extend(m.units);
     let mut fields: BTreeMap<String, Vec<(String, ir::FieldType, bool)>> = BTreeMap::new();
     for model in &m.models {
@@ -314,7 +314,7 @@ fn analyze_with_models(
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
     let structs = &m.structs;
-    let mut r = routes::analyze(
+    let mut r = routes::analyze_with_tables(
         &facts,
         &m.structs,
         &m.kept,
@@ -323,7 +323,15 @@ fn analyze_with_models(
         (!svc.modules.is_empty()).then_some(&svc.catalog),
         &decided,
         &m.models,
+        &m.query_only,
         &|app, fields, relations| classes::analyze(&facts, structs, fields, relations, Some(app)),
+    );
+    // Add the required table descriptors only after the model and relation
+    // analysis. In particular, a polymorphic relation must never see them.
+    m.models.extend(
+        m.query_only
+            .into_iter()
+            .filter(|model| r.aggregate_tables.contains(&model.class)),
     );
     let jobs = std::mem::replace(
         &mut r.classes,
