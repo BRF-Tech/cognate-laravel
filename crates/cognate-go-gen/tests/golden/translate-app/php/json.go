@@ -233,6 +233,15 @@ type jsonCheck struct {
 	infNaN bool
 }
 
+// JSONEncodeError returns PHP's encoding error message, or "" on success.
+// The caller decides whether to return false, throw or reject the response.
+func JSONEncodeError(v any) string {
+	var check jsonCheck
+	check.walk(v, 0)
+
+	return check.msg
+}
+
 // walk is the encoder's pass over v at depth (its parent array's): false when it stops.
 func (c *jsonCheck) walk(v any, depth int) bool {
 	if v == nil {
@@ -364,6 +373,18 @@ const (
 	// JSONBlade is Blade's @json flag set (Laravel 13 CompilesJson::$encodingOptions).
 	JSONBlade = JSONHexTag | JSONHexApos | JSONHexAmp | JSONHexQuot
 )
+
+// SessionJSON encodes one session value for the PHP bridge. A value that
+// cannot cross the bridge must stop the write before encodeFloat can emit 0.
+func SessionJSON(value any) (string, error) {
+	var check jsonCheck
+	check.walk(value, 0)
+	if check.msg != "" {
+		return "", NotTranslatedHere("the session bridge cannot encode a value: " + check.msg)
+	}
+
+	return JSONEncode(value, 0), nil
+}
 
 // JSONEncode is PHP's json_encode($v, $flags) for the flags above (ext/json json_encoder.c):
 // `/` and characters past ASCII escaped unless the flags say otherwise, `\uXXXX` in lower-case

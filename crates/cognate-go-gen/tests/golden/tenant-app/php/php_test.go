@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	_ "time/tzdata"
 
@@ -1099,6 +1100,45 @@ func TestDateFromTextLikePHP(t *testing.T) {
 	}
 	if got, err := OptDateFromText(nil); got != nil || err != nil {
 		t.Errorf("OptDateFromText(nil) = %v %v", got, err)
+	}
+}
+
+func TestViewEchoFloatsLikePHP(t *testing.T) {
+	old := Views
+	t.Cleanup(func() { Views = old })
+	Views = fstest.MapFS{
+		"views/number.tmpl": {Data: []byte(`{{out (get . "n")}}|{{out (php (get (get . "row") "n"))}}`)},
+		"views/bare.tmpl":   {Data: []byte(`{{out (get . "row")}}`)},
+		"views/echo.tmpl":   {Data: []byte(`{{out (php (get . "row"))}}`)},
+	}
+	for _, c := range floatAnswers {
+		n := exportedFloat(t, c.exact)
+		data := Object{
+			{Key: "n", Value: n},
+			{Key: "row", Value: Object{{Key: "n", Value: &n}, {Key: "unused", Value: math.NaN()}}},
+		}
+		got, err := RenderView(nil, "number", data)
+		if err != nil || got != c.text+"|"+c.text {
+			t.Errorf("view echo of %s = %q, %v; want PHP text %q twice", c.exact, got, err, c.text)
+		}
+	}
+	for _, n := range []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
+		if got, err := out(n); err != nil || got != FloatString(float64(n)) {
+			t.Errorf("view echo of %v = %q, %v", n, got, err)
+		}
+	}
+	for _, row := range []any{
+		Object{{Key: "n", Value: []any{math.NaN()}}},
+		[]any{Object{{Key: "n", Value: math.Inf(1)}}},
+		[]float64{math.Inf(-1)},
+	} {
+		for _, name := range []string{"bare", "echo"} {
+			got, err := RenderView(nil, name, Object{{Key: "row", Value: row}})
+			e, ok := errors.AsType[*Exception](err)
+			if got != "" || !ok || !e.InstanceOf(NotTranslatedClass) || e.StatusCode() != http.StatusNotImplemented {
+				t.Errorf("%s printed %q, %v; want the view guard", name, got, err)
+			}
+		}
 	}
 }
 

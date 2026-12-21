@@ -759,6 +759,10 @@ impl Target for LaravelGo02 {
                 "bridgeapp/session.go",
                 include_str!("../../templates/laravel-go-0.2/bridgeapp/session.go").to_owned(),
             );
+            add(
+                "bridgeapp/session_test.go",
+                include_str!("../../templates/laravel-go-0.2/bridgeapp/session_test.go").to_owned(),
+            );
         }
         if tenancy(app) && app.driver == Driver::Postgres {
             add(
@@ -2054,7 +2058,7 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
     use cognate_gen::ir::HealthPart;
     let name = handlers::function_name("health", &h.function);
     let mut s = format!(
-        "{HEADER}\npackage handlers\n\nimport (\n\t\"math\"\n\t\"strconv\"\n\t\"strings\"\n\t\"time\"\n\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n\n// {name} is Laravel's health page (`/up`), as PHP renders it\n// (Illuminate/Foundation/resources/health-up.blade.php).\nfunc {name}(r *web.Request, _ []string) *web.Response {{\n\tstarted := time.Now()\n\tvar b strings.Builder\n"
+        "{HEADER}\npackage handlers\n\nimport (\n\t\"math\"\n\t\"strings\"\n\t\"time\"\n\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/web\"\n\n\t\"app/php\"\n)\n\n// {name} is Laravel's health page (`/up`), as PHP renders it\n// (Illuminate/Foundation/resources/health-up.blade.php).\nfunc {name}(r *web.Request, _ []string) *web.Response {{\n\tstarted := time.Now()\n\tvar b strings.Builder\n"
     );
     for p in &h.parts {
         match p {
@@ -2067,14 +2071,13 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
             // `round((microtime(true) - LARAVEL_START) * 1000)`: whole milliseconds, rounded half
             // away from zero, printed as PHP prints a whole float.
             HealthPart::ElapsedMs => {
-                s.push_str("\tb.WriteString(strconv.FormatFloat(math.Round(float64(time.Since(started).Nanoseconds())/1e6), 'f', -1, 64))\n");
+                s.push_str("\tb.WriteString(php.Str(math.Round(float64(time.Since(started).Nanoseconds())/1e6)))\n");
             }
         }
     }
     s.push_str("\n\treturn php.HTMLResponse(b.String(), 200)\n}\n");
     // A page without the parts that need them doesn't import them.
-    if !s.contains("strconv.") {
-        s = s.replace("\t\"strconv\"\n", "");
+    if !s.contains("math.Round(") {
         s = s.replace("\t\"math\"\n", "");
     }
     if !s.contains("config.From") {

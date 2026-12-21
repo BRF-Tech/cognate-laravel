@@ -90,6 +90,7 @@ struct XsrfDue;
 /// `src/app.rs`, before [`php_csrf`].
 #[middleware]
 pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Response> {
+    crate::php::check_json_gap()?;
     let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
     let reader = reads_flash(&request);
     let nonce = connector_nonce(&request);
@@ -139,6 +140,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         xsrf: touched.xsrf,
     });
     let mut response = next.run(request).await;
+    crate::php::check_json_gap()?;
     // A session write that gave the session another ID (`regenerate()`, `migrate()`) sent its
     // cookie with the handler's response: the new ID's token comes from PHP, and this cookie
     // takes its place.

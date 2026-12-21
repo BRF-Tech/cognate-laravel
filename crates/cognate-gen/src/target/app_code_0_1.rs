@@ -1436,7 +1436,10 @@ fn query(q: &AppQuery) -> String {
                 first
             }
         }
-        QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
+        // The entire plucked list becomes JSON here, including any nullable floats.
+        QEnd::Pluck(f) => {
+            format!("serde_json::json!(crate::php::json_leaf({s}.pluck({m}::{f}).await?)?)")
+        }
         QEnd::PluckCast(f, "decrypt") => {
             format!("serde_json::json!(crate::php::decrypt_each({s}.pluck({m}::{f}).await?)?)")
         }
@@ -1454,12 +1457,14 @@ fn query(q: &AppQuery) -> String {
             format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
         }
         QEnd::GetFields(fields) => {
+            // Check just the selected columns before serde_json can replace a float with null.
+            // Outside a request, propagate the first failure out of the iterator.
             let parts: Vec<String> = fields
                 .iter()
-                .map(|f| format!("{}: (row.{f})", lit(f)))
+                .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
                 .collect();
             format!(
-                "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| serde_json::json!({{ {} }})).collect::<Vec<_>>())",
+                "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?)",
                 parts.join(", ")
             )
         }
@@ -1583,6 +1588,34 @@ mod tests {
             guards,
             find_key,
         }
+    }
+
+    #[test]
+    fn query_json_checks_float_leaves_before_materializing_them() {
+        let pluck = query(&packets(QEnd::Pluck("weight".into()), vec![], None));
+        assert_eq!(
+            pluck,
+            "serde_json::json!(crate::php::json_leaf(Packet::query().pluck(Packet::weight).await?)?)"
+        );
+        let fields = query(&packets(
+            QEnd::GetFields(vec!["weight".into(), "cost".into()]),
+            vec![],
+            None,
+        ));
+        for name in ["weight", "cost"] {
+            assert!(
+                fields.contains(&format!("crate::php::json_leaf(&row.{name})?")),
+                "{fields}"
+            );
+        }
+        assert_eq!(fields.matches("json_leaf(").count(), 2, "{fields}");
+        assert!(
+            fields.contains(".collect::<laravel::Result<Vec<_>>>()?"),
+            "{fields}"
+        );
+        // Iterating the native values is not a JSON conversion.
+        let list = query(&packets(QEnd::PluckList("weight".into()), vec![], None));
+        assert_eq!(list, "Packet::query().pluck(Packet::weight).await?");
     }
 
     fn id_column(value: E, from_opt: bool) -> E {

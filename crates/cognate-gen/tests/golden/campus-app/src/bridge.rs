@@ -34,6 +34,7 @@ pub fn routes(route: &mut laravel::routing::Router) {
 /// Returns the context (later bridge calls run in it with `bridge.in_context(..)`) and the
 /// connection's name.
 pub async fn tenant(key: &str) -> laravel::Result<(cognate::PhpContext, String)> {
+    crate::php::check_json_gap()?;
     let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
     let Some(context) = bridge.resolve_context("tenant", "id", key).await? else {
         return Err(laravel::abort_with(
@@ -198,6 +199,7 @@ pub async fn call(
     method: &str,
     args: serde_json::Value,
 ) -> laravel::Result<serde_json::Value> {
+    crate::php::check_json_gap()?;
     let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
     Ok(bridge.call(service, method, args).await?)
 }

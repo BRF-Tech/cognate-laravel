@@ -94,7 +94,7 @@ pub async fn get_nested(cognate_locale: crate::lang::Locale) -> laravel::Result<
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn get_page(cognate_locale: crate::lang::Locale) -> laravel::Result<Response> {
-    Ok(laravel::view::view("greeting", serde_json::json!({ "user": ("ayşe".to_owned()), "n": (3_i64), "cognate::locale": (cognate_locale.as_str().to_owned()) })).into_response())
+    Ok(laravel::view::view("greeting", serde_json::json!({ "user": ("ayşe".to_owned()), "n": (3_i64), "cognate::locale": (crate::php::view_float(&(cognate_locale.as_str().to_owned()))?) })).into_response())
 }
 
 /// PHP: `Closure (routes/web.php:23)` (routes/web.php:23).

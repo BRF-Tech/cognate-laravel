@@ -788,6 +788,11 @@ pub fn float_text(f: f64) -> String {
     float_to_string(f)
 }
 
+/// A nullable float as response text. Null is empty and non-finite values keep their spelling.
+pub fn opt_float_text(v: Option<f64>) -> String {
+    v.map(float_text).unwrap_or_default()
+}
+
 /// `is_string($x)` on an array value.
 pub fn json_is_string(v: Value) -> bool {
     v.is_string()
@@ -1428,6 +1433,55 @@ pub fn coll_values(v: &Value) -> laravel::Result<Value> {
 /// Why a JSON answer with a NAN or an INF in it answers 501 ([`json_finite`]).
 pub const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500";
 
+tokio::task_local! {
+    // A worker may poll many requests, and a request may move to another worker.
+    static JSON_GAP: std::cell::Cell<bool>;
+}
+
+/// Run one HTTP request, including error rendering. Once serde_json has replaced a non-finite
+/// float with null, even an unrelated response can depend on that loss. Check the result of
+/// the whole pipeline, including responses that do not use `Json`.
+pub async fn json_request<F: std::future::Future>(future: F) -> laravel::Result<F::Output> {
+    JSON_GAP
+        .scope(std::cell::Cell::new(false), async move {
+            let output = future.await;
+            check_json_gap()?;
+            Ok(output)
+        })
+        .await
+}
+
+/// Inspect a leaf before building a JSON value. Keep the original type and ownership.
+/// Commands, jobs and spawned tasks without an HTTP scope must stop at the conversion.
+pub fn json_leaf<T: serde::Serialize>(value: T) -> laravel::Result<T> {
+    if !json_is_finite(&value) {
+        JSON_GAP
+            .try_with(|gap| gap.set(true))
+            .map_err(|_| not_translated(FLOAT_JSON_GAP))?;
+    }
+    Ok(value)
+}
+
+/// Blade can print a non-finite float as text or pass it to `@json`. Once the
+/// view data is built, serde would have discarded that distinction.
+pub const FLOAT_VIEW_GAP: &str = "a view renders NAN/INF: PHP prints NAN/INF, and its @json throws";
+
+pub fn view_float<T: serde::Serialize>(value: T) -> laravel::Result<T> {
+    check_json_gap()?;
+    if !json_is_finite(&value) {
+        return Err(not_translated(FLOAT_VIEW_GAP));
+    }
+    Ok(value)
+}
+
+/// Stop before a write or an RPC. Checking the flag never clears it.
+pub fn check_json_gap() -> laravel::Result<()> {
+    if JSON_GAP.try_with(std::cell::Cell::get).unwrap_or(false) {
+        return Err(not_translated(FLOAT_JSON_GAP));
+    }
+    Ok(())
+}
+
 /// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
 /// `Json` with the floats Laravel's `JsonResponse` writes (`json_encode`, [`PhpJsonFloats`]).
 /// Every other byte is the same as laravel-rust's `Json`'s.
@@ -1444,6 +1498,7 @@ impl Json<Value> {
 
 /// Laravel's JsonResponse accepts 512 nested arrays or objects, including empty ones.
 pub fn check_json_depth(value: &Value) -> laravel::Result<()> {
+    check_json_gap()?;
     fn fits(value: &Value, remaining: usize) -> bool {
         match value {
             Value::Array(items) => {
@@ -1486,9 +1541,8 @@ impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
 /// answers 501 ([`FLOAT_JSON_GAP`]): PHP's `json_encode` refuses it and Laravel's `JsonResponse`
 /// throws, where serde_json would write `null`.
 pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value> {
-    if !json_is_finite(v) {
-        return Err(not_translated(FLOAT_JSON_GAP));
-    }
+    let v = json_leaf(v)?;
+    check_json_gap()?;
     serde_json::to_value(v)
         .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
 }
@@ -1860,10 +1914,10 @@ pub fn random_pick<T: Clone>(items: &[T]) -> laravel::Result<T> {
 /// A collection's `groupBy('column')` (Laravel 13 `Collection::groupBy`): the items by the
 /// column's value as a PHP array key (a boolean as its integer, null as `""`), each group a list
 /// in the items' order, the groups in the order their first item came.
-pub fn group_by<T>(items: Vec<T>, key: impl Fn(&T) -> Value) -> laravel::Result<Vec<(Value, Vec<T>)>> {
+pub fn group_by<T>(items: Vec<T>, key: impl Fn(&T) -> laravel::Result<Value>) -> laravel::Result<Vec<(Value, Vec<T>)>> {
     let mut out: Vec<(Value, Vec<T>)> = Vec::new();
     for item in items {
-        let k = match key(&item) {
+        let k = match key(&item)? {
             Value::Bool(b) => Value::from(i64::from(b)),
             Value::Null => Value::String(String::new()),
             other => other,
@@ -2152,6 +2206,88 @@ fn php_int_prefix(s: &str) -> i64 {
     };
     let n: String = digits.chars().take_while(char::is_ascii_digit).collect();
     n.parse::<i64>().map_or(0, |n| sign * n)
+}
+
+#[cfg(test)]
+mod json_gap_tests {
+    use super::*;
+    use crate::errors::guard_tests::assert_guard;
+
+    fn assert_gap(error: &laravel::Error) {
+        assert_guard("non-finite JSON value", error);
+        assert_eq!(Exception::caught(error, &[]).message, FLOAT_JSON_GAP);
+    }
+
+    #[tokio::test]
+    async fn an_intermediate_array_stops_even_a_text_answer_but_only_in_its_request() {
+        let dirty = json_request(async {
+            let data = serde_json::json!([json_leaf(f64::NAN).unwrap()]);
+            assert!(data[0].is_null());
+            tokio::task::yield_now().await;
+            assert_gap(&check_json_gap().unwrap_err());
+            assert_gap(&check_json_gap().unwrap_err());
+            "text"
+        });
+        let clean = json_request(async {
+            tokio::task::yield_now().await;
+            check_json_gap().unwrap();
+            json_leaf([Some(2.5_f64), None]).unwrap()
+        });
+        // Interleave both requests on the same thread, then reuse it.
+        let (dirty, clean) = tokio::join!(dirty, clean);
+        assert_gap(&dirty.unwrap_err());
+        assert_eq!(clean.unwrap(), [Some(2.5), None]);
+        json_request(async { check_json_gap().unwrap() }).await.unwrap();
+        assert_gap(&json_leaf(f32::INFINITY).unwrap_err());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_request_keeps_its_flag_across_yields_and_spawn_gets_no_flag() {
+        let dirty = tokio::spawn(json_request(async {
+            let _ = json_leaf([Some(f64::NEG_INFINITY)]).unwrap();
+            for _ in 0..25 {
+                tokio::task::yield_now().await;
+                assert_gap(&check_json_gap().unwrap_err());
+            }
+        }));
+        let clean = tokio::spawn(json_request(async {
+            tokio::spawn(async {
+                assert_gap(&json_leaf(f64::INFINITY).unwrap_err());
+            })
+            .await
+            .unwrap();
+            for _ in 0..25 {
+                tokio::task::yield_now().await;
+                check_json_gap().unwrap();
+            }
+        }));
+        assert_gap(&dirty.await.unwrap().unwrap_err());
+        clean.await.unwrap().unwrap();
+    }
+
+    #[test]
+    fn views_check_the_model_before_non_finite_fields_turn_into_null() {
+        #[derive(serde::Serialize)]
+        struct Row {
+            rate: Option<f64>,
+        }
+        let good = Row { rate: Some(1.25) };
+        assert_eq!(view_float(&good).unwrap().rate, Some(1.25));
+        for f in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let Err(error) = view_float(&Row { rate: Some(f) }) else {
+                panic!("non-finite view data");
+            };
+            assert_guard("view data", &error);
+            assert_eq!(Exception::caught(&error, &[]).message, FLOAT_VIEW_GAP);
+        }
+    }
+
+    #[test]
+    fn outside_http_the_first_conversion_fails_without_a_runtime() {
+        assert_gap(&json_leaf(vec![Some(f64::NAN)]).unwrap_err());
+        assert_eq!(json_leaf(1.25_f64).unwrap(), 1.25);
+        check_json_gap().unwrap();
+    }
 }
 
 #[cfg(test)]
@@ -2527,9 +2663,11 @@ mod tests {
     #[test]
     fn groups_and_sorts_like_laravel() {
         let rows = vec![(3_i64, 2_i64), (1, 9), (3, 1), (1, 1)];
-        let g = group_by(rows.clone(), |r| serde_json::json!(r.0)).unwrap();
+        let g = group_by(rows.clone(), |r| json_finite(&r.0)).unwrap();
         assert_eq!(g, vec![(serde_json::json!(3), vec![(3, 2), (3, 1)]), (serde_json::json!(1), vec![(1, 9), (1, 1)])]);
-        let g = group_by(vec![Some(1_i64), None, Some(1)], |r| serde_json::json!(r)).unwrap();
+        let g = group_by(vec![Some(1_i64), None, Some(1)], json_finite).unwrap();
+        let error = group_by(vec![f64::INFINITY], json_finite).unwrap_err();
+        crate::errors::guard_tests::assert_guard("group key", &error);
         assert_eq!(g[1].0, serde_json::json!(""));
         let s = sort_by_int(with_positions(vec![(1, 5_i64), (2, 3), (3, 5), (4, 1)]), |r| r.1);
         let keys: Vec<serde_json::Value> = s.iter().map(|(k, _)| k.clone()).collect();

@@ -3604,7 +3604,7 @@ fn health_module(h: &Health) -> String {
                 s.push_str("    page.push_str(&php_e(&laravel::config().app.name));\n");
             }
             HealthPart::ElapsedMs => {
-                s.push_str("    page.push_str(&format!(\"{:.0}\", started.elapsed().as_secs_f64() * 1000.0));\n");
+                s.push_str("    page.push_str(&crate::php::float_text((started.elapsed().as_secs_f64() * 1000.0).round()));\n");
             }
         }
     }
@@ -4647,7 +4647,7 @@ fn response(e: &E) -> String {
         E::View { name, data, .. } => {
             let parts: Vec<String> = data
                 .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, "view_float")))
                 .collect();
             if parts.is_empty() {
                 format!(
@@ -4673,7 +4673,7 @@ fn response(e: &E) -> String {
         } => {
             let parts: Vec<String> = data
                 .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, "view_float")))
                 .collect();
             // The views without model method calls share one arm; each view with calls has its
             // own (generators v0.12).
@@ -4743,7 +4743,7 @@ fn view_with_calls(
 ) -> String {
     let parts: Vec<String> = data
         .iter()
-        .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+        .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, "view_float")))
         .collect();
     let mut out = format!(
         "let cognate_data = serde_json::json!({{ {} }}); ",
@@ -4755,7 +4755,7 @@ fn view_with_calls(
             out,
             "let cognate_call_{} = async {{ Ok::<serde_json::Value, laravel::Error>({}) }}.await; ",
             c.n,
-            json(&c.value)
+            json_with(&c.value, "view_float")
         );
         let files: Vec<String> = c.files.iter().map(|f| lit(f)).collect();
         list.push(format!(
@@ -4773,22 +4773,19 @@ fn view_with_calls(
     out
 }
 
-/// A value inside `serde_json::json!`.
+/// An intermediate JSON value. Check a non-literal before serde can erase a NAN or an INF.
 fn json(e: &E) -> String {
+    json_with(e, "json_leaf")
+}
+
+fn json_with(e: &E, probe: &str) -> String {
     match e {
-        E::JsonObject(items) => {
-            let parts: Vec<String> = items
-                .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
-                .collect();
-            format!("serde_json::json!({{ {} }})", parts.join(", "))
+        E::JsonObject(_) | E::JsonArray(_) => {
+            format!("serde_json::json!({})", json_inner(e, probe))
         }
-        E::JsonArray(items) => {
-            let parts: Vec<String> = items.iter().map(json_inner).collect();
-            format!("serde_json::json!([{}])", parts.join(", "))
-        }
-        E::ToJson(v) => json_of_value(expr(v)),
-        other => json_of_value(expr(other)),
+        E::ToJson(v) => json_with(v, probe),
+        other if is_json_literal(other) => json_of_value(expr(other)),
+        other => json_of_value(format!("crate::php::{probe}(&({}))?", expr(other))),
     }
 }
 
@@ -4874,22 +4871,27 @@ fn is_json_literal(e: &E) -> bool {
     )
 }
 
-fn json_inner(e: &E) -> String {
+fn json_inner(e: &E, probe: &str) -> String {
     match e {
         E::JsonObject(items) => {
             let parts: Vec<String> = items
                 .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, probe)))
                 .collect();
             format!("{{ {} }}", parts.join(", "))
         }
         E::JsonArray(items) => format!(
             "[{}]",
-            items.iter().map(json_inner).collect::<Vec<_>>().join(", ")
+            items
+                .iter()
+                .map(|v| json_inner(v, probe))
+                .collect::<Vec<_>>()
+                .join(", ")
         ),
-        E::ToJson(v) => format!("({})", expr(v)),
+        E::ToJson(v) => json_inner(v, probe),
         E::Null => "null".to_owned(),
-        other => format!("({})", expr(other)),
+        other if is_json_literal(other) => format!("({})", expr(other)),
+        other => format!("(crate::php::{probe}(&({}))?)", expr(other)),
     }
 }
 
@@ -5027,10 +5029,10 @@ fn expr(e: &E) -> String {
                 QueryEnd::GetFields(fields) => {
                     let parts: Vec<String> = fields
                         .iter()
-                        .map(|f| format!("{}: (row.{f})", lit(f)))
+                        .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
                         .collect();
                     format!(
-                        "{q}.get().await?.into_iter().map(|row| serde_json::json!({{ {} }})).collect::<Vec<_>>()",
+                        "{q}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?",
                         parts.join(", ")
                     )
                 }
@@ -5858,6 +5860,25 @@ mod cognate_tests {
     /// `ModelNotFoundException` as PHP raises it (`Exception::model_not_found`), with the key as
     /// given (bound once) or without ids, not laravel-rust's `ModelNotFound`, whose text isn't
     /// PHP's.
+    #[test]
+    fn nested_json_values_check_the_leaf_before_building_the_array() {
+        let data = E::JsonObject(vec![(
+            "values".to_owned(),
+            E::JsonArray(vec![
+                E::ToJson(Box::new(E::Var("rate".to_owned(), Ty::Float))),
+                E::Int(3),
+            ]),
+        )]);
+        for (code, probe) in [
+            (json(&data), "json_leaf"),
+            (answer_json(&data), "json_finite"),
+            (json_with(&data, "view_float"), "view_float"),
+        ] {
+            assert_eq!(code.matches("crate::php::").count(), 1, "{code}");
+            assert!(code.contains(&format!("{probe}(&(rate))?")), "{code}");
+        }
+    }
+
     #[test]
     fn find_or_fail_and_first_or_fail_raise_phps_model_not_found_exception() {
         let find = E::FindOrFail {

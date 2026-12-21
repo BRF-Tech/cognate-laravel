@@ -90,7 +90,7 @@ pub(crate) async fn run(
     crate::errors::php_text(&cognate_value)?
 };
         cognate_set_row_revision = true;
-        row.meta = Some(serde_json::json!({ "reader": ({
+        row.meta = Some(serde_json::json!({ "reader": (crate::php::json_leaf(&({
     let format = format.clone();
     #[allow(unused_parens)]
     let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -99,7 +99,7 @@ pub(crate) async fn run(
     })()
     .map_err(crate::errors::Exception::php)?;
     crate::errors::php_text(&cognate_value)?
-}) }));
+}))?) }));
         cognate_set_row_meta = true;
         if !cognate_exists_row {
             row.active = true;

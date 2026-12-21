@@ -239,7 +239,18 @@ func Bin2hex(s string) string {
 	return hex.EncodeToString([]byte(s))
 }
 
-// JsonEncode is json_encode($value, $flags): false (as PHP's value) when PHP can't encode it.
+// JsonEncode is the service's json_encode call. PHP returns false on failure
+// unless JSON_THROW_ON_ERROR requests a catchable JsonException.
 func JsonEncode(v Value, flags int64) Value {
-	return php.JSONEncode(ToJSON(v), int(flags))
+	const jsonPartialOutputOnError = 512
+	const jsonThrowOnError = 4_194_304
+	data := ToJSON(v)
+	if msg := php.JSONEncodeError(data); msg != "" && flags&jsonPartialOutputOnError == 0 {
+		if flags&jsonThrowOnError != 0 {
+			Throw("JsonException", msg)
+		}
+		return false
+	}
+
+	return php.JSONEncode(data, int(flags))
 }

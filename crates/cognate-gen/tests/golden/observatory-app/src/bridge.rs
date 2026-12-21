@@ -75,6 +75,7 @@ impl SessionWrites {
         if ops.is_empty() {
             return outcome;
         }
+        crate::php::check_json_gap()?;
         let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
         let written = bridge
             .session_write(&self.cookies, serde_json::Value::Array(ops))
@@ -87,6 +88,30 @@ impl SessionWrites {
         }
         Ok(response)
     }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn a_non_finite_value_stops_deferred_session_writes_even_on_error() {
+    let result = crate::php::json_request(async {
+        let pending = SessionWrites {
+            cookies: String::new(),
+            ops: std::sync::Mutex::new(Vec::new()),
+        };
+        let value = crate::php::json_leaf(f64::INFINITY).unwrap();
+        pending.push(serde_json::json!({"op": "put", "value": value}));
+        let outcome = Err(laravel::abort_with(500, "other error".to_owned()));
+        let Err(error) = pending.finish(outcome).await else {
+            panic!("the pending session write was accepted");
+        };
+        crate::errors::guard_tests::assert_guard("before session_write", &error);
+        assert_eq!(
+            crate::errors::Exception::caught(&error, &[]).message,
+            crate::php::FLOAT_JSON_GAP
+        );
+    })
+    .await;
+    crate::errors::guard_tests::assert_guard("session outcome", &result.unwrap_err());
 }
 
 /// A handler's body, run before its session writes are sent ([`SessionWrites::finish`]).

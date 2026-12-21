@@ -28,7 +28,7 @@ pub(crate) async fn run(
     out: &mut crate::console_php::Out<'_>,
 ) -> laravel::Result<u8> {
     let base = cognate_arg_endpoint.clone();
-    let posted = crate::http_client::Pending::new("POST", format!("{}/readings", base.clone())).as_form().data(serde_json::json!({ "station": ("roof mast".to_owned()), "temps": [(18_i64), (21.5_f64)], "flags": { "frost": (false), "wind": (true) }, "note": (()), "unit": ("C/°".to_owned()) }))?.send().await?;
+    let posted = crate::http_client::Pending::new("POST", format!("{}/readings", base.clone())).as_form().data(serde_json::json!({ "station": ("roof mast".to_owned()), "temps": [(18_i64), (21.5_f64)], "flags": { "frost": (false), "wind": (true) }, "note": null, "unit": ("C/°".to_owned()) }))?.send().await?;
     out.line(None, &format!("readings: {}", posted.status()));
     let forecast = crate::http_client::Pending::new("GET", format!("{}/forecast?stale=1", base.clone())).accept_json().query(serde_json::json!({ "days": (3_i64), "place": ("north & south".to_owned()), "mark": ("~x".to_owned()) }))?.send().await?;
     out.line(None, &format!("forecast: {} {}", forecast.status(), forecast.body()));

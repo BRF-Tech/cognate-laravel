@@ -265,6 +265,7 @@ where
     T: CacheValue,
     F: AsyncFnOnce() -> laravel::Result<T>,
 {
+    crate::php::check_json_gap()?;
     let store = store()?;
     if let Some(value) = get(&store, key).await? {
         if returns.array() && !matches!(value, PhpValue::Array(_)) {
@@ -273,12 +274,14 @@ where
         return T::from_php(value, returns);
     }
     let value = compute().await?;
+    crate::php::check_json_gap()?;
     put(&store, key, &value.to_php(), ttl).await?;
     Ok(value)
 }
 
 /// `Cache::forget($key)` (`Repository::forget`, :777-790).
 pub async fn forget(key: &str) -> laravel::Result<bool> {
+    crate::php::check_json_gap()?;
     let store = store()?;
     forget_in(&store, key).await
 }

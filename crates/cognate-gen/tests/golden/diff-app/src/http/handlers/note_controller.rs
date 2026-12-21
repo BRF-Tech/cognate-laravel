@@ -19,7 +19,7 @@ use crate::http::inputs::note_controller_inputs::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(serde_json::Value::Array(Note::query().order_by(Note::id).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "title": (row.title), "created_at": (row.created_at) })).collect::<Vec<_>>())))?), "request_id": (crate::php::json_finite(&(laravel::str::uuid().to_string()))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "data": (crate::php::json_finite(&(serde_json::Value::Array(Note::query().order_by(Note::id).get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "title": (crate::php::json_leaf(&row.title)?), "created_at": (crate::php::json_leaf(&row.created_at)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?), "request_id": (crate::php::json_finite(&(laravel::str::uuid().to_string()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NoteController@store` (app/Http/Controllers/NoteController.php:44).
@@ -118,6 +118,6 @@ pub async fn preview(Params(note_key): Params<i64>) -> laravel::Result<Response>
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    let response = crate::http_client::Pending::new("POST", "https://preview.test/notes".to_owned()).header("X-Note", Some(note.id.to_string()), false).data(serde_json::json!({ "title": (note.title.clone()) }))?.send().await?;
+    let response = crate::http_client::Pending::new("POST", "https://preview.test/notes".to_owned()).header("X-Note", Some(note.id.to_string()), false).data(serde_json::json!({ "title": (crate::php::json_leaf(&(note.title.clone()))?) }))?.send().await?;
     Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(response.status()))?), "body": (crate::php::json_finite(&(response.body()))?) })).checked()?.into_response())
 }

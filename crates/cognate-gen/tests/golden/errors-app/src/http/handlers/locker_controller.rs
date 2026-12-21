@@ -361,7 +361,7 @@ pub async fn pluck_jnote() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_label() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(Locker::query().pluck(Locker::label).await?)))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Locker::query().pluck(Locker::label).await?)?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckPin` (app/Http/Controllers/LockerController.php:434).

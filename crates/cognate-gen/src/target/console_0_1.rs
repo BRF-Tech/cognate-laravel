@@ -40,7 +40,7 @@ pub fn expr_of(c: &ConsoleE) -> String {
             if *keyed { format!("{pick}.1") } else { pick }
         }
         ConsoleE::GroupBy { list, field, .. } => format!(
-            "crate::php::group_by({}, |cognate_m| serde_json::json!(cognate_m.{field}))?",
+            "crate::php::group_by({}, |cognate_m| crate::php::json_finite(&cognate_m.{field}))?",
             owned(list)
         ),
         ConsoleE::GroupGet { groups, key } => format!(

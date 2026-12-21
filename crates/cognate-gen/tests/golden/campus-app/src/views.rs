@@ -359,6 +359,7 @@ pub fn call(n: usize, views: &'static [&'static str], result: laravel::Result<se
 /// the file's path in the app. View rendering runs synchronously (laravel-rust-http 0.1.5
 /// `src/view/mod.rs:193`), so the call it reached is read right after it.
 pub fn render(name: &str, mut data: serde_json::Value, calls: Vec<Call>) -> laravel::Result<laravel::http::Response> {
+    crate::php::check_json_gap()?;
     let mut failed = Vec::new();
     if let serde_json::Value::Object(map) = &mut data {
         for (n, views, result) in calls {

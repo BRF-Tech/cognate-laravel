@@ -4469,20 +4469,33 @@ impl T<'_, '_> {
             }
             other => {
                 let (v, ty) = self.expr(line, other)?;
-                Some(match ty {
-                    Ty::Response => v,
-                    Ty::Str => E::Text {
-                        value: Box::new(v),
-                        status: 200,
-                    },
-                    Ty::Null => E::Text {
-                        value: Box::new(E::Str(String::new())),
-                        status: 200,
-                    },
-                    _ => E::JsonResponse {
-                        value: Box::new(self.json(v, &ty)),
-                        status: 200,
-                    },
+                // Router::toResponse writes scalars as HTML. json_encode() returns
+                // string|false even though the island carries it as a mixed value.
+                let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
+                let value = match &ty {
+                    Ty::Response => return Some(v),
+                    Ty::Str => v,
+                    Ty::Null => E::Str(String::new()),
+                    Ty::Int => E::ToText(Box::new(v)),
+                    Ty::Float => text("float_text", v),
+                    Ty::Opt(t) if **t == Ty::Float => text("opt_float_text", v),
+                    Ty::Opt(t) if **t == Ty::Int => text("opt_int_text_or_empty", v),
+                    Ty::Opt(t) if **t == Ty::Str => text("opt_text_or_empty", v),
+                    Ty::Bool => text("json_text", self.to_json(v, &ty)),
+                    Ty::Opt(t) if **t == Ty::Bool => text("json_text", self.to_json(v, &ty)),
+                    Ty::Json if matches!(other, Expr::Call(f, _) if f == "json_encode") => {
+                        text("json_text", v)
+                    }
+                    _ => {
+                        return Some(E::JsonResponse {
+                            value: Box::new(self.json(v, &ty)),
+                            status: 200,
+                        });
+                    }
+                };
+                Some(E::Text {
+                    value: Box::new(value),
+                    status: 200,
                 })
             }
         }
@@ -5917,7 +5930,14 @@ impl T<'_, '_> {
                 let (v, ty) = self.expr(line, x)?;
                 match ty {
                     Ty::Str => Some((v, Ty::Str)),
-                    Ty::Int | Ty::Float => Some((E::ToText(Box::new(v)), Ty::Str)),
+                    Ty::Int => Some((E::ToText(Box::new(v)), Ty::Str)),
+                    Ty::Float => Some((
+                        E::App(Box::new(AppE::Php {
+                            op: "float_text",
+                            args: vec![v],
+                        })),
+                        Ty::Str,
+                    )),
                     _ => {
                         self.gap(
                             line,
@@ -6890,6 +6910,44 @@ function f($n, $q) {
         };
         assert_eq!(t.stmts.len(), 1);
         assert_eq!(counts.translated, counts.expressions);
+    }
+
+    #[test]
+    fn a_returned_float_is_text_unless_json_is_requested() {
+        let file = php::parse(
+            b"<?php
+Route::get('/plain', fn () => 1.5);
+Route::get('/json', fn () => response()->json(1.5, 201));
+",
+        );
+        let (s, n) = (BTreeMap::new(), BTreeMap::new());
+        let bodies: Vec<_> = file
+            .closures()
+            .into_iter()
+            .map(|f| {
+                let (body, _) = translate(&ctx(&s, &n), f, &[], None, None, &RouteBinds::default());
+                let Body::Translated(t) = body else {
+                    panic!("{body:?}")
+                };
+                t.stmts
+            })
+            .collect();
+        assert_eq!(
+            bodies,
+            vec![
+                vec![S::Return(E::Text {
+                    value: Box::new(E::App(Box::new(AppE::Php {
+                        op: "float_text",
+                        args: vec![E::Float(1.5)],
+                    }))),
+                    status: 200,
+                })],
+                vec![S::Return(E::JsonResponse {
+                    value: Box::new(E::ToJson(Box::new(E::Float(1.5)))),
+                    status: 201,
+                })],
+            ]
+        );
     }
 
     #[test]

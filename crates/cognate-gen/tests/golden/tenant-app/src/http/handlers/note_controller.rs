@@ -46,7 +46,7 @@ pub async fn seen_central(Params(id_text): Params<String>) -> laravel::Result<Re
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Note::query().order_by(Note::id).get().await?.into_iter().map(|row| serde_json::json!({ "id": (row.id), "title": (row.title) })).collect::<Vec<_>>())))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Note::query().order_by(Note::id).get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "title": (crate::php::json_leaf(&row.title)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NoteController@archive` (app/Http/Controllers/NoteController.php:16).

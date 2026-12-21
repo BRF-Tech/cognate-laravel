@@ -48,7 +48,7 @@ pub async fn index(Params(workspace): Params<String>) -> laravel::Result<Respons
         return Err(crate::errors::Exception::http(404, String::new()));
     };
     let boards = crate::bridge::run_in::<serde_json::Value, _>(&(ws.clone()).id.to_string(), async {
-        return Ok(crate::php::coll_values(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Board::query().order_by(Board::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "id": (b.id), "title": (b.title.clone()) }))); } crate::php::keyed_array(cognate_out) }))?);
+        return Ok(crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Board::query().order_by(Board::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "id": (crate::php::json_leaf(&(b.id))?), "title": (crate::php::json_leaf(&(b.title.clone()))?) }))); } crate::php::keyed_array(cognate_out) }))?))?);
     })
     .await?;
     Ok(Json(serde_json::json!({ "workspace": (crate::php::json_finite(&(ws.id.clone()))?), "boards": (crate::php::json_finite(&(boards.clone()))?) })).checked()?.into_response())

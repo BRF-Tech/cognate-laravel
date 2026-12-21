@@ -25,7 +25,7 @@ pub async fn payment_controller_refusal(mut e: crate::errors::Exception) -> lara
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_text(&cognate_value)?
-    }, vec![("reason", serde_json::json!(code.clone())), ("status", serde_json::json!(status))]));
+    }, vec![("reason", serde_json::json!(crate::php::json_leaf(&(code.clone()))?)), ("status", serde_json::json!(crate::php::json_leaf(&(status))?))]));
 }
 
 /// PHP: `App\Http\Controllers\PaymentController::scaled` (app/Http/Controllers/PaymentController.php:38).

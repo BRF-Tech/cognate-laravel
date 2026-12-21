@@ -33,7 +33,7 @@ impl NotifyPartnerOfPaidInvoice {
             return Ok(());
         }
         let document = {
-        let cognate_i0 = crate::errors::php_value(&serde_json::json!({ "invoice": (self.invoice_number.clone()), "amount_cents": (self.amount_cents), "currency": (self.currency.clone()), "state": ("paid".to_owned()) }));
+        let cognate_i0 = crate::errors::php_value(&serde_json::json!({ "invoice": (crate::php::json_leaf(&(self.invoice_number.clone()))?), "amount_cents": (crate::php::json_leaf(&(self.amount_cents))?), "currency": (crate::php::json_leaf(&(self.currency.clone()))?), "state": ("paid".to_owned()) }));
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
             use crate::php_rt;

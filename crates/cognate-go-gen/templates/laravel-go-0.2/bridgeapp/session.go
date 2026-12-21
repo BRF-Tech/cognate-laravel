@@ -20,12 +20,22 @@ import (
 // app's choosing); the PHP side writes only the keys cognate-bridge.session.keys lists.
 type SessionWrites struct {
 	ops []bridge.SessionOp
+	err error
 }
 
-// Put is $session->put($key, $value): the value as PHP's json_encode writes it and its
-// json_decode($json, true) reads it back.
-func (s *SessionWrites) Put(key string, value any) {
-	s.ops = append(s.ops, bridge.Put(key, json.RawMessage(php.JSONEncode(value, 0))))
+// Put queues one PHP session value. An invalid value stops the whole batch.
+func (s *SessionWrites) Put(key string, value any) error {
+	if s.err != nil {
+		return s.err
+	}
+	raw, err := php.SessionJSON(value)
+	if err != nil {
+		s.err = err
+		return err
+	}
+	s.ops = append(s.ops, bridge.Put(key, json.RawMessage(raw)))
+
+	return nil
 }
 
 // Forget is $session->forget($keys) (and remove()/pull() whose value is dropped).
@@ -50,6 +60,9 @@ func (s *SessionWrites) Migrate(destroy bool) {
 // error's page, web/web.go:91-99), as StartSession adds it to every response; the web group's
 // EncryptCookies encrypts it with the shared APP_KEY as PHP's would.
 func (s *SessionWrites) Finish(r *web.Request, res *web.Response) *web.Response {
+	if s.err != nil {
+		return web.Fail(s.err)
+	}
 	if len(s.ops) == 0 {
 		return res
 	}

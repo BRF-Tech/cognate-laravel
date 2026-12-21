@@ -2631,7 +2631,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let line = match op {
                         SessionOp::Put { key, value } => {
                             let v = self.json_value(value)?;
-                            format!("cognate_goSession.Put({}, {v})", quote(key))
+                            self.line(&format!(
+                                "if err := cognate_goSession.Put({}, {v}); err != nil {{",
+                                quote(key)
+                            ));
+                            self.depth += 1;
+                            self.fail_line("err");
+                            self.depth -= 1;
+                            self.line("}");
+                            continue;
                         }
                         SessionOp::Forget(keys) => {
                             let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
@@ -3700,7 +3708,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
                 (t, Ty::Opt(Box::new(Ty::Int)))
             }
-            ("json_text", [Ty::Json]) => {
+            ("opt_float_text", [Ty::Opt(x)]) if **x == Ty::Float => {
+                self.uses("app/php");
+                (format!("php.Str(php.OptJSON({}))", code(0)), Ty::Str)
+            }
+            ("float_text", [Ty::Float]) | ("json_text", [Ty::Json]) => {
                 self.uses("app/php");
                 (format!("php.Str({})", code(0)), Ty::Str)
             }

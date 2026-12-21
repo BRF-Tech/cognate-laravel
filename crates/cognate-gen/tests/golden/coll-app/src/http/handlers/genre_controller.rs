@@ -22,7 +22,7 @@ pub async fn copies(Params(code): Params<String>) -> laravel::Result<Response> {
     let Some(book) = book.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    let copies = if { let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? }.is_some() { crate::php::coll_values(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Book::query().filter(Book::shelf_id.eq((crate::php::must_some({ let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? }, "books".to_owned())?).id)).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "title": (b.title.clone()), "tag": (crate::app_code::book_price_tag(b.clone()).await?) }))); } crate::php::keyed_array(cognate_out) }))? } else { serde_json::json!([]) };
+    let copies = if { let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? }.is_some() { crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Book::query().filter(Book::shelf_id.eq((crate::php::must_some({ let cognate_of = book.clone(); Shelf::query().filter(Shelf::id.eq(cognate_of.shelf_id)).first().await? }, "books".to_owned())?).id)).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "title": (crate::php::json_leaf(&(b.title.clone()))?), "tag": (crate::php::json_leaf(&(crate::app_code::book_price_tag(b.clone()).await?))?) }))); } crate::php::keyed_array(cognate_out) }))?))? } else { serde_json::json!([]) };
     Ok(Json(serde_json::json!({ "copies": (crate::php::json_finite(&(copies.clone()))?) })).checked()?.into_response())
 }
 
@@ -32,7 +32,7 @@ pub async fn copies(Params(code): Params<String>) -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn featured() -> laravel::Result<Response> {
-    let rows = crate::php::coll_values(&serde_json::json!(crate::php::coll_filter(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, s) in (&Shelf::query().order_by(Shelf::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { let cognate_v: serde_json::Value = crate::php::block::<serde_json::Value, _>(async {
+    let rows = crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_filter(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, s) in (&Shelf::query().order_by(Shelf::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { let cognate_v: serde_json::Value = crate::php::block::<serde_json::Value, _>(async {
 let genre = {
         let cognate_i0 = {
         crate::php_rt::set_config(crate::php::php_config());
@@ -50,7 +50,7 @@ let genre = {
 let Some(genre) = genre.clone() else {
     return Ok(crate::php::null_json());
 };
-return Ok(serde_json::json!({ "name": (s.name.clone()), "genre": ({
+return Ok(serde_json::json!({ "name": (crate::php::json_leaf(&(s.name.clone()))?), "genre": (crate::php::json_leaf(&({
         let genre = genre.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -59,7 +59,7 @@ return Ok(serde_json::json!({ "name": (s.name.clone()), "genre": ({
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_text(&cognate_value)?
-    }), "aisles": ({
+    }))?), "aisles": (crate::php::json_leaf(&({
         let genre = genre.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -68,9 +68,9 @@ return Ok(serde_json::json!({ "name": (s.name.clone()), "genre": ({
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }) }));
-}).await?; cognate_out.push((cognate_k, serde_json::json!(cognate_v.clone()))); } crate::php::keyed_array(cognate_out) }))?))?;
-    let tags = crate::php::coll_values(&serde_json::json!(crate::php::coll_unique(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, cognate_item) in crate::php::foreach_entries(&serde_json::json!(crate::php::coll_collapse({ let mut cognate_out = Vec::new(); for (_, s) in (&Shelf::query().filter(Shelf::labels.is_not_null()).order_by(Shelf::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push(serde_json::json!(match s.labels.clone() { Some(value) => value, None => serde_json::json!([]) })); } cognate_out })?))? { let t = crate::php::strict_text(cognate_item)?; cognate_out.push((cognate_k, serde_json::json!(if t.clone().contains(&":".to_owned()) { t.clone() } else { format!("tag:{}", t.clone()) }))); } crate::php::keyed_array(cognate_out) }))?))?;
+    }))?) }));
+}).await?; cognate_out.push((cognate_k, serde_json::json!(crate::php::json_leaf(&(cognate_v.clone()))?))); } crate::php::keyed_array(cognate_out) }))?))?))?))?;
+    let tags = crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_unique(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, cognate_item) in crate::php::foreach_entries(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_collapse({ let mut cognate_out = Vec::new(); for (_, s) in (&Shelf::query().filter(Shelf::labels.is_not_null()).order_by(Shelf::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push(serde_json::json!(crate::php::json_leaf(&(match s.labels.clone() { Some(value) => value, None => serde_json::json!([]) }))?)); } cognate_out })?))?))? { let t = crate::php::strict_text(cognate_item)?; cognate_out.push((cognate_k, serde_json::json!(crate::php::json_leaf(&(if t.clone().contains(&":".to_owned()) { t.clone() } else { format!("tag:{}", t.clone()) }))?))); } crate::php::keyed_array(cognate_out) }))?))?))?))?;
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(rows.clone()))?), "tags": (crate::php::json_finite(&(tags.clone()))?), "joined": (crate::php::json_finite(&(format!("# {}", crate::php::implode(" ".to_owned(), tags.clone())?).trim_matches(PHP_WHITESPACE).to_owned()))?), "quiet": (crate::php::json_finite(&(crate::php::mb_strtolower(&"ÇAĞRI Ünal".to_owned())))?) })).checked()?.into_response())
 }
 
@@ -99,7 +99,7 @@ pub async fn page(Params(kind): Params<String>) -> laravel::Result<Response> {
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_text(&cognate_value)?
-    }; match cognate_view.as_str() { "catalog::cover" | "catalog::spine" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "kind": (kind.clone()), "size": ({
+    }; match cognate_view.as_str() { "catalog::cover" | "catalog::spine" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "kind": (crate::php::view_float(&(kind.clone()))?), "size": (crate::php::view_float(&({
         let style = style.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -108,7 +108,7 @@ pub async fn page(Params(kind): Params<String>) -> laravel::Result<Response> {
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }) })).into_response(), _ => return Err(crate::errors::Exception::app(&["InvalidArgumentException", "LogicException", "Exception", "Throwable"], match cognate_view.split_once("::") { Some((cognate_ns, _)) if !["catalog"].contains(&cognate_ns) => format!("No hint path defined for [{cognate_ns}]."), _ => format!("View [{cognate_view}] not found.") }, Vec::new())), } })
+    }))?) })).into_response(), _ => return Err(crate::errors::Exception::app(&["InvalidArgumentException", "LogicException", "Exception", "Throwable"], match cognate_view.split_once("::") { Some((cognate_ns, _)) if !["catalog"].contains(&cognate_ns) => format!("No hint path defined for [{cognate_ns}]."), _ => format!("View [{cognate_view}] not found.") }, Vec::new())), } })
 }
 
 /// PHP: `App\Http\Controllers\GenreController@stock` (app/Http/Controllers/GenreController.php:63).
@@ -148,7 +148,7 @@ pub async fn stock(Params(name): Params<String>) -> laravel::Result<Response> {
     let cognate_was_shelf_updated_at = shelf.updated_at.clone();
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_shelf_updated_at = false;
-    shelf.labels = Some(serde_json::json!({ "en": (name.clone()), "path": ("a/b".to_owned()) }));
+    shelf.labels = Some(serde_json::json!({ "en": (crate::php::json_leaf(&(name.clone()))?), "path": ("a/b".to_owned()) }));
     cognate_set_shelf_labels = true;
     if !cognate_exists_shelf {
         shelf.category = Some("new".to_owned());

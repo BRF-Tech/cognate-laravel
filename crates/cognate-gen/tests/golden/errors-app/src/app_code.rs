@@ -20,6 +20,6 @@ pub async fn heirlet_observer_created(mut heirlet: Heirlet, mut cognate_attribut
 
 /// PHP: `App\Observers\HeirletObserver::updated` (app/Observers/HeirletObserver.php:16).
 pub async fn heirlet_observer_updated(mut heirlet: Heirlet) -> laravel::Result<()> {
-    let _ = laravel::model::create!(Heirlog { kind: "updated".to_owned(), noted: Some(serde_json::json!({ "code": (heirlet.code.clone()) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let _ = laravel::model::create!(Heirlog { kind: "updated".to_owned(), noted: Some(serde_json::json!({ "code": (crate::php::json_leaf(&(heirlet.code.clone()))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     return Ok(());
 }

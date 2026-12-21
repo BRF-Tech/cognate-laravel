@@ -334,6 +334,7 @@ impl Pending {
     /// are left and `when` agrees, after the wait: the list's entry for the attempt, else the
     /// fixed wait.
     pub async fn send(self) -> laravel::Result<Response> {
+        crate::php::check_json_gap()?;
         let url = self.target();
         let Some(retry) = self.retry.clone() else {
             return self.send_once(&url).await;
@@ -348,6 +349,7 @@ impl Pending {
         loop {
             attempt += 1;
             left -= 1;
+            crate::php::check_json_gap()?;
             let (error, decided) = match self.send_once(&url).await {
                 Ok(r) if r.successful() || !r.failed() => return Ok(r),
                 Ok(r) => {
@@ -779,6 +781,30 @@ mod tests {
             { "method": "POST", "url": "https://hooks.test/in", "status": 202, "headers": { "X-Seen": ["yes"] }, "body": { "text": "queued" } },
             { "method": "GET", "url": "https://down.test/", "connection_failed": "cURL error 6: Could not resolve host: down.test" },
         ])
+    }
+
+    #[tokio::test]
+    async fn a_non_finite_leaf_stops_the_request_before_the_first_attempt() {
+        replayed(fakes(), async {
+            let rejected = crate::php::json_request(async {
+                let _ = crate::php::json_leaf(f64::INFINITY).unwrap();
+                let error = Pending::new("POST", "https://hooks.test/in".to_owned())
+                    .send()
+                    .await
+                    .unwrap_err();
+                crate::errors::guard_tests::assert_guard("before HTTP", &error);
+            })
+            .await
+            .unwrap_err();
+            crate::errors::guard_tests::assert_guard("HTTP outcome", &rejected);
+            // A clean request can still consume the first recorded answer.
+            let answer = Pending::new("POST", "https://hooks.test/in".to_owned())
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(answer.status(), 202);
+        })
+        .await;
     }
 
     #[tokio::test]

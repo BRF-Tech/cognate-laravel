@@ -45,7 +45,7 @@ pub(crate) async fn run(
     out.line(Some("warning"), "Reports over the limit are cut.");
     out.line(Some("error"), "<fg=red>Orders without a customer are skipped.</>");
     if cognate_arg_detailed {
-        out.table(&["Status".to_owned(), "Count".to_owned()], &serde_json::json!([[("open".to_owned()), (open)], [("limit".to_owned()), (limit)]]))?;
+        out.table(&["Status".to_owned(), "Count".to_owned()], &serde_json::json!([[("open".to_owned()), (crate::php::json_leaf(&(open))?)], [("limit".to_owned()), (crate::php::json_leaf(&(limit))?)]]))?;
     }
     let mut bar = crate::console_php::ProgressBar::new(out, 3_i64);
     bar.advance(1_i64);

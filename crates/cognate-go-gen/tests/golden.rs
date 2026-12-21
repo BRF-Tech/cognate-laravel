@@ -2389,6 +2389,29 @@ fn a_model_names_its_accessors_by_what_php_does_with_them_on_go() {
     assert!(!finial.contains("gloss"), "{finial}");
 }
 
+#[test]
+fn a_session_put_stops_the_handler_on_a_rejected_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("bridge-app");
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "session()->forget('acting_for');";
+    assert_eq!(source.matches(old).count(), 1);
+    let put = "session()->put('acting_for', 1.25);";
+    std::fs::write(&file, source.replace(old, put)).unwrap();
+    opts.app_dir = app;
+    let out = outputs_of(&opts, false);
+    let handler = go_func(&out["handlers/order_controller.go"], "OrderControllerLeave");
+    let mut lines = handler.lines().map(str::trim);
+    let put = lines
+        .find(|line| line.starts_with("if err := cognate_goSession.Put("))
+        .expect("session Put must be checked");
+    assert!(put.ends_with("err != nil {"), "{handler}");
+    assert_eq!(lines.next(), Some("return web.Fail(err)"));
+}
+
 /// bridge-app's `OrderController@conceal` on Go: `makeHiddenIf()` is Eloquent's, not the
 /// package's, so it isn't a bridge call to the package; it answers 501 naming the call.
 #[test]
@@ -6467,6 +6490,20 @@ fn every_go_json_answer_refuses_nan_and_inf_like_php() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn scalar_returns_use_php_text_and_encode_only_once_on_go() {
+    let out = outputs("tenant-app");
+    let handler = |method| handler_fn(&out, "FathomletController", method).unwrap();
+    assert!(handler("castReturn").contains("php.HTMLResponse(php.Str(php.OptJSON(row.Fcast))"));
+    let encoded = handler("castEncoded");
+    assert_eq!(encoded.matches("phprt.JsonEncode(").count(), 1);
+    assert!(encoded.contains("php.HTMLResponse(php.Str(phprt.ToJSON("));
+    assert!(!encoded.contains("php.JSONResponse("));
+    assert!(handler("trueReturn").contains("php.HTMLResponse(php.Str(true), 200)"));
+    assert!(handler("falseReturn").contains("php.HTMLResponse(php.Str(false), 200)"));
+    assert!(handler("readCast").contains("php.JSONResponse(php.Object{"));
 }
 
 /// The text and DB-parameter writers on every route of `FLOAT_WRITER_PATHS`, the 501s of

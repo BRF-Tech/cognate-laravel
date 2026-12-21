@@ -18,7 +18,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(laravel::view::view("sky", serde_json::json!({ "count": (i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Ok(laravel::view::view("sky", serde_json::json!({ "count": (crate::php::view_float(&(i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@beacon` (app/Http/Controllers/SkyController.php:64).
@@ -118,7 +118,7 @@ pub async fn remember(Params(observer): Params<String>, request: laravel::http::
     let cognate_session = crate::bridge::SessionWrites::new(&request);
     let cognate_outcome = crate::bridge::session_scope(async {
         // $request->session()->put() (app/Http/Controllers/SkyController.php:40)
-        cognate_session.push(serde_json::json!({ "op": "put", "key": "observer", "value": (serde_json::json!(observer.clone())) }));
+        cognate_session.push(serde_json::json!({ "op": "put", "key": "observer", "value": (serde_json::json!(crate::php::json_leaf(&(observer.clone()))?)) }));
         Ok(Json(serde_json::json!({ "observer": (crate::php::json_finite(&(observer.clone()))?) })).checked()?.into_response())
     })
     .await;

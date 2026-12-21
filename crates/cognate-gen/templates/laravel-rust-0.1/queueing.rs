@@ -51,6 +51,7 @@ pub async fn run<J>(
 where
     J: laravel::queue::Job + Send + 'static,
 {
+    crate::php::check_json_gap()?;
     if after_commit.unwrap_or(target.after_commit) {
         let target = target.clone();
         // A replayed request's frozen clock (`crate::clock`) goes with the job: the callback runs
@@ -85,6 +86,7 @@ async fn push<J>(job: J, target: &Target, queue: Option<String>) -> laravel::Res
 where
     J: laravel::queue::Job + Send + 'static,
 {
+    crate::php::check_json_gap()?;
     if target.driver == "sync" {
         return laravel::queue::dispatch_sync(job).await;
     }

@@ -296,6 +296,30 @@ func TestHashesAndBase64AsPHP(t *testing.T) {
 	}
 }
 
+// The encoded column of float-answers.json is the string cast of PHP's
+// json_encode result. A failed call casts to "", unlike a JSON zero.
+func TestJsonEncodeKeepsTheServiceFailureValue(t *testing.T) {
+	const throw = 4_194_304
+	for _, f := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		v := NewArray().With("v", f)
+		if got := JsonEncode(v, php.JSONUnescapedSlashes); got != false || ToStr(got) != "" {
+			t.Errorf("json_encode with %v returned %#v, want false", f, got)
+		}
+		_, err := Catch(func() Value { return JsonEncode(v, throw) })
+		var e *php.Exception
+		if !errors.As(err, &e) || !e.InstanceOf("JsonException") || !e.InstanceOf("Throwable") ||
+			e.Message != "Inf and NaN cannot be JSON encoded" {
+			t.Errorf("json_encode with %v raised %v, want JsonException", f, err)
+		}
+	}
+	if got := JsonEncode(List(math.Inf(1)), 512|throw); got != "[0]" {
+		t.Errorf("partial output = %v, want [0]", got)
+	}
+	if got := JsonEncode(List(1.5, "/"), php.JSONUnescapedSlashes); got != "[1.5,\"/\"]" {
+		t.Errorf("valid output changed: %v", got)
+	}
+}
+
 // Expectations from PHP 8.4 (`php -r`).
 func TestHexdecDechexAndJSONDecodeAsPHP(t *testing.T) {
 	for in, want := range map[string]Value{
