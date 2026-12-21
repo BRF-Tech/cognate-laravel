@@ -156,6 +156,8 @@ use std::path::{Path, PathBuf};
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "common/objects.rs"]
+mod objects;
 #[path = "common/policy_reach.rs"]
 mod policy_reach;
 #[path = "common/report_counts.rs"]
@@ -243,6 +245,7 @@ fn options(fixture: &str) -> Options {
             "granary-fixture-rust",
         ),
         "routes-app" => (fixtures.join("app"), "routes-fixture-rust"),
+        "handles-app" => (fixtures.join("app"), "handles-fixture-rust"),
         "keyed-app" => (
             root().join("../../php/tests/fixtures/keyed-app"),
             "keyed-fixture-rust",
@@ -9145,6 +9148,42 @@ fn a_route_is_not_complete_when_an_interface_reaches_an_untranslated_method() {
 #[test]
 fn the_calls_followed_by_name_still_count_against_a_route() {
     let bad = stub_reach_rows(stub_reach::GUARDS);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What is wrong with handles-app's routes of one group of cases (`common/objects.rs`).
+fn objects(group: &str) -> Vec<String> {
+    let generated = cognate_gen::generate(&options("handles-app")).expect("generate");
+    let report = serde_json::to_value(&generated.report).unwrap();
+    objects::check(&root().join("tests/fixtures"), group, "rust", &report)
+}
+
+/// An object under a second name (kept by another, returned, put into an array), one of the two
+/// changed: PHP shows the change under both.
+#[test]
+fn an_object_that_changes_is_not_copied() {
+    let bad = objects("copies");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An object changed through another object's property, or given to two places at once.
+#[test]
+fn an_object_changed_inside_another_is_that_object() {
+    let bad = objects("nested");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An object where its parent class or an interface is declared or asked for.
+#[test]
+fn an_object_is_one_of_its_parents_objects() {
+    let bad = objects("parents");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `===` and `==` of two objects, and the functions that compare with them.
+#[test]
+fn two_equal_objects_are_not_one_object() {
+    let bad = objects("identity");
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

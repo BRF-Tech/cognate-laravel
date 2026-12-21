@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use cognate_gen::{Options, SchemaSource};
 
+#[path = "../../cognate-gen/tests/common/objects.rs"]
+mod objects;
 #[path = "../../cognate-gen/tests/common/policy_reach.rs"]
 mod policy_reach;
 #[path = "../../cognate-gen/tests/common/report_counts.rs"]
@@ -5745,6 +5747,43 @@ fn no_generated_go_route_reaches_a_policy_ability() {
             .collect();
         bad.extend(policy_reach::check_code(fixture, &files, &names));
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What is wrong with handles-app's routes of one group of cases (`common/objects.rs`).
+fn objects(group: &str) -> Vec<String> {
+    let outputs = outputs("handles-app");
+    let report = serde_json::from_str(&outputs["cognate/report.json"]).unwrap();
+    let fixtures = cognate_dir().join("crates/cognate-gen/tests/fixtures");
+    objects::check(&fixtures, group, "go", &report)
+}
+
+/// An object under a second name (kept by another, returned, put into an array), one of the two
+/// changed: PHP shows the change under both.
+#[test]
+fn an_object_that_changes_is_not_copied() {
+    let bad = objects("copies");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An object changed through another object's property, or given to two places at once.
+#[test]
+fn an_object_changed_inside_another_is_that_object() {
+    let bad = objects("nested");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An object where its parent class or an interface is declared or asked for.
+#[test]
+fn an_object_is_one_of_its_parents_objects() {
+    let bad = objects("parents");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `===` and `==` of two objects, and the functions that compare with them.
+#[test]
+fn two_equal_objects_are_not_one_object() {
+    let bad = objects("identity");
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 

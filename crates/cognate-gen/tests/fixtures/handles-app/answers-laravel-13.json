@@ -1,0 +1,582 @@
+{
+    "laravel": "13.48.0",
+    "php": "8.4.28",
+    "answers": {
+        "copies/stored": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/bodykept": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/setter": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/optkept": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/holderhit": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/twoholders": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/viewer": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/ifacekept": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/counted": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/alias": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/vialocal": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/ternary": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/matched": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/elvis": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/coalesced": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/returned": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/chained": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/passreturned": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/identity": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/fluent": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/fluentkept": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/fluentread": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/passed": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/passedstatic": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/toucher": {
+            "status": 200,
+            "body": "{\"label\":11}"
+        },
+        "copies/arraylate": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/arrayhit": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/arraytwice": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/arrayloop": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/bag": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/baghit": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/listed": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/closurecap": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/closurelate": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/closureparam": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/staticprop": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/singleton": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/cloned": {
+            "status": 200,
+            "body": "{\"label\":0}"
+        },
+        "copies/readonly": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/enumshare": {
+            "status": 200,
+            "body": "{\"label\":\"lowlow\"}"
+        },
+        "copies/fresh": {
+            "status": 200,
+            "body": "{\"label\":0}"
+        },
+        "copies/moved": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/propwrite": {
+            "status": 200,
+            "body": "{\"label\":5}"
+        },
+        "copies/propinc": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/propappend": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/closureuse": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/foreachhit": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/heldtwo": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/traitbump": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/parentbump": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/keptboth": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/keptchanged": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/sharer": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/registers": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/registerslist": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/registersstatic": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/getterwrite": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/freshresult": {
+            "status": 200,
+            "body": "{\"label\":0}"
+        },
+        "copies/freshlocal": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/handlerStored": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerCounted": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerAlias": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerFluent": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/handlerPassed": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerViewer": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerViewerhit": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerIface": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerPeek": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "copies/handlerTray": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/handlerTraycall": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "copies/handlerOne": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/deep": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/deeparg": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/deeper": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/deepiface": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/deepparam": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/viaarg": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/tempcall": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/ternarycall": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/ternaryarg": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/elementcall": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/sameargs": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/madeinside": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/madeinsidearg": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/argorder": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/onlyread": {
+            "status": 200,
+            "body": "{\"label\":3}"
+        },
+        "nested/printed": {
+            "status": 200,
+            "body": "{\"label\":\"card\"}"
+        },
+        "nested/handlerDeep": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "nested/handlerDeeparg": {
+            "status": 200,
+            "body": "{\"label\":1}"
+        },
+        "parents/subparam": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subdirect": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subnull": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subreturn": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subdirectret": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subprop": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subclosure": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subinst": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/subcaught": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/subiface": {
+            "status": 200,
+            "body": "{\"label\":7}"
+        },
+        "parents/subinsttyped": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/instiface": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/instdeep": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/instdeeptyped": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/ifacedeep": {
+            "status": 200,
+            "body": "{\"label\":\"horn\"}"
+        },
+        "parents/ifaceenum": {
+            "status": 200,
+            "body": "{\"label\":\"siren\"}"
+        },
+        "parents/instframework": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/isa": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/issub": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/insttypediface": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "parents/insttypedother": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "parents/phpinterface": {
+            "status": 200,
+            "body": "{\"label\":0}"
+        },
+        "parents/handlerCatchany": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        },
+        "parents/handlerCatchparent": {
+            "status": 200,
+            "body": "{\"label\":\"lost\"}"
+        },
+        "identity/samename": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/samekept": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/samepoint": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/twopoints": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/equalpoints": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/inarray": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/privequal": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/looseequal": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/looseinarray": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/notsame": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/matchobj": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "identity/arraysearch": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/arraykeys": {
+            "status": 200,
+            "body": "{\"label\":0}"
+        },
+        "identity/splid": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/splhash": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/spaceship": {
+            "status": 200,
+            "body": "{\"label\":-1}"
+        },
+        "identity/untypedsame": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/untypedarrays": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/nullsame": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/containsstrict": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/searchstrict": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/uniquestrict": {
+            "status": 200,
+            "body": "{\"label\":2}"
+        },
+        "identity/wherestrict": {
+            "status": 200,
+            "body": "{\"label\":0}"
+        },
+        "identity/collcontains": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/handlerIdent": {
+            "status": 200,
+            "body": "{\"label\":true}"
+        },
+        "identity/handlerTwopoints": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/handlerEqual": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/handlerContainsstrict": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "identity/handlerInarray": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "parents/insttypedclass": {
+            "status": 200,
+            "body": "{\"label\":false}"
+        },
+        "parents/handlerCatchReturn": {
+            "status": 200,
+            "body": "{\"label\":\"square\"}"
+        }
+    }
+}
