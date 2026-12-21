@@ -558,6 +558,14 @@ request: two ways to PHP's order.
 PHP-only guards (`Auth::guard('x')->check()/guest()/id()/user()`): `bridgeapp.PhpUserOn(r,
 guard)`, `Client.AuthUser` with the request's cookies and a replay's act-as on that guard.
 
+### Floating-point values
+
+A scalar response and a SQL parameter use PHP's text at 14 significant digits. A JSON
+response uses PHP's `serialize_precision=-1`. The database driver receives a float parameter
+as text, so SQLite can preserve `NAN`, `INF` and `-INF` as text even in a real column.
+PostgreSQL `real` values that would change when widened to a double have a gap in the
+report. See [the Rust target's examples](generate.md#floating-point-values).
+
 ### Run-time guards
 
 The rule is the Rust target's ([generate.md](generate.md#run-time-guards)): where a value decides at
@@ -567,6 +575,15 @@ the app takes and no render callback sees. One constructor makes the error,
 `php.Render` answers it with `Not Implemented`, and Laravel Go's log names the reason. The Go
 guards:
 
+- a JSON response that would encode invalid UTF-8, more than 512 nested containers or
+  a non-finite number. This includes JSON returned by an error renderer. A failed renderer
+  sends the guard response without the original status or headers.
+- a fresh SQLite model read when the driver has already converted `NAN`, `INF` or
+  `-INF` text into a non-finite float. PHP reads the text as a string on an uncast
+  column and as zero with a float cast. A direct `pluck` retains the original text
+  and can apply the cast. Loading relations checks the records being loaded.
+- a session value that cannot cross the JSON bridge. The whole pending batch stops before
+  any session write. A view can still print a scalar `NAN` or `INF` as PHP text.
 - an integer overflow in `+`, `-` or `*` of a service, `hash()` and `hash_hmac()` with another
   algorithm than `sha256`; division by zero, `intdiv(PHP_INT_MIN, -1)`, `%` by zero and a negative
   shift throw PHP's own errors;

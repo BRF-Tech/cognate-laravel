@@ -1152,6 +1152,20 @@ $request->is('api/*') || $request->expectsJson()` in Laravel 13's skeleton) is t
 same rules into a tree the target prints as `should_render_json`, which decides between Laravel's HTML error page (below) and
 [the JSON PHP's handler sends](#json-error-bodies).
 
+### Floating-point values
+
+A route returning a scalar sends PHP's text as HTML. For example, returning `0.1 + 0.2`
+writes `0.3`. Passing the same value to `response()->json()` writes `0.30000000000000004`.
+The first uses PHP's 14 significant digits. A JSON response uses `serialize_precision=-1`.
+Laravel binds a floating-point SQL parameter using the same text as the scalar response.
+For a typed double the Rust target parses that text before binding it.
+
+The report identifies uses of PostgreSQL `real` columns where widening a binary float
+would change the value PHP obtains from the column's text. The Rust generator also keeps
+a model in PHP when a float cast would decode a `numeric` or `decimal` column as a double.
+Loading that model could fail even if a handler reads only its key. The affected handlers
+stop at the reported gap.
+
 ### Run-time guards
 
 Some values decide at run time whether the generated code can do what PHP does. Where it can't, it
@@ -1178,6 +1192,18 @@ The guards, each with its reason:
   or the `file:line` where the translation stops; the report's unit lists why. Also a route a
   dispatcher can't decide, a request without an optional route parameter the handler needs, and a
   view a computed name picks that didn't convert.
+- **A JSON response** stops before writing its status or body if the value contains a
+  non-finite number or more than 512 nested arrays and objects. The outer response
+  counts toward that limit. Rust strings always contain valid UTF-8. The same depth
+  and number checks apply to JSON from an error renderer.
+- **An intermediate JSON value** can lose a non-finite float when Rust converts it to
+  `null`. The request records the failure before conversion and stops before sending the
+  value to a view, session or bridge. A command or job outside a request stops at the
+  conversion itself. A later request starts with a clean state.
+- **A database value** stops a write or filter when SQLite would store `NAN` or either
+  infinity as text and the generated parameter has type `f64`. PostgreSQL can also return
+  special `numeric` values as text that the Rust decimal decoder refuses. The guard matches
+  those specific column errors. Other database errors follow the usual exception path.
 - **An integer overflow in `+`, `-` or `*`** of a translated service: PHP goes on with a float,
   which the typed integer can't hold.
 - **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
