@@ -409,6 +409,44 @@ mod tests {
     }
 
     #[test]
+    fn reassigning_a_borrowed_parameter_does_not_replace_the_callers_object() {
+        let out = app(r"enum Tone { case High; case Low; }
+            class Point { public function __construct(public int $x) {} }
+            class Swap {
+                public function __construct(Tone $value) { $value = Tone::High; }
+                public function plain(Point $p): int { $p = new Point(7); return $p->x; }
+                public function nullable(?Point $p): int { $p = new Point(8); return $p->x; }
+                public function local(): int {
+                    $p = new Point(1);
+                    $before = $p->x;
+                    $p = new Point(7);
+                    return $before * 10 + $p->x;
+                }
+                public function value(Tone $t): Tone { $t = Tone::High; return $t; }
+            }");
+        let world = out.catalog.world.unwrap();
+        let class = r"App\Swap";
+        for method in ["plain", "nullable"] {
+            assert!(!world.fully_translated(class, method), "{method}");
+        }
+        for method in ["value", "local", pi::CONSTRUCTOR] {
+            assert!(world.fully_translated(class, method), "{method}");
+        }
+        let item = out
+            .modules
+            .iter()
+            .flat_map(|m| &m.items)
+            .find(|i| i.class.fqn == class)
+            .unwrap();
+        let pi::ClassBody::Struct(s) = &item.body else {
+            panic!("missing class")
+        };
+        assert!(s.ctor.sig.params[0].reassigned);
+        let method = s.methods.iter().find(|m| m.member.php == "value").unwrap();
+        assert!(method.sig.params[0].reassigned);
+    }
+
+    #[test]
     fn filling_a_singleton_once_is_distinct_from_mutating_it_afterwards() {
         let quiet = app(r"class Example {
                 public function keep(Counter $c): Boxed { return new Boxed($c); }

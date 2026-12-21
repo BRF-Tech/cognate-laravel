@@ -2041,7 +2041,34 @@ fn this_prop(e: &Expr) -> Option<&str> {
     }
 }
 
+/// Follow object properties all the way back to the binding Rust borrows.
+fn object_root(mut e: &Expr) -> Option<&str> {
+    while let Expr::Prop { object, .. } = e {
+        e = object;
+    }
+    match e {
+        Expr::Var(name) => Some(name),
+        _ => None,
+    }
+}
+
+/// The type of `$this` or an object reached through its fields.
+fn this_object<'a>(world: &'a World, c: &'a ClassInfo, e: &Expr) -> Option<&'a ClassInfo> {
+    if php::is_this(e) {
+        return Some(c);
+    }
+    let Expr::Prop { object, name, .. } = e else {
+        return None;
+    };
+    let T::Obj(class) = &this_object(world, c, object)?.prop(name)?.ty else {
+        return None;
+    };
+    world.class(class)
+}
+
 fn stmt_mutates(world: &World, c: &ClassInfo, s: &Stmt, hit: &mut bool) {
+    let lends_field =
+        |a: &php::Arg| this_object(world, c, &a.value).is_some_and(|k| world.mutable(&k.fqn));
     php::visit_stmt(s, &mut |e| match e {
         Expr::Assign { target, .. } => {
             if this_prop(target).is_some() {
@@ -2058,20 +2085,22 @@ fn stmt_mutates(world: &World, c: &ClassInfo, s: &Stmt, hit: &mut bool) {
                 *hit = true;
             }
         }
-        Expr::MethodCall { object, method, .. } => {
-            if php::is_this(object) {
-                if c.method(method).is_some_and(|m| m.mut_self) {
-                    *hit = true;
-                }
-            } else if let Some(p) = this_prop(object)
-                && let Some(T::Obj(cls)) = c.prop(p).map(|p| &p.ty)
-                && world
-                    .class(cls)
-                    .and_then(|k| k.method(method))
-                    .is_some_and(|m| m.mut_self)
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            ..
+        } => {
+            if this_object(world, c, object)
+                .and_then(|k| k.method(method))
+                .is_some_and(|m| m.mut_self)
+                || args.iter().any(lends_field)
             {
                 *hit = true;
             }
+        }
+        Expr::StaticCall { args, .. } | Expr::New { args, .. } => {
+            *hit |= args.iter().any(lends_field);
         }
         _ => {}
     });
@@ -2557,7 +2586,7 @@ fn constructor(
     ctor: Option<&MethodInfo>,
 ) -> (pi::Constructor, Vec<Gap>, (usize, usize)) {
     let info = ctor_info(c, ctor);
-    let (sig, _) = signature(world, &info);
+    let (mut sig, _) = signature(world, &info);
     let mut t = Tr::new(world, c, Some(&info), CtxKind::Constructor);
     let mut gaps = Vec::new();
     if let Some(g) = &info.sig_gap {
@@ -2565,6 +2594,7 @@ fn constructor(
     }
     // Field initializers: promoted parameters, then defaults.
     let mut fields = Vec::new();
+    let mut pending = BTreeSet::new();
     for p in &c.props {
         let member = pi::Member {
             php: p.php.clone(),
@@ -2585,6 +2615,10 @@ fn constructor(
                 None => match &p.ty {
                     T::Value => Some(pi::FieldInit::Null),
                     T::Opt(_) => Some(pi::FieldInit::NoneOpt),
+                    T::Obj(_) => {
+                        pending.insert(p.php.clone());
+                        None
+                    }
                     _ => {
                         let assigned = info.func.body.iter().any(|s| {
                             let mut found = false;
@@ -2616,7 +2650,66 @@ fn constructor(
             }
         }
     }
-    let body = t.body(&info.func.body);
+    // An object has no null or zero initializer. Lift leading assignments in
+    // PHP order while no expression needs the instance being constructed.
+    let mut stmts = info.func.body.as_slice();
+    while !pending.is_empty() {
+        let [
+            Stmt::Expr(
+                line,
+                Expr::Assign {
+                    op: AssignOp::Assign,
+                    target,
+                    value,
+                },
+            ),
+            rest @ ..,
+        ] = stmts
+        else {
+            break;
+        };
+        let Expr::Prop {
+            object,
+            name,
+            nullsafe: false,
+        } = &**target
+        else {
+            break;
+        };
+        let Some(p) = c.prop(name) else {
+            break;
+        };
+        let mut reads_this = false;
+        php::visit_expr(value, &mut |e| reads_this |= php::is_this(e));
+        if !php::is_this(object) || reads_this || !pending.contains(name) {
+            break;
+        }
+        t.line = *line;
+        let Some(init) = t.expr_as(value, &p.ty) else {
+            break;
+        };
+        fields.push((
+            pi::Member {
+                php: p.php.clone(),
+                name: p.rust.clone(),
+            },
+            pi::FieldInit::Expr(init),
+        ));
+        pending.remove(name);
+        stmts = rest;
+    }
+    if let Some(name) = pending.first() {
+        t.gap(
+            info.func.line,
+            GapClass::NotYet,
+            "object property without a leading independent initializer",
+            format!("`$this->{name}`"),
+        );
+    }
+    let body = t.body(stmts);
+    for p in &mut sig.params {
+        p.reassigned = t.mutated.contains(&p.var);
+    }
     gaps.extend(t.gaps.iter().cloned());
     let counts = (t.counts.0, if gaps.is_empty() { t.counts.0 } else { 0 });
     let decl_line = ctor.map(|m| m.func.line);
@@ -2715,12 +2808,11 @@ fn method_code(
     m: &MethodInfo,
 ) -> (pi::Method, Vec<Gap>, (usize, usize)) {
     let (mut sig, _) = signature(world, m);
-    // The translated body assigns these parameters: their binding is `mut` (only there: a stub
-    // doesn't assign them, and an unneeded `mut` is a warning). Only by-value slots: an object
-    // parameter is already a reference.
+    // Enum cases are values too. Borrowed object parameters that the body
+    // rebinds stop in check_reassignment before a signature is emitted.
     let reassigned = reassigned_params(m);
     for (p, info) in sig.params.iter_mut().zip(&m.params) {
-        p.reassigned = reassigned.contains(&info.rust) && !matches!(info.ty, T::Obj(_));
+        p.reassigned = reassigned.contains(&info.rust);
     }
     let method = |sig: pi::Signature, body: pi::MethodBody| pi::Method {
         member: member_of(m),
@@ -3194,6 +3286,75 @@ fn xn(node: pi::Expr, ty: T) -> X {
 /// `x`'s node, for a node over it.
 fn bx(x: &X) -> Box<pi::Expr> {
     Box::new(x.node.clone())
+}
+
+/// A call holds its receiver and its earlier object arguments while it
+/// evaluates the remaining arguments. Even an integer result can hide a
+/// second, mutable borrow (for example `$c->read($c->bump())`).
+fn nested_borrow_conflict(world: &World, call: &mut pi::Expr) -> Option<String> {
+    fn path(e: &pi::Expr) -> Option<Vec<&str>> {
+        match &e.kind {
+            K::This => Some(vec!["this"]),
+            K::Var(name) => Some(vec![name.as_str()]),
+            K::Prop { object, field } => {
+                let mut parts = path(object)?;
+                parts.push(&field.php);
+                Some(parts)
+            }
+            _ => None,
+        }
+    }
+
+    fn conflict(world: &World, e: &mut pi::Expr, held: &[Vec<&str>]) -> Option<String> {
+        let target = match &e.kind {
+            K::MethodCall { object, method, .. } => match &object.ty {
+                pi::Ty::Obj(c) if world.method_mutates(&c.fqn, &method.php) => {
+                    Some(object.as_ref())
+                }
+                _ => None,
+            },
+            K::Ref {
+                x, mutable: true, ..
+            } => Some(x.as_ref()),
+            _ => None,
+        };
+        // One borrow includes the other. Sibling fields are independent.
+        if let Some(write) = target.and_then(path)
+            && held
+                .iter()
+                .any(|p| p.starts_with(&write) || write.starts_with(p))
+        {
+            return Some(format!("`${}`", write.join("->")));
+        }
+        let mut found = None;
+        e.for_each_child_mut(&mut |_| {}, &mut |child| {
+            if found.is_none() {
+                found = conflict(world, child, held);
+            }
+        });
+        found
+    }
+
+    let mut held = Vec::new();
+    let args = match &mut call.kind {
+        K::MethodCall { object, args, .. } | K::NullsafeCall { object, args, .. } => {
+            held.extend(path(object));
+            args
+        }
+        K::New { args, .. } | K::StaticCall { args, .. } => args,
+        _ => return None,
+    };
+    for arg in args {
+        if !held.is_empty()
+            && let Some(place) = conflict(world, arg, &held)
+        {
+            return Some(place);
+        }
+        if let K::Ref { x, .. } | K::OptRef(x) = &arg.kind {
+            held.extend(path(x));
+        }
+    }
+    None
 }
 
 /// A method as the tree names it.
@@ -3710,6 +3871,26 @@ impl<'w> Tr<'w> {
         Some((keys, cur))
     }
 
+    /// PHP can replace a parameter's handle locally. A borrowed parameter
+    /// cannot hold the replacement or change which object its caller owns.
+    fn check_reassignment(&mut self, name: &str) -> Option<()> {
+        if let Some(param) = self
+            .method
+            .and_then(|m| m.params.iter().find(|p| p.php == name))
+        {
+            let ty = match &param.ty {
+                T::Opt(inner) => inner.as_ref(),
+                ty => ty,
+            };
+            if let T::Obj(class) = ty
+                && !self.world.is_enum(class)
+            {
+                return self.not_yet("reassignment of an object parameter", format!("`${name}`"));
+            }
+        }
+        Some(())
+    }
+
     fn assign(&mut self, op: AssignOp, target: &Expr, value: &Expr) -> Option<pi::Stmt> {
         // Compound assignments: `$x op= v` is `$x = $x op v`.
         if op != AssignOp::Assign {
@@ -3734,6 +3915,7 @@ impl<'w> Tr<'w> {
         }
         match target {
             Expr::Var(n) if n != "this" => {
+                self.check_reassignment(n)?;
                 let x = self.expr(value)?;
                 if matches!(x.ty, T::Opt(_) | T::Null | T::Value) {
                     self.narrowed.remove(n);
@@ -3830,6 +4012,7 @@ impl<'w> Tr<'w> {
                 Some(pi::ListTarget::Path { place, keys })
             }
             Expr::Var(n) => {
+                self.check_reassignment(n)?;
                 let ty = self.vars.get(n).cloned().unwrap_or(T::Value);
                 self.vars.entry(n.clone()).or_insert(T::Value);
                 self.mutated.insert(n.clone());
@@ -4004,7 +4187,7 @@ impl<'w> Tr<'w> {
                         return Some(self.nd(
                             K::Ref {
                                 x: Box::new(checked),
-                                mutable: false,
+                                mutable,
                                 reborrow: false,
                             },
                             t,
@@ -4025,7 +4208,7 @@ impl<'w> Tr<'w> {
                     _ => false,
                 };
                 if mutable {
-                    self.borrow_mut(e);
+                    self.borrow_mut(e)?;
                 }
                 Some(self.nd(
                     K::Ref {
@@ -4038,6 +4221,11 @@ impl<'w> Tr<'w> {
             }
             T::Opt(inner) if matches!(**inner, T::Obj(ref c) if !self.world.is_enum(c)) => {
                 let x = self.expr(e)?;
+                if matches!(&**inner, T::Obj(c) if self.world.mutable(c))
+                    && !matches!(x.ty, T::Null)
+                {
+                    return self.not_yet("nullable mutable object argument", format!("{t:?}"));
+                }
                 match &x.ty {
                     T::Null | T::Obj(_) | T::Opt(_) => Some(self.nd(K::OptRef(bx(&x)), t)),
                     _ => self.not_yet("nullable object argument", ""),
@@ -4047,15 +4235,31 @@ impl<'w> Tr<'w> {
         }
     }
 
-    /// A `&mut` borrow of a variable or `$this->prop`.
-    fn borrow_mut(&mut self, e: &Expr) {
-        match e {
-            Expr::Var(n) if n != "this" => {
-                self.mutated.insert(n.clone());
+    /// Mutating a property borrows the complete chain, including its root.
+    fn borrow_mut(&mut self, e: &Expr) -> Option<()> {
+        let Some(root) = object_root(e) else {
+            // A fresh temporary is already owned. A conditional or an array
+            // element would instead change an unrelated copy of its value.
+            return match e {
+                Expr::New { .. } | Expr::MethodCall { .. } | Expr::StaticCall { .. } => Some(()),
+                _ => self.not_yet("mutable object without a stable binding", ""),
+            };
+        };
+        if root == "this" {
+            self.this_mut = true;
+        } else if self.params.contains(root) {
+            if !matches!(self.vars.get(root), Some(T::Obj(c)) if self.world.mutable(c)) {
+                return self.not_yet(
+                    "mutation through a shared object parameter",
+                    format!("`${root}`"),
+                );
             }
-            Expr::Prop { object, .. } if php::is_this(object) => self.this_mut = true,
-            _ => {}
+        } else if self.narrowed.contains(root) && matches!(self.vars.get(root), Some(T::Opt(_))) {
+            return self.not_yet("mutation of a narrowed object copy", format!("`${root}`"));
+        } else {
+            self.mutated.insert(root.to_owned());
         }
+        Some(())
     }
 
     /// The arguments of a call to `m` (named arguments and defaults resolved).
@@ -4064,6 +4268,16 @@ impl<'w> Tr<'w> {
         callee: &ClassInfo,
         m: &MethodInfo,
         args: &[php::Arg],
+    ) -> Option<Vec<pi::Expr>> {
+        self.checked_args(callee, m, args, None)
+    }
+
+    fn checked_args(
+        &mut self,
+        callee: &ClassInfo,
+        m: &MethodInfo,
+        args: &[php::Arg],
+        receiver: Option<&Expr>,
     ) -> Option<Vec<pi::Expr>> {
         let mut slots: Vec<Option<&Expr>> = vec![None; m.params.len()];
         let mut pos = 0;
@@ -4084,6 +4298,46 @@ impl<'w> Tr<'w> {
                     }
                     slots[pos] = Some(&a.value);
                     pos += 1;
+                }
+            }
+        }
+        // An object reference lives until the call returns. A mutable borrow
+        // cannot also be the receiver, another reference, or a later read.
+        let receiver = receiver.and_then(object_root);
+        for (i, (&slot, p)) in slots.iter().zip(&m.params).enumerate() {
+            let Some(root) = slot.and_then(object_root) else {
+                continue;
+            };
+            let T::Obj(class) = &p.ty else {
+                continue;
+            };
+            if self.world.is_enum(class) {
+                continue;
+            }
+            let mutable = self.world.mutable(class);
+            if receiver == Some(root) && (mutable || m.mut_self) {
+                return self.not_yet(
+                    "overlapping object receiver and argument",
+                    format!("`${root}` in `{}()`", m.php),
+                );
+            }
+            if !mutable {
+                continue;
+            }
+            for (j, other) in slots.iter().enumerate() {
+                let Some(other) = other else { continue };
+                if i == j || (j < i && !matches!(m.params[j].ty, T::Obj(_) | T::Opt(_))) {
+                    continue;
+                }
+                let mut shared = false;
+                php::visit_expr(other, &mut |e| {
+                    shared |= matches!(e, Expr::Var(n) if n == root);
+                });
+                if shared {
+                    return self.not_yet(
+                        "overlapping mutable object arguments",
+                        format!("`${root}` in `{}()`", m.php),
+                    );
                 }
             }
         }
@@ -4240,7 +4494,13 @@ impl<'w> Tr<'w> {
         if let Some(x) = self.overrides.get(&(e as *const Expr as usize)) {
             return Some(x.clone());
         }
-        let x = self.expr_inner(e);
+        let mut x = self.expr_inner(e);
+        if !self.typing
+            && let Some(result) = x.as_mut()
+            && let Some(place) = nested_borrow_conflict(self.world, &mut result.node)
+        {
+            return self.not_yet("nested mutation of a borrowed object", place);
+        }
         if x.is_none() && self.gaps.is_empty() && !self.typing {
             self.not_yet::<()>("expression", format!("{e:?}"));
         }
@@ -4404,9 +4664,9 @@ impl<'w> Tr<'w> {
                     ));
                 }
                 if m.mut_self {
-                    self.borrow_mut(object);
+                    self.borrow_mut(object)?;
                 }
-                let args = self.call_args(k, m, args)?;
+                let args = self.checked_args(k, m, args, Some(object))?;
                 Some(self.mk(
                     K::MethodCall {
                         object: Box::new(obj.node),
@@ -4673,7 +4933,7 @@ impl<'w> Tr<'w> {
         if m.is_static || m.mut_self || self.world.is_interface(&cls) {
             return self.not_yet("nullsafe call of this method", format!("{cls}::{method}"));
         }
-        let call_args = self.call_args(k, m, args)?;
+        let call_args = self.checked_args(k, m, args, Some(object))?;
         let ret = m.ret.clone();
         let ty = match &ret {
             T::Void => T::Void,
@@ -5437,6 +5697,15 @@ impl<'w> Tr<'w> {
         let [Stmt::Return(_, Some(body))] = f.body.as_slice() else {
             return self.not_yet("callback with a statement body", "");
         };
+        let object = match &pty {
+            T::Opt(inner) => &**inner,
+            ty => ty,
+        };
+        if let T::Obj(c) = object
+            && self.world.mutable(c)
+        {
+            return self.not_yet("mutable object callback parameter", c.clone());
+        }
         let saved = self.vars.clone();
         self.vars.insert(p.name.clone(), pty.clone());
         let was_declared = self.declared.insert(p.name.clone());
@@ -6179,5 +6448,74 @@ fn always_returns(stmts: &[Stmt]) -> bool {
             ..
         }) => branches.iter().all(|(_, b)| always_returns(b)) && always_returns(o),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod nested_borrow_tests {
+    use super::*;
+
+    #[test]
+    fn a_scalar_argument_cannot_mutate_a_borrowed_receiver() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("app")).unwrap();
+        std::fs::write(
+            root.join("app/Counter.php"),
+            r"<?php
+            namespace App;
+            final class Counter {
+                private int $n = 0;
+                public function bump(): int { $this->n++; return $this->n; }
+                public function value(): int { return $this->n; }
+                public function take(int $x): int { return $x; }
+                public function add(int $x): int { $this->n += $x; return $this->n; }
+                public static function step(Counter $c): int { return $c->bump(); }
+                public function local(): int { $c = new Counter; return $c->bump(); }
+                public function nestedLocal(): int {
+                    $c = new Counter;
+                    return $c->take($c->bump());
+                }
+                public function nested(): int { return $this->take($this->bump()); }
+                public function nestedMut(): int { return $this->add($this->bump()); }
+                public function nestedRef(): int { return $this->take(self::step($this)); }
+                public function read(): int { return $this->take($this->value()); }
+                public function other(Counter $c): int { return $this->take($c->bump()); }
+            }
+            final class Pair {
+                public function __construct(public Counter $left, public Counter $right) {}
+                public function same(): int { return $this->left->take($this->left->bump()); }
+                public function apart(): int { return $this->left->take($this->right->bump()); }
+            }
+            ",
+        )
+        .unwrap();
+        let file = root.join("php-facts.json");
+        std::fs::write(
+            &file,
+            r#"{"schema":"cognate.php-facts/1","laravel":{"routes":[],"models":[]}}"#,
+        )
+        .unwrap();
+        let facts = Facts::load(root, &file, None).unwrap();
+        let output = analyze(&facts, &BTreeSet::new());
+        let counter = &output.catalog.classes[r"App\Counter"].methods;
+        for name in ["nested", "nestedlocal", "nestedmut", "nestedref"] {
+            assert!(!counter[name].translated, "{name}");
+        }
+        for name in ["local", "read", "other", "take", "add", "step"] {
+            assert!(counter[name].translated, "{name}");
+        }
+        let pair = &output.catalog.classes[r"App\Pair"].methods;
+        assert!(!pair["same"].translated);
+        assert!(pair["apart"].translated);
+        for place in ["`$this`", "`$c`", "`$this->left`"] {
+            let mut gaps = output.units.iter().flat_map(|u| &u.gaps);
+            assert!(
+                gaps.any(|g| {
+                    g.construct == "nested mutation of a borrowed object" && g.evidence == place
+                }),
+                "{place}"
+            );
+        }
     }
 }
