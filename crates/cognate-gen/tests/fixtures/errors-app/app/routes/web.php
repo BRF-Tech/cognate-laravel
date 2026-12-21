@@ -193,6 +193,7 @@ Route::post('/chronsets/upsert/zstamp', [\App\Http\Controllers\ChronletControlle
 Route::post('/chronsets/{chronset}/save-created-at', [\App\Http\Controllers\ChronletController::class, 'saveChronsetCreatedAt']);
 Route::post('/chronsets/{chronset}/update-created-at', [\App\Http\Controllers\ChronletController::class, 'updateChronsetCreatedAt']);
 Route::post('/chronsets/upsert/created-at', [\App\Http\Controllers\ChronletController::class, 'upsertChronsetCreatedAt']);
+Route::get('/chronrates/count', [\App\Http\Controllers\ChronletController::class, 'qrateCount']);
 Route::post('/timelets/text', [\App\Http\Controllers\TimeletController::class, 'storeText']);
 Route::post('/timelets/literal', [\App\Http\Controllers\TimeletController::class, 'storeLiteral']);
 Route::post('/timelets/now', [\App\Http\Controllers\TimeletController::class, 'storeNow']);

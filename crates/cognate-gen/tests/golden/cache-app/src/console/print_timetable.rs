@@ -38,7 +38,7 @@ pub(crate) async fn run(
         Ok(php_rt::json_encode(&timetable, 0_i64)?)
     })()
     .map_err(crate::errors::Exception::php)?;
-    crate::errors::php_json(&cognate_value)
+    crate::errors::php_json(&cognate_value)?
 });
     let stops = {
     let timetable = crate::errors::php_value(&timetable.clone());

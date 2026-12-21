@@ -14,8 +14,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	_ "time/tzdata"
 
@@ -23,7 +25,9 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/hash"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -628,6 +632,126 @@ func TestDatabaseTimesWestOfUTC(t *testing.T) {
 	}
 }
 
+type sqliteFloatRow struct {
+	ID       int64                `db:"id"`
+	Rate     *float64             `db:"rate,default" cognate:"sqlite_float"`
+	Raw      string               `db:"raw"`
+	Children []sqliteFloatReading `model:"has_many,foreign_key=parent_id,local_key=id"`
+}
+
+func (sqliteFloatRow) TableName() string { return "float_rows" }
+
+type sqliteFloatReading struct {
+	ID       int64    `db:"id"`
+	ParentID int64    `db:"parent_id"`
+	Rate     *float64 `db:"rate" cognate:"sqlite_float"`
+	Amount   *float64 `db:"amount" cognate:"sqlite_float_raw"`
+}
+
+func (sqliteFloatReading) TableName() string { return "readings" }
+
+func TestSQLiteFloatLoadChecksTheFetchedRelations(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	for _, sql := range []string{
+		"create table float_rows (id integer primary key, rate real, raw text)",
+		"create table readings (id integer primary key, parent_id integer, rate numeric, amount real)",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parent, err := Create[sqliteFloatRow](ctx, "float_rows", db.Values{"rate": FloatParam(math.Inf(1)), "raw": "kept"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("readings").Insert(ctx, db.Values{"parent_id": parent.ID, "rate": "1.5"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(ctx, parent, "children")
+	if err != nil || len(got.Children) != 1 || got.Rate == nil || !math.IsInf(*got.Rate, 1) {
+		t.Fatalf("loading a finite child changed or refused the parent: %+v, %v", got, err)
+	}
+	for _, tc := range []struct {
+		rate, amount, reason string
+	}{
+		{"NAN", "1.5", sqliteFloatReadGap},
+		{"1.5", "-INF", sqliteRawFloatReadGap},
+	} {
+		values := db.Values{"rate": tc.rate, "amount": tc.amount}
+		if _, err := db.Table("readings").Where("parent_id", "=", parent.ID).Update(ctx, values); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Load(ctx, parent, "children")
+		if e, ok := errors.AsType[*Exception](err); !ok || !failsClosed(err) || e.Message != tc.reason {
+			t.Fatalf("child %+v returned %v, want %q", values, err, tc.reason)
+		}
+	}
+	if _, err := db.Table("readings").Where("parent_id", "=", parent.ID).Update(ctx, db.Values{"rate": "1000000000000000"}); err != nil {
+		t.Fatal(err)
+	}
+	rates, err := Pluck(ctx, model.Query[sqliteFloatReading](), "rate")
+	if err != nil || len(rates) != 1 || rates[0] != float64(1e15) {
+		t.Fatalf("pluck on a float cast of an INTEGER = %v, %v", rates, err)
+	}
+	values, err := Pluck(ctx, model.Query[sqliteFloatReading](), "amount")
+	if err != nil || len(values) != 1 || values[0] != "-INF" {
+		t.Fatalf("pluck on an uncast REAL column = %v, %v", values, err)
+	}
+}
+
+// SQLite stores these parameter spellings as TEXT. PHP's float cast reads
+// all three as 0.0 (float-writes.json), while an uncast column keeps the text.
+func TestSQLiteFloatCastOnFreshRead(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	if _, err := db.Exec(ctx, "create table float_rows (id integer primary key, rate real, raw text)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"NAN", "INF", "-INF"} {
+		row, err := Create[sqliteFloatRow](ctx, "float_rows", db.Values{"rate": text, "raw": text}, nil)
+		if err != nil || row.ID == 0 || row.Rate == nil {
+			t.Fatalf("create(%s) = %+v, %v", text, row, err)
+		}
+		_, err = Find[sqliteFloatRow](ctx, row.ID)
+		if e, ok := errors.AsType[*Exception](err); !ok || !failsClosed(err) || e.Message != sqliteFloatReadGap {
+			t.Fatalf("find(%s) = %v, want the SQLite float 501", text, err)
+		}
+		q := model.Query[sqliteFloatRow]().Where("id", "=", row.ID)
+		values, err := Pluck(ctx, q, "rate")
+		if err != nil || len(values) != 1 || values[0] != float64(0) {
+			t.Fatalf("pluck rate(%s) = %v, %v", text, values, err)
+		}
+		values, err = Pluck(ctx, q, "raw")
+		if err != nil || len(values) != 1 || values[0] != text {
+			t.Fatalf("pluck raw(%s) = %v, %v", text, values, err)
+		}
+	}
+}
+
+func TestSQLiteFloatCastChecksOnlyMarkedFieldsAndLoadedRows(t *testing.T) {
+	type row struct {
+		Rate  float64  `db:"rate" cognate:"sqlite_float"`
+		Maybe *float64 `db:"maybe" cognate:"sqlite_float"`
+		Other float64  `db:"other"`
+		Kids  []row    `model:"has_many,foreign_key=row_id,local_key=id"`
+	}
+	if _, err := ReadDB(row{Rate: 0.3, Other: math.Inf(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadDB(row{Kids: []row{{Rate: math.NaN()}}}); !failsClosed(err) {
+		t.Fatalf("a loaded relation returned %v, want a 501", err)
+	}
+}
+
 func TestFromDBMovesAModelsTimes(t *testing.T) {
 	inZone(t, "Europe/Berlin")
 	type row struct {
@@ -1098,6 +1222,45 @@ func TestDateFromTextLikePHP(t *testing.T) {
 	}
 	if got, err := OptDateFromText(nil); got != nil || err != nil {
 		t.Errorf("OptDateFromText(nil) = %v %v", got, err)
+	}
+}
+
+func TestViewEchoFloatsLikePHP(t *testing.T) {
+	old := Views
+	t.Cleanup(func() { Views = old })
+	Views = fstest.MapFS{
+		"views/number.tmpl": {Data: []byte(`{{out (get . "n")}}|{{out (php (get (get . "row") "n"))}}`)},
+		"views/bare.tmpl":   {Data: []byte(`{{out (get . "row")}}`)},
+		"views/echo.tmpl":   {Data: []byte(`{{out (php (get . "row"))}}`)},
+	}
+	for _, c := range floatAnswers {
+		n := exportedFloat(t, c.exact)
+		data := Object{
+			{Key: "n", Value: n},
+			{Key: "row", Value: Object{{Key: "n", Value: &n}, {Key: "unused", Value: math.NaN()}}},
+		}
+		got, err := RenderView(nil, "number", data)
+		if err != nil || got != c.text+"|"+c.text {
+			t.Errorf("view echo of %s = %q, %v; want PHP text %q twice", c.exact, got, err, c.text)
+		}
+	}
+	for _, n := range []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
+		if got, err := out(n); err != nil || got != FloatString(float64(n)) {
+			t.Errorf("view echo of %v = %q, %v", n, got, err)
+		}
+	}
+	for _, row := range []any{
+		Object{{Key: "n", Value: []any{math.NaN()}}},
+		[]any{Object{{Key: "n", Value: math.Inf(1)}}},
+		[]float64{math.Inf(-1)},
+	} {
+		for _, name := range []string{"bare", "echo"} {
+			got, err := RenderView(nil, name, Object{{Key: "row", Value: row}})
+			e, ok := errors.AsType[*Exception](err)
+			if got != "" || !ok || !e.InstanceOf(NotTranslatedClass) || e.StatusCode() != http.StatusNotImplemented {
+				t.Errorf("%s printed %q, %v; want the view guard", name, got, err)
+			}
+		}
 	}
 }
 
@@ -2571,6 +2734,142 @@ func phpType(v any) string {
 	return "?"
 }
 
+// A guard raised while rendering an error must survive the kernel's fallback
+// to the original error. Checking only the helper's Cause misses that fallback.
+func TestUnencodableErrorAnswers501ThroughTheKernel(t *testing.T) {
+	old := RenderCallback
+	t.Cleanup(func() { RenderCallback = old })
+	for _, name := range []string{"http", "validation", "authentication", "callback", "valid"} {
+		t.Run(name, func(t *testing.T) {
+			e := HTTP(http.StatusConflict, "\xff")
+			e.Header = http.Header{"X-Original": {"kept"}}
+			RenderCallback = nil
+			calls := 0
+			switch name {
+			case "validation":
+				e = &Exception{Classes: ValidationExceptionClasses, Message: "invalid", Errors: Object{{Key: "\xff", Value: "field"}}}
+			case "authentication":
+				e = &Exception{Classes: AuthenticationClasses, Message: "\xff"}
+			case "callback":
+				e.Message = "valid"
+				RenderCallback = func(*web.Request, *Exception) *web.Response {
+					calls++
+					return JSONResponse(Object{{Key: "invalid", Value: "\xff"}}, http.StatusCreated)
+				}
+			case "valid":
+				e.Message = "valid"
+			}
+
+			var reported []error
+			kernel := web.Kernel{
+				Handler: func(*web.Request) *web.Response { return web.Fail(e) },
+				Errors: web.Errors{
+					Render: Render,
+					Report: func(_ context.Context, err error) { reported = append(reported, err) },
+				},
+			}
+			req := httptest.NewRequest(http.MethodGet, "/error", nil)
+			req.Header.Set("Accept", "application/json")
+			out := httptest.NewRecorder()
+			kernel.ServeHTTP(out, req)
+			if got := out.Header().Get("Content-Type"); got != "application/json" {
+				t.Errorf("Content-Type = %q", got)
+			}
+			if name == "valid" {
+				if out.Code != http.StatusConflict || out.Header().Get("X-Original") != "kept" ||
+					out.Body.String() != "{\n    \"message\": \"valid\"\n}" || len(reported) != 0 {
+					t.Errorf("valid error changed: %d, %v, %q, reports %v", out.Code, out.Header(), out.Body, reported)
+				}
+				return
+			}
+			if out.Code != http.StatusNotImplemented || out.Header().Get("X-Original") != "" ||
+				out.Body.String() != "{\n    \"message\": \"Not Implemented\"\n}" {
+				t.Errorf("expected a clean 501, got %d, %v, %q", out.Code, out.Header(), out.Body)
+			}
+			if len(reported) != 1 || !failsClosed(reported[0]) || !strings.Contains(reported[0].Error(), jsonErrUTF8) {
+				t.Errorf("expected one named guard, got %v", reported)
+			}
+			if name == "callback" && calls != 1 {
+				t.Errorf("render callback ran %d times", calls)
+			}
+		})
+	}
+}
+
+// Laravel 12 and 13 reject invalid text and the 513th array in both response
+// modes. Returning the requested status with a different body hides the failure.
+func TestJSONResponsesRejectUnencodableData(t *testing.T) {
+	for _, mode := range []struct {
+		name   string
+		send   func(any, int) *web.Response
+		status int
+	}{
+		{"normal", JSONResponse, http.StatusCreated},
+		{"error", ErrorJSONResponse, http.StatusInternalServerError},
+	} {
+		for _, c := range []struct {
+			name string
+			data any
+			why  string
+		}{
+			{"value", Object{{Key: "message", Value: "\xc3("}}, jsonErrUTF8},
+			{"key", Object{{Key: "\xff", Value: "value"}}, jsonErrUTF8},
+			{"depth", jsonWrap(1, 513), jsonErrDepth},
+			{"empty object", jsonWrap(Object{}, 512), jsonErrDepth},
+			{"nan", Object{{Key: "value", Value: math.NaN()}}, floatJSONGap},
+			{"infinity", math.Inf(1), floatJSONGap},
+			{"negative infinity", math.Inf(-1), floatJSONGap},
+		} {
+			res := mode.send(c.data, mode.status)
+			var e *Exception
+			if !errors.As(res.Cause(), &e) || !failsClosed(e) || e.InstanceOf("Throwable") ||
+				e.StatusCode() != http.StatusNotImplemented || !strings.Contains(e.Message, c.why) {
+				t.Errorf("%s/%s: expected a named guard, got status %d, error %v", mode.name, c.name, res.Status, res.Cause())
+			}
+		}
+		for _, depth := range []int{511, 512} {
+			res := mode.send(jsonWrap(1, depth), mode.status)
+			want := strings.Repeat("[", depth) + "1" + strings.Repeat("]", depth)
+			body := string(res.Body)
+			if mode.name == "error" {
+				body = strings.Join(strings.Fields(body), "")
+			}
+			if res.Cause() != nil || res.Status != mode.status || body != want || res.Header.Get("Content-Type") != "application/json" {
+				t.Errorf("%s/depth %d: valid response changed", mode.name, depth)
+			}
+		}
+	}
+}
+
+// A JSON answer (response()->json()) with INF or NAN anywhere in it answers 501: PHP's
+// json_encode refuses them and Laravel's JsonResponse throws (php/tests/fixtures/
+// float-answers.json, the NAN, INF and -INF rows' json answers). Without them it is PHP's bytes,
+// with the status and Content-Type asked for.
+func TestJSONResponseRefusesNANAndINFLikePHP(t *testing.T) {
+	for _, data := range []any{
+		math.NaN(),
+		math.Inf(1),
+		Object{{Key: "v", Value: math.Inf(-1)}},
+		[]any{1, Object{{Key: "x", Value: []any{"a", math.NaN()}}}},
+		Object{{Key: "v", Value: float32(math.Inf(1))}},
+		// json_encode goes on after INF and NAN, so json_last_error_msg() names the later error.
+		[]any{math.Inf(1), "\xff"},
+		Object{{Key: "v", Value: math.NaN()}, {Key: "\xff", Value: 1}},
+		[]any{math.NaN(), jsonWrap(1, 600)},
+		jsonWrap(math.Inf(1), 600),
+	} {
+		res := JSONResponse(data, http.StatusOK)
+		var e *Exception
+		if !failsClosed(res.Cause()) || !errors.As(res.Cause(), &e) || e.Message != floatJSONGap {
+			t.Errorf("JSONResponse(%#v): %v, want the 501 %q", data, res.Cause(), floatJSONGap)
+		}
+	}
+	res := JSONResponse(Object{{Key: "v", Value: 12.0}, {Key: "w", Value: []any{nil, 1.0e17}}}, http.StatusCreated)
+	if res.Cause() != nil || res.Status != http.StatusCreated || res.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("JSONResponse of finite floats: %v, %d, %q", res.Cause(), res.Status, res.Header.Get("Content-Type"))
+	}
+}
+
 // Eloquent's `array` cast on a write (castAttributeAsJson(): json_encode() with no flags, so
 // `\/` and `\uXXXX`; null stays null; Laravel's JsonEncodingException for what json_encode()
 // refuses: text that isn't UTF-8 and an array nested deeper than 512 stop the encoder, INF and
@@ -3516,5 +3815,166 @@ func TestCaseIgnorableAndCased(t *testing.T) {
 		if got := cased(c.r); got != c.isCased {
 			t.Errorf("cased(%U) = %v", c.r, got)
 		}
+	}
+}
+
+// php/tests/fixtures/float-answers.json's floats (its `values`), which PHP wrote (the example app's
+// FloatAnswersTest, Laravel 13 and 12 on PHP 8.4 and 8.3): (the float as var_export writes it,
+// the number json_encode writes for it, the text PHP makes of it at precision 14). json_encode
+// throws on NAN and INF (the app answers 500): their JSON text is "".
+var floatAnswers = []struct {
+	exact, json, text string
+}{
+	{"12.5", "12.5", "12.5"},
+	{"0.1", "0.1", "0.1"},
+	{"123456.78", "123456.78", "123456.78"},
+	{"-0.05", "-0.05", "-0.05"},
+	{"12.0", "12", "12"},
+	{"0.0", "0", "0"},
+	{"-0.0", "-0", "-0"},
+	{"100.0", "100", "100"},
+	{"0.0001", "0.0001", "0.0001"},
+	{"1.0E-5", "1.0e-5", "1.0E-5"},
+	{"1.5E-6", "1.5e-6", "1.5E-6"},
+	{"1.5E-7", "1.5e-7", "1.5E-7"},
+	{"1000000000000000.0", "1000000000000000", "1.0E+15"},
+	{"10000000000000000.0", "10000000000000000", "1.0E+16"},
+	{"1.0E+17", "1.0e+17", "1.0E+17"},
+	{"1.0E+20", "1.0e+20", "1.0E+20"},
+	{"1.0E+21", "1.0e+21", "1.0E+21"},
+	{"1.0E+300", "1.0e+300", "1.0E+300"},
+	{"5.0E-324", "5.0e-324", "4.9406564584125E-324"},
+	{"1.2345678901234566E+17", "1.2345678901234566e+17", "1.2345678901235E+17"},
+	{"123456789012345.67", "123456789012345.67", "1.2345678901235E+14"},
+	{"0.30000000000000004", "0.30000000000000004", "0.3"},
+	{"0.30000000000000004", "0.30000000000000004", "0.3"},
+	{"0.3333333333333333", "0.3333333333333333", "0.33333333333333"},
+	{"0.6666666666666666", "0.6666666666666666", "0.66666666666667"},
+	{"NAN", "", "NAN"},
+	{"INF", "", "INF"},
+	{"-INF", "", "-INF"},
+	{"10000000000000.0", "10000000000000", "10000000000000"},
+	{"100000000000000.0", "100000000000000", "1.0E+14"},
+	{"99999999999999.0", "99999999999999", "99999999999999"},
+	{"999999999999999.0", "999999999999999", "1.0E+15"},
+	{"-1.0E-5", "-1.0e-5", "-1.0E-5"},
+	{"-1500000000000000.0", "-1500000000000000", "-1.5E+15"},
+	{"9.0E-5", "9.0e-5", "9.0E-5"},
+	{"0.5", "0.5", "0.5"},
+	{"-12.5", "-12.5", "-12.5"},
+	{"1.0E+25", "1.0e+25", "1.0E+25"},
+	{"1.0E-7", "1.0e-7", "1.0E-7"},
+	{"1.7976931348623157E+308", "1.7976931348623157e+308", "1.7976931348623E+308"},
+	{"2.2250738585072014E-308", "2.2250738585072014e-308", "2.2250738585072E-308"},
+	{"0.005", "0.005", "0.005"},
+	{"0.015", "0.015", "0.015"},
+	{"2.675", "2.675", "2.675"},
+	{"999999.995", "999999.995", "999999.995"},
+	{"-0.005", "-0.005", "-0.005"},
+	{"0.125", "0.125", "0.125"},
+}
+
+// exportedFloat reads a float as var_export writes it (NAN, INF, -INF, 1.0E+25, -0.0).
+func exportedFloat(t *testing.T, s string) float64 {
+	t.Helper()
+	switch s {
+	case "NAN":
+		return math.NaN()
+	case "INF":
+		return math.Inf(1)
+	case "-INF":
+		return math.Inf(-1)
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// The text sent to both drivers is the bound column of float-writes.json.
+func TestFloatParamsLikePHP(t *testing.T) {
+	for _, c := range floatAnswers {
+		f := exportedFloat(t, c.exact)
+		if got := FloatParam(f); got != c.text {
+			t.Errorf("FloatParam(%s) = %q, want %q", c.exact, got, c.text)
+		}
+		if got := OptFloatParam(&f); got != c.text {
+			t.Errorf("OptFloatParam(%s) = %#v, want %q", c.exact, got, c.text)
+		}
+	}
+	if got := OptFloatParam(nil); got != nil {
+		t.Errorf("OptFloatParam(nil) = %#v, want SQL NULL", got)
+	}
+}
+
+// The database applies its own affinity to the text. These are the SQLite
+// create and where cases from PHP's float-writes.json, including TEXT in a REAL column.
+func TestSQLiteFloatParamsLikePHP(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	if _, err := db.Exec(ctx, "create table amounts (id integer primary key, d real, n numeric, t text)"); err != nil {
+		t.Fatal(err)
+	}
+	for id, c := range []struct {
+		exact, stored string
+	}{
+		{"0.30000000000000004", "real:real:0.3"},
+		{"1000000000000000.0", "real:integer:1.0E+15"},
+		{"NAN", "text:text:NAN"},
+		{"INF", "text:text:INF"},
+		{"-INF", "text:text:-INF"},
+	} {
+		f := exportedFloat(t, c.exact)
+		values := db.Values{"id": id, "d": FloatParam(f), "n": OptFloatParam(&f), "t": FloatParam(f)}
+		if err := db.Table("amounts").Insert(ctx, values); err != nil {
+			t.Fatal(err)
+		}
+		got, err := db.SelectOne[string](ctx, "select typeof(d) || ':' || typeof(n) || ':' || t from amounts where id = ?", id)
+		if err != nil || got != c.stored {
+			t.Fatalf("%s stored as %q (%v), want %q", c.exact, got, err, c.stored)
+		}
+		count, err := db.Table("amounts").Where("d", "=", FloatParam(f)).Where("n", "=", OptFloatParam(&f)).Count(ctx)
+		if err != nil || count != 1 {
+			t.Fatalf("where(%s) matched %d rows (%v), want 1", c.exact, count, err)
+		}
+	}
+	count, err := db.Table("amounts").Where("d", "=", "0.30000000000000004").Count(ctx)
+	if err != nil || count != 0 {
+		t.Fatalf("where(exact) matched %d rows (%v), want 0", count, err)
+	}
+	update := db.Values{"d": FloatParam(math.Inf(-1)), "n": OptFloatParam(nil)}
+	if _, err := db.Table("amounts").Where("id", "=", 0).Update(ctx, update); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.SelectOne[string](ctx, "select typeof(d) || ':' || d || ':' || typeof(n) from amounts where id = 0")
+	if err != nil || got != "text:-INF:null" {
+		t.Fatalf("update stored %q (%v), want text:-INF:null", got, err)
+	}
+}
+
+// Str writes a float as PHP's (string) does (precision 14), and the JSON encoder writes a
+// finite float as json_encode does (serialize_precision -1), on every float of the shared table.
+func TestFloatWritersLikePHP(t *testing.T) {
+	for _, c := range floatAnswers {
+		f := exportedFloat(t, c.exact)
+		if got := Str(f); got != c.text {
+			t.Errorf("Str(%s) = %q; PHP's text is %q", c.exact, got, c.text)
+		}
+		if c.json == "" {
+			continue
+		}
+		var b strings.Builder
+		encodeFloat(&b, f, 0)
+		if got := b.String(); got != c.json {
+			t.Errorf("encodeFloat(%s) = %q; json_encode writes %q", c.exact, got, c.json)
+		}
+	}
+	if len(floatAnswers) != 47 {
+		t.Errorf("%d rows; want 47", len(floatAnswers))
 	}
 }

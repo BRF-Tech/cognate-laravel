@@ -39,13 +39,13 @@ pub(crate) async fn run(
     crate::php_rt::set_config(crate::php::php_config());
     let service = crate::services::services::ReportFormatter::new().map_err(crate::errors::Exception::php)?;
     let result = service.line(crate::php_rt::Str::from(&*"open".to_owned()), open).map_err(crate::errors::Exception::php)?;
-    result.to_string_lossy()
+    crate::errors::php_text(&result)?
 });
     out.line(Some("comment"), &format!("<info>limit</info> {}", limit));
     out.line(Some("warning"), "Reports over the limit are cut.");
     out.line(Some("error"), "<fg=red>Orders without a customer are skipped.</>");
     if cognate_arg_detailed {
-        out.table(&["Status".to_owned(), "Count".to_owned()], &serde_json::json!([[("open".to_owned()), (open)], [("limit".to_owned()), (limit)]]))?;
+        out.table(&["Status".to_owned(), "Count".to_owned()], &serde_json::json!([[("open".to_owned()), (crate::php::json_leaf(&(open))?)], [("limit".to_owned()), (crate::php::json_leaf(&(limit))?)]]))?;
     }
     let mut bar = crate::console_php::ProgressBar::new(out, 3_i64);
     bar.advance(1_i64);

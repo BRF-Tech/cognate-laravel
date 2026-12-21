@@ -112,7 +112,8 @@ pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Respon
     }
     let (request, facts) = request_facts(request);
     let path = request.uri().path().to_owned();
-    let mut response = next.run(request).await;
+    // Include the handler's rendered errors, regardless of the response type.
+    let mut response = crate::php::json_request(next.run(request)).await?;
     let checked = response.extensions_mut().remove::<Checked>().is_some();
     if !checked {
         if let Some(expected) = claim {
@@ -856,15 +857,27 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/v1/fathomdecks/{id}/cast", None, Owner::Route("GET|HEAD api/v1/fathomdecks/{id}/cast")),
     (&["GET", "HEAD"], "/api/v1/fathomdecks/{id}/double", None, Owner::Route("GET|HEAD api/v1/fathomdecks/{id}/double")),
     (&["POST"], "/api/v1/fathomlets", None, Owner::Route("POST api/v1/fathomlets")),
+    (&["POST"], "/api/v1/fathomlets/real", None, Owner::Route("POST api/v1/fathomlets/real")),
     (&["GET", "HEAD"], "/api/v1/fathomlets/{id}", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}")),
     (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast")),
+    (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast-encoded", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast-encoded")),
+    (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast-model-view", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast-model-view")),
+    (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast-return", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast-return")),
+    (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast-text", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast-text")),
+    (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast-view", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast-view")),
+    (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/cast-words", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/cast-words")),
     (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/double", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/double")),
     (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/double-set", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/double-set")),
     (&["GET", "HEAD"], "/api/v1/fathomlets/{id}/real", None, Owner::Route("GET|HEAD api/v1/fathomlets/{id}/real")),
     (&["GET", "HEAD"], "/api/v1/fathomlist/columns", None, Owner::Route("GET|HEAD api/v1/fathomlist/columns")),
     (&["GET", "HEAD"], "/api/v1/fathomlist/columns-cast", None, Owner::Route("GET|HEAD api/v1/fathomlist/columns-cast")),
     (&["GET", "HEAD"], "/api/v1/fathomlist/pluck", None, Owner::Route("GET|HEAD api/v1/fathomlist/pluck")),
+    (&["GET", "HEAD"], "/api/v1/fathomlist/real-count", None, Owner::Route("GET|HEAD api/v1/fathomlist/real-count")),
     (&["GET", "HEAD"], "/api/v1/fathomlist/since", None, Owner::Route("GET|HEAD api/v1/fathomlist/since")),
+    (&["GET", "HEAD"], "/api/v1/fathomreturns/false", None, Owner::Route("GET|HEAD api/v1/fathomreturns/false")),
+    (&["GET", "HEAD"], "/api/v1/fathomreturns/int", None, Owner::Route("GET|HEAD api/v1/fathomreturns/int")),
+    (&["GET", "HEAD"], "/api/v1/fathomreturns/null", None, Owner::Route("GET|HEAD api/v1/fathomreturns/null")),
+    (&["GET", "HEAD"], "/api/v1/fathomreturns/true", None, Owner::Route("GET|HEAD api/v1/fathomreturns/true")),
     (&["GET", "HEAD"], "/api/v1/fathomwords/lower", None, Owner::Route("GET|HEAD api/v1/fathomwords/lower")),
     (&["GET", "HEAD"], "/api/v1/fathomwords/upper", None, Owner::Route("GET|HEAD api/v1/fathomwords/upper")),
     (&["GET", "HEAD"], "/api/v1/ferrules/{id}", None, Owner::Route("GET|HEAD api/v1/ferrules/{id}")),

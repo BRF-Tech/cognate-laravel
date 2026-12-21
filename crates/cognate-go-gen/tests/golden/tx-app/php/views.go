@@ -137,7 +137,11 @@ func funcs(r *web.Request) template.FuncMap {
 	m["jne"] = func(a, b any) bool { return !looseEqual(a, b) }
 	m["jcmp"] = viewCompare
 	m["concat"] = func(a, b any) string { return Str(plain(a)) + Str(plain(b)) }
-	m["php"] = func(v any) SafeHTML { return SafeHTML(E(plain(v))) }
+	m["php"] = func(v any) (SafeHTML, error) {
+		s, err := out(v)
+
+		return SafeHTML(s), err
+	}
 	m["phpTruthy"] = func(v any) bool { return Truthy(plain(v)) }
 	m["iso8601"] = iso8601
 	m["strReplace"] = func(v any, search, replace string) string {
@@ -406,14 +410,24 @@ func toFloat(v any) float64 {
 	return f
 }
 
-// out prints a value a view prints without a filter: safe HTML as it is, anything else
-// escaped.
-func out(v any) string {
-	if safe, ok := v.(SafeHTML); ok {
-		return string(safe)
+// out escapes one value at the point where Blade would echo it. A scalar NAN
+// or INF has PHP text. A container holding it cannot be printed as Go text
+// or encoded as JSON. Other fields in the view data may never be printed.
+func out(v any) (string, error) {
+	v = plain(v)
+	if n, ok := v.(float32); ok {
+		v = float64(n)
+	}
+	kind := reflect.ValueOf(v).Kind()
+	if _, model := v.(Arrayable); model || kind == reflect.Slice || kind == reflect.Array || kind == reflect.Map {
+		var check jsonCheck
+		check.walk(v, 0)
+		if check.infNaN {
+			return "", NotTranslatedHere("a view printing a container with NAN or INF")
+		}
 	}
 
-	return E(plain(v))
+	return E(v), nil
 }
 
 func dict(pairs ...any) Object {

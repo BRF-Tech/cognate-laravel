@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 use crate::http::inputs::board_controller_inputs::*;
 
 /// PHP: `App\Http\Controllers\BoardController@flags` (app/Http/Controllers/BoardController.php:41).
@@ -18,7 +19,7 @@ use crate::http::inputs::board_controller_inputs::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn flags(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "preview": (crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "preview").await?)) })).into_response())
+    Ok(Json(serde_json::json!({ "preview": (crate::php::json_finite(&(crate::php::filter_bool(crate::http::middleware::input_text(&mut request, "preview").await?)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BoardController@store` (app/Http/Controllers/BoardController.php:32).
@@ -33,7 +34,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
     };
     let label = laravel::model::create!(Label { name: data.name.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let _ = crate::app_code::change_log_created_label(label.clone()).await?;
-    Ok(Json(serde_json::json!({ "id": (label.id) })).with_status(201))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(label.id))?) })).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\BoardController@index` (app/Http/Controllers/BoardController.php:14).
@@ -47,8 +48,8 @@ pub async fn index(Params(workspace): Params<String>) -> laravel::Result<Respons
         return Err(crate::errors::Exception::http(404, String::new()));
     };
     let boards = crate::bridge::run_in::<serde_json::Value, _>(&(ws.clone()).id.to_string(), async {
-        return Ok(crate::php::coll_values(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Board::query().order_by(Board::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "id": (b.id), "title": (b.title.clone()) }))); } crate::php::keyed_array(cognate_out) }))?);
+        return Ok(crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&Board::query().order_by(Board::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "id": (crate::php::json_leaf(&(b.id))?), "title": (crate::php::json_leaf(&(b.title.clone()))?) }))); } crate::php::keyed_array(cognate_out) }))?))?);
     })
     .await?;
-    Ok(Json(serde_json::json!({ "workspace": (ws.id.clone()), "boards": (boards.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "workspace": (crate::php::json_finite(&(ws.id.clone()))?), "boards": (crate::php::json_finite(&(boards.clone()))?) })).checked()?.into_response())
 }

@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\GlazeController@corbel` (app/Http/Controllers/GlazeController.php:61).
 ///
@@ -95,7 +96,7 @@ pub async fn plinths_hidden() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn plinth(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::plinth(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plinth::query().filter(Plinth::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plinth", cognate_find_ids)) } })).into_response())
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Plinth::query().filter(Plinth::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Plinth", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@plinthAppend` (app/Http/Controllers/GlazeController.php:115).
@@ -199,7 +200,7 @@ pub async fn quillon_crest(Params(id_text): Params<String>) -> laravel::Result<R
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn quillon_gloss(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\GlazeController::quillonGloss(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!({ "gloss": (({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Quillon::query().filter(Quillon::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Quillon", cognate_find_ids)) } }).gloss.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "gloss": (crate::php::json_finite(&(({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Quillon::query().filter(Quillon::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Quillon", cognate_find_ids)) } }).gloss.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@quillonMotto` (app/Http/Controllers/GlazeController.php:27).

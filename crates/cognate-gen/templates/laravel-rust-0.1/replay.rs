@@ -49,7 +49,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use laravel::axum::extract::ConnectInfo;
-use laravel::http::{HeaderValue, Json, Next, Request, Response, StatusCode, middleware};
+use laravel::http::{HeaderValue, Next, Request, Response, StatusCode, middleware};
+
+use crate::php::Json;
 
 const ACT_AS: &str = "x-cognate-replay-act-as";
 const NOW: &str = "x-cognate-replay-now";

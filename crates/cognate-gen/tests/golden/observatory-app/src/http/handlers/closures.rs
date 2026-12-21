@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `Closure (routes/api.php:7)` (routes/api.php:7).
 ///
@@ -17,5 +18,5 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn get_api_observations() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }

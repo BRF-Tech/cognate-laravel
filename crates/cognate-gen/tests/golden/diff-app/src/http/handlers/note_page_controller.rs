@@ -44,9 +44,9 @@ pub async fn show(Params(note_key): Params<i64>) -> laravel::Result<Response> {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Note", crate::php::model_ids(&note_key))),
     };
-    Ok(laravel::view::view("notes.show", serde_json::json!({ "note": ({
+    Ok(laravel::view::view("notes.show", serde_json::json!({ "note": (crate::php::view_float(&({
         let mut loaded = note.clone();
         loaded.load(Note::user).await?;
         loaded
-    }), "nonce": (laravel::str::random((16_i64) as usize)) })).into_response())
+    }))?), "nonce": (crate::php::view_float(&(laravel::str::random((16_i64) as usize)))?) })).into_response())
 }

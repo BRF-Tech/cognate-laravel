@@ -65,7 +65,7 @@ pub(crate) async fn run(
         Ok(crate::services::garden::Season::of(php_rt::int_add(n, 2_i64)?)?)
     })()
     .map_err(crate::errors::Exception::php)?;
-    cognate_value.to_string_lossy()
+    crate::errors::php_text(&cognate_value)?
 }));
         laid = laid + 1_i64;
         n = n + 1_i64;

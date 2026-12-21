@@ -8,6 +8,7 @@ package handlers
 import (
 	"app/models"
 	"app/php"
+	"app/phprt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -69,7 +70,7 @@ func FathomletControllerDeckDouble(r *web.Request, params []string) *web.Respons
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerStore(r *web.Request, params []string) *web.Response {
 	cognate_go1 := "made"
-	cognate_go2 := php.Ptr(float64(1.5))
+	cognate_go2 := php.FloatParam(float64(1.5))
 	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go5, err := php.Create[models.Fathomlet](r, "fathomlets", db.Values{"fname": cognate_go1, "fdouble": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}, nil)
@@ -78,6 +79,17 @@ func FathomletControllerStore(r *web.Request, params []string) *web.Response {
 	}
 	_ = cognate_go5
 	return php.JSONResponse(php.Object{{Key: "made", Value: true}}, 200)
+}
+
+// FathomletControllerStoreReal is PHP's `App\Http\Controllers\FathomletController@storeReal` (app/Http/Controllers/FathomletController.php:105).
+//
+// Routes: `POST api/v1/fathomlets/real`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: write of a PostgreSQL real column).
+// - write of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:107
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func FathomletControllerStoreReal(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
 }
 
 // FathomletControllerShow is PHP's `App\Http\Controllers\FathomletController@show` (app/Http/Controllers/FathomletController.php:17).
@@ -120,6 +132,148 @@ func FathomletControllerReadCast(r *web.Request, params []string) *web.Response 
 	row := cognate_go3
 	_ = row
 	return php.JSONResponse(php.Object{{Key: "value", Value: row.Fcast}}, 200)
+}
+
+// FathomletControllerCastEncoded is PHP's `App\Http\Controllers\FathomletController@castEncoded` (app/Http/Controllers/FathomletController.php:134).
+//
+// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-encoded`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerCastEncoded(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\FathomletController::castEncoded(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) phprt.Value {
+		cognate_i0 := phprt.FromJSON(php.Object{{Key: "v", Value: row.Fcast}})
+		_ = cognate_i0
+		return phprt.JsonEncode(cognate_i0, int64(0))
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.HTMLResponse(php.Str(phprt.ToJSON(cognate_go4)), 200)
+}
+
+// FathomletControllerCastModelView is PHP's `App\Http\Controllers\FathomletController@castModelView` (app/Http/Controllers/FathomletController.php:166).
+//
+// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-model-view`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a view the target didn't convert: fathomlets.model
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func FathomletControllerCastModelView(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// FathomletControllerCastReturn is PHP's `App\Http\Controllers\FathomletController@castReturn` (app/Http/Controllers/FathomletController.php:116).
+//
+// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-return`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerCastReturn(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\FathomletController::castReturn(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	return php.HTMLResponse(php.Str(php.OptJSON(row.Fcast)), 200)
+}
+
+// FathomletControllerCastText is PHP's `App\Http\Controllers\FathomletController@castText` (app/Http/Controllers/FathomletController.php:122).
+//
+// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-text`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerCastText(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\FathomletController::castText(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		cognate_i0 := row.Fcast
+		_ = cognate_i0
+		return phprt.ToStr(phprt.OptValue(cognate_i0))
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.HTMLResponse(cognate_go4, 200)
+}
+
+// FathomletControllerCastView is PHP's `App\Http\Controllers\FathomletController@castView` (app/Http/Controllers/FathomletController.php:140).
+//
+// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-view`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - a view the target didn't convert: fathomlets.cast
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func FathomletControllerCastView(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// FathomletControllerCastWords is PHP's `App\Http\Controllers\FathomletController@castWords` (app/Http/Controllers/FathomletController.php:128).
+//
+// Routes: `GET|HEAD api/v1/fathomlets/{id}/cast-words`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerCastWords(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\FathomletController::castWords(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go2 := id
+	cognate_go3, err := php.QueryFindOrFail(r, model.Query[models.Fathomlet](), cognate_go2, cognate_go2, "App\\Models\\Fathomlet")
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := cognate_go3
+	_ = row
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		cognate_i0 := row.Fcast
+		_ = cognate_i0
+		return phprt.Concat("v=", phprt.ToStr(phprt.OptValue(cognate_i0)))
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.HTMLResponse(cognate_go4, 200)
 }
 
 // FathomletControllerReadDouble is PHP's `App\Http\Controllers\FathomletController@readDouble` (app/Http/Controllers/FathomletController.php:22).
@@ -235,17 +389,64 @@ func FathomletControllerPluck(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
+// FathomletControllerRealCount is PHP's `App\Http\Controllers\FathomletController@realCount` (app/Http/Controllers/FathomletController.php:111).
+//
+// Routes: `GET|HEAD api/v1/fathomlist/real-count`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: query value of a PostgreSQL real column).
+// - query value of a PostgreSQL real column at app/Http/Controllers/FathomletController.php:113
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func FathomletControllerRealCount(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
 // FathomletControllerSince is PHP's `App\Http\Controllers\FathomletController@since` (app/Http/Controllers/FathomletController.php:72).
 //
 // Routes: `GET|HEAD api/v1/fathomlist/since`.
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerSince(r *web.Request, params []string) *web.Response {
-	cognate_go1, err := php.Count(r, model.Query[models.Fathomlet]().Where("fdouble", "=", float64(1.5)))
+	cognate_go1, err := php.Count(r, model.Query[models.Fathomlet]().Where("fdouble", "=", php.FloatParam(float64(1.5))))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return php.JSONResponse(php.Object{{Key: "count", Value: cognate_go1}}, 200)
+}
+
+// FathomletControllerFalseReturn is PHP's `App\Http\Controllers\FathomletController@falseReturn` (app/Http/Controllers/FathomletController.php:156).
+//
+// Routes: `GET|HEAD api/v1/fathomreturns/false`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerFalseReturn(r *web.Request, params []string) *web.Response {
+	return php.HTMLResponse(php.Str(false), 200)
+}
+
+// FathomletControllerIntReturn is PHP's `App\Http\Controllers\FathomletController@intReturn` (app/Http/Controllers/FathomletController.php:146).
+//
+// Routes: `GET|HEAD api/v1/fathomreturns/int`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerIntReturn(r *web.Request, params []string) *web.Response {
+	return php.HTMLResponse(php.Str(int64(5)), 200)
+}
+
+// FathomletControllerNullReturn is PHP's `App\Http\Controllers\FathomletController@nullReturn` (app/Http/Controllers/FathomletController.php:161).
+//
+// Routes: `GET|HEAD api/v1/fathomreturns/null`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerNullReturn(r *web.Request, params []string) *web.Response {
+	return php.HTMLResponse("", 200)
+}
+
+// FathomletControllerTrueReturn is PHP's `App\Http\Controllers\FathomletController@trueReturn` (app/Http/Controllers/FathomletController.php:151).
+//
+// Routes: `GET|HEAD api/v1/fathomreturns/true`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func FathomletControllerTrueReturn(r *web.Request, params []string) *web.Response {
+	return php.HTMLResponse(php.Str(true), 200)
 }
 
 // FathomletControllerLower is PHP's `App\Http\Controllers\FathomletController@lower` (app/Http/Controllers/FathomletController.php:91).

@@ -23,7 +23,7 @@ pub async fn cover(Params(agent): Params<String>, request: laravel::http::Reques
             return Err(crate::errors::Exception::http(403, String::new()));
         }
         // $request->session()->put() (app/Http/Controllers/DeskController.php:21)
-        cognate_session.push(serde_json::json!({ "op": "put", "key": "covering_for", "value": (serde_json::json!(agent.clone())) }));
+        cognate_session.push(serde_json::json!({ "op": "put", "key": "covering_for", "value": (serde_json::json!(crate::php::json_leaf(&(agent.clone()))?)) }));
         // $request->session()->put() (app/Http/Controllers/DeskController.php:22)
         cognate_session.push(serde_json::json!({ "op": "put", "key": "desk.shift", "value": (serde_json::json!({ "desk": (3_i64), "queue": ("billing".to_owned()) })) }));
         // $request->session()->regenerate() (app/Http/Controllers/DeskController.php:23)

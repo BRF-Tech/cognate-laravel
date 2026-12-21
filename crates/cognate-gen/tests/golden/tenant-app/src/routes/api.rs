@@ -170,10 +170,24 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/fathomdecks/{id}/double", handlers::fathomlet_controller::deck_double);
     // POST api/v1/fathomlets
     route.post("/v1/fathomlets", handlers::fathomlet_controller::store);
+    // POST api/v1/fathomlets/real
+    route.post("/v1/fathomlets/real", handlers::fathomlet_controller::store_real);
     // GET|HEAD api/v1/fathomlets/{id}
     route.get("/v1/fathomlets/{id}", handlers::fathomlet_controller::show);
     // GET|HEAD api/v1/fathomlets/{id}/cast
     route.get("/v1/fathomlets/{id}/cast", handlers::fathomlet_controller::read_cast);
+    // GET|HEAD api/v1/fathomlets/{id}/cast-encoded
+    route.get("/v1/fathomlets/{id}/cast-encoded", handlers::fathomlet_controller::cast_encoded);
+    // GET|HEAD api/v1/fathomlets/{id}/cast-model-view
+    route.get("/v1/fathomlets/{id}/cast-model-view", handlers::fathomlet_controller::cast_model_view);
+    // GET|HEAD api/v1/fathomlets/{id}/cast-return
+    route.get("/v1/fathomlets/{id}/cast-return", handlers::fathomlet_controller::cast_return);
+    // GET|HEAD api/v1/fathomlets/{id}/cast-text
+    route.get("/v1/fathomlets/{id}/cast-text", handlers::fathomlet_controller::cast_text);
+    // GET|HEAD api/v1/fathomlets/{id}/cast-view
+    route.get("/v1/fathomlets/{id}/cast-view", handlers::fathomlet_controller::cast_view);
+    // GET|HEAD api/v1/fathomlets/{id}/cast-words
+    route.get("/v1/fathomlets/{id}/cast-words", handlers::fathomlet_controller::cast_words);
     // GET|HEAD api/v1/fathomlets/{id}/double
     route.get("/v1/fathomlets/{id}/double", handlers::fathomlet_controller::read_double);
     // GET|HEAD api/v1/fathomlets/{id}/double-set
@@ -186,8 +200,18 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/fathomlist/columns-cast", handlers::fathomlet_controller::columns_cast);
     // GET|HEAD api/v1/fathomlist/pluck
     route.get("/v1/fathomlist/pluck", handlers::fathomlet_controller::pluck);
+    // GET|HEAD api/v1/fathomlist/real-count
+    route.get("/v1/fathomlist/real-count", handlers::fathomlet_controller::real_count);
     // GET|HEAD api/v1/fathomlist/since
     route.get("/v1/fathomlist/since", handlers::fathomlet_controller::since);
+    // GET|HEAD api/v1/fathomreturns/false
+    route.get("/v1/fathomreturns/false", handlers::fathomlet_controller::false_return);
+    // GET|HEAD api/v1/fathomreturns/int
+    route.get("/v1/fathomreturns/int", handlers::fathomlet_controller::int_return);
+    // GET|HEAD api/v1/fathomreturns/null
+    route.get("/v1/fathomreturns/null", handlers::fathomlet_controller::null_return);
+    // GET|HEAD api/v1/fathomreturns/true
+    route.get("/v1/fathomreturns/true", handlers::fathomlet_controller::true_return);
     // GET|HEAD api/v1/fathomwords/lower
     route.get("/v1/fathomwords/lower", handlers::fathomlet_controller::lower);
     // GET|HEAD api/v1/fathomwords/upper

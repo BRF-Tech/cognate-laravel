@@ -38,6 +38,10 @@ pub struct AppCtx<'a> {
     /// PHP model class -> why PHP keeps it (`models::Output::kept`): a gap on code that uses it
     /// names the reason.
     pub kept_models: BTreeMap<String, String>,
+    /// Never exposed to the model registry, including polymorphic relations.
+    pub(crate) query_only: &'a [ir::Model],
+    /// PHP classes needed as tables for scalar aggregates, never as row values.
+    pub(crate) aggregate_tables: RefCell<BTreeSet<String>>,
     pub route_names: &'a BTreeMap<String, String>,
     pub lang: Option<&'a ir::Lang>,
     pub services: Option<&'a crate::services::Catalog>,
@@ -154,6 +158,8 @@ impl<'a> AppCtx<'a> {
             structs,
             models: models.iter().map(|m| (m.name.clone(), m.clone())).collect(),
             kept_models: BTreeMap::new(),
+            query_only: &[],
+            aggregate_tables: RefCell::new(BTreeSet::new()),
             route_names,
             lang: Some(&facts.lang().lang),
             services,
@@ -1124,6 +1130,7 @@ impl T<'_, '_> {
         };
         let mut found: Vec<String> = Vec::new();
         let mut floats: Vec<String> = Vec::new();
+        let mut reals: Vec<String> = Vec::new();
         for (var, prop) in reads {
             if var != key {
                 continue;
@@ -1135,9 +1142,18 @@ impl T<'_, '_> {
                 continue;
             }
             if let Some(f) = m.fields.iter().find(|f| column_of(f) == prop.as_str())
-                && let Some(why) = &f.version_read
+                && (f.version_read.is_some() || f.real4)
             {
-                floats.push(format!("`${key}->{prop}`: `{}.{prop}`: {why}", m.table));
+                if let Some(why) = &f.version_read {
+                    floats.push(format!("`${key}->{prop}`: `{}.{prop}`: {why}", m.table));
+                }
+                if f.real4 {
+                    reals.push(format!(
+                        "`${key}->{prop}`: `{}.{prop}`: {}",
+                        m.table,
+                        crate::models::REAL4_WHY
+                    ));
+                }
                 continue;
             }
             for r in m.relations.iter().filter(|r| r.php_name == *prop) {
@@ -1153,6 +1169,9 @@ impl T<'_, '_> {
                     for c in self.version_read_serialized(&t) {
                         floats.push(format!("`${key}->{prop}`: {c}"));
                     }
+                    for c in self.real4_serialized(&t) {
+                        reals.push(format!("`${key}->{prop}`: {c}"));
+                    }
                 }
             }
         }
@@ -1166,20 +1185,49 @@ impl T<'_, '_> {
         for what in &floats {
             self.app_gap(line, VERSION_READ_VIEW, what.clone());
         }
-        !found.is_empty() || !floats.is_empty()
+        for what in &reals {
+            self.app_gap(line, REAL4_VIEW, what.clone());
+        }
+        !found.is_empty() || !floats.is_empty() || !reals.is_empty()
     }
 
-    /// The gap of a use of the value of a column PHP fetches by PHP version
-    /// ([`ir::Field::version_read`]): `what` is the use (`read`, `pluck()`, ...).
+    /// The gaps of a use of the value of a column PHP fetches by PHP version
+    /// ([`ir::Field::version_read`]) and of a PostgreSQL `real` column ([`ir::Field::real4`]):
+    /// `what` is the use (`read`, `pluck()`, ...).
     pub(super) fn version_read_gap(&mut self, line: u32, what: &str, m: &ir::Model, f: &ir::Field) {
-        let Some(why) = &f.version_read else {
-            return;
-        };
+        if let Some(why) = &f.version_read {
+            self.app_gap(
+                line,
+                &format!("{what} of a float column PHP fetches by PHP version"),
+                format!("`{}.{}`: {why}", m.table, column_of(f)),
+            );
+        }
+        self.real4_gap(line, what, m, f);
+    }
+
+    /// The gap of a write, a read or a value in a query of a PostgreSQL `real` column
+    /// ([`ir::Field::real4`]): `what` is the use. `true` when there is one.
+    pub(super) fn real4_gap(
+        &mut self,
+        line: u32,
+        what: &str,
+        m: &ir::Model,
+        f: &ir::Field,
+    ) -> bool {
+        if !f.real4 {
+            return false;
+        }
         self.app_gap(
             line,
-            &format!("{what} of a float column PHP fetches by PHP version"),
-            format!("`{}.{}`: {why}", m.table, column_of(f)),
+            &format!("{what} of a PostgreSQL real column"),
+            format!(
+                "`{}.{}`: {}",
+                m.table,
+                column_of(f),
+                crate::models::REAL4_WHY
+            ),
         );
+        true
     }
 
     /// The gap of a use of a time column the model can't hold as PHP does
@@ -3635,9 +3683,9 @@ impl T<'_, '_> {
                 self.uncast_time_gap(line, "read", &m, f);
                 return Some(None);
             }
-            // A column PHP fetches by PHP version where the app's PHP range doesn't settle it.
-            // Only a comparison with null reads it.
-            if f.version_read.is_some() && !null_test {
+            // A column PHP fetches by PHP version where the app's PHP range doesn't settle it, or a
+            // PostgreSQL `real` column. Only a comparison with null reads it.
+            if (f.version_read.is_some() || f.real4) && !null_test {
                 self.version_read_gap(line, "read", &m, f);
                 return Some(None);
             }
@@ -3965,6 +4013,18 @@ impl T<'_, '_> {
         )))
     }
 
+    /// A guarded model has no ordinary struct binding. Its projected table is
+    /// available only to an entire scalar query on its safe columns.
+    fn aggregate_table(&self, class: &str, e: &Expr) -> Option<&ir::Model> {
+        let app = self.app()?;
+        app.kept_models.get(class)?;
+        let table = app.query_only.iter().find(|m| m.class == class)?;
+        scalar_aggregate(e, |column| {
+            table.fields.iter().any(|f| column_of(f) == column)
+        })
+        .then_some(table)
+    }
+
     /// Whether an expression is a query this module translates.
     pub(super) fn app_query_shape(&self, e: &Expr) -> bool {
         let mut cur = e;
@@ -4017,7 +4077,8 @@ impl T<'_, '_> {
                 Expr::StaticCall { class, method, .. } => {
                     // `Model::count()` and the other methods that run the query stand alone.
                     let class = &self.own_model_class(class).unwrap_or_else(|| class.clone());
-                    return self.ctx.structs.contains_key(class)
+                    return (self.ctx.structs.contains_key(class)
+                        || self.aggregate_table(class, e).is_some())
                         && (APP_QUERY.contains(&method.as_str())
                             || method == "query"
                             || method == "on")
@@ -4065,6 +4126,50 @@ impl T<'_, '_> {
 /// The column a field stands for.
 fn column_of(f: &ir::Field) -> &str {
     f.column.as_deref().unwrap_or(&f.name)
+}
+
+/// Only a static query with plain filters and a zero-argument scalar terminal.
+/// Never grant access merely because a longer chain ends in count() or exists().
+fn scalar_aggregate(e: &Expr, allowed: impl Fn(&str) -> bool) -> bool {
+    let mut current = e;
+    let mut terminal = true;
+    loop {
+        let (method, args, inner) = match current {
+            Expr::StaticCall { method, args, .. } => (method.as_str(), args, None),
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } => (method.as_str(), args, Some(object.as_ref())),
+            _ => return false,
+        };
+        let valid = if terminal {
+            matches!(method, "count" | "exists") && args.is_empty()
+        } else if method == "where" && matches!(args.len(), 2 | 3) {
+            // PHP rewrites inequality with null to IS NOT NULL. The ordinary
+            // optional-key guard returns zero or false instead. Only equality
+            // can use that guard when the filter value might be absent.
+            let safe_value = args.len() == 2
+                || matches!(Expr::positional(args, 1), Some(Expr::Str(op)) if op == "=")
+                || matches!(
+                    Expr::positional(args, 2),
+                    Some(Expr::Int(_) | Expr::Float(_))
+                );
+            safe_value
+                && matches!(Expr::positional(args, 0), Some(Expr::Str(column)) if allowed(column))
+        } else {
+            inner.is_none() && method == "query" && args.is_empty()
+        };
+        if !valid {
+            return false;
+        }
+        let Some(next) = inner else {
+            return true;
+        };
+        terminal = false;
+        current = next;
+    }
 }
 
 /// A query's filters: `(field, op, value)`.
@@ -6588,6 +6693,9 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if self.real4_gap(line, "write", m, &f) {
+            return None;
+        }
         if let Some((kind, label)) = self.secure_cast_of(m, column)
             && kind == crate::models::SecureCast::NotModelled
         {
@@ -7071,6 +7179,12 @@ impl T<'_, '_> {
                     extras.push(e);
                 }
             }
+            for c in self.real4_serialized(m) {
+                let e = (REAL4_JSON, c);
+                if !extras.contains(&e) {
+                    extras.push(e);
+                }
+            }
         }
         if !columns.is_empty() {
             self.json_left_out.borrow_mut().push(columns.join(", "));
@@ -7206,6 +7320,23 @@ impl T<'_, '_> {
     /// settle it (`ir::Field::version_read`) that PHP's JSON of the model shows, as
     /// [`Self::left_out_serialized`] names them.
     pub(super) fn version_read_serialized(&self, name: &str) -> Vec<String> {
+        self.read_serialized(name, |f| f.version_read.clone())
+    }
+
+    /// The PostgreSQL `real` columns of model `name` (`ir::Field::real4`) that PHP's JSON of
+    /// the model shows, as [`Self::left_out_serialized`] names them.
+    pub(super) fn real4_serialized(&self, name: &str) -> Vec<String> {
+        self.read_serialized(name, |f| {
+            f.real4.then(|| crate::models::REAL4_WHY.to_owned())
+        })
+    }
+
+    /// The columns of model `name` `why` gives a reason for that PHP's JSON of the model shows.
+    fn read_serialized(
+        &self,
+        name: &str,
+        why: impl Fn(&ir::Field) -> Option<String>,
+    ) -> Vec<String> {
         let Some(app) = self.app() else {
             return Vec::new();
         };
@@ -7215,7 +7346,7 @@ impl T<'_, '_> {
         let columns: Vec<(String, String)> = m
             .fields
             .iter()
-            .filter_map(|f| Some((column_of(f).to_owned(), f.version_read.clone()?)))
+            .filter_map(|f| Some((column_of(f).to_owned(), why(f)?)))
             .collect();
         self.shown_columns(m, &columns)
     }
@@ -7296,6 +7427,7 @@ impl T<'_, '_> {
         let mut links: Vec<(&str, &[php::Arg])> = Vec::new();
         let mut cur = e;
         let start: Option<QueryStart>;
+        let mut projected = None;
         let mut connection = None;
         loop {
             match cur {
@@ -7338,7 +7470,12 @@ impl T<'_, '_> {
                     // model itself, when no other model extends it (late static binding would
                     // name the subclass).
                     let class = self.own_model_class(class).unwrap_or_else(|| class.clone());
-                    let Some(model) = self.ctx.structs.get(&class).cloned() else {
+                    let model = self.ctx.structs.get(&class).cloned().or_else(|| {
+                        let table = self.aggregate_table(&class, e)?;
+                        projected = Some(table.clone());
+                        Some(table.name.clone())
+                    });
+                    let Some(model) = model else {
                         let why = self.app().and_then(|a| a.kept_models.get(&class).cloned());
                         self.app_gap(
                             line,
@@ -7379,7 +7516,10 @@ impl T<'_, '_> {
         let relation_order = std::mem::take(&mut self.rel_order);
         links.reverse();
         let app = self.app()?;
-        let m = app.model(&model)?.clone();
+        let m = match projected {
+            Some(table) => table,
+            None => app.model(&model)?.clone(),
+        };
         let mut q = AppQuery {
             model: model.clone(),
             class: m.class.clone(),
@@ -7439,6 +7579,15 @@ impl T<'_, '_> {
                 "the query isn't run where it's built".to_owned(),
             );
             return None;
+        }
+        if let Some(app) = self.app()
+            && app.kept_models.contains_key(&m.class)
+        {
+            if create.is_some() || !matches!(q.end, QEnd::Count | QEnd::Exists) {
+                self.app_gap(line, "model query requires a row", m.class.clone());
+                return None;
+            }
+            app.aggregate_tables.borrow_mut().insert(m.class.clone());
         }
         let value = match create {
             Some(c) => c,
@@ -7727,6 +7876,11 @@ impl T<'_, '_> {
         };
         // A value in a filter's column's form (`x` of type `xt`, already translated).
         let to_column = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
+            // A PostgreSQL `real` column: PHP binds the value as text the server reads as a
+            // float4 there.
+            if t.real4_gap(line, "query value", m, f) {
+                return None;
+            }
             // A `date` column without a date cast: PHP binds the value as given and the column
             // holds the text as stored, which the time table has no rows for.
             if let Some(u) = f.uncast_time.as_ref().filter(|u| u.date) {
@@ -8060,7 +8214,7 @@ impl T<'_, '_> {
                         self.uncast_time_gap(line, "get() of the columns", m, &f);
                         return None;
                     }
-                    if f.version_read.is_some() {
+                    if f.version_read.is_some() || f.real4 {
                         self.version_read_gap(line, "get() of the columns", m, &f);
                         return None;
                     }
@@ -8119,7 +8273,7 @@ impl T<'_, '_> {
                     self.uncast_time_gap(line, "pluck()", m, &f);
                     return None;
                 }
-                if f.version_read.is_some() {
+                if f.version_read.is_some() || f.real4 {
                     self.version_read_gap(line, "pluck()", m, &f);
                     return None;
                 }
@@ -8388,6 +8542,12 @@ const VERSION_READ_JSON: &str = "JSON of a model with a float column PHP fetches
 
 /// The gap of a view's read of such a column.
 const VERSION_READ_VIEW: &str = "view read of a float column PHP fetches by PHP version";
+
+/// The gap of a JSON of a model with a PostgreSQL `real` column (`ir::Field::real4`).
+const REAL4_JSON: &str = "JSON of a model with a PostgreSQL real column";
+
+/// The gap of a view's read of such a column.
+const REAL4_VIEW: &str = "view read of a PostgreSQL real column";
 /// The gap of a JSON of a model whose own source declares a serialization method.
 const JSON_OWN_SERIALIZER: &str = "JSON of a model its own code serializes";
 /// The gap of a JSON of a model whose own source changes what its JSON shows.
@@ -8502,4 +8662,67 @@ pub(super) fn sets_through_cast(cast: &str) -> bool {
         .iter()
         .any(|p| c.starts_with(p));
     !read_only
+}
+
+#[cfg(test)]
+mod aggregate_tests {
+    use super::*;
+
+    #[test]
+    fn only_scalar_aggregates_can_use_a_query_only_model() {
+        let call = |method: &str| Expr::StaticCall {
+            class: "Tide".into(),
+            method: method.into(),
+            args: Vec::new(),
+        };
+        let then = |object: Expr, method: &str, args: Vec<php::Arg>| Expr::MethodCall {
+            object: Box::new(object),
+            method: method.into(),
+            args,
+            nullsafe: false,
+        };
+        let arg = |value| php::Arg {
+            name: None,
+            value,
+            spread: false,
+        };
+        let filter = |column: &str| {
+            then(
+                call("query"),
+                "where",
+                vec![arg(Expr::Str(column.into())), arg(Expr::Float(1.5))],
+            )
+        };
+        let allowed = |e: Expr| scalar_aggregate(&e, |column| column == "weight");
+        for terminal in ["count", "exists"] {
+            assert!(allowed(call(terminal)));
+            assert!(allowed(then(filter("weight"), terminal, vec![])));
+            assert!(!allowed(then(filter("depth"), terminal, vec![])));
+            let compare = |op: &str, value| {
+                let args = vec![
+                    arg(Expr::Str("weight".into())),
+                    arg(Expr::Str(op.into())),
+                    arg(value),
+                ];
+                let query = then(call("query"), "where", args);
+                allowed(then(query, terminal, vec![]))
+            };
+            let optional = || Expr::Var("skip".into());
+            assert!(compare("=", optional()));
+            assert!(compare(">", Expr::Float(1.5)));
+            for op in ["!=", "<>", "<", ">", "<=", ">="] {
+                assert!(!compare(op, optional()), "{op} may receive null");
+            }
+            assert!(!allowed(then(call("get"), terminal, vec![])));
+            assert!(!allowed(then(
+                call("query"),
+                terminal,
+                vec![arg(Expr::Int(1))]
+            )));
+            assert!(!allowed(then(Expr::Var("tide".into()), terminal, vec![])));
+        }
+        for method in ["get", "first", "find", "create", "pluck", "delete"] {
+            assert!(!allowed(then(filter("weight"), method, vec![])));
+        }
+    }
 }

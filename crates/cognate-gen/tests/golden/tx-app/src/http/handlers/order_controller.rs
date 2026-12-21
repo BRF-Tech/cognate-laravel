@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\OrderController@lookup` (app/Http/Controllers/OrderController.php:78).
 ///
@@ -19,9 +20,9 @@ use crate::models::*;
 pub async fn lookup(request: laravel::http::Request) -> laravel::Result<Response> {
     let number = crate::http::middleware::header(&request, "x-order-number");
     let count = match number.clone() { Some(cognate_key0) => i64::try_from(Order::query().filter(Order::number.eq(cognate_key0.clone())).count().await?).unwrap_or(i64::MAX), None => 0_i64 };
-    let numbers = match number.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::number.eq(cognate_key0.clone())).pluck(Order::number).await?), None => serde_json::json!([]) };
+    let numbers = match number.clone() { Some(cognate_key0) => serde_json::json!(crate::php::json_leaf(Order::query().filter(Order::number.eq(cognate_key0.clone())).pluck(Order::number).await?)?), None => serde_json::json!([]) };
     let order = match number.clone() { Some(cognate_key0) => match Order::query().filter(Order::number.eq(cognate_key0.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) };
-    Ok(Json(serde_json::json!({ "count": (count), "numbers": (numbers.clone()), "total": (order.total) })).into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(count))?), "numbers": (crate::php::json_finite(&(numbers.clone()))?), "total": (crate::php::json_finite(&(order.total))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@queue` (app/Http/Controllers/OrderController.php:72).
@@ -30,7 +31,7 @@ pub async fn lookup(request: laravel::http::Request) -> laravel::Result<Response
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn queue() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "connection": (crate::php::config_json("queue.default".to_owned())) })).into_response())
+    Ok(Json(serde_json::json!({ "connection": (crate::php::json_finite(&(crate::php::config_json("queue.default".to_owned())?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@token` (app/Http/Controllers/OrderController.php:89).
@@ -39,7 +40,7 @@ pub async fn queue() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn token(request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "token": (crate::http::middleware::bearer_token(&request).is_some()) })).into_response())
+    Ok(Json(serde_json::json!({ "token": (crate::php::json_finite(&(crate::http::middleware::bearer_token(&request).is_some()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@reopen` (app/Http/Controllers/OrderController.php:58).
@@ -49,7 +50,7 @@ pub async fn token(request: laravel::http::Request) -> laravel::Result<Response>
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response> {
     let order = crate::app_code::checkout_reopen(number.clone()).await?;
-    Ok(Json(serde_json::json!({ "id": (order.id), "revision": (order.revision) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(order.id))?), "revision": (crate::php::json_finite(&(order.revision))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@store` (app/Http/Controllers/OrderController.php:17).
@@ -60,7 +61,7 @@ pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response>
 pub async fn store(Params((number, total_text)): Params<(String, String)>) -> laravel::Result<Response> {
     let total = crate::php::route_int(total_text.clone(), "App\\Http\\Controllers\\OrderController::store(): Argument #2 ($total) must be of type int, string given".to_owned())?;
     let order = crate::app_code::checkout_place(number.clone(), total).await?;
-    Ok(Json(serde_json::json!({ "id": (order.id), "status": (order.status.clone()) })).with_status(201))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(order.id))?), "status": (crate::php::json_finite(&(order.status.clone()))?) })).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\OrderController@bill` (app/Http/Controllers/OrderController.php:34).
@@ -84,7 +85,7 @@ pub async fn bill(Params(order_key): Params<i64>) -> laravel::Result<Response> {
     })
     .await.map_err(crate::errors::Exception::committed)?;
     crate::queueing::dispatch(crate::jobs::IssueInvoice { order_id: order.id }, None, None, Some("billing"), "app/Http/Controllers/OrderController.php:43").await?;
-    Ok(Json(serde_json::json!({ "invoice": (invoice.id), "issued": (issued) })).with_status(201))
+    Ok(Json(serde_json::json!({ "invoice": (crate::php::json_finite(&(invoice.id))?), "issued": (crate::php::json_finite(&(issued))?) })).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\OrderController@confirm` (app/Http/Controllers/OrderController.php:24).
@@ -111,7 +112,7 @@ pub async fn confirm(Params(order_key): Params<i64>) -> laravel::Result<Response
         Ok(())
     })
     .await.map_err(crate::errors::Exception::committed)?;
-    Ok(Json(serde_json::json!({ "status": (order.status.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(order.status.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@parent` (app/Http/Controllers/OrderController.php:99).
@@ -125,11 +126,11 @@ pub async fn parent(Params(order_key): Params<i64>) -> laravel::Result<Response>
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key))),
     };
     let exists = match order.parent_id.clone() { Some(cognate_key0) => Order::query().filter(Order::id.eq(cognate_key0)).exists().await?, None => false };
-    let totals = match order.parent_id.clone() { Some(cognate_key0) => serde_json::json!(Order::query().filter(Order::id.eq(cognate_key0)).pluck(Order::total).await?), None => serde_json::json!([]) };
+    let totals = match order.parent_id.clone() { Some(cognate_key0) => serde_json::json!(crate::php::json_leaf(Order::query().filter(Order::id.eq(cognate_key0)).pluck(Order::total).await?)?), None => serde_json::json!([]) };
     let first = match order.parent_id.clone() { Some(cognate_key0) => match Order::query().filter(Order::id.eq(cognate_key0)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) };
     let parent = { let cognate_find_key = order.parent_id.clone(); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match cognate_find_key.clone() { Some(cognate_key0) => match Order::query().filter(Order::id.eq(cognate_key0)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) } };
     let again = { let cognate_find_key = order.id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match order.parent_id.clone() { Some(cognate_key0) => match Order::query().filter(Order::id.eq(cognate_key0)).filter(Order::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) }, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", cognate_find_ids)) } };
-    Ok(Json(serde_json::json!({ "exists": (exists), "totals": (totals.clone()), "first": (first.total), "parent": (parent.number.clone()), "again": (again.number.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "exists": (crate::php::json_finite(&(exists))?), "totals": (crate::php::json_finite(&(totals.clone()))?), "first": (crate::php::json_finite(&(first.total))?), "parent": (crate::php::json_finite(&(parent.number.clone()))?), "again": (crate::php::json_finite(&(again.number.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@reload` (app/Http/Controllers/OrderController.php:111).
@@ -144,7 +145,7 @@ pub async fn reload(Params(order_key): Params<i64>) -> laravel::Result<Response>
     };
     let copy = Order::find((order.clone()).id).await?;
     order.clone_from(&match Order::query().filter(Order::id.eq(order.id)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) });
-    Ok(Json(serde_json::json!({ "status": (order.status.clone()), "copy": (copy.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(order.status.clone()))?), "copy": (crate::php::json_finite(&(copy.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@revise` (app/Http/Controllers/OrderController.php:48).
@@ -167,7 +168,7 @@ pub async fn revise(Params(order_key): Params<i64>) -> laravel::Result<Response>
         order.updated_at = cognate_now;
     }
     order.clone_from(&match Order::query().filter(Order::id.eq(order.id)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", Vec::new())) });
-    Ok(Json(serde_json::json!({ "status": (order.status.clone()), "revision": (order.revision) })).into_response())
+    Ok(Json(serde_json::json!({ "status": (crate::php::json_finite(&(order.status.clone()))?), "revision": (crate::php::json_finite(&(order.revision))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\OrderController@ship` (app/Http/Controllers/OrderController.php:65).

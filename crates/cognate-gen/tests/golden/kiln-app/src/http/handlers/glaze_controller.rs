@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\GlazeController@batches` (app/Http/Controllers/GlazeController.php:39).
 ///
@@ -18,8 +19,8 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn batches(Params(case): Params<String>) -> laravel::Result<Response> {
     let lists = serde_json::json!({ "true": [(true)], "false-and-float": [(false), (2.0_f64)], "nested": [[("1".to_owned()), ("2".to_owned())]] });
-    let batches = crate::php::json_index(lists.clone(), serde_json::json!(case.clone()))?;
-    Ok(Json(serde_json::json!({ "in": (i64::try_from(Glaze::query().filter(Glaze::batch.expr().is_in(crate::php::text_list(batches.clone())?)).count().await?).unwrap_or(i64::MAX)), "not_in": (i64::try_from(Glaze::query().filter(Glaze::batch.expr().is_not_in(crate::php::text_list(batches.clone())?)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    let batches = crate::php::json_index(lists.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?;
+    Ok(Json(serde_json::json!({ "in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::batch.expr().is_in(crate::php::text_list(batches.clone())?)).count().await?).unwrap_or(i64::MAX)))?), "not_in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::batch.expr().is_not_in(crate::php::text_list(batches.clone())?)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@byBatch` (app/Http/Controllers/GlazeController.php:63).
@@ -29,7 +30,7 @@ pub async fn batches(Params(case): Params<String>) -> laravel::Result<Response> 
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn by_batch(Params(case): Params<String>) -> laravel::Result<Response> {
     let values = serde_json::json!({ "true": (true), "float": (2.0_f64) });
-    Ok(Json(serde_json::json!({ "codes": (serde_json::json!(Glaze::query().filter(Glaze::batch.eq(crate::php::where_opt_text(crate::php::json_index(values.clone(), serde_json::json!(case.clone()))?)?)).order_by(Glaze::code).pluck(Glaze::code).await?)) })).into_response())
+    Ok(Json(serde_json::json!({ "codes": (crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Glaze::query().filter(Glaze::batch.eq(crate::php::where_opt_text(crate::php::json_index(values.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?)?)).order_by(Glaze::code).pluck(Glaze::code).await?)?)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@byCone` (app/Http/Controllers/GlazeController.php:73).
@@ -39,7 +40,7 @@ pub async fn by_batch(Params(case): Params<String>) -> laravel::Result<Response>
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn by_cone(Params(case): Params<String>) -> laravel::Result<Response> {
     let values = serde_json::json!({ "true": (true), "text": ("x".to_owned()) });
-    Ok(Json(serde_json::json!({ "codes": (match crate::php::where_opt_int(crate::php::json_index(values.clone(), serde_json::json!(case.clone()))?)? { Some(cognate_key0) => serde_json::json!(Glaze::query().filter(Glaze::cone.eq(crate::php::to_i32(cognate_key0)?)).order_by(Glaze::code).pluck(Glaze::code).await?), None => serde_json::json!([]) }) })).into_response())
+    Ok(Json(serde_json::json!({ "codes": (crate::php::json_finite(&(match crate::php::where_opt_int(crate::php::json_index(values.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?)? { Some(cognate_key0) => serde_json::json!(crate::php::json_leaf(Glaze::query().filter(Glaze::cone.eq(crate::php::to_i32(cognate_key0)?)).order_by(Glaze::code).pluck(Glaze::code).await?)?), None => serde_json::json!([]) }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@codes` (app/Http/Controllers/GlazeController.php:27).
@@ -48,9 +49,9 @@ pub async fn by_cone(Params(case): Params<String>) -> laravel::Result<Response> 
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn codes(Params(case): Params<String>) -> laravel::Result<Response> {
-    let lists = serde_json::json!({ "with-null": [("CELADON".to_owned()), (())], "only-null": [(())] });
-    let codes = crate::php::json_index(lists.clone(), serde_json::json!(case.clone()))?;
-    Ok(Json(serde_json::json!({ "in": (i64::try_from(Glaze::query().filter(Glaze::code.expr().is_in(crate::php::text_list(codes.clone())?)).count().await?).unwrap_or(i64::MAX)), "not_in": (i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(codes.clone())?)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    let lists = serde_json::json!({ "with-null": [("CELADON".to_owned()), null], "only-null": [null] });
+    let codes = crate::php::json_index(lists.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?;
+    Ok(Json(serde_json::json!({ "in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::code.expr().is_in(crate::php::text_list(codes.clone())?)).count().await?).unwrap_or(i64::MAX)))?), "not_in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(codes.clone())?)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@cones` (app/Http/Controllers/GlazeController.php:51).
@@ -59,9 +60,9 @@ pub async fn codes(Params(case): Params<String>) -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn cones(Params(case): Params<String>) -> laravel::Result<Response> {
-    let lists = serde_json::json!({ "with-null": [(6_i64), (())], "bools-and-float": [(true), (false), (10.0_f64)] });
-    let cones = crate::php::json_index(lists.clone(), serde_json::json!(case.clone()))?;
-    Ok(Json(serde_json::json!({ "in": (i64::try_from(Glaze::query().filter(Glaze::cone.expr().is_in(crate::php::int_list(cones.clone())?.into_iter().map(|v| v.map(crate::php::to_i32).transpose()).collect::<laravel::Result<Vec<Option<i32>>>>()?)).count().await?).unwrap_or(i64::MAX)), "not_in": (i64::try_from(Glaze::query().filter(Glaze::cone.expr().is_not_in(crate::php::int_list(cones.clone())?.into_iter().map(|v| v.map(crate::php::to_i32).transpose()).collect::<laravel::Result<Vec<Option<i32>>>>()?)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    let lists = serde_json::json!({ "with-null": [(6_i64), null], "bools-and-float": [(true), (false), (10.0_f64)] });
+    let cones = crate::php::json_index(lists.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?;
+    Ok(Json(serde_json::json!({ "in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::cone.expr().is_in(crate::php::int_list(cones.clone())?.into_iter().map(|v| v.map(crate::php::to_i32).transpose()).collect::<laravel::Result<Vec<Option<i32>>>>()?)).count().await?).unwrap_or(i64::MAX)))?), "not_in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::cone.expr().is_not_in(crate::php::int_list(cones.clone())?.into_iter().map(|v| v.map(crate::php::to_i32).transpose()).collect::<laravel::Result<Vec<Option<i32>>>>()?)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@mixed` (app/Http/Controllers/GlazeController.php:18).
@@ -70,7 +71,7 @@ pub async fn cones(Params(case): Params<String>) -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn mixed() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "in": (i64::try_from(Glaze::query().filter(Glaze::code.expr().is_in(crate::php::text_list(serde_json::json!([("CELADON".to_owned()), (7_i64)]))?)).count().await?).unwrap_or(i64::MAX)), "not_in_with_null": (i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(serde_json::json!([("CELADON".to_owned()), (())]))?)).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Ok(Json(serde_json::json!({ "in": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::code.expr().is_in(crate::php::text_list(serde_json::json!([("CELADON".to_owned()), (7_i64)]))?)).count().await?).unwrap_or(i64::MAX)))?), "not_in_with_null": (crate::php::json_finite(&(i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(serde_json::json!([("CELADON".to_owned()), null]))?)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@retire` (app/Http/Controllers/GlazeController.php:103).
@@ -79,9 +80,9 @@ pub async fn mixed() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn retire(Params(case): Params<String>) -> laravel::Result<Response> {
-    let lists = serde_json::json!({ "with-null": [("CELADON".to_owned()), (())], "one": [("CELADON".to_owned())] });
-    let retired = i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(crate::php::json_index(lists.clone(), serde_json::json!(case.clone()))?)?)).update_values(laravel::db::Values::new().set(Glaze::retired.name(), true).set(Glaze::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
-    Ok(Json(serde_json::json!({ "retired": (retired) })).into_response())
+    let lists = serde_json::json!({ "with-null": [("CELADON".to_owned()), null], "one": [("CELADON".to_owned())] });
+    let retired = i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(crate::php::json_index(lists.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?)?)).update_values(laravel::db::Values::new().set(Glaze::retired.name(), true).set(Glaze::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    Ok(Json(serde_json::json!({ "retired": (crate::php::json_finite(&(retired))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\GlazeController@rebatch` (app/Http/Controllers/GlazeController.php:93).

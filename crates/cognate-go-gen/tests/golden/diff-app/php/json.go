@@ -220,12 +220,26 @@ const (
 	jsonErrInfNaN = "Inf and NaN cannot be JSON encoded"
 )
 
+// floatJSONGap is why a JSON answer with INF or NAN in it answers 501 (JSONResponse).
+const floatJSONGap = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500"
+
 // jsonCheck is json_last_error_msg() after json_encode($v) (ext/json json_encoder.c): text that
 // isn't UTF-8 (a value or a key) and an array nested deeper than jsonMaxDepth (checked once
 // its values are written) stop the encoder; INF or NAN is written as 0 and the encoder goes on,
-// so a later error replaces it. msg is "" when PHP encodes the value.
+// so a later error replaces it. msg is "" when PHP encodes the value; infNaN is whether the
+// encoder met INF or NAN, whatever error msg ends with.
 type jsonCheck struct {
-	msg string
+	msg    string
+	infNaN bool
+}
+
+// JSONEncodeError returns PHP's encoding error message, or "" on success.
+// The caller decides whether to return false, throw or reject the response.
+func JSONEncodeError(v any) string {
+	var check jsonCheck
+	check.walk(v, 0)
+
+	return check.msg
 }
 
 // walk is the encoder's pass over v at depth (its parent array's): false when it stops.
@@ -246,7 +260,7 @@ func (c *jsonCheck) walk(v any, depth int) bool {
 		return c.text(v)
 	case float64:
 		if math.IsInf(v, 0) || math.IsNaN(v) {
-			c.msg = jsonErrInfNaN
+			c.msg, c.infNaN = jsonErrInfNaN, true
 		}
 		return true
 	case float32:
@@ -359,6 +373,18 @@ const (
 	// JSONBlade is Blade's @json flag set (Laravel 13 CompilesJson::$encodingOptions).
 	JSONBlade = JSONHexTag | JSONHexApos | JSONHexAmp | JSONHexQuot
 )
+
+// SessionJSON encodes one session value for the PHP bridge. A value that
+// cannot cross the bridge must stop the write before encodeFloat can emit 0.
+func SessionJSON(value any) (string, error) {
+	var check jsonCheck
+	check.walk(value, 0)
+	if check.msg != "" {
+		return "", NotTranslatedHere("the session bridge cannot encode a value: " + check.msg)
+	}
+
+	return JSONEncode(value, 0), nil
+}
 
 // JSONEncode is PHP's json_encode($v, $flags) for the flags above (ext/json json_encoder.c):
 // `/` and characters past ASCII escaped unless the flags say otherwise, `\uXXXX` in lower-case
@@ -715,4 +741,20 @@ func FloatString(f float64) string {
 	}
 
 	return gcvt(f, 14, 'E')
+}
+
+// FloatParam is the text Laravel binds for a float (Connection::bindValues,
+// PDO::PARAM_STR). PostgreSQL parses it as the column's type. SQLite applies
+// affinity to that same text and keeps NAN, INF and -INF as text.
+func FloatParam(f float64) string {
+	return FloatString(f)
+}
+
+// OptFloatParam keeps a nullable float's SQL NULL.
+func OptFloatParam(f *float64) any {
+	if f == nil {
+		return nil
+	}
+
+	return FloatParam(*f)
 }

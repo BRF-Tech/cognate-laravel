@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\OrderController@open` (app/Http/Controllers/OrderController.php:10).
 ///
@@ -17,5 +18,5 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn open() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "open": (crate::app_code::order_stats_count_open().await?) })).into_response())
+    Ok(Json(serde_json::json!({ "open": (crate::php::json_finite(&(crate::app_code::order_stats_count_open().await?))?) })).checked()?.into_response())
 }

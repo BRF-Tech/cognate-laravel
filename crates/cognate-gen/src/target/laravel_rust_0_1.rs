@@ -807,13 +807,60 @@ impl Exception {
     }
 }
 
-/// A service's PHP value as JSON (`json_encode` without flags: lists as arrays, other arrays as
-/// objects).
-pub fn php_json(value: &crate::php_rt::Value) -> serde_json::Value {
-    match crate::php_rt::json_encode(value, 0) {
-        Ok(crate::php_rt::Value::Str(s)) => serde_json::from_str(&s.to_string_lossy()).unwrap_or_default(),
-        _ => serde_json::Value::Null,
+/// PHP strings are bytes. Reject invalid UTF-8 before a lossy conversion can hide it.
+pub fn php_text(value: &crate::php_rt::Str) -> laravel::Result<String> {
+    std::str::from_utf8(value.as_bytes())
+        .map(str::to_owned)
+        .map_err(|_| crate::php::not_translated("a service returned a string that is not UTF-8"))
+}
+
+/// Convert PHP values without parsing the whole document again. A parser with a lower
+/// recursion limit would silently lose valid arrays even below PHP's 512-level limit.
+pub fn php_json(value: &crate::php_rt::Value) -> laravel::Result<serde_json::Value> {
+    use crate::php_rt::{Array, Key, Value as Php};
+    use serde_json::Value as Json;
+
+    fn fields(items: &Array, budget: usize) -> laravel::Result<Json> {
+        let mut out = serde_json::Map::new();
+        for (key, item) in items.iter() {
+            let name = match key {
+                Key::Int(i) => i.to_string(),
+                Key::Str(s) => php_text(s)?,
+            };
+            out.insert(name, convert(item, budget)?);
+        }
+        Ok(Json::Object(out))
     }
+
+    fn convert(value: &Php, budget: usize) -> laravel::Result<Json> {
+        Ok(match value {
+            Php::Null => Json::Null,
+            Php::Bool(v) => Json::Bool(*v),
+            Php::Int(v) => Json::from(*v),
+            Php::Str(v) => Json::String(php_text(v)?),
+            Php::Float(f) => {
+                if !f.is_finite() {
+                    return Err(crate::php::not_translated(crate::php::FLOAT_JSON_GAP));
+                }
+                // Preserve the existing conversion of an integral double to an integer.
+                serde_json::from_str(&crate::php_rt::float_repr(*f))
+                    .map_err(|_| crate::php::not_translated("a service float cannot be read as JSON"))?
+            }
+            Php::Array(_) | Php::Object(_) if budget == 0 => {
+                return Err(crate::php::not_translated("a service value is nested deeper than 512 levels"));
+            }
+            Php::Array(items) if items.is_list() => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items.values() {
+                    out.push(convert(item, budget - 1)?);
+                }
+                Json::Array(out)
+            }
+            Php::Array(items) => fields(items, budget - 1)?,
+            Php::Object(object) => fields(&object.public_props(), budget - 1)?,
+        })
+    }
+    convert(value, 512)
 }
 
 /// A JSON value as PHP reads it with `json_decode($json, true)`: objects are arrays, numeric
@@ -828,6 +875,37 @@ pub fn php_value(value: &serde_json::Value) -> crate::php_rt::Value {
 mod service_guard_tests {
     use super::*;
     use crate::php_rt::{self, Str, Value};
+
+    #[test]
+    fn service_json_keeps_valid_values_and_rejects_invalid_bytes() {
+        use php_rt::{Array, Key};
+
+        let invalid = Str::new(&[0xc3, 0x28]);
+        guard_tests::assert_guard("invalid string", &php_text(&invalid).unwrap_err());
+        let text = Value::Str(invalid.clone());
+        guard_tests::assert_guard("invalid value", &php_json(&text).unwrap_err());
+        let mut array = Array::new();
+        array.insert(Key::Str(invalid), Value::Int(1));
+        guard_tests::assert_guard("invalid key", &php_json(&Value::from(array)).unwrap_err());
+
+        let mut nested = Value::Int(1);
+        for depth in 1..=513 {
+            let mut outer = Array::new();
+            outer.insert(Key::Int(0), nested);
+            nested = Value::from(outer);
+            if matches!(depth, 128 | 511 | 512) {
+                let json = php_json(&nested).unwrap();
+                let mut leaf = &json;
+                for _ in 0..depth {
+                    leaf = &leaf[0];
+                }
+                assert_eq!(leaf, &serde_json::json!(1));
+            }
+        }
+        guard_tests::assert_guard("service JSON depth", &php_json(&nested).unwrap_err());
+        assert_eq!(php_json(&Value::Null).unwrap(), serde_json::Value::Null);
+        assert_eq!(php_json(&Value::Bool(false)).unwrap(), serde_json::json!(false));
+    }
 
     /// Where PHP goes on and a translated service can't, it stops with Cognate's 501, which no
     /// `catch` of the app takes. What PHP throws stays PHP's.
@@ -865,17 +943,24 @@ mod service_guard_tests {
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
     s.push_str(include_str!("../../templates/laravel-rust-0.1/php.rs"));
+    s.push_str(match app.driver {
+        Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
+        Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
+    });
     s.push_str(php_rt_section("Numeric strings"));
     s.push_str(php_rt_section("Float formatting"));
+    s.push_str(include_str!(
+        "../../templates/laravel-rust-0.1/php_json_float.rs"
+    ));
     s.push_str("\n/// The values of a `whereIn($col, $list)` / `whereNotIn()` list, each bound on its own as PHP binds\n/// it (`Query\\Builder::whereIn()`, Laravel 13.45 `Query/Builder.php:1479-1513`: no value is\n/// dropped, so a `not in` list that holds a null matches no row). A list in the list is PHP's\n/// `InvalidArgumentException` when a one-level flatten changes the count (`:1503-1505`), otherwise\n/// the error of binding an array.\nfn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {\n    let items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        other => return Err(type_error(format!(\"whereIn() expects an array, {} given\", php_type(&other)))),\n    };\n    let flattened: usize = items\n        .iter()\n        .map(|item| match item {\n            Value::Array(a) => a.len(),\n            Value::Object(o) => o.len(),\n            _ => 1,\n        })\n        .sum();\n    if flattened != items.len() {\n        return Err(error(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            \"Nested arrays may not be passed to whereIn method.\".to_owned(),\n        ));\n    }\n    Ok(items)\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on an integer column: each value as [`bind_opt_int`]\n/// binds it (`null` as SQL's `NULL`, a bool as 1 or 0, text the database reads or its error).\npub fn int_list(v: Value) -> laravel::Result<Vec<Option<i64>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_int).collect()\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds\n/// it (`null` as SQL's `NULL`, a bool as 1 or 0, a number as its `(string)`).\npub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_text).collect()\n}\n");
     if !app.services.is_empty() {
         s.push_str(PHP_CONFIG);
     }
     if !app.services.is_empty() {
-        s.push_str("\n/// `config($key)` as text, as the PHP app's config files set it (`crate::php::php_config`).\npub fn config_text(key: &str) -> laravel::Result<String> {\n    crate::php_rt::set_config(crate::php::php_config());\n    let value = crate::php_rt::config(&crate::php_rt::Str::from(key), crate::php_rt::Value::Null)\n        .map_err(crate::errors::Exception::php)?;\n    Ok(crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?.to_string_lossy())\n}\n");
+        s.push_str("\n/// `config($key)` as text, as the PHP app's config files set it (`crate::php::php_config`).\npub fn config_text(key: &str) -> laravel::Result<String> {\n    crate::php_rt::set_config(crate::php::php_config());\n    let value = crate::php_rt::config(&crate::php_rt::Str::from(key), crate::php_rt::Value::Null)\n        .map_err(crate::errors::Exception::php)?;\n    crate::errors::php_text(&crate::php_rt::to_str(&value).map_err(crate::errors::Exception::php)?)\n}\n");
     }
     if !app.services.is_empty() {
-        s.push_str("\n/// `config($key)` as PHP's config files set it, as an array value.\npub fn config_json(key: String) -> Value {\n    crate::php_rt::set_config(crate::php::php_config());\n    match crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null) {\n        Ok(v) => crate::errors::php_json(&v),\n        Err(_) => Value::Null,\n    }\n}\n");
+        s.push_str("\n/// `config($key)` as PHP's config files set it, as an array value.\npub fn config_json(key: String) -> laravel::Result<Value> {\n    crate::php_rt::set_config(crate::php::php_config());\n    let value = crate::php_rt::config(&crate::php_rt::Str::from(key.as_str()), crate::php_rt::Value::Null)\n        .map_err(crate::errors::Exception::php)?;\n    crate::errors::php_json(&value)\n}\n");
     }
     if app.bridge.is_used() {
         s.push_str("\n/// stancl/tenancy's `tenant()?->getTenantKey()`: the tenant the bridge put around the request\n/// (`cognate::with_context` in `crate::bridge::in_tenant`), or none.\npub fn current_tenant_key() -> Option<String> {\n    cognate::current_context(\"tenant\").map(|c| c.id)\n}\n\n/// `tenancy()->initialized`.\npub fn tenancy_initialized() -> bool {\n    cognate::current_context(\"tenant\").is_some()\n}\n");
@@ -1038,7 +1123,7 @@ fn errors_rs(app: &App) -> String {
     } else {
         "/// Where the generated code stopped (`crate::php::not_translated`), the body says\n/// \"Not Implemented\": the reason is in the log.\n///\n"
     });
-    s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
+    s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let (response, guard) = numeric_response(response, error);\n    let error = guard.as_ref().unwrap_or(error);\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
     if render.is_some() {
         s.push_str(
             "    if !stopped\n        && let Some(response) = render(&e, request)\n    {\n        return crate::route_check::miss_cache_headers(error, request, false, response);\n    }\n",
@@ -1231,6 +1316,15 @@ fn app_rs(app: &App) -> String {
             s,
             "\n        // {} (src/errors.rs).\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})",
             parts.join(", then\n        // ")
+        );
+    } else if app.driver == Driver::Postgres
+        && app
+            .models
+            .iter()
+            .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Decimal))
+    {
+        s.push_str(
+            "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_numeric);\n        })",
         );
     }
     if app.bridge.is_used() {
@@ -2715,7 +2809,23 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
             }
         }
     }
-    s
+    import_php_json(s, "use crate::models::*;\n")
+}
+
+/// A generated module that answers `Json(..)` imports `crate::php::Json` (PHP's float writer)
+/// over the prelude's, on the line after `after`.
+pub(crate) fn import_php_json(s: String, after: &str) -> String {
+    let calls = s.match_indices("Json(").any(|(at, _)| {
+        s[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+    });
+    if calls {
+        s.replacen(after, &format!("{after}use crate::php::Json;\n"), 1)
+    } else {
+        s
+    }
 }
 
 /// laravel-rust's `routing::router::join`: a group prefix and a route URI.
@@ -3507,7 +3617,7 @@ fn health_module(h: &Health) -> String {
                 s.push_str("    page.push_str(&php_e(&laravel::config().app.name));\n");
             }
             HealthPart::ElapsedMs => {
-                s.push_str("    page.push_str(&format!(\"{:.0}\", started.elapsed().as_secs_f64() * 1000.0));\n");
+                s.push_str("    page.push_str(&crate::php::float_text((started.elapsed().as_secs_f64() * 1000.0).round()));\n");
             }
         }
     }
@@ -3929,9 +4039,9 @@ fn island_back(back: crate::body::IslandBack, v: &str) -> String {
     use crate::body::IslandBack;
     match back {
         IslandBack::Copy => v.to_owned(),
-        IslandBack::Str => format!("{v}.to_string_lossy()"),
-        IslandBack::OptStr => format!("{v}.map(|s| s.to_string_lossy())"),
-        IslandBack::Json => format!("crate::errors::php_json(&{v})"),
+        IslandBack::Str => format!("crate::errors::php_text(&{v})?"),
+        IslandBack::OptStr => format!("{v}.as_ref().map(crate::errors::php_text).transpose()?"),
+        IslandBack::Json => format!("crate::errors::php_json(&{v})?"),
     }
 }
 
@@ -4507,7 +4617,7 @@ fn bare(s: String) -> String {
 fn response(e: &E) -> String {
     match e {
         E::JsonResponse { value, status } => {
-            let body = format!("Json({})", json(value));
+            let body = format!("Json({}).checked()?", answer_json(value));
             if *status == 200 {
                 format!("{body}.into_response()")
             } else {
@@ -4550,7 +4660,7 @@ fn response(e: &E) -> String {
         E::View { name, data, .. } => {
             let parts: Vec<String> = data
                 .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, "view_float")))
                 .collect();
             if parts.is_empty() {
                 format!(
@@ -4576,7 +4686,7 @@ fn response(e: &E) -> String {
         } => {
             let parts: Vec<String> = data
                 .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, "view_float")))
                 .collect();
             // The views without model method calls share one arm; each view with calls has its
             // own (generators v0.12).
@@ -4646,7 +4756,7 @@ fn view_with_calls(
 ) -> String {
     let parts: Vec<String> = data
         .iter()
-        .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+        .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, "view_float")))
         .collect();
     let mut out = format!(
         "let cognate_data = serde_json::json!({{ {} }}); ",
@@ -4658,7 +4768,7 @@ fn view_with_calls(
             out,
             "let cognate_call_{} = async {{ Ok::<serde_json::Value, laravel::Error>({}) }}.await; ",
             c.n,
-            json(&c.value)
+            json_with(&c.value, "view_float")
         );
         let files: Vec<String> = c.files.iter().map(|f| lit(f)).collect();
         list.push(format!(
@@ -4676,22 +4786,19 @@ fn view_with_calls(
     out
 }
 
-/// A value inside `serde_json::json!`.
+/// An intermediate JSON value. Check a non-literal before serde can erase a NAN or an INF.
 fn json(e: &E) -> String {
+    json_with(e, "json_leaf")
+}
+
+fn json_with(e: &E, probe: &str) -> String {
     match e {
-        E::JsonObject(items) => {
-            let parts: Vec<String> = items
-                .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
-                .collect();
-            format!("serde_json::json!({{ {} }})", parts.join(", "))
+        E::JsonObject(_) | E::JsonArray(_) => {
+            format!("serde_json::json!({})", json_inner(e, probe))
         }
-        E::JsonArray(items) => {
-            let parts: Vec<String> = items.iter().map(json_inner).collect();
-            format!("serde_json::json!([{}])", parts.join(", "))
-        }
-        E::ToJson(v) => json_of_value(expr(v)),
-        other => json_of_value(expr(other)),
+        E::ToJson(v) => json_with(v, probe),
+        other if is_json_literal(other) => json_of_value(expr(other)),
+        other => json_of_value(format!("crate::php::{probe}(&({}))?", expr(other))),
     }
 }
 
@@ -4714,22 +4821,90 @@ fn json_of_value(code: String) -> String {
     }
 }
 
-fn json_inner(e: &E) -> String {
+/// The value of a JSON answer (`Json(..)`): as [`json`] writes it, but each value that isn't a
+/// literal goes through `crate::php::json_finite`, which answers 501 for a NAN or an INF in it
+/// (PHP's `json_encode` throws; `serde_json::json!` would hold `null`).
+fn answer_json(e: &E) -> String {
     match e {
         E::JsonObject(items) => {
             let parts: Vec<String> = items
                 .iter()
-                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v)))
+                .map(|(k, v)| format!("{}: {}", lit(k), answer_json_inner(v)))
+                .collect();
+            format!("serde_json::json!({{ {} }})", parts.join(", "))
+        }
+        E::JsonArray(items) => {
+            let parts: Vec<String> = items.iter().map(answer_json_inner).collect();
+            format!("serde_json::json!([{}])", parts.join(", "))
+        }
+        E::ToJson(v) if is_json_built(v) => answer_json(v),
+        E::ToJson(v) if is_json_literal(v) => json_of_value(expr(v)),
+        E::ToJson(v) => format!("crate::php::json_finite(&({}))?", expr(v)),
+        other if is_json_literal(other) => json_of_value(expr(other)),
+        other => format!("crate::php::json_finite(&({}))?", expr(other)),
+    }
+}
+
+fn answer_json_inner(e: &E) -> String {
+    match e {
+        E::JsonObject(items) => {
+            let parts: Vec<String> = items
+                .iter()
+                .map(|(k, v)| format!("{}: {}", lit(k), answer_json_inner(v)))
                 .collect();
             format!("{{ {} }}", parts.join(", "))
         }
         E::JsonArray(items) => format!(
             "[{}]",
-            items.iter().map(json_inner).collect::<Vec<_>>().join(", ")
+            items
+                .iter()
+                .map(answer_json_inner)
+                .collect::<Vec<_>>()
+                .join(", ")
         ),
-        E::ToJson(v) => format!("({})", expr(v)),
         E::Null => "null".to_owned(),
-        other => format!("({})", expr(other)),
+        E::ToJson(v) if is_json_built(v) => answer_json_inner(v),
+        E::ToJson(v) if is_json_literal(v) => format!("({})", expr(v)),
+        E::ToJson(v) => format!("(crate::php::json_finite(&({}))?)", expr(v)),
+        other if is_json_literal(other) => format!("({})", expr(other)),
+        other => format!("(crate::php::json_finite(&({}))?)", expr(other)),
+    }
+}
+
+/// An array or object the answer builds itself: its values are checked one by one.
+fn is_json_built(e: &E) -> bool {
+    matches!(e, E::JsonObject(_) | E::JsonArray(_) | E::ToJson(_))
+}
+
+/// A literal in a JSON answer: written as it is (a float literal is finite).
+fn is_json_literal(e: &E) -> bool {
+    matches!(
+        e,
+        E::Str(_) | E::Int(_) | E::Float(_) | E::Bool(_) | E::Null
+    )
+}
+
+fn json_inner(e: &E, probe: &str) -> String {
+    match e {
+        E::JsonObject(items) => {
+            let parts: Vec<String> = items
+                .iter()
+                .map(|(k, v)| format!("{}: {}", lit(k), json_inner(v, probe)))
+                .collect();
+            format!("{{ {} }}", parts.join(", "))
+        }
+        E::JsonArray(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(|v| json_inner(v, probe))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        E::ToJson(v) => json_inner(v, probe),
+        E::Null => "null".to_owned(),
+        other if is_json_literal(other) => format!("({})", expr(other)),
+        other => format!("(crate::php::{probe}(&({}))?)", expr(other)),
     }
 }
 
@@ -4867,10 +5042,10 @@ fn expr(e: &E) -> String {
                 QueryEnd::GetFields(fields) => {
                     let parts: Vec<String> = fields
                         .iter()
-                        .map(|f| format!("{}: (row.{f})", lit(f)))
+                        .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
                         .collect();
                     format!(
-                        "{q}.get().await?.into_iter().map(|row| serde_json::json!({{ {} }})).collect::<Vec<_>>()",
+                        "{q}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?",
                         parts.join(", ")
                     )
                 }
@@ -4900,6 +5075,9 @@ fn expr(e: &E) -> String {
             )
         }
         E::Uuid => "laravel::str::uuid().to_string()".to_owned(),
+        E::ToText(v) if matches!(&**v, E::Int(n) if *n < 0) => {
+            format!("({}).to_string()", expr(v))
+        }
         E::ToText(v) => format!("{}.to_string()", expr(v)),
         E::IfElse(c, a, b) => format!("if {} {{ {} }} else {{ {} }}", top(c), top(a), top(b)),
         // PHP evaluates the right side of `??` only when the left is null; a `match` keeps
@@ -5028,8 +5206,8 @@ fn expr(e: &E) -> String {
                 })
                 .collect();
             let result = match *returns {
-                "json" => "crate::errors::php_json(&result)",
-                "str" => "result.to_string_lossy()",
+                "json" => "crate::errors::php_json(&result)?",
+                "str" => "crate::errors::php_text(&result)?",
                 _ => "result",
             };
             format!(
@@ -5698,6 +5876,31 @@ mod cognate_tests {
     /// `ModelNotFoundException` as PHP raises it (`Exception::model_not_found`), with the key as
     /// given (bound once) or without ids, not laravel-rust's `ModelNotFound`, whose text isn't
     /// PHP's.
+    #[test]
+    fn negative_integer_text_converts_the_signed_number() {
+        let value = E::ToText(Box::new(E::Int(-3)));
+        assert_eq!(expr(&value), "(-3_i64).to_string()");
+    }
+
+    #[test]
+    fn nested_json_values_check_the_leaf_before_building_the_array() {
+        let data = E::JsonObject(vec![(
+            "values".to_owned(),
+            E::JsonArray(vec![
+                E::ToJson(Box::new(E::Var("rate".to_owned(), Ty::Float))),
+                E::Int(3),
+            ]),
+        )]);
+        for (code, probe) in [
+            (json(&data), "json_leaf"),
+            (answer_json(&data), "json_finite"),
+            (json_with(&data, "view_float"), "view_float"),
+        ] {
+            assert_eq!(code.matches("crate::php::").count(), 1, "{code}");
+            assert!(code.contains(&format!("{probe}(&(rate))?")), "{code}");
+        }
+    }
+
     #[test]
     fn find_or_fail_and_first_or_fail_raise_phps_model_not_found_exception() {
         let find = E::FindOrFail {

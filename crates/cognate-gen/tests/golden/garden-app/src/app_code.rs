@@ -53,7 +53,7 @@ pub async fn sow_rows_sow(mut rows: i64, mut care: f64) -> laravel::Result<serde
             Ok(())
         })()
         .map_err(crate::errors::Exception::php)?;
-        (crate::errors::php_json(&plan), seen)
+        (crate::errors::php_json(&plan)?, seen)
     };
     return Ok(plan.clone());
 }

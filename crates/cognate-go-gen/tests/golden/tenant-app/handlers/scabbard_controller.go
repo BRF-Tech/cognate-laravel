@@ -151,7 +151,7 @@ func ScabbardControllerStoreLabel(r *web.Request, params []string) *web.Response
 	}
 	s := cognate_go2
 	_ = s
-	return php.JSONResponse(s.ID, 200)
+	return php.HTMLResponse(php.Str(s.ID), 200)
 }
 
 // ScabbardControllerValidatedStore is PHP's `App\Http\Controllers\ScabbardController@validatedStore` (app/Http/Controllers/ScabbardController.php:74).

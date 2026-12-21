@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\HeirletController@createAt` (app/Http/Controllers/HeirletController.php:81).
 ///
@@ -20,7 +21,7 @@ pub async fn create_at() -> laravel::Result<Response> {
     let heirlet = laravel::model::create!(Heirlet { code: "c2".to_owned(), hat: Some(crate::clock::db_time(crate::php::date_from_text("2026-01-02 03:04:05".to_owned())?)), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("code".to_owned(), serde_json::json!(heirlet.code.clone())); cognate_raw.insert("hat".to_owned(), serde_json::json!(heirlet.hat.map(crate::php::wall_text))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(heirlet.id)); serde_json::Value::Object(cognate_raw) };
     let _ = crate::app_code::heirlet_observer_created(heirlet.clone(), cognate_attributes.clone()).await?;
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@createList` (app/Http/Controllers/HeirletController.php:88).
@@ -32,7 +33,7 @@ pub async fn create_list() -> laravel::Result<Response> {
     let heirlet = laravel::model::create!(Heirlet { code: "c3".to_owned(), hlist: Some(serde_json::json!([("a".to_owned()), ("b".to_owned())])), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("code".to_owned(), serde_json::json!(heirlet.code.clone())); cognate_raw.insert("hlist".to_owned(), serde_json::json!(heirlet.hlist.as_ref().map(crate::php::php_json_encode))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(heirlet.id)); serde_json::Value::Object(cognate_raw) };
     let _ = crate::app_code::heirlet_observer_created(heirlet.clone(), cognate_attributes.clone()).await?;
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@createNote` (app/Http/Controllers/HeirletController.php:74).
@@ -44,7 +45,7 @@ pub async fn create_note() -> laravel::Result<Response> {
     let heirlet = laravel::model::create!(Heirlet { code: "c1".to_owned(), hnote: Some(crate::php::encrypt("a note".to_owned())?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("code".to_owned(), serde_json::json!(heirlet.code.clone())); cognate_raw.insert("hnote".to_owned(), serde_json::json!(heirlet.hnote.clone())); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(heirlet.id)); serde_json::Value::Object(cognate_raw) };
     let _ = crate::app_code::heirlet_observer_created(heirlet.clone(), cognate_attributes.clone()).await?;
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@freshList` (app/Http/Controllers/HeirletController.php:65).
@@ -91,7 +92,7 @@ pub async fn fresh_list() -> laravel::Result<Response> {
     #[allow(unused_mut, unused_variables, unused_assignments)]
     let mut cognate_set_heirlet_updated_at = false;
     if cognate_exists_heirlet { } else { let mut cognate_create = Heirlet::create(); cognate_create = cognate_create.code(heirlet.code.clone()); cognate_create = cognate_create.hlist(heirlet.hlist.clone()); cognate_create = cognate_create.created_at(Some(crate::clock::db_time(crate::clock::now()))); cognate_create = cognate_create.updated_at(Some(crate::clock::db_time(crate::clock::now()))); heirlet = cognate_create.await?; let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("code".to_owned(), serde_json::json!(heirlet.code.clone())); cognate_raw.insert("hlist".to_owned(), serde_json::json!(heirlet.hlist.as_ref().map(crate::php::php_json_encode))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(heirlet.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(heirlet.id)); serde_json::Value::Object(cognate_raw) }; let _ = crate::app_code::heirlet_observer_created(heirlet.clone(), cognate_attributes.clone()).await?; }
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@freshNote` (app/Http/Controllers/HeirletController.php:47).
@@ -217,7 +218,7 @@ pub async fn keep_at() -> laravel::Result<Response> {
 pub async fn keep_list() -> laravel::Result<Response> {
     let row = serde_json::json!({ "hlist": [("a".to_owned()), ("b".to_owned())] });
     let heirlet = { let cognate_f0 = "l1".to_owned(); let cognate_v0 = Some(crate::errors::json_get(&row.clone(), "hlist", true)?); let (cognate_upserted, cognate_created) = match Heirlet::first_or_create(Heirlet::code.eq(cognate_f0.clone()), laravel::model::create!(Heirlet { hlist: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if cognate_created { let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("code".to_owned(), serde_json::json!(cognate_upserted.code.clone())); cognate_raw.insert("hlist".to_owned(), serde_json::json!(cognate_upserted.hlist.as_ref().map(crate::php::php_json_encode))); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(cognate_upserted.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(cognate_upserted.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(cognate_upserted.id)); serde_json::Value::Object(cognate_raw) }; let _ = crate::app_code::heirlet_observer_created(cognate_upserted.clone(), cognate_attributes.clone()).await?; } cognate_upserted };
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@keepNote` (app/Http/Controllers/HeirletController.php:15).
@@ -328,7 +329,7 @@ pub async fn save_pin(Params(heirlet_key): Params<i64>) -> laravel::Result<Respo
         heirlet.updated_at = cognate_now;
         let _ = crate::app_code::heirlet_observer_updated(heirlet.clone()).await?;
     }
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@savePinSame` (app/Http/Controllers/HeirletController.php:111).
@@ -349,7 +350,7 @@ pub async fn save_pin_same(Params(heirlet_key): Params<i64>) -> laravel::Result<
         heirlet.updated_at = cognate_now;
         let _ = crate::app_code::heirlet_observer_updated(heirlet.clone()).await?;
     }
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeirletController@savePinSamePlain` (app/Http/Controllers/HeirletController.php:120).
@@ -370,5 +371,5 @@ pub async fn save_pin_same_plain(Params(heirlet_key): Params<i64>) -> laravel::R
         heirlet.updated_at = cognate_now;
         let _ = crate::app_code::heirlet_observer_updated(heirlet.clone()).await?;
     }
-    Ok(Json(serde_json::json!({ "id": (heirlet.id) })).into_response())
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(heirlet.id))?) })).checked()?.into_response())
 }

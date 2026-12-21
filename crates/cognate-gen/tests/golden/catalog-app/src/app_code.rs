@@ -22,14 +22,14 @@ pub async fn branch_format_assign_all(mut branch_id: i64) -> laravel::Result<()>
 
 /// PHP: `App\Models\Chapter::toOutlineRow` (app/Models/Chapter.php:13).
 pub async fn chapter_to_outline_row(mut cognate_this: Chapter) -> laravel::Result<serde_json::Value> {
-    return Ok(serde_json::json!({ "code": (cognate_this.code.clone()), "title": (cognate_this.title.clone()), "pages": (cognate_this.pages) }));
+    return Ok(serde_json::json!({ "code": (crate::php::json_leaf(&(cognate_this.code.clone()))?), "title": (crate::php::json_leaf(&(cognate_this.title.clone()))?), "pages": (crate::php::json_leaf(&(cognate_this.pages))?) }));
 }
 
 /// PHP: `App\Models\Edition::outline` (app/Models/Edition.php:34).
 pub async fn edition_outline(mut cognate_this: Edition) -> laravel::Result<serde_json::Value> {
     let cognate_cache_arg0 = crate::app_code::edition_outline_key(cognate_this.clone()).await?;
-    let chapters = crate::php::group_by(Chapter::query().filter(Chapter::edition_id.eq(cognate_this.id)).order_by(Chapter::position).get().await?, |cognate_m| serde_json::json!(cognate_m.part_id))?;
-    return Ok({ let mut cognate_out = Vec::new(); for (cognate_k, part) in (&Part::query().filter(Part::edition_id.eq(cognate_this.id)).order_by(Part::position).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "code": (part.code.clone()), "title": (part.title.clone()), "chapters": (crate::php::coll_values(&serde_json::json!(&{ let mut cognate_out = Vec::new(); for (cognate_k, chapter) in (&crate::php::sort_by_int(crate::php::with_positions(crate::php::keyed_get(&chapters.clone(), serde_json::json!(part.id))?.unwrap_or_default()), |cognate_m| i64::from(cognate_m.position))).iter().cloned() { cognate_out.push((cognate_k, serde_json::json!(crate::app_code::chapter_to_outline_row(chapter.clone()).await?))); } crate::php::keyed_array(cognate_out) }))?) }))); } crate::php::keyed_array(cognate_out) });
+    let chapters = crate::php::group_by(Chapter::query().filter(Chapter::edition_id.eq(cognate_this.id)).order_by(Chapter::position).get().await?, |cognate_m| crate::php::json_finite(&cognate_m.part_id))?;
+    return Ok({ let mut cognate_out = Vec::new(); for (cognate_k, part) in (&Part::query().filter(Part::edition_id.eq(cognate_this.id)).order_by(Part::position).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "code": (crate::php::json_leaf(&(part.code.clone()))?), "title": (crate::php::json_leaf(&(part.title.clone()))?), "chapters": (crate::php::json_leaf(&(crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, chapter) in (&crate::php::sort_by_int(crate::php::with_positions(crate::php::keyed_get(&chapters.clone(), serde_json::json!(crate::php::json_leaf(&(part.id))?))?.unwrap_or_default()), |cognate_m| i64::from(cognate_m.position))).iter().cloned() { cognate_out.push((cognate_k, serde_json::json!(crate::php::json_leaf(&(crate::app_code::chapter_to_outline_row(chapter.clone()).await?))?))); } crate::php::keyed_array(cognate_out) }))?))?))?) }))); } crate::php::keyed_array(cognate_out) });
 }
 
 /// PHP: `App\Models\Edition::outlineKey` (app/Models/Edition.php:51).

@@ -15,9 +15,25 @@ import (
 // JSONResponse is response()->json($data, $status): the body PHP's json_encode writes with
 // Laravel's JsonResponse flags (none: `/` and characters past ASCII escaped), and
 // Content-Type application/json. Laravel Go's web.JSON writes encoding/json/v2's text
-// (web/response.go:77-85), which differs in both.
+// (web/response.go:77-85), which differs in both. INF or NAN in data answers 501
+// (floatJSONGap), also when the error json_encode ends with is a later one: it refuses the
+// value and JsonResponse throws, where JSONEncode writes 0.
 func JSONResponse(data any, status int) *web.Response {
-	res := web.Text(JSONEncode(data, 0))
+	return jsonResponse(data, status, 0)
+}
+
+// Both response paths call Laravel's JsonResponse. A rejected value must stop
+// the response before the requested status or any partial body can escape.
+func jsonResponse(data any, status, flags int) *web.Response {
+	var check jsonCheck
+	check.walk(data, 0)
+	if check.infNaN {
+		return web.Fail(NotTranslatedHere(floatJSONGap))
+	}
+	if check.msg != "" {
+		return web.Fail(NotTranslatedHere("PHP's json_encode refuses the response: " + check.msg))
+	}
+	res := web.Text(JSONEncode(data, flags))
 	res.Status = status
 	res.Header.Set("Content-Type", "application/json")
 
@@ -35,11 +51,7 @@ const ErrorJSONFlags = JSONPrettyPrint | JSONUnescapedSlashes
 // ErrorJSONFlags), four-space indent, `/` as it is, characters past ASCII escaped. Its cache
 // headers come from RouteClaim (PrepareCacheHeaders).
 func ErrorJSONResponse(data any, status int) *web.Response {
-	res := web.Text(JSONEncode(data, ErrorJSONFlags))
-	res.Status = status
-	res.Header.Set("Content-Type", "application/json")
-
-	return res
+	return jsonResponse(data, status, ErrorJSONFlags)
 }
 
 // HTMLResponse is response($html, $status): text/html with Symfony's lower-case charset.

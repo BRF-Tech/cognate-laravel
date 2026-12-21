@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\SkyController@index` (app/Http/Controllers/SkyController.php:16).
 ///
@@ -17,7 +18,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(laravel::view::view("sky", serde_json::json!({ "count": (i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Ok(laravel::view::view("sky", serde_json::json!({ "count": (crate::php::view_float(&(i64::try_from(Observation::query().count().await?).unwrap_or(i64::MAX)))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@beacon` (app/Http/Controllers/SkyController.php:64).
@@ -26,7 +27,7 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn beacon() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "beacon": ("on".to_owned()) })).into_response())
+    Ok(Json(serde_json::json!({ "beacon": ("on".to_owned()) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@chart` (app/Http/Controllers/SkyController.php:32).
@@ -35,7 +36,7 @@ pub async fn beacon() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn chart() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "chart": ("north".to_owned()) })).into_response())
+    Ok(Json(serde_json::json!({ "chart": ("north".to_owned()) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@feed` (app/Http/Controllers/SkyController.php:76).
@@ -44,7 +45,7 @@ pub async fn chart() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn feed() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "feed": ("telescope".to_owned()) })).into_response())
+    Ok(Json(serde_json::json!({ "feed": ("telescope".to_owned()) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@hook` (app/Http/Controllers/SkyController.php:94).
@@ -53,7 +54,7 @@ pub async fn feed() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn hook(Params(source): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "received": (source.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "received": (crate::php::json_finite(&(source.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@mirror` (app/Http/Controllers/SkyController.php:88).
@@ -62,7 +63,7 @@ pub async fn hook(Params(source): Params<String>) -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn mirror() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "mirror": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "mirror": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@flash` (app/Http/Controllers/SkyController.php:70).
@@ -87,7 +88,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
         return Err(crate::errors::Exception::http(422, "A target is needed.".to_owned()));
     }
     let observation = laravel::model::create!(Observation { target: target.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "logged": (observation.target.clone()) })).with_status(201))
+    Ok(Json(serde_json::json!({ "logged": (crate::php::json_finite(&(observation.target.clone()))?) })).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\SkyController@leave` (app/Http/Controllers/SkyController.php:46).
@@ -102,7 +103,7 @@ pub async fn leave(request: laravel::http::Request) -> laravel::Result<Response>
         cognate_session.push(serde_json::json!({ "op": "forget", "keys": ["observer"] }));
         // $request->session()->regenerate() (app/Http/Controllers/SkyController.php:49)
         cognate_session.push(serde_json::json!({ "op": "regenerate", "destroy": false }));
-        Ok(Json(serde_json::json!({ "left": (true) })).into_response())
+        Ok(Json(serde_json::json!({ "left": (true) })).checked()?.into_response())
     })
     .await;
     cognate_session.finish(cognate_outcome).await
@@ -117,8 +118,8 @@ pub async fn remember(Params(observer): Params<String>, request: laravel::http::
     let cognate_session = crate::bridge::SessionWrites::new(&request);
     let cognate_outcome = crate::bridge::session_scope(async {
         // $request->session()->put() (app/Http/Controllers/SkyController.php:40)
-        cognate_session.push(serde_json::json!({ "op": "put", "key": "observer", "value": (serde_json::json!(observer.clone())) }));
-        Ok(Json(serde_json::json!({ "observer": (observer.clone()) })).into_response())
+        cognate_session.push(serde_json::json!({ "op": "put", "key": "observer", "value": (serde_json::json!(crate::php::json_leaf(&(observer.clone()))?)) }));
+        Ok(Json(serde_json::json!({ "observer": (crate::php::json_finite(&(observer.clone()))?) })).checked()?.into_response())
     })
     .await;
     cognate_session.finish(cognate_outcome).await
@@ -130,7 +131,7 @@ pub async fn remember(Params(observer): Params<String>, request: laravel::http::
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn relay() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "relay": ("north".to_owned()) })).into_response())
+    Ok(Json(serde_json::json!({ "relay": ("north".to_owned()) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SkyController@whoami` (app/Http/Controllers/SkyController.php:55).

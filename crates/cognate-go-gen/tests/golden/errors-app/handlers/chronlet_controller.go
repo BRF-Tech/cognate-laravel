@@ -698,6 +698,19 @@ func ChronletControllerUpdateWstamp(r *web.Request, params []string) *web.Respon
 	return php.NotTranslated()
 }
 
+// ChronletControllerQrateCount is PHP's `App\Http\Controllers\ChronletController@qrateCount` (app/Http/Controllers/ChronletController.php:363).
+//
+// Routes: `GET|HEAD chronrates/count`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func ChronletControllerQrateCount(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := php.Count(r, model.Query[models.Chronlet]().Where("qrate", "=", php.FloatParam(float64(1.5))))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "count", Value: cognate_go1}}, 200)
+}
+
 // ChronletControllerUpsertChronsetCreatedAt is PHP's `App\Http\Controllers\ChronletController@upsertChronsetCreatedAt` (app/Http/Controllers/ChronletController.php:354).
 //
 // Routes: `POST chronsets/upsert/created-at`.

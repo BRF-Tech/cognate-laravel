@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\TideController@driftBySeal` (app/Http/Controllers/TideController.php:52).
 ///
@@ -28,7 +29,7 @@ pub async fn drift_by_seal() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn drift_by_serial(Params(serial): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(Driftlog::query().filter(Driftlog::serial.eq(serial.clone())).order_by(Driftlog::serial).get().await?)).into_response())
+    Ok(Json(crate::php::json_finite(&(Driftlog::query().filter(Driftlog::serial.eq(serial.clone())).order_by(Driftlog::serial).get().await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TideController@driftShow` (app/Http/Controllers/TideController.php:34).
@@ -38,7 +39,7 @@ pub async fn drift_by_serial(Params(serial): Params<String>) -> laravel::Result<
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn drift_show(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\TideController::driftShow(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(serde_json::json!(&{ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Driftlog::query().filter(Driftlog::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Driftlog", cognate_find_ids)) } })).into_response())
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Driftlog::query().filter(Driftlog::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Driftlog", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TideController@kelpBySerial` (app/Http/Controllers/TideController.php:46).

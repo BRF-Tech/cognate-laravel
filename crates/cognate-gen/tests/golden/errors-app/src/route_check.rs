@@ -112,7 +112,8 @@ pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Respon
     }
     let (request, facts) = request_facts(request);
     let path = request.uri().path().to_owned();
-    let mut response = next.run(request).await;
+    // Include the handler's rendered errors, regardless of the response type.
+    let mut response = crate::php::json_request(next.run(request)).await?;
     let checked = response.extensions_mut().remove::<Checked>().is_some();
     if !checked {
         if let Some(expected) = claim {
@@ -842,6 +843,7 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["POST"], "/chronlets/{chronlet}/update-vstamp", None, Owner::Route("POST chronlets/{chronlet}/update-vstamp")),
     (&["POST"], "/chronlets/{chronlet}/update-wstamp", None, Owner::Route("POST chronlets/{chronlet}/update-wstamp")),
     (&["GET", "HEAD"], "/chronlets/{chronlet}/wstamp", None, Owner::Route("GET|HEAD chronlets/{chronlet}/wstamp")),
+    (&["GET", "HEAD"], "/chronrates/count", None, Owner::Route("GET|HEAD chronrates/count")),
     (&["POST"], "/chronsets/upsert/created-at", None, Owner::Route("POST chronsets/upsert/created-at")),
     (&["POST"], "/chronsets/upsert/xstamp", None, Owner::Route("POST chronsets/upsert/xstamp")),
     (&["POST"], "/chronsets/upsert/ystamp", None, Owner::Route("POST chronsets/upsert/ystamp")),

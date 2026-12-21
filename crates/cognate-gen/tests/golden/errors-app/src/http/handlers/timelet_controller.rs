@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\TimeletController@chronletTstamp` (app/Http/Controllers/TimeletController.php:103).
 ///
@@ -37,7 +38,7 @@ pub async fn hidden(Params(hidelet_key): Params<i64>) -> laravel::Result<Respons
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Hidelet", crate::php::model_ids(&hidelet_key))),
     };
-    Ok(Json(serde_json::json!(hidelet.clone())).into_response())
+    Ok(Json(crate::php::json_finite(&(hidelet.clone()))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@columns` (app/Http/Controllers/TimeletController.php:83).
@@ -68,7 +69,7 @@ pub async fn day_since() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn since() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (i64::try_from(Timelet::query().filter(Timelet::ustamp.eq(crate::clock::db_time(crate::php::uncast_time_text("2026-01-02".to_owned(), "sqlite".to_owned())?))).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Timelet::query().filter(Timelet::ustamp.eq(crate::clock::db_time(crate::php::uncast_time_text("2026-01-02".to_owned(), "sqlite".to_owned())?))).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@sinceGiven` (app/Http/Controllers/TimeletController.php:93).
@@ -77,7 +78,7 @@ pub async fn since() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn since_given(Params(at): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (i64::try_from(Timelet::query().filter(Timelet::ustamp.eq(crate::clock::db_time(crate::php::uncast_time_text(at.clone(), "sqlite".to_owned())?))).count().await?).unwrap_or(i64::MAX)) })).into_response())
+    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(i64::try_from(Timelet::query().filter(Timelet::ustamp.eq(crate::clock::db_time(crate::php::uncast_time_text(at.clone(), "sqlite".to_owned())?))).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@pluck` (app/Http/Controllers/TimeletController.php:78).
@@ -109,7 +110,7 @@ pub async fn store_day() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_literal() -> laravel::Result<Response> {
     let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: Some(crate::clock::db_time(crate::php::uncast_time_text("2026-01-02 03:04:05".to_owned(), "sqlite".to_owned())?)), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeMstamp` (app/Http/Controllers/TimeletController.php:46).
@@ -130,7 +131,7 @@ pub async fn store_mstamp() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_now() -> laravel::Result<Response> {
     let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: Some(crate::clock::db_time(crate::clock::now())), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@storeRstamp` (app/Http/Controllers/TimeletController.php:39).
@@ -163,7 +164,7 @@ pub async fn store_shown() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store_text(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let _ = laravel::model::create!(Timelet { label: "made".to_owned(), ustamp: crate::php::opt_uncast_time_text(crate::http::middleware::input_text(&mut request, "at").await?, "sqlite".to_owned())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@show` (app/Http/Controllers/TimeletController.php:58).
@@ -209,7 +210,7 @@ pub async fn label(Params(timelet_key): Params<i64>) -> laravel::Result<Response
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
-    Ok(Json(serde_json::json!({ "label": (timelet.label.clone()) })).into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(timelet.label.clone()))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TimeletController@stamp` (app/Http/Controllers/TimeletController.php:68).
@@ -238,5 +239,5 @@ pub async fn stamp_set(Params(timelet_key): Params<i64>) -> laravel::Result<Resp
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Timelet", crate::php::model_ids(&timelet_key))),
     };
-    Ok(Json(serde_json::json!({ "set": (crate::clock::at(timelet.ustamp).is_some()) })).into_response())
+    Ok(Json(serde_json::json!({ "set": (crate::php::json_finite(&(crate::clock::at(timelet.ustamp).is_some()))?) })).checked()?.into_response())
 }

@@ -48,6 +48,7 @@ pub async fn php_user_on(
         .extension::<cognate::ReplayActAs>()
         .filter(|replay| replay.guard() == guard)
     {
+        crate::php::check_json_gap()?;
         let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
         return Ok(bridge
             .user_on_guard_replayed(&cookies, guard, replay)
@@ -56,6 +57,7 @@ pub async fn php_user_on(
     if cookies.is_empty() {
         return Ok(None);
     }
+    crate::php::check_json_gap()?;
     let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
     Ok(bridge.user_on_guard(&cookies, guard).await?)
 }
@@ -91,6 +93,7 @@ pub async fn guard_user(
     if cookies.is_empty() {
         return Ok(None);
     }
+    crate::php::check_json_gap()?;
     let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
     Ok(bridge
         .user_on_guard(&cookies, guard)

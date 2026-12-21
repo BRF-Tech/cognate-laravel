@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 768,
+    "units": 770,
     "by_status": {
-      "generated": 100,
+      "generated": 102,
       "kept-in-PHP": 17,
       "partial": 651
     },
@@ -45,7 +45,7 @@
         "partial": 2
       },
       "handler": {
-        "generated": 44,
+        "generated": 45,
         "partial": 320
       },
       "job": {
@@ -66,15 +66,15 @@
         "partial": 5
       },
       "route": {
-        "generated": 44,
+        "generated": 45,
         "partial": 320
       }
     }
   },
   "routes": {
-    "total": 364,
-    "registered": 364,
-    "complete": 44,
+    "total": 365,
+    "registered": 365,
+    "complete": 45,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 120,
@@ -178,10 +178,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 371,
-    "methods_translated": 52,
-    "expressions_total": 2598,
-    "expressions_translated": 517
+    "methods_total": 372,
+    "methods_translated": 53,
+    "expressions_total": 2605,
+    "expressions_translated": 524
   },
   "lang": {
     "locales": [
@@ -1113,6 +1113,17 @@
         "body": "stub",
         "diff_key": "GET chronlets/{chronlet}/wstamp",
         "php": "App\\Http\\Controllers\\ChronletReadController@wstamp"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD chronrates/count",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET chronrates/count",
+        "php": "App\\Http\\Controllers\\ChronletController@qrateCount"
       }
     },
     {
@@ -6601,6 +6612,19 @@
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\ChronletController@qrateCount",
+      "status": "generated",
+      "file": "handlers/chronlet_controller.go",
+      "source": "app/Http/Controllers/ChronletController.php:363",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {

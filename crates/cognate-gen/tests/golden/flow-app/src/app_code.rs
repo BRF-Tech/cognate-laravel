@@ -15,14 +15,14 @@ use crate::models::*;
 /// PHP: `App\Http\Controllers\AdmitController::summary` (app/Http/Controllers/AdmitController.php:37).
 pub async fn admit_controller_summary(mut visit: Visit) -> laravel::Result<serde_json::Value> {
     let permit = { let cognate_of = visit.clone(); Permit::query().filter(Permit::id.eq(cognate_of.permit_id)).first().await? };
-    return Ok(serde_json::json!({ "id": (visit.id), "status": (visit.status.clone()), "permit": { "code": (permit.clone().map(|m| m.code)), "left": (0_i64.max(match permit.clone().map(|m| m.max_uses).map(i64::from) { Some(value) => value, None => 0_i64 } - match permit.clone().map(|m| m.uses).map(i64::from) { Some(value) => value, None => 0_i64 })) }, "stamp_hash": (visit.stamp_hash.clone()), "meta": (match visit.meta.clone() { Some(value) => value, None => serde_json::json!([]) }) }));
+    return Ok(serde_json::json!({ "id": (crate::php::json_leaf(&(visit.id))?), "status": (crate::php::json_leaf(&(visit.status.clone()))?), "permit": { "code": (crate::php::json_leaf(&(permit.clone().map(|m| m.code)))?), "left": (crate::php::json_leaf(&(0_i64.max(match permit.clone().map(|m| m.max_uses).map(i64::from) { Some(value) => value, None => 0_i64 } - match permit.clone().map(|m| m.uses).map(i64::from) { Some(value) => value, None => 0_i64 })))?) }, "stamp_hash": (crate::php::json_leaf(&(visit.stamp_hash.clone()))?), "meta": (crate::php::json_leaf(&(match visit.meta.clone() { Some(value) => value, None => serde_json::json!([]) }))?) }));
 }
 
 /// PHP: `App\Http\Controllers\DeskController::requireScope` (app/Http/Controllers/DeskController.php:11).
 pub async fn desk_controller_require_scope(#[allow(unused_mut)] mut request: &mut laravel::http::Request, mut scope: String) -> laravel::Result<()> {
     let client = crate::http::middleware::attribute::<crate::models::Client>(&request, "client");
     let scopes = match client.clone().map(|m| m.scopes).flatten() { Some(value) => value, None => serde_json::json!([]) };
-    if !crate::php::in_array_strict(serde_json::json!("all".to_owned()), scopes.clone())? && !crate::php::in_array_strict(serde_json::json!(scope.clone()), scopes.clone())? {
+    if !crate::php::in_array_strict(serde_json::json!("all".to_owned()), scopes.clone())? && !crate::php::in_array_strict(serde_json::json!(crate::php::json_leaf(&(scope.clone()))?), scopes.clone())? {
         return Err(crate::errors::Exception::http(403, format!("The '{}' scope is required.", scope.clone())));
     }
     return Ok(());
@@ -34,7 +34,7 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
     let Some(mut permit) = permit.clone() else {
         return Err(crate::errors::Exception::app(&["App\\Exceptions\\DeskException", "RuntimeException", "Exception", "Throwable"], "Unknown permit.".to_owned(), vec![("reasonCode", serde_json::Value::from("unknown_permit".to_owned())), ("httpStatus", serde_json::Value::from(404_i64))]));
     };
-    if crate::php::in_array_strict(serde_json::json!(permit.state.clone()), serde_json::json!([("revoked".to_owned()), ("used".to_owned())]))? {
+    if crate::php::in_array_strict(serde_json::json!(crate::php::json_leaf(&(permit.state.clone()))?), serde_json::json!([("revoked".to_owned()), ("used".to_owned())]))? {
         return Err(crate::errors::Exception::app(&["App\\Exceptions\\DeskException", "RuntimeException", "Exception", "Throwable"], "The permit is closed.".to_owned(), vec![("reasonCode", serde_json::Value::from("permit_closed".to_owned())), ("httpStatus", serde_json::Value::from(422_i64))]));
     }
     if crate::clock::at(permit.expires_at).is_some() && crate::clock::is_past(crate::php::must_some(crate::clock::at(permit.expires_at), "isPast".to_owned())?) {

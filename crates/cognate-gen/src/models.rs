@@ -20,6 +20,16 @@ use crate::php::{self, Expr};
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 use crate::schema::{Column, DbSchema, Table};
 
+/// What PHP does with a PostgreSQL `real` (float4) column that the generated model doesn't:
+/// PDO reads it through float4's text, the shortest text that reads back as the same float4
+/// (`extra_float_digits` 1), and PHP's float is that text's double, where a model field reads
+/// the stored float4 itself. A write and a query value bind PHP's text, which the server reads
+/// as a float4 there. Every such use answers 501 at generation ([`ir::Field::real4`]).
+pub const REAL4_GAP: &str = "PHP reads real through PostgreSQL's float4 text";
+
+/// A gap's evidence for a use of such a column, after its `table.column`.
+pub const REAL4_WHY: &str = "PHP reads real through PostgreSQL's float4 text, and binds a float written to it or compared with it as text the server reads as a float4; the generated model reads and binds the float itself";
+
 /// Names `#[model]` generates as associated functions or methods: a field can't use them.
 const RESERVED: &[&str] = &[
     "query",
@@ -49,6 +59,8 @@ const RESERVED: &[&str] = &[
 
 pub struct Output {
     pub models: Vec<ir::Model>,
+    /// Rust table descriptors available only to queries that never hydrate a row.
+    pub(crate) query_only: Vec<ir::Model>,
     pub enums: Vec<ir::EnumType>,
     pub morphs: Vec<ir::MorphEnum>,
     pub units: Vec<Unit>,
@@ -630,6 +642,125 @@ struct Pending {
 }
 
 pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
+    analyze_with(facts, schema, driver, |_| None)
+}
+
+/// Loading a model decodes every selected column, even when the handler only
+/// uses its key. Rust cannot decode a PostgreSQL NUMERIC or a SQLite INTEGER
+/// stored by numeric affinity as f64. Go reads the column through its text.
+pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
+    analyze_with(facts, schema, driver, |p| {
+        let field = p.model.fields.iter().find(|f| {
+            f.ty == FieldType::F64
+                && p.table.columns.iter().any(|c| {
+                    c.name == f.column.as_deref().unwrap_or(&f.name)
+                        && matches!(
+                            c.ty.split('(').next().unwrap_or("").trim(),
+                            "numeric" | "decimal"
+                        )
+                })
+        })?;
+        let column = field.column.as_deref().unwrap_or(&field.name);
+        Some(format!(
+            "`{}.{column}`: the numeric column needs PHP's (float) of its text",
+            p.table.name
+        ))
+    })
+}
+
+/// A model can replace Eloquent's dynamic dispatch or customize the builder
+/// before any of our filters run. Check the app's parents and traits too.
+/// Framework implementations are outside this walk (see [`app_lineage`]).
+fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
+    const HOOKS: &[&str] = &[
+        "count",
+        "exists",
+        "where",
+        "query",
+        "__call",
+        "__callStatic",
+        "__construct",
+        "boot",
+        "booted",
+        "booting",
+        "bootTraits",
+        "bootIfNotBooted",
+        "initializeTraits",
+        "scopeCount",
+        "scopeExists",
+        "scopeWhere",
+        "scopeQuery",
+        "hasNamedScope",
+        "callNamedScope",
+        "getGlobalScopes",
+        "registerGlobalScopes",
+        "newQuery",
+        "newQueryWithoutScopes",
+        "newModelQuery",
+        "newEloquentBuilder",
+        "newBaseQueryBuilder",
+        "resolveBuilderClass",
+        "getTable",
+        "getConnection",
+        "getConnectionName",
+        "resolveConnection",
+    ];
+    let Ok(lineage) = app_lineage(facts, class) else {
+        return false;
+    };
+    !lineage.is_empty()
+        && lineage.iter().all(|(name, _, file)| {
+            let Some(c) = file.class(name) else {
+                return false;
+            };
+            c.property("builder").is_none()
+                && !c.hooked.iter().any(|p| p == "builder")
+                && !HOOKS.iter().any(|hook| c.method(hook).is_some())
+                && !c.methods.iter().any(|m| {
+                    let name = m.name.to_ascii_lowercase();
+                    c.kind == php::ClassKind::Trait
+                        && (name.starts_with("boot") || name.starts_with("initialize"))
+                })
+        })
+}
+
+/// An aggregate can use a typed table without ever decoding the model. Expose
+/// only the integer key and ordinary integer/double columns whose physical
+/// database type agrees with the binding. A numeric cast is never such a column.
+fn aggregate_table(p: &Pending, driver: Driver) -> Option<ir::Model> {
+    let mut model = p.model.clone();
+    model.fields.retain(|f| {
+        let name = f.column.as_deref().unwrap_or(&f.name);
+        let Some(column) = p.table.columns.iter().find(|c| c.name == name) else {
+            return false;
+        };
+        let native = match driver {
+            Driver::Postgres => pg_type(&column.ty),
+            Driver::Sqlite => sqlite_type(&column.ty),
+        };
+        matches!(
+            f.ty,
+            FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::F64
+        ) && native.as_ref() == Some(&f.ty)
+    });
+    let [key] = p.table.primary_key.as_slice() else {
+        return None;
+    };
+    let usable = model.fields.iter().any(|f| {
+        (f.key || f.name == "id")
+            && f.column.as_deref().unwrap_or(&f.name) == key
+            && !f.nullable
+            && matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+    });
+    usable.then_some(model)
+}
+
+fn analyze_with(
+    facts: &Facts,
+    schema: &DbSchema,
+    driver: Driver,
+    keep: impl Fn(&Pending) -> Option<String>,
+) -> Output {
     let morph_map = morph_map(facts);
     let mut units = Vec::new();
     let mut taken = BTreeSet::new();
@@ -961,6 +1092,20 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                     _ => None,
                 })
                 .flatten();
+            // A PostgreSQL `real` column, with a cast or without: PHP reads it through float4's
+            // text, which the generated model doesn't hold as PHP does, so its write, its value
+            // in a query and a read of it answer 501 (`ir::Field::real4`) whatever the app's PHP
+            // range settles about its fetch.
+            let real4 = driver == Driver::Postgres
+                && matches!(
+                    column
+                        .ty
+                        .split('(')
+                        .next()
+                        .unwrap_or(column.ty.as_str())
+                        .trim(),
+                    "real" | "float4"
+                );
             p.model.fields.push(ir::Field {
                 column: (name != column.name).then(|| column.name.clone()),
                 ty,
@@ -972,6 +1117,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
                 cast,
                 uncast_time,
                 version_read,
+                real4,
                 name,
             });
         }
@@ -1064,11 +1210,22 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
     // (`kept_without_key`).
     let sites = ScopeSites::read(facts);
     let mut kept = BTreeMap::new();
+    let mut query_only = Vec::new();
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
             .or_else(|| global_scope(facts, &sites, &p.php.class))
             .or_else(|| kept_without_key(p))
-        {
+            .or_else(|| {
+                let why = keep(p)?;
+                // The checks above also apply to aggregates. Keep this descriptor
+                // out of the model registry, relation graph and implicit bindings.
+                if standard_aggregate_query(facts, &p.php.class)
+                    && let Some(table) = aggregate_table(p, driver)
+                {
+                    query_only.push(table);
+                }
+                Some(why)
+            }) {
             None => true,
             Some(why) => {
                 let mut unit = Unit::new(
@@ -1496,6 +1653,7 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
     }
     Output {
         models,
+        query_only,
         enums: enums.into_values().collect(),
         morphs,
         units,
@@ -3212,6 +3370,130 @@ mod tests {
         }
         let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
         (dir, facts)
+    }
+
+    #[test]
+    fn query_only_tables_require_standard_eloquent_dispatch() {
+        let (dir, _) = app(None);
+        let root = dir.path();
+        for (name, body) in [
+            (
+                "Plain",
+                "class Plain extends Tide { public function label() {} }",
+            ),
+            (
+                "Total",
+                "class Total extends Tide { public static function CoUnT() { return 17; } }",
+            ),
+            ("Derived", "class Derived extends Total {}"),
+            (
+                "Checks",
+                "trait Checks { public static function exists() {} }",
+            ),
+            ("Checked", "class Checked extends Tide { use Checks; }"),
+            (
+                "Scoped",
+                "class Scoped extends Tide { public function scopeCount($q) {} }",
+            ),
+            (
+                "Rooted",
+                "class Rooted extends Tide { public static function query() {} }",
+            ),
+            (
+                "Filtered",
+                "class Filtered extends Tide { public static function where() {} }",
+            ),
+            (
+                "Custom",
+                "class Custom extends Tide { public function newEloquentBuilder($q) {} }",
+            ),
+            (
+                "Boot",
+                "class Boot extends Tide { protected static function booted() {} }",
+            ),
+            (
+                "Builder",
+                "class Builder extends Tide { protected static $builder = Other::class; }",
+            ),
+            (
+                "Magic",
+                "class Magic extends Tide { public static function __callStatic($m, $a) {} }",
+            ),
+        ] {
+            std::fs::write(
+                root.join(format!("app/Models/{name}.php")),
+                format!("<?php\n\nnamespace App\\Models;\n\n{body}\n"),
+            )
+            .unwrap();
+        }
+        let facts = Facts::load(root, &root.join("php-facts.json"), None).unwrap();
+        assert!(standard_aggregate_query(&facts, r"App\Models\Plain"));
+        for name in [
+            "Total", "Derived", "Checked", "Scoped", "Rooted", "Filtered", "Custom", "Boot",
+            "Builder", "Magic",
+        ] {
+            let class = format!(r"App\Models\{name}");
+            assert!(app_lineage(&facts, &class).is_ok(), "{name}");
+            assert!(!standard_aggregate_query(&facts, &class), "{name}");
+        }
+    }
+
+    #[test]
+    fn numeric_affinity_is_a_rust_only_model_guard() {
+        let (_dir, mut facts) = app(None);
+        let attr = facts.models[0]
+            .attributes
+            .iter_mut()
+            .find(|a| a.name == "noted_at")
+            .unwrap();
+        attr.cast = Some("float".to_owned());
+        attr.hidden = true;
+        for (driver, name) in [(Driver::Postgres, "pgsql"), (Driver::Sqlite, "sqlite")] {
+            for ty in ["numeric", "decimal(8,2)", "double precision"] {
+                let schema = DbSchema {
+                    schema: "cognate.db-schema/1".to_owned(),
+                    driver: name.to_owned(),
+                    schemas: Vec::new(),
+                    tables: vec![Table {
+                        schema: None,
+                        name: "tides".to_owned(),
+                        columns: vec![
+                            column("id", "integer", false),
+                            column("noted_at", ty, false),
+                        ],
+                        primary_key: vec!["id".to_owned()],
+                        indexes: Vec::new(),
+                        foreign_keys: Vec::new(),
+                    }],
+                    views: Vec::new(),
+                };
+                let rust = analyze_rust(&facts, &schema, driver);
+                if ty == "double precision" {
+                    assert_eq!(rust.models.len(), 1);
+                } else {
+                    assert!(rust.models.is_empty(), "{name} {ty}");
+                    assert!(rust.structs.is_empty());
+                    assert_eq!(rust.query_only.len(), 1);
+                    let table = &rust.query_only[0];
+                    assert!(table.relations.is_empty());
+                    assert!(!table.authenticatable);
+                    assert_eq!(table.fields.len(), 1);
+                    assert_eq!(table.fields[0].name, "id");
+                    let why = &rust.kept[r"App\Models\Tide"];
+                    assert!(why.contains("tides.noted_at"), "{why}");
+                    assert!(why.contains("the numeric column needs PHP's (float) of its text"));
+                }
+                let shared = analyze(&facts, &schema, driver);
+                assert!(shared.query_only.is_empty());
+                assert!(shared.kept.is_empty());
+                assert!(
+                    shared.models[0]
+                        .fields
+                        .iter()
+                        .any(|f| { f.name == "noted_at" && f.ty == FieldType::F64 })
+                );
+            }
+        }
     }
 
     /// A PostgreSQL `timestamp with time zone` column, its type as the migrated database names it

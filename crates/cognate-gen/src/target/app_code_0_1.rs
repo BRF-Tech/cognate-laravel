@@ -11,6 +11,7 @@ use crate::names::{self, string_literal as lit};
 
 /// Runtime operations that can fail (PHP throws): the call ends with `?`.
 const FALLIBLE: &[&str] = &[
+    "config_json",
     "bind_int",
     "bind_opt_int",
     "bind_text",
@@ -98,7 +99,7 @@ pub fn module(app: &App) -> String {
         own_stmts(&mut s, stmts, 1, false);
         s.push_str("}\n");
     }
-    s
+    super::import_php_json(s, "use crate::models::*;\n")
 }
 
 /// A call of a translated function.
@@ -1297,6 +1298,7 @@ fn column(value: &E, col: &ColTy) -> String {
     let v = expr(value);
     let conv = |x: &str| -> String {
         match &col.ty {
+            FieldType::F64 => format!("crate::php::db_float_param({})?", bare(x)),
             FieldType::I32 => format!("crate::php::to_i32({x})?"),
             FieldType::I16 => format!("crate::php::to_i16({x})?"),
             FieldType::Text if col.encrypted => format!("crate::php::encrypt({x})?"),
@@ -1307,6 +1309,9 @@ fn column(value: &E, col: &ColTy) -> String {
             _ => x.to_owned(),
         }
     };
+    if col.from_opt && col.ty == FieldType::F64 {
+        return format!("({v}).map(crate::php::db_float_param).transpose()?");
+    }
     if col.from_opt && col.ty == FieldType::PasswordHash {
         return format!(
             "match {v} {{ Some(cognate_text) => Some(crate::php::hashed_cast(&cognate_text).await?), None => None }}"
@@ -1435,7 +1440,10 @@ fn query(q: &AppQuery) -> String {
                 first
             }
         }
-        QEnd::Pluck(f) => format!("serde_json::json!({s}.pluck({m}::{f}).await?)"),
+        // The entire plucked list becomes JSON here, including any nullable floats.
+        QEnd::Pluck(f) => {
+            format!("serde_json::json!(crate::php::json_leaf({s}.pluck({m}::{f}).await?)?)")
+        }
         QEnd::PluckCast(f, "decrypt") => {
             format!("serde_json::json!(crate::php::decrypt_each({s}.pluck({m}::{f}).await?)?)")
         }
@@ -1453,12 +1461,14 @@ fn query(q: &AppQuery) -> String {
             format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
         }
         QEnd::GetFields(fields) => {
+            // Check just the selected columns before serde_json can replace a float with null.
+            // Outside a request, propagate the first failure out of the iterator.
             let parts: Vec<String> = fields
                 .iter()
-                .map(|f| format!("{}: (row.{f})", lit(f)))
+                .map(|f| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(f)))
                 .collect();
             format!(
-                "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| serde_json::json!({{ {} }})).collect::<Vec<_>>())",
+                "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?)",
                 parts.join(", ")
             )
         }
@@ -1582,6 +1592,67 @@ mod tests {
             guards,
             find_key,
         }
+    }
+
+    #[test]
+    fn query_json_checks_float_leaves_before_materializing_them() {
+        let pluck = query(&packets(QEnd::Pluck("weight".into()), vec![], None));
+        assert_eq!(
+            pluck,
+            "serde_json::json!(crate::php::json_leaf(Packet::query().pluck(Packet::weight).await?)?)"
+        );
+        let fields = query(&packets(
+            QEnd::GetFields(vec!["weight".into(), "cost".into()]),
+            vec![],
+            None,
+        ));
+        for name in ["weight", "cost"] {
+            assert!(
+                fields.contains(&format!("crate::php::json_leaf(&row.{name})?")),
+                "{fields}"
+            );
+        }
+        assert_eq!(fields.matches("json_leaf(").count(), 2, "{fields}");
+        assert!(
+            fields.contains(".collect::<laravel::Result<Vec<_>>>()?"),
+            "{fields}"
+        );
+        // Iterating the native values is not a JSON conversion.
+        let list = query(&packets(QEnd::PluckList("weight".into()), vec![], None));
+        assert_eq!(list, "Packet::query().pluck(Packet::weight).await?");
+    }
+
+    #[test]
+    fn a_float_parameter_is_bound_once_and_keeps_null() {
+        let mut col = ColTy {
+            ty: FieldType::F64,
+            nullable: false,
+            from_opt: false,
+            encrypted: false,
+        };
+        let value = E::Var("rate".into(), Ty::Float);
+        assert_eq!(column(&value, &col), "crate::php::db_float_param(rate)?");
+        let sum = E::Binary(
+            crate::php::BinOp::Add,
+            Box::new(value.clone()),
+            Box::new(E::Float(0.1)),
+            Ty::Float,
+        );
+        assert_eq!(
+            column(&sum, &col),
+            "crate::php::db_float_param(rate + 0.1_f64)?"
+        );
+        col.nullable = true;
+        assert_eq!(
+            column(&value, &col),
+            "Some(crate::php::db_float_param(rate)?)"
+        );
+        col.from_opt = true;
+        let optional = E::Var("rate".into(), Ty::Opt(Box::new(Ty::Float)));
+        assert_eq!(
+            column(&optional, &col),
+            "(rate.clone()).map(crate::php::db_float_param).transpose()?"
+        );
     }
 
     fn id_column(value: E, from_opt: bool) -> E {

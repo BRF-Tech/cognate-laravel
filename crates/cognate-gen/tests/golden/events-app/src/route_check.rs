@@ -112,7 +112,8 @@ pub async fn route_claim(request: Request, next: Next) -> laravel::Result<Respon
     }
     let (request, facts) = request_facts(request);
     let path = request.uri().path().to_owned();
-    let mut response = next.run(request).await;
+    // Include the handler's rendered errors, regardless of the response type.
+    let mut response = crate::php::json_request(next.run(request)).await?;
     let checked = response.extensions_mut().remove::<Checked>().is_some();
     if !checked {
         if let Some(expected) = claim {

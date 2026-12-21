@@ -610,6 +610,12 @@ pub struct Field {
     /// column without a cast, [`crate::php_range::FLOAT8_FETCH`]): why, as a gap's evidence. A
     /// read of its value answers 501; writes, filters and null tests don't depend on it.
     pub version_read: Option<String>,
+    /// A PostgreSQL `real` (float4) column, with a cast or without: PHP reads it through
+    /// float4's text and binds a float written to it or compared with it as text
+    /// ([`crate::models::REAL4_GAP`]). Its write, its value in a query and a read of it answer
+    /// 501 on every PHP range, next to `version_read`'s gap where there is one; a null test
+    /// doesn't depend on it.
+    pub real4: bool,
 }
 
 /// A time or `date` column without a date cast, or whose cast status is unknown

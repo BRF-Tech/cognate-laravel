@@ -228,3 +228,15 @@ Route::get('v1/fathomdecks/{id}/double', [\App\Http\Controllers\FathomletControl
 Route::get('v1/fathomdecks/{id}/cast', [\App\Http\Controllers\FathomletController::class, 'deckCast']);
 Route::get('v1/fathomwords/lower', [\App\Http\Controllers\FathomletController::class, 'lower']);
 Route::get('v1/fathomwords/upper', [\App\Http\Controllers\FathomletController::class, 'upper']);
+Route::post('v1/fathomlets/real', [\App\Http\Controllers\FathomletController::class, 'storeReal']);
+Route::get('v1/fathomlist/real-count', [\App\Http\Controllers\FathomletController::class, 'realCount']);
+Route::get('v1/fathomlets/{id}/cast-return', [\App\Http\Controllers\FathomletController::class, 'castReturn']);
+Route::get('v1/fathomlets/{id}/cast-text', [\App\Http\Controllers\FathomletController::class, 'castText']);
+Route::get('v1/fathomlets/{id}/cast-words', [\App\Http\Controllers\FathomletController::class, 'castWords']);
+Route::get('v1/fathomlets/{id}/cast-encoded', [\App\Http\Controllers\FathomletController::class, 'castEncoded']);
+Route::get('v1/fathomlets/{id}/cast-view', [\App\Http\Controllers\FathomletController::class, 'castView']);
+Route::get('v1/fathomreturns/int', [\App\Http\Controllers\FathomletController::class, 'intReturn']);
+Route::get('v1/fathomreturns/true', [\App\Http\Controllers\FathomletController::class, 'trueReturn']);
+Route::get('v1/fathomreturns/false', [\App\Http\Controllers\FathomletController::class, 'falseReturn']);
+Route::get('v1/fathomreturns/null', [\App\Http\Controllers\FathomletController::class, 'nullReturn']);
+Route::get('v1/fathomlets/{id}/cast-model-view', [\App\Http\Controllers\FathomletController::class, 'castModelView']);

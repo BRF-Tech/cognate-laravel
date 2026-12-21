@@ -11,6 +11,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\HerbariumController::openShelf` (app/Http/Controllers/HerbariumController.php:35).
 pub async fn herbarium_controller_open_shelf(mut herbarium: String) -> laravel::Result<Response> {
@@ -20,7 +21,7 @@ pub async fn herbarium_controller_open_shelf(mut herbarium: String) -> laravel::
     };
     let (cognate_tenant, cognate_connection) = crate::bridge::tenant(&(found.clone()).id.to_string()).await?;
     return crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
-        return Ok(Json(serde_json::json!({ "herbarium": (found.id.clone()), "specimens": (i64::try_from(Specimen::query().count().await?).unwrap_or(i64::MAX)) })).into_response());
+        return Ok(Json(serde_json::json!({ "herbarium": (crate::php::json_finite(&(found.id.clone()))?), "specimens": (crate::php::json_finite(&(i64::try_from(Specimen::query().count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response());
     })
     .await;
 }

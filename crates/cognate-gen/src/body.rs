@@ -3377,11 +3377,8 @@ impl<'c, 'a> T<'c, 'a> {
                     let (x, ty) = self.expr(line, v)?;
                     match field_ty(ft) {
                         Some(t) if t == ty => {
-                            if *nullable {
-                                E::Some(Box::new(x))
-                            } else {
-                                x
-                            }
+                            let x = float_binding(x, &ty);
+                            if *nullable { E::Some(Box::new(x)) } else { x }
                         }
                         _ => {
                             self.gap(
@@ -4469,20 +4466,33 @@ impl T<'_, '_> {
             }
             other => {
                 let (v, ty) = self.expr(line, other)?;
-                Some(match ty {
-                    Ty::Response => v,
-                    Ty::Str => E::Text {
-                        value: Box::new(v),
-                        status: 200,
-                    },
-                    Ty::Null => E::Text {
-                        value: Box::new(E::Str(String::new())),
-                        status: 200,
-                    },
-                    _ => E::JsonResponse {
-                        value: Box::new(self.json(v, &ty)),
-                        status: 200,
-                    },
+                // Router::toResponse writes scalars as HTML. json_encode() returns
+                // string|false even though the island carries it as a mixed value.
+                let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
+                let value = match &ty {
+                    Ty::Response => return Some(v),
+                    Ty::Str => v,
+                    Ty::Null => E::Str(String::new()),
+                    Ty::Int => E::ToText(Box::new(v)),
+                    Ty::Float => text("float_text", v),
+                    Ty::Opt(t) if **t == Ty::Float => text("opt_float_text", v),
+                    Ty::Opt(t) if **t == Ty::Int => text("opt_int_text_or_empty", v),
+                    Ty::Opt(t) if **t == Ty::Str => text("opt_text_or_empty", v),
+                    Ty::Bool => text("json_text", self.to_json(v, &ty)),
+                    Ty::Opt(t) if **t == Ty::Bool => text("json_text", self.to_json(v, &ty)),
+                    Ty::Json if matches!(other, Expr::Call(f, _) if f == "json_encode") => {
+                        text("json_text", v)
+                    }
+                    _ => {
+                        return Some(E::JsonResponse {
+                            value: Box::new(self.json(v, &ty)),
+                            status: 200,
+                        });
+                    }
+                };
+                Some(E::Text {
+                    value: Box::new(value),
+                    status: 200,
                 })
             }
         }
@@ -5917,7 +5927,14 @@ impl T<'_, '_> {
                 let (v, ty) = self.expr(line, x)?;
                 match ty {
                     Ty::Str => Some((v, Ty::Str)),
-                    Ty::Int | Ty::Float => Some((E::ToText(Box::new(v)), Ty::Str)),
+                    Ty::Int => Some((E::ToText(Box::new(v)), Ty::Str)),
+                    Ty::Float => Some((
+                        E::App(Box::new(AppE::Php {
+                            op: "float_text",
+                            args: vec![v],
+                        })),
+                        Ty::Str,
+                    )),
                     _ => {
                         self.gap(
                             line,
@@ -6452,8 +6469,8 @@ impl T<'_, '_> {
                 },
                 ("where", 2) => {
                     let f = field(self, pos(0)?, true)?;
-                    let (v, _) = self.expr(line, pos(1)?)?;
-                    filters.push((f, "eq", v));
+                    let (v, ty) = self.expr(line, pos(1)?)?;
+                    filters.push((f, "eq", float_binding(v, &ty)));
                 }
                 ("where", 3) => {
                     let f = field(self, pos(0)?, true)?;
@@ -6485,8 +6502,8 @@ impl T<'_, '_> {
                             return None;
                         }
                     };
-                    let (v, _) = self.expr(line, pos(2)?)?;
-                    filters.push((f, op, v));
+                    let (v, ty) = self.expr(line, pos(2)?)?;
+                    filters.push((f, op, float_binding(v, &ty)));
                 }
                 ("orderBy", 1) => order.push((field(self, pos(0)?, true)?, false)),
                 ("orderBy", 2) => {
@@ -6806,6 +6823,25 @@ const QUERY_LINKS: &[&str] = &[
 /// Methods that run the query.
 const QUERY_ENDS: &[&str] = &["get", "first", "firstOrFail", "count", "exists"];
 
+/// Preserve the operand type when a simple query or forceFill drops its type metadata.
+/// Only a float requires the same column conversion as the full query builder.
+fn float_binding(value: E, ty: &Ty) -> E {
+    let optional = match ty {
+        Ty::Float => false,
+        Ty::Opt(inner) if **inner == Ty::Float => true,
+        _ => return value,
+    };
+    E::App(Box::new(AppE::Column {
+        value: Box::new(value),
+        col: ColTy {
+            ty: FieldType::F64,
+            nullable: optional,
+            from_opt: optional,
+            encrypted: false,
+        },
+    }))
+}
+
 fn field_ty(ft: &FieldType) -> Option<Ty> {
     Some(match ft {
         FieldType::I16 | FieldType::I32 | FieldType::I64 => Ty::Int,
@@ -6890,6 +6926,62 @@ function f($n, $q) {
         };
         assert_eq!(t.stmts.len(), 1);
         assert_eq!(counts.translated, counts.expressions);
+    }
+
+    #[test]
+    fn only_floating_point_operands_need_the_float_column_writer() {
+        let text = E::Var("digest".into(), Ty::Str);
+        assert_eq!(float_binding(text.clone(), &Ty::Str), text);
+        for ty in [Ty::Float, Ty::Opt(Box::new(Ty::Float))] {
+            let value = E::Var("weight".into(), ty.clone());
+            let E::App(binding) = float_binding(value.clone(), &ty) else {
+                panic!("missing float binding");
+            };
+            let AppE::Column { value: v, col } = *binding else {
+                panic!("expected column");
+            };
+            assert_eq!(*v, value);
+            assert_eq!(col.ty, FieldType::F64);
+            assert_eq!(col.from_opt, matches!(ty, Ty::Opt(_)));
+        }
+    }
+
+    #[test]
+    fn a_returned_float_is_text_unless_json_is_requested() {
+        let file = php::parse(
+            b"<?php
+Route::get('/plain', fn () => 1.5);
+Route::get('/json', fn () => response()->json(1.5, 201));
+",
+        );
+        let (s, n) = (BTreeMap::new(), BTreeMap::new());
+        let bodies: Vec<_> = file
+            .closures()
+            .into_iter()
+            .map(|f| {
+                let (body, _) = translate(&ctx(&s, &n), f, &[], None, None, &RouteBinds::default());
+                let Body::Translated(t) = body else {
+                    panic!("{body:?}")
+                };
+                t.stmts
+            })
+            .collect();
+        assert_eq!(
+            bodies,
+            vec![
+                vec![S::Return(E::Text {
+                    value: Box::new(E::App(Box::new(AppE::Php {
+                        op: "float_text",
+                        args: vec![E::Float(1.5)],
+                    }))),
+                    status: 200,
+                })],
+                vec![S::Return(E::JsonResponse {
+                    value: Box::new(E::ToJson(Box::new(E::Float(1.5)))),
+                    status: 201,
+                })],
+            ]
+        );
     }
 
     #[test]

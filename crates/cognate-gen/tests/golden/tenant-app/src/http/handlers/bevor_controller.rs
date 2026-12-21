@@ -28,5 +28,5 @@ pub async fn index() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn labels() -> laravel::Result<Response> {
-    Ok(laravel::view::view("bevors.labels", serde_json::json!({ "bevors": (Bevor::query().get().await?) })).into_response())
+    Ok(laravel::view::view("bevors.labels", serde_json::json!({ "bevors": (crate::php::view_float(&(Bevor::query().get().await?))?) })).into_response())
 }

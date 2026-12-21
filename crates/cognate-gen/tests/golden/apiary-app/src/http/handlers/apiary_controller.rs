@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\ApiaryController@batch` (app/Http/Controllers/ApiaryController.php:56).
 ///
@@ -103,7 +104,7 @@ pub async fn note(Params(apiary): Params<String>) -> laravel::Result<Response> {
     let _ = cognate_value?;
     crate::bridge::resume_tenant(cognate_kept, Box::pin(async move {
         let _ = laravel::model::create!(Note { text: "visited".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-        return Ok(Json(serde_json::json!({ "notes": (i64::try_from(Note::query().count().await?).unwrap_or(i64::MAX)) })).into_response());
+        return Ok(Json(serde_json::json!({ "notes": (crate::php::json_finite(&(i64::try_from(Note::query().count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response());
     }))
     .await
 }

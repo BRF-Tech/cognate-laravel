@@ -38,6 +38,24 @@ pub fn not_translated(message: impl Into<String>) -> laravel::Error {
     )
 }
 
+/// PostgreSQL NUMERIC special values reach PHP as text. Only these three
+/// SQLx column decode failures refer to them. All other errors pass through.
+pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
+    use laravel::db::sqlx::Error::ColumnDecode;
+
+    let ColumnDecode { source, .. } = error.downcast_ref::<laravel::db::sqlx::Error>()? else {
+        return None;
+    };
+    match source.to_string().as_str() {
+        "BigDecimal does not support NaN values"
+        | "invalid value for PgNumericSign: 0xD000"
+        | "invalid value for PgNumericSign: 0xF000" => {
+            Some(not_translated("PHP reads numeric NaN/Infinity as text"))
+        }
+        _ => None,
+    }
+}
+
 /// `null` for an optional slot.
 pub fn none<T>() -> Option<T> {
     None
@@ -785,6 +803,30 @@ pub fn float_text(f: f64) -> String {
     float_to_string(f)
 }
 
+/// A nullable float as response text. Null is empty and non-finite values keep their spelling.
+pub fn opt_float_text(v: Option<f64>) -> String {
+    v.map(float_text).unwrap_or_default()
+}
+
+/// Laravel binds a float as text (PDO::PARAM_STR, precision 14). Bind the double
+/// represented by that text on PostgreSQL, including its special float values.
+pub fn float_param(value: f64) -> laravel::Result<f64> {
+    if !value.is_finite() {
+        return Ok(value);
+    }
+    float_text(value)
+        .parse::<f64>()
+        .map_err(|_| not_translated("PHP's float parameter text cannot be bound as a double"))
+}
+
+/// SQLite keeps a non-finite parameter as text. A typed double cannot carry it there.
+pub fn sqlite_float_param(value: f64) -> laravel::Result<f64> {
+    if !value.is_finite() {
+        return Err(not_translated("PHP stores NAN/INF as text on SQLite"));
+    }
+    float_param(value)
+}
+
 /// `is_string($x)` on an array value.
 pub fn json_is_string(v: Value) -> bool {
     v.is_string()
@@ -1422,6 +1464,123 @@ pub fn coll_values(v: &Value) -> laravel::Result<Value> {
     Ok(Value::Array(foreach_entries(v)?.into_iter().map(|(_, x)| x).collect()))
 }
 
+/// Why a JSON answer with a NAN or an INF in it answers 501 ([`json_finite`]).
+pub const FLOAT_JSON_GAP: &str = "PHP's json_encode throws on NAN/INF: the PHP answer is a 500";
+
+tokio::task_local! {
+    // A worker may poll many requests, and a request may move to another worker.
+    static JSON_GAP: std::cell::Cell<bool>;
+}
+
+/// Run one HTTP request, including error rendering. Once serde_json has replaced a non-finite
+/// float with null, even an unrelated response can depend on that loss. Check the result of
+/// the whole pipeline, including responses that do not use `Json`.
+pub async fn json_request<F: std::future::Future>(future: F) -> laravel::Result<F::Output> {
+    JSON_GAP
+        .scope(std::cell::Cell::new(false), async move {
+            let output = future.await;
+            check_json_gap()?;
+            Ok(output)
+        })
+        .await
+}
+
+/// Inspect a leaf before building a JSON value. Keep the original type and ownership.
+/// Commands, jobs and spawned tasks without an HTTP scope must stop at the conversion.
+pub fn json_leaf<T: serde::Serialize>(value: T) -> laravel::Result<T> {
+    if !json_is_finite(&value) {
+        JSON_GAP
+            .try_with(|gap| gap.set(true))
+            .map_err(|_| not_translated(FLOAT_JSON_GAP))?;
+    }
+    Ok(value)
+}
+
+/// Blade can print a non-finite float as text or pass it to `@json`. Once the
+/// view data is built, serde would have discarded that distinction.
+pub const FLOAT_VIEW_GAP: &str = "a view renders NAN/INF: PHP prints NAN/INF, and its @json throws";
+
+pub fn view_float<T: serde::Serialize>(value: T) -> laravel::Result<T> {
+    check_json_gap()?;
+    if !json_is_finite(&value) {
+        return Err(not_translated(FLOAT_VIEW_GAP));
+    }
+    Ok(value)
+}
+
+/// Stop before a write or an RPC. Checking the flag never clears it.
+pub fn check_json_gap() -> laravel::Result<()> {
+    if JSON_GAP.try_with(std::cell::Cell::get).unwrap_or(false) {
+        return Err(not_translated(FLOAT_JSON_GAP));
+    }
+    Ok(())
+}
+
+/// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
+/// `Json` with the floats Laravel's `JsonResponse` writes (`json_encode`, [`PhpJsonFloats`]).
+/// Every other byte is the same as laravel-rust's `Json`'s.
+pub struct Json<T>(pub T);
+
+impl Json<Value> {
+    /// Check the assembled response before setting its HTTP status. An outer
+    /// object or array adds one level to each value returned by a service.
+    pub fn checked(self) -> laravel::Result<Self> {
+        check_json_depth(&self.0)?;
+        Ok(self)
+    }
+}
+
+/// Laravel's JsonResponse accepts 512 nested arrays or objects, including empty ones.
+pub fn check_json_depth(value: &Value) -> laravel::Result<()> {
+    check_json_gap()?;
+    fn fits(value: &Value, remaining: usize) -> bool {
+        match value {
+            Value::Array(items) => {
+                remaining > 0 && items.iter().all(|item| fits(item, remaining - 1))
+            }
+            Value::Object(fields) => {
+                remaining > 0 && fields.values().all(|item| fits(item, remaining - 1))
+            }
+            _ => true,
+        }
+    }
+
+    if !fits(value, 512) {
+        return Err(not_translated("PHP's json_encode refuses a response nested deeper than 512 levels"));
+    }
+    Ok(())
+}
+
+impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
+    fn into_response(self) -> laravel::http::Response {
+        let mut body = Vec::new();
+        let mut writer = serde_json::Serializer::with_formatter(&mut body, PhpJsonFloats);
+        match serde::Serialize::serialize(&self.0, &mut writer) {
+            Ok(()) => laravel::http::IntoResponse::into_response((
+                [(
+                    laravel::http::header::CONTENT_TYPE,
+                    laravel::http::HeaderValue::from_static("application/json"),
+                )],
+                body,
+            )),
+            Err(e) => laravel::http::IntoResponse::into_response(laravel::Error::new(
+                laravel::http::StatusCode::INTERNAL_SERVER_ERROR,
+                e,
+            )),
+        }
+    }
+}
+
+/// A value of a JSON answer, as `serde_json::json!` holds it. A NAN or an INF anywhere in it
+/// answers 501 ([`FLOAT_JSON_GAP`]): PHP's `json_encode` refuses it and Laravel's `JsonResponse`
+/// throws, where serde_json would write `null`.
+pub fn json_finite<T: ?Sized + serde::Serialize>(v: &T) -> laravel::Result<Value> {
+    let v = json_leaf(v)?;
+    check_json_gap()?;
+    serde_json::to_value(v)
+        .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
 /// PHP's `json_encode($value)` with no flags (v0.11): `/` escaped as `\\/`, every non-ASCII
 /// character as `\\uXXXX` (UTF-16), integers as written, floats with `serialize_precision=-1`
 /// (the shortest text that reads back the same, no `.0` for a whole number). What Eloquent
@@ -1789,10 +1948,10 @@ pub fn random_pick<T: Clone>(items: &[T]) -> laravel::Result<T> {
 /// A collection's `groupBy('column')` (Laravel 13 `Collection::groupBy`): the items by the
 /// column's value as a PHP array key (a boolean as its integer, null as `""`), each group a list
 /// in the items' order, the groups in the order their first item came.
-pub fn group_by<T>(items: Vec<T>, key: impl Fn(&T) -> Value) -> laravel::Result<Vec<(Value, Vec<T>)>> {
+pub fn group_by<T>(items: Vec<T>, key: impl Fn(&T) -> laravel::Result<Value>) -> laravel::Result<Vec<(Value, Vec<T>)>> {
     let mut out: Vec<(Value, Vec<T>)> = Vec::new();
     for item in items {
-        let k = match key(&item) {
+        let k = match key(&item)? {
             Value::Bool(b) => Value::from(i64::from(b)),
             Value::Null => Value::String(String::new()),
             other => other,
@@ -2084,8 +2243,158 @@ fn php_int_prefix(s: &str) -> i64 {
 }
 
 #[cfg(test)]
+mod json_gap_tests {
+    use super::*;
+    use crate::errors::guard_tests::assert_guard;
+
+    fn assert_gap(error: &laravel::Error) {
+        assert_guard("non-finite JSON value", error);
+        assert_eq!(Exception::caught(error, &[]).message, FLOAT_JSON_GAP);
+    }
+
+    #[tokio::test]
+    async fn an_intermediate_array_stops_even_a_text_answer_but_only_in_its_request() {
+        let dirty = json_request(async {
+            let data = serde_json::json!([json_leaf(f64::NAN).unwrap()]);
+            assert!(data[0].is_null());
+            tokio::task::yield_now().await;
+            assert_gap(&check_json_gap().unwrap_err());
+            assert_gap(&check_json_gap().unwrap_err());
+            "text"
+        });
+        let clean = json_request(async {
+            tokio::task::yield_now().await;
+            check_json_gap().unwrap();
+            json_leaf([Some(2.5_f64), None]).unwrap()
+        });
+        // Interleave both requests on the same thread, then reuse it.
+        let (dirty, clean) = tokio::join!(dirty, clean);
+        assert_gap(&dirty.unwrap_err());
+        assert_eq!(clean.unwrap(), [Some(2.5), None]);
+        json_request(async { check_json_gap().unwrap() }).await.unwrap();
+        assert_gap(&json_leaf(f32::INFINITY).unwrap_err());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_request_keeps_its_flag_across_yields_and_spawn_gets_no_flag() {
+        let dirty = tokio::spawn(json_request(async {
+            let _ = json_leaf([Some(f64::NEG_INFINITY)]).unwrap();
+            for _ in 0..25 {
+                tokio::task::yield_now().await;
+                assert_gap(&check_json_gap().unwrap_err());
+            }
+        }));
+        let clean = tokio::spawn(json_request(async {
+            tokio::spawn(async {
+                assert_gap(&json_leaf(f64::INFINITY).unwrap_err());
+            })
+            .await
+            .unwrap();
+            for _ in 0..25 {
+                tokio::task::yield_now().await;
+                check_json_gap().unwrap();
+            }
+        }));
+        assert_gap(&dirty.await.unwrap().unwrap_err());
+        clean.await.unwrap().unwrap();
+    }
+
+    #[test]
+    fn views_check_the_model_before_non_finite_fields_turn_into_null() {
+        #[derive(serde::Serialize)]
+        struct Row {
+            rate: Option<f64>,
+        }
+        let good = Row { rate: Some(1.25) };
+        assert_eq!(view_float(&good).unwrap().rate, Some(1.25));
+        for f in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let Err(error) = view_float(&Row { rate: Some(f) }) else {
+                panic!("non-finite view data");
+            };
+            assert_guard("view data", &error);
+            assert_eq!(Exception::caught(&error, &[]).message, FLOAT_VIEW_GAP);
+        }
+    }
+
+    #[test]
+    fn outside_http_the_first_conversion_fails_without_a_runtime() {
+        assert_gap(&json_leaf(vec![Some(f64::NAN)]).unwrap_err());
+        assert_eq!(json_leaf(1.25_f64).unwrap(), 1.25);
+        check_json_gap().unwrap();
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn database_parameters_use_the_double_read_from_phps_text() {
+        // The bound column in float-writes.json, including signed zero and the extremes.
+        for (input, bound) in [
+            (0.1 + 0.2, "0.3"),
+            (1.0 / 3.0, "0.33333333333333"),
+            (2.0 / 3.0, "0.66666666666667"),
+            (-0.0, "-0"),
+            (f64::MAX, "1.7976931348623E+308"),
+            (f64::MIN_POSITIVE, "2.2250738585072E-308"),
+            (f64::from_bits(1), "4.9406564584125E-324"),
+        ] {
+            let want = bound.parse::<f64>().unwrap().to_bits();
+            assert_eq!(float_param(input).unwrap().to_bits(), want, "{input:e}");
+            assert_eq!(sqlite_float_param(input).unwrap().to_bits(), want, "{input:e}");
+        }
+        for input in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(float_param(input).unwrap().to_bits(), input.to_bits());
+            let error = sqlite_float_param(input).unwrap_err();
+            crate::errors::guard_tests::assert_guard("SQLite float parameter", &error);
+            assert_eq!(
+                Exception::caught(&error, &[]).message,
+                "PHP stores NAN/INF as text on SQLite"
+            );
+        }
+    }
+
+    #[test]
+    fn json_depth_counts_empty_and_outer_containers() {
+        fn nested(mut value: Value, count: usize) -> Value {
+            for _ in 0..count {
+                value = Value::Array(vec![value]);
+            }
+            value
+        }
+
+        for depth in [511, 512] {
+            assert!(Json(nested(Value::Null, depth)).checked().is_ok());
+        }
+        for value in [
+            nested(Value::Null, 513),
+            nested(serde_json::json!({}), 512),
+            nested(serde_json::json!([]), 512),
+            Value::Object([("data".into(), nested(Value::Null, 512))].into_iter().collect()),
+        ] {
+            let Err(error) = Json(value).checked() else {
+                panic!("accepted a response deeper than 512 levels");
+            };
+            crate::errors::guard_tests::assert_guard("JSON depth", &error);
+        }
+    }
+
+    #[tokio::test]
+    async fn error_callbacks_check_depth_before_setting_the_status() {
+        let mut data = serde_json::Value::Null;
+        for _ in 0..512 {
+            data = serde_json::Value::Array(vec![data]);
+        }
+        assert_eq!(crate::errors::json(&data, 409).status().as_u16(), 409);
+        let deep = serde_json::Value::Array(vec![data]);
+        let answer = crate::errors::json(&deep, 201);
+        assert_eq!(answer.status().as_u16(), 501);
+        let bytes = laravel::axum::body::to_bytes(answer.into_http().into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("json_encode"));
+    }
 
     #[test]
     fn collections_of_values_like_php() {
@@ -2165,6 +2474,44 @@ mod tests {
         assert!(where_opt_int(json!("x")).is_err());
         assert!(where_opt_text(json!(["A"])).is_err());
         assert!(where_opt_int(json!([6])).is_err());
+    }
+
+    #[test]
+    fn only_postgres_numeric_special_values_stop_a_column_decode() {
+        use crate::errors::guard_tests::assert_guard;
+        use laravel::db::sqlx;
+
+        let decode = |message: &str| {
+            laravel::Error::new(
+                500,
+                sqlx::Error::ColumnDecode {
+                    index: "amount".into(),
+                    source: message.to_owned().into(),
+                },
+            )
+        };
+        for message in [
+            "BigDecimal does not support NaN values",
+            "invalid value for PgNumericSign: 0xD000",
+            "invalid value for PgNumericSign: 0xF000",
+        ] {
+            let error = decode(message);
+            let guard = numeric_decode(&error).unwrap();
+            assert_guard(message, &guard);
+            let caught = Exception::caught(&error, &[]);
+            assert_eq!(caught.classes, crate::errors::NOT_TRANSLATED);
+            assert_eq!(caught.message, "PHP reads numeric NaN/Infinity as text");
+            let response = laravel::http::IntoResponse::into_response(guard);
+            assert_eq!(response.status().as_u16(), 501);
+
+            let app = Exception::http(500, error.to_string());
+            assert!(numeric_decode(&app).is_none());
+            assert!(numeric_decode(&laravel::Error::msg(message)).is_none());
+            assert!(numeric_decode(&decode(&format!("{message} (other cause)"))).is_none());
+        }
+        for message in ["invalid value for PgNumericSign: 0xB000", "mismatched types"] {
+            assert!(numeric_decode(&decode(message)).is_none());
+        }
     }
 
     /// Where PHP goes on and this code can't, the call answers Cognate's 501: no `catch` of the
@@ -2415,9 +2762,11 @@ mod tests {
     #[test]
     fn groups_and_sorts_like_laravel() {
         let rows = vec![(3_i64, 2_i64), (1, 9), (3, 1), (1, 1)];
-        let g = group_by(rows.clone(), |r| serde_json::json!(r.0)).unwrap();
+        let g = group_by(rows.clone(), |r| json_finite(&r.0)).unwrap();
         assert_eq!(g, vec![(serde_json::json!(3), vec![(3, 2), (3, 1)]), (serde_json::json!(1), vec![(1, 9), (1, 1)])]);
-        let g = group_by(vec![Some(1_i64), None, Some(1)], |r| serde_json::json!(r)).unwrap();
+        let g = group_by(vec![Some(1_i64), None, Some(1)], json_finite).unwrap();
+        let error = group_by(vec![f64::INFINITY], json_finite).unwrap_err();
+        crate::errors::guard_tests::assert_guard("group key", &error);
         assert_eq!(g[1].0, serde_json::json!(""));
         let s = sort_by_int(with_positions(vec![(1, 5_i64), (2, 3), (3, 5), (4, 1)]), |r| r.1);
         let keys: Vec<serde_json::Value> = s.iter().map(|(k, _)| k.clone()).collect();

@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\TaxonController@show` (app/Http/Controllers/TaxonController.php:11).
 ///
@@ -21,7 +22,7 @@ pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
     let Some(taxon) = taxon.clone() else {
         return Err(crate::errors::Exception::http(404, "No such taxon.".to_owned()));
     };
-    Ok(Json(serde_json::json!({ "code": ({
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&({
         let taxon = taxon.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -29,8 +30,8 @@ pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
             Ok(taxon.code.clone())
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
-    }), "name": ({
+        crate::errors::php_text(&cognate_value)?
+    }))?), "name": (crate::php::json_finite(&({
         let taxon = taxon.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -38,8 +39,8 @@ pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
             Ok(taxon.binomial()?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
-    }), "fern": ({
+        crate::errors::php_text(&cognate_value)?
+    }))?), "fern": (crate::php::json_finite(&({
         let taxon = taxon.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -48,7 +49,7 @@ pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }) })).into_response())
+    }))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TaxonController@badge` (app/Http/Controllers/TaxonController.php:49).
@@ -75,7 +76,7 @@ pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> lara
     let Some(taxon) = taxon.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
-    Ok(Json(serde_json::json!({ "code": ({
+    Ok(Json(serde_json::json!({ "code": (crate::php::json_finite(&({
         let taxon = taxon.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -83,8 +84,8 @@ pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> lara
             Ok(taxon.code.clone())
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
-    }), "sheets": (crate::app_code::taxon_controller_allowed(taxon.clone(), sheets).await?) })).into_response())
+        crate::errors::php_text(&cognate_value)?
+    }))?), "sheets": (crate::php::json_finite(&(crate::app_code::taxon_controller_allowed(taxon.clone(), sheets).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TaxonController@peek` (app/Http/Controllers/TaxonController.php:26).
@@ -94,7 +95,7 @@ pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> lara
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn peek(Params(code): Params<String>) -> laravel::Result<Response> {
     let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
-    Ok(Json(serde_json::json!({ "known": (taxon.clone().is_some()), "name": ({
+    Ok(Json(serde_json::json!({ "known": (crate::php::json_finite(&(taxon.clone().is_some()))?), "name": (crate::php::json_finite(&({
         let taxon = taxon.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -102,6 +103,6 @@ pub async fn peek(Params(code): Params<String>) -> laravel::Result<Response> {
             Ok(match &taxon { Some(cognate_o) => Some(cognate_o.binomial()?), None => None })
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.map(|s| s.to_string_lossy())
-    }) })).into_response())
+        cognate_value.as_ref().map(crate::errors::php_text).transpose()?
+    }))?) })).checked()?.into_response())
 }

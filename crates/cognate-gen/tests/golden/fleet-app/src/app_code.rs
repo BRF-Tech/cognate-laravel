@@ -41,9 +41,9 @@ pub async fn shipping_desk_manifest_for(mut zone: String) -> laravel::Result<cra
     let parcels = Parcel::query().order_by(Parcel::id).get().await?;
     let mut grams_by_label = serde_json::json!([]);
     for parcel in parcels.clone().clone() {
-        crate::php::json_set(&mut grams_by_label, vec![Some(serde_json::json!(parcel.label.clone()))], serde_json::json!(parcel.grams))?;
+        crate::php::json_set(&mut grams_by_label, vec![Some(serde_json::json!(crate::php::json_leaf(&(parcel.label.clone()))?))], serde_json::json!(crate::php::json_leaf(&(parcel.grams))?))?;
     }
-    return Ok(crate::app_code::Manifest { route: zone.clone(), grams_by_label: grams_by_label.clone(), by_label: crate::php::php_keyed({ let mut cognate_out = Vec::new(); for (_, cognate_item) in (&parcels.clone()).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((serde_json::json!(cognate_item.label.clone()), cognate_item)); } cognate_out })? });
+    return Ok(crate::app_code::Manifest { route: zone.clone(), grams_by_label: grams_by_label.clone(), by_label: crate::php::php_keyed({ let mut cognate_out = Vec::new(); for (_, cognate_item) in (&parcels.clone()).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((serde_json::json!(crate::php::json_leaf(&(cognate_item.label.clone()))?), cognate_item)); } cognate_out })? });
 }
 
 /// PHP: `App\Shipping\ShippingDesk::quote` (app/Shipping/ShippingDesk.php:15).
@@ -75,7 +75,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             Ok(tariff.pricer_class()?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
+        crate::errors::php_text(&cognate_value)?
     };
         let cognate_obj: Box<dyn crate::services::shipping_contracts::Pricer> = match cognate_class.trim_start_matches('\\').to_ascii_lowercase().as_str() {
             "app\\shipping\\pricers\\expresspricer" => Box::new(crate::services::shipping_pricers::ExpressPricer::new().map_err(crate::errors::Exception::php)?),
@@ -118,7 +118,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
     if zone.clone() == "metro".to_owned() {
         oversize = false;
     }
-    return Ok(serde_json::json!({ "oversize": (oversize), "tariff": ({
+    return Ok(serde_json::json!({ "oversize": (crate::php::json_leaf(&(oversize))?), "tariff": (crate::php::json_leaf(&({
         let tariff = tariff.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -126,8 +126,8 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             Ok(tariff.id()?)
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
-    }), "cents": ({
+        crate::errors::php_text(&cognate_value)?
+    }))?), "cents": (crate::php::json_leaf(&({
         let priced = priced.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -136,7 +136,7 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }), "rounder": ({
+    }))?), "rounder": (crate::php::json_leaf(&({
         let priced = priced.clone();
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -144,6 +144,6 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             Ok(priced.rounder.clone())
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
-    }), "lead": (lead.clone().map(|m| m.label)), "route": ((manifest.clone()).route.clone()) }));
+        crate::errors::php_text(&cognate_value)?
+    }))?), "lead": (crate::php::json_leaf(&(lead.clone().map(|m| m.label)))?), "route": (crate::php::json_leaf(&((manifest.clone()).route.clone()))?) }));
 }

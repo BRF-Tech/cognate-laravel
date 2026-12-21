@@ -13,6 +13,23 @@
 
 use laravel::http::{Request, Response};
 
+/// Replace only a PostgreSQL numeric special-value decode error, before
+/// application callbacks. The diagnostic belongs to the guard, not the body.
+fn numeric_response(response: Response, error: &laravel::Error) -> (Response, Option<laravel::Error>) {
+    match crate::php::numeric_decode(error) {
+        Some(guard) => (
+            Response::new("Not Implemented".to_owned()).with_status(guard.status()),
+            Some(guard),
+        ),
+        None => (response, None),
+    }
+}
+
+/// A PostgreSQL app with decimal fields and no custom exception renderer.
+pub fn respond_numeric(response: Response, error: &laravel::Error, _: &Request) -> Response {
+    numeric_response(response, error).0
+}
+
 /// Symfony's `HttpException`, and what it extends and implements.
 pub const HTTP_EXCEPTION: &[&str] = &[
     "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
@@ -207,6 +224,9 @@ impl Exception {
     /// `ModelNotFoundException`, with its message: `ModelNotFoundException::setModel`).
     /// `models` maps the generated models to their PHP classes.
     pub fn caught(error: &laravel::Error, models: &[(&str, &str)]) -> Self {
+        if let Some(guard) = crate::php::numeric_decode(error) {
+            return Self::of(&guard);
+        }
         if let Some(e) = error.downcast_ref::<Exception>() {
             return e.clone();
         }
@@ -662,6 +682,9 @@ pub fn truthy(s: &str) -> bool {
 /// `response()->json($data, $status)`: the body `json_encode` writes with Laravel's default
 /// flags (`/` and non-ASCII escaped), and `Content-Type: application/json`.
 pub fn json(data: &serde_json::Value, status: i64) -> Response {
+    if let Err(error) = crate::php::check_json_depth(data) {
+        return laravel::http::IntoResponse::into_response(error);
+    }
     let mut body = String::new();
     encode(data, &mut body);
     let status = u16::try_from(status).ok().and_then(|s| laravel::http::StatusCode::from_u16(s).ok());
@@ -967,6 +990,25 @@ mod framework_class_tests {
 pub(crate) mod guard_tests {
     use super::*;
 
+    #[test]
+    fn only_the_postgres_numeric_decode_changes_the_response() {
+        let cause = laravel::db::sqlx::Error::ColumnDecode {
+            index: "amount".into(),
+            source: "BigDecimal does not support NaN values".into(),
+        };
+        let response = || Response::new(String::new())
+            .with_status(laravel::http::StatusCode::INTERNAL_SERVER_ERROR);
+        let original = laravel::Error::new(500, cause);
+        let (answer, guard) = numeric_response(response(), &original);
+        assert_eq!(answer.status().as_u16(), 501);
+        assert_guard("numeric read", &guard.unwrap());
+
+        let app = Exception::http(500, original.to_string());
+        let (answer, guard) = numeric_response(response(), &app);
+        assert_eq!(answer.status().as_u16(), 500);
+        assert!(guard.is_none());
+    }
+
     /// `error` is Cognate's 501: no class a PHP `catch` can name takes it, and it says why.
     pub(crate) fn assert_guard(name: &str, error: &laravel::Error) {
         let caught = Exception::caught(error, &[]);
@@ -1211,13 +1253,60 @@ impl Exception {
     }
 }
 
-/// A service's PHP value as JSON (`json_encode` without flags: lists as arrays, other arrays as
-/// objects).
-pub fn php_json(value: &crate::php_rt::Value) -> serde_json::Value {
-    match crate::php_rt::json_encode(value, 0) {
-        Ok(crate::php_rt::Value::Str(s)) => serde_json::from_str(&s.to_string_lossy()).unwrap_or_default(),
-        _ => serde_json::Value::Null,
+/// PHP strings are bytes. Reject invalid UTF-8 before a lossy conversion can hide it.
+pub fn php_text(value: &crate::php_rt::Str) -> laravel::Result<String> {
+    std::str::from_utf8(value.as_bytes())
+        .map(str::to_owned)
+        .map_err(|_| crate::php::not_translated("a service returned a string that is not UTF-8"))
+}
+
+/// Convert PHP values without parsing the whole document again. A parser with a lower
+/// recursion limit would silently lose valid arrays even below PHP's 512-level limit.
+pub fn php_json(value: &crate::php_rt::Value) -> laravel::Result<serde_json::Value> {
+    use crate::php_rt::{Array, Key, Value as Php};
+    use serde_json::Value as Json;
+
+    fn fields(items: &Array, budget: usize) -> laravel::Result<Json> {
+        let mut out = serde_json::Map::new();
+        for (key, item) in items.iter() {
+            let name = match key {
+                Key::Int(i) => i.to_string(),
+                Key::Str(s) => php_text(s)?,
+            };
+            out.insert(name, convert(item, budget)?);
+        }
+        Ok(Json::Object(out))
     }
+
+    fn convert(value: &Php, budget: usize) -> laravel::Result<Json> {
+        Ok(match value {
+            Php::Null => Json::Null,
+            Php::Bool(v) => Json::Bool(*v),
+            Php::Int(v) => Json::from(*v),
+            Php::Str(v) => Json::String(php_text(v)?),
+            Php::Float(f) => {
+                if !f.is_finite() {
+                    return Err(crate::php::not_translated(crate::php::FLOAT_JSON_GAP));
+                }
+                // Preserve the existing conversion of an integral double to an integer.
+                serde_json::from_str(&crate::php_rt::float_repr(*f))
+                    .map_err(|_| crate::php::not_translated("a service float cannot be read as JSON"))?
+            }
+            Php::Array(_) | Php::Object(_) if budget == 0 => {
+                return Err(crate::php::not_translated("a service value is nested deeper than 512 levels"));
+            }
+            Php::Array(items) if items.is_list() => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items.values() {
+                    out.push(convert(item, budget - 1)?);
+                }
+                Json::Array(out)
+            }
+            Php::Array(items) => fields(items, budget - 1)?,
+            Php::Object(object) => fields(&object.public_props(), budget - 1)?,
+        })
+    }
+    convert(value, 512)
 }
 
 /// A JSON value as PHP reads it with `json_decode($json, true)`: objects are arrays, numeric
@@ -1232,6 +1321,37 @@ pub fn php_value(value: &serde_json::Value) -> crate::php_rt::Value {
 mod service_guard_tests {
     use super::*;
     use crate::php_rt::{self, Str, Value};
+
+    #[test]
+    fn service_json_keeps_valid_values_and_rejects_invalid_bytes() {
+        use php_rt::{Array, Key};
+
+        let invalid = Str::new(&[0xc3, 0x28]);
+        guard_tests::assert_guard("invalid string", &php_text(&invalid).unwrap_err());
+        let text = Value::Str(invalid.clone());
+        guard_tests::assert_guard("invalid value", &php_json(&text).unwrap_err());
+        let mut array = Array::new();
+        array.insert(Key::Str(invalid), Value::Int(1));
+        guard_tests::assert_guard("invalid key", &php_json(&Value::from(array)).unwrap_err());
+
+        let mut nested = Value::Int(1);
+        for depth in 1..=513 {
+            let mut outer = Array::new();
+            outer.insert(Key::Int(0), nested);
+            nested = Value::from(outer);
+            if matches!(depth, 128 | 511 | 512) {
+                let json = php_json(&nested).unwrap();
+                let mut leaf = &json;
+                for _ in 0..depth {
+                    leaf = &leaf[0];
+                }
+                assert_eq!(leaf, &serde_json::json!(1));
+            }
+        }
+        guard_tests::assert_guard("service JSON depth", &php_json(&nested).unwrap_err());
+        assert_eq!(php_json(&Value::Null).unwrap(), serde_json::Value::Null);
+        assert_eq!(php_json(&Value::Bool(false)).unwrap(), serde_json::json!(false));
+    }
 
     /// Where PHP goes on and a translated service can't, it stops with Cognate's 501, which no
     /// `catch` of the app takes. What PHP throws stays PHP's.
@@ -1306,6 +1426,8 @@ fn php_classes(class: &str) -> &'static [&'static str] {
 /// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):
 /// PHP prepares only the page it renders for one.
 pub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {
+    let (response, guard) = numeric_response(response, error);
+    let error = guard.as_ref().unwrap_or(error);
     let mut e = Exception::of_request(error, request);
     let stopped = e.is(NOT_TRANSLATED[0]);
     if stopped {

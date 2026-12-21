@@ -72,8 +72,8 @@ pub async fn warden_observer_creating(mut warden: Warden) -> laravel::Result<()>
             Ok(php_rt::Str::from("App\\Models\\Warden"))
         })()
         .map_err(crate::errors::Exception::php)?;
-        cognate_value.to_string_lossy()
-    }, subject_id: 0_i64, changes: Some(serde_json::json!({ "email": (warden.email.clone()) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+        crate::errors::php_text(&cognate_value)?
+    }, subject_id: 0_i64, changes: Some(serde_json::json!({ "email": (crate::php::json_leaf(&(warden.email.clone()))?) })), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
     return Ok(());
 }
 

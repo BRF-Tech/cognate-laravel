@@ -2847,6 +2847,114 @@
             {
                 "domain": null,
                 "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast-encoded",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@castEncoded",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 227,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast-model-view",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@castModelView",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 233,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast-return",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@castReturn",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 224,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast-text",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@castText",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 225,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast-view",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@castView",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 228,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlets/{id}/cast-words",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@castWords",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 226,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
                 "uri": "api/v1/fathomlets/{id}/double-set",
                 "name": null,
                 "action": "App\\Http\\Controllers\\FathomletController@doubleSet",
@@ -2865,6 +2973,24 @@
                     "api"
                 ],
                 "path": "app/Http/Controllers/FathomletController.php:50"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomlist/real-count",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@realCount",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 223,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,
@@ -2901,6 +3027,24 @@
             },
             {
                 "domain": null,
+                "method": "POST",
+                "uri": "api/v1/fathomlets/real",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@storeReal",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 222,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
                 "method": "GET|HEAD",
                 "uri": "api/v1/fathomlist/since",
                 "name": null,
@@ -2909,6 +3053,78 @@
                     "api"
                 ],
                 "path": "app/Http/Controllers/FathomletController.php:72"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomreturns/false",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@falseReturn",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 231,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomreturns/int",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@intReturn",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 229,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomreturns/null",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@nullReturn",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 232,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/fathomreturns/true",
+                "name": null,
+                "action": "App\\Http\\Controllers\\FathomletController@trueReturn",
+                "middleware": [
+                    "api"
+                ],
+                "path": null,
+                "wheres": {},
+                "order": 230,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
+                "explicit_bindings": [],
+                "bindings": []
             },
             {
                 "domain": null,

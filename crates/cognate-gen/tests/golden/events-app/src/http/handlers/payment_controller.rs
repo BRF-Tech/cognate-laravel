@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 use crate::http::inputs::payment_controller_inputs::*;
 
 /// PHP: `App\Http\Controllers\PaymentController@pay` (app/Http/Controllers/PaymentController.php:17).
@@ -47,7 +48,7 @@ pub async fn pay(Params(account_key): Params<i64>, mut request: laravel::http::R
             return Err(cognate_error_21);
         }
     };
-    Ok(Json(serde_json::json!({ "payment": (payment.id), "amount": (payment.amount) })).into_response())
+    Ok(Json(serde_json::json!({ "payment": (crate::php::json_finite(&(payment.id))?), "amount": (crate::php::json_finite(&(payment.amount))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\PaymentController@rates` (app/Http/Controllers/PaymentController.php:30).
@@ -56,7 +57,7 @@ pub async fn pay(Params(account_key): Params<i64>, mut request: laravel::http::R
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn rates() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!(crate::app_code::payment_controller_scaled({
+    Ok(Json(crate::php::json_finite(&(crate::app_code::payment_controller_scaled({
         #[allow(unused_parens)]
         let cognate_value = (|| -> crate::php_rt::Result<_> {
             use crate::php_rt;
@@ -64,5 +65,5 @@ pub async fn rates() -> laravel::Result<Response> {
         })()
         .map_err(crate::errors::Exception::php)?;
         cognate_value
-    }).await?)).into_response())
+    }).await?))?).checked()?.into_response())
 }

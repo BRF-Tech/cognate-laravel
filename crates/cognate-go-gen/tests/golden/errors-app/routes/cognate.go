@@ -48,6 +48,7 @@ var Cognate = []php.CognateRoute{
 	{Methods: []string{"POST"}, URI: "/chronlets/{chronlet}/update-vstamp", Domain: "", PHP: "POST chronlets/{chronlet}/update-vstamp"},
 	{Methods: []string{"POST"}, URI: "/chronlets/{chronlet}/update-wstamp", Domain: "", PHP: "POST chronlets/{chronlet}/update-wstamp"},
 	{Methods: []string{"GET", "HEAD"}, URI: "/chronlets/{chronlet}/wstamp", Domain: "", PHP: "GET|HEAD chronlets/{chronlet}/wstamp"},
+	{Methods: []string{"GET", "HEAD"}, URI: "/chronrates/count", Domain: "", PHP: "GET|HEAD chronrates/count"},
 	{Methods: []string{"POST"}, URI: "/chronsets/upsert/created-at", Domain: "", PHP: "POST chronsets/upsert/created-at"},
 	{Methods: []string{"POST"}, URI: "/chronsets/upsert/xstamp", Domain: "", PHP: "POST chronsets/upsert/xstamp"},
 	{Methods: []string{"POST"}, URI: "/chronsets/upsert/ystamp", Domain: "", PHP: "POST chronsets/upsert/ystamp"},

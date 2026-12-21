@@ -10,6 +10,7 @@ use laravel::prelude::*;
 
 use super::PHP_WHITESPACE;
 use crate::models::*;
+use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\ShoalController@store` (app/Http/Controllers/ShoalController.php:11).
 ///
@@ -18,7 +19,7 @@ use crate::models::*;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let _ = laravel::model::create!(Shoal { label: "made".to_owned(), spotted_at: crate::php::opt_uncast_time_text(crate::http::middleware::input_text(&mut request, "at").await?, "pgsql".to_owned())?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(serde_json::json!({ "made": (true) })).into_response())
+    Ok(Json(serde_json::json!({ "made": (true) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ShoalController@storeDay` (app/Http/Controllers/ShoalController.php:30).
