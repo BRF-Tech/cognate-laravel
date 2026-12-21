@@ -33,6 +33,7 @@ use crate::php::{self, AssignOp, BinOp, ClassKind, Expr, FunctionLike, Stmt, UnO
 use crate::php_ir::{self as pi, ExprKind as K, RtFn, member_key as key};
 use crate::report::{Coverage, Gap, GapClass, Kind, Status, Unit};
 
+mod copies;
 mod objects;
 
 /// What [`analyze`] produces.
@@ -234,6 +235,8 @@ impl ClassInfo {
 #[derive(Debug)]
 pub(crate) struct World {
     objects: objects::ObjectFacts,
+    /// Positions of arguments that become fields of the constructed object.
+    retained: BTreeMap<String, BTreeSet<usize>>,
     /// Dispatch edges for translated services only. The object facts also
     /// cover implementations owned by other generators.
     service_implementors: BTreeMap<String, BTreeSet<String>>,
@@ -702,12 +705,20 @@ fn boot_states(facts: &Facts, world: &World, binds: &BTreeMap<String, Vec<Bindin
             class: class.clone(),
             args: Vec::new(),
         };
-        let Some(new) = t.expr(&ctor) else {
+        let Some(mut new) = t.expr(&ctor) else {
             gaps.entry(class.clone())
                 .or_default()
                 .extend(t.gaps.clone());
             continue;
         };
+        if !world.objects.changed.is_empty()
+            && let Some(copy) = copies::provider(world, &mut new.node)
+        {
+            gaps.entry(class.clone())
+                .or_default()
+                .push(gap(format!("{}: {copy}", copies::GAP)));
+            continue;
+        }
         t.vars
             .insert("cognate_booted".to_owned(), T::Obj(class.clone()));
         t.declared.insert("cognate_booted".to_owned());
@@ -796,7 +807,13 @@ fn boot_states(facts: &Facts, world: &World, binds: &BTreeMap<String, Vec<Bindin
             reach.entry(class.clone()).or_default().extend(deps);
             t.line = call.line;
             match t.expr(&node) {
-                Some(x) => {
+                Some(mut x) => {
+                    if !world.objects.changed.is_empty()
+                        && let Some(copy) = copies::provider(world, &mut x.node)
+                    {
+                        t.gap(call.line, GapClass::NotYet, copies::GAP, copy);
+                        break;
+                    }
                     lines.push(x.node);
                     docs.push((
                         call.provider.clone(),
@@ -884,7 +901,24 @@ fn service_calls(
     }
     for (class, code) in boots {
         let runs = code.callees();
-        world.changed_receivers(&runs, changed);
+        // Filling a singleton once doesn't change it after it is handed
+        // out. Calls on other objects in the provider still matter.
+        let mut during_setup = BTreeSet::new();
+        world.changed_receivers(&runs, &mut during_setup);
+        if during_setup.remove(class) {
+            // Only the provider's outermost call fills the singleton.
+            // An argument can change another instance of the very same
+            // class, even by calling the same method.
+            world.changed_receivers(&code.new.callees(), &mut during_setup);
+            for call in &code.calls {
+                if let K::MethodCall { args, .. } = &call.kind {
+                    for arg in args {
+                        world.changed_receivers(&arg.callees(), &mut during_setup);
+                    }
+                }
+            }
+        }
+        changed.extend(during_setup);
         add(key(class, pi::BOOTED), runs);
     }
     calls
@@ -1168,6 +1202,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     let mut taken_types = BTreeSet::new();
     let mut world = World {
         objects,
+        retained: BTreeMap::new(),
         service_implementors: BTreeMap::new(),
         classes: BTreeMap::new(),
         models,
@@ -1194,8 +1229,13 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     world.service_implementors = implementors(&world, &parsed);
     world.bindings = bindings(facts);
     let mut changed = BTreeSet::new();
-    let (out, boots) = render_services(facts, &world, &parsed, &mut changed);
+    let (mut out, mut boots) = render_services(facts, &world, &parsed, &mut changed);
     world.record_changes(changed);
+    // Refusing a copy can only remove bodies. Keep the first pass's set
+    // even if the only caller of a mutator is one of the refused bodies.
+    if world.needs_copy_pass(&mut out.modules, &mut boots) {
+        (out, boots) = render_services(facts, &world, &parsed, &mut BTreeSet::new());
+    }
     finish_services(world, out, boots)
 }
 
@@ -2581,6 +2621,21 @@ fn constructor(
     let counts = (t.counts.0, if gaps.is_empty() { t.counts.0 } else { 0 });
     let decl_line = ctor.map(|m| m.func.line);
     let hoisted = t.hoisted;
+    let mut body = body;
+    let mut counts = counts;
+    if !world.objects.changed.is_empty()
+        && let Some(block) = &mut body
+        && let Some(copy) = copies::constructor(world, &sig, &mut fields, block)
+    {
+        counts.1 = 0;
+        gaps.push(Gap {
+            class: GapClass::NotYet,
+            construct: copies::GAP.to_owned(),
+            location: Some(format!("{}:{}", info.file(c), info.func.line)),
+            evidence: copy,
+            bridge: None,
+        });
+    }
     let body = match body {
         Some(block) if gaps.is_empty() => pi::CtorBody::Translated {
             fields,
@@ -2809,7 +2864,7 @@ impl World {
     /// The Rust path of a class's struct, for a body's types.
     /// Whether `fqn` is one of the app's interfaces the services translator turned into a trait.
     pub(crate) fn interface(&self, fqn: &str) -> bool {
-        self.is_interface(fqn)
+        self.is_interface(fqn) && !self.changes(fqn)
     }
 
     /// The class a body's object of `fqn` is: a class's object, an interface's object, an enum's
@@ -2923,7 +2978,7 @@ impl World {
     /// Whether `fqn` is a container singleton the app's service providers fill
     /// (`cognate_booted()`): a body may read it (a fresh copy of the booted state each time).
     pub(crate) fn booted(&self, fqn: &str) -> bool {
-        self.booted.contains(fqn)
+        self.booted.contains(fqn) && !self.changes(fqn)
     }
 
     /// Whether calling `method` of `fqn` (`__construct` for `new`) never reaches a method that
@@ -2967,8 +3022,10 @@ impl World {
     /// Whether `fqn` is a class whose objects are values (no method mutates one): a body may
     /// keep and copy them.
     pub(crate) fn value_class(&self, fqn: &str) -> bool {
-        self.class(fqn)
-            .is_some_and(|c| c.kind == CKind::Class && !c.methods.values().any(|m| m.mut_self))
+        !self.changes(fqn)
+            && self
+                .class(fqn)
+                .is_some_and(|c| c.kind == CKind::Class && !c.methods.values().any(|m| m.mut_self))
     }
 }
 
@@ -3027,11 +3084,15 @@ pub(crate) fn island_expr(
     let x = t.expr(e);
     match x {
         Some(x) if t.gaps.is_empty() => {
-            let node = if x.place && !matches!(x.ty, T::Int | T::Float | T::Bool) {
+            let mut node = if x.place && !matches!(x.ty, T::Int | T::Float | T::Bool) {
                 nk(world, K::Cloned(Box::new(x.node)), &x.ty)
             } else {
                 x.node
             };
+            if let Some(copy) = copies::island_expr(world, &mut node) {
+                t.gap(isl.line, GapClass::NotYet, copies::GAP, copy);
+                return Err(t.gaps);
+            }
             reaches_only_translated(world, isl, node.callees())?;
             Ok((node, x.ty))
         }
@@ -3076,7 +3137,11 @@ pub(crate) fn island_stmts(
     match code {
         // A variable first assigned inside one of its blocks (a loop's key and value) is declared
         // at the island's top, inside its block: the body never sees it.
-        Some(code) if t.gaps.is_empty() => {
+        Some(mut code) if t.gaps.is_empty() => {
+            if let Some(copy) = copies::island_body(world, &mut code) {
+                t.gap(isl.line, GapClass::NotYet, copies::GAP, copy);
+                return Err(t.gaps);
+            }
             reaches_only_translated(world, isl, code.callees())?;
             Ok(code)
         }
@@ -3348,7 +3413,20 @@ impl<'w> Tr<'w> {
         let mut ok = true;
         for s in stmts {
             match self.stmt(s) {
-                Some(code) => out.extend(code),
+                Some(mut code) => {
+                    // Nested statements were checked in their own call.
+                    // A constructor also has to account for field initializers.
+                    if !self.typing
+                        && self.kind != CtxKind::Constructor
+                        && self.method.is_some()
+                        && !self.world.objects.changed.is_empty()
+                        && let Some(copy) = copies::statement(self.world, &self.params, &mut code)
+                    {
+                        self.gap(s.line(), GapClass::NotYet, copies::GAP, copy);
+                        ok = false;
+                    }
+                    out.extend(code);
+                }
                 None => ok = false,
             }
         }
@@ -5338,7 +5416,9 @@ impl<'w> Tr<'w> {
             return self.not_yet("callback that isn't a closure", format!("{e:?}"));
         };
         if !f.uses.is_empty() && !f.arrow {
-            // `function () use ($x)`: the captured variables are read-only copies.
+            // An object captured by value still shares its handle. The
+            // callback runs immediately. Saving it or rebinding the variable
+            // inside an expression is outside the translated subset.
             for u in &f.uses {
                 if !self.vars.contains_key(u) {
                     return self.not_yet("closure use of an unknown variable", u.clone());

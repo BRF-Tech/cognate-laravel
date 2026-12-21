@@ -404,9 +404,6 @@ impl T<'_, '_> {
         let world = self.island_world()?;
         let mut ops = Operands::default();
         self.island_operands(line, e, &BTreeSet::new(), &world, &mut ops)?;
-        if mutates_an_object(e, &ops, &world) {
-            return None;
-        }
         let file = self.ctx.file.clone();
         let isl = services::Island {
             vars: ops.vars,
@@ -529,13 +526,6 @@ impl T<'_, '_> {
                 }
             }
         }
-        let mut unsafe_call = false;
-        php::for_each_expr_in_stmt(s, &mut |e| {
-            unsafe_call |= mutates_an_object(e, &ops, &world);
-        });
-        if unsafe_call {
-            return None;
-        }
         let file = self.ctx.file.clone();
         let isl = services::Island {
             vars: ops.vars,
@@ -572,41 +562,6 @@ impl T<'_, '_> {
         self.gaps.truncate(mark);
         self.gaps.extend(native);
     }
-}
-
-/// Whether `e` calls a method that changes one of its objects (a container singleton is a copy
-/// of the booted state each time it is read, so a change wouldn't last as it does in PHP), or
-/// one that isn't translated in full (it would answer `Cognate\NotTranslated` when it runs).
-fn mutates_an_object(e: &Expr, ops: &Operands, world: &services::World) -> bool {
-    let class_of = |x: &Expr| -> Option<String> {
-        let addr = x as *const Expr as usize;
-        let ty = match x {
-            Expr::Var(v) => ops
-                .vars
-                .iter()
-                .find(|(n, _)| n == v)
-                .map(|(_, t)| t.clone()),
-            _ => ops
-                .overrides
-                .iter()
-                .find(|(a, _, _)| *a == addr)
-                .map(|(_, _, t)| t.clone()),
-        }?;
-        match ty {
-            P::Obj(c) => Some(c),
-            _ => None,
-        }
-    };
-    let mut hit = false;
-    php::visit_expr(e, &mut |x| {
-        if let Expr::MethodCall { object, method, .. } = x
-            && let Some(c) = class_of(object)
-            && (world.method_mutates(&c, method) || !world.fully_translated(&c, method))
-        {
-            hit = true;
-        }
-    });
-    hit
 }
 
 /// PHP functions whose value changes from one call to the next, or that change state: an island

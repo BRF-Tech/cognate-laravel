@@ -15,7 +15,7 @@ pub(super) struct ObjectFacts {
     /// generator owns. An interface dispatch must account for all of them.
     implementors: BTreeMap<String, BTreeSet<String>>,
     /// Changed receivers and the types that can hold one, computed once.
-    changed: BTreeSet<String>,
+    pub(super) changed: BTreeSet<String>,
 }
 
 impl ObjectFacts {

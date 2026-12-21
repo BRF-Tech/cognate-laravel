@@ -5363,6 +5363,9 @@ impl T<'_, '_> {
         let catalog = self.ctx.services?;
         let entry = catalog.classes.get(class)?;
         let world = catalog.world.as_ref()?;
+        if entry.booted && world.changes(class) {
+            return None;
+        }
         if !entry.booted {
             let ctor = entry.constructor.as_ref()?;
             if !(ctor.translated

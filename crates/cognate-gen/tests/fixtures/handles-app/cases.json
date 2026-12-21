@@ -44,7 +44,7 @@
   {"group": "copies", "case": "propwrite", "what": "`$o->n = 5` from outside", "expect": "gap"},
   {"group": "copies", "case": "propinc", "what": "`$o->n++` from outside", "expect": "gap"},
   {"group": "copies", "case": "propappend", "what": "`$o->list[] = 1` from outside", "expect": "gap"},
-  {"group": "copies", "case": "closureuse", "what": "captured with `use` by a closure that changes it", "expect": "gap"},
+  {"group": "copies", "case": "closureuse", "what": "captured with `use` by a closure that changes it", "expect": "exact"},
   {"group": "copies", "case": "foreachhit", "what": "a foreach value given to a method that changes it", "expect": "gap"},
   {"group": "copies", "case": "heldtwo", "what": "kept two objects deep, then the original changes", "expect": "gap"},
   {"group": "copies", "case": "traitbump", "what": "changed by a trait's method", "expect": "gap"},
