@@ -668,6 +668,62 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
     })
 }
 
+/// A model can replace Eloquent's dynamic dispatch or customize the builder
+/// before any of our filters run. Check the app's parents and traits too.
+/// Framework implementations are outside this walk (see [`app_lineage`]).
+fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
+    const HOOKS: &[&str] = &[
+        "count",
+        "exists",
+        "where",
+        "query",
+        "__call",
+        "__callStatic",
+        "__construct",
+        "boot",
+        "booted",
+        "booting",
+        "bootTraits",
+        "bootIfNotBooted",
+        "initializeTraits",
+        "scopeCount",
+        "scopeExists",
+        "scopeWhere",
+        "scopeQuery",
+        "hasNamedScope",
+        "callNamedScope",
+        "getGlobalScopes",
+        "registerGlobalScopes",
+        "newQuery",
+        "newQueryWithoutScopes",
+        "newModelQuery",
+        "newEloquentBuilder",
+        "newBaseQueryBuilder",
+        "resolveBuilderClass",
+        "getTable",
+        "getConnection",
+        "getConnectionName",
+        "resolveConnection",
+    ];
+    let Ok(lineage) = app_lineage(facts, class) else {
+        return false;
+    };
+    !lineage.is_empty()
+        && lineage.iter().all(|(name, _, file)| {
+            let Some(c) = file.class(name) else {
+                return false;
+            };
+            c.property("builder").is_none()
+                && !c.hooked.iter().any(|p| p == "builder")
+                && !HOOKS.iter().any(|hook| c.method(hook).is_some())
+                && !c.methods.iter().any(|m| {
+                    let name = m.name.to_ascii_lowercase();
+                    c.kind == php::ClassKind::Trait
+                        && (name.starts_with("boot") || name.starts_with("initialize"))
+                })
+        })
+}
+
 /// An aggregate can use a typed table without ever decoding the model. Expose
 /// only the integer key and ordinary integer/double columns whose physical
 /// database type agrees with the binding. A numeric cast is never such a column.
@@ -1163,7 +1219,9 @@ fn analyze_with(
                 let why = keep(p)?;
                 // The checks above also apply to aggregates. Keep this descriptor
                 // out of the model registry, relation graph and implicit bindings.
-                if let Some(table) = aggregate_table(p, driver) {
+                if standard_aggregate_query(facts, &p.php.class)
+                    && let Some(table) = aggregate_table(p, driver)
+                {
                     query_only.push(table);
                 }
                 Some(why)
@@ -3312,6 +3370,72 @@ mod tests {
         }
         let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
         (dir, facts)
+    }
+
+    #[test]
+    fn query_only_tables_require_standard_eloquent_dispatch() {
+        let (dir, _) = app(None);
+        let root = dir.path();
+        for (name, body) in [
+            (
+                "Plain",
+                "class Plain extends Tide { public function label() {} }",
+            ),
+            (
+                "Total",
+                "class Total extends Tide { public static function CoUnT() { return 17; } }",
+            ),
+            ("Derived", "class Derived extends Total {}"),
+            (
+                "Checks",
+                "trait Checks { public static function exists() {} }",
+            ),
+            ("Checked", "class Checked extends Tide { use Checks; }"),
+            (
+                "Scoped",
+                "class Scoped extends Tide { public function scopeCount($q) {} }",
+            ),
+            (
+                "Rooted",
+                "class Rooted extends Tide { public static function query() {} }",
+            ),
+            (
+                "Filtered",
+                "class Filtered extends Tide { public static function where() {} }",
+            ),
+            (
+                "Custom",
+                "class Custom extends Tide { public function newEloquentBuilder($q) {} }",
+            ),
+            (
+                "Boot",
+                "class Boot extends Tide { protected static function booted() {} }",
+            ),
+            (
+                "Builder",
+                "class Builder extends Tide { protected static $builder = Other::class; }",
+            ),
+            (
+                "Magic",
+                "class Magic extends Tide { public static function __callStatic($m, $a) {} }",
+            ),
+        ] {
+            std::fs::write(
+                root.join(format!("app/Models/{name}.php")),
+                format!("<?php\n\nnamespace App\\Models;\n\n{body}\n"),
+            )
+            .unwrap();
+        }
+        let facts = Facts::load(root, &root.join("php-facts.json"), None).unwrap();
+        assert!(standard_aggregate_query(&facts, r"App\Models\Plain"));
+        for name in [
+            "Total", "Derived", "Checked", "Scoped", "Rooted", "Filtered", "Custom", "Boot",
+            "Builder", "Magic",
+        ] {
+            let class = format!(r"App\Models\{name}");
+            assert!(app_lineage(&facts, &class).is_ok(), "{name}");
+            assert!(!standard_aggregate_query(&facts, &class), "{name}");
+        }
     }
 
     #[test]

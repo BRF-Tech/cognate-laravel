@@ -1166,7 +1166,10 @@ a model in PHP when a float cast would decode a `numeric` or `decimal` column as
 Loading that model could fail even if a handler reads only its key. The affected handlers
 stop at the reported gap. A direct `count()` or `exists()` query can still run without
 loading a row. Its `where` filters must use ordinary integer or double columns that the
-driver can bind directly. A filter on the affected numeric column keeps the gap.
+driver can bind directly. Comparisons other than equality require a numeric literal,
+since PHP can turn an inequality with a null operand into an `IS NOT NULL` query.
+A filter on the affected numeric column keeps the gap. The same applies when a
+model overrides the query methods or customizes how Eloquent builds the query.
 
 ### Run-time guards
 

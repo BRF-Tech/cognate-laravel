@@ -4147,7 +4147,17 @@ fn scalar_aggregate(e: &Expr, allowed: impl Fn(&str) -> bool) -> bool {
         let valid = if terminal {
             matches!(method, "count" | "exists") && args.is_empty()
         } else if method == "where" && matches!(args.len(), 2 | 3) {
-            matches!(Expr::positional(args, 0), Some(Expr::Str(column)) if allowed(column))
+            // PHP rewrites inequality with null to IS NOT NULL. The ordinary
+            // optional-key guard returns zero or false instead. Only equality
+            // can use that guard when the filter value might be absent.
+            let safe_value = args.len() == 2
+                || matches!(Expr::positional(args, 1), Some(Expr::Str(op)) if op == "=")
+                || matches!(
+                    Expr::positional(args, 2),
+                    Some(Expr::Int(_) | Expr::Float(_))
+                );
+            safe_value
+                && matches!(Expr::positional(args, 0), Some(Expr::Str(column)) if allowed(column))
         } else {
             inner.is_none() && method == "query" && args.is_empty()
         };
@@ -8688,6 +8698,21 @@ mod aggregate_tests {
             assert!(allowed(call(terminal)));
             assert!(allowed(then(filter("weight"), terminal, vec![])));
             assert!(!allowed(then(filter("depth"), terminal, vec![])));
+            let compare = |op: &str, value| {
+                let args = vec![
+                    arg(Expr::Str("weight".into())),
+                    arg(Expr::Str(op.into())),
+                    arg(value),
+                ];
+                let query = then(call("query"), "where", args);
+                allowed(then(query, terminal, vec![]))
+            };
+            let optional = || Expr::Var("skip".into());
+            assert!(compare("=", optional()));
+            assert!(compare(">", Expr::Float(1.5)));
+            for op in ["!=", "<>", "<", ">", "<=", ">="] {
+                assert!(!compare(op, optional()), "{op} may receive null");
+            }
             assert!(!allowed(then(call("get"), terminal, vec![])));
             assert!(!allowed(then(
                 call("query"),
