@@ -428,6 +428,11 @@ pub fn expr(e: &Expr, ctx: Ctx<'_>) -> String {
             reborrow,
         } => {
             let code = expr(x, ctx);
+            // An interface property owns a box. Borrow the object inside it,
+            // as for an interface parameter already passed by reference.
+            if !*reborrow && matches!(&x.ty, Ty::Obj(c) if c.kind == ClassKind::Interface) {
+                return format!("&{}*{code}", if *mutable { "mut " } else { "" });
+            }
             match (mutable, reborrow) {
                 (true, true) => format!("&mut *{code}"),
                 (true, false) => format!("&mut {code}"),
@@ -441,6 +446,9 @@ pub fn expr(e: &Expr, ctx: Ctx<'_>) -> String {
                 if matches!(&**inner, Ty::Obj(c) if c.kind == ClassKind::Interface));
             match &x.ty {
                 Ty::Null => "None".to_owned(),
+                Ty::Obj(c) if c.kind == ClassKind::Interface => {
+                    format!("Some(&*{})", expr(x, ctx))
+                }
                 Ty::Obj(_) => format!("Some(&{})", expr(x, ctx)),
                 _ if iface => format!("{}.as_deref()", expr(x, ctx)),
                 _ => format!("{}.as_ref()", expr(x, ctx)),
@@ -795,7 +803,13 @@ fn rt_call(f: RtFn, args: &[Option<Expr>], ctx: Ctx<'_>) -> String {
 
 /// A callback over untyped values.
 fn closure_code(c: &Closure, ctx: Ctx<'_>) -> String {
-    let pname = names::ident(&c.param);
+    // A callback may use only a captured object. Still check a typed
+    // argument even if its value is never read.
+    let pname = if c.body.touches(&Place::Var(c.param.clone())) {
+        names::ident(&c.param)
+    } else {
+        "_".to_owned()
+    };
     let (arg, pre) = match &c.param_ty {
         Ty::Value => (pname, String::new()),
         t => (
@@ -1086,6 +1100,40 @@ pub fn stmt(s: &Stmt, depth: usize, ctx: Ctx<'_>) -> String {
     }
 }
 
+/// Find immutable locals that only exist for the effects of their
+/// initializer. A typed instanceof can reduce to a constant after the
+/// initializer has already been translated. Keep its lifetime and errors.
+fn unread_locals(stmts: &[Stmt]) -> std::collections::BTreeSet<String> {
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
+
+    fn read(x: &mut Expr, pending: &RefCell<BTreeSet<String>>) {
+        if let ExprKind::Var(name) = &x.kind {
+            pending.borrow_mut().remove(name);
+        }
+        x.for_each_child_mut(&mut |s| visit(s, pending), &mut |e| read(e, pending));
+    }
+    fn visit(s: &mut Stmt, pending: &RefCell<BTreeSet<String>>) {
+        s.for_each_child_mut(&mut |s| visit(s, pending), &mut |e| read(e, pending));
+    }
+
+    let pending = RefCell::new(BTreeSet::new());
+    for stmt in stmts {
+        if !pending.borrow().is_empty() {
+            visit(&mut stmt.clone(), &pending);
+        }
+        if let Stmt::Let {
+            var,
+            mutable: false,
+            ..
+        } = stmt
+        {
+            pending.borrow_mut().insert(var.clone());
+        }
+    }
+    pending.into_inner()
+}
+
 /// A function body at `depth`: the variables declared at its top, the statements, and what
 /// falling off the end returns.
 pub fn block(b: &Block, depth: usize, ctx: Ctx<'_>) -> String {
@@ -1104,7 +1152,19 @@ pub fn block(b: &Block, depth: usize, ctx: Ctx<'_>) -> String {
             zero(ty)
         );
     }
-    out.push_str(&stmts(&b.stmts, depth, ctx));
+    if ctx.module.is_some() {
+        let unread = unread_locals(&b.stmts);
+        for s in &b.stmts {
+            out.push_str(&stmt(s, depth, ctx));
+            if let Stmt::Let { var, .. } = s
+                && unread.contains(var)
+            {
+                let _ = writeln!(out, "{ind}let _ = &{};", names::ident(var));
+            }
+        }
+    } else {
+        out.push_str(&stmts(&b.stmts, depth, ctx));
+    }
     match &b.fall_off {
         None => {}
         Some(FallOff::Nothing) => {
@@ -1214,9 +1274,10 @@ fn not_translated_body(what: &str) -> String {
 /// The gaps of an untranslated body, as comments.
 fn gap_comment(s: &mut String, gaps: &[Gap]) {
     for g in gaps {
+        let evidence = g.evidence.trim_end().replace('\n', " ");
         let _ = writeln!(
             s,
-            "    // cognate: {} ({}){}: {}",
+            "    // cognate: {} ({}){}{}{}",
             g.construct,
             match g.class {
                 GapClass::NoEquivalent => "a",
@@ -1228,7 +1289,8 @@ fn gap_comment(s: &mut String, gaps: &[Gap]) {
                 .as_deref()
                 .map(|l| format!(" at {l}"))
                 .unwrap_or_default(),
-            g.evidence.replace('\n', " ")
+            if evidence.is_empty() { "" } else { ": " },
+            evidence
         );
     }
 }
@@ -1373,7 +1435,20 @@ fn struct_code(s: &mut String, item: &ClassItem, st: &StructItem, ctx: Ctx<'_>) 
     let c = &item.class;
     doc_lines(s, item.doc.as_deref(), "");
     let _ = writeln!(s, "/// PHP: `{}`.", c.fqn);
-    s.push_str("#[derive(Clone, Debug, PartialEq)]\n");
+    // Deriving PartialEq on a boxed trait object can move the right operand
+    // out of a borrowed struct. Compare those structs through references.
+    let explicit_eq = st.fields.iter().any(|f| {
+        let ty = match &f.ty {
+            Ty::Opt(inner) => &**inner,
+            other => other,
+        };
+        matches!(ty, Ty::Obj(k) if k.kind == ClassKind::Interface)
+    });
+    if explicit_eq {
+        s.push_str("#[derive(Clone, Debug)]\n");
+    } else {
+        s.push_str("#[derive(Clone, Debug, PartialEq)]\n");
+    }
     if st.fields.is_empty() {
         let _ = writeln!(s, "pub struct {};", c.name);
     } else {
@@ -1383,6 +1458,22 @@ fn struct_code(s: &mut String, item: &ClassItem, st: &StructItem, ctx: Ctx<'_>) 
             let _ = writeln!(s, "    {vis}{}: {},", f.member.name, rust_ty(&f.ty));
         }
         s.push_str("}\n");
+    }
+    if explicit_eq {
+        let comparisons = st
+            .fields
+            .iter()
+            .map(|f| {
+                let name = &f.member.name;
+                format!("std::cmp::PartialEq::eq(&self.{name}, &other.{name})")
+            })
+            .collect::<Vec<_>>();
+        let _ = writeln!(
+            s,
+            "\nimpl PartialEq for {} {{\n    fn eq(&self, other: &Self) -> bool {{\n        {}\n    }}\n}}",
+            c.name,
+            comparisons.join("\n            && ")
+        );
     }
     let _ = writeln!(s, "\nimpl {} {{", c.name);
     // Constants.
@@ -1488,7 +1579,7 @@ fn ctor_code(item: &ClassItem, ctor: &Constructor, ctx: Ctx<'_>) -> String {
     }
     let sig = format!(
         "fn new({}) -> php_rt::Result<Self>",
-        params_code(&ctor.sig, false)
+        params_code(&ctor.sig, matches!(ctor.body, CtorBody::Translated { .. }))
     );
     let _ = writeln!(s, "    pub {sig} {{");
     match &ctor.body {
@@ -1534,9 +1625,18 @@ fn field_init(init: &FieldInit, ctx: Ctx<'_>) -> String {
         FieldInit::Param { var, ty } => {
             let name = names::ident(var);
             match ty {
+                Ty::Obj(c) if c.kind == ClassKind::Interface => {
+                    format!("{}(&*{name})", iface_fn_in("box", c, ctx))
+                }
                 Ty::Obj(c) if c.kind != ClassKind::Enum => format!("{name}.clone()"),
                 Ty::Opt(inner) if matches!(&**inner, Ty::Obj(c) if c.kind != ClassKind::Enum) => {
-                    format!("{name}.cloned()")
+                    if let Ty::Obj(c) = &**inner
+                        && c.kind == ClassKind::Interface
+                    {
+                        format!("{name}.as_deref().map({})", iface_fn_in("box", c, ctx))
+                    } else {
+                        format!("{name}.as_deref().cloned()")
+                    }
                 }
                 _ => name,
             }
@@ -1873,6 +1973,83 @@ mod tests {
     use super::*;
     use crate::php_ir::Member;
 
+    #[test]
+    fn a_static_call_finishes_before_the_outer_mutable_borrow() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("app")).unwrap();
+        std::fs::write(
+            root.join("app/Counter.php"),
+            r"<?php
+            namespace App;
+            final class Step {
+                public function __construct(public int $n) {}
+            }
+            final class Counter {
+                private int $n = 0;
+                public function bump(): int { $this->n++; return $this->n; }
+                public static function get(Counter $obj, int $other): mixed {
+                    return $obj->n + $other;
+                }
+                public static function take(Counter $obj, mixed $value): mixed {
+                    $obj->bump();
+                    return $value;
+                }
+                public static function sample(Counter $obj, int $other): mixed {
+                    return self::take($obj, self::get($obj, $other));
+                }
+                public static function advance(Counter $obj, Step $step): mixed {
+                    return $obj->bump() + $step->n;
+                }
+                public static function combine(Counter $obj, mixed $v, Step $step): mixed {
+                    return [$v, $obj->bump(), $step->n];
+                }
+                public static function middle(Counter $obj, Step $step): mixed {
+                    return self::combine($obj, self::advance($obj, $step), $step);
+                }
+                public static function pair(Counter $a, mixed $v, Counter $b): mixed {
+                    return [$a->bump(), $v, $b->bump()];
+                }
+                public static function alias(Counter $obj, Step $step): mixed {
+                    return self::pair($obj, self::advance($obj, $step), $obj);
+                }
+            }
+            ",
+        )
+        .unwrap();
+        let path = root.join("php-facts.json");
+        std::fs::write(
+            &path,
+            r#"{"schema":"cognate.php-facts/1","laravel":{"routes":[],"models":[]}}"#,
+        )
+        .unwrap();
+        let facts = crate::facts::Facts::load(root, &path, None).unwrap();
+        let output = crate::services::analyze(&facts, &std::collections::BTreeSet::new());
+        let counter = &output.catalog.classes[r"App\Counter"];
+        assert!(counter.mutable);
+        assert!(!counter.methods["alias"].translated);
+        for name in ["get", "take", "sample", "advance", "combine", "middle"] {
+            assert!(counter.methods[name].translated, "{name}");
+        }
+        assert!(matches!(counter.methods["get"].ret, Ty::Value));
+        let code = output.modules.iter().map(module_code).collect::<String>();
+        let body = code
+            .split_once("fn sample(")
+            .unwrap()
+            .1
+            .split("\n    }")
+            .next()
+            .unwrap();
+        // The inner call returns an owned value. Its borrow ends before take borrows obj.
+        let get = body.find("::get(&mut *obj, other)?").unwrap();
+        let take = body.find("::take(&mut *obj, ").unwrap();
+        assert!(get < take && body[get..take].contains(';'), "{body}");
+        let middle = code.split_once("fn middle(").unwrap().1;
+        let advance = middle.find("::advance(&mut *obj, step)?").unwrap();
+        let combine = middle.find("::combine(&mut *obj, ").unwrap();
+        assert!(advance < combine && middle[advance..combine].contains(';'));
+    }
+
     const CTX: Ctx<'static> = Ctx {
         module: None,
         ctor: false,
@@ -1977,6 +2154,45 @@ mod tests {
             island_block(&island),
             "    #[allow(unused_assignments)]\n    let mut s: Option<Box<dyn crate::services::shapes::Shape>> = None;\n"
         );
+    }
+
+    #[test]
+    fn folding_a_test_keeps_the_initializer_and_its_lifetime() {
+        let body = Block {
+            hoisted: Vec::new(),
+            stmts: vec![
+                Stmt::Let {
+                    var: "first".into(),
+                    mutable: false,
+                    value: int(1),
+                },
+                Stmt::Let {
+                    var: "second".into(),
+                    mutable: false,
+                    value: int(2),
+                },
+                Stmt::Return(Some(var("first", Ty::Int))),
+            ],
+            fall_off: None,
+        };
+        let output = block(
+            &body,
+            0,
+            Ctx {
+                module: Some("services"),
+                ctor: false,
+            },
+        );
+        assert!(output.contains("let second = "));
+        assert!(output.contains("let _ = &second;"));
+        assert!(!output.contains("let _ = &first;"));
+        let callback = Closure {
+            param: "value".into(),
+            param_ty: Ty::Value,
+            strict: true,
+            body: var("captured", Ty::Value),
+        };
+        assert!(closure_code(&callback, CTX).starts_with("|_: php_rt::Value|"));
     }
 
     #[test]

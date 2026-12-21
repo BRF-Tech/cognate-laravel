@@ -1,0 +1,9 @@
+{
+    "name": "cognate/handles-fixture",
+    "description": "What PHP's object handles do, one route per case: an object under two names, two objects compared, an object of a class the app extends. Never installed.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

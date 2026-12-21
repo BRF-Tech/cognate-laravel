@@ -1,0 +1,1754 @@
+{
+  "schema": "cognate.php-facts/1",
+  "generated_at": "2026-12-20T00:00:00Z",
+  "generator": {
+    "package": "brf-tech/cognate-laravel",
+    "version": "0.0.1",
+    "laravel": "13.45.0"
+  },
+  "app_root": "crates/cognate-gen/tests/fixtures/handles-app/app",
+  "types": {
+    "models": []
+  },
+  "laravel": {
+    "routes": [
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/stored",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@stored",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:13",
+        "order": 0
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/bodykept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@bodykept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:18",
+        "order": 1
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/setter",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@setter",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:23",
+        "order": 2
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/optkept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@optkept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:28",
+        "order": 3
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/holderhit",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@holderhit",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:33",
+        "order": 4
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/twoholders",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@twoholders",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:38",
+        "order": 5
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/viewer",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@viewer",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:43",
+        "order": 6
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/ifacekept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@ifacekept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:48",
+        "order": 7
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/counted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@counted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:53",
+        "order": 8
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/alias",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@alias",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:58",
+        "order": 9
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/vialocal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@vialocal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:63",
+        "order": 10
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/ternary",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@ternary",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:68",
+        "order": 11
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/matched",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@matched",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:73",
+        "order": 12
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/elvis",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@elvis",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:78",
+        "order": 13
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/coalesced",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@coalesced",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:83",
+        "order": 14
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/returned",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@returned",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:88",
+        "order": 15
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/chained",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@chained",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:93",
+        "order": 16
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/passreturned",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@passreturned",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:98",
+        "order": 17
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/identity",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@identity",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:103",
+        "order": 18
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/fluent",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@fluent",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:108",
+        "order": 19
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/fluentkept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@fluentkept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:113",
+        "order": 20
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/fluentread",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@fluentread",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:118",
+        "order": 21
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/passed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@passed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:123",
+        "order": 22
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/passedstatic",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@passedstatic",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:128",
+        "order": 23
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/toucher",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@toucher",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:133",
+        "order": 24
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/arraylate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@arraylate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:138",
+        "order": 25
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/arrayhit",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@arrayhit",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:143",
+        "order": 26
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/arraytwice",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@arraytwice",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:148",
+        "order": 27
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/arrayloop",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@arrayloop",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:153",
+        "order": 28
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/bag",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@bag",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:158",
+        "order": 29
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/baghit",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@baghit",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:163",
+        "order": 30
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/listed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@listed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:168",
+        "order": 31
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/closurecap",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@closurecap",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:173",
+        "order": 32
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/closurelate",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@closurelate",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:178",
+        "order": 33
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/closureparam",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@closureparam",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:183",
+        "order": 34
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/staticprop",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@staticprop",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:188",
+        "order": 35
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/singleton",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@singleton",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:193",
+        "order": 36
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/cloned",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@cloned",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:198",
+        "order": 37
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/readonly",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@readonly",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:203",
+        "order": 38
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/enumshare",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@enumshare",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:208",
+        "order": 39
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/fresh",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@fresh",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:213",
+        "order": 40
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/moved",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@moved",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:218",
+        "order": 41
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/propwrite",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@propwrite",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:223",
+        "order": 42
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/propinc",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@propinc",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:228",
+        "order": 43
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/propappend",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@propappend",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:233",
+        "order": 44
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/closureuse",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@closureuse",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:238",
+        "order": 45
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/foreachhit",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@foreachhit",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:243",
+        "order": 46
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/heldtwo",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@heldtwo",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:248",
+        "order": 47
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/traitbump",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@traitbump",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:253",
+        "order": 48
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/parentbump",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@parentbump",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:258",
+        "order": 49
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/keptboth",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@keptboth",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:263",
+        "order": 50
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/keptchanged",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@keptchanged",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:268",
+        "order": 51
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/sharer",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@sharer",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:273",
+        "order": 52
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/registers",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@registers",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:278",
+        "order": 53
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/registerslist",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@registerslist",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:283",
+        "order": 54
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/registersstatic",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@registersstatic",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:288",
+        "order": 55
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/getterwrite",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@getterwrite",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:293",
+        "order": 56
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/freshresult",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@freshresult",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:298",
+        "order": 57
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/freshlocal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@freshlocal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:303",
+        "order": 58
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerStored",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerStored",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:308",
+        "order": 59
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerCounted",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerCounted",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:317",
+        "order": 60
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerAlias",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerAlias",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:326",
+        "order": 61
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerFluent",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerFluent",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:335",
+        "order": 62
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerPassed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerPassed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:343",
+        "order": 63
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerViewer",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerViewer",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:351",
+        "order": 64
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerViewerhit",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerViewerhit",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:360",
+        "order": 65
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerIface",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerIface",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:369",
+        "order": 66
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerPeek",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerPeek",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:378",
+        "order": 67
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerTray",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerTray",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:385",
+        "order": 68
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerTraycall",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerTraycall",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:392",
+        "order": 69
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/copies/{code}/handlerOne",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CopiesController@handlerOne",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CopiesController.php:399",
+        "order": 70
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/deep",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@deep",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:12",
+        "order": 71
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/deeparg",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@deeparg",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:17",
+        "order": 72
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/deeper",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@deeper",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:22",
+        "order": 73
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/deepiface",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@deepiface",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:27",
+        "order": 74
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/deepparam",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@deepparam",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:32",
+        "order": 75
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/viaarg",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@viaarg",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:37",
+        "order": 76
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/tempcall",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@tempcall",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:42",
+        "order": 77
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/ternarycall",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@ternarycall",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:47",
+        "order": 78
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/ternaryarg",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@ternaryarg",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:52",
+        "order": 79
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/elementcall",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@elementcall",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:57",
+        "order": 80
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/sameargs",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@sameargs",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:62",
+        "order": 81
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/madeinside",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@madeinside",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:67",
+        "order": 82
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/madeinsidearg",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@madeinsidearg",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:72",
+        "order": 83
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/argorder",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@argorder",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:77",
+        "order": 84
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/onlyread",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@onlyread",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:82",
+        "order": 85
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/printed",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@printed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:87",
+        "order": 86
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/handlerDeep",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@handlerDeep",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:92",
+        "order": 87
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/nested/{code}/handlerDeeparg",
+        "name": null,
+        "action": "App\\Http\\Controllers\\NestedController@handlerDeeparg",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/NestedController.php:100",
+        "order": 88
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subparam",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subparam",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:12",
+        "order": 89
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subdirect",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subdirect",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:17",
+        "order": 90
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subnull",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subnull",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:22",
+        "order": 91
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subreturn",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subreturn",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:27",
+        "order": 92
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subdirectret",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subdirectret",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:32",
+        "order": 93
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subprop",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subprop",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:37",
+        "order": 94
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subclosure",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subclosure",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:42",
+        "order": 95
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subinst",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subinst",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:47",
+        "order": 96
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subcaught",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subcaught",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:52",
+        "order": 97
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subiface",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subiface",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:57",
+        "order": 98
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/subinsttyped",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@subinsttyped",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:62",
+        "order": 99
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/instiface",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@instiface",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:67",
+        "order": 100
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/instdeep",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@instdeep",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:72",
+        "order": 101
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/instdeeptyped",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@instdeeptyped",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:77",
+        "order": 102
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/ifacedeep",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@ifacedeep",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:82",
+        "order": 103
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/ifaceenum",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@ifaceenum",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:87",
+        "order": 104
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/instframework",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@instframework",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:92",
+        "order": 105
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/isa",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@isa",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:97",
+        "order": 106
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/issub",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@issub",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:102",
+        "order": 107
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/insttypediface",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@insttypediface",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:107",
+        "order": 108
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/insttypedother",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@insttypedother",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:112",
+        "order": 109
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/phpinterface",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@phpinterface",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:117",
+        "order": 110
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/handlerCatchany",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@handlerCatchany",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:122",
+        "order": 111
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/handlerCatchparent",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@handlerCatchparent",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:132",
+        "order": 112
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/samename",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@samename",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:12",
+        "order": 113
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/samekept",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@samekept",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:17",
+        "order": 114
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/samepoint",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@samepoint",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:22",
+        "order": 115
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/twopoints",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@twopoints",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:27",
+        "order": 116
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/equalpoints",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@equalpoints",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:32",
+        "order": 117
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/inarray",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@inarray",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:37",
+        "order": 118
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/privequal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@privequal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:42",
+        "order": 119
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/looseequal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@looseequal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:47",
+        "order": 120
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/looseinarray",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@looseinarray",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:52",
+        "order": 121
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/notsame",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@notsame",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:57",
+        "order": 122
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/matchobj",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@matchobj",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:62",
+        "order": 123
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/arraysearch",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@arraysearch",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:67",
+        "order": 124
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/arraykeys",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@arraykeys",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:72",
+        "order": 125
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/splid",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@splid",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:77",
+        "order": 126
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/splhash",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@splhash",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:82",
+        "order": 127
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/spaceship",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@spaceship",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:87",
+        "order": 128
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/untypedsame",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@untypedsame",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:92",
+        "order": 129
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/untypedarrays",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@untypedarrays",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:97",
+        "order": 130
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/nullsame",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@nullsame",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:102",
+        "order": 131
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/containsstrict",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@containsstrict",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:107",
+        "order": 132
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/searchstrict",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@searchstrict",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:112",
+        "order": 133
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/uniquestrict",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@uniquestrict",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:117",
+        "order": 134
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/wherestrict",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@wherestrict",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:122",
+        "order": 135
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/collcontains",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@collcontains",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:127",
+        "order": 136
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/handlerIdent",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@handlerIdent",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:132",
+        "order": 137
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/handlerTwopoints",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@handlerTwopoints",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:140",
+        "order": 138
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/handlerEqual",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@handlerEqual",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:148",
+        "order": 139
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/handlerContainsstrict",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@handlerContainsstrict",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:156",
+        "order": 140
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/identity/{code}/handlerInarray",
+        "name": null,
+        "action": "App\\Http\\Controllers\\IdentityController@handlerInarray",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/IdentityController.php:164",
+        "order": 141
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/insttypedclass",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@insttypedclass",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:142",
+        "order": 142
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/parents/{code}/handlerCatchReturn",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParentsController@handlerCatchReturn",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParentsController.php:147",
+        "order": 143
+      }
+    ],
+    "models": [],
+    "providers": [
+      "App\\Providers\\TrayServiceProvider"
+    ]
+  },
+  "lazy_loading": {
+    "recorded": false,
+    "violations": []
+  },
+  "errors": []
+}

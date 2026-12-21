@@ -1142,10 +1142,27 @@ pub struct Counts {
     pub translated: usize,
 }
 
+impl Ty {
+    fn service_class(&self) -> Option<&php_ir::ClassRef> {
+        match self {
+            Ty::Opt(inner) => inner.service_class(),
+            Ty::Obj(_, ObjTy::Service(c)) => Some(c),
+            _ => None,
+        }
+    }
+
+    fn carries_object(&self) -> bool {
+        self.service_class()
+            .is_some_and(|c| c.kind != php_ir::ClassKind::Enum)
+    }
+}
+
 struct T<'c, 'a> {
     ctx: &'c Ctx<'a>,
     vars: BTreeMap<String, Ty>,
     gaps: Vec<Gap>,
+    /// Native arrays and PHP islands share the same body.
+    comparisons: crate::services::identity::Comparisons,
     /// Models made JSON while translating the current statement whose columns PHP serializes
     /// through a security cast the model doesn't hold (`json()`, `T::secure_serialized`): the
     /// statement fails closed (`T::stmt`).
@@ -2782,6 +2799,7 @@ impl<'c, 'a> T<'c, 'a> {
             ctx,
             vars,
             gaps: Vec::new(),
+            comparisons: Default::default(),
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
             json_extras: std::cell::RefCell::new(Vec::new()),
@@ -3519,6 +3537,12 @@ impl T<'_, '_> {
         let extras = std::mem::take(&mut *self.json_extras.borrow_mut());
         let times = std::mem::take(&mut *self.json_uncast_time.borrow_mut());
         let out = out?;
+        // Check after the statement rules so an island fallback cannot
+        // turn the same comparison into one of plain JSON values.
+        if let Some(reason) = self.comparisons.take_gap() {
+            self.gap(s.line(), GapClass::NotYet, reason, String::new());
+            return None;
+        }
         if !serialized.is_empty() {
             self.gap(
                 s.line(),
@@ -5331,6 +5355,22 @@ impl T<'_, '_> {
     fn json(&self, v: E, ty: &Ty) -> E {
         self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
+        // An enum case is comparable by value, but its native representation
+        // cannot be written as PHP JSON. Its explicit backing value is scalar.
+        if let Some(class) = ty.service_class() {
+            let gap = if class.kind == php_ir::ClassKind::Enum {
+                (
+                    "an enum case converted to JSON",
+                    "the native writer cannot encode this case as PHP does".to_owned(),
+                )
+            } else {
+                (
+                    "a service object converted to JSON",
+                    "the object's identity and PHP serialization are unavailable here".to_owned(),
+                )
+            };
+            self.json_extras.borrow_mut().push(gap);
+        }
         match (ty, &v) {
             (_, E::JsonObject(_) | E::JsonArray(_)) => v,
             (Ty::Json, _) => v,
@@ -5615,6 +5655,9 @@ impl T<'_, '_> {
                     let mut out = Vec::new();
                     for i in items {
                         let (v, ty) = self.expr(line, &i.value)?;
+                        if ty.carries_object() {
+                            self.comparisons.store_object();
+                        }
                         out.push(self.json(v, &ty));
                     }
                     Some((E::JsonArray(out), Ty::Json))
@@ -5628,6 +5671,9 @@ impl T<'_, '_> {
                             unreachable!()
                         };
                         let (v, ty) = self.expr(line, &i.value)?;
+                        if ty.carries_object() {
+                            self.comparisons.store_object();
+                        }
                         out.push((k.clone(), self.json(v, &ty)));
                     }
                     Some((E::JsonObject(out), Ty::Json))

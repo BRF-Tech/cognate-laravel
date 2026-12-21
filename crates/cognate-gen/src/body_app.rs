@@ -2081,6 +2081,9 @@ impl T<'_, '_> {
     pub(super) fn to_json(&self, v: E, ty: &Ty) -> E {
         match ty {
             Ty::Json => v,
+            // A nullable service value needs the same check as a direct
+            // response before the generic optional writer erases its type.
+            Ty::Opt(_) if ty.service_class().is_some() => self.json(v, ty),
             Ty::Opt(inner) => E::App(Box::new(AppE::Php {
                 op: match **inner {
                     Ty::Str => "opt_text_json",
@@ -2101,6 +2104,17 @@ impl T<'_, '_> {
             // A PHP value as `json_encode` writes it (v0.11).
             Ty::Php(_) => E::Console(Box::new(super::console::ConsoleE::PhpJson(v))),
             _ => self.json(v, ty),
+        }
+    }
+
+    fn note_comparison(&self, left: &Ty, right: &Ty) {
+        if matches!(left, Ty::Null) || matches!(right, Ty::Null) {
+            return;
+        }
+        if left.carries_object() || right.carries_object() {
+            self.comparisons.compare_objects();
+        } else if matches!((left, right), (Ty::Json, Ty::Json)) {
+            self.comparisons.compare_values();
         }
     }
 
@@ -2585,6 +2599,7 @@ impl T<'_, '_> {
                 // An optional value against a value of its type: `null !== $x` holds.
                 let (lv, lt) = self.expr(line, l)?;
                 let (rv, rt) = self.expr(line, r)?;
+                self.note_comparison(&lt, &rt);
                 let (lv, rv, t) = match (&lt, &rt) {
                     (Ty::Opt(a), b) if **a == *b && matches!(b, Ty::Str | Ty::Int | Ty::Bool) => {
                         (lv, E::Some(Box::new(rv)), lt.clone())
@@ -2798,6 +2813,7 @@ impl T<'_, '_> {
                 let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
                 let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
                 let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
+                self.note_comparison(&nt, &ht);
                 if ht != Ty::Json {
                     self.app_gap(
                         line,
@@ -3366,6 +3382,7 @@ impl T<'_, '_> {
                 let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
                 let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
                 let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
+                self.note_comparison(&nt, &ht);
                 if ht != Ty::Json {
                     self.app_gap(
                         line,
@@ -5363,6 +5380,9 @@ impl T<'_, '_> {
         let catalog = self.ctx.services?;
         let entry = catalog.classes.get(class)?;
         let world = catalog.world.as_ref()?;
+        if entry.booted && world.changes(class) {
+            return None;
+        }
         if !entry.booted {
             let ctor = entry.constructor.as_ref()?;
             if !(ctor.translated

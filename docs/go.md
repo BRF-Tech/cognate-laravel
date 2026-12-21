@@ -398,7 +398,7 @@ handler), inside `phprt.CatchIn(r, ..)`. Paths: `templates/..` is
 
 | php_ir | Go |
 |---|---|
-| a class | a struct; an object is `*Class` everywhere (fields, locals, parameters); `Owned`/`Cloned` (PHP's value copy) is `CognateGoClone()`, a shallow copy that clones nested objects |
+| a class | a struct; an object is `*Class` everywhere (fields, locals, parameters); `Owned`/`Cloned` uses `CognateGoClone()` where the [object handle checks](generate.md#object-handles-in-services-and-handlers) allow a copy |
 | an interface | a Go interface whose methods are `I_<name>`; each implementing class gets `I_<name>` calling its own method with the interface's parameter names (`golden/services-app/services/services_tally.go`, `I_step`) |
 | an enum | `type E int` with its cases `E_Case`, `CaseName()`, `Value()`, `E_TryFrom`/`E_From`, `E_Cases()` |
 | a property | `F_<name>` (exported: an island in `package handlers` reads it; never a method's name) |

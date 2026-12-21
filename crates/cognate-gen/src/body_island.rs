@@ -404,9 +404,6 @@ impl T<'_, '_> {
         let world = self.island_world()?;
         let mut ops = Operands::default();
         self.island_operands(line, e, &BTreeSet::new(), &world, &mut ops)?;
-        if mutates_an_object(e, &ops, &world) {
-            return None;
-        }
         let file = self.ctx.file.clone();
         let isl = services::Island {
             vars: ops.vars,
@@ -416,8 +413,9 @@ impl T<'_, '_> {
             strict: self.strict_file(),
             params: false,
         };
-        let (value, pty) = services::island_expr(&world, &isl, e).ok()?;
+        let (mut value, pty) = services::island_expr(&world, &isl, e).ok()?;
         let (ty, back) = self.island_back(&world, &pty)?;
+        self.comparisons.expr(&mut value);
         self.uses.services = true;
         // An expression's objects are owned copies (its variables aren't parameters).
         let mut binds = ops.binds;
@@ -529,13 +527,6 @@ impl T<'_, '_> {
                 }
             }
         }
-        let mut unsafe_call = false;
-        php::for_each_expr_in_stmt(s, &mut |e| {
-            unsafe_call |= mutates_an_object(e, &ops, &world);
-        });
-        if unsafe_call {
-            return None;
-        }
         let file = self.ctx.file.clone();
         let isl = services::Island {
             vars: ops.vars,
@@ -545,7 +536,7 @@ impl T<'_, '_> {
             strict: self.strict_file(),
             params: true,
         };
-        let block = match services::island_stmts(&world, &isl, std::slice::from_ref(s)) {
+        let mut block = match services::island_stmts(&world, &isl, std::slice::from_ref(s)) {
             Ok(c) => c,
             Err(gaps) => {
                 if std::env::var_os("COGNATE_DEBUG_ISLANDS").is_some() {
@@ -559,6 +550,9 @@ impl T<'_, '_> {
                 return None;
             }
         };
+        for stmt in &mut block.stmts {
+            self.comparisons.stmt(stmt);
+        }
         self.uses.services = true;
         Some(vec![S::Island {
             binds: ops.binds,
@@ -572,41 +566,6 @@ impl T<'_, '_> {
         self.gaps.truncate(mark);
         self.gaps.extend(native);
     }
-}
-
-/// Whether `e` calls a method that changes one of its objects (a container singleton is a copy
-/// of the booted state each time it is read, so a change wouldn't last as it does in PHP), or
-/// one that isn't translated in full (it would answer `Cognate\NotTranslated` when it runs).
-fn mutates_an_object(e: &Expr, ops: &Operands, world: &services::World) -> bool {
-    let class_of = |x: &Expr| -> Option<String> {
-        let addr = x as *const Expr as usize;
-        let ty = match x {
-            Expr::Var(v) => ops
-                .vars
-                .iter()
-                .find(|(n, _)| n == v)
-                .map(|(_, t)| t.clone()),
-            _ => ops
-                .overrides
-                .iter()
-                .find(|(a, _, _)| *a == addr)
-                .map(|(_, _, t)| t.clone()),
-        }?;
-        match ty {
-            P::Obj(c) => Some(c),
-            _ => None,
-        }
-    };
-    let mut hit = false;
-    php::visit_expr(e, &mut |x| {
-        if let Expr::MethodCall { object, method, .. } = x
-            && let Some(c) = class_of(object)
-            && (world.method_mutates(&c, method) || !world.fully_translated(&c, method))
-        {
-            hit = true;
-        }
-    });
-    hit
 }
 
 /// PHP functions whose value changes from one call to the next, or that change state: an island
@@ -762,5 +721,111 @@ fn walk_stmts(stmts: &[Stmt], f: &mut dyn FnMut(&Stmt)) {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod service_json_tests {
+    use super::*;
+    use crate::body::{AppCtx, Ctx, Mode};
+    use crate::facts::Facts;
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    fn check(cases: &[(&str, Option<&str>)]) {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/handles-app");
+        let facts = Facts::load(&dir.join("app"), &dir.join("php-facts.json"), None).unwrap();
+        let catalog = services::analyze(&facts, &Default::default()).catalog;
+        let empty = BTreeMap::new();
+        let app = AppCtx::new(&facts, &empty, &[], &empty, Some(&catalog));
+        let ctx = Ctx {
+            structs: &empty,
+            fields: BTreeMap::new(),
+            relations: BTreeMap::new(),
+            route_names: &empty,
+            views: None,
+            mode: Mode::Handler,
+            this_props: BTreeMap::new(),
+            file: "routes/api.php".to_owned(),
+            lang: None,
+            services: Some(&catalog),
+            injected: BTreeMap::new(),
+            app: Some(&app),
+            class: None,
+            returns: None,
+            global: false,
+            tenant_routes: false,
+            host_params: Vec::new(),
+        };
+        let world = catalog.world.as_ref().unwrap();
+        for &(expr, reason) in cases {
+            let mut t = T::new(&ctx, BTreeMap::new());
+            t.vars.insert("data".to_owned(), Ty::Json);
+            for (name, ty) in [
+                ("point", P::Obj(r"App\Services\Handles\Point".to_owned())),
+                ("tone", P::Obj(r"App\Services\Handles\Tone".to_owned())),
+                ("text", P::Str),
+            ] {
+                let (ty, _) = t.island_back(world, &P::Opt(Box::new(ty))).unwrap();
+                t.vars.insert(name.to_owned(), ty);
+            }
+            let php = if expr.starts_with("$list = ") {
+                format!("<?php {expr};")
+            } else {
+                format!("<?php return response()->json(['value' => {expr}]);")
+            };
+            let file = php::parse(php.as_bytes());
+            assert_eq!(file.parse_errors, 0);
+            let result = t.stmt(&file.statements[0]);
+            if let Some(reason) = reason {
+                assert!(result.is_none(), "{expr} reached the native JSON writer");
+                assert!(
+                    t.gaps.iter().any(|g| g.construct == reason),
+                    "{expr}: {:?}",
+                    t.gaps
+                );
+            } else {
+                assert!(
+                    result.is_some() && t.gaps.is_empty(),
+                    "{expr}: {:?}",
+                    t.gaps
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn optional_service_object_cannot_enter_a_json_default() {
+        check(&[(
+            "$data['x'] ?? $point",
+            Some("a service object converted to JSON"),
+        )]);
+    }
+
+    #[test]
+    fn enum_cases_are_not_native_json_scalars() {
+        let reason = Some("an enum case converted to JSON");
+        check(&[
+            (r"$list = [\App\Services\Handles\Siren::Loud]", reason),
+            (r"\App\Services\Handles\Tone::Low", reason),
+            ("$data['x'] ?? $tone", reason),
+        ]);
+    }
+
+    #[test]
+    fn enum_comparisons_backing_values_and_text_stay_translated() {
+        check(&[
+            (
+                r"\App\Services\Handles\Tone::Low == \App\Services\Handles\Tone::High",
+                None,
+            ),
+            (
+                r"\App\Services\Handles\Tone::Low === \App\Services\Handles\Tone::Low",
+                None,
+            ),
+            (r"\App\Services\Handles\Tone::Low->value", None),
+            ("$data['x'] ?? $text", None),
+            ("'low'", None),
+        ]);
     }
 }

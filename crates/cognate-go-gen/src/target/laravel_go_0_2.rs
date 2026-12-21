@@ -2286,7 +2286,7 @@ fn bootstrap(app: &App, views: bool, converted: &BTreeSet<String>, groups: bool)
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
     }
     if sqlite_init {
-        s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it (Cognate lesson #35). Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");
+        s.push_str("\t// The diff harness copies a snapshot over the file between requests: no WAL file, and\n\t// one connection that rereads it. Laravel Go's SQLite driver turns WAL\n\t// on (db/sqlite/sqlite.go:67).\n\tcfg.Database.Init = append(cfg.Database.Init, \"PRAGMA journal_mode = DELETE\")\n\tcfg.Database.MaxConnections = 1\n");
     }
     let zone = match &app.timezone.env {
         Some(env) => format!(

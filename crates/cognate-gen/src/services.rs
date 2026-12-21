@@ -33,6 +33,9 @@ use crate::php::{self, AssignOp, BinOp, ClassKind, Expr, FunctionLike, Stmt, UnO
 use crate::php_ir::{self as pi, ExprKind as K, RtFn, member_key as key};
 use crate::report::{Coverage, Gap, GapClass, Kind, Status, Unit};
 
+mod copies;
+mod objects;
+
 /// What [`analyze`] produces.
 pub struct Output {
     pub modules: Vec<ir::ServiceModule>,
@@ -44,6 +47,8 @@ pub struct Output {
     /// What each member of the services runs ([`ir::App::service_calls`]).
     pub calls: BTreeMap<String, BTreeSet<String>>,
 }
+
+pub(crate) mod identity;
 
 /// How generated code reaches a translated service.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -157,6 +162,8 @@ enum CKind {
 struct PropInfo {
     php: String,
     rust: String,
+    /// Keep the original hint when a class outside the service catalog fell back to Value.
+    hint: Option<String>,
     ty: T,
     public: bool,
     default: Option<Expr>,
@@ -231,6 +238,14 @@ impl ClassInfo {
 
 #[derive(Debug)]
 pub(crate) struct World {
+    objects: objects::ObjectFacts,
+    /// Positions of arguments that become fields of the constructed object.
+    retained: BTreeMap<String, BTreeSet<usize>>,
+    /// Public field getters that a strict null test can read without copying.
+    null_fields: BTreeMap<String, pi::Member>,
+    /// Dispatch edges for translated services only. The object facts also
+    /// cover implementations owned by other generators.
+    service_implementors: BTreeMap<String, BTreeSet<String>>,
     classes: BTreeMap<String, ClassInfo>,
     /// PHP model classes (Eloquent), for gap wording.
     models: BTreeSet<String>,
@@ -297,6 +312,27 @@ impl World {
                 k.kind == CKind::Class && !k.is_abstract && k.implements.iter().any(|i| i == fqn)
             })
             .collect()
+    }
+
+    /// A generated interface conversion tries its concrete arms one by one.
+    /// An inherited implementation, an enum or a class outside this generator
+    /// can be a legal PHP input even when it has no arm.
+    fn covers_interface(&self, interface: &str) -> bool {
+        let Some(expected) = self.implementing_classes(interface) else {
+            return false;
+        };
+        let arms = self.implementors(interface);
+        !arms.is_empty()
+            && arms.len() == expected.len()
+            && arms.iter().all(|c| expected.contains(&c.fqn))
+    }
+
+    fn accepts_object_value(&self, class: &str) -> bool {
+        if self.is_interface(class) {
+            self.covers_interface(class)
+        } else {
+            !self.is_extended(class)
+        }
     }
 
     /// The Rust type of a parameter of type `t`.
@@ -696,12 +732,20 @@ fn boot_states(facts: &Facts, world: &World, binds: &BTreeMap<String, Vec<Bindin
             class: class.clone(),
             args: Vec::new(),
         };
-        let Some(new) = t.expr(&ctor) else {
+        let Some(mut new) = t.expr(&ctor) else {
             gaps.entry(class.clone())
                 .or_default()
                 .extend(t.gaps.clone());
             continue;
         };
+        if !world.objects.changed.is_empty()
+            && let Some(copy) = copies::provider(world, &mut new.node)
+        {
+            gaps.entry(class.clone())
+                .or_default()
+                .push(gap(format!("{}: {copy}", copies::GAP)));
+            continue;
+        }
         t.vars
             .insert("cognate_booted".to_owned(), T::Obj(class.clone()));
         t.declared.insert("cognate_booted".to_owned());
@@ -790,7 +834,13 @@ fn boot_states(facts: &Facts, world: &World, binds: &BTreeMap<String, Vec<Bindin
             reach.entry(class.clone()).or_default().extend(deps);
             t.line = call.line;
             match t.expr(&node) {
-                Some(x) => {
+                Some(mut x) => {
+                    if !world.objects.changed.is_empty()
+                        && let Some(copy) = copies::provider(world, &mut x.node)
+                    {
+                        t.gap(call.line, GapClass::NotYet, copies::GAP, copy);
+                        break;
+                    }
                     lines.push(x.node);
                     docs.push((
                         call.provider.clone(),
@@ -805,6 +855,13 @@ fn boot_states(facts: &Facts, world: &World, binds: &BTreeMap<String, Vec<Bindin
                 }
             }
             t.overrides.clear();
+        }
+        let comparisons = identity::Comparisons::default();
+        for expr in &mut lines {
+            comparisons.expr(expr);
+        }
+        if let Some(reason) = comparisons.take_gap() {
+            t.gap(t.line, GapClass::NotYet, reason, String::new());
         }
         if failed || !t.gaps.is_empty() {
             let mut gs = t.gaps.clone();
@@ -851,20 +908,29 @@ struct Boots {
 /// - for a singleton the providers fill (`php_ir::BOOTED`), its constructor and their calls.
 fn service_calls(
     world: &World,
-    implementors: &BTreeMap<String, BTreeSet<String>>,
     modules: &[ir::ServiceModule],
     boots: &BTreeMap<String, pi::Booted>,
+    changed: &mut BTreeSet<String>,
 ) -> BTreeMap<String, BTreeSet<String>> {
     let mut calls = named_calls(world);
+    for item in modules.iter().flat_map(|m| &m.items) {
+        for (member, runs) in item.callees() {
+            world.changed_receivers(&runs, changed);
+            // A strict null check can now read a field directly. For these
+            // getters, count the calls that survived translation. A second
+            // use that actually returns the object still calls the getter.
+            let callees = calls.entry(member).or_default();
+            if !world.null_fields.is_empty() {
+                callees.retain(|callee| !world.null_fields.contains_key(callee));
+            }
+            callees.extend(runs);
+        }
+    }
     let mut add = |member: String, runs: Vec<String>| {
         calls.entry(member).or_default().extend(runs);
     };
-    for item in modules.iter().flat_map(|m| &m.items) {
-        for (member, runs) in item.callees() {
-            add(member, runs);
-        }
-    }
-    for (interface, classes) in implementors {
+    for (interface, classes) in &world.service_implementors {
+        debug_assert!(classes.iter().all(|c| world.is_instance_of(c, interface)));
         for method in world.classes[interface].methods.keys() {
             let runs = if classes.is_empty() {
                 vec![key("?", method)]
@@ -875,7 +941,26 @@ fn service_calls(
         }
     }
     for (class, code) in boots {
-        add(key(class, pi::BOOTED), code.callees());
+        let runs = code.callees();
+        // Filling a singleton once doesn't change it after it is handed
+        // out. Calls on other objects in the provider still matter.
+        let mut during_setup = BTreeSet::new();
+        world.changed_receivers(&runs, &mut during_setup);
+        if during_setup.remove(class) {
+            // Only the provider's outermost call fills the singleton.
+            // An argument can change another instance of the very same
+            // class, even by calling the same method.
+            world.changed_receivers(&code.new.callees(), &mut during_setup);
+            for call in &code.calls {
+                if let K::MethodCall { args, .. } = &call.kind {
+                    for arg in args {
+                        world.changed_receivers(&arg.callees(), &mut during_setup);
+                    }
+                }
+            }
+        }
+        changed.extend(during_setup);
+        add(key(class, pi::BOOTED), runs);
     }
     calls
 }
@@ -1036,17 +1121,22 @@ fn fully_translated(
 
 /// Every class the app's own sources declare: `app/**` and `Modules/**`, the directories other
 /// generators own included (vendor, tests and non-PHP trees aren't read).
-fn app_classes(facts: &Facts) -> BTreeSet<String> {
+fn app_classes(
+    facts: &Facts,
+    parsed: &[(String, php::Class, bool)],
+) -> (BTreeSet<String>, objects::ObjectFacts) {
     let mut files = Vec::new();
     walk_all(&facts.app_dir, "app", &mut files);
     walk_all(&facts.app_dir, "Modules", &mut files);
-    let mut out = BTreeSet::new();
-    for file in &files {
-        if let Some(f) = facts.parse(file) {
-            out.extend(f.classes.iter().map(|c| c.fqn.clone()));
-        }
-    }
-    out
+    let sources: Vec<_> = files.iter().filter_map(|file| facts.parse(file)).collect();
+    let classes = sources.iter().flat_map(|file| &file.classes);
+    let names: BTreeSet<_> = classes.clone().map(|c| c.fqn.clone()).collect();
+    let extra = parsed
+        .iter()
+        .map(|(_, c, _)| c)
+        .filter(|c| !names.contains(&c.fqn));
+    let objects = objects::ObjectFacts::collect(classes.chain(extra));
+    (names, objects)
 }
 
 /// Every class the app's own sources declare, with its file: (class, file), sorted by class.
@@ -1147,11 +1237,15 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             parsed.push((file.clone(), c.clone(), f.strict_types));
         }
     }
+    let (app_classes, objects) = app_classes(facts, &parsed);
     let inheritance = flatten(&mut parsed);
     let known: BTreeSet<String> = parsed.iter().map(|(_, c, _)| c.fqn.clone()).collect();
-    let app_classes = app_classes(facts);
     let mut taken_types = BTreeSet::new();
     let mut world = World {
+        objects,
+        retained: BTreeMap::new(),
+        null_fields: BTreeMap::new(),
+        service_implementors: BTreeMap::new(),
         classes: BTreeMap::new(),
         models,
         app_classes: app_classes.clone(),
@@ -1174,13 +1268,28 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     }
     mutability(&mut world);
 
-    let binds = bindings(facts);
-    world.bindings = binds.clone();
-    let Boots {
-        code: boots,
-        gaps: boot_gaps,
-        reach: boot_reach,
-    } = boot_states(facts, &world, &binds);
+    world.service_implementors = implementors(&world, &parsed);
+    world.bindings = bindings(facts);
+    let mut changed = BTreeSet::new();
+    let (mut out, mut boots) = render_services(facts, &world, &parsed, &mut changed);
+    world.record_changes(changed);
+    // Refusing a copy can only remove bodies. Keep the first pass's set
+    // even if the only caller of a mutator is one of the refused bodies.
+    if world.needs_copy_pass(&mut out.modules, &mut boots) {
+        (out, boots) = render_services(facts, &world, &parsed, &mut BTreeSet::new());
+    }
+    finish_services(world, out, boots)
+}
+
+/// Translate against one set of object facts. A second pass, when needed,
+/// can reuse the declarations, bindings and mutability analysis.
+fn render_services(
+    facts: &Facts,
+    world: &World,
+    parsed: &[(String, php::Class, bool)],
+    changed: &mut BTreeSet<String>,
+) -> (Output, Boots) {
+    let boots = boot_states(facts, world, &world.bindings);
     let mut out = Output {
         modules: Vec::new(),
         units: Vec::new(),
@@ -1189,7 +1298,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         config_keys: BTreeSet::new(),
         calls: BTreeMap::new(),
     };
-    for (_, c, _) in &parsed {
+    for (_, c, _) in parsed {
         for m in &c.methods {
             for s in &m.body {
                 php::visit_stmt(s, &mut |e| {
@@ -1231,11 +1340,11 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         for fqn in classes {
             let c = &world.classes[&fqn];
             php_classes.push(fqn.clone());
-            let (item, mut unit, counts, entry, members) = render_class(&world, c, &binds);
+            let (item, mut unit, counts, entry, members) = render_class(world, c, &world.bindings);
             for (member, n) in members {
                 member_counts.insert((fqn.clone(), member), n);
             }
-            if let Some(gs) = boot_gaps.get(&fqn) {
+            if let Some(gs) = boots.gaps.get(&fqn) {
                 unit.gaps.extend(gs.iter().cloned());
                 if unit.status == Status::Generated {
                     unit.status = Status::Partial;
@@ -1257,7 +1366,17 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
             member_counts,
         });
     }
-    out.calls = service_calls(&world, &implementors(&world, &parsed), &out.modules, &boots);
+    out.calls = service_calls(world, &out.modules, &boots.code, changed);
+    (out, boots)
+}
+
+/// Resolve reachability only for the final translated bodies.
+fn finish_services(mut world: World, mut out: Output, states: Boots) -> Output {
+    let Boots {
+        code: boots,
+        reach: boot_reach,
+        ..
+    } = states;
     world.fully = fully_translated(&world, &out.catalog, &out.calls);
     // The booted singletons whose providers' calls reach only translated methods.
     for (class, code) in &boots {
@@ -1629,6 +1748,7 @@ fn class_info(
                 props.push(PropInfo {
                     php: p.name.clone(),
                     rust: names::ident(&p.name),
+                    hint: p.hint.clone(),
                     ty,
                     public: vis == Visibility::Public,
                     default: None,
@@ -1662,6 +1782,7 @@ fn class_info(
         props.push(PropInfo {
             php: p.name.clone(),
             rust: names::ident(&p.name),
+            hint: p.hint.clone(),
             ty,
             public: p.visibility == Visibility::Public,
             default: p.default.clone(),
@@ -1964,7 +2085,34 @@ fn this_prop(e: &Expr) -> Option<&str> {
     }
 }
 
+/// Follow object properties all the way back to the binding Rust borrows.
+fn object_root(mut e: &Expr) -> Option<&str> {
+    while let Expr::Prop { object, .. } = e {
+        e = object;
+    }
+    match e {
+        Expr::Var(name) => Some(name),
+        _ => None,
+    }
+}
+
+/// The type of `$this` or an object reached through its fields.
+fn this_object<'a>(world: &'a World, c: &'a ClassInfo, e: &Expr) -> Option<&'a ClassInfo> {
+    if php::is_this(e) {
+        return Some(c);
+    }
+    let Expr::Prop { object, name, .. } = e else {
+        return None;
+    };
+    let T::Obj(class) = &this_object(world, c, object)?.prop(name)?.ty else {
+        return None;
+    };
+    world.class(class)
+}
+
 fn stmt_mutates(world: &World, c: &ClassInfo, s: &Stmt, hit: &mut bool) {
+    let lends_field =
+        |a: &php::Arg| this_object(world, c, &a.value).is_some_and(|k| world.mutable(&k.fqn));
     php::visit_stmt(s, &mut |e| match e {
         Expr::Assign { target, .. } => {
             if this_prop(target).is_some() {
@@ -1981,20 +2129,22 @@ fn stmt_mutates(world: &World, c: &ClassInfo, s: &Stmt, hit: &mut bool) {
                 *hit = true;
             }
         }
-        Expr::MethodCall { object, method, .. } => {
-            if php::is_this(object) {
-                if c.method(method).is_some_and(|m| m.mut_self) {
-                    *hit = true;
-                }
-            } else if let Some(p) = this_prop(object)
-                && let Some(T::Obj(cls)) = c.prop(p).map(|p| &p.ty)
-                && world
-                    .class(cls)
-                    .and_then(|k| k.method(method))
-                    .is_some_and(|m| m.mut_self)
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            ..
+        } => {
+            if this_object(world, c, object)
+                .and_then(|k| k.method(method))
+                .is_some_and(|m| m.mut_self)
+                || args.iter().any(lends_field)
             {
                 *hit = true;
             }
+        }
+        Expr::StaticCall { args, .. } | Expr::New { args, .. } => {
+            *hit |= args.iter().any(lends_field);
         }
         _ => {}
     });
@@ -2480,7 +2630,7 @@ fn constructor(
     ctor: Option<&MethodInfo>,
 ) -> (pi::Constructor, Vec<Gap>, (usize, usize)) {
     let info = ctor_info(c, ctor);
-    let (sig, _) = signature(world, &info);
+    let (mut sig, _) = signature(world, &info);
     let mut t = Tr::new(world, c, Some(&info), CtxKind::Constructor);
     let mut gaps = Vec::new();
     if let Some(g) = &info.sig_gap {
@@ -2488,6 +2638,7 @@ fn constructor(
     }
     // Field initializers: promoted parameters, then defaults.
     let mut fields = Vec::new();
+    let mut pending = BTreeSet::new();
     for p in &c.props {
         let member = pi::Member {
             php: p.php.clone(),
@@ -2508,6 +2659,10 @@ fn constructor(
                 None => match &p.ty {
                     T::Value => Some(pi::FieldInit::Null),
                     T::Opt(_) => Some(pi::FieldInit::NoneOpt),
+                    T::Obj(_) => {
+                        pending.insert(p.php.clone());
+                        None
+                    }
                     _ => {
                         let assigned = info.func.body.iter().any(|s| {
                             let mut found = false;
@@ -2539,11 +2694,85 @@ fn constructor(
             }
         }
     }
-    let body = t.body(&info.func.body);
+    // An object has no null or zero initializer. Lift leading assignments in
+    // PHP order while no expression needs the instance being constructed.
+    let mut stmts = info.func.body.as_slice();
+    while !pending.is_empty() {
+        let [
+            Stmt::Expr(
+                line,
+                Expr::Assign {
+                    op: AssignOp::Assign,
+                    target,
+                    value,
+                },
+            ),
+            rest @ ..,
+        ] = stmts
+        else {
+            break;
+        };
+        let Expr::Prop {
+            object,
+            name,
+            nullsafe: false,
+        } = &**target
+        else {
+            break;
+        };
+        let Some(p) = c.prop(name) else {
+            break;
+        };
+        let mut reads_this = false;
+        php::visit_expr(value, &mut |e| reads_this |= php::is_this(e));
+        if !php::is_this(object) || reads_this || !pending.contains(name) {
+            break;
+        }
+        t.line = *line;
+        let Some(init) = t.expr_as(value, &p.ty) else {
+            break;
+        };
+        fields.push((
+            pi::Member {
+                php: p.php.clone(),
+                name: p.rust.clone(),
+            },
+            pi::FieldInit::Expr(init),
+        ));
+        pending.remove(name);
+        stmts = rest;
+    }
+    if let Some(name) = pending.first() {
+        t.gap(
+            info.func.line,
+            GapClass::NotYet,
+            "object property without a leading independent initializer",
+            format!("`$this->{name}`"),
+        );
+    }
+    let body = t.body(stmts);
+    for p in &mut sig.params {
+        p.reassigned = t.mutated.contains(&p.var);
+    }
     gaps.extend(t.gaps.iter().cloned());
     let counts = (t.counts.0, if gaps.is_empty() { t.counts.0 } else { 0 });
     let decl_line = ctor.map(|m| m.func.line);
     let hoisted = t.hoisted;
+    let mut body = body;
+    let mut counts = counts;
+    if !world.objects.changed.is_empty()
+        && let Some(block) = &mut body
+        && let Some(copy) = copies::constructor(world, &sig, &mut fields, block)
+    {
+        counts.1 = 0;
+        gaps.push(Gap {
+            class: GapClass::NotYet,
+            construct: copies::GAP.to_owned(),
+            location: Some(format!("{}:{}", info.file(c), info.func.line)),
+            evidence: copy,
+            bridge: None,
+        });
+    }
     let body = match body {
         Some(block) if gaps.is_empty() => pi::CtorBody::Translated {
             fields,
@@ -2623,12 +2852,11 @@ fn method_code(
     m: &MethodInfo,
 ) -> (pi::Method, Vec<Gap>, (usize, usize)) {
     let (mut sig, _) = signature(world, m);
-    // The translated body assigns these parameters: their binding is `mut` (only there: a stub
-    // doesn't assign them, and an unneeded `mut` is a warning). Only by-value slots: an object
-    // parameter is already a reference.
+    // Enum cases are values too. Borrowed object parameters that the body
+    // rebinds stop in check_reassignment before a signature is emitted.
     let reassigned = reassigned_params(m);
     for (p, info) in sig.params.iter_mut().zip(&m.params) {
-        p.reassigned = reassigned.contains(&info.rust) && !matches!(info.ty, T::Obj(_));
+        p.reassigned = reassigned.contains(&info.rust);
     }
     let method = |sig: pi::Signature, body: pi::MethodBody| pi::Method {
         member: member_of(m),
@@ -2734,6 +2962,9 @@ fn api_args(world: &World, c: &ClassInfo, m: &MethodInfo) -> Option<Vec<pi::ApiP
         };
         match &p.ty {
             T::Obj(cls) => {
+                if !world.accepts_object_value(cls) {
+                    return None;
+                }
                 world.class(cls)?;
             }
             T::Opt(inner) if matches!(**inner, T::Obj(_)) => return None,
@@ -2772,7 +3003,7 @@ impl World {
     /// The Rust path of a class's struct, for a body's types.
     /// Whether `fqn` is one of the app's interfaces the services translator turned into a trait.
     pub(crate) fn interface(&self, fqn: &str) -> bool {
-        self.is_interface(fqn)
+        self.is_interface(fqn) && !self.changes(fqn)
     }
 
     /// The class a body's object of `fqn` is: a class's object, an interface's object, an enum's
@@ -2886,7 +3117,7 @@ impl World {
     /// Whether `fqn` is a container singleton the app's service providers fill
     /// (`cognate_booted()`): a body may read it (a fresh copy of the booted state each time).
     pub(crate) fn booted(&self, fqn: &str) -> bool {
-        self.booted.contains(fqn)
+        self.booted.contains(fqn) && !self.changes(fqn)
     }
 
     /// Whether calling `method` of `fqn` (`__construct` for `new`) never reaches a method that
@@ -2923,15 +3154,17 @@ impl World {
     /// it with the services' own conversion.
     pub(crate) fn iface_ref(&self, fqn: &str) -> Option<pi::ClassRef> {
         self.class(fqn)
-            .filter(|c| c.kind == CKind::Interface)
+            .filter(|c| c.kind == CKind::Interface && self.covers_interface(fqn))
             .map(|_| self.cref(fqn))
     }
 
     /// Whether `fqn` is a class whose objects are values (no method mutates one): a body may
     /// keep and copy them.
     pub(crate) fn value_class(&self, fqn: &str) -> bool {
-        self.class(fqn)
-            .is_some_and(|c| c.kind == CKind::Class && !c.methods.values().any(|m| m.mut_self))
+        !self.changes(fqn)
+            && self
+                .class(fqn)
+                .is_some_and(|c| c.kind == CKind::Class && !c.methods.values().any(|m| m.mut_self))
     }
 }
 
@@ -2990,11 +3223,15 @@ pub(crate) fn island_expr(
     let x = t.expr(e);
     match x {
         Some(x) if t.gaps.is_empty() => {
-            let node = if x.place && !matches!(x.ty, T::Int | T::Float | T::Bool) {
+            let mut node = if x.place && !matches!(x.ty, T::Int | T::Float | T::Bool) {
                 nk(world, K::Cloned(Box::new(x.node)), &x.ty)
             } else {
                 x.node
             };
+            if let Some(copy) = copies::island_expr(world, &mut node) {
+                t.gap(isl.line, GapClass::NotYet, copies::GAP, copy);
+                return Err(t.gaps);
+            }
             reaches_only_translated(world, isl, node.callees())?;
             Ok((node, x.ty))
         }
@@ -3039,7 +3276,11 @@ pub(crate) fn island_stmts(
     match code {
         // A variable first assigned inside one of its blocks (a loop's key and value) is declared
         // at the island's top, inside its block: the body never sees it.
-        Some(code) if t.gaps.is_empty() => {
+        Some(mut code) if t.gaps.is_empty() => {
+            if let Some(copy) = copies::island_body(world, &mut code) {
+                t.gap(isl.line, GapClass::NotYet, copies::GAP, copy);
+                return Err(t.gaps);
+            }
             reaches_only_translated(world, isl, code.callees())?;
             Ok(code)
         }
@@ -3092,6 +3333,110 @@ fn xn(node: pi::Expr, ty: T) -> X {
 /// `x`'s node, for a node over it.
 fn bx(x: &X) -> Box<pi::Expr> {
     Box::new(x.node.clone())
+}
+
+/// Rust's call_code computes an owned static call before reborrowing the
+/// object parameters. Go passes the same pointers after the call finishes.
+/// Accept one such expression among bare references. Moving a field read
+/// or a second expression could change what PHP observes.
+fn prepared_value_call(args: &[pi::Expr]) -> Option<usize> {
+    let mut prepared = None;
+    let mut has_mut = false;
+    for (i, arg) in args.iter().enumerate() {
+        match &arg.kind {
+            K::Ref {
+                x,
+                mutable,
+                reborrow: true,
+            } if matches!(x.kind, K::Var(_)) => has_mut |= *mutable,
+            K::Owned(value)
+                if prepared.is_none()
+                    && matches!(value.ty, pi::Ty::Value)
+                    && matches!(value.kind, K::StaticCall { .. }) =>
+            {
+                prepared = Some(i);
+            }
+            _ => return None,
+        }
+    }
+    if has_mut { prepared } else { None }
+}
+
+/// A call holds its receiver and its earlier object arguments while it
+/// evaluates the remaining arguments. Even an integer result can hide a
+/// second, mutable borrow (for example `$c->read($c->bump())`).
+fn nested_borrow_conflict(world: &World, call: &mut pi::Expr) -> Option<String> {
+    fn path(e: &pi::Expr) -> Option<Vec<&str>> {
+        match &e.kind {
+            K::This => Some(vec!["this"]),
+            K::Var(name) => Some(vec![name.as_str()]),
+            K::Prop { object, field } => {
+                let mut parts = path(object)?;
+                parts.push(&field.php);
+                Some(parts)
+            }
+            _ => None,
+        }
+    }
+
+    fn conflict(world: &World, e: &mut pi::Expr, held: &[Vec<&str>]) -> Option<String> {
+        let target = match &e.kind {
+            K::MethodCall { object, method, .. } => match &object.ty {
+                pi::Ty::Obj(c) if world.method_mutates(&c.fqn, &method.php) => {
+                    Some(object.as_ref())
+                }
+                _ => None,
+            },
+            K::Ref {
+                x, mutable: true, ..
+            } => Some(x.as_ref()),
+            _ => None,
+        };
+        // One borrow includes the other. Sibling fields are independent.
+        if let Some(write) = target.and_then(path)
+            && held
+                .iter()
+                .any(|p| p.starts_with(&write) || write.starts_with(p))
+        {
+            return Some(format!("`${}`", write.join("->")));
+        }
+        let mut found = None;
+        e.for_each_child_mut(&mut |_| {}, &mut |child| {
+            if found.is_none() {
+                found = conflict(world, child, held);
+            }
+        });
+        found
+    }
+
+    let mut held = Vec::new();
+    let args = match &mut call.kind {
+        K::MethodCall { object, args, .. } | K::NullsafeCall { object, args, .. } => {
+            held.extend(path(object));
+            args
+        }
+        K::New { args, .. } | K::StaticCall { args, .. } => args,
+        _ => return None,
+    };
+    let receiver_count = held.len();
+    let prepared = prepared_value_call(args);
+    for (i, arg) in args.iter_mut().enumerate() {
+        // The receiver is already in use even during a prepared argument.
+        let borrowed = if prepared == Some(i) {
+            &held[..receiver_count]
+        } else {
+            &held[..]
+        };
+        if !borrowed.is_empty()
+            && let Some(place) = conflict(world, arg, borrowed)
+        {
+            return Some(place);
+        }
+        if let K::Ref { x, .. } | K::OptRef(x) = &arg.kind {
+            held.extend(path(x));
+        }
+    }
+    None
 }
 
 /// A method as the tree names it.
@@ -3268,6 +3613,13 @@ impl<'w> Tr<'w> {
         if !self.gaps.is_empty() {
             return None;
         }
+        let comparisons = identity::Comparisons::default();
+        for stmt in &mut code {
+            comparisons.stmt(stmt);
+        }
+        if let Some(reason) = comparisons.take_gap() {
+            return self.not_yet(reason, "");
+        }
         let fall_off =
             (!always_returns(stmts) && self.kind != CtxKind::Constructor).then(|| self.fall_off());
         // `let mut` only where a variable changes.
@@ -3311,7 +3663,20 @@ impl<'w> Tr<'w> {
         let mut ok = true;
         for s in stmts {
             match self.stmt(s) {
-                Some(code) => out.extend(code),
+                Some(mut code) => {
+                    // Nested statements were checked in their own call.
+                    // A constructor also has to account for field initializers.
+                    if !self.typing
+                        && self.kind != CtxKind::Constructor
+                        && self.method.is_some()
+                        && !self.world.objects.changed.is_empty()
+                        && let Some(copy) = copies::statement(self.world, &self.params, &mut code)
+                    {
+                        self.gap(s.line(), GapClass::NotYet, copies::GAP, copy);
+                        ok = false;
+                    }
+                    out.extend(code);
+                }
                 None => ok = false,
             }
         }
@@ -3595,6 +3960,26 @@ impl<'w> Tr<'w> {
         Some((keys, cur))
     }
 
+    /// PHP can replace a parameter's handle locally. A borrowed parameter
+    /// cannot hold the replacement or change which object its caller owns.
+    fn check_reassignment(&mut self, name: &str) -> Option<()> {
+        if let Some(param) = self
+            .method
+            .and_then(|m| m.params.iter().find(|p| p.php == name))
+        {
+            let ty = match &param.ty {
+                T::Opt(inner) => inner.as_ref(),
+                ty => ty,
+            };
+            if let T::Obj(class) = ty
+                && !self.world.is_enum(class)
+            {
+                return self.not_yet("reassignment of an object parameter", format!("`${name}`"));
+            }
+        }
+        Some(())
+    }
+
     fn assign(&mut self, op: AssignOp, target: &Expr, value: &Expr) -> Option<pi::Stmt> {
         // Compound assignments: `$x op= v` is `$x = $x op v`.
         if op != AssignOp::Assign {
@@ -3619,6 +4004,7 @@ impl<'w> Tr<'w> {
         }
         match target {
             Expr::Var(n) if n != "this" => {
+                self.check_reassignment(n)?;
                 let x = self.expr(value)?;
                 if matches!(x.ty, T::Opt(_) | T::Null | T::Value) {
                     self.narrowed.remove(n);
@@ -3665,6 +4051,12 @@ impl<'w> Tr<'w> {
                 let Some(p) = self.class.prop(name).cloned() else {
                     return self.not_yet("dynamic property", format!("`$this->{name}`"));
                 };
+                if p.ty == T::Value
+                    && let Some(hint) = &p.hint
+                    && self.world.is_extended(hint)
+                {
+                    return self.not_yet("property of an external parent type", hint.clone());
+                }
                 let value = self.expr_as(value, &p.ty)?;
                 self.this_mut = true;
                 Some(pi::Stmt::SetProp {
@@ -3715,7 +4107,9 @@ impl<'w> Tr<'w> {
                 Some(pi::ListTarget::Path { place, keys })
             }
             Expr::Var(n) => {
+                self.check_reassignment(n)?;
                 let ty = self.vars.get(n).cloned().unwrap_or(T::Value);
+                self.check_object_input(&ty)?;
                 self.vars.entry(n.clone()).or_insert(T::Value);
                 self.mutated.insert(n.clone());
                 let declare = self.declared.insert(n.clone());
@@ -3793,6 +4187,26 @@ impl<'w> Tr<'w> {
         )
     }
 
+    /// FromValue checks one concrete type, or the generated arms of a trait.
+    /// Reject the conversion itself so a surrounding PHP catch cannot observe
+    /// a TypeError that the source program would never have thrown.
+    fn check_object_input(&mut self, ty: &T) -> Option<()> {
+        let inner = match ty {
+            T::Opt(t) => &**t,
+            other => other,
+        };
+        if !self.typing
+            && let T::Obj(class) = inner
+            && !self.world.accepts_object_value(class)
+        {
+            return self.not_yet(
+                "untyped value into a parent class or an incomplete interface",
+                class.clone(),
+            );
+        }
+        Some(())
+    }
+
     /// `x` into a slot of type `want` (owned): PHP's checks for untyped values, int to float
     /// widening; anything else is a gap.
     fn convert(&mut self, x: X, want: &T) -> Option<pi::Expr> {
@@ -3812,6 +4226,9 @@ impl<'w> Tr<'w> {
                 Some(self.nd(K::SomeOf(Box::new(widened)), want))
             }
             (T::Value | T::Null, w) => {
+                if x.ty == T::Value {
+                    self.check_object_input(w)?;
+                }
                 let src = self.owned(&x);
                 Some(self.nd(
                     K::FromValue {
@@ -3874,6 +4291,7 @@ impl<'w> Tr<'w> {
                     }
                     T::Value if self.typing => true,
                     T::Value => {
+                        self.check_object_input(t)?;
                         let strict = self.class.strict;
                         if self.world.is_interface(c) {
                             if mutable {
@@ -3889,7 +4307,7 @@ impl<'w> Tr<'w> {
                         return Some(self.nd(
                             K::Ref {
                                 x: Box::new(checked),
-                                mutable: false,
+                                mutable,
                                 reborrow: false,
                             },
                             t,
@@ -3910,7 +4328,7 @@ impl<'w> Tr<'w> {
                     _ => false,
                 };
                 if mutable {
-                    self.borrow_mut(e);
+                    self.borrow_mut(e)?;
                 }
                 Some(self.nd(
                     K::Ref {
@@ -3923,6 +4341,11 @@ impl<'w> Tr<'w> {
             }
             T::Opt(inner) if matches!(**inner, T::Obj(ref c) if !self.world.is_enum(c)) => {
                 let x = self.expr(e)?;
+                if matches!(&**inner, T::Obj(c) if self.world.mutable(c))
+                    && !matches!(x.ty, T::Null)
+                {
+                    return self.not_yet("nullable mutable object argument", format!("{t:?}"));
+                }
                 match &x.ty {
                     T::Null | T::Obj(_) | T::Opt(_) => Some(self.nd(K::OptRef(bx(&x)), t)),
                     _ => self.not_yet("nullable object argument", ""),
@@ -3932,15 +4355,31 @@ impl<'w> Tr<'w> {
         }
     }
 
-    /// A `&mut` borrow of a variable or `$this->prop`.
-    fn borrow_mut(&mut self, e: &Expr) {
-        match e {
-            Expr::Var(n) if n != "this" => {
-                self.mutated.insert(n.clone());
+    /// Mutating a property borrows the complete chain, including its root.
+    fn borrow_mut(&mut self, e: &Expr) -> Option<()> {
+        let Some(root) = object_root(e) else {
+            // A fresh temporary is already owned. A conditional or an array
+            // element would instead change an unrelated copy of its value.
+            return match e {
+                Expr::New { .. } | Expr::MethodCall { .. } | Expr::StaticCall { .. } => Some(()),
+                _ => self.not_yet("mutable object without a stable binding", ""),
+            };
+        };
+        if root == "this" {
+            self.this_mut = true;
+        } else if self.params.contains(root) {
+            if !matches!(self.vars.get(root), Some(T::Obj(c)) if self.world.mutable(c)) {
+                return self.not_yet(
+                    "mutation through a shared object parameter",
+                    format!("`${root}`"),
+                );
             }
-            Expr::Prop { object, .. } if php::is_this(object) => self.this_mut = true,
-            _ => {}
+        } else if self.narrowed.contains(root) && matches!(self.vars.get(root), Some(T::Opt(_))) {
+            return self.not_yet("mutation of a narrowed object copy", format!("`${root}`"));
+        } else {
+            self.mutated.insert(root.to_owned());
         }
+        Some(())
     }
 
     /// The arguments of a call to `m` (named arguments and defaults resolved).
@@ -3949,6 +4388,16 @@ impl<'w> Tr<'w> {
         callee: &ClassInfo,
         m: &MethodInfo,
         args: &[php::Arg],
+    ) -> Option<Vec<pi::Expr>> {
+        self.checked_args(callee, m, args, None)
+    }
+
+    fn checked_args(
+        &mut self,
+        callee: &ClassInfo,
+        m: &MethodInfo,
+        args: &[php::Arg],
+        receiver: Option<&Expr>,
     ) -> Option<Vec<pi::Expr>> {
         let mut slots: Vec<Option<&Expr>> = vec![None; m.params.len()];
         let mut pos = 0;
@@ -3969,6 +4418,55 @@ impl<'w> Tr<'w> {
                     }
                     slots[pos] = Some(&a.value);
                     pos += 1;
+                }
+            }
+        }
+        // An object reference lives until the call returns. A mutable borrow
+        // cannot also be the receiver, another reference, or a later read.
+        let receiver = receiver.and_then(object_root);
+        let mut check_value_call = None;
+        for (i, (&slot, p)) in slots.iter().zip(&m.params).enumerate() {
+            let Some(root) = slot.and_then(object_root) else {
+                continue;
+            };
+            let T::Obj(class) = &p.ty else {
+                continue;
+            };
+            if self.world.is_enum(class) {
+                continue;
+            }
+            let mutable = self.world.mutable(class);
+            if receiver == Some(root) && (mutable || m.mut_self) {
+                return self.not_yet(
+                    "overlapping object receiver and argument",
+                    format!("`${root}` in `{}()`", m.php),
+                );
+            }
+            if !mutable {
+                continue;
+            }
+            for (j, other) in slots.iter().enumerate() {
+                let Some(other) = other else { continue };
+                if i == j || (j < i && !matches!(m.params[j].ty, T::Obj(_) | T::Opt(_))) {
+                    continue;
+                }
+                let mut shared = false;
+                php::visit_expr(other, &mut |e| {
+                    shared |= matches!(e, Expr::Var(n) if n == root);
+                });
+                if shared {
+                    if i < j
+                        && matches!(other, Expr::StaticCall { .. })
+                        && args.iter().all(|a| a.name.is_none())
+                    {
+                        // Check the actual borrows and return type after conversion.
+                        check_value_call = Some((root, j));
+                        continue;
+                    }
+                    return self.not_yet(
+                        "overlapping mutable object arguments",
+                        format!("`${root}` in `{}()`", m.php),
+                    );
                 }
             }
         }
@@ -3999,6 +4497,14 @@ impl<'w> Tr<'w> {
                 },
             }
         }
+        if let Some((root, index)) = check_value_call
+            && prepared_value_call(&out) != Some(index)
+        {
+            return self.not_yet(
+                "overlapping mutable object arguments",
+                format!("`${root}` in `{}()`", m.php),
+            );
+        }
         Some(out)
     }
 
@@ -4028,6 +4534,7 @@ impl<'w> Tr<'w> {
                 );
             }
         };
+        self.check_object_input(ret)?;
         let x = self.expr(arg)?;
         let name = match &x.ty {
             T::Str => self.owned(&x),
@@ -4125,7 +4632,13 @@ impl<'w> Tr<'w> {
         if let Some(x) = self.overrides.get(&(e as *const Expr as usize)) {
             return Some(x.clone());
         }
-        let x = self.expr_inner(e);
+        let mut x = self.expr_inner(e);
+        if !self.typing
+            && let Some(result) = x.as_mut()
+            && let Some(place) = nested_borrow_conflict(self.world, &mut result.node)
+        {
+            return self.not_yet("nested mutation of a borrowed object", place);
+        }
         if x.is_none() && self.gaps.is_empty() && !self.typing {
             self.not_yet::<()>("expression", format!("{e:?}"));
         }
@@ -4289,9 +4802,9 @@ impl<'w> Tr<'w> {
                     ));
                 }
                 if m.mut_self {
-                    self.borrow_mut(object);
+                    self.borrow_mut(object)?;
                 }
-                let args = self.call_args(k, m, args)?;
+                let args = self.checked_args(k, m, args, Some(object))?;
                 Some(self.mk(
                     K::MethodCall {
                         object: Box::new(obj.node),
@@ -4558,7 +5071,7 @@ impl<'w> Tr<'w> {
         if m.is_static || m.mut_self || self.world.is_interface(&cls) {
             return self.not_yet("nullsafe call of this method", format!("{cls}::{method}"));
         }
-        let call_args = self.call_args(k, m, args)?;
+        let call_args = self.checked_args(k, m, args, Some(object))?;
         let ret = m.ret.clone();
         let ty = match &ret {
             T::Void => T::Void,
@@ -4884,6 +5397,31 @@ impl<'w> Tr<'w> {
         )
     }
 
+    /// A strict null check observes only presence. For a proven field
+    /// getter, read the field once in its own module without returning
+    /// a copy. Other calls still need the method's full translation.
+    fn null_operand(&self, x: &X) -> Box<pi::Expr> {
+        if let K::MethodCall {
+            object,
+            method,
+            args,
+        } = &x.node.kind
+            && args.is_empty()
+            && let pi::Ty::Obj(class) = &object.ty
+            && class.module == self.class.module
+            && let Some(field) = self.world.null_fields.get(&key(&class.fqn, &method.php))
+        {
+            return Box::new(self.nd(
+                K::Prop {
+                    object: object.clone(),
+                    field: field.clone(),
+                },
+                &x.ty,
+            ));
+        }
+        bx(x)
+    }
+
     /// `x` as a float operand: an int is widened.
     fn as_f64(&self, x: &X) -> pi::Expr {
         match x.ty {
@@ -4930,28 +5468,68 @@ impl<'w> Tr<'w> {
             let (Expr::ClassName(c) | Expr::Const(c)) = r else {
                 return self.not_yet("dynamic instanceof", "");
             };
+            let (ty, nullable) = match &a.ty {
+                T::Opt(inner) => (&**inner, true),
+                ty => (ty, false),
+            };
+            if let T::Obj(got) = ty {
+                let mut yes = self.world.is_instance_of(got, c);
+                if !yes && self.world.class(c).is_none() {
+                    return self.not_yet("instanceof a class that isn't a service", c.clone());
+                }
+                if !yes && self.world.is_interface(got) {
+                    // An interface-typed operand can stand for more than one
+                    // concrete class. Only fold a result shared by every arm.
+                    if !self.world.covers_interface(got) {
+                        return self.not_yet("instanceof on an incomplete interface", got.clone());
+                    }
+                    let arms = self.world.implementors(got);
+                    let hits = arms
+                        .iter()
+                        .filter(|k| self.world.is_instance_of(&k.fqn, c))
+                        .count();
+                    if hits != 0 && hits != arms.len() {
+                        return self.not_yet("instanceof depends on the concrete class", c.clone());
+                    }
+                    yes = hits != 0;
+                }
+                if nullable && yes {
+                    let absent = self.nd(K::IsNone(bx(&a)), &T::Bool);
+                    return Some(xn(self.not_if(true, absent), T::Bool));
+                }
+                if matches!(l, Expr::Var(_)) {
+                    return Some(self.mk(K::Bool(yes), T::Bool));
+                }
+                if nullable {
+                    // Keep the side effects of the nullable expression.
+                    return Some(self.mk(
+                        K::Logic {
+                            op: pi::LogicOp::And,
+                            a: Box::new(self.nd(K::IsNone(bx(&a)), &T::Bool)),
+                            b: Box::new(self.nd(K::Bool(false), &T::Bool)),
+                        },
+                        T::Bool,
+                    ));
+                }
+                // Calls and constructors must still run exactly once. A typed
+                // object is never null, even when the class test is false.
+                let absent = self.nd(K::ValueIsNull(Box::new(self.to_value(&a))), &T::Bool);
+                return Some(xn(self.not_if(yes, absent), T::Bool));
+            }
             let Some(k) = self.world.class(c) else {
                 return self.not_yet("instanceof a class that isn't a service", c.clone());
             };
-            return Some(match &a.ty {
-                T::Obj(got) => self.mk(
-                    K::Bool(
-                        got == c
-                            || self
-                                .world
-                                .class(got)
-                                .is_some_and(|g| g.implements.contains(c)),
-                    ),
-                    T::Bool,
-                ),
-                _ => self.mk(
-                    K::IsInstance {
-                        value: Box::new(self.to_value(&a)),
-                        class: self.world.cref(&k.fqn),
-                    },
-                    T::Bool,
-                ),
-            });
+            // IsInstance in both targets tests a single concrete type.
+            if self.world.is_interface(c) || self.world.is_extended(c) {
+                return self.not_yet("untyped instanceof a parent class or interface", c.clone());
+            }
+            return Some(self.mk(
+                K::IsInstance {
+                    value: Box::new(self.to_value(&a)),
+                    class: self.world.cref(&k.fqn),
+                },
+                T::Bool,
+            ));
         }
         let a = self.expr(l)?;
         let b = self.expr(r)?;
@@ -5081,13 +5659,13 @@ impl<'w> Tr<'w> {
                 if matches!(b.ty, T::Null)
                     && let T::Opt(_) = a.ty
                 {
-                    let e = self.nd(K::IsNone(bx(&a)), &T::Bool);
+                    let e = self.nd(K::IsNone(self.null_operand(&a)), &T::Bool);
                     return Some(xn(self.not_if(neg, e), T::Bool));
                 }
                 if matches!(a.ty, T::Null)
                     && let T::Opt(_) = b.ty
                 {
-                    let e = self.nd(K::IsNone(bx(&b)), &T::Bool);
+                    let e = self.nd(K::IsNone(self.null_operand(&b)), &T::Bool);
                     return Some(xn(self.not_if(neg, e), T::Bool));
                 }
                 let e = self.nd(
@@ -5301,7 +5879,9 @@ impl<'w> Tr<'w> {
             return self.not_yet("callback that isn't a closure", format!("{e:?}"));
         };
         if !f.uses.is_empty() && !f.arrow {
-            // `function () use ($x)`: the captured variables are read-only copies.
+            // An object captured by value still shares its handle. The
+            // callback runs immediately. Saving it or rebinding the variable
+            // inside an expression is outside the translated subset.
             for u in &f.uses {
                 if !self.vars.contains_key(u) {
                     return self.not_yet("closure use of an unknown variable", u.clone());
@@ -5317,9 +5897,19 @@ impl<'w> Tr<'w> {
             Ok(t) => t,
             Err(h) => return self.not_yet("callback parameter type", h),
         };
+        self.check_object_input(&pty)?;
         let [Stmt::Return(_, Some(body))] = f.body.as_slice() else {
             return self.not_yet("callback with a statement body", "");
         };
+        let object = match &pty {
+            T::Opt(inner) => &**inner,
+            ty => ty,
+        };
+        if let T::Obj(c) = object
+            && self.world.mutable(c)
+        {
+            return self.not_yet("mutable object callback parameter", c.clone());
+        }
         let saved = self.vars.clone();
         self.vars.insert(p.name.clone(), pty.clone());
         let was_declared = self.declared.insert(p.name.clone());
@@ -5330,11 +5920,23 @@ impl<'w> Tr<'w> {
             self.declared.remove(&p.name);
         }
         let x = x?;
-        let ret_hint = f.returns.as_deref();
+        let ret_hint = f.returns.as_deref().map(|h| {
+            let name = h.trim_start_matches('?');
+            hint_type(Some(name), h.starts_with('?'), &known)
+        });
+        if x.ty == T::Value {
+            match &ret_hint {
+                Some(Ok(ty)) => self.check_object_input(ty)?,
+                Some(Err(h)) if self.world.is_extended(h) => {
+                    return self.not_yet("callback return of an external parent type", h.clone());
+                }
+                _ => {}
+            }
+        }
         let body = if returns_bool {
             self.truthy(&x)
         } else {
-            match ret_hint.map(|h| hint_type(Some(h), false, &known)) {
+            match ret_hint {
                 Some(Ok(rt)) if rt != T::Value && rt != x.ty => {
                     let mut c = self.convert(x, &rt)?;
                     // A value of the declared return type, whatever the body's (a `throw`).
@@ -5594,6 +6196,9 @@ impl<'w> Tr<'w> {
             "count" | "sizeof" => rt(RtFn::Count, vec![v!(0)], T::Int),
             // One key (v0.12); `array_rand($a, $n)` returns an array of keys.
             "array_rand" if n == 1 => rt(RtFn::ArrayRand, vec![v!(0)], T::Value),
+            // The one-argument runtime operation returns every key. Discarding
+            // a filter would also discard its evaluation and its strictness.
+            "array_keys" if n > 1 => self.not_yet("array_keys() with a filter", ""),
             "array_values" | "array_keys" | "array_sum" | "array_flip" => {
                 let f = match name {
                     "array_values" => RtFn::ArrayValues,
@@ -6062,5 +6667,74 @@ fn always_returns(stmts: &[Stmt]) -> bool {
             ..
         }) => branches.iter().all(|(_, b)| always_returns(b)) && always_returns(o),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod nested_borrow_tests {
+    use super::*;
+
+    #[test]
+    fn a_scalar_argument_cannot_mutate_a_borrowed_receiver() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("app")).unwrap();
+        std::fs::write(
+            root.join("app/Counter.php"),
+            r"<?php
+            namespace App;
+            final class Counter {
+                private int $n = 0;
+                public function bump(): int { $this->n++; return $this->n; }
+                public function value(): int { return $this->n; }
+                public function take(int $x): int { return $x; }
+                public function add(int $x): int { $this->n += $x; return $this->n; }
+                public static function step(Counter $c): int { return $c->bump(); }
+                public function local(): int { $c = new Counter; return $c->bump(); }
+                public function nestedLocal(): int {
+                    $c = new Counter;
+                    return $c->take($c->bump());
+                }
+                public function nested(): int { return $this->take($this->bump()); }
+                public function nestedMut(): int { return $this->add($this->bump()); }
+                public function nestedRef(): int { return $this->take(self::step($this)); }
+                public function read(): int { return $this->take($this->value()); }
+                public function other(Counter $c): int { return $this->take($c->bump()); }
+            }
+            final class Pair {
+                public function __construct(public Counter $left, public Counter $right) {}
+                public function same(): int { return $this->left->take($this->left->bump()); }
+                public function apart(): int { return $this->left->take($this->right->bump()); }
+            }
+            ",
+        )
+        .unwrap();
+        let file = root.join("php-facts.json");
+        std::fs::write(
+            &file,
+            r#"{"schema":"cognate.php-facts/1","laravel":{"routes":[],"models":[]}}"#,
+        )
+        .unwrap();
+        let facts = Facts::load(root, &file, None).unwrap();
+        let output = analyze(&facts, &BTreeSet::new());
+        let counter = &output.catalog.classes[r"App\Counter"].methods;
+        for name in ["nested", "nestedlocal", "nestedmut", "nestedref"] {
+            assert!(!counter[name].translated, "{name}");
+        }
+        for name in ["local", "read", "other", "take", "add", "step"] {
+            assert!(counter[name].translated, "{name}");
+        }
+        let pair = &output.catalog.classes[r"App\Pair"].methods;
+        assert!(!pair["same"].translated);
+        assert!(pair["apart"].translated);
+        for place in ["`$this`", "`$c`", "`$this->left`"] {
+            let mut gaps = output.units.iter().flat_map(|u| &u.gaps);
+            assert!(
+                gaps.any(|g| {
+                    g.construct == "nested mutation of a borrowed object" && g.evidence == place
+                }),
+                "{place}"
+            );
+        }
     }
 }

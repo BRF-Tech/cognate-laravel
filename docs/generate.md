@@ -3447,8 +3447,8 @@ same nodes.
 - **Interface-typed values** (v0.10). A return, property or local typed with one of the app's
   interfaces is a boxed trait object (`Box<dyn Trait>`): an object of a class that implements it
   is boxed into the slot, an untyped value is converted by the interface's `dyn_<trait>()` (PHP's
-  `TypeError` when it holds something else), and a copy is a copy of the object
-  (`box_<trait>()`; the translated objects are values, as the services rules hold them).
+  `TypeError` when it holds something else). The translator checks whether copying the object
+  with `box_<trait>()` would leave two names that can observe a change.
 - **`app($class)` in a service** (v0.10). `return app($class);` into an interface slot, with a
   class string computed at run time (a `config()` value, typically): the container builds the
   class the string names among the interface's concrete implementors (no constructor
@@ -3459,6 +3459,37 @@ same nodes.
   a nullable variable is its value: the branches that fall through join, a loop or a `try` that
   assigns it widens it again, and an object whose methods mutate it isn't narrowed (its copy
   would take the change).
+
+### Object handles in services and handlers
+
+PHP assignment gives a second variable a handle to the same object. After
+`$b = $a; $b->bump();`, reading `$a->count` sees the change. An independent copy would give the
+wrong answer. Both generators check the operations that can expose a copy, including the
+arguments a constructor keeps, calls inside closures and writes through a nested property.
+
+- A new object can have a single owner. For example, a local `new Crate(new Counter)` can
+  change its inner counter in place. A constructor that keeps the same mutable argument in two
+  properties cannot rely on that rule. When a call would make two incompatible borrows, the
+  report identifies the unsupported operation.
+- PHP can replace an object parameter inside a method and leave the caller's variable alone.
+  Cognate stops at a reassignment that a borrowed parameter cannot represent. A local variable
+  can receive a fresh object. An enum parameter can receive another case.
+- A strict null test can use a public getter that only reads an initialized nullable field
+  in the same module. Returning a mutable object to the caller requires a separate check.
+  The native JSON writer rejects a service object or a raw enum case it cannot represent.
+  A backed enum's explicit `->value` is a scalar.
+- A typed `instanceof` can use the declared parent and interface chain. A test whose result
+  needs an unknown concrete implementation stays untranslated. A catch block must see the same
+  class relationships as it does in PHP.
+- Two distinct instances can have equal properties. Comparing their contents cannot implement
+  PHP's strict object identity. The check also covers a body that stores an object in an
+  untyped value and then compares untyped values. This can include unrelated values in that
+  body. Strict null checks and comparisons between enum cases have separate rules.
+
+The [object examples](../crates/cognate-gen/tests/fixtures/handles-app/cases.json) give the
+expected translation status for each case. The fixture includes responses from Laravel 12 and 13.
+A gap names the unsupported operation in the report and the generated app stops with HTTP 501
+when it reaches that operation.
 
 ### Classes only PHP runs
 
